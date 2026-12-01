@@ -77,11 +77,23 @@ try {
       foundry.applications.instances.get('pumpkin-coach-import')?.bringToFront()
     })
     const app = page.locator('#pumpkin-coach-import')
+    // A click the pointer cannot make (on two older-build boxes, 2026-12-01, Select all after a Read
+    // timed out with nothing said) is told, with what lies over the button, and then made in the page:
+    // settling is setup, not a test of the window.
     const click = async (what, locator) => {
       try {
         await locator.click({ timeout: scaled(15000) })
       } catch (err) {
-        throw new Error(`the import window's ${what} button could not be clicked: ${String(err?.message ?? err).split('\n')[0]}`)
+        const why = String(err?.message ?? err).split('\n')[0]
+        const seen = await locator.evaluate(el => {
+          const r = el.getBoundingClientRect()
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          const over = top === el || el.contains(top) ? 'itself' : `${top?.tagName ?? '?'}#${top?.id ?? ''}.${String(top?.className ?? '').split(' ').slice(0, 3).join('.')}`
+          return { box: [r.x, r.y, r.width, r.height].map(Math.round), viewport: [window.innerWidth, window.innerHeight], disabled: el.disabled, over }
+        }).catch(e => ({ gone: String(e?.message ?? e).split('\n')[0] }))
+        console.log(`  note  the import window's ${what} button took no pointer click (${why}): ${JSON.stringify(seen)}; clicked in the page instead`)
+        const done = await locator.evaluate(el => { if (el.disabled) return false; el.click(); return true }).catch(() => false)
+        if (!done) throw new Error(`the import window's ${what} button could not be clicked: ${why}`)
       }
     }
     await click('Read', app.locator('button[data-action="read"]'))
