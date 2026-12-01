@@ -21,7 +21,9 @@
   --pc-ink-soft: #5a504c;
   --pc-paper-color: #f8f6f8;
   --pc-soft: rgba(208, 197, 209, 0.25);
-  --pc-display: "PC Display", "Palatino Linotype", serif;
+  /* The books' own heading face first, for a reader who has bought and installed it; it is not
+     bundled (no licence to). Everyone else reads the bundled face. */
+  --pc-display: "Pentacle Gothic", "PC Display", "Palatino Linotype", serif;
   --pc-body: "PC Body", "Segoe UI", sans-serif;
   --pc-success: #4a5d4e;
   --pc-failure: #8e444a;

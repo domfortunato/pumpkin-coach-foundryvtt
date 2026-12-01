@@ -48,8 +48,11 @@ structure that would break on Foundry 15; the module repository is discontinued.
   A probe run must log no deprecation warning naming this system (`lib.mjs systemWarnings`).
 - **The look is the system's own.** `--pc-*` variables only; two bundled faces under the SIL Open
   Font License (`fonts/`, with their licences and a `CREDITS.md`: Roboto Flex for text, and for
-  headings Grenze Gotisch until the maintainer picks among the candidates), declared as "PC Body" and
-  "PC Display"; nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
+  headings Grenze Gotisch, the maintainer's pick, 2026-12-01), declared as "PC Body" and
+  "PC Display". The heading stack names Pentacle Gothic first, the books' own heading face, so a
+  reader who owns and has installed it sees it; it is a commercial font whose licences forbid an
+  extractable copy, so it is never bundled unless its foundry grants that in writing (asked,
+  2026-12-01); nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
   `-d6`, `-d4`) and the paper a plain colour: the former host's dice pictures, paper and heading font
   had no licence. Type sizes recorded below were tuned for the old heading face; check them against
   the new one.
