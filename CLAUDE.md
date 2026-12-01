@@ -474,7 +474,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   in the click (a popup blocker allows `window.open` only inside the gesture) from the sheet's own
   browser window, then handed to the browser's print dialog. Every zone has a fixed height in px,
   so the page count never depends on the machine's fonts; a text that was cut is marked and the
-  foot says so. The portrait falls back to the prototype token's picture when it is Foundry's blank
+  foot says so. **Inside the Gift and the Story, the lines each text may take are fitted** (user
+  request, 2026-12-01: "give the Gift more room"; `fitZone` with `GIFT_FIT` / `STORY_FIT` in
+  `print-layout.mjs`): roomiest first, the first step whose text fits the zone's box is kept, so a
+  short Gift prints whole and a long one shares its room; the zones themselves stay fixed. The portrait falls back to the prototype token's picture when it is Foundry's blank
   one. Nothing secret prints (enriched without secrets); a viewer with Limited permission has no
   print button and the action refuses. The Gift's text is the GM's tables', as on the sheet.
 - **Creation is one path, and the record is its truth** (2026-11-30; `scripts/chargen/fields.mjs`):
@@ -845,11 +848,13 @@ inline and URLs absolute (`absoluteUrl`: a URL of its own passes through, a path
 `foundry.utils.getRoute` and the origin), ink on white with no fills, the system's heading font by
 URL as its art is. Its grid, top to bottom: the head (round portrait, name, "Level N · pronouns ·
 Gift", the Gift's talents, the three Virtues in rings), a strip (Heart Points, Armor, Heart Dice,
-Gift Dice, Ailments, Trauma as tick boxes), the Story fields and appearance clamped to three lines
-each beside the Gift (introduction, items, Innate, Special with the locked ones grey, Mishaps one
-line each), the purse (14 rows then "+N more", the slots carried) beside the features (6 rows), and
-a foot with the module's line. `buildPrintPage(win, actor)` writes and settles the page (fonts and
-portrait awaited, three seconds at most, then `markClipped`) without printing, so a check can measure
+Gift Dice, Ailments, Trauma as tick boxes), a narrow left column (64 mm) of the Story fields and
+appearance (3 to 5 lines each, fitted) over the features (6 rows), beside the Gift (introduction,
+items, Innate, Special with the locked ones grey, Mishaps; line counts fitted from the roomiest
+step down, see Design decisions), the purse in two lists of 7 side by side (14 rows then "+N
+more", the slots carried), and a foot with the system's line. `buildPrintPage(win, actor)` writes
+and settles the page (fonts and portrait awaited, three seconds at most, then the Gift and the Story
+fitted and `markClipped`) without printing, so a check can measure
 it; `printPrincess` opens the window in the click, builds and prints. A browser check measures the
 `.sheet` box against its content: it is 261 mm tall and nothing scrolls past it.
 

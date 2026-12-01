@@ -704,11 +704,14 @@ try {
       await game.pumpkinCoach.buildPrintPage(win, game.actors.get(id))
       const box = win.document.querySelector('.sheet')
       const mm = box ? box.getBoundingClientRect().height * 25.4 / 96 : 0
-      return { opened: true, mm: Math.round(mm), overflow: box ? box.scrollHeight > box.clientHeight + 1 : true, name: win.document.body.textContent.includes(game.actors.get(id).name) }
+      const gift = win.document.querySelector('.gift')
+      const fitted = Boolean(gift?.style.getPropertyValue('--at')) && (gift.scrollHeight <= gift.clientHeight + 1 || gift.classList.contains('clipped'))
+      return { opened: true, mm: Math.round(mm), overflow: box ? box.scrollHeight > box.clientHeight + 1 : true, name: win.document.body.textContent.includes(game.actors.get(id).name), fitted }
     } finally { win.close() }
   }, id)
   p.check(print.opened && print.name, 'the print page opens and names her', print)
   p.check(print.mm >= 255 && print.mm <= 262 && !print.overflow, 'the print page is one 261 mm sheet and nothing runs past it', { mm: print.mm, overflow: print.overflow })
+  p.check(print.fitted, "the Gift's lines are fitted to its box, or what is cut is marked", { fitted: print.fitted })
 
   // An Observer: the sheet, without the owner's dice and tests.
   const other = await p.pageAs(viewer.name)

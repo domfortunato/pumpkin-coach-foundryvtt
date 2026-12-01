@@ -2,8 +2,9 @@
 {{!-- The printable Princess sheet (scripts/sheet/print.mjs): one fixed 186 × 261 mm box, the A4 and
       Letter intersection, so she is one page on either paper by construction. Self-contained: styles
       inline, URLs absolute; ink on white, no fills (print dialogs ship with backgrounds off). Every
-      zone has a fixed height in px, so the page count never depends on the machine's fonts; a text
-      that was cut is marked (data-elastic) and the foot says so. Every value renders escaped. --}}
+      zone has a fixed height in px, so the page count never depends on the machine's fonts; inside the
+      Gift and the Story, the lines each text may take are custom properties that print.mjs fits to the
+      box (fitZone); a text that was cut is marked (data-elastic) and the foot says so. Every value renders escaped. --}}
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
@@ -19,7 +20,7 @@
   @media print { body { padding: 10mm 0 0; } }
   @media screen { body { background: #ddd; padding: 12mm 0; } .sheet { background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35); } }
   img { display: block; }
-  .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-rows: 92px 64px minmax(0, 1fr) 286px 18px; row-gap: 8px; }
+  .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-rows: 92px 64px minmax(0, 1fr) 150px 18px; row-gap: 8px; }
   h1, h2, .ring .v { font-family: "PC Heading", Georgia, serif; font-weight: normal; }
   .k { font-size: 6.5pt; line-height: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #444; }
   .note { font-size: 8pt; line-height: 15px; font-style: italic; color: #555; }
@@ -58,27 +59,34 @@
   .bx.beyond .box { border-color: #aaa; }
   .cell.list .row { display: flex; align-items: center; gap: 4px; height: 15px; font-size: 8pt; line-height: 15px; white-space: nowrap; }
 
-  /* The middle: the Story beside the Gift */
-  .middle { display: grid; grid-template-columns: 84mm minmax(0, 1fr); column-gap: 6mm; min-height: 0; }
+  /* The middle: the Story over the features, beside the Gift. Line counts are fitted (print.mjs). */
+  .middle { display: grid; grid-template-columns: 64mm minmax(0, 1fr); column-gap: 6mm; min-height: 0; }
+  .side { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+  .story { --story: 3; flex: 1 1 auto; min-height: 0; }
+  .features { flex: none; height: 128px; }
   .field { margin-bottom: 5px; }
   .field .k { display: block; height: 13px; }
-  .clamp { font-size: 9pt; line-height: 15px; max-height: 45px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .clamp { font-size: 9pt; line-height: 15px; max-height: calc(var(--story, 3) * 15px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--story, 3); }
   .clamp.two { max-height: 30px; -webkit-line-clamp: 2; }
+  .gift { --intro: 1; --items: 1; --at: 3; --mishap: 1; }
+  .intro, .items { font-size: 9pt; line-height: 15px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
+  .intro { max-height: calc(var(--intro) * 15px); -webkit-line-clamp: var(--intro); }
+  .items { max-height: calc(var(--items) * 15px); -webkit-line-clamp: var(--items); }
   h2 { font-size: 15pt; line-height: 20px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h3 { font-size: 7.5pt; line-height: 13px; height: 13px; margin: 2px 0; text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 1px solid #000; white-space: nowrap; }
-  .one { height: 15px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ability { margin-bottom: 3px; }
   .an { font-size: 8.5pt; line-height: 13px; height: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .an .lv { font-weight: normal; font-size: 6.5pt; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin-right: 3px; }
-  .at { font-size: 8pt; line-height: 11px; max-height: 33px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .at { font-size: 8pt; line-height: 11px; max-height: calc(var(--at) * 11px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--at); }
   .ability.locked { color: #888; }
   .ability.locked .an .lv { color: #888; }
-  .mishap { display: flex; gap: 5px; height: 15px; line-height: 15px; font-size: 8pt; white-space: nowrap; overflow: hidden; }
+  .mishap { display: flex; gap: 5px; padding: 2px 0; font-size: 8pt; line-height: 11px; }
   .mishap .mn { flex: none; width: 16px; color: #444; }
-  .mishap .mt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mishap .mt { flex: 1 1 auto; min-width: 0; max-height: calc(var(--mishap) * 11px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--mishap); }
 
-  /* The bottom: the purse beside the features */
-  .bottom { display: grid; grid-template-columns: 104mm minmax(0, 1fr); column-gap: 6mm; height: 286px; }
+  /* The bottom: the purse, two lists side by side, then "+N more" and the slots carried */
+  .bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) 14px; column-gap: 6mm; height: 150px; }
+  .purse-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; }
   .item, h3.cols { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px 60px; column-gap: 6px; }
   .features .item, .features h3.cols { grid-template-columns: minmax(0, 1fr) 60px; }
   h3.cols { border-bottom: 1px solid #000; }
@@ -86,8 +94,7 @@
   .item { height: 16px; line-height: 16px; font-size: 8.5pt; border-bottom: 1px dotted #999; }
   .item .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .num { text-align: right; white-space: nowrap; overflow: hidden; }
-  .more, .foot { height: 14px; line-height: 14px; font-size: 7.5pt; color: #333; }
-  .foot { text-align: right; }
+  .more, .foot, .purse-foot { height: 14px; line-height: 14px; font-size: 7.5pt; color: #333; }
 
   /* The foot: the system's line, and a word when text was cut */
   footer { display: flex; justify-content: space-between; gap: 8px; height: 18px; font-size: 7pt; line-height: 17px; color: #555; border-top: 1px solid #999; white-space: nowrap; overflow: hidden; }
@@ -119,22 +126,29 @@
   </section>
 
   <section class="middle">
-    <div class="col story" data-zone="story">
-      {{#each story}}<div class="field"><span class="k">{{label}}</span><div class="clamp" data-elastic>{{text}}</div></div>{{/each}}
-      <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.Appearance"}}</span><div class="clamp" data-elastic>{{appearance}}</div></div>
-      <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.OtherTalents"}}</span><div class="clamp two" data-elastic>{{otherTalents}}</div></div>
+    <div class="side">
+      <div class="col story" data-zone="story" data-elastic>
+        {{#each story}}<div class="field"><span class="k">{{label}}</span><div class="clamp" data-elastic>{{text}}</div></div>{{/each}}
+        <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.Appearance"}}</span><div class="clamp" data-elastic>{{appearance}}</div></div>
+        <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.OtherTalents"}}</span><div class="clamp two" data-elastic>{{otherTalents}}</div></div>
+      </div>
+      <div class="col features" data-zone="features">
+        <h3 class="cols"><span>{{localize "PUMPKINCOACH.Sheet.Tab.special"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Roll"}}</span></h3>
+        {{#each features}}<div class="item"><span class="nm">{{name}}</span><span class="num">{{formula}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.Special.Empty"}}</div>{{/each}}
+        {{#if featuresMore}}<div class="more">{{featuresMore}}</div>{{/if}}
+      </div>
     </div>
-    <div class="col gift" data-zone="gift">
+    <div class="col gift" data-zone="gift" data-elastic>
       {{#if gift}}
       <h2>{{gift.name}}</h2>
-      <div class="one" data-elastic>{{gift.intro}}</div>
-      <div class="one" data-elastic>{{#if gift.items}}<span class="k">{{localize "PUMPKINCOACH.Sheet.GiftItems"}}</span> {{gift.items}}{{/if}}</div>
+      <div class="intro" data-elastic>{{gift.intro}}</div>
+      <div class="items" data-elastic>{{#if gift.items}}<span class="k">{{localize "PUMPKINCOACH.Sheet.GiftItems"}}</span> {{gift.items}}{{/if}}</div>
       <h3>{{localize "PUMPKINCOACH.Sheet.Innate"}}</h3>
       {{#each gift.innate}}<div class="ability"><div class="an">{{name}}</div><div class="at" data-elastic>{{text}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       <h3>{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</h3>
       {{#each gift.special}}<div class="ability{{#unless unlocked}} locked{{/unless}}"><div class="an"><span class="lv">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span>{{name}}</div><div class="at" data-elastic>{{text}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       <h3>{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</h3>
-      {{#each gift.mishaps}}<div class="mishap" data-elastic><span class="mn">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="mt"><b>{{name}}</b>{{#if text}} {{text}}{{/if}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
+      {{#each gift.mishaps}}<div class="mishap"><span class="mn">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="mt" data-elastic><b>{{name}}</b>{{#if text}} {{text}}{{/if}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       {{else}}
       <h2>{{localize "PUMPKINCOACH.Sheet.Gift"}}</h2>
       <div class="note">{{localize "PUMPKINCOACH.Sheet.NoGift"}}</div>
@@ -142,18 +156,12 @@
     </div>
   </section>
 
-  <section class="bottom">
-    <div class="col purse" data-zone="purse">
+  <section class="bottom purse" data-zone="purse">
+    {{#each purseColumns}}<div class="col">
       <h3 class="cols"><span>{{localize "PUMPKINCOACH.Sheet.Tab.purse"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Weight"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Quantity"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Roll"}}</span></h3>
-      {{#each purse}}<div class="item"><span class="nm">{{name}}</span><span class="num">{{slots}}</span><span class="num">{{#if uses}}{{uses.value}}/{{uses.max}}{{else}}{{quantity}}{{/if}}</span><span class="num">{{formula}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.Purse.Empty"}}</div>{{/each}}
-      {{#if purseMore}}<div class="more">{{purseMore}}</div>{{/if}}
-      <div class="foot">{{slots}}</div>
-    </div>
-    <div class="col features" data-zone="features">
-      <h3 class="cols"><span>{{localize "PUMPKINCOACH.Sheet.Tab.special"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Roll"}}</span></h3>
-      {{#each features}}<div class="item"><span class="nm">{{name}}</span><span class="num">{{formula}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.Special.Empty"}}</div>{{/each}}
-      {{#if featuresMore}}<div class="more">{{featuresMore}}</div>{{/if}}
-    </div>
+      {{#each this}}<div class="item"><span class="nm">{{name}}</span><span class="num">{{slots}}</span><span class="num">{{#if uses}}{{uses.value}}/{{uses.max}}{{else}}{{quantity}}{{/if}}</span><span class="num">{{formula}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.Purse.Empty"}}</div>{{/each}}
+    </div>{{/each}}
+    <div class="purse-foot"><span>{{purseMore}}</span><span>{{slots}}</span></div>
   </section>
 
   <footer data-zone="footer"><span>{{footer}}</span><span class="continues">{{localize "PUMPKINCOACH.Print.Clipped"}}</span></footer>

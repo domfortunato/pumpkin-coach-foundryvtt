@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 2026-12-01: the print page gives the Gift more room: its column is wider and taller, and its
+  introduction, items, abilities and Mishaps take as many lines as fit, so a short Gift prints whole.
+  The purse prints in two lists side by side, and the features sit under the Story. A Mishap cut
+  short is now marked like the rest.
 - 2026-12-01: **Pumpkin Coach is now a game system of its own**, no longer a module on another
   system: its own data models, a sheet for items and features and one for characters who are not
   Princesses, its own fonts and dice icons, and Lydia Comer's portraits as the picker's default

@@ -6,15 +6,55 @@
 
 /** One fixed page in mm: the A4 and US Letter intersection, so a Princess is one page on either paper. */
 export const PAGE = { width: 186, height: 261 }
-/** Rows the purse prints before "+N more", and the features. */
+/** Rows the purse prints before "+N more" (in two lists side by side), and the features. */
 export const PURSE_ROWS = 14
+export const PURSE_COLUMN_ROWS = 7
 export const FEATURE_ROWS = 6
+
+/**
+ * How many lines each clamped text of a zone may take, roomiest first (CSS custom properties on the
+ * zone). The page tries each in turn and keeps the first whose text fits the zone's fixed box, so a
+ * short Gift prints whole and a long one shares its room out; the last step is the tightest.
+ */
+export const GIFT_FIT = [
+  { intro: 4, items: 3, at: 8, mishap: 3 },
+  { intro: 4, items: 2, at: 7, mishap: 2 },
+  { intro: 3, items: 2, at: 6, mishap: 2 },
+  { intro: 3, items: 2, at: 5, mishap: 2 },
+  { intro: 3, items: 2, at: 5, mishap: 1 },
+  { intro: 2, items: 2, at: 4, mishap: 1 },
+  { intro: 2, items: 1, at: 4, mishap: 1 },
+  { intro: 1, items: 1, at: 3, mishap: 1 }
+]
+export const STORY_FIT = [{ story: 5 }, { story: 4 }, { story: 3 }]
 
 /** The first `cap` rows, and how many were left off. */
 export const capRows = (rows, cap) => {
   const list = Array.isArray(rows) ? rows : []
   const n = Math.max(0, Number(cap) || 0)
   return { rows: list.slice(0, n), more: Math.max(0, list.length - n) }
+}
+
+/** Rows in lists of `per` rows each, the first list first; one empty list when there are none. */
+export const splitColumns = (rows, per) => {
+  const list = Array.isArray(rows) ? rows : []
+  const n = Math.max(1, Number(per) || 1)
+  const out = []
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n))
+  return out.length ? out : [[]]
+}
+
+/**
+ * Fit a zone: set each step's line counts on it as custom properties until its content fits its
+ * box; the step kept (the last when none fits, and the zone is then marked as cut).
+ */
+export const fitZone = (zone, steps) => {
+  if (!zone || !steps?.length) return null
+  for (const step of steps) {
+    for (const [key, value] of Object.entries(step)) zone.style.setProperty(`--${key}`, String(value))
+    if (zone.scrollHeight <= zone.clientHeight + 1) return step
+  }
+  return steps.at(-1)
 }
 
 /** Her portrait: the actor's picture unless it is Foundry's blank one, then the prototype token's, else none. */

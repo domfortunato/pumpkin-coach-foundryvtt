@@ -1,10 +1,48 @@
 // The print page's arithmetic, over invented values.
 import { expect, test } from 'vitest'
-import { FEATURE_ROWS, PAGE, PURSE_ROWS, absoluteUrl, capRows, diceBoxes, flatText, isAbsolute, portraitOf } from '../../scripts/sheet/print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, isAbsolute, portraitOf, splitColumns } from '../../scripts/sheet/print-layout.mjs'
 
 test('the page is the A4 and Letter intersection, and the caps are set', () => {
   expect(PAGE).toEqual({ width: 186, height: 261 })
   expect(PURSE_ROWS).toBeGreaterThan(FEATURE_ROWS)
+  expect(PURSE_ROWS % PURSE_COLUMN_ROWS).toBe(0)
+})
+
+test('the purse splits into lists of so many rows, the first list first', () => {
+  expect(splitColumns(['a', 'b', 'c'], 2)).toEqual([['a', 'b'], ['c']])
+  expect(splitColumns(['a', 'b'], 7)).toEqual([['a', 'b']])
+  expect(splitColumns([], 7)).toEqual([[]])
+  expect(splitColumns(undefined, 7)).toEqual([[]])
+})
+
+test('each fit step is no roomier than the one before it', () => {
+  for (const steps of [GIFT_FIT, STORY_FIT]) {
+    for (let i = 1; i < steps.length; i++) {
+      for (const key of Object.keys(steps[0])) expect(steps[i][key]).toBeLessThanOrEqual(steps[i - 1][key])
+    }
+  }
+  expect(GIFT_FIT.at(-1)).toEqual({ intro: 1, items: 1, at: 3, mishap: 1 })
+  expect(STORY_FIT.at(-1)).toEqual({ story: 3 })
+})
+
+/** A zone whose content is 20 px a line of `at`, in a box of `room` px. */
+const zone = room => {
+  const props = {}
+  return { props, clientHeight: room, style: { setProperty: (k, v) => { props[k] = v } }, get scrollHeight () { return Number(props['--at'] ?? 3) * 20 } }
+}
+
+test('a zone keeps the roomiest step that fits its box, or the tightest when none does', () => {
+  const steps = [{ at: 8 }, { at: 5 }, { at: 3 }]
+  const roomy = zone(200)
+  expect(fitZone(roomy, steps)).toEqual({ at: 8 })
+  expect(roomy.props['--at']).toBe('8')
+  const middling = zone(110)
+  expect(fitZone(middling, steps)).toEqual({ at: 5 })
+  const tight = zone(10)
+  expect(fitZone(tight, steps)).toEqual({ at: 3 })
+  expect(tight.props['--at']).toBe('3')
+  expect(fitZone(null, steps)).toBe(null)
+  expect(fitZone(zone(10), [])).toBe(null)
 })
 
 test('rows past the cap are counted, not shown', () => {

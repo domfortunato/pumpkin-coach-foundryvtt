@@ -17,7 +17,7 @@ import { bySortThenName, usesOf } from '../chargen/order.mjs'
 import { SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { giftView } from './gift-view.mjs'
-import { FEATURE_ROWS, PURSE_ROWS, absoluteUrl, capRows, diceBoxes, flatText, portraitOf } from './print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, portraitOf, splitColumns } from './print-layout.mjs'
 import { heartDiceAvailable } from './rolls.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -58,7 +58,7 @@ export const printPrincess = (actor, { from } = {}) => {
 
 /**
  * Write the page into an open window and settle it: fonts and the portrait loaded (three seconds
- * at most), then the clipped marks. Apart from printing, so a check can measure the page.
+ * at most), the Gift and the Story given as many lines as their boxes hold, then the clipped marks. Apart from printing, so a check can measure the page.
  */
 export const buildPrintPage = async (win, actor) => {
   const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, await printContext(actor))
@@ -74,6 +74,8 @@ export const buildPrintPage = async (win, actor) => {
     })
     : Promise.resolve()
   await Promise.race([Promise.all([loaded, win.document.fonts?.ready ?? Promise.resolve()]), settle])
+  fitZone(win.document.querySelector('.gift'), GIFT_FIT)
+  fitZone(win.document.querySelector('.story'), STORY_FIT)
   markClipped(win.document)
   return win.document
 }
@@ -128,7 +130,7 @@ export const printContext = async actor => {
     appearance: await prose('appearance'),
     otherTalents: await prose('otherTalents'),
     gift: gift ? { name: giftName, intro: gift.intro, items: gift.items, innate: gift.innate, special: gift.special, mishaps: gift.mishaps } : null,
-    purse: purse.rows,
+    purseColumns: splitColumns(purse.rows, PURSE_COLUMN_ROWS),
     purseMore: purse.more ? F('PUMPKINCOACH.Print.More', { n: purse.more }) : '',
     slots: F('PUMPKINCOACH.Sheet.Purse.Slots', { n: items.reduce((n, i) => n + i.slots, 0) }),
     features: feats.rows,
