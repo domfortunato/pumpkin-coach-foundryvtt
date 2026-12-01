@@ -914,7 +914,11 @@
 .pc-npc .pc-npc-list-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--pc-accent); }
 .pc-npc .pc-npc-add { width: auto; height: 26px; padding: 0 8px; font-size: 13px; }
 .pc-npc .pc-npc-item { display: grid; grid-template-columns: 1fr 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
-.pc-npc .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; }
+/* The rows' buttons are plain text and icons: the themed window's button frame (.pc-themed above,
+   more specific than a class pair) is undone here by naming the window too. */
+.pc-npc-sheet.application > .window-content .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; color: var(--pc-ink); }
+.pc-npc-sheet.application > .window-content .pc-npc-item button:hover,
+.pc-npc-sheet.application > .window-content .pc-npc-item button:focus-visible { background: var(--pc-soft); outline: none; }
 .pc-npc .pc-npc-item button.pc-npc-name, .pc-npc .pc-npc-item span.pc-npc-name { justify-self: start; text-align: left; font-weight: 600; }
 .pc-npc .pc-npc-num { text-align: center; }
 .pc-npc .pc-npc-controls { display: flex; justify-content: flex-end; }
