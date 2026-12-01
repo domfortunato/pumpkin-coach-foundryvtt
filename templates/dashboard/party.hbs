@@ -1,0 +1,80 @@
+{{!-- The dashboard's Party page (scripts/dashboard/party.mjs; Air Bladder's Party sheet, ported): one row a
+      Princess in the Party folder, in marching order. One root element, the page's tab, so turning a
+      page hides it without a render. A tick per row and a select-all; the bulk buttons act on the
+      ticked rows and are off until one is ticked. A row is dragged to change the order; an item dropped
+      on a row is hers. Each value cell carries data-col, which the probe reads; a ratio is written with
+      no spaces round the slash. Colour does the warning: red, amber. --}}
+<div class="pc-tab pc-party tab {{pageTabs.party.cssClass}}" data-group="page" data-tab="party">
+  {{#if offerFolder}}
+  <div class="pc-party-offer">
+    <span class="pc-hint">{{#if folder}}{{localize "PUMPKINCOACH.Dashboard.Party.FolderHint" folder=folder}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.NoFolderHint"}}{{/if}}</span>
+    <button type="button" id="pc-party-file" class="pc-button" data-action="fileParty"><i class="fa-solid fa-folder-plus" inert></i> {{offerLabel}}</button>
+  </div>
+  {{/if}}
+  {{#if rows.length}}
+  <div class="pc-party-bulk" role="toolbar" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.BulkLabel'}}">
+    <span class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Party.BulkLabel"}}</span>
+    <select id="pc-party-ailment" data-ailment aria-label="{{localize 'PUMPKINCOACH.Sheet.Ailments'}}">
+      {{#each ailments}}<option value="{{key}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+    {{#each bulk}}
+    <button type="button" id="pc-party-bulk-{{id}}" class="pc-button" data-action="partyBulk" data-bulk="{{id}}"{{#if @root.nonePicked}} disabled{{/if}}>{{label}}</button>
+    {{/each}}
+    <span class="pc-hint pc-party-drop-hint">{{localize "PUMPKINCOACH.Dashboard.Party.DropHint"}}</span>
+  </div>
+  <div class="pc-party-scroll">
+    <table class="pc-party-table">
+      <thead>
+        <tr>
+          <th class="pc-party-pick"><input type="checkbox" id="pc-party-pick-all" data-pick-all{{#if allPicked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.PickAll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.PickAll'}}"></th>
+          <th class="pc-party-order" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.OrderTip'}}">#</th>
+          <th class="pc-party-name">{{localize "PUMPKINCOACH.Dashboard.Party.Princess"}}</th>
+          <th>{{localize "PUMPKINCOACH.Dashboard.Party.Player"}}</th>
+          <th>{{localize "PUMPKINCOACH.Sheet.Pronouns"}}</th>
+          <th>{{localize "PUMPKINCOACH.Sheet.Gift"}}</th>
+          <th class="pc-party-num">{{localize "PUMPKINCOACH.Sheet.Level"}}</th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.HpTip'}}">{{localize "PUMPKINCOACH.Dashboard.Party.Hp"}}</th>
+          {{#each virtueHeads}}<th class="pc-party-num">{{this}}</th>{{/each}}
+          <th class="pc-party-num">{{localize "PUMPKINCOACH.Dashboard.Party.Armor"}}</th>
+          <th class="pc-party-num">{{localize "PUMPKINCOACH.Dashboard.Party.Coins"}}</th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.CarryTip'}}">{{localize "PUMPKINCOACH.Dashboard.Party.Carry"}}</th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.HeartTip'}}"><i class="fa-solid fa-heart" inert></i></th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.GiftDiceTip'}}"><i class="fa-solid fa-gift" inert></i></th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.LightHead'}}"><i class="fa-solid fa-candle-holder" inert></i></th>
+          <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.MealsTip'}}"><i class="fa-solid fa-apple-whole" inert></i></th>
+          <th>{{localize "PUMPKINCOACH.Sheet.Ailments"}}</th>
+          <th class="pc-party-num">{{localize "PUMPKINCOACH.Sheet.Trauma"}}</th>
+          <th class="pc-party-notes" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.NotesTip'}}">{{localize "PUMPKINCOACH.Dashboard.Party.Notes"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each rows as |row|}}
+        <tr data-actor-id="{{row.id}}">
+          <td class="pc-party-pick" data-col="pick"><input type="checkbox" id="pc-party-pick-{{row.id}}" data-pick{{#if row.picked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.Pick' name=row.name}}"></td>
+          <td class="pc-party-order" data-col="order"><i class="fa-solid fa-grip-vertical" inert></i> {{row.position}}</td>
+          <td class="pc-party-name" data-col="name"><a data-action="openSheet"><img src="{{row.img}}" alt="" loading="lazy">{{row.name}}</a></td>
+          <td class="pc-party-wrap" data-col="player">{{row.player}}</td>
+          <td class="pc-party-wrap" data-col="pronouns">{{row.pronouns}}</td>
+          <td class="pc-party-wrap" data-col="gift">{{row.gift}}</td>
+          <td class="pc-party-num" data-col="level">{{row.level}}</td>
+          <td class="pc-party-num pc-tone-{{row.hp.tone}}" data-col="hp" data-tone="{{row.hp.tone}}">{{row.hp.value}}/{{row.hp.max}}</td>
+          {{#each row.virtues}}<td class="pc-party-num" data-col="{{key}}">{{value}}</td>{{/each}}
+          <td class="pc-party-num" data-col="armor">{{row.armor}}</td>
+          <td class="pc-party-num" data-col="coins">{{row.coins}}</td>
+          <td class="pc-party-num pc-tone-{{row.carry.tone}}" data-col="carry" data-tone="{{row.carry.tone}}">{{row.carry.used}}/{{row.carry.max}}</td>
+          <td class="pc-party-num pc-tone-{{row.heart.tone}}" data-col="heart" data-tone="{{row.heart.tone}}">{{row.heart.left}}/{{row.heart.of}}</td>
+          <td class="pc-party-num pc-tone-{{row.giftDice.tone}}" data-col="giftDice" data-tone="{{row.giftDice.tone}}">{{row.giftDice.left}}/{{row.giftDice.of}}</td>
+          <td class="pc-party-num{{#if row.light}} pc-tone-{{row.light.tone}}{{/if}}" data-col="light"{{#if row.light}} data-tone="{{row.light.tone}}" data-tooltip-text="{{row.light.tip}}"{{/if}}>{{#if row.light}}{{row.light.uses}}{{/if}}</td>
+          <td class="pc-party-num pc-tone-{{row.meals.tone}}" data-col="meals" data-tone="{{row.meals.tone}}">{{row.meals.n}}</td>
+          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}</td>
+          <td class="pc-party-num pc-tone-{{row.trauma.tone}}" data-col="trauma" data-tone="{{row.trauma.tone}}">{{row.trauma.n}}/{{row.trauma.of}}</td>
+          <td class="pc-party-notes" data-col="notes"><input type="text" id="pc-party-note-{{row.id}}" data-note value="{{row.note}}" maxlength="{{@root.noteMax}}" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.Notes'}}"></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="pc-hint">{{#if folder}}{{localize "PUMPKINCOACH.Dashboard.Party.EmptyFolder" folder=folder}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.NoFolder"}}{{/if}}</p>
+  {{/if}}
+</div>

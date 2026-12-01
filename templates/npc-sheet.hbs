@@ -1,0 +1,64 @@
+{{!-- The sheet of anyone who is not a Princess (scripts/sheet/npc-sheet.mjs). --}}
+<section class="pc-doc pc-npc">
+  <header class="pc-doc-head">
+    <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+    <input type="text" name="name" class="pc-doc-name" value="{{actor.name}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}">
+    {{#if editable}}<button type="button" class="pc-doc-d20" data-action="rollD20" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
+  </header>
+  {{#unless limited}}
+  <div class="pc-npc-virtues">
+    {{#each virtues}}
+    <div class="pc-npc-virtue">
+      {{#if @root.editable}}<button type="button" class="pc-npc-test" data-action="rollVirtue" data-virtue="{{key}}"><i class="fa-solid fa-dice-d20" inert></i> {{label}}</button>{{else}}<span class="pc-doc-label">{{label}}</span>{{/if}}
+      <input type="number" name="system.virtues.{{key}}.value" value="{{value}}" min="0" step="1" aria-label="{{label}}">
+    </div>
+    {{/each}}
+  </div>
+  <div class="pc-doc-fields">
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
+      <span class="pc-npc-pair"><input type="number" name="system.hp.value" value="{{source.hp.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HeartPoints'}}"> / <input type="number" name="system.hp.max" value="{{source.hp.max}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpMax'}}"></span>
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
+      <input type="number" name="system.armor.value" value="{{source.armor.value}}" min="0" step="1">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Npc.Save"}}</span>
+      <input type="number" name="system.save.value" value="{{source.save.value}}" min="0" step="1">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Sheet.Level"}}</span>
+      <input type="number" name="system.level.value" value="{{source.level.value}}" min="1" step="1">
+    </label>
+  </div>
+  <div class="pc-npc-ailments">
+    {{#each ailments}}
+    <label class="pc-npc-tick"><input type="checkbox" name="system.ailments.{{key}}"{{#if checked}} checked{{/if}}> {{label}}</label>
+    {{/each}}
+  </div>
+  {{#each lists}}
+  <div class="pc-npc-list">
+    <div class="pc-npc-list-top">
+      <span class="pc-doc-label">{{localize label}}</span>
+      {{#if @root.editable}}<button type="button" class="pc-npc-add" data-action="itemCreate" data-type="{{type}}"><i class="fa-solid fa-plus" inert></i> {{localize add}}</button>{{/if}}
+    </div>
+    {{#each rows}}
+    <div class="pc-npc-item" data-item-id="{{id}}">
+      {{#if @root.editable}}<button type="button" class="pc-npc-name" data-action="itemPost" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{name}}</button>{{else}}<span class="pc-npc-name">{{name}}</span>{{/if}}
+      <span class="pc-npc-num">{{#if ../counted}}{{quantity}}{{/if}}</span>
+      <span class="pc-npc-num">{{#if formula}}{{#if @root.editable}}<button type="button" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}">{{formula}}</button>{{else}}{{formula}}{{/if}}{{/if}}</span>
+      <span class="pc-npc-controls">
+        <button type="button" data-action="itemEdit" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}"><i class="fa-solid fa-feather-pointed" inert></i></button>
+        {{#if @root.editable}}<button type="button" data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+      </span>
+    </div>
+    {{/each}}
+  </div>
+  {{/each}}
+  <div class="pc-doc-prose">
+    <span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.Notes"}}</span>
+    <prose-mirror name="system.notes" value="{{notes.value}}" {{#if editable}}toggled{{/if}} data-document-uuid="{{actor.uuid}}">{{{notes.enriched}}}</prose-mirror>
+  </div>
+  {{/unless}}
+</section>

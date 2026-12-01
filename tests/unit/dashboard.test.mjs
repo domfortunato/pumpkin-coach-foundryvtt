@@ -1,0 +1,57 @@
+import { describe, expect, test } from 'vitest'
+import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, tableGroups, usesTotal } from '../../scripts/dashboard/rows.mjs'
+import { TABLES, specKey } from '../../scripts/rulebook/catalogue.mjs'
+
+describe('the Party page', () => {
+  const members = [{ id: 'c', name: 'Clementine' }, { id: 'a', name: 'Apricot' }, { id: 'b', name: 'Bramble' }]
+
+  test('the marching order keeps the stored ids still in the party, then the rest by name', () => {
+    expect(inMarchingOrder(members, ['b', 'gone', 'c']).map(m => m.id)).toEqual(['b', 'c', 'a'])
+    expect(inMarchingOrder(members, null).map(m => m.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  test('a row dropped on a later row goes after it, on an earlier row before it', () => {
+    expect(movedInOrder(['a', 'b', 'c'], 'a', 'b')).toEqual(['b', 'a', 'c'])
+    expect(movedInOrder(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
+    expect(movedInOrder(['a', 'b', 'c'], 'a', 'a')).toBeNull()
+    expect(movedInOrder(['a', 'b'], 'x', 'a')).toBeNull()
+  })
+
+  test('the warnings: Heart Points, what she carries against double her Resolve, dice and uses', () => {
+    expect([hpTone(0, 6), hpTone(3, 6), hpTone(6, 6)]).toEqual(['alert', 'warn', ''])
+    expect(carryOf(9, 4)).toEqual({ used: 9, max: 8, tone: 'alert' })
+    expect(carryOf(8, 4).tone).toBe('warn')
+    expect(carryOf(3, 4).tone).toBe('')
+    expect(diceLeft({ a: true, b: false, c: true }, ['a', 'b', 'c', 'd', 'e'], 3)).toEqual({ left: 1, of: 3, tone: '' })
+    expect(diceLeft({ a: true }, ['a', 'b'], 1)).toEqual({ left: 0, of: 1, tone: 'alert' })
+    expect(usesTotal([{ value: 2 }, null, { value: 3 }])).toBe(5)
+  })
+})
+
+describe('the Tables page', () => {
+  const creation = TABLES.find(t => t.group !== 'sheet')
+  const sheet = TABLES.find(t => t.group === 'sheet')
+  const book = (id, key, extra = {}) => ({ id, name: `Table ${id}`, flags: { 'pumpkin-coach': { key, rulebook: { source: 'core' }, ...extra } } })
+
+  test("the books' tables go on Creation and Gifts by the import's flags, the GM's on Market and Yours", () => {
+    const groups = tableGroups([
+      book('s', specKey(sheet)),
+      book('c', specKey(creation)),
+      book('g2', 'jam-2', { gift: 2 }),
+      book('g1', 'jam-1', { gift: 1 }),
+      book('shared', 'not-in-the-catalogue'),
+      { id: 'm', name: 'Market: Teacups', flags: {} },
+      { id: 'y', name: 'Biscuit tins', flags: {} }
+    ], { giftName: n => `Gift ${n}: Marmalade` })
+    expect(groups.creation.map(g => [g.head, g.tables.map(t => t.id)])).toEqual([['creation', ['c']], ['sheet', ['s']]])
+    expect(groups.gifts.map(g => g.head)).toEqual(['shared', 'Gift 1: Marmalade', 'Gift 2: Marmalade'])
+    expect(groups.market[0].tables.map(t => t.id)).toEqual(['m'])
+    expect(groups.yours[0].tables.map(t => t.id)).toEqual(['y'])
+  })
+
+  test('a tab with nothing on it has no groups', () => {
+    const groups = tableGroups([{ id: 'y', name: 'Spoons', flags: {} }])
+    expect(groups.creation).toEqual([])
+    expect(groups.market).toEqual([])
+  })
+})

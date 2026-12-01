@@ -1,0 +1,14 @@
+{{!-- The creation card (scripts/chargen/create.mjs): every step, what came of it, the dice. --}}
+<div class="pumpkin-coach pc-card pc-chargen-card">
+  <header class="pc-card-title"><h3><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{title}}</h3></header>
+  <ul class="pc-steps">
+    {{#each steps}}
+    <li><span class="pc-label">{{this.label}}</span> <span class="pc-text">{{this.text}}</span>{{#if this.dice}} <span class="pc-dice">{{this.dice}}</span>{{/if}}</li>
+    {{/each}}
+  </ul>
+  {{#if notes.length}}
+  <ul class="pc-notes">
+    {{#each notes}}<li>{{this}}</li>{{/each}}
+  </ul>
+  {{/if}}
+</div>

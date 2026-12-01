@@ -1,0 +1,34 @@
+# A release is a pushed tag vX.Y.Z: this builds system.zip from the tag with `git archive` (which
+# leaves out the working notes, tests and tooling, by .gitattributes) and attaches it and
+# system.json to the GitHub release that Foundry's installer reads.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: The tag is the manifest's version
+        run: |
+          version=$(node -p "require('./system.json').version")
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME is not system.json's version $version"; exit 1; }
+          node -e "const m=require('./system.json'); if(!m.download.endsWith('/releases/download/v'+m.version+'/system.zip')) { console.error('download does not name this version'); process.exit(1) }"
+      - name: Build system.zip
+        run: git archive --format=zip --output=system.zip "$GITHUB_REF_NAME"
+      - name: No book and no working notes in the zip
+        run: |
+          unzip -l system.zip | awk '{print $4}' > files.txt
+          ! grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^CLAUDE\.md$' files.txt
+          grep -q '^system.json$' files.txt && grep -q '^LICENSE.txt$' files.txt && grep -q '^art/lydia-comer/license.txt$' files.txt
+      - uses: ncipollo/release-action@v1
+        with:
+          artifacts: "system.json,system.zip"
+          generateReleaseNotes: true

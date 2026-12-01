@@ -1,0 +1,49 @@
+{{!-- The marketplace window (scripts/market/market-app.mjs): the Princess shopping, her coins, the
+      search box, the price legend from the GM's table, and the aisles out of the GM's tables. --}}
+<div class="pc-body">
+  <div class="pc-market-head">
+    <label class="pc-market-for">
+      <span>{{localize "PUMPKINCOACH.Market.For"}}</span>
+      <select class="pc-market-actor">
+        {{#each actors}}<option value="{{id}}"{{#if selected}} selected{{/if}}>{{name}}</option>{{/each}}
+      </select>
+    </label>
+    {{#if actor}}
+    <span class="pc-market-coins" data-tooltip-text="{{coinName}}"><i class="fa-solid fa-coins" inert></i> {{#if hasCoins}}{{localize "PUMPKINCOACH.Market.Coins" n=coins}}{{else}}{{localize "PUMPKINCOACH.Market.NoCoinsShort"}}{{/if}}</span>
+    {{/if}}
+    <input type="search" class="pc-market-search" value="{{query}}" placeholder="{{localize 'PUMPKINCOACH.Market.Search'}}">
+  </div>
+  {{#unless actors.length}}<p class="pc-warning">{{localize "PUMPKINCOACH.Market.NoPrincess"}}</p>{{/unless}}
+  {{#if legend.length}}
+  <details class="pc-market-legend" data-sync="legend">
+    <summary>{{localize "PUMPKINCOACH.Market.Legend"}}</summary>
+    <ul>{{#each legend}}<li><strong>{{localize "PUMPKINCOACH.Market.Coins" n=amount}}</strong>: {{text}}</li>{{/each}}</ul>
+  </details>
+  {{/if}}
+  <div class="pc-market-list">
+    {{#if empty}}<p class="hint">{{localize "PUMPKINCOACH.Market.Empty"}}</p>{{/if}}
+    {{#each aisles}}
+    <details class="pc-aisle" data-sync="aisle-{{id}}" open>
+      <summary><span class="pc-aisle-name">{{label}}</span> <span class="pc-aisle-count">{{items.length}}</span></summary>
+      {{#each items}}
+      <div class="pc-market-row" data-key="{{key}}" data-search="{{search}}">
+        <span class="pc-market-name">
+          <span class="pc-market-title">{{name}}</span>
+          {{#if description}}<span class="pc-market-desc">{{description}}</span>{{/if}}
+        </span>
+        <span class="pc-market-slots" data-tooltip-text="{{localize 'PUMPKINCOACH.Market.SlotsTip'}}"><i class="fa-solid fa-weight-hanging" inert></i> {{slots}}</span>
+        <span class="pc-market-price">
+          {{#if @root.unitBefore}}<span class="pc-market-unit">{{@root.unitBefore}}</span>{{/if}}
+          {{#if @root.canPrice}}<input type="number" class="pc-market-price-input" name="price-{{key}}" min="0" step="1" value="{{price}}" data-name="{{name}}" aria-label="{{localize 'PUMPKINCOACH.Market.PriceHint'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Market.PriceHint'}}">{{else}}<span class="pc-market-amount">{{price}}</span>{{/if}}
+          {{#if @root.unitAfter}}<span class="pc-market-unit">{{@root.unitAfter}}</span>{{/if}}
+        </span>
+        <span class="pc-market-actions">
+          <button type="button" data-action="buy" {{disabled buyDisabled}}><i class="fa-solid fa-coins" inert></i> {{localize "PUMPKINCOACH.Market.Buy"}}</button>
+          {{#if @root.canTake}}<button type="button" data-action="take" data-tooltip-text="{{localize 'PUMPKINCOACH.Market.TakeTip'}}" {{disabled takeDisabled}}><i class="fa-solid fa-hand" inert></i> {{localize "PUMPKINCOACH.Market.Take"}}</button>{{/if}}
+        </span>
+      </div>
+      {{/each}}
+    </details>
+    {{/each}}
+  </div>
+</div>

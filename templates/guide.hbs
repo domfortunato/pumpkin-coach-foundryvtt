@@ -1,0 +1,209 @@
+{{!-- The guide (scripts/welcome/guide-app.mjs): how to use Pumpkin Coach, in the system's own words.
+      English only for now; it explains the system and carries nothing of the book. --}}
+<div class="pc-body">
+  <nav class="pc-guide-contents">
+    <a data-action="jump" data-target="start">Before you start</a>
+    <a data-action="jump" data-target="books">Your books</a>
+    <a data-action="jump" data-target="tables">The tables</a>
+    <a data-action="jump" data-target="create">Creating a Princess</a>
+    <a data-action="jump" data-target="sheet">The Princess sheet</a>
+    <a data-action="jump" data-target="mode">Creation mode</a>
+    <a data-action="jump" data-target="market">The marketplace</a>
+    <a data-action="jump" data-target="give">Giving</a>
+    <a data-action="jump" data-target="settings">Settings</a>
+    <a data-action="jump" data-target="trouble">When something is wrong</a>
+  </nav>
+  <div class="pc-guide-body">
+    <section data-section="start">
+      <h2>{{title}} {{version}}</h2>
+      <p>Pumpkin Coach is a game system for the Perils &amp; Princesses books. It rolls up Princesses the way the rulebook does it, from the
+        tables in <strong>your own copy</strong> of the book, and gives each Princess a sheet of its own with the Gift's
+        text, the dice and a print page.</p>
+      <p>It ships none of the book: no tables, no text, no art. It knows only where the tables are on the page.
+        Your PDFs are read in your browser, from your copy, and what is read is written only into your world, after you
+        have looked it over.</p>
+      <p>You need the <strong>Core Rulebook</strong>, v1.2, as the "Digital Pages" PDF (one page per PDF page). The
+        three Gifts that are not in the Core Rulebook come from two separate purchases, if you have them:
+        <a href="https://outrider-creative.itch.io/the-princess-the-dragon" target="_blank" rel="noopener"><strong>The Princess and the Dragon</strong></a> ("Digital Pages"), an adventure with two Gifts, and the one-page
+        <strong>Bog Wisdom</strong> Gift PDF, which comes with the adventure <a href="https://outrider-creative.itch.io/the-secret-of-the-night-market" target="_blank" rel="noopener">The Secret of the Night Market</a>. The books are sold by
+        <a href="https://outrider-creative.itch.io/perils-and-princesses" target="_blank" rel="noopener">Outrider Creative on itch.io</a>.</p>
+      <p>Three things to do first, as the Game Master: put your PDFs where the server can read them, read and build
+        the tables, then create a Princess. The rest of this guide takes them in turn.</p>
+    </section>
+
+    <section data-section="books">
+      <h2>Your books</h2>
+      <p>Each book has two settings under <em>Configure Settings → Pumpkin Coach</em>: the <strong>path</strong> of its
+        PDF on the server, and its <strong>page offset</strong>. The easiest way to set a path is the import window
+        (below): <em>Choose from this computer</em> uploads the PDF into a <code>pumpkin-coach</code> folder at the root of
+        the server's user data, and fills the path in. <em>Pick a PDF already on the server</em> browses for one you have
+        put there yourself.</p>
+      <p>Only the path is stored, but the path is a world setting that every user's client receives, and a file in the
+        server's user data can be fetched by anyone logged in. So every user of the world can find your PDFs and download
+        them: put them only on a server whose users you trust with your books.</p>
+      <p>The page offset is the PDF page minus the printed page. In the "Digital Pages" PDFs printed page 1 is PDF
+        page 3, so the offset is 2; the one-page Bog Wisdom PDF has offset 0. The import window warns when a PDF has
+        a different number of pages from the edition the system was read from, which usually means another printing
+        and a different offset.</p>
+      <p>A book with no path is simply not read. The rows that would have come from it show as "not read", and the
+        Gifts it holds are not built.</p>
+    </section>
+
+    <section data-section="tables">
+      <h2>The tables</h2>
+      <p>Open <strong>Tables from your rulebook</strong>: the button at the foot of the Rollable Tables sidebar, or the
+        entry in the system's settings. {{#if isGM}}<button type="button" class="pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> Open it now</button>{{/if}}</p>
+      <p><strong>Read the tables</strong> reads every book that has a path and shows what it found: the
+        character-creation tables (names, Fairy Godmothers, the Gifts, personality, talents, the starting kit, clothes,
+        armor, the purse's three columns, the bonus item, weapons), the two tables the Princess sheet reads (what each
+        Virtue is tested for, and the Ailments), the two tables shared by every Gift (its items, its
+        talents), and then each Gift's own three tables (Innate Abilities, Special Abilities, Mishaps). Each one shows
+        how many rows were read and whether any are missing or doubled.</p>
+      <p>Open a table to check its rows, one per line: a number or a range, then the text. You can correct a row that
+        was read badly, or untick a table you do not want. Then <strong>Build the ticked tables</strong>. They become
+        roll tables in a "From your rulebook" folder, each Gift's own in a "Gifts" subfolder, named as the book names
+        them.</p>
+      <p>A table you have made or edited yourself is never overwritten. The review marks such a table "yours: kept"
+        and the build leaves it alone; delete or rename it if you want it rebuilt from the book. A table built by the
+        system and untouched since is rebuilt in place.</p>
+      <p>The Gifts table rolls a die the size of the number of Gifts built: a d8 from the Core Rulebook alone, a d11
+        with both supplements. Edit the table's formula if you want it otherwise; the edit is kept.</p>
+    </section>
+
+    <section data-section="create">
+      <h2>Creating a Princess</h2>
+      <p><strong>Create a Princess</strong>, at the foot of the Actors sidebar, opens a small window: a title
+        ("Princess" unless you say otherwise), a name (leave it blank to roll one), pronouns, the Gift (rolled, or one
+        of the Gifts table's rows), and whether to open the sheet. <strong>Roll and create</strong> rolls everything the
+        book rolls, in the book's order: the name, the Fairy Godmother, the Gift with its items and talents, the three
+        Virtues and Heart Points, the four personality lines, a hidden talent, the kit, clothes, armor, the purse and
+        the bonus item, and a weapon. The Princess is created with her items, and a card of every roll and die is
+        whispered to you and to her owners.</p>
+      <p>A table that is not built is skipped and the card says so; nothing is ever made up. A row that offers two
+        things ("this or that") takes one at random and the card shows both.</p>
+      <p><strong>A blank Princess</strong>, the window's other button, creates her with nothing rolled and opens her
+        sheet in creation mode (below), where each step is rolled or picked by hand. It needs no tables.</p>
+      <p>Players may create their own Princesses when the setting <em>Players may create Princesses</em> is on and
+        their role may create actors in this world. Each player then owns the Princess they made.</p>
+    </section>
+
+    <section data-section="sheet">
+      <h2>The Princess sheet</h2>
+      <p>The pages are a rail of icons beside the sheet, and her dice a second rail beneath it: a d20, and pools of
+        d6s and d4s. The foot of every page holds the sheet's colour theme. The pages, from the top:</p>
+      <ul>
+        <li><strong>Virtues</strong>, under her portrait (click it, or its list button, to choose one from your Game Master's portrait folder, or
+          roll its die for one at random) with her Gift beneath it (click it for the
+          Gifts page), name, level, pronouns, her appearance (click it to edit) and her Heart
+          Dice (one d4 per level; tick a die when it is spent, and <em>Roll</em> beside them offers the ones left): the
+          three Virtues (click a Virtue's name to test it: a d20 at or under the Virtue succeeds, with advantage or
+          disadvantage), Heart Points, Armor, then the Ailments (hover one to see what it does and how it ends, from
+          your tables) and Trauma. The Game Master can let players set their Heart Dice instead, 1 to 5, whatever the
+          level, in the system's settings.</li>
+        <li><strong>Gifts</strong>: her Gift's name and introduction, then the Gift Dice (choose how many d6 to roll;
+          doubles bring a Mishap, read from the Gift's Mishaps table with the numbers filled in), then the Innate
+          Abilities as cards, so you can see what the dice are for, the Special Abilities (those above her level folded
+          away), the Mishaps table folded away until you open it, then her talents and items as cards and her other talents. The Gift itself is chosen in creation mode, where its choice heads this page.</li>
+        <li><strong>Purse</strong>: her items (those her Gift gave her marked Gift): a picture (click it to show the item in the chat), the
+          weight in slots, how many, the item's die (click it to roll), edit and delete; the slots carried are summed. A
+          weapon's d20 makes an attack: choose Resolve at hand or Grace ranged (the weapon's own is chosen for you), and a hit
+          rolls its damage at once, two dice on a 1. Lights, oil and food show their uses as marks instead of a quantity:
+          spend one with the row's minus, restore it with the plus. Drag a weapon onto the hotbar for a macro of its attack: it
+          asks whether the macro is for attacks at hand or ranged, so a dagger can have one for throwing.</li>
+        <li><strong>Story</strong>: her Fairy Godmother, her curses and trauma, and the four personality lines.</li>
+        <li><strong>Special</strong>: her features, the same way.</li>
+      </ul>
+      <p>The title bar has three buttons of the system's: the wand turns <strong>creation mode</strong> on and off
+        (below); the printer makes a <strong>print page</strong>, one page on A4 or Letter, through the browser's print
+        dialog; the arrow <strong>pops the sheet out</strong> into a browser window of its own, to drag onto a second
+        screen (the title bar's menu brings it back). Each player can set the sheet to pop out as it opens, and can turn
+        the sheet's tooltips off, in their own settings.</p>
+      <p>A viewer with Limited permission sees her portrait and name and the Story page only, and cannot print.</p>
+    </section>
+
+    <section data-section="mode">
+      <h2>Creation mode</h2>
+      <p>The wand in the title bar is for the Game Master, and for a player on a Princess they own when players may
+        create. On, it adds a <strong>Creation</strong> page: every step of the book's character creation, in order,
+        with what it gave her. Each step can be rolled again, picked by hand from its table (a list of the table's rows
+        with a filter box; the first entry leaves it to the dice), or taken away. <strong>Roll the rest</strong> rolls
+        every step that has nothing yet. A step's items follow it: rolling the armor again replaces the old armor and
+        nothing else.</p>
+      <p>While the mode is on, choosing another Gift on the Gifts page swaps the Gift's items and talents too.
+        <strong>Done creating</strong> leaves the mode; what was rolled stays with her, so the mode can be turned on
+        again later.</p>
+    </section>
+
+    <section data-section="market">
+      <h2>The marketplace</h2>
+      <p>The <strong>Marketplace</strong>, at the foot of the Actors sidebar or from the shop button on a Princess's
+        Purse page, sells what the rulebook's own lists hold: the kit, the purse's three columns, the weapons, armor
+        and shields, and each Gift's items, all out of the tables you built. Add an aisle of your own by making a roll
+        table named <code>Market: Potions</code> (or whatever you like): each text row is one item, and a price written
+        in the row, such as "Kettle (1) 10sp", is its price; a row that links an Item sells that item at its cost.</p>
+      <p>The rulebook prices gear in tiers rather than one by one. The shop reads them from your copy (the "Gear Prices"
+        table, in the import with the rest) and shows them as a legend; it prices each item by what it is: a weapon by
+        its damage die, armor by its class, the kit's things at the lowest tier, and most other things at the next one.
+        Your own price for any item is the box beside it: type it there and it holds wherever that item appears; blank
+        it to go back.</p>
+      <p>A Princess pays in the coins her kit gave her (the kit's dice line, "silver pieces" in the book). Buy takes
+        the price from them and puts the item in her purse, one more of a thing she already has. The Game Master takes
+        anything without paying, and so does a Princess still in creation mode, who is still packing. Players may shop
+        for the Princesses they own when the setting <em>Players may shop</em> is on.</p>
+    </section>
+
+    <section data-section="give">
+      <h2>Giving</h2>
+      <p>The give button on a purse row offers that item to another Princess: pick her, and an offer card goes to
+        the chat. Her owner (or the Game Master) accepts or declines on the card. On Accept the item appears in her
+        purse first, and only then leaves the giver's, so nothing is ever lost on the way; a failed hand-over leaves
+        the offer standing. The giver can take the offer back while it waits. Dropping an item onto another
+        Princess's sheet or token offers it the same way; dropped onto a second Princess of your own, it simply
+        moves.</p>
+      <p>The two players' clients settle it between them, so the giver's player must be online when the offer is
+        answered, and the answering player needs core's <em>Query Users</em> permission (on by default). When either
+        is missing, the Game Master can accept the offer instead.</p>
+    </section>
+
+    <section data-section="settings">
+      <h2>Settings</h2>
+      <ul>
+        <li><strong>Your Core Rulebook PDF</strong>, <strong>Your Princess and the Dragon PDF</strong>, <strong>Your Bog
+          Wisdom PDF</strong>, each with a <strong>page offset</strong>: the books, as above.</li>
+        <li><strong>Tables from your rulebook</strong>: the import window.</li>
+        <li><strong>Create a Princess</strong>: the generator's switch; <strong>Players may create Princesses</strong>:
+          the button for players, and creation mode on their own Princesses.</li>
+        <li><strong>Pumpkin Coach Princess sheet</strong>: the sheet's switch; <strong>Make it the default Princess
+          sheet</strong>: whether new Princesses open in it. Both need a reload.</li>
+        <li><strong>Tooltips on the Princess sheet</strong> and <strong>The Princess sheet in a window of its own</strong>:
+          each player's own.</li>
+        <li><strong>The marketplace</strong>: the shop's switch; <strong>Players may shop</strong>: for their own
+          Princesses.</li>
+        <li><strong>Giving items</strong>: the offers' switch.</li>
+        <li><strong>The guide</strong>: this window.</li>
+      </ul>
+      <p>Each feature has its own switch, so one you do not want, or one that misbehaves, can be turned off alone.</p>
+    </section>
+
+    <section data-section="trouble">
+      <h2>When something is wrong</h2>
+      <ul>
+        <li><strong>The Gifts page says the tables are not built.</strong> Read and build the tables (above). A Gift from
+          a supplement needs that book's PDF set.</li>
+        <li><strong>A Gift's text is missing although the tables are built.</strong> The sheet finds a Gift's tables by
+          the Gift chosen on the Gifts page. If the Gifts table's name for it does not match one the system knows,
+          the creation card says so: choose the Gift on the Gifts page.</li>
+        <li><strong>A table reads short or wrong.</strong> Check the page offset for that book, then correct the rows in
+          the review before building.</li>
+        <li><strong>The pop-out or the print page does not open.</strong> The browser blocked a window the system asked
+          for: allow pop-ups from this site. With the pop-out set to "always", the sheet stays where it is and says so
+          once.</li>
+        <li><strong>A feature misbehaves.</strong> Turn that feature off in the system's settings
+          and report it.</li>
+      </ul>
+      <p class="pc-guide-foot">
+        <button type="button" class="pc-inline" data-action="openWelcome"><i class="fa-solid fa-wand-magic-sparkles" inert></i> Show the welcome again</button>
+      </p>
+    </section>
+  </div>
+</div>

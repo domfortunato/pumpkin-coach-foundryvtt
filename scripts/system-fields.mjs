@@ -1,0 +1,79 @@
+/**
+ * The Perils & Princesses system's `character` and `item` data as the system writes and shows it:
+ * the field paths of its template.json, which are its code and may be named here (CLAUDE.md,
+ * Content policy), kept in one place so a change upstream is a change here. Pure, no Foundry.
+ */
+import { VIRTUES } from './chargen/rules.mjs'
+
+export { VIRTUES }
+
+/** The sheet's colour themes, as `princessTheme.value` stores them; an empty value means the first. */
+export const THEMES = ['default', 'market', 'candy', 'dragon']
+
+export const HEART_DICE = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
+export const GIFT_DICE = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']
+export const AILMENTS = ['weary', 'woozy', 'befuddled']
+export const TRAUMA = ['box1', 'box2', 'box3']
+
+/**
+ * The Story page's six prose fields, in the sheet's order, each with the label the system shows
+ * over it. The system's own sheet (v1.3) swaps the headings of the first two; the system shows each
+ * field under what the template names it, and the generator writes the same way.
+ */
+export const STORY = [
+  { key: 'fairyGodmother', label: 'godmother' },
+  { key: 'cursesWounds', label: 'curses' },
+  { key: 'personalityQuestion1', label: 'appearance' },
+  { key: 'personalityQuestion2', label: 'reputation' },
+  { key: 'personalityQuestion3', label: 'secret' },
+  { key: 'personalityQuestion4', label: 'motivation' }
+]
+
+/** Every prose (HTML) field of a Princess. */
+export const PROSE_FIELDS = [...STORY.map(s => s.key), 'otherTalents', 'appearance']
+
+/** The paths the sheet's inputs write, under `system`. */
+export const PATHS = {
+  level: 'level.value',
+  pronouns: 'pronouns.value',
+  theme: 'princessTheme.value',
+  gift: 'giftChoice.value',
+  hp: 'hp.value',
+  hpMax: 'hp.max',
+  armor: 'armor.value',
+  virtue: v => `virtues.${v}.value`,
+  heartDie: d => `heartDice.${d}`,
+  giftDie: d => `giftDice.${d}`,
+  ailment: a => `ailments.${a}`,
+  trauma: t => `trauma.${t}`,
+  prose: k => k
+}
+
+/** Every path the sheet writes, flattened, for the shape test. */
+export const ALL_PATHS = [
+  PATHS.level, PATHS.pronouns, PATHS.theme, PATHS.gift, PATHS.hp, PATHS.hpMax, PATHS.armor,
+  ...VIRTUES.map(PATHS.virtue), ...HEART_DICE.map(PATHS.heartDie), ...GIFT_DICE.map(PATHS.giftDie),
+  ...AILMENTS.map(PATHS.ailment), ...TRAUMA.map(PATHS.trauma), ...PROSE_FIELDS.map(PATHS.prose)
+]
+
+/** The system's item types: the purse holds `item`s, the Special page `feature`s. */
+export const ITEM_TYPES = { gear: 'item', feature: 'feature' }
+
+/** The level as a number: the template stores it as text ("1"), and a sheet may have left it blank. */
+export const levelOf = system => Math.max(1, Math.floor(Number(system?.level?.value) || 1))
+
+/**
+ * An item's `roll` as a formula ("1d6", "2d4 + 1"), or null when it names no die or no dice. The
+ * size is stored with its "d" ("d6"); a missing count means one.
+ */
+export const rollFormula = roll => {
+  const size = String(roll?.diceSize ?? '').trim()
+  if (!/^d\d+$/i.test(size)) return null
+  const n = roll.diceNum == null || roll.diceNum === '' ? 1 : Number(roll.diceNum)
+  if (!Number.isFinite(n) || n < 1) return null
+  const bonus = String(roll.diceBonus ?? '').trim()
+  return `${n}${size.toLowerCase()}${bonus ? ` + ${bonus}` : ''}`
+}
+
+/** What an item weighs in slots: its quantity times its weight, as the system's sheet shows it. */
+export const slotsOf = system => (Number(system?.quantity) || 0) * (Number(system?.weight) || 0)

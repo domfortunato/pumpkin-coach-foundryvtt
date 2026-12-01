@@ -1,0 +1,36 @@
+export const SYSTEM_ID = 'pumpkin-coach'
+export const SYSTEM_PATH = `systems/${SYSTEM_ID}`
+/** The scope of the system's document flags. */
+export const FLAG_SCOPE = SYSTEM_ID
+/** Where a PDF chosen from the GM's computer is uploaded: a folder at the user data root. */
+export const RULEBOOK_DIR = 'pumpkin-coach'
+export const SETTINGS = {
+  pdf: 'rulebook-pdf',
+  offset: 'rulebook-page-offset',
+  /** The generator's own switch, and whether players may use it (CLAUDE.md: one setting per feature). */
+  chargen: 'chargen',
+  playerChargen: 'player-chargen',
+  /** The sheet's client preferences: its tooltips (sheet/tooltips.mjs) and its pop-out (sheet/popout.mjs). */
+  sheetTooltips: 'sheet-tooltips',
+  sheetPopout: 'sheet-popout',
+  /** Which side of the sheet its thumb rail of pages stands on (sheet/tab-rail.mjs), each user's own. */
+  sheetRail: 'sheet-rail',
+  /** The version of the system the Game Master last saw the welcome for (welcome/welcome-app.mjs). */
+  welcomed: 'welcomed-version',
+  /** The marketplace (market/): its switch, whether players may shop, and the GM's prices by item name. */
+  market: 'market',
+  playerMarket: 'player-market',
+  marketPrices: 'market-prices',
+  /** Giving items between Princesses (give/offer.mjs): its switch. */
+  give: 'give',
+  /** The change log (changelog/): a user's changes to a Princess told in a whispered card. */
+  changeLog: 'change-log',
+  /** The GM's option: each player sets her Heart Dice, 1 to 5, whatever her level (sheet/rolls.mjs). */
+  heartDiceFree: 'heart-dice-free',
+  /** The GM's portrait folder and the cached list of its pictures (portraits/folder.mjs). */
+  portraitFolder: 'portrait-folder',
+  portraitList: 'portrait-list',
+  /** The Game Master's dashboard (dashboard/): its switch, and the party's marching order (actor ids, leader first). */
+  dashboard: 'dashboard',
+  marchingOrder: 'party-marching-order'
+}

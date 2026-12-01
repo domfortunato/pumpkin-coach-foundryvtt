@@ -1,0 +1,148 @@
+/* global ChatMessage, HTMLElement, Hooks, document, foundry, game */
+/**
+ * The change log (Air Bladder's, ported at the user's ask, 2026-11-30): a change a user makes to a
+ * Princess (audit.mjs says which) is told in a chat card whispered to everyone who may see her.
+ *
+ * Only the client that made the change posts, so a change is told once however many are connected;
+ * a GM's client never posts for someone else's change. The system's own writes, which post cards of
+ * their own (creation mode, the market, giving), pass `{ pcSilent: true }` and are not told twice.
+ * Writes in the same moment (a batch of items, a sheet's submit) make one card. The card's lines
+ * are stored as entries in its flag and written afresh for each reader in the reader's language;
+ * no roll is attached (a whispered message with a roll is shown to everyone). One switch, the
+ * `change-log` world setting, on by default.
+ */
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
+import { MAX_LINES, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from './audit.mjs'
+import { whisperTo } from '../whisper.mjs'
+
+const NS = 'pumpkinCoach'
+const ROMAN = ['I', 'II', 'III', 'IV']
+
+export const changeLogEnabled = () => {
+  try { return game.settings.get(SYSTEM_ID, SETTINGS.changeLog) !== false } catch { return false }
+}
+
+/** A Princess whose changes are told: a world character, not one in a compendium. */
+const told = actor => actor?.documentName === 'Actor' && actor.type === 'character' && !actor.pack
+
+/** A field's name, in this reader's language. */
+const label = id => {
+  const L = k => game.i18n.localize(k)
+  const F = (k, d) => game.i18n.format(k, d)
+  const [group, key] = id.split('.')
+  switch (group) {
+    case 'hp': return L('PUMPKINCOACH.Sheet.HeartPoints')
+    case 'hpMax': return L('PUMPKINCOACH.ChangeLog.MaxHp')
+    case 'armor': return L('PUMPKINCOACH.Sheet.Armor')
+    case 'level': return L('PUMPKINCOACH.ChangeLog.Level')
+    case 'virtue': return L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
+    case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
+    case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
+    case 'heart': return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(5)) - 1] ?? key })
+    case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })
+    default: return id
+  }
+}
+
+const format = (k, d) => game.i18n.format(k, d)
+const linesOf = entries => entries.slice(0, MAX_LINES).map(e => lineOf(e, { format, label })).filter(Boolean)
+const byLine = name => format('PUMPKINCOACH.ChangeLog.By', { user: name })
+
+/** The stored body, in the poster's language; each reader's card is written again on render. */
+const bodyOf = (userName, entries) =>
+  `<div class="pumpkin-coach pc-chat pc-change-log"><p class="pc-change-log-by">${escapeHTML(byLine(userName))}</p><ul>${linesOf(entries).map(l => `<li>${escapeHTML(l)}</li>`).join('')}</ul></div>`
+
+/* -------------------------------------------- */
+/*  Gathering and posting                        */
+/* -------------------------------------------- */
+
+/** The entries waiting to be posted, by actor id, flushed once the current writes are done. */
+const pending = new Map()
+
+const queue = (actor, entries) => {
+  if (!entries.length) return
+  const was = pending.get(actor.id)
+  if (was) return was.entries.push(...entries)
+  pending.set(actor.id, { actor, entries: [...entries] })
+  setTimeout(() => flush(actor.id), 0)
+}
+
+const flush = async id => {
+  const job = pending.get(id)
+  pending.delete(id)
+  if (!job?.entries.length || !changeLogEnabled()) return
+  const actor = job.actor
+  const whisper = whisperTo(game.users.filter(u => actor.testUserPermission(u, 'OBSERVER')).map(u => u.id))
+  const data = { user: game.user.id, userName: game.user.name, entries: job.entries }
+  try {
+    await ChatMessage.create({
+      speaker: actor.token ? ChatMessage.getSpeaker({ token: actor.token }) : ChatMessage.getSpeaker({ actor }),
+      content: bodyOf(game.user.name, job.entries),
+      whisper,
+      flags: { [FLAG_SCOPE]: { changeLog: data } }
+    })
+  } catch (err) {
+    console.error('Pumpkin Coach | the change log could not post its card', err)
+  }
+}
+
+/** Whether this client tells a change: its own, not one of the system's silent writes, the switch on. */
+const mine = (options, userId) => userId === game.user.id && !options?.pcSilent && changeLogEnabled()
+
+/* -------------------------------------------- */
+/*  The hooks                                    */
+/* -------------------------------------------- */
+
+export const registerChangeLog = () => {
+  // The old values, before the change goes to the server; kept in the update's options by id.
+  Hooks.on('preUpdateActor', (actor, changed, options, userId) => {
+    if (!told(actor) || !mine(options, userId)) return
+    const before = stashActor(actor._source, foundry.utils.flattenObject(changed))
+    if (Object.keys(before).length) (options[NS] ??= {})[actor.id] = before
+  })
+  Hooks.on('updateActor', (actor, _changed, options, userId) => {
+    if (!told(actor) || !mine(options, userId)) return
+    queue(actor, actorEntries(options[NS]?.[actor.id], actor._source))
+  })
+
+  Hooks.on('preUpdateItem', (item, changed, options, userId) => {
+    if (!told(item.parent) || !mine(options, userId)) return
+    const before = stashItem(item._source, foundry.utils.flattenObject(changed))
+    if (Object.keys(before).length) (options[NS] ??= {})[item.id] = before
+  })
+  Hooks.on('updateItem', (item, _changed, options, userId) => {
+    if (!told(item.parent) || !mine(options, userId)) return
+    queue(item.parent, itemEntries(options[NS]?.[item.id], item._source))
+  })
+
+  Hooks.on('createItem', (item, options, userId) => {
+    if (told(item.parent) && mine(options, userId)) queue(item.parent, [itemAdded(item.name, true)])
+  })
+  Hooks.on('deleteItem', (item, options, userId) => {
+    if (told(item.parent) && mine(options, userId)) queue(item.parent, [itemAdded(item.name, false)])
+  })
+}
+
+/**
+ * A change log card, written again for this reader in the reader's language, from its flag. A
+ * card the reader may not see is left alone, and the poster's name is the stored one if the user
+ * has since gone.
+ */
+export const bindChangeLog = (message, html) => {
+  const data = message.getFlag?.(FLAG_SCOPE, 'changeLog')
+  const root = html instanceof HTMLElement ? html : null
+  if (!data || !root || !message.isContentVisible) return
+  const card = root.querySelector('.pc-change-log')
+  if (!card) return
+  const entries = Array.isArray(data.entries) ? data.entries : []
+  const by = document.createElement('p')
+  by.className = 'pc-change-log-by'
+  by.textContent = byLine(game.users.get(data.user)?.name ?? String(data.userName ?? ''))
+  const list = document.createElement('ul')
+  for (const line of linesOf(entries)) {
+    const li = document.createElement('li')
+    li.textContent = line
+    list.append(li)
+  }
+  card.replaceChildren(by, list)
+}

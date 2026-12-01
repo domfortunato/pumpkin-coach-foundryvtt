@@ -1,0 +1,677 @@
+/* global CONFIG, foundry, game */
+/**
+ * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (CLAUDE.md,
+ * Design decisions). Five pages (Virtues, Gifts, Purse, Story, Special) on a thumb rail, the Virtues
+ * page under a head with the portrait, name, level and pronouns, and every page over a foot with the
+ * theme, the system's notice and a pumpkin; her dice on a rail of their own. It writes the
+ * system's own fields (system-fields.mjs) through the form, and shows a Gift's text from the GM's
+ * tables (gift-view.mjs), never from the system itself. Its tooltips (tooltips.mjs) and its pop-out
+ * into a browser window of its own (popout.mjs, on core's detach) are each user's own preference;
+ * its print button (print.mjs) puts the Princess on one page through the browser's print dialog.
+ * Its creation mode (chargen-mode.mjs) adds a Creation page where each step of the rulebook's
+ * character creation is rolled again, picked by hand or taken away.
+ */
+import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
+import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
+import { worldServices } from '../chargen/create.mjs'
+import { ImportApp } from '../rulebook/import-app.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { canGive, giveEnabled, moveItem, offerFromDrop, offerItem } from '../give/offer.mjs'
+import { MarketApp } from '../market/market-app.mjs'
+import { WelcomeApp } from '../welcome/welcome-app.mjs'
+import { canShopFor } from '../market/market.mjs'
+import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rollRest, setMode } from './chargen-mode.mjs'
+import { giftRows, giftView } from './gift-view.mjs'
+import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
+import { popOutOnOpen } from './popout.mjs'
+import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
+import { diceBoxes } from './print-layout.mjs'
+import { availableDice } from './gift-lookup.mjs'
+import { printPrincess } from './print.mjs'
+import { HEART_DICE_COUNT, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, virtueTest, weaponAttack } from './rolls.mjs'
+import { applyTooltips } from './tooltips.mjs'
+import { watchName } from './fit-name.mjs'
+import { askCount } from './count-dialog.mjs'
+import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
+import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
+import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
+import { plural } from '../i18n.mjs'
+import { dialogClasses } from './theme.mjs'
+import { galleryToken } from '../portraits/gallery.mjs'
+
+const { HandlebarsApplicationMixin } = foundry.applications.api
+const { ActorSheetV2 } = foundry.applications.sheets
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+const T = `${SYSTEM_PATH}/templates/sheet`
+
+/** The pages, in the user's order (2026-12-01): Virtues, Gifts, Purse, Story, Special. A sheet opens on Virtues. */
+const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
+/** The pages a viewer with Limited permission does not see. */
+const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
+const ROMAN = ['I', 'II', 'III', 'IV']
+/** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */
+const KIND_ICONS = { weapon: 'fa-sword', armor: 'fa-helmet-battle', light: 'fa-candle-holder', food: 'fa-apple-whole', coins: 'fa-coins', other: 'fa-sack', feature: 'fa-star' }
+/** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
+const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
+/** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
+const TAB_ICONS = {
+  chargen: 'fa-solid fa-wand-magic-sparkles',
+  story: 'fa-solid fa-book-heart',
+  virtues: 'fa-solid fa-heart',
+  gifts: 'fa-solid fa-gift',
+  purse: 'fa-solid fa-bag-shopping',
+  special: 'fa-solid fa-star'
+}
+
+/** A guard: the action needs the sheet to be editable by this user. */
+const editable = fn => function (event, target) {
+  if (!this.isEditable) return undefined
+  return fn.call(this, event, target)
+}
+
+export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+  static DEFAULT_OPTIONS = {
+    classes: ['pumpkin-coach', 'pc-sheet', RAILED],
+    position: { width: 700, height: 800 },
+    window: { resizable: true, contentClasses: ['pc-sheet-content'] },
+    form: { submitOnChange: true },
+    actions: {
+      rollVirtue: editable(PrincessSheet.#onRollVirtue),
+      rollD20: editable(PrincessSheet.#onRollD20),
+      rollPool: editable(PrincessSheet.#onRollPool),
+      rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
+      rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
+      hpStep: editable(PrincessSheet.#onHpStep),
+      itemCreate: editable(PrincessSheet.#onItemCreate),
+      itemEdit: PrincessSheet.#onItemEdit,
+      itemDelete: editable(PrincessSheet.#onItemDelete),
+      itemPost: editable(PrincessSheet.#onItemPost),
+      itemRoll: editable(PrincessSheet.#onItemRoll),
+      itemAttack: editable(PrincessSheet.#onItemAttack),
+      itemUse: editable(PrincessSheet.#onItemUse),
+      itemCount: editable(PrincessSheet.#onItemCount),
+      itemGive: PrincessSheet.#onItemGive,
+      openImport: PrincessSheet.#onOpenImport,
+      openMarket: PrincessSheet.#onOpenMarket,
+      openWelcome: PrincessSheet.#onOpenWelcome,
+      openGifts: PrincessSheet.#onOpenGifts,
+      // The portrait picker and its die (portraits/; Air Bladder's, ported).
+      editPortrait: editable(PrincessSheet.#onEditPortrait),
+      rollPortrait: editable(PrincessSheet.#onRollPortrait),
+      print: PrincessSheet.#onPrint,
+      toggleChargen: PrincessSheet.#onToggleChargen,
+      chargenRoll: PrincessSheet.#onChargenRoll,
+      chargenPick: PrincessSheet.#onChargenPick,
+      chargenClear: PrincessSheet.#onChargenClear,
+      chargenRest: PrincessSheet.#onChargenRest
+    }
+  }
+
+  static PARTS = {
+    // The rails (the pages, and her dice beneath them), a part of its own drawn first, straight inside
+    // .window-content where core's changeTab looks for the tabs; it takes no room there, hanging
+    // outside the frame (tab-rail.mjs).
+    rail: { template: `${T}/tab-rail.hbs` },
+    header: { template: `${T}/header.hbs` },
+    chargen: { template: `${T}/chargen.hbs`, scrollable: [''] },
+    story: { template: `${T}/story.hbs`, scrollable: [''] },
+    virtues: { template: `${T}/virtues.hbs`, scrollable: [''] },
+    gifts: { template: `${T}/gifts.hbs`, scrollable: [''] },
+    purse: { template: `${T}/purse.hbs`, scrollable: [''] },
+    special: { template: `${T}/special.hbs`, scrollable: [''] },
+    // The foot of every page: the theme, the notice and the pumpkin, outside the pages.
+    footer: { template: `${T}/footer.hbs` }
+  }
+
+  static TABS = {
+    primary: { tabs: TAB_IDS.map(id => ({ id })), initial: 'virtues', labelPrefix: 'PUMPKINCOACH.Sheet.Tab' }
+  }
+
+  /* -------------------------------------------- */
+  /*  Rendering                                   */
+  /* -------------------------------------------- */
+
+  /** Whether this user sees the Creation page: the Princess is in creation mode, and the user may use it. */
+  get #creating () {
+    return inMode(this.actor) && canUseMode(this.actor)
+  }
+
+  /** Whether the last render showed the Creation page, so the page is opened as the mode comes on. */
+  #wasCreating = false
+
+  /** The parts this render has, as _configureRenderParts left them. */
+  #partIds = new Set()
+
+  /** The observer keeping her name fitted to its bar (fit-name.mjs), one per render. */
+  #nameWatch = null
+
+  /**
+   * A viewer with Limited permission sees the head and the Story page only; the Creation page is
+   * there only in creation mode.
+   */
+  _configureRenderParts (options) {
+    const parts = super._configureRenderParts(options)
+    if (this.document.limited) for (const id of OWNER_TABS) delete parts[id]
+    if (!this.#creating) delete parts.chargen
+    this.#partIds = new Set(Object.keys(parts))
+    return parts
+  }
+
+  /**
+   * A part left out of a render keeps its old element, so a page this render no longer has (the
+   * Creation page as the mode goes off, the owner's pages for a viewer lowered to Limited) is taken out.
+   */
+  _replaceHTML (result, content, options) {
+    super._replaceHTML(result, content, options)
+    for (const el of content.querySelectorAll(':scope > [data-application-part]')) {
+      if (!this.#partIds.has(el.dataset.applicationPart)) el.remove()
+    }
+  }
+
+  _getTabsConfig (group) {
+    const base = super._getTabsConfig(group)
+    if (group !== 'primary' || !base) return base
+    if (this.document.limited) return { ...base, tabs: base.tabs.filter(t => !OWNER_TABS.includes(t.id)), initial: 'story' }
+    if (this.#creating) return { ...base, tabs: [{ id: 'chargen' }, ...base.tabs] }
+    if (this.tabGroups.primary === 'chargen') this.tabGroups.primary = base.initial
+    return base
+  }
+
+  async _prepareContext (options) {
+    const context = await super._prepareContext(options)
+    const actor = this.actor
+    const source = actor._source.system
+    const limited = this.document.limited
+    const creating = this.#creating
+    if (limited) this.tabGroups.primary = 'story'
+    // The Creation page opens as the mode comes on, however it was turned on, and when the sheet opens in it.
+    else if (creating && !this.#wasCreating) this.tabGroups.primary = 'chargen'
+    this.#wasCreating = creating
+    const level = levelOf(source)
+    const theme = THEMES.includes(source.princessTheme?.value) ? source.princessTheme.value : THEMES[0]
+    const prose = {}
+    for (const key of [...STORY.map(s => s.key), 'otherTalents', 'appearance']) prose[key] = await this.#prose(source[key])
+    const gift = limited ? null : giftView(actor)
+    const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
+    const gear = this.#items(ITEM_TYPES.gear)
+    const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
+    const ills = limited ? {} : ailmentTexts(worldServices().rows(AILMENT_TABLE))
+    const freeDice = limited ? undefined : heartDiceAvailable(actor)
+    const hp = Number(source.hp?.value) || 0
+    const hpMax = Number(source.hp?.max) || 0
+    return Object.assign(context, {
+      actor,
+      source,
+      isGM: game.user.isGM,
+      limited,
+      chargen: this.#creating ? chargenView(actor) : null,
+      // The Gift is chosen in creation mode only (the user's ask, 2026-12-01): the Gifts page's select.
+      creating: this.#creating,
+      canCreate: canUseMode(actor),
+      canShop: canShopFor(actor),
+      canGive: giveEnabled() && actor.isOwner,
+      tabs: this._prepareTabs('primary'),
+      theme,
+      themeOptions: THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme })),
+      giftOptions: this.#giftOptions(source.giftChoice?.value ?? ''),
+      level,
+      // What each Virtue is tested for, from the GM's Virtue Examples table (virtue-view.mjs): the tip and the examples.
+      virtues: VIRTUES.map(key => {
+        const label = L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
+        const value = Number(source.virtues?.[key]?.value) || 0
+        const examples = tests[key]?.examples ?? []
+        return { key, label, value, about: tests[key]?.about ?? '', examples, examplesLine: examples.join(' ') }
+      }),
+      virtueTestsBuilt: Object.keys(tests).length > 0,
+      // The Heart Points bar's fill (Air Bladder's HP bar): what she has of her maximum.
+      hpPercent: hpMax > 0 ? Math.max(0, Math.min(100, Math.round(hp / hpMax * 100))) : 0,
+      hpZero: hp <= 0,
+      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice }),
+      // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
+      heartDiceFree: freeDice !== undefined,
+      heartDiceCount: freeDice,
+      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, dice),
+      // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
+      ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
+      ailmentsBuilt: Object.keys(ills).length > 0,
+      trauma: TRAUMA.map((key, i) => ({ key, checked: Boolean(source.trauma?.[key]), label: ROMAN[i] })),
+      story: STORY.map(s => ({ key: s.key, label: L(`PUMPKINCOACH.Sheet.Story.${s.label}`), ...prose[s.key] })),
+      talents: prose.otherTalents,
+      appearance: prose.appearance,
+      gift,
+      giftTitle: gift?.name ?? gift?.key ?? '',
+      // The die on the portrait shows while the GM's folder has pictures to roll.
+      // The die on the portrait: the system's gallery is always there to roll from.
+      hasPortraits: true,
+      lockedFold: this.#lockedFold(gift?.specialLocked?.length ?? 0),
+      giftTalentsLine: gift?.talents.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(gift.talents) : '',
+      gear,
+      slots: gear.reduce((n, i) => n + i.slots, 0),
+      features: this.#items(ITEM_TYPES.feature)
+    })
+  }
+
+  async _preparePartContext (partId, context, options) {
+    context = await super._preparePartContext(partId, context, options)
+    if (partId in context.tabs) context.tab = context.tabs[partId]
+    // The thumb rail: each page an icon, its name the tooltip and the accessible label. A copy, as the
+    // part context is shared with the pages.
+    if (partId === 'rail') {
+      const tabs = Object.values(context.tabs).map(t => ({ ...t, icon: TAB_ICONS[t.id] ?? 'fa-solid fa-circle', tip: L(t.label) }))
+      return { ...context, tabs, railShown: tabs.length > 1 }
+    }
+    return context
+  }
+
+  async _onRender (context, options) {
+    await super._onRender(context, options)
+    const el = this.element
+    el.dataset.theme = context.theme
+    this._dragDrop.bind(el)
+    // A viewer who cannot edit her still opens her items' sheets, read-only; core disabled every button.
+    // So does the rail: turning a page is reading.
+    if (!this.isEditable) for (const b of el.querySelectorAll('[data-action="itemEdit"], [data-always-live]')) b.disabled = false
+    applyTooltips(el)
+    // Her appearance in the head shows two lines at rest; a click on them opens core's editor (a link
+    // in it still follows), as the editor's own toggle does.
+    const looks = el.querySelector('.pc-appearance-field prose-mirror')
+    if (looks && this.isEditable) {
+      looks.addEventListener('click', event => {
+        if (!looks.open && !event.target.closest('a, button')) looks.open = true
+      })
+    }
+    this.#nameWatch?.disconnect()
+    this.#nameWatch = watchName(el.querySelector('input.pc-name'))
+    this.#syncFrameButtons()
+    // Hang the rail on the side with room for it, once this render is laid out.
+    placeRailSoon(this)
+  }
+
+  /**
+   * The sheet opens on Virtues every time (the user's ask, 2026-11-30): a closed sheet forgets the
+   * page it was on, so the next open takes the initial page again (Story for a Limited viewer, the
+   * Creation page in creation mode, as _getTabsConfig and _prepareContext decide).
+   */
+  _onClose (options) {
+    super._onClose(options)
+    delete this.tabGroups.primary
+    this.#nameWatch?.disconnect()
+    this.#nameWatch = null
+    this.#wasCreating = false
+  }
+
+  /** The pop-out preference: a sheet that has just opened in the game window moves to one of its own. */
+  async _onFirstRender (context, options) {
+    await super._onFirstRender(context, options)
+    popOutOnOpen(this)
+  }
+
+  /* -------------------------------------------- */
+  /*  The window frame                            */
+  /* -------------------------------------------- */
+
+  /**
+   * Three buttons in the title bar: creation mode (chargen-mode.mjs), print (print.mjs), and the
+   * pop-out, which is core's own detach action.
+   */
+  _getFrameButtons (options) {
+    return [
+      ...super._getFrameButtons(options),
+      { action: 'toggleChargen', icon: 'fa-solid fa-wand-magic-sparkles', label: 'PUMPKINCOACH.Chargen.ModeButton' },
+      { action: 'print', icon: 'fa-solid fa-print', label: 'PUMPKINCOACH.Print.Button' },
+      { action: 'detach', icon: 'fa-solid fa-arrow-up-right-from-square', label: 'PUMPKINCOACH.Sheet.PopOut' }
+    ]
+  }
+
+  /** The title bar's menu: core's Detach entry goes (the button is that); its Attach stays, for a popped-out sheet. */
+  _getHeaderControls () {
+    return super._getHeaderControls().filter(c => c.action !== 'detach')
+  }
+
+  /**
+   * Popped out, the sheet fills its window less the rail (tab-rail.mjs fitDetached); the size it had
+   * in the game window is kept, since core maps only top and left back on Attach.
+   */
+  _onDetach (from, to) {
+    super._onDetach(from, to)
+    if (!this.minimized) this.#dockedSize = { width: this.position.width, height: this.position.height }
+    this.#syncFrameButtons()
+    placeRailSoon(this)
+  }
+
+  _onAttach (from, to) {
+    super._onAttach(from, to)
+    this.#syncFrameButtons()
+    if (this.#dockedSize) this.setPosition({ ...this.#dockedSize })
+    this.#dockedSize = null
+    placeRailSoon(this)
+  }
+
+  /** The sheet's size in the game window while it is popped out (_onDetach). */
+  #dockedSize = null
+
+  /** Every move, a drag's every frame included, decides the rail's side again (tab-rail.mjs). */
+  _onPosition (position) {
+    super._onPosition(position)
+    placeRail(this, position)
+  }
+
+  /**
+   * The frame's buttons follow the sheet: the pop-out hides once the sheet is in a window of its own
+   * and comes back when it returns; print is not for a viewer with Limited permission; creation
+   * mode is for those who may use it, and lit while it is on.
+   */
+  #syncFrameButtons () {
+    const header = this.element?.querySelector('.window-header')
+    header?.querySelector('button[data-action="detach"]')?.toggleAttribute('hidden', !this._canDetach())
+    header?.querySelector('button[data-action="print"]')?.toggleAttribute('hidden', this.document.limited)
+    const chargen = header?.querySelector('button[data-action="toggleChargen"]')
+    chargen?.toggleAttribute('hidden', !canUseMode(this.actor))
+    chargen?.classList.toggle('pc-on', inMode(this.actor))
+  }
+
+  /**
+   * In creation mode, a Gift chosen on the Gifts page takes the Gifts row's items and talents with
+   * it, once the form's own update has gone through. A Heart Dice count (the GM's free option) is
+   * held to 1 to 5.
+   */
+  async _processSubmitData (event, form, submitData, options) {
+    const countPath = `flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`
+    const count = foundry.utils.getProperty(submitData, countPath)
+    if (count !== undefined) foundry.utils.setProperty(submitData, countPath, availableDice(count, levelOf(this.actor._source.system)))
+    const before = this.actor._source.system.giftChoice?.value ?? ''
+    const result = await super._processSubmitData(event, form, submitData, options)
+    const after = foundry.utils.getProperty(submitData, 'system.giftChoice.value')
+    if (after !== undefined && after !== before && this.#creating) await changeGift(this.actor, after)
+    return result
+  }
+
+  /** The fold's label over the Special Abilities above her level, in the language's plural form. */
+  #lockedFold (n) {
+    return n ? plural('PUMPKINCOACH.Sheet.LockedFold', n) : ''
+  }
+
+  /** A prose field as its stored HTML and its enriched view. */
+  async #prose (value) {
+    const html = String(value ?? '')
+    const enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(html, {
+      secrets: this.actor.isOwner, relativeTo: this.actor, rollData: this.actor.getRollData()
+    })
+    return { value: html, enriched }
+  }
+
+  /** The actor's items of one type, in their stored order (then by name), as the lists show them. */
+  #items (type) {
+    return this.actor.items.filter(i => i.type === type).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, type))
+  }
+
+  /**
+   * One row of a list. A weapon (a gear item with a damage die) gets the attack's d20; a consumable
+   * (order.mjs usesOf) shows its uses as marks in place of a quantity, Air Bladder's filled and
+   * hollow circles, ten at most, else as "value/max".
+   */
+  #itemView (i, type) {
+    const kind = type === ITEM_TYPES.feature ? 'feature' : itemKind(i)
+    const formula = rollFormula(i.system.roll)
+    const uses = type === ITEM_TYPES.gear ? usesOf(i) : null
+    return {
+      attack: kind === 'weapon' && Boolean(formula),
+      uses,
+      // Spent: every use gone. The row fades and offers to throw it away; + still restores one.
+      spent: Boolean(uses) && uses.value === 0,
+      // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
+      countable: type === ITEM_TYPES.gear && canHaveUses(i),
+      marks: uses && uses.max <= 10 ? Array.from({ length: uses.max }, (_, k) => k < uses.value) : null,
+      id: i.id,
+      uuid: i.uuid,
+      name: i.name,
+      img: i.img,
+      custom: !isCoreIcon(i.img),
+      kind,
+      icon: KIND_ICONS[kind] ?? KIND_ICONS.other,
+      quantity: Number(i.system.quantity) || 0,
+      slots: slotsOf(i.system),
+      formula,
+      source: i.getFlag(FLAG_SCOPE, 'source') ?? null,
+      // A thing her Gift gave her wears a Gift chip (the user's ask, 2026-12-01).
+      fromGift: i.getFlag(FLAG_SCOPE, 'source') === 'gift',
+      coins: Boolean(i.getFlag(FLAG_SCOPE, 'coins'))
+    }
+  }
+
+  /**
+   * The Gift select: the GM's Gifts table rows that match a system key, under the GM's names, plus
+   * the stored key by itself when it is not among them (the table not built, or named otherwise).
+   */
+  #giftOptions (current) {
+    const options = giftRows().filter(r => r.key).map(r => ({ value: r.key, label: r.name }))
+    if (current && !options.some(o => o.value === current)) options.push({ value: current, label: current })
+    return [{ value: '', label: L('PUMPKINCOACH.Sheet.NoGift') }, ...options]
+  }
+
+  /* -------------------------------------------- */
+  /*  Drag and drop                               */
+  /* -------------------------------------------- */
+
+  _canDragStart () {
+    return this.isEditable
+  }
+
+  /** A Princess the user does not own still takes a drop: an item dropped on her is offered (give/offer.mjs). */
+  _canDragDrop () {
+    return this.isEditable || (giveEnabled() && this.actor.type === 'character')
+  }
+
+  _onDragStart (event) {
+    const item = this.#itemOf(event.currentTarget)
+    if (!item) return
+    event.dataTransfer.setData('text/plain', JSON.stringify(item.toDragData()))
+  }
+
+  /**
+   * An item from another Princess: offered when this one is not the user's, moved when both are
+   * the user's; anything else as core has it (a copy from elsewhere, a re-sort of her own).
+   */
+  async _onDropItem (event, item) {
+    const from = item.actor
+    if (!this.actor.isOwner) return canGive(item) ? offerFromDrop(this.actor, item, { from: this }) : null
+    if (from && from !== this.actor && from.isOwner && giveEnabled() && item.type === ITEM_TYPES.gear) return moveItem(item, this.actor)
+    return super._onDropItem(event, item)
+  }
+
+  /* -------------------------------------------- */
+  /*  Actions                                     */
+  /* -------------------------------------------- */
+
+  #itemOf (target) {
+    const id = target?.closest?.('[data-item-id]')?.dataset.itemId
+    return id ? this.actor.items.get(id) ?? null : null
+  }
+
+  static #onRollVirtue (_event, target) {
+    if (!VIRTUES.includes(target.dataset.virtue)) return
+    return virtueTest(this.actor, target.dataset.virtue, { from: this })
+  }
+
+  static #onRollD20 () {
+    return rollD20(this.actor, { from: this })
+  }
+
+  static #onRollPool (_event, target) {
+    return rollPool(this.actor, target.dataset.die, { from: this })
+  }
+
+  static #onRollGiftDice () {
+    return rollGiftDice(this.actor, { from: this })
+  }
+
+  static #onRollHeartDice () {
+    return rollHeartDice(this.actor, { from: this })
+  }
+
+  /** The Heart Points bar's steps: one up or down, never below 0 nor above her maximum when she has one. */
+  static #onHpStep (_event, target) {
+    const step = Number(target.dataset.step) || 0
+    const max = Number(this.actor.system.hp?.max) || 0
+    const next = (Number(this.actor.system.hp?.value) || 0) + step
+    return this.actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
+  }
+
+  static async #onItemCreate (_event, target) {
+    const type = Object.values(ITEM_TYPES).includes(target.dataset.type) ? target.dataset.type : ITEM_TYPES.gear
+    const name = F('DOCUMENT.New', { type: L(CONFIG.Item.typeLabels?.[type] ?? type) })
+    const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type }])
+    if (item) renderSheetFrom(item, this)
+  }
+
+  static #onItemEdit (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) renderSheetFrom(item, this)
+  }
+
+  static #onItemDelete (_event, target) {
+    const item = this.#itemOf(target)
+    return item?.deleteDialog({ classes: dialogClasses(this.actor), ...dialogBesideOf(this) })
+  }
+
+  static #onItemPost (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return postItem(this.actor, item)
+  }
+
+  static #onItemRoll (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return rollItem(item)
+  }
+
+  /** A weapon's attack: the Virtue test, and on a hit its damage (rolls.mjs weaponAttack). */
+  static #onItemAttack (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return weaponAttack(this.actor, item, { from: this })
+  }
+
+  /** The presses on a consumable's - and +, one at a time, each reading the uses the last one left. */
+  #useQueue = Promise.resolve()
+
+  /** Spend or restore one use of a consumable (Air Bladder's - and +), never below 0 nor above its uses. */
+  static #onItemUse (_event, target) {
+    const id = target?.closest?.('[data-item-id]')?.dataset.itemId
+    const step = Number(target.dataset.step) || 0
+    this.#useQueue = this.#useQueue.then(async () => {
+      const item = this.actor.items.get(id)
+      const uses = usesOf(item)
+      if (!uses || !step) return
+      const value = Math.max(0, Math.min(uses.max, uses.value + step))
+      if (value !== uses.value) await item.update({ [`flags.${FLAG_SCOPE}.uses`]: { value, max: uses.max } })
+    }).catch(err => console.error(err))
+    return this.#useQueue
+  }
+
+  /**
+   * How many of a thing she has, from a click on its quantity or uses (count-dialog.mjs): its uses
+   * left and most uses, or no uses and a quantity. Written in the same queue as the - and +.
+   */
+  static async #onItemCount (_event, target) {
+    const item = this.#itemOf(target)
+    const patch = item ? await askCount(item, { from: this }) : null
+    if (!patch) return
+    const id = item.id
+    this.#useQueue = this.#useQueue.then(() => this.actor.items.get(id)?.update(patch)).catch(err => console.error(err))
+    return this.#useQueue
+  }
+
+  /** Give the item to another Princess (give/offer.mjs). */
+  static #onItemGive (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return offerItem(item, { from: this })
+  }
+
+  static #onOpenImport () {
+    ImportApp.open({ from: this })
+  }
+
+  /** The marketplace (market/market-app.mjs), for this Princess, beside the sheet. */
+  static #onOpenMarket () {
+    MarketApp.open(this.actor, { from: this })
+  }
+
+  /** Her Gift under the portrait opens the Gifts page. */
+  static #onOpenGifts () {
+    this.changeTab('gifts', 'primary')
+  }
+
+  /** The portrait, or its list button, opens the picker (portraits/picker.mjs). */
+  static #onEditPortrait (event) {
+    event.preventDefault()
+    return pickPortrait({ current: this.actor.img, from: this, onPick: src => this.#setPortrait(src) })
+  }
+
+  /** The die on the portrait: another picture of the same gallery or folder, at random. */
+  static async #onRollPortrait (event) {
+    event.preventDefault()
+    event.stopPropagation()
+    const src = randomPortrait(this.actor.img)
+    if (src) await this.#setPortrait(src)
+  }
+
+  /**
+   * Set the portrait and the token's picture together (Air Bladder's _setPortrait): a drawing of
+   * the system's gallery brings its own round token, any other picture is its own token. A token's own sheet writes its
+   * one token; otherwise the prototype token follows, and so do her placed tokens still wearing the
+   * old picture, one batched write per scene the user may change.
+   */
+  async #setPortrait (img) {
+    const actor = this.actor
+    const token = galleryToken(img, SYSTEM_PATH) ?? img
+    if (actor.isToken) {
+      await actor.update({ img })
+      await actor.token?.update({ 'texture.src': token })
+      return
+    }
+    const old = actor.prototypeToken?.texture?.src
+    await actor.update({ img, 'prototypeToken.texture.src': token })
+    for (const scene of game.scenes) {
+      const updates = scene.tokens.filter(t => t.actorId === actor.id && t.actorLink && t.texture.src === old && t.canUserModify(game.user, 'update'))
+        .map(t => ({ _id: t.id, 'texture.src': token }))
+      if (updates.length) await scene.updateEmbeddedDocuments('Token', updates).catch(err => console.warn(err))
+    }
+  }
+
+  /** The foot's logo opens the system's welcome (welcome/welcome-app.mjs), for anyone who can see the sheet. */
+  static #onOpenWelcome () {
+    WelcomeApp.open({ from: this })
+  }
+
+  /** Print: the window opens in this click, from the sheet's own browser window (print.mjs). */
+  static #onPrint () {
+    if (this.document.limited) return
+    printPrincess(this.actor, { from: this })
+  }
+
+  /* -------------------------------------------- */
+  /*  Creation mode (chargen-mode.mjs)            */
+  /* -------------------------------------------- */
+
+  /** The title bar's wand, and the Creation page's Done: the mode on (the sheet opens its page) or off. */
+  static async #onToggleChargen () {
+    if (!canUseMode(this.actor)) return
+    await setMode(this.actor, !inMode(this.actor))
+  }
+
+  static #onChargenRoll (_event, target) {
+    return applyField(this.actor, target.dataset.field)
+  }
+
+  static #onChargenPick (_event, target) {
+    return pickField(this.actor, target.dataset.field, { from: this })
+  }
+
+  static #onChargenClear (_event, target) {
+    return applyField(this.actor, target.dataset.field, { clear: true })
+  }
+
+  static #onChargenRest () {
+    return rollRest(this.actor)
+  }
+}

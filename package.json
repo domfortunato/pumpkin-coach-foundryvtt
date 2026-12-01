@@ -1,0 +1,42 @@
+{
+  "name": "pumpkin-coach",
+  "private": true,
+  "type": "module",
+  "description": "Foundry VTT module: Pumpkin Coach, random Princess creation for the Perils & Princesses system",
+  "scripts": {
+    "lint": "standard",
+    "test": "vitest run",
+    "check:catalogue": "node tools/dev/catalogue-check.mjs",
+    "check:book": "python tools/dev/book-check.py --all",
+    "hooks": "sh tools/dev/install-hooks.sh",
+    "dev:setup": "node tools/dev/e2e-setup.mjs",
+    "dev:import": "node tools/dev/e2e-import.mjs",
+    "dev:chargen": "node tools/dev/e2e-chargen.mjs",
+    "dev:sheet": "node tools/dev/e2e-sheet.mjs",
+    "dev:market": "node tools/dev/e2e-market.mjs",
+    "dev:give": "node tools/dev/e2e-give.mjs",
+    "dev:changelog": "node tools/dev/e2e-changelog.mjs",
+    "dev:dashboard": "node tools/dev/e2e-dashboard.mjs",
+    "dev:settle": "node tools/dev/settle-world.mjs",
+    "check:private": "python tools/dev/private-check.py --all"
+  },
+  "standard": {
+    "globals": [
+      "foundry",
+      "game",
+      "ui",
+      "Hooks",
+      "CONFIG",
+      "Roll"
+    ],
+    "ignore": [
+      "reference/**",
+      "tools/dev/out/**"
+    ]
+  },
+  "devDependencies": {
+    "standard": "^17.1.2",
+    "vitest": "^5.1.0",
+    "playwright": "1.61.1"
+  }
+}

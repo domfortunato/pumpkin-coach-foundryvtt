@@ -1,0 +1,73 @@
+// The change log's pure half: what is tracked, the entries a change makes, and their lines.
+import { expect, test } from 'vitest'
+import { TRACKED, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from '../../scripts/changelog/audit.mjs'
+
+const princess = (over = {}) => ({
+  system: {
+    hp: { value: 6, max: 7 },
+    virtues: { resolve: { value: 9 }, grace: { value: 11 }, wits: { value: 8 } },
+    armor: { value: 1 },
+    level: { value: '1' },
+    ailments: { weary: false, woozy: false, befuddled: false },
+    trauma: { box1: false, box2: false, box3: false },
+    heartDice: { heart1: false, heart2: false, heart3: false, heart4: false, extraHeart: false },
+    giftDice: { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false },
+    appearance: '<p>An apron.</p>',
+    ...over
+  }
+})
+
+const fmt = (key, data) => `${key.split('.').pop()}|${Object.entries(data).map(([k, v]) => `${k}=${v}`).join(',')}`
+const label = id => `<${id}>`
+
+test('the tracked fields are numbers and ticks, never prose', () => {
+  const paths = TRACKED.map(t => t.path)
+  expect(paths).toContain('system.hp.value')
+  expect(paths).toContain('system.virtues.grace.value')
+  expect(paths).toContain('system.giftDice.extraGift')
+  expect(paths.some(p => /appearance|personality|fairyGodmother|otherTalents/.test(p))).toBe(false)
+})
+
+test('a sheet submit sends every field; only real changes make entries', () => {
+  const before = princess()
+  // The whole form, as a submit sends it: most values the same, HP down, a tick, level as a number.
+  const changed = { 'system.hp.value': 4, 'system.hp.max': 7, 'system.level.value': 1, 'system.ailments.woozy': true, 'system.appearance': '<p>A coat.</p>' }
+  const stash = stashActor(before, changed)
+  expect(Object.keys(stash)).toEqual(['system.hp.value', 'system.hp.max', 'system.level.value', 'system.ailments.woozy'])
+  const after = princess({ hp: { value: 4, max: 7 }, level: { value: 1 }, ailments: { weary: false, woozy: true, befuddled: false }, appearance: '<p>A coat.</p>' })
+  expect(actorEntries(stash, after)).toEqual([
+    { k: 'field', id: 'hp', from: 6, to: 4 },
+    { k: 'tick', id: 'ailment.woozy', on: true }
+  ])
+  expect(actorEntries(undefined, after)).toEqual([])
+})
+
+test('an item: quantity and name, never its order or description', () => {
+  const src = { name: 'Tin cup', sort: 100, system: { quantity: 2, description: '' } }
+  expect(stashItem(src, { sort: 200, 'system.description': '<p>x</p>' })).toEqual({})
+  const stash = stashItem(src, { 'system.quantity': 3, name: 'Copper cup' })
+  expect(itemEntries(stash, { name: 'Copper cup', system: { quantity: 3 } })).toEqual([
+    { k: 'qty', name: 'Copper cup', from: 2, to: 3 },
+    { k: 'rename', from: 'Tin cup', to: 'Copper cup' }
+  ])
+})
+
+test('lines come from the language and the labels; an unknown entry gives nothing', () => {
+  const opts = { format: fmt, label }
+  expect(lineOf({ k: 'field', id: 'hp', from: 6, to: 4 }, opts)).toBe('Field|label=<hp>,from=6,to=4')
+  expect(lineOf({ k: 'field', id: 'armor', from: null, to: 2 }, opts)).toBe('Field|label=<armor>,from=—,to=2')
+  expect(lineOf({ k: 'tick', id: 'trauma.box2', on: false }, opts)).toBe('Cleared|label=<trauma.box2>')
+  expect(lineOf(itemAdded('Ladle', true), opts)).toBe('ItemAdded|name=Ladle')
+  expect(lineOf(itemAdded('Ladle', false), opts)).toBe('ItemRemoved|name=Ladle')
+  expect(lineOf({ k: 'script', html: '<b>' }, opts)).toBeNull()
+  expect(escapeHTML('<b>"a" & \'b\'</b>')).toBe('&lt;b&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/b&gt;')
+})
+
+test("a consumable's uses spent: from the stored value, or from all of them when none was stored", () => {
+  const key = 'flags.pumpkin-coach.uses.value'
+  const fresh = stashItem({ name: '3 torches', flags: {} }, { [key]: 2, 'flags.pumpkin-coach.uses.max': 3 })
+  expect(itemEntries(fresh, { name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 2, max: 3 } } } })).toEqual([{ k: 'uses', name: '3 torches', from: 3, to: 2 }])
+  const spent = stashItem({ name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 2, max: 3 } } } }, { [key]: 1 })
+  expect(itemEntries(spent, { name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 1, max: 3 } } } })).toEqual([{ k: 'uses', name: '3 torches', from: 2, to: 1 }])
+  expect(lineOf({ k: 'uses', name: '3 torches', from: 2, to: 1 }, { format: (k, d) => `${k.split('.').pop()}|${Object.entries(d).map(([a, b]) => `${a}=${b}`).join(',')}`, label: x => x })).toBe('Uses|name=3 torches,from=2,to=1')
+})

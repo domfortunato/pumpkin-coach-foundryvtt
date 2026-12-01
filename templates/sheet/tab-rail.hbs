@@ -1,0 +1,26 @@
+{{!-- The sheet's two rails hung off the window's edge (scripts/sheet/tab-rail.mjs; Air Bladder's and Base
+      Knavery's rail, the dice rail added at the user's ask): the pages as a column of icon buttons, and
+      beneath them her dice. One part, so it sits straight inside .window-content where core's changeTab
+      looks for the tabs; the wrapper is placed against the frame, each rail boxed on its own. The page
+      buttons are buttons so core marks the open one pressed; data-always-live keeps them pressable on a
+      sheet this user cannot edit (turning a page is reading). The icon is inert so a press on it reaches
+      the button core reads the page from. With one page only (a Limited viewer's Story) the page rail is
+      drawn hidden: a part must still render one element. The dice are the owner's: a viewer who cannot
+      edit her gets no dice rail at all. --}}
+<div class="pc-rails">
+  <nav class="tabs pc-tab-rail" aria-label="{{localize 'PUMPKINCOACH.Sheet.Rail'}}"{{#unless railShown}} hidden{{/unless}}>
+    {{#each tabs as |tab|}}
+    <button type="button" class="{{tab.cssClass}}" data-action="tab" data-group="{{tab.group}}" data-tab="{{tab.id}}"
+      data-always-live aria-pressed="{{#if tab.active}}true{{else}}false{{/if}}" aria-label="{{tab.tip}}" data-tooltip-text="{{tab.tip}}">
+      <i class="{{tab.icon}}" inert></i>
+    </button>
+    {{/each}}
+  </nav>
+  {{#if editable}}
+  <nav class="pc-dice-rail" aria-label="{{localize 'PUMPKINCOACH.Sheet.DiceRail'}}">
+    <button type="button" class="pc-die pc-die-d20" data-action="rollD20" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}"><i class="fa-solid fa-dice-d20" inert></i></button>
+    <button type="button" class="pc-die pc-die-d6" data-action="rollPool" data-die="d6" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d6'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d6'}}"><i class="fa-solid fa-dice-d6" inert></i></button>
+    <button type="button" class="pc-die pc-die-d4" data-action="rollPool" data-die="d4" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d4'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d4'}}"><i class="fa-solid fa-dice-d4" inert></i></button>
+  </nav>
+  {{/if}}
+</div>

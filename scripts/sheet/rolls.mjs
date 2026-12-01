@@ -1,0 +1,241 @@
+/* global CONFIG, HTMLElement, Roll, foundry, game, ui */
+/**
+ * The sheet's dice, on Foundry's dice and in the chat: a Virtue test (a d20 at or under the Virtue,
+ * with advantage keeping the lower of two and disadvantage the higher), a plain d20, a pool of d4s
+ * or d6s, the Heart Dice (d4s, as the rulebook has them), the Gift Dice (whose doubles bring a Mishap, read from the GM's table), and an item's card
+ * and damage roll. The cards are the system's own templates and classes (CLAUDE.md, Design decisions).
+ */
+import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { GIFT_DICE, HEART_DICE, levelOf, rollFormula } from '../system-fields.mjs'
+import { attackOutcome, attackVirtue, critFormula } from './attack.mjs'
+import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
+import { mishapFor } from './gift-view.mjs'
+import { dialogBesideOf } from './host-window.mjs'
+import { dialogClasses } from './theme.mjs'
+import { rollCard } from './roll-cards.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+const render = (name, data) => foundry.applications.handlebars.renderTemplate(`${SYSTEM_PATH}/templates/chat/${name}.hbs`, data)
+const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
+const dialogWindow = (title, from) => ({ window: { title }, ...dialogBesideOf(from) })
+
+/** The three ways to roll the d20: with advantage, plain, with disadvantage. */
+export const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
+export const D20_MODES = Object.keys(D20)
+
+/**
+ * A dialog button for each way, in that order. Only the plain roll submits the form: Enter in a
+ * dialog's field submits with its first submit button, which would otherwise be advantage. The
+ * other two are plain buttons, which DialogV2 still answers by their action on a click.
+ */
+const modeButtons = (callback = null) => D20_MODES.map(mode => ({
+  action: mode,
+  label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
+  default: mode === 'normal',
+  type: mode === 'normal' ? 'submit' : 'button',
+  ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
+}))
+
+/** Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. */
+export const askD20 = ({ title, content, from } = {}) => foundry.applications.api.DialogV2.wait({
+  ...dialogWindow(title, from),
+  classes: dialogClasses(from?.actor),
+  content,
+  rejectClose: false,
+  buttons: modeButtons()
+})
+
+/** Asks how many dice to roll (1 to 12); the count, or null when dismissed. */
+export const askCount = async ({ title, label, value, from } = {}) => {
+  const content = `<div class="form-group"><label>${foundry.utils.escapeHTML(label)}</label>` +
+    `<div class="form-fields"><input type="number" name="count" value="${Number(value) || 1}" min="1" max="12" step="1" autofocus></div></div>`
+  const result = await foundry.applications.api.DialogV2.input({
+    ...dialogWindow(title, from),
+    classes: dialogClasses(from?.actor),
+    content,
+    rejectClose: false,
+    ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
+  })
+  if (!result) return null
+  return Math.max(1, Math.min(12, Math.round(Number(result.count) || 1)))
+}
+
+/** The actor flag that holds a Princess's Heart Dice count under the GM's free option. */
+export const HEART_DICE_COUNT = 'heartDiceCount'
+
+/** Whether the GM lets players set their Heart Dice (the `heart-dice-free` world setting). */
+export const heartDiceFree = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.heartDiceFree))
+
+/**
+ * How many Heart Dice she has under the GM's free option (the count her player set, 1 to 5), or
+ * undefined while the option is off, when her level decides as the book has it.
+ */
+export const heartDiceAvailable = actor => heartDiceFree()
+  ? availableDice(actor.getFlag(FLAG_SCOPE, HEART_DICE_COUNT), levelOf(actor.system))
+  : undefined
+
+/** A Virtue test: the d20 at or under the Virtue's value succeeds. */
+export const virtueTest = async (actor, virtue, { from } = {}) => {
+  const value = Number(actor.system.virtues?.[virtue]?.value) || 0
+  const label = L(`PUMPKINCOACH.Sheet.Virtue.${virtue}`)
+  const mode = await askD20({
+    title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
+    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>`,
+    from
+  })
+  if (!mode) return null
+  const roll = await new Roll(D20[mode]).evaluate()
+  const success = roll.total <= value
+  const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, mode })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success } } } })
+  return roll
+}
+
+/** A d20 on its own, rolled one of the three ways. */
+export const rollD20 = async (actor, { from } = {}) => {
+  const mode = await askD20({ title: L('PUMPKINCOACH.Sheet.Roll.D20Title'), content: `<p>${L('PUMPKINCOACH.Sheet.Roll.D20Ask')}</p>`, from })
+  if (!mode) return null
+  const roll = await new Roll(D20[mode]).evaluate()
+  const { flavor, flag } = await rollCard('d20', { mode })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  return roll
+}
+
+/** A pool of one die size (d4 or d6), as many as asked. */
+export const rollPool = async (actor, die, { count = 1, from } = {}) => {
+  if (!/^d\d+$/.test(die)) return null
+  const n = await askCount({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, from })
+  if (!n) return null
+  const roll = await new Roll(`${n}${die}`).evaluate()
+  const { flavor, flag } = await rollCard('pool', { formula: roll.formula })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  return roll
+}
+
+/** The Heart Dice: d4s, as many as asked (by default the ones she has not spent). */
+export const rollHeartDice = async (actor, { count, from } = {}) => {
+  const value = count ?? defaultDiceCount(actor.system.heartDice, levelOf(actor.system), HEART_DICE, heartDiceAvailable(actor))
+  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: L('PUMPKINCOACH.Sheet.Roll.HeartDiceAsk'), value, from })
+  if (!n) return null
+  const roll = await new Roll(`${n}d4`).evaluate()
+  const { flavor, flag } = await rollCard('heart-dice', { n })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartDice', dice: n } } } })
+  return roll
+}
+
+/**
+ * The Gift Dice: d6s, as many as asked (by default the Princess's unspent ones). Doubles bring a
+ * Mishap: the doubled face's row of the Gift's Mishaps table, with [SUM] and [DICE] filled in, when
+ * the GM has built it; otherwise the card says to look it up.
+ */
+export const rollGiftDice = async (actor, { count, from } = {}) => {
+  const value = count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE)
+  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), label: L('PUMPKINCOACH.Sheet.Roll.GiftDiceAsk'), value, from })
+  if (!n) return null
+  const roll = await new Roll(`${n}d6`).evaluate()
+  const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
+  const doubled = doubles(faces)
+  const mishaps = doubled.map(face => ({ face, mishap: mishapFor(actor, face, { sum: roll.total, dice: n }) }))
+  // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
+  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled } } } })
+  return roll
+}
+
+const enrich = (html, doc) => foundry.applications.ux.TextEditor.implementation.enrichHTML(html ?? '', {
+  secrets: doc.isOwner, relativeTo: doc, rollData: doc.getRollData?.() ?? {}
+})
+
+/** An item's card in the chat: its picture, name, description and, when it has a die, a roll button. */
+export const postItem = async (actor, item) => {
+  const content = await render('item', {
+    uuid: item.uuid,
+    name: item.name,
+    img: item.img,
+    description: await enrich(item.system.description, item),
+    formula: rollFormula(item.system.roll)
+  })
+  return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content, flags: { [FLAG_SCOPE]: { item: item.uuid } } })
+}
+
+/**
+ * A weapon's attack: the dialog picks the Virtue (RESOLVE at hand, GRACE ranged, the weapon's own by
+ * default, since some weapons may test the other) and how the d20 is rolled; a hit rolls the damage
+ * at once, two dice on a critical 1. One card carries both rolls, made as core's Roll#toMessage makes
+ * a message, so the user's message mode applies.
+ */
+export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
+  const formula = rollFormula(item.system.roll)
+  if (!formula) return null
+  // A hotbar macro names its Virtue (attack-macro.mjs); otherwise the weapon's own way.
+  const preferred = virtue ?? attackVirtue({ name: item.name, description: item.system.description })
+  const virtues = ['resolve', 'grace'].map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Virtue.${key}`), value: Number(actor.system.virtues?.[key]?.value) || 0 }))
+  const esc = foundry.utils.escapeHTML
+  const radio = v => `<label class="pc-attack-virtue"><input type="radio" name="virtue" value="${v.key}"${v.key === preferred ? ' checked' : ''}> ` +
+    `${esc(F(v.key === 'grace' ? 'PUMPKINCOACH.Sheet.Roll.AttackRanged' : 'PUMPKINCOACH.Sheet.Roll.AttackAtHand', { virtue: v.label, value: v.value }))}</label>`
+  const choice = await foundry.applications.api.DialogV2.wait({
+    ...dialogWindow(F('PUMPKINCOACH.Sheet.Roll.AttackTitle', { weapon: item.name }), from),
+    classes: dialogClasses(actor),
+    content: `<p>${esc(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'))}</p><div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>`,
+    rejectClose: false,
+    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }))
+  })
+  if (!choice) return null
+  const v = virtues.find(x => x.key === choice.virtue) ?? virtues.find(x => x.key === preferred)
+  const attack = await new Roll(D20[choice.mode]).evaluate()
+  const { success, critical } = attackOutcome(attack.total, v.value)
+  const damageFormula = success ? (critical ? critFormula(formula) : formula) : null
+  const damage = damageFormula ? await new Roll(damageFormula, item.getRollData()).evaluate() : null
+  const { flavor, flag } = await rollCard('attack', {
+    weapon: item.name, virtue: v.key, value: v.value, success, critical, damage: damage?.total ?? null, damageFormula, mode: choice.mode
+  })
+  const Message = foundry.utils.getDocumentClass('ChatMessage')
+  const msg = new Message({
+    author: game.user.id,
+    speaker: speakerOf(actor),
+    flavor,
+    sound: CONFIG.sounds.dice,
+    rolls: damage ? [attack, damage] : [attack],
+    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: item.uuid, virtue: v.key, success, critical, damage: damage?.total ?? null } } }
+  })
+  msg.applyMode(game.settings.get('core', 'messageMode'))
+  await Message.create(msg)
+  return { attack, damage }
+}
+
+/** An item's die, rolled to the chat. */
+export const rollItem = async item => {
+  const formula = rollFormula(item.system.roll)
+  if (!formula) return null
+  const roll = await new Roll(formula, item.getRollData()).evaluate()
+  const { flavor, flag } = await rollCard('item-roll', { name: item.name })
+  await roll.toMessage({ speaker: speakerOf(item.actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  return roll
+}
+
+/**
+ * The chat: a card's roll button rolls its item's die, for one who owns the item, since the roll
+ * speaks as her. Others see no button where the item is at hand to ask; a click checks again.
+ * Bound to every rendered message (main.mjs).
+ */
+export const bindChatCard = (_message, html) => {
+  const root = html instanceof HTMLElement ? html : null
+  for (const button of root?.querySelectorAll('button[data-pc-roll]') ?? []) {
+    const known = foundry.utils.fromUuidSync(button.dataset.pcRoll, { strict: false })
+    if (known && known.isOwner === false) {
+      button.remove()
+      continue
+    }
+    // The button's words in this reader's language, as the roll cards' (roll-cards.mjs).
+    const label = button.querySelector('.pc-chat-roll-label')
+    if (label && button.dataset.pcFormula) label.textContent = F('PUMPKINCOACH.Sheet.Roll.RollFormula', { formula: button.dataset.pcFormula })
+    button.addEventListener('click', async event => {
+      event.preventDefault()
+      const item = await foundry.utils.fromUuid(button.dataset.pcRoll)
+      if (!item) return ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.ItemGone', { localize: true })
+      if (!item.isOwner) return ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.NotYours', { localize: true })
+      return rollItem(item)
+    })
+  }
+}

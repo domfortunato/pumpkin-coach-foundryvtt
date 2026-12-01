@@ -1,0 +1,48 @@
+{{!-- The welcome window (scripts/welcome/welcome-app.mjs): seen by the Game Master once per version, and
+      opened by the pumpkin in the sheet's foot. The publisher's Perils & Princesses Compatible logo at
+      its head, large (the user's ask, 2026-12-01), the system's notice under it, then what matters
+      most: the books are the user's own, bought, with where to buy them. --}}
+<div class="pc-body">
+  <header class="pc-welcome-head">
+    <img class="pc-welcome-logo" src="{{logo}}" alt="{{localize 'PUMPKINCOACH.Welcome.CompatibleAlt'}}">
+    <p class="pc-welcome-notice">{{localize "PUMPKINCOACH.Sheet.Notice"}}</p>
+  </header>
+  <section class="pc-required">
+    <h2><i class="fa-solid fa-book" inert></i> {{localize "PUMPKINCOACH.Welcome.Required"}}</h2>
+    <p>{{localize "PUMPKINCOACH.Welcome.RequiredText"}}</p>
+    <ul class="pc-books">
+      {{#each books}}
+      <li data-book="{{id}}">
+        {{#if required}}
+        <span class="pc-book-name"><strong>{{need}}</strong> <span class="pc-tag pc-tag-required">{{localize "PUMPKINCOACH.Welcome.RequiredTag"}}</span></span>
+        {{else}}
+        <span class="pc-book-name">{{need}} <span class="pc-tag">{{localize "PUMPKINCOACH.Welcome.OptionalTag"}}</span></span>
+        {{/if}}
+        <a class="pc-buy" href="{{url}}" target="_blank" rel="noopener"><i class="fa-solid fa-cart-shopping" inert></i> {{buy}}</a>
+      </li>
+      {{/each}}
+    </ul>
+    <p class="pc-art-credit"><i class="fa-solid fa-palette" inert></i> {{localize "PUMPKINCOACH.Welcome.ArtCredit"}} <a href="{{artUrl}}" target="_blank" rel="noopener">{{localize "PUMPKINCOACH.Welcome.ArtLink"}}</a></p>
+  </section>
+  <p class="pc-lead">{{localize "PUMPKINCOACH.Welcome.Intro"}}</p>
+  <h3>{{localize "PUMPKINCOACH.Welcome.Steps"}}</h3>
+  <ol class="pc-steps-list">
+    <li>
+      {{localize "PUMPKINCOACH.Welcome.Step1"}}
+      <span class="pc-status {{#if pdfSet}}pc-done{{else}}pc-todo{{/if}}">{{#if pdfSet}}{{localize "PUMPKINCOACH.Welcome.Step1Set"}}{{else}}{{localize "PUMPKINCOACH.Welcome.Step1Unset"}}{{/if}}</span>
+    </li>
+    <li>
+      {{localize "PUMPKINCOACH.Welcome.Step2"}}
+      <span class="pc-status {{#if tablesBuilt}}pc-done{{else}}pc-todo{{/if}}">{{#if tablesBuilt}}{{localize "PUMPKINCOACH.Welcome.Step2Built"}}{{else}}{{localize "PUMPKINCOACH.Welcome.Step2NotYet"}}{{/if}}</span>
+    </li>
+    <li>{{localize "PUMPKINCOACH.Welcome.Step3"}}</li>
+  </ol>
+  <div class="pc-tools">
+    <button type="button" data-action="openGuide"><i class="fa-solid fa-book-open" inert></i> {{localize "PUMPKINCOACH.Welcome.Guide"}}</button>
+    {{#if isGM}}<button type="button" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Welcome.Import"}}</button>{{/if}}
+  </div>
+  <footer class="pc-foot">
+    <span class="hint">{{localize "PUMPKINCOACH.Welcome.Again"}}</span>
+    <button type="button" data-action="dismiss"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Welcome.Close"}}</button>
+  </footer>
+</div>

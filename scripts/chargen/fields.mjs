@@ -1,0 +1,395 @@
+/**
+ * The steps of the rulebook's character creation as fields: what each one draws from, how it rolls
+ * (over the services princess.mjs describes), what it writes on the actor, and which items are its.
+ * One path serves the generator (every field in the book's order, princess.mjs), the sheet's
+ * creation mode (one field at a time, rolled, picked or taken away; sheet/chargen-mode.mjs) and the
+ * blank Princess. Pure: no Foundry here, so it is tested in Node. Every word comes from the GM's
+ * tables at run time (CLAUDE.md, Content policy).
+ *
+ * A field is { tables, roll(ctx, options), patch(record, strings), has(record), clear(record),
+ * text(record), pick?, dice?, list?, itemSource? }:
+ *   tables      the catalogue names it draws from; the first is the one a picker lists
+ *   roll        rolls it into ctx.record (ctx from `context`); options.value takes the row at that
+ *               number instead of rolling, options.offer the offer of an "X or Y" row
+ *   patch       what the record's value writes on the actor, as partial actor data
+ *   has         whether the record holds a value for it
+ *   clear       takes its value (and its items) out of the record
+ *   text        its value in a line, for the Creation page
+ *   pick        a row of its table can be picked by hand
+ *   dice        the formula of a step that is dice, not a table
+ *   list        the step takes the whole table, not a roll on it (the kit)
+ *   itemSource  the `flags.pumpkin-coach.source` of the items it gives
+ *
+ * The record is what the Princess has; `strings` are the language file's texts the patches need
+ * (unnamed, nameForm, dressedLike, armorItem), passed in so this stays pure.
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+import { weaponParts } from '../rulebook/tables.mjs'
+import { DICE, TABLES, VIRTUES, armorParts, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf } from './rules.mjs'
+
+/** The four personality rows, and the sheet's question each one answers. */
+const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personalityQuestion2', secret: 'personalityQuestion3', motivation: 'personalityQuestion4' }
+/** How many times the bonus item is drawn again when it repeats an item already in the purse. */
+const BONUS_TRIES = 5
+
+/** A record with nothing rolled yet. */
+export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}) => ({
+  honorific,
+  pronouns,
+  first,
+  adjective: null,
+  place: null,
+  realm: null,
+  godmother: null,
+  gift: null,
+  virtues: {},
+  hp: null,
+  personality: {},
+  talent: null,
+  clothing: null,
+  armor: null,
+  items: [],
+  notes: []
+})
+
+/** A row number given by the caller, or undefined to roll. */
+const wanted = value => {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 ? n : undefined
+}
+
+/**
+ * The procedure's context over the services (roll, draw, rows, random; see princess.mjs): the
+ * record being filled, the steps taken (for the card), the notes of what was skipped, and the
+ * helpers the fields roll with. By default the notes are the record's own.
+ */
+export const context = ({ roll, draw, rows, random }, record, { steps = [], notes = record.notes } = {}) => {
+  const ctx = { record, steps, notes, draw, rows, random }
+  ctx.note = (key, table) => notes.push({ key, table })
+  /** Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is not there. */
+  ctx.take = async (key, table, value) => {
+    const given = wanted(value)
+    const row = await draw(table, { value: given })
+    if (!row) {
+      ctx.note(key, table)
+      return null
+    }
+    steps.push({ key, table, roll: given == null ? row.total : null, text: row.name })
+    return row
+  }
+  /** A row that offers two choices: the one at `offer`, else one at random; the step shows both. */
+  ctx.choose = (row, offer) => {
+    const offers = offersOf(row.name)
+    if (offers.length < 2) return row.name
+    const chosen = offers[Number.isInteger(offer) && offers[offer] != null ? offer : random(offers.length)]
+    steps.at(-1).chosen = chosen
+    return chosen
+  }
+  ctx.dice = async (key, formula, text = null) => {
+    const r = await roll(formula)
+    steps.push({ key, formula, roll: r.total, dice: r.dice, text })
+    return r.total
+  }
+  /** The record's items of one source, replaced. */
+  ctx.replaceItems = (source, items) => {
+    record.items = record.items.filter(i => i.source !== source)
+    record.items.push(...items)
+  }
+  return ctx
+}
+
+/** The record's items of one source. */
+export const itemsOf = (record, source) => (record?.items ?? []).filter(i => i.source === source)
+const dropItems = (record, source) => { record.items = record.items.filter(i => i.source !== source) }
+
+const squeeze = s => String(s ?? '').replace(/\s+/g, ' ').trim()
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }
+const esc = s => String(s).replace(/[&<>"']/g, c => ESCAPES[c])
+/** A text as one paragraph of HTML, or nothing. */
+const para = s => (s ? `<p>${esc(s)}</p>` : '')
+/** Items as one line, in the language's words when `s` (create.mjs strings) is given. */
+const names = (items, s = {}) => (s.list ?? (a => a.join(', ')))(items.map(i => (i.quantity > 1 ? (s.times?.({ name: i.name, n: i.quantity }) ?? `${i.name} ×${i.quantity}`) : i.name)))
+
+/** The Princess's name: her title and first name, "of" her realm when she has one; unnamed until she has a first name. */
+export const nameOf = (record, strings) => {
+  const named = record.first ? [record.honorific, record.first].filter(Boolean).join(' ') : strings.unnamed
+  return squeeze(record.realm ? strings.nameForm({ name: named, realm: record.realm }) : named)
+}
+const realm = record => { record.realm = record.adjective && record.place ? `${record.adjective} ${record.place}` : null }
+
+/** A field that is one roll on one table, its row's name the value. */
+const tableField = (key, table, { pick = true, set, get, patch, offers = false } = {}) => ({
+  tables: [table],
+  pick,
+  roll: async (ctx, { value, offer } = {}) => {
+    const row = await ctx.take(key, table, value)
+    set(ctx.record, row ? (offers ? ctx.choose(row, offer) : row.name) : null, row)
+  },
+  patch,
+  has: r => get(r) != null,
+  clear: r => set(r, null, null),
+  text: r => String(get(r) ?? '')
+})
+const namePart = (key, table, { offers = false } = {}) => tableField(key, table, {
+  offers,
+  set: (r, v) => { r[key] = v; realm(r) },
+  get: r => r[key],
+  patch: (r, s) => ({ name: nameOf(r, s) })
+})
+const virtueField = v => ({
+  tables: [],
+  dice: DICE.virtue,
+  roll: async ctx => { ctx.record.virtues[v] = await ctx.dice(v, DICE.virtue) },
+  patch: r => (r.virtues[v] != null ? { system: { virtues: { [v]: { value: r.virtues[v] } } } } : {}),
+  has: r => r.virtues[v] != null,
+  clear: r => { r.virtues[v] = null },
+  text: r => String(r.virtues[v] ?? '')
+})
+const personalityField = k => tableField(k, TABLES[k], {
+  set: (r, v) => { r.personality[k] = v },
+  get: r => r.personality[k],
+  patch: r => ({ system: { [PERSONALITY[k]]: para(r.personality[k]) } })
+})
+
+export const FIELDS = {
+  // 1. A name: one roll on each of three columns, read together, unless one was typed.
+  first: {
+    ...namePart('first', TABLES.first, { offers: true }),
+    roll: async (ctx, { typed, value, offer } = {}) => {
+      const name = squeeze(typed)
+      if (name) {
+        ctx.record.first = name
+        return
+      }
+      const row = await ctx.take('first', TABLES.first, value)
+      ctx.record.first = row ? ctx.choose(row, offer) : null
+    }
+  },
+  adjective: namePart('adjective', TABLES.adjective),
+  place: namePart('place', TABLES.place),
+
+  // 2. The Fairy Godmother, and the Gift with its own items and talents. The Gift's talents are
+  // recorded for the card and the sheet, not written into the Princess's other talents: the book
+  // keeps them beside the Gift, and the sheet shows them from the Gift's own table.
+  godmother: tableField('godmother', TABLES.godmother, {
+    set: (r, v) => { r.godmother = v },
+    get: r => r.godmother,
+    patch: r => ({ system: { fairyGodmother: para(r.godmother) } })
+  }),
+  gift: {
+    tables: [TABLES.gift],
+    pick: true,
+    itemSource: 'gift',
+    roll: async (ctx, { value } = {}) => {
+      const { record } = ctx
+      const row = await ctx.take('gift', TABLES.gift, value)
+      record.gift = null
+      dropItems(record, 'gift')
+      if (!row) return
+      record.gift = { n: row.range[0], name: row.name, description: row.description, key: giftKeyFor(row.name), talents: [] }
+      if (!record.gift.key) ctx.note('giftKey', row.name)
+      const kit = await ctx.draw(TABLES.giftItems, { value: record.gift.n })
+      if (kit) ctx.replaceItems('gift', giftItems(kit.name).map(i => ({ ...i, quantity: 1, source: 'gift' })))
+      else ctx.note('giftItems', TABLES.giftItems)
+      const talents = await ctx.draw(TABLES.giftTalents, { value: record.gift.n })
+      if (talents) {
+        record.gift.talents = giftTalents(talents.name)
+        ctx.steps.push({ key: 'giftTalents', table: TABLES.giftTalents, roll: null, text: talents.name })
+      } else ctx.note('giftTalents', TABLES.giftTalents)
+    },
+    patch: r => ({
+      system: { giftChoice: { value: r.gift?.key ?? '' } },
+      flags: { [FLAG_SCOPE]: { chargen: { gift: r.gift ? { n: r.gift.n, name: r.gift.name } : null } } }
+    }),
+    has: r => r.gift != null,
+    clear: r => {
+      r.gift = null
+      dropItems(r, 'gift')
+    },
+    text: r => r.gift?.name ?? ''
+  },
+
+  // 3. Stats: the Virtues in order, then Heart Points.
+  ...Object.fromEntries(VIRTUES.map(v => [v, virtueField(v)])),
+  hp: {
+    tables: [],
+    dice: DICE.hp,
+    roll: async ctx => { ctx.record.hp = await ctx.dice('hp', DICE.hp) },
+    patch: r => (r.hp != null ? { system: { hp: { value: r.hp, max: r.hp } } } : {}),
+    has: r => r.hp != null,
+    clear: r => { r.hp = null },
+    text: r => String(r.hp ?? '')
+  },
+
+  // 4. Personality, and the hidden talent beside the Gift's own.
+  ...Object.fromEntries(Object.keys(PERSONALITY).map(k => [k, personalityField(k)])),
+  talent: tableField('talent', TABLES.talent, {
+    offers: true,
+    set: (r, v) => { r.talent = v },
+    get: r => r.talent,
+    patch: r => ({ system: { otherTalents: para(r.talent) } })
+  }),
+
+  // 5. Stuff: the kit everyone packs, clothes, armor, the purse and a weapon.
+  kit: {
+    tables: [TABLES.kit],
+    list: true,
+    itemSource: 'kit',
+    roll: async ctx => {
+      const kit = await ctx.rows(TABLES.kit)
+      dropItems(ctx.record, 'kit')
+      if (!kit) return ctx.note('kit', TABLES.kit)
+      const items = []
+      for (const row of kit) {
+        const line = kitLine(row.name)
+        // The kit's dice line is her coins: the marketplace pays from it.
+        if (line.formula) items.push({ name: line.name, quantity: await ctx.dice('kit', line.formula, line.name), slots: 0, source: 'kit', coins: true })
+        else items.push({ name: line.name, quantity: 1, slots: line.slots, source: 'kit' })
+      }
+      ctx.replaceItems('kit', items)
+    },
+    patch: () => ({}),
+    has: r => itemsOf(r, 'kit').length > 0,
+    clear: r => dropItems(r, 'kit'),
+    text: (r, s) => names(itemsOf(r, 'kit'), s)
+  },
+  clothing: tableField('clothing', TABLES.clothing, {
+    set: (r, v, row) => { r.clothing = row ? { name: row.name, description: row.description } : null },
+    get: r => r.clothing?.name,
+    patch: (r, s) => ({
+      system: {
+        appearance: r.clothing
+          ? para(r.clothing.description ? s.dressedLike({ name: r.clothing.name, clothes: r.clothing.description }) : r.clothing.name)
+          : ''
+      }
+    })
+  }),
+  armor: {
+    tables: [TABLES.armor],
+    pick: true,
+    itemSource: 'armor',
+    roll: async (ctx, { value } = {}) => {
+      const row = await ctx.take('armor', TABLES.armor, value)
+      ctx.record.armor = null
+      dropItems(ctx.record, 'armor')
+      if (!row) return
+      const parts = armorParts(row.name)
+      ctx.record.armor = { ...parts, name: row.name, description: row.description }
+      const items = []
+      if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: row.description, quantity: 1, slots: parts.slots, source: 'armor' })
+      if (parts.shield) items.push({ kind: 'shield', name: parts.shieldWord, quantity: 1, slots: parts.shield, source: 'armor' })
+      ctx.replaceItems('armor', items)
+    },
+    patch: r => ({ system: { armor: { value: r.armor?.value ?? 0 } } }),
+    has: r => r.armor != null,
+    clear: r => {
+      r.armor = null
+      dropItems(r, 'armor')
+    },
+    text: r => r.armor?.name ?? ''
+  },
+  purse: {
+    tables: [...TABLES.purse, TABLES.bonus],
+    itemSource: 'purse',
+    roll: async ctx => {
+      const purse = []
+      const items = []
+      for (const table of TABLES.purse) {
+        const row = await ctx.take('purse', table)
+        if (!row) continue
+        purse.push(row.name)
+        items.push({ ...itemFromText(row.name), quantity: 1, source: 'purse' })
+      }
+      const bonus = await ctx.take('bonus', TABLES.bonus)
+      if (bonus) {
+        const column = bonusColumn(bonus.name)
+        if (!column) ctx.note('bonusColumn', bonus.name)
+        else {
+          const table = TABLES.purse[column === 'any' ? ctx.random(TABLES.purse.length) : column - 1]
+          let extra = null
+          for (let i = 0; i < BONUS_TRIES && !extra; i++) {
+            const row = await ctx.draw(table)
+            if (!row) break
+            if (!purse.includes(row.name) || i === BONUS_TRIES - 1) extra = row
+          }
+          if (extra) {
+            ctx.steps.push({ key: 'bonusItem', table, roll: extra.total, text: extra.name })
+            items.push({ ...itemFromText(extra.name), quantity: 1, source: 'purse' })
+          } else ctx.note('bonusItem', table)
+        }
+      }
+      ctx.replaceItems('purse', items)
+    },
+    patch: () => ({}),
+    has: r => itemsOf(r, 'purse').length > 0,
+    clear: r => dropItems(r, 'purse'),
+    text: (r, s) => names(itemsOf(r, 'purse'), s)
+  },
+  weapon: {
+    tables: [TABLES.weapon],
+    pick: true,
+    itemSource: 'weapon',
+    roll: async (ctx, { value } = {}) => {
+      const row = await ctx.take('weapon', TABLES.weapon, value)
+      dropItems(ctx.record, 'weapon')
+      if (!row) return
+      const parts = weaponParts(row.description || row.name)
+      ctx.replaceItems('weapon', [{
+        name: parts?.name ?? row.name,
+        description: parts?.description ?? '',
+        quantity: 1,
+        slots: parts?.slots ?? 0,
+        damage: parts?.damage ?? null,
+        source: 'weapon'
+      }])
+    },
+    patch: () => ({}),
+    has: r => itemsOf(r, 'weapon').length > 0,
+    clear: r => dropItems(r, 'weapon'),
+    text: (r, s) => names(itemsOf(r, 'weapon'), s)
+  }
+}
+
+/** The fields in the book's order: the procedure, and the Creation page's rows. */
+export const ORDER = ['first', 'adjective', 'place', 'godmother', 'gift', ...VIRTUES, 'hp', ...Object.keys(PERSONALITY), 'talent', 'kit', 'clothing', 'armor', 'purse', 'weapon']
+
+const isPlain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+/** Two plain objects merged, the second's values winning; arrays are replaced, not joined. */
+export const merge = (a, b) => {
+  const out = { ...(a ?? {}) }
+  for (const [k, v] of Object.entries(b ?? {})) out[k] = isPlain(v) && isPlain(out[k]) ? merge(out[k], v) : v
+  return out
+}
+
+/** The patches of every field, merged: what the record writes on the actor. */
+export const actorPatch = (record, strings, keys = ORDER) => keys.reduce((data, key) => merge(data, FIELDS[key].patch(record, strings)), {})
+
+/**
+ * The record as Actor data for the system's `character` type: its fields, as its template names
+ * them (the clothes under the sheet's "my appearance", the four personality rows under its four
+ * questions), the pronouns, and the system's flag with the record itself, so the sheet's creation
+ * mode can roll or pick any step again.
+ */
+export const actorData = (record, strings, { version = null, mode = false, handBuilt = false } = {}) => {
+  const data = merge({ name: nameOf(record, strings), type: 'character', system: {} }, actorPatch(record, strings))
+  if (record.pronouns) data.system.pronouns = { value: record.pronouns }
+  return merge(data, { flags: { [FLAG_SCOPE]: { chargen: { version, record: JSON.parse(JSON.stringify(record)), mode, handBuilt } } } })
+}
+
+/**
+ * Items of the record as Item data for the system's `item` type: slots as weight, a damage die as
+ * the roll, a `cost` when the item has one (the marketplace's), the source flagged, and the coins
+ * flagged as such.
+ */
+export const itemData = (items, strings) => items.map(i => ({
+  name: i.kind === 'armor' ? strings.armorItem({ kind: i.name }) : i.name,
+  type: 'item',
+  system: {
+    quantity: i.quantity ?? 1,
+    weight: i.slots ?? 0,
+    cost: i.cost ?? '',
+    description: para(i.description),
+    roll: i.damage ? { diceNum: 1, diceSize: i.damage, diceBonus: '' } : { diceNum: 0, diceSize: '', diceBonus: '' }
+  },
+  flags: { [FLAG_SCOPE]: { source: i.source, ...(i.coins ? { coins: true } : {}) } }
+}))

@@ -1,0 +1,354 @@
+/* global CONST, foundry, game, ui */
+/**
+ * The dashboard's Party page (Air Bladder's Party sheet, ported; the user's ask, 2026-12-01): the
+ * Game Master's table of the party, one row a Princess, in marching order. The roster is the Actors
+ * folder named Party (Air Bladder's way: the GM benches a Princess by moving her out), found by the
+ * system's flag first, then by its name. Every cell reads what her sheet shows; the one rule here is
+ * the book's carrying limit, double her Resolve, which the sheet does not show.
+ *
+ * Bulk buttons act on the ticked rows (the user's pick): an Ailment marked or cleared, and spent
+ * Heart Dice and Gift Dice given back. Marking and restoring ask once, naming those they change;
+ * clearing does not ask, as the sheet's own boxes do not.
+ */
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
+import { itemKind, usesOf } from '../chargen/order.mjs'
+import { coinsOf } from '../market/market.mjs'
+import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
+import { heartDiceAvailable } from '../sheet/rolls.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
+import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+
+/** The GM's note on a Princess: her flag, hidden from the sheet but not secret (it rides the actor). */
+export const NOTE_FLAG = 'gmNote'
+export const NOTE_MAX = 200
+
+const isFolderNamed = (f, name) => f.type === 'Actor' && f.name.trim().toLowerCase() === String(name).toLowerCase()
+
+/** The Party folder: the system's own (flagged when it made it), else an Actors folder named Party. */
+export const partyFolder = () => game.folders.find(f => f.type === 'Actor' && f.getFlag(FLAG_SCOPE, 'party')) ??
+  game.folders.find(f => isFolderNamed(f, L('PUMPKINCOACH.Dashboard.Party.FolderName'))) ??
+  game.folders.find(f => isFolderNamed(f, 'Party')) ?? null
+
+/** The party: every Princess in the Party folder. */
+export const partyMembers = () => partyFolder()?.contents.filter(a => a.type === 'character') ?? []
+
+/** The party in marching order (the world setting, leader first). */
+export const marchingOrder = () => inMarchingOrder(partyMembers(), game.settings.get(SYSTEM_ID, SETTINGS.marchingOrder), game.i18n.lang)
+
+/** Who plays her: the user assigned her, else the players given Owner on her by name (never the default level). */
+export const playersOf = actor => {
+  const players = game.users.filter(u => !u.isGM)
+  const assigned = players.filter(u => u.character?.id === actor.id)
+  const owners = assigned.length ? assigned : players.filter(u => (actor.ownership?.[u.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
+  return game.i18n.getListFormatter({ type: 'conjunction' }).format(owners.map(u => u.name))
+}
+
+/** The Princesses with a player who are not in the party yet, for the offer to make or fill the folder. */
+export const unfiledPrincesses = () => {
+  const folder = partyFolder()
+  return game.actors.filter(a => a.type === 'character' && a.hasPlayerOwner && (!folder || a.folder?.id !== folder.id))
+}
+
+/** One row of the table, read off the actor. */
+export const rowFor = (actor, index, gifts = giftRows()) => {
+  const sys = actor.system ?? {}
+  const level = levelOf(sys)
+  const gear = actor.items.filter(i => i.type === ITEM_TYPES.gear)
+  const hp = { value: Number(sys.hp?.value) || 0, max: Number(sys.hp?.max) || 0 }
+  const virtues = VIRTUES.map(v => ({ key: v, value: Number(sys.virtues?.[v]?.value) || 0 }))
+  const resolve = virtues.find(v => v.key === 'resolve')?.value ?? 0
+  const lights = gear.filter(i => itemKind(i) === 'light')
+  const food = gear.filter(i => itemKind(i) === 'food')
+  const lightUses = usesTotal(lights.map(usesOf))
+  const meals = usesTotal(food.map(usesOf))
+  const { key, n } = giftOf(actor)
+  const gift = giftRowFor(gifts, { key, n })
+  const coins = coinsOf(actor)
+  const trauma = TRAUMA.filter(t => sys.trauma?.[t]).length
+  return {
+    id: actor.id,
+    position: index + 1,
+    name: actor.name,
+    img: actor.img,
+    player: playersOf(actor),
+    pronouns: sys.pronouns?.value ?? '',
+    gift: gift?.name ?? key ?? '',
+    level,
+    hp: { ...hp, tone: hpTone(hp.value, hp.max) },
+    virtues,
+    armor: Number(sys.armor?.value) || 0,
+    coins: coins ?? '',
+    carry: carryOf(gear.reduce((s, i) => s + slotsOf(i.system), 0), resolve),
+    heart: diceLeft(sys.heartDice, HEART_DICE, heartDiceAvailable(actor) ?? Math.min(4, level)),
+    giftDice: diceLeft(sys.giftDice, GIFT_DICE, Math.min(4, level)),
+    light: lights.length
+      ? { uses: lightUses, tone: lights.some(usesOf) && !lightUses ? 'alert' : '', tip: F('PUMPKINCOACH.Dashboard.Party.LightTip', { n: lightUses }) }
+      : null,
+    meals: { n: meals, tone: meals ? '' : 'alert' },
+    ailments: AILMENTS.filter(a => sys.ailments?.[a]).map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`) })),
+    trauma: { n: trauma, of: TRAUMA.length, tone: trauma ? 'alert' : '' },
+    note: String(actor.getFlag(FLAG_SCOPE, NOTE_FLAG) ?? '')
+  }
+}
+
+/** The bulk acts, each over the ticked rows it would change. */
+export const BULK = {
+  markAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Mark', confirm: 'PUMPKINCOACH.Dashboard.Party.MarkConfirm' },
+  clearAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Clear' },
+  restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm' }
+}
+
+const nameList = actors => game.i18n.getListFormatter({ type: 'conjunction' }).format(actors.map(a => a.name))
+
+/** What the Party page draws. */
+export const partyContext = (picks, ailment) => {
+  const gifts = giftRows()
+  const rows = marchingOrder().map((a, i) => ({ ...rowFor(a, i, gifts), picked: picks.has(a.id) }))
+  const folder = partyFolder()
+  const unfiled = unfiledPrincesses()
+  return {
+    rows,
+    folder: folder?.name ?? null,
+    offerFolder: unfiled.length > 0,
+    offerLabel: F(folder ? 'PUMPKINCOACH.Dashboard.Party.FillFolder' : 'PUMPKINCOACH.Dashboard.Party.MakeFolder', { n: unfiled.length }),
+    virtueHeads: VIRTUES.map(v => L(`PUMPKINCOACH.Sheet.Virtue.${v}`)),
+    noteMax: NOTE_MAX,
+    allPicked: rows.length > 0 && rows.every(r => r.picked),
+    nonePicked: !rows.some(r => r.picked),
+    ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
+    bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) }))
+  }
+}
+
+/** A confirm in the dashboard's own browser window, true only on Yes. */
+const confirmIn = (app, title, text) => foundry.applications.api.DialogV2.confirm({
+  window: { title },
+  classes: ['pumpkin-coach', 'pc-dialog'],
+  content: `<p>${foundry.utils.escapeHTML(text)}</p>`,
+  rejectClose: false,
+  ...(app.window?.windowId ? { renderOptions: { window: { windowId: app.window.windowId } } } : {})
+}).then(answer => answer === true)
+
+/**
+ * The Party page's behaviour, held by the dashboard: the ticks, the bulk buttons, the notes, the
+ * marching-order drag and an item dropped on a row. Bound to the part's own element on each render
+ * of the part, never the whole window, which renders its other parts alone.
+ */
+export class PartyPage {
+  constructor (app) {
+    this.app = app
+  }
+
+  /** The ticked rows, by actor id; they survive a redraw. */
+  picks = new Set()
+
+  /** The Ailment the bulk buttons mark or clear. */
+  ailment = AILMENTS[0]
+
+  #renderOnBlur = false
+  #dragging = null
+
+  pruneTicks () {
+    const ids = new Set(partyMembers().map(a => a.id))
+    for (const id of this.picks) if (!ids.has(id)) this.picks.delete(id)
+  }
+
+  /** Once per window: a redraw asked for while a note had focus runs when the focus leaves. */
+  bindFrame (frame) {
+    frame.addEventListener('focusout', () => { if (this.#renderOnBlur) this.queueRender() })
+  }
+
+  bind (root) {
+    const DragDrop = foundry.applications.ux.DragDrop.implementation
+    new DragDrop({
+      dragSelector: 'tr[data-actor-id]',
+      dropSelector: 'tr[data-actor-id]',
+      permissions: { dragstart: () => game.user.isGM, drop: () => game.user.isGM },
+      callbacks: {
+        dragstart: event => this.#onDragStart(event),
+        dragover: event => this.#markDropTarget(event),
+        dragleave: event => event.currentTarget?.classList?.remove('pc-drop-target'),
+        dragend: () => this.#clearDrag(),
+        drop: event => this.#onDrop(event)
+      }
+    }).bind(root)
+    for (const input of root.querySelectorAll('input[data-note]')) {
+      input.addEventListener('change', event => this.#onNoteChange(event))
+      input.addEventListener('dragstart', event => event.stopPropagation())
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          input.blur()
+        }
+      })
+    }
+    for (const box of root.querySelectorAll('input[data-pick]')) {
+      box.addEventListener('change', () => this.#onPick(box))
+      box.addEventListener('dragstart', event => event.stopPropagation())
+    }
+    root.querySelector('input[data-pick-all]')?.addEventListener('change', event => this.#onPickAll(event.currentTarget))
+    root.querySelector('select[data-ailment]')?.addEventListener('change', event => { this.ailment = event.currentTarget.value })
+    this.#syncTicks(root)
+  }
+
+  /** Redraw the Party part soon, once; not while the GM is typing a note. */
+  queueRender = foundry.utils.debounce(() => {
+    const app = this.app
+    if (!app.rendered) return
+    const active = app.element?.ownerDocument?.activeElement
+    if (active?.matches?.('input[data-note]') && app.element.contains(active)) {
+      this.#renderOnBlur = true
+      return
+    }
+    this.#renderOnBlur = false
+    app.render({ parts: ['party'] })
+  }, 150)
+
+  #onPick (box) {
+    const id = box.closest('tr[data-actor-id]')?.dataset.actorId
+    if (!id) return
+    if (box.checked) this.picks.add(id)
+    else this.picks.delete(id)
+    this.#syncTicks(box.closest('.pc-party'))
+  }
+
+  #onPickAll (box) {
+    const root = box.closest('.pc-party')
+    for (const row of root.querySelectorAll('input[data-pick]')) {
+      row.checked = box.checked
+      const id = row.closest('tr[data-actor-id]')?.dataset.actorId
+      if (!id) continue
+      if (box.checked) this.picks.add(id)
+      else this.picks.delete(id)
+    }
+    this.#syncTicks(root)
+  }
+
+  #syncTicks (root) {
+    if (!root) return
+    const boxes = [...root.querySelectorAll('input[data-pick]')]
+    const ticked = boxes.filter(b => b.checked).length
+    const all = root.querySelector('input[data-pick-all]')
+    if (all) {
+      all.checked = boxes.length > 0 && ticked === boxes.length
+      all.indeterminate = ticked > 0 && ticked < boxes.length
+    }
+    for (const b of root.querySelectorAll('button[data-bulk]')) b.disabled = ticked === 0
+  }
+
+  /**
+   * Run a bulk act over the ticked rows, in marching order.
+   * @returns {Promise<number>} how many Princesses it changed
+   */
+  async runBulk (id, { confirmed = false } = {}) {
+    const spec = BULK[id]
+    if (!spec || !game.user.isGM) return 0
+    this.pruneTicks()
+    const picked = marchingOrder().filter(a => this.picks.has(a.id))
+    const ailment = this.ailment
+    const spent = a => [...HEART_DICE.map(k => a.system.heartDice?.[k]), ...GIFT_DICE.map(k => a.system.giftDice?.[k])].some(Boolean)
+    const targets = picked.filter(a => {
+      if (id === 'restoreDice') return spent(a)
+      const has = Boolean(a.system.ailments?.[ailment])
+      return id === 'markAilment' ? !has : has
+    })
+    if (!targets.length) {
+      ui.notifications.info('PUMPKINCOACH.Dashboard.Party.NothingToChange', { localize: true })
+      return 0
+    }
+    if (spec.confirm && !confirmed) {
+      const text = F(spec.confirm, { names: nameList(targets), ailment: L(`PUMPKINCOACH.Sheet.Ailment.${ailment}`) })
+      if (!await confirmIn(this.app, L(spec.label), text)) return 0
+    }
+    for (const a of targets) {
+      if (id === 'restoreDice') {
+        await a.update(Object.fromEntries([
+          ...HEART_DICE.map(k => [`system.heartDice.${k}`, false]),
+          ...GIFT_DICE.map(k => [`system.giftDice.${k}`, false])
+        ]))
+      } else await a.update({ [`system.ailments.${ailment}`]: id === 'markAilment' })
+    }
+    return targets.length
+  }
+
+  /** Put the Princesses with a player into the Party folder, making it first if there is none; asks once, naming them. */
+  async fileParty ({ confirmed = false } = {}) {
+    if (!game.user.isGM) return 0
+    const unfiled = unfiledPrincesses()
+    if (!unfiled.length) return 0
+    const folder = partyFolder()
+    if (!confirmed) {
+      const text = F(folder ? 'PUMPKINCOACH.Dashboard.Party.FillConfirm' : 'PUMPKINCOACH.Dashboard.Party.MakeConfirm',
+        { names: nameList(unfiled), folder: folder?.name ?? L('PUMPKINCOACH.Dashboard.Party.FolderName') })
+      if (!await confirmIn(this.app, L('PUMPKINCOACH.Dashboard.Party.FolderTitle'), text)) return 0
+    }
+    const into = folder ?? await foundry.documents.Folder.create({
+      name: L('PUMPKINCOACH.Dashboard.Party.FolderName'), type: 'Actor', flags: { [FLAG_SCOPE]: { party: true } }
+    })
+    await foundry.documents.Actor.updateDocuments(unfiled.map(a => ({ _id: a.id, folder: into.id })))
+    return unfiled.length
+  }
+
+  async #onNoteChange (event) {
+    const input = event.currentTarget
+    const actor = game.actors.get(input.closest('[data-actor-id]')?.dataset.actorId)
+    if (!actor || !game.user.isGM) return
+    const value = String(input.value ?? '').trim().slice(0, NOTE_MAX)
+    if (value) await actor.setFlag(FLAG_SCOPE, NOTE_FLAG, value)
+    else if (actor.getFlag(FLAG_SCOPE, NOTE_FLAG) !== undefined) await actor.unsetFlag(FLAG_SCOPE, NOTE_FLAG)
+  }
+
+  #onDragStart (event) {
+    const row = event.currentTarget.closest('tr[data-actor-id]')
+    this.#dragging = row?.dataset.actorId ?? null
+    if (!this.#dragging) return
+    row.classList.add('pc-dragging')
+    // A type nothing else reads, so a row dropped on the canvas or a sheet is ignored there.
+    event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'PumpkinCoachPartyRow', id: this.#dragging }))
+    event.dataTransfer.effectAllowed = 'move'
+  }
+
+  #markDropTarget (event) {
+    for (const el of this.app.element?.querySelectorAll('.pc-drop-target') ?? []) el.classList.remove('pc-drop-target')
+    event.currentTarget?.classList?.add('pc-drop-target')
+  }
+
+  #clearDrag () {
+    this.#dragging = null
+    for (const el of this.app.element?.querySelectorAll('.pc-drop-target, .pc-dragging') ?? []) el.classList.remove('pc-drop-target', 'pc-dragging')
+  }
+
+  /** A drop on a row: an item goes to that Princess; a row moves in the marching order. */
+  async #onDrop (event) {
+    let data = null
+    try { data = JSON.parse(event.dataTransfer.getData('text/plain')) } catch { data = null }
+    const to = event.currentTarget?.closest('tr[data-actor-id]')?.dataset.actorId
+    const from = this.#dragging ?? (data?.type === 'PumpkinCoachPartyRow' ? data.id : null)
+    this.#clearDrag()
+    if (!to || !game.user.isGM) return
+    if (data?.type === 'Item') return this.giveItem(game.actors.get(to), data)
+    await this.move(from, to)
+  }
+
+  /** Move a Princess in the marching order: onto a later row she goes after it, onto an earlier one before it. */
+  async move (from, to) {
+    const next = from ? movedInOrder(marchingOrder().map(a => a.id), from, to) : null
+    if (next) await game.settings.set(SYSTEM_ID, SETTINGS.marchingOrder, next)
+    return Boolean(next)
+  }
+
+  /** An item dropped on a row: a copy for her, as a drop on her sheet makes one; her own item does nothing. */
+  async giveItem (actor, data) {
+    if (!actor || !game.user.isGM || actor.type !== 'character') return null
+    const item = await foundry.documents.Item.implementation.fromDropData(data)
+    if (!item || item.parent?.uuid === actor.uuid) return null
+    const source = item.toObject()
+    delete source._id
+    const [created] = await actor.createEmbeddedDocuments('Item', [source])
+    if (created) ui.notifications.info('PUMPKINCOACH.Dashboard.Party.Given', { format: { item: created.name, name: actor.name } })
+    return created ?? null
+  }
+}

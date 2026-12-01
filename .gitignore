@@ -1,0 +1,18 @@
+node_modules/
+.idea/
+.vscode/
+.DS_Store
+
+# Probe screenshots, and any tool output that was read from a PDF.
+/tools/dev/out/
+
+# Built compendium packs, if the system ever builds any from src/packs/ (anchored so src/packs stays).
+/packs/
+
+# Release zips are attached to GitHub releases, never committed.
+*.zip
+
+# The Perils & Princesses rulebook and its supplements are Outrider Creative's, not ours to
+# redistribute. Reference copies live in reference/, and no PDF is ever tracked anywhere in the tree.
+/reference/
+*.pdf

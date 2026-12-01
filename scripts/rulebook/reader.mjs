@@ -1,0 +1,90 @@
+/* global foundry, game */
+/**
+ * Read the catalogued tables out of the GM's own books, in the GM's browser, with the pdf.js build
+ * Foundry serves for its own PDF journal pages. Each book (catalogue.mjs SOURCES) is a PDF the GM
+ * has set a path for; a book with no path is simply not read, and the rows that come from it are
+ * reported as unread rather than missing. Nothing is read on the server, and nothing is written
+ * here: the import window shows what was read, and writes only on Build.
+ */
+import { SYSTEM_ID } from '../constants.mjs'
+import { ALL_SPECS, SOURCES, SOURCE_IDS, resolveSpec } from './catalogue.mjs'
+import { pageItems, pageKey, parseTable } from './tables.mjs'
+
+let pdfjs = null
+/** Foundry's own pdf.js build, loaded once. */
+const loadPdfjs = async () => {
+  if (pdfjs) return pdfjs
+  pdfjs = await import(foundry.utils.getRoute('scripts/pdfjs/build/pdf.mjs'))
+  pdfjs.GlobalWorkerOptions.workerSrc = foundry.utils.getRoute('scripts/pdfjs/build/pdf.worker.mjs')
+  return pdfjs
+}
+
+const isPdf = path => /\.pdf$/i.test(String(path ?? ''))
+
+/** A book's path as the world has it, trimmed, or ''. */
+export const sourcePath = id => String(game.settings.get(SYSTEM_ID, SOURCES[id].settings.pdf) ?? '').trim()
+export const hasSource = id => isPdf(sourcePath(id))
+/** A book's page offset as the world has it, else the catalogue's. */
+export const sourceOffset = id => {
+  const n = Number(game.settings.get(SYSTEM_ID, SOURCES[id].settings.offset))
+  return Number.isFinite(n) ? n : SOURCES[id].offset
+}
+/** The core book, for the callers that know only the one rulebook. */
+export const rulebookPath = () => sourcePath('core')
+export const hasRulebook = () => hasSource('core')
+export const pageOffset = () => sourceOffset('core')
+
+/** Every book's path and offset as the world has them, by id. */
+export const sourceSettings = () => Object.fromEntries(SOURCE_IDS.map(id => [id, { path: sourcePath(id), offset: sourceOffset(id) }]))
+
+/**
+ * Read every catalogued table out of the books that have a path. A path is a file under the user
+ * data folder (or an absolute URL); the offset is added to printed page numbers.
+ * @param {object} [options]
+ * @param {Object<string, {path: string, offset: number}>} [options.sources]  by book id; the world's settings by default
+ * @returns {Promise<{tables: object[], sources: Object<string, {pages: number}>}>}
+ *   each table its resolved spec plus rows, missing, duplicates, unread; and each book read, its page count
+ */
+export const readRulebookTables = async ({ sources = sourceSettings() } = {}) => {
+  const lib = await loadPdfjs()
+  const tasks = {}
+  const docs = {}
+  const read = {}
+  try {
+    for (const [id, { path }] of Object.entries(sources)) {
+      if (!isPdf(path)) continue
+      const url = URL.parse(path) ? path : foundry.utils.getRoute(path)
+      // The loading task is what gets destroyed: pdf.js 6 (Foundry 14.371) dropped the document's own destroy().
+      tasks[id] = lib.getDocument({ url })
+      docs[id] = await tasks[id].promise
+      read[id] = { pages: docs[id].numPages }
+    }
+    const loaded = new Set(Object.keys(docs))
+    const offsets = Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.offset]))
+    const cache = {}
+    const page = async ref => {
+      const doc = docs[ref.source]
+      if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
+      const key = pageKey(ref)
+      if (!cache[key]) {
+        const p = await doc.getPage(ref.pdfIndex)
+        const vp = p.getViewport({ scale: 1 })
+        cache[key] = { items: pageItems(await p.getTextContent(), vp.height), width: vp.width }
+      }
+      return cache[key]
+    }
+    const tables = []
+    for (const raw of ALL_SPECS) {
+      const spec = resolveSpec(raw, offsets)
+      const pages = {}
+      for (const ref of [...spec.refs, ...spec.append.map(a => a.ref)]) {
+        const p = await page(ref)
+        if (p) pages[pageKey(ref)] = p
+      }
+      tables.push({ ...spec, ...parseTable(spec, pages, { loaded }) })
+    }
+    return { tables, sources: read }
+  } finally {
+    for (const task of Object.values(tasks)) await task.destroy()
+  }
+}

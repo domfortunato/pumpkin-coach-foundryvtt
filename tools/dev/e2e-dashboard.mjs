@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/* global game, document, foundry */
+// dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
+// on two pages on the rail. Party: the Princesses of the Party folder (a folder the probe makes), one
+// row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
+// the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
+// unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
+// books' tables on Creation and Gifts; a roll posts core's card at the chosen visibility; the eye opens
+// the table's window and posts a public card. Counts and keys only: no row of a table is printed.
+import { systemScript, probe, rolledPrincess, scaled, sweep, until } from './lib.mjs'
+
+const p = probe('dev:dashboard', { watchdogMs: 300000 })
+try {
+  const page = await p.gmPage()
+  p.cleanup(() => sweep(page))
+  const app = systemScript('dashboard/dashboard-app.mjs')
+
+  const button = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')), null, { timeout: scaled(15000) })
+  p.check(button, "the Game Master's dashboard button sits at the top of the left column")
+
+  // Two Princesses in a Party folder of the probe's own.
+  const ids = [await rolledPrincess(p, page, 'leader'), await rolledPrincess(p, page, 'follower')]
+  if (ids.some(id => !id)) throw new Error('the generator made no Princesses for the party')
+  const folderId = await page.evaluate(async (ids) => {
+    const folder = await foundry.documents.Folder.create({ name: 'Party', type: 'Actor', flags: { 'pumpkin-coach': { party: true } } })
+    await foundry.documents.Actor.updateDocuments(ids.map(id => ({ _id: id, folder: folder.id })))
+    return folder.id
+  }, ids)
+  p.cleanup(() => page.evaluate((id) => game.folders.get(id)?.delete(), folderId))
+  const orderWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'party-marching-order'))
+  p.cleanup(() => page.evaluate((v) => game.settings.set('pumpkin-coach', 'party-marching-order', v), orderWas))
+  await page.evaluate((ids) => game.settings.set('pumpkin-coach', 'party-marching-order', ids), ids)
+
+  await page.locator('#pumpkin-coach-dashboard-button').click()
+  const win = page.locator('#pumpkin-coach-dashboard')
+  await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  p.cleanup(() => page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-dashboard')?.close()))
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  const party = await until(page, (ids) => {
+    const rows = [...document.querySelectorAll('#pumpkin-coach-dashboard .pc-party tbody tr[data-actor-id]')]
+    if (rows.length < 2) return null
+    const cell = (r, col) => r.querySelector(`[data-col="${col}"]`)?.textContent.trim()
+    const a = game.actors.get(ids[0])
+    return {
+      rail: document.querySelectorAll('#pumpkin-coach-dashboard .pc-tab-rail button[data-tab]').length,
+      rows: rows.map(r => r.dataset.actorId),
+      hp: cell(rows[0], 'hp') === `${a.system.hp.value}/${a.system.hp.max}`,
+      carryMax: cell(rows[0], 'carry')?.split('/')[1] === String(2 * Number(a.system.virtues.resolve.value)),
+      meals: Number(cell(rows[0], 'meals')) >= 0,
+      bulkOff: [...document.querySelectorAll('#pumpkin-coach-dashboard button[data-bulk]')].every(b => b.disabled),
+      width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
+    }
+  }, ids, { timeout: scaled(15000) })
+  p.check(party?.rail === 2, 'the dashboard hangs a rail of two pages, Party and Tables', party?.rail)
+  p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
+  p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
+  p.check(party?.bulkOff && party.width >= 900, 'the bulk buttons are off until a row is ticked, and the Party page is wide', party)
+
+  // Tick both; mark Woozy (asked), clear it (not asked).
+  for (const id of ids) await win.locator(`#pc-party-pick-${id}`).check()
+  await win.locator('#pc-party-ailment').selectOption('woozy')
+  await win.locator('#pc-party-bulk-markAilment').click()
+  await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
+  const marked = await until(page, (ids) => ids.every(id => game.actors.get(id).system.ailments?.woozy === true), ids, { timeout: scaled(10000) })
+  p.check(marked, 'Mark, asked once, marks the Ailment on every ticked Princess')
+  await win.locator('#pc-party-bulk-clearAilment').click()
+  const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: scaled(10000) })
+  p.check(cleared, 'Clear takes it off again, without asking')
+
+  // A spent die each, then Give back spent dice.
+  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true }))), ids)
+  await win.locator('#pc-party-bulk-restoreDice').click()
+  await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
+  const restored = await until(page, (ids) => ids.every(id => {
+    const s = game.actors.get(id).system
+    return !s.heartDice.heart1 && !s.giftDice.gift1
+  }), ids, { timeout: scaled(10000) })
+  p.check(restored, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die')
+
+  // The marching order, and a note.
+  const moved = await page.evaluate(async ({ app, ids }) => {
+    const { currentDashboard } = await import(app)
+    await currentDashboard().party.move(ids[0], ids[1])
+    return game.settings.get('pumpkin-coach', 'party-marching-order').slice(0, 2)
+  }, { app, ids })
+  const redrawn = await until(page, (ids) => document.querySelector('#pumpkin-coach-dashboard .pc-party tbody tr[data-actor-id]')?.dataset.actorId === ids[1], ids, { timeout: scaled(10000) })
+  p.check(moved.join() === [ids[1], ids[0]].join() && redrawn, 'a row moved down changes the marching order, and the table follows', moved)
+  await win.locator(`#pc-party-note-${ids[0]}`).fill('Owes the cook a spoon')
+  await win.locator(`#pc-party-note-${ids[0]}`).press('Enter')
+  const noted = await until(page, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'gmNote') === 'Owes the cook a spoon', ids[0], { timeout: scaled(10000) })
+  p.check(noted, "the GM's note is kept on the actor")
+
+  // The Tables page.
+  await win.locator('.pc-tab-rail button[data-tab="tables"]').click()
+  const tables = await until(page, () => {
+    const t = document.querySelector('#pumpkin-coach-dashboard .pc-tables')
+    if (!t?.classList.contains('active')) return null
+    const pairs = tab => t.querySelectorAll(`.pc-tables-body > .tab[data-tab="${tab}"] .pc-tables-pair`).length
+    return {
+      tabs: t.querySelectorAll('.pc-tables-tabs [data-tab]').length,
+      creation: pairs('creation'),
+      gifts: pairs('gifts'),
+      giftHeads: t.querySelectorAll('.pc-tables-body > .tab[data-tab="gifts"] .pc-tables-head').length,
+      mode: t.querySelector('[name=messageMode]')?.value,
+      width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
+    }
+  }, null, { timeout: scaled(10000) })
+  p.check(tables?.tabs === 4 && tables.width < 900, 'the Tables page has its four tabs, at its own size', tables)
+  p.check(tables?.creation >= 10 && tables.gifts >= 30 && tables.giftHeads >= 12, "the books' tables are on Creation, and the Gifts' under each Gift's name", tables)
+
+  const before = await page.evaluate(() => Date.now())
+  p.cleanup(() => page.evaluate(async (since) => {
+    const mine = game.messages.filter(m => m.timestamp >= since && (m.getFlag('pumpkin-coach', 'tableDraw') || m.content.includes('pc-shown-table'))).map(m => m.id)
+    if (mine.length) await foundry.documents.ChatMessage.deleteDocuments(mine)
+  }, before))
+  const first = win.locator('.pc-tables-body > .tab[data-tab="creation"] .pc-tables-pair').first()
+  const tableId = await first.getAttribute('data-table')
+  await first.locator('button[data-action="rollTable"]').click()
+  const drawn = await until(page, (since) => {
+    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'tableDraw'))
+    return m ? { whispered: m.whisper.length > 0, core: Boolean(m.getFlag('core', 'RollTable')) } : null
+  }, before, { timeout: scaled(10000) })
+  p.check(drawn?.core && drawn.whispered === (tables?.mode !== 'public'), "a table's button posts core's draw card at the chosen visibility", { drawn, mode: tables?.mode })
+  await first.locator('button[data-action="showTable"]').click()
+  const shown = await until(page, ({ since, tableId }) => {
+    const card = game.messages.contents.findLast(m => m.timestamp >= since && m.content.includes('pc-shown-table'))
+    const open = Boolean(document.getElementById(`pumpkin-coach-shown-${tableId}`))
+    return card && open ? { public: card.whisper.length === 0, rows: (card.content.match(/pc-shown-row/g) ?? []).length } : null
+  }, { since: before, tableId }, { timeout: scaled(10000) })
+  p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
+  await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

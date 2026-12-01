@@ -1,0 +1,19 @@
+# Lydia Comer's portraits
+
+Every drawing here is by **[Lydia Comer](https://linktr.ee/lydiadidmyink)**, licensed under the
+**Creative Commons Attribution-NonCommercial-ShareAlike 4.0** licence
+([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Source:
+<https://domfortunato.itch.io/lydia-comer>. No AI was used to create this artwork. The artist's
+own terms are in `license.txt` beside this file.
+
+It is the only art that comes with Pumpkin Coach, and the portrait picker's default gallery.
+
+## Shape
+
+Thirty characters, each as a square portrait (`portraits/`, 1000×1000) and the round token cut
+from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its token.
+
+## What was done to the files
+
+They are re-encoded to WebP, and the tokens are sized for the canvas. Nothing is cropped,
+recoloured or redrawn.

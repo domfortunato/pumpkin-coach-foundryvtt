@@ -1,0 +1,81 @@
+{{!-- The Virtues page, in the first sheet's shape (the user's ask, 2026-12-01: three columns for the
+      Virtues, everything else underneath), under the head with her Heart Dice: the three Virtues side
+      by side, each a column of the name with the d20 that tests it (both glowing under the pointer),
+      the value in a large circle, and what the Virtue is tested for from the GM's table in the hint
+      slot beneath; then, under a rule, the Heart Points bar with its steps and fill (the words stacked)
+      beside Armor in a shield; then one line across of the Ailments, each with what it does and how it
+      ends as its tooltip from the GM's table (unbuilt, the GM is pointed at the import), and the Trauma
+      after them. --}}
+<section class="tab pc-tab pc-tab-virtues {{tab.cssClass}}" data-group="primary" data-tab="virtues">
+  <div class="pc-virtues">
+    {{#each virtues}}
+    <div class="pc-virtue">
+      {{#if @root.editable}}
+      <button type="button" class="pc-roll" data-action="rollVirtue" data-virtue="{{key}}" data-pc-tip="virtue" data-pc-arg-virtue="{{label}}" data-pc-arg-value="{{value}}"{{#if about}} data-pc-tip-text="{{about}}"{{/if}}><i class="pc-d20-icon fa-solid fa-dice-d20" inert></i>{{label}}</button>
+      {{else}}
+      <span class="pc-roll"{{#if about}} data-pc-tip="virtueAbout" data-pc-arg-virtue="{{label}}" data-pc-tip-text="{{about}}"{{/if}}><i class="pc-d20-icon fa-solid fa-dice-d20" inert></i>{{label}}</span>
+      {{/if}}
+      <span class="pc-circle"><input type="number" name="system.virtues.{{key}}.value" value="{{value}}" min="0" step="1" aria-label="{{label}}"></span>
+      {{#if examplesLine}}<p class="pc-hint pc-virtue-examples">{{examplesLine}}</p>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{#unless virtueTestsBuilt}}{{#if isGM}}
+  <p class="pc-hint pc-virtue-unbuilt">{{localize "PUMPKINCOACH.Sheet.VirtueTestsUnbuilt"}}
+    <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
+  </p>
+  {{/if}}{{/unless}}
+  <div class="pc-under">
+    <div class="pc-under-col">
+      <div class="pc-hp-head"><span></span><span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HpCurrent"}} / {{localize "PUMPKINCOACH.Sheet.HpMax"}}</span></div>
+      <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp">
+        <div class="pc-hp-label">
+          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}">&minus;</button>{{/if}}
+          <span class="pc-hp-word">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
+          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}">+</button>{{/if}}
+        </div>
+        <div class="pc-hp-values">
+          <span class="pc-hp-fill" style="width: {{hpPercent}}%"></span>
+          <input type="number" name="system.hp.value" value="{{source.hp.value}}" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpCurrent'}}">
+          <span class="pc-hp-slash">/</span>
+          <input type="number" name="system.hp.max" value="{{source.hp.max}}" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpMax'}}">
+        </div>
+      </div>
+    </div>
+    <div class="pc-under-col">
+      <div class="pc-armor-row" data-pc-tip="armor">
+        <span class="pc-shield"><input type="number" name="system.armor.value" value="{{source.armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}"></span>
+        <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
+      </div>
+    </div>
+  </div>
+  <div class="pc-states">
+    <div class="pc-state-group pc-ailments">
+      <span class="pc-label" data-pc-tip="ailments">{{localize "PUMPKINCOACH.Sheet.Ailments"}}</span>
+      <div class="pc-boxes">
+        {{#each ailments}}
+        <label class="pc-box pc-state-box" data-pc-tip="ailment" data-pc-arg-ailment="{{label}}"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
+          <input type="checkbox" name="system.ailments.{{key}}" {{checked checked}}>
+          <span class="pc-box-label">{{label}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </div>
+    <div class="pc-state-group pc-trauma">
+      <span class="pc-label" data-pc-tip="trauma">{{localize "PUMPKINCOACH.Sheet.Trauma"}}</span>
+      <div class="pc-boxes">
+        {{#each trauma}}
+        <label class="pc-box pc-state-box">
+          <input type="checkbox" name="system.trauma.{{key}}" {{checked checked}}>
+          <span class="pc-box-label">{{label}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+  {{#unless ailmentsBuilt}}{{#if isGM}}
+  <p class="pc-hint pc-ailments-unbuilt">{{localize "PUMPKINCOACH.Sheet.AilmentsUnbuilt"}}
+    <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
+  </p>
+  {{/if}}{{/unless}}
+</section>

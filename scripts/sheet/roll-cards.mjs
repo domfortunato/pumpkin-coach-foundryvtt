@@ -1,0 +1,140 @@
+/* global Handlebars, document, foundry, game */
+/**
+ * The system's chat cards in each reader's language (the user's rulings, 2026-12-01: the roll cards,
+ * then the creation card and the market note). A card's facts are kept in its flag
+ * (`flags.pumpkin-coach.card`: the card's name and its facts, as keys, numbers and the GM's own
+ * words, never the system's), and every client draws the card again from them in its own language
+ * when the message renders, as the change log does (changelog/). The words written when the card
+ * was posted, in the poster's language, stay for a client without the system.
+ */
+import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
+
+/** The roll cards, each a template in templates/chat/. */
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll']
+
+/** Every card drawn again: its template (none for a card built here) and the element it replaces. */
+const CARDS = {
+  ...Object.fromEntries(ROLL_CARDS.map(name => [name, {
+    path: `${SYSTEM_PATH}/templates/chat/${name}.hbs`,
+    selector: `.pc-chat.pc-chat-${name === 'virtue-test' ? 'virtue' : name}`
+  }])),
+  'chargen-card': { path: `${SYSTEM_PATH}/templates/chargen-card.hbs`, selector: '.pc-card.pc-chargen-card' },
+  'market-note': { path: null, selector: '.pc-market-note' }
+}
+export const CARD_NAMES = Object.keys(CARDS)
+
+/* -------------------------------------------- */
+/*  The views (pure: the language is given)      */
+/* -------------------------------------------- */
+
+/** A skipped step's note, as the creation card and the warning say it. */
+export const noteLine = (n, { L, F, has }) => {
+  const key = `PUMPKINCOACH.Chargen.Note.${n.key}`
+  if (has(key)) return F(key, { table: n.table })
+  const stepKey = `PUMPKINCOACH.Chargen.Step.${n.key}`
+  return F('PUMPKINCOACH.Chargen.Note.table', { table: n.table, step: has(stepKey) ? L(stepKey) : n.key })
+}
+
+/** A creation step as the card shows it: its label, what came of it (the GM's table's words), and the dice. */
+const stepLine = (s, { L, F, list }) => {
+  let text = s.text ?? (s.roll != null ? String(s.roll) : '')
+  if (s.formula && s.text) text = `${s.roll} ${s.text}`
+  if (s.chosen) text = F('PUMPKINCOACH.Chargen.Chose', { offers: s.text, chosen: s.chosen })
+  let dice = ''
+  if (s.formula) dice = F('PUMPKINCOACH.Chargen.Dice', { formula: s.formula, dice: list(s.dice ?? []) })
+  else if (s.roll != null) dice = F('PUMPKINCOACH.Chargen.Rolled', { roll: s.roll, table: s.table })
+  return { label: L(`PUMPKINCOACH.Chargen.Step.${s.key}`), text, dice }
+}
+
+/**
+ * A card's facts as what it shows, in the language `i18n` speaks: `L(key)`, `F(key, data)`,
+ * `has(key)`, and `list(numbers)` joining numbers the language's way.
+ */
+export const cardView = (name, data, i18n) => {
+  const { L, F, list } = i18n
+  const mode = data.mode ?? 'normal'
+  const modeView = { mode, modeLabel: L(`PUMPKINCOACH.Sheet.Roll.${mode}`), plain: mode === 'normal' }
+  const virtue = data.virtue ? L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`) : ''
+  switch (name) {
+    case 'virtue-test': return { virtue, value: data.value, success: data.success, ...modeView }
+    case 'd20': return { ...modeView }
+    case 'attack': return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+    case 'gift-dice': {
+      const doubled = Array.isArray(data.doubled) ? data.doubled : []
+      const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
+      return { n: data.n, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap) }
+    }
+    case 'chargen-card': return {
+      title: F(data.title === 'mode' ? 'PUMPKINCOACH.Chargen.ModeCardTitle' : 'PUMPKINCOACH.Chargen.CardTitle', { name: data.name ?? '' }),
+      steps: (Array.isArray(data.steps) ? data.steps : []).map(s => stepLine(s, i18n)),
+      notes: (Array.isArray(data.notes) ? data.notes : []).map(n => noteLine(n, i18n))
+    }
+    case 'market-note': return {
+      text: F(data.kind === 'took' ? 'PUMPKINCOACH.Market.Took' : 'PUMPKINCOACH.Market.Bought', { name: data.name ?? '', item: data.item ?? '', cost: data.cost ?? 0 })
+    }
+    default: return { ...data }
+  }
+}
+
+/** This client's language, for cardView. */
+export const i18nHere = () => ({
+  L: k => game.i18n.localize(k),
+  F: (k, d) => game.i18n.format(k, d),
+  has: k => game.i18n.has(k),
+  list: numbers => game.i18n.getListFormatter({ type: 'unit', style: 'short' }).format([...numbers].map(String))
+})
+
+/* -------------------------------------------- */
+/*  Posting and drawing                          */
+/* -------------------------------------------- */
+
+const noteElement = (doc, view) => {
+  const p = doc.createElement('p')
+  p.className = 'pumpkin-coach pc-market-note'
+  const icon = doc.createElement('i')
+  icon.className = 'fa-solid fa-store'
+  icon.inert = true
+  p.append(icon, ` ${view.text}`)
+  return p
+}
+
+/** A card's HTML and its flag, in this client's language, for the message that carries it. */
+export const postedCard = async (name, data) => {
+  const view = cardView(name, data, i18nHere())
+  const { path } = CARDS[name]
+  const html = path ? await foundry.applications.handlebars.renderTemplate(path, view) : noteElement(document, view).outerHTML
+  return { html, flag: { name, data } }
+}
+
+/** A roll card: its flavor and its flag. */
+export const rollCard = async (name, data) => {
+  const { html, flag } = await postedCard(name, data)
+  return { flavor: html, flag }
+}
+
+/** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
+export const loadRollCards = () => foundry.applications.handlebars.loadTemplates(Object.values(CARDS).map(c => c.path).filter(Boolean))
+
+/**
+ * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,
+ * main.mjs). Only a card Foundry shows is redrawn: a hidden roll's stays hidden.
+ */
+export const bindRollCard = (message, html) => {
+  const card = message.getFlag?.(FLAG_SCOPE, 'card')
+  const spec = card && CARDS[card.name]
+  if (!spec || !card.data) return
+  const old = html?.querySelector?.(spec.selector)
+  if (!old) return
+  const view = cardView(card.name, card.data, i18nHere())
+  let fresh
+  if (spec.path) {
+    const template = Handlebars.partials[spec.path]
+    if (typeof template !== 'function') return
+    const box = old.ownerDocument.createElement('div')
+    box.innerHTML = template(view, { allowProtoMethodsByDefault: true, allowProtoPropertiesByDefault: true })
+    fresh = box.firstElementChild
+  } else {
+    fresh = noteElement(old.ownerDocument, view)
+  }
+  if (fresh) old.replaceWith(fresh)
+}

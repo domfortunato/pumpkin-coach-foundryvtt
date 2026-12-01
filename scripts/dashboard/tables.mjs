@@ -1,0 +1,120 @@
+/* global CONFIG, foundry, game, ui */
+/**
+ * The dashboard's Tables page at work (Air Bladder's Warden's Dashboard, ported): a table rolled
+ * posts core's own card at the visibility the GM picked; a table shown goes to every player as a
+ * read-only window of its rows, and to the chat as a public card, the record for a player who was
+ * away. Only the Game Master rolls or shows from here.
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+
+/** The flag a dashboard draw card carries: the table's name as drawn and how many rows, for each reader's flavor line. */
+export const DRAW_FLAG = 'tableDraw'
+
+/** The query that asks a player's client to show a table (CONFIG.queries; who asked is the server's word). */
+export const SHOW_QUERY = 'pumpkin-coach.showTable'
+
+const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
+
+/** A row's words: its full text when the table keeps one, else its name. */
+const rowText = r => r.description?.trim() ? r.description : esc(r.name ?? '')
+
+/**
+ * Roll a table and post core's own card, the table speaking for itself (no token's name), at the
+ * chosen visibility (a key of CONFIG.ChatMessage.modes).
+ */
+export const rollTable = async (table, messageMode) => {
+  if (!game.user.isGM || !table) return null
+  const drawn = await table.draw({ displayChat: false })
+  if (!drawn?.results?.length) return null
+  const n = drawn.results.length
+  return table.toMessage(drawn.results, {
+    roll: drawn.roll,
+    messageData: {
+      speaker: { scene: null, actor: null, token: null, alias: table.name },
+      flavor: game.i18n.format(`TABLE.DrawFlavor${n > 1 ? 'Plural' : ''}`, { number: n, name: esc(table.name) }),
+      flags: { [FLAG_SCOPE]: { [DRAW_FLAG]: { name: table.name, n } } }
+    },
+    messageOptions: { messageMode }
+  })
+}
+
+/** A dashboard draw card's flavor line in this reader's language (the `renderChatMessageHTML` hook). */
+export const bindDrawCard = (message, html) => {
+  const draw = message.getFlag?.(FLAG_SCOPE, DRAW_FLAG)
+  const line = draw && html?.querySelector?.('.flavor-text')
+  if (!line) return
+  line.textContent = game.i18n.format(`TABLE.DrawFlavor${draw.n > 1 ? 'Plural' : ''}`, { number: draw.n, name: draw.name })
+}
+
+/** A table's rows as HTML: the range and the row, the text enriched (core sanitizes a row's text when it is written), no secrets. */
+export const tableRowsHTML = async table => {
+  const enrich = foundry.applications.ux.TextEditor.implementation.enrichHTML
+  const rows = []
+  for (const r of table.results.contents.sort((a, b) => (a.range?.[0] ?? 0) - (b.range?.[0] ?? 0))) {
+    const [lo, hi] = r.range ?? []
+    const range = lo === hi ? String(lo ?? '') : `${lo ?? ''}–${hi ?? ''}`
+    rows.push(`<div class="pc-shown-row"><span class="pc-shown-range">${esc(range)}</span><span class="pc-shown-text">${await enrich(rowText(r), { relativeTo: r, secrets: false })}</span></div>`)
+  }
+  return `<div class="pumpkin-coach pc-shown-table"><div class="pc-shown-title">${esc(table.name)}</div>` +
+    `<div class="pc-shown-formula">${esc(table.formula ?? '')}</div>${rows.join('')}</div>`
+}
+
+/** The read-only window a shown table opens on each client: a reveal, not a sheet. */
+class ShownTable extends foundry.applications.api.ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    classes: ['pumpkin-coach', 'pc-shown-window'],
+    window: { icon: 'fa-solid fa-table-list', resizable: true },
+    position: { width: 420, height: 'auto' }
+  }
+
+  constructor ({ table, ...options }) {
+    super({ ...options, id: `pumpkin-coach-shown-${table.id}`, window: { title: table.name } })
+    this.table = table
+  }
+
+  async _renderHTML () {
+    const div = document.createElement('div')
+    div.innerHTML = await tableRowsHTML(this.table)
+    return div
+  }
+
+  _replaceHTML (result, content) {
+    content.replaceChildren(result)
+  }
+}
+
+/** Open a table's reveal window on this client. */
+export const openShownTable = async uuid => {
+  const table = await foundry.utils.fromUuid(uuid)
+  if (!(table instanceof foundry.documents.RollTable)) return null
+  const app = foundry.applications.instances.get(`pumpkin-coach-shown-${table.id}`) ?? new ShownTable({ table })
+  return app.render({ force: true })
+}
+
+/**
+ * Show a table to everyone: each active player's client opens its reveal window (a user query, so
+ * the server says who asked and only a GM's ask is answered), the GM's own opens too, and a public
+ * card in the chat keeps the record.
+ */
+export const showTable = async table => {
+  if (!game.user.isGM || !table) return null
+  for (const user of game.users.filter(u => u.active && u.id !== game.user.id)) {
+    user.query(SHOW_QUERY, { uuid: table.uuid }, { timeout: 10000 }).catch(err => console.warn(`Pumpkin Coach | ${user.name} was not shown the table`, err))
+  }
+  await openShownTable(table.uuid)
+  const card = await foundry.documents.ChatMessage.create({
+    content: await tableRowsHTML(table),
+    speaker: { scene: null, actor: null, token: null, alias: table.name }
+  })
+  ui.notifications.info('PUMPKINCOACH.Dashboard.Shown', { format: { name: table.name } })
+  return card
+}
+
+/** The show query, answered only when a Game Master asked (the query context's user, the server's word). */
+export const registerShowQuery = () => {
+  CONFIG.queries[SHOW_QUERY] = async (data = {}, { user } = {}) => {
+    if (!user?.isGM || typeof data.uuid !== 'string') return false
+    await openShownTable(data.uuid)
+    return true
+  }
+}

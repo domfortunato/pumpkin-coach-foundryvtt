@@ -1,0 +1,63 @@
+import { describe, expect, test } from 'vitest'
+import { CARD_NAMES, cardView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+
+// A stand-in language: every key comes back marked, so a test sees which key was asked for.
+const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
+const i18n = {
+  L: k => `«${k.split('.').pop()}»`,
+  F: (k, d) => `«${k.split('.').pop()}»${JSON.stringify(d)}`,
+  has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.'),
+  list: ns => ns.join(' & ')
+}
+
+describe('cardView', () => {
+  test('a Virtue test names the Virtue and the way the d20 was rolled in the reader\'s words', () => {
+    expect(cardView('virtue-test', { virtue: 'grace', value: 11, success: true, mode: 'advantage' }, i18n))
+      .toEqual({ virtue: '«grace»', value: 11, success: true, mode: 'advantage', modeLabel: '«advantage»', plain: false })
+  })
+
+  test('a plain roll is plain, and a card made before the mode was kept counts as plain', () => {
+    expect(cardView('d20', { mode: 'normal' }, i18n).plain).toBe(true)
+    expect(cardView('d20', {}, i18n).plain).toBe(true)
+  })
+
+  test('an attack keeps its numbers and the weapon\'s own name', () => {
+    const view = cardView('attack', { weapon: 'Rolling pin', virtue: 'resolve', value: 9, success: true, critical: false, damage: 4, damageFormula: '1d6', mode: 'disadvantage' }, i18n)
+    expect(view).toMatchObject({ weapon: 'Rolling pin', virtue: '«resolve»', damage: 4, damageFormula: '1d6', modeLabel: '«disadvantage»' })
+  })
+
+  test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
+    const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
+    const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
+    expect(view).toEqual({ n: 4, doubled: '3 & 5', mishaps, unread: true })
+    expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
+  })
+
+  test("the creation card titles itself in the reader's words and keeps the tables' own", () => {
+    const view = cardView('chargen-card', {
+      title: 'mode',
+      name: 'Princess Marmalade',
+      steps: [{ key: 'virtues', text: null, roll: null, formula: '4d4', dice: [4, 1, 3, 2], chosen: null, table: null },
+        { key: 'kit', text: 'A ladle', roll: 7, formula: null, dice: [], chosen: null, table: 'Kit' }],
+      notes: [{ key: 'name', table: 'Names' }, { key: 'oddity', table: 'Oddities' }]
+    }, i18n)
+    expect(view.title).toBe('«ModeCardTitle»{"name":"Princess Marmalade"}')
+    expect(view.steps[0]).toEqual({ label: '«virtues»', text: '', dice: '«Dice»{"formula":"4d4","dice":"4 & 1 & 3 & 2"}' })
+    expect(view.steps[1]).toEqual({ label: '«kit»', text: 'A ladle', dice: '«Rolled»{"roll":7,"table":"Kit"}' })
+    expect(view.notes).toEqual(['«name»{"table":"Names"}', '«table»{"table":"Oddities","step":"«oddity»"}'])
+    expect(cardView('chargen-card', { name: 'X' }, i18n).title).toBe('«CardTitle»{"name":"X"}')
+  })
+
+  test('a note of a step the language has no line for names the step', () => {
+    expect(noteLine({ key: 'oddity', table: 'Oddities' }, i18n)).toBe('«table»{"table":"Oddities","step":"«oddity»"}')
+  })
+
+  test("the market note says bought or took in the reader's words", () => {
+    expect(cardView('market-note', { kind: 'bought', name: 'Princess Plum', item: 'Teapot', cost: 3 }, i18n).text).toBe('«Bought»{"name":"Princess Plum","item":"Teapot","cost":3}')
+    expect(cardView('market-note', { kind: 'took', name: 'Princess Plum', item: 'Teapot', cost: 0 }, i18n).text).toMatch(/^«Took»/)
+  })
+
+  test('every card has a view', () => {
+    for (const name of CARD_NAMES) expect(cardView(name, {}, i18n)).toBeTypeOf('object')
+  })
+})

@@ -1,0 +1,729 @@
+#!/usr/bin/env node
+/* global game, document, window, Event, foundry, Hooks, getComputedStyle */
+// dev:sheet: the system's Princess sheet on a rolled Princess. It opens on Virtues, its pages a
+// rail of icon tabs hung outside the frame, on the left unless the user's setting (or no room) moves it, her dice on a
+// second rail beneath it, the head with the Virtues page only, a foot with the Theme and the pumpkin on
+// every page; the Heart Dice sit in the head under Pronouns as d4s with a heart ending the row, and roll d4s; each Virtue's name
+// carries the d20 that tests it, and its tip and examples come from the GM's Virtue Examples table; each Ailment's
+// tip from the GM's Ailments table, the Ailments and Trauma one line across. The Gift select heads the Gifts page,
+// not the page's width, the Gift Dice under it as dice with gifts; the GM's free Heart Dice option sets her count.
+// Each page opens from the rail; the Gifts page shows the Gift from the GM's built tables (not the "not built" hint); a Virtue
+// test and the Gift Dice, clicked, post the system's own chat cards; the tooltips go and come back
+// with the client setting; the theme select restyles the sheet; the creation-mode wand adds and
+// removes the Creation page; the print page fits its one sheet of paper. A player with Observer
+// permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
+// away. Counts and the system's own markup only.
+import { messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
+
+const p = probe('dev:sheet', { watchdogMs: 300000 })
+try {
+  const page = await p.gmPage()
+  p.cleanup(() => sweep(page))
+  const viewer = await probeUser(p, page, 'observer')
+  const id = await rolledPrincess(p, page, 'sheet', { owner: null })
+  if (!id) throw new Error('the generator made no Princess to open')
+  await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 2 }), { id, user: viewer.id })
+
+  await page.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  const sheet = page.locator('.pc-sheet').first()
+  await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+  p.check(true, "the Princess's sheet opens as the system's sheet")
+
+  // It opens on Virtues, the first page; its pages are a rail of icon tabs hung OUTSIDE the frame (Air
+  // Bladder's), on the left unless this user moved it, with her three dice on a second rail beneath; the
+  // setting moves them without a render, and a side with no room hands them to the other.
+  const rail = () => page.evaluate(() => {
+    const frame = document.querySelector('.pc-sheet')
+    const rails = frame?.querySelector(':scope > .window-content > .pc-rails')
+    const nav = rails?.querySelector(':scope > nav.pc-tab-rail')
+    const dice = rails?.querySelector(':scope > nav.pc-dice-rail')
+    const f = frame?.getBoundingClientRect()
+    const g = nav?.getBoundingClientRect()
+    const d = dice?.getBoundingClientRect()
+    return {
+      active: frame?.querySelector('.pc-tab.active')?.dataset.tab ?? null,
+      icons: nav ? [...nav.querySelectorAll('button[data-tab]')].filter(b => b.querySelector('i[inert]') && b.dataset.tooltipText && b.getAttribute('aria-label') && !b.textContent.trim()).length : 0,
+      order: nav ? [...nav.querySelectorAll('button[data-tab]')].map(b => b.dataset.tab) : [],
+      button: Math.round(nav?.querySelector('button[data-tab]')?.getBoundingClientRect().width ?? 0),
+      die: Math.round(dice?.querySelector('button.pc-die')?.getBoundingClientRect().width ?? 0),
+      purseGlyph: (() => { const i = nav?.querySelector('button[data-tab="purse"] i'); return i ? getComputedStyle(i, '::before').content.length > 2 : false })(),
+      dice: dice ? dice.querySelectorAll('button.pc-die[data-action][data-tooltip-text]').length : 0,
+      diceBelow: g && d ? d.top >= g.bottom && Math.abs(d.left - g.left) <= 1 && d.width > 0 : null,
+      diceOutside: f && d ? d.right <= f.left + 1 || d.left >= f.right - 1 : null,
+      leftClass: Boolean(frame?.classList.contains('pc-rail-left')),
+      outsideLeft: f && g ? g.right <= f.left + 1 && g.width > 0 : null,
+      outsideRight: f && g ? g.left >= f.right - 1 && g.width > 0 : null
+    }
+  })
+  const first = await rail()
+  p.check(first.active === 'virtues', 'the sheet opens on Virtues', first.active)
+  p.check(first.order.join() === 'virtues,gifts,purse,story,special', 'the rail runs Virtues, Gifts, Purse, Story, Special', first.order)
+  p.check(first.button === 40 && first.die === 40 && first.purseGlyph, "the rail's pages and dice are 40px squares, the Purse's glyph drawn", { button: first.button, die: first.die, purseGlyph: first.purseGlyph })
+  p.check(first.icons >= 5 && first.leftClass && first.outsideLeft === true, 'the pages are a rail of icon tabs hung outside the frame on the left', first)
+  p.check(first.dice === 3 && first.diceBelow === true && first.diceOutside === true, 'her three dice are a second rail beneath the pages, outside the frame too', { dice: first.dice, below: first.diceBelow, outside: first.diceOutside })
+  const renders = await page.evaluate(() => { const app = [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet')); app.__pcRenders = 0; Hooks.on('renderPrincessSheet', () => { app.__pcRenders++ }); return 0 })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-rail', 'right'))
+  const moved = await until(page, () => !document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })
+  const right = await rail()
+  const rerendered = await page.evaluate(() => [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet'))?.__pcRenders ?? -1)
+  p.check(moved && right.outsideRight === true && rerendered === renders, "the user's setting moves the rail to the right, without a render", { right, rerendered })
+  // The right side with no room (the frame against the screen's right edge): the rail hangs on the left.
+  const crowded = await page.evaluate(() => {
+    const app = [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet'))
+    const was = { left: app.position.left, top: app.position.top }
+    app.setPosition({ left: window.innerWidth - app.position.width - 4 })
+    return was
+  })
+  await until(page, () => document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })
+  const fallback = await rail()
+  await page.evaluate((was) => [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet'))?.setPosition(was), crowded)
+  p.check(fallback.outsideLeft === true, 'with no room on the right of the screen, the rail hangs on the left', fallback)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-rail', 'left'))
+  await until(page, () => document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })
+
+  // What each Virtue is tested for, from the GM's table: a tip on its name and examples beside it.
+  const virtues = await page.evaluate(() => [...document.querySelectorAll('.pc-sheet .pc-virtue')].map(v => ({
+    d20: Boolean(v.querySelector('button.pc-roll .pc-d20-icon')),
+    tip: (v.querySelector('.pc-roll')?.dataset.tooltipText ?? '').length,
+    fromTable: Boolean(v.querySelector('.pc-roll')?.dataset.pcTipText),
+    examples: (v.querySelector('.pc-virtue-examples')?.textContent.match(/[.!?](\s|$)/g) ?? []).length
+  })))
+  p.check(virtues.length === 3 && virtues.every(v => v.d20), 'each Virtue name has the d20 that tests it', virtues.map(v => v.d20))
+  p.check(virtues.every(v => v.fromTable && v.tip > 0 && v.examples >= 2), "each Virtue's tip and examples come from the GM's Virtue Examples table", virtues.map(v => [v.tip > 0, v.examples]))
+
+  // The first sheet's shape at the original width: a 180px portrait, the three Virtues side by side (68px
+  // circles with the examples under the name), and beneath them the Heart Points bar with its fill and
+  // steps, and the Ailments and Trauma as boxes.
+  const layout = await page.evaluate((id) => {
+    const el = document.querySelector('.pc-sheet')
+    const vs = [...el.querySelectorAll('.pc-virtue')].map(v => v.getBoundingClientRect())
+    const vbox = el.querySelector('.pc-virtues')?.getBoundingClientRect()
+    const under = el.querySelector('.pc-under')?.getBoundingClientRect()
+    const circle = el.querySelector('.pc-virtue .pc-circle')?.getBoundingClientRect()
+    const first = el.querySelector('.pc-virtue')
+    const name = first?.querySelector('.pc-roll')?.getBoundingClientRect()
+    const ex = first?.querySelector('.pc-virtue-examples')?.getBoundingClientRect()
+    const hp = el.querySelector('.pc-hp')?.getBoundingClientRect()
+    const values = el.querySelector('.pc-hp-values')?.getBoundingClientRect()
+    const fill = el.querySelector('.pc-hp-fill')?.getBoundingClientRect()
+    const a = game.actors.get(id)
+    const want = values ? Math.round(values.width * Math.min(1, (Number(a.system.hp.value) || 0) / (Number(a.system.hp.max) || 1))) : -1
+    const face = sel => getComputedStyle(el.querySelector(sel))
+    return {
+      width: Math.round(el.getBoundingClientRect().width),
+      text: face('.window-content').fontSize,
+      label: face('.pc-label').fontSize,
+      labelVariant: face('.pc-label').fontVariant,
+      virtueName: face('.pc-roll').fontSize,
+      circle: circle ? Math.round(circle.width) : null,
+      examplesBelow: name && ex ? ex.top >= name.bottom - 1 : null,
+      hp: hp ? Math.round(hp.height) : null,
+      fillOk: fill ? Math.abs(Math.round(fill.width) - want) <= 2 : null,
+      columns: vs.length === 3 && Math.abs(vs[0].top - vs[1].top) <= 1 && Math.abs(vs[1].top - vs[2].top) <= 1 && vs[0].right <= vs[1].left + 1 && vs[1].right <= vs[2].left + 1,
+      underBelow: under && vbox ? under.top >= vbox.bottom - 1 : null,
+      ailments: el.querySelectorAll('.pc-ailments .pc-box input[type="checkbox"]').length,
+      statesLine: (() => {
+        const a = el.querySelector('.pc-states .pc-ailments')?.getBoundingClientRect()
+        const t = el.querySelector('.pc-states .pc-trauma')?.getBoundingClientRect()
+        return Boolean(a && t && under) && a.top >= under.bottom - 1 && Math.abs(a.top + a.height / 2 - (t.top + t.height / 2)) <= 4 && t.left >= a.right - 1
+      })(),
+      ailmentTips: [...el.querySelectorAll('.pc-ailments .pc-state-box')].filter(b => (b.dataset.pcTipText ?? '').length > 10).length,
+      trauma: el.querySelectorAll('.pc-trauma .pc-box input[type="checkbox"]').length,
+      portrait: Math.round(el.querySelector('.pc-portrait-img')?.getBoundingClientRect().width ?? 0),
+      heartInHead: (() => {
+        const block = el.querySelector('.pc-head .pc-identity > .pc-heart-dice')
+        const line = el.querySelector('.pc-head .pc-pronouns-field')?.getBoundingClientRect()
+        return Boolean(block && line) && block.getBoundingClientRect().top >= line.bottom - 1
+      })(),
+      looksInHead: (() => {
+        const looks = el.querySelector('.pc-head .pc-identity > .pc-appearance-field prose-mirror[name="system.appearance"]')?.getBoundingClientRect()
+        const line = el.querySelector('.pc-head .pc-pronouns-field')?.getBoundingClientRect()
+        const dice = el.querySelector('.pc-head .pc-heart-dice')?.getBoundingClientRect()
+        return Boolean(looks && line && dice) && looks.top >= line.bottom - 1 && looks.bottom <= dice.top + 1
+      })(),
+      looksOffPurse: !el.querySelector('.pc-tab-purse prose-mirror[name="system.appearance"]'),
+      heartTip: el.querySelector('.pc-head .pc-heart-dice .pc-dice-title')?.dataset.pcTip ?? null,
+      noHeartHint: !el.querySelector('.pc-heart-hint'),
+      heartOneLine: (() => {
+        const box = q => el.querySelector(`.pc-head .pc-heart-dice ${q}`)?.getBoundingClientRect()
+        const [t, d, b] = [box('.pc-dice-title'), box('.pc-face-boxes'), box('.pc-roll-heart')]
+        const mid = r => r.top + r.height / 2
+        return Boolean(t && d && b) && Math.abs(mid(t) - mid(d)) <= 8 && Math.abs(mid(d) - mid(b)) <= 8 && d.left >= t.right - 1 && b.left >= d.right - 1
+      })(),
+      hearts: el.querySelectorAll('.pc-head .pc-heart-die .pc-die-face i.fa-dice-d4').length,
+      heartEmblem: el.querySelectorAll('.pc-head .pc-heart-dice .pc-dice-row > i.pc-dice-emblem.fa-heart:first-child').length,
+      nameSize: getComputedStyle(el.querySelector('.pc-head input.pc-name')).fontSize,
+      armorLevel: (() => {
+        const s = el.querySelector('.pc-shield')?.getBoundingClientRect()
+        const b = el.querySelector('.pc-hp')?.getBoundingClientRect()
+        return s && b ? Math.round(Math.abs((s.top + s.height / 2) - (b.top + b.height / 2))) : null
+      })(),
+      storyIcon: Boolean(document.querySelector('.pc-sheet nav.pc-tab-rail [data-tab="story"] i.fa-book-heart')),
+      heartBoxes: el.querySelectorAll('.pc-head .pc-heart-die input[type="checkbox"][name^="system.heartDice."]').length,
+      heartRoll: Boolean(el.querySelector('.pc-head .pc-heart-dice button[data-action="rollHeartDice"]')),
+      noSlots: !el.querySelector('.pc-slots-line, [data-action="openPurse"]'),
+      hpWord: el.querySelector('.pc-hp-word')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.HeartPoints'),
+      hpWordFits: (() => { const w = el.querySelector('.pc-hp-label'); return w ? w.scrollWidth <= w.clientWidth + 1 : false })(),
+      headSelects: el.querySelectorAll('.pc-head select').length
+    }
+  }, id)
+  p.check(layout.width === 700 && layout.circle === 88 && layout.examplesBelow === true, "the first sheet's shape at its width: 700 wide, 88px Virtue circles, the examples under the name", layout)
+  p.check(layout.columns === true && layout.underBelow === true && layout.portrait === 180, 'the three Virtues stand side by side with the rest beneath, and the portrait is 180px', layout)
+  p.check(layout.hp === 56 && layout.fillOk === true && layout.ailments === 3 && layout.trauma === 3, 'the Heart Points bar is 56px with its fill, and the Ailments and Trauma are boxes', layout)
+  p.check(layout.statesLine === true, 'the Ailments and then the Trauma run one line across, under the bar and Armor', layout.statesLine)
+  p.check(layout.ailmentTips === 3, "each Ailment's tip (what it does, how it ends) comes from the GM's Ailments table", layout.ailmentTips)
+  p.check(layout.text === '15px' && layout.label === '20px' && layout.labelVariant === 'normal' && layout.virtueName === '34px', "the type is the system's 15px, with 20px labels (no small caps) and 34px Virtue names", layout)
+  p.check(layout.heartInHead && layout.heartBoxes === 5 && layout.hearts >= 5 && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, five d4s, and their roll', layout)
+  p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
+  p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 18 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
+  p.check(layout.heartOneLine, 'the Heart Dice are one line: the title, the dice right after it, then Roll', layout.heartOneLine)
+  p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0, 'the bar says Heart Points whole, the slots line is gone, and the head has no selects', layout)
+  // A long name shrinks to fit its bar, and the bar keeps its height. Typed only (an input event, never
+  // a change), so nothing is written: the sheet submits on change.
+  const fitted = await page.evaluate(async () => {
+    const input = document.querySelector('.pc-sheet .pc-head input.pc-name')
+    const was = input.value
+    const height = input.offsetHeight
+    const size = parseFloat(getComputedStyle(input).fontSize)
+    const type = async text => {
+      input.value = text
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise(resolve => setTimeout(resolve, 50))
+      return { size: parseFloat(getComputedStyle(input).fontSize), fits: input.scrollWidth <= input.clientWidth, height: input.offsetHeight }
+    }
+    const long = await type('Princess Clementine Marmalade-Buttercup of the Lower Pantry')
+    const back = await type(was)
+    return { long, back, height, size }
+  })
+  p.check(fitted.long.size < 40 && fitted.long.size >= 18 && fitted.long.fits && fitted.long.height === fitted.height && fitted.long.size < fitted.size && fitted.back.size === fitted.size, 'a long name shrinks to fit its bar, the bar keeps its height, and her own name is its own size again', fitted)
+  const stepped = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const was = Number(a.system.hp.value) || 0
+    document.querySelector('.pc-sheet .pc-hp-step[data-step="-1"]').click()
+    const end = Date.now() + 5000
+    while (Date.now() < end && Number(a.system.hp.value) === was) await new Promise(resolve => setTimeout(resolve, 100))
+    const now = Number(a.system.hp.value)
+    await a.update({ 'system.hp.value': was })
+    return { was, now }
+  }, id)
+  p.check(stepped.now === Math.max(0, stepped.was - 1), "the bar's minus step takes one Heart Point", stepped)
+  // The bar's steps: 28px, at the label's two edges; and no pointer at an unbuilt Ailments table here.
+  const steps = await page.evaluate(() => {
+    const label = document.querySelector('.pc-sheet .pc-hp-label')?.getBoundingClientRect()
+    const [minus, plus] = [...document.querySelectorAll('.pc-sheet .pc-hp-step')].map(b => b.getBoundingClientRect())
+    return {
+      size: minus ? Math.round(minus.width) : 0,
+      edges: Boolean(label && minus && plus) && minus.left - label.left <= 12 && label.right - plus.right <= 12,
+      unbuilt: Boolean(document.querySelector('.pc-sheet .pc-ailments-unbuilt'))
+    }
+  })
+  p.check(steps.size === 28 && steps.edges && !steps.unbuilt, "the bar's steps are 28px at its edges, and the built Ailments table needs no pointer", steps)
+  // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
+  const chip = await page.evaluate(() => {
+    const c = document.querySelector('.pc-sheet .pc-portrait-col > .pc-gift-chip')
+    const img = document.querySelector('.pc-sheet .pc-portrait')?.getBoundingClientRect()
+    return { label: Boolean(c?.querySelector('.pc-gift-chip-label')?.textContent.trim()), text: c?.querySelector('.pc-gift-chip-name')?.textContent.trim() ?? '', below: Boolean(c && img) && c.getBoundingClientRect().top >= img.bottom - 1 }
+  })
+  await sheet.locator('.pc-gift-chip[data-action="openGifts"]').first().click()
+  const chipOpened = await until(page, () => document.querySelector('.pc-sheet .pc-tab-gifts')?.classList.contains('active'), null, { timeout: 5000 })
+  const giftTitle = await page.evaluate(() => document.querySelector('.pc-sheet .pc-tab-gifts .pc-gift-title')?.textContent.trim() ?? '')
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await until(page, () => document.querySelector('.pc-sheet .pc-tab-virtues')?.classList.contains('active'), null, { timeout: 5000 })
+  p.check(chip.below && chip.label && chip.text.length > 0 && chip.text === giftTitle && chipOpened, 'her Gift is under the portrait, named as on the Gifts page, and opens it', { chip, giftTitle, chipOpened })
+
+  // The pages.
+  const TABS = ['virtues', 'gifts', 'purse', 'story', 'special']
+  const opened = []
+  const feet = []
+  for (const tab of TABS) {
+    await sheet.locator(`nav [data-tab="${tab}"]`).first().click()
+    const ok = await until(page, (tab) => document.querySelector(`.pc-sheet .pc-tab-${tab}`)?.classList.contains('active'), tab, { timeout: 5000 })
+    if (ok) opened.push(tab)
+    // The foot on every page: the Theme select, the system's notice, and the pumpkin,
+    // in one row no taller than the pumpkin's.
+    const foot = await page.evaluate(() => {
+      const f = document.querySelector('.pc-sheet .window-content > .pc-foot')
+      const sel = f?.querySelector('select[name="system.princessTheme.value"]')
+      const pumpkin = f?.querySelector('i.fa-pumpkin.pc-foot-pumpkin')
+      const letters = f?.querySelector('.pc-foot-letters')?.textContent.trim() === 'PC'
+      const notice = f?.querySelector('.pc-notice')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Notice')
+      const shown = i => Boolean(i && Math.round(i.getBoundingClientRect().height) === 40 && i.getBoundingClientRect().width > 0)
+      const field = f?.querySelector('.pc-theme-field')?.getBoundingClientRect()
+      const words = f?.querySelector('.pc-notice')?.getBoundingClientRect()
+      const clear = Boolean(field && words) && sel.getBoundingClientRect().right <= words.left + 1 && field.right <= words.left + 1
+      return Boolean(f && sel && sel.offsetWidth > 0 && notice && shown(pumpkin) && letters) && clear && f.getBoundingClientRect().height <= 56
+    })
+    if (foot) feet.push(tab)
+  }
+  p.check(opened.length === TABS.length, 'every page opens from the tab bar', opened)
+  p.check(feet.length === TABS.length, "every page has the foot: the Theme select clear of the system's notice, and the 40px pumpkin with PC on it", feet)
+  // The head (portrait, name, Pronouns, Level) is the Virtues page's: gone while another is open.
+  const headShown = () => page.evaluate(() => {
+    const head = document.querySelector('.pc-sheet .window-content > .pc-head')
+    return head ? getComputedStyle(head).display !== 'none' : null
+  })
+  const headOnSpecial = await headShown()
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await until(page, () => document.querySelector('.pc-sheet .pc-tab-virtues')?.classList.contains('active'), null, { timeout: 5000 })
+  const headOnVirtues = await headShown()
+  p.check(headOnSpecial === false && headOnVirtues === true, 'the head shows with the Virtues page only', { headOnSpecial, headOnVirtues })
+
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  const gifts = await page.evaluate(() => {
+    const t = document.querySelector('.pc-sheet .pc-tab-gifts')
+    const head = t?.querySelector(':scope > .pc-gift-head')
+    const dice = t?.querySelector(':scope > .pc-gift-dice')
+    const cards = [...(t?.querySelectorAll(':scope > .pc-innate .pc-innate-cards > .pc-card') ?? [])].map(c => c.getBoundingClientRect())
+    return {
+      title: Boolean(t?.querySelector('.pc-gift-title')?.textContent.trim()),
+      unbuilt: Boolean(t?.querySelector('.pc-gift-unbuilt')),
+      noSelect: !t?.querySelector('select[name="system.giftChoice.value"]'),
+      headFirst: Boolean(head) && t.firstElementChild === head,
+      diceNext: Boolean(dice) && head?.nextElementSibling === dice,
+      cardsNext: dice?.nextElementSibling?.classList.contains('pc-innate') ?? false,
+      cardsSide: cards.length >= 2 && Math.abs(cards[0].top - cards[1].top) <= 1 && cards[1].left >= cards[0].right - 1,
+      cardNames: [...(t?.querySelectorAll(':scope > .pc-innate .pc-card .pc-ability-title') ?? [])].map(n => getComputedStyle(n).fontSize),
+      specialNext: t?.querySelector(':scope > .pc-innate')?.nextElementSibling?.classList.contains('pc-special') ?? false,
+      specialNames: [...(t?.querySelectorAll(':scope > .pc-special .pc-ability:not(.pc-locked) .pc-ability-title') ?? [])].map(n => getComputedStyle(n).fontSize),
+      kitCards: (() => {
+        const k = t?.querySelector(':scope > .pc-mishaps-block')?.nextElementSibling
+        const c = [...(k?.querySelectorAll('.pc-innate-cards > .pc-card') ?? [])].map(e => e.getBoundingClientRect())
+        return Boolean(k?.classList.contains('pc-gift-kit')) && Boolean(k.querySelector('.pc-card .pc-gift-talents')) &&
+          (c.length < 2 || (Math.abs(c[0].top - c[1].top) <= 1 && c[1].left >= c[0].right - 1))
+      })(),
+      mishapsNext: t?.querySelector(':scope > .pc-special')?.nextElementSibling?.classList.contains('pc-mishaps-block') ?? false,
+      mishapsFolded: (() => {
+        const d = t?.querySelector(':scope > .pc-mishaps-block > details.pc-mishaps-fold')
+        return Boolean(d) && !d.open && d.querySelectorAll('.pc-mishap').length >= 1 && getComputedStyle(d.querySelector(':scope > summary')).fontSize === '24px'
+      })(),
+      gifts: dice?.querySelectorAll('.pc-gift-die .pc-die-face i.fa-dice-d6').length ?? 0,
+      emblem: dice?.querySelectorAll('.pc-dice-row > i.pc-dice-emblem.fa-gift:first-child').length ?? 0,
+      heads: [...(t?.querySelectorAll('.pc-block > .pc-label:not(.pc-gift-title):not(.pc-dice-title)') ?? [])].map(l => getComputedStyle(l).fontSize),
+      boxes: dice?.querySelectorAll('.pc-gift-die input[type="checkbox"][name^="system.giftDice."]').length ?? 0
+    }
+  })
+  p.check(gifts.title && !gifts.unbuilt, "the Gifts page shows her Gift from the GM's tables", gifts)
+  p.check(gifts.noSelect && gifts.headFirst, "outside creation mode there is no Gift select, and her Gift's name heads the Gifts page", gifts)
+  p.check(gifts.diceNext && gifts.boxes === 5 && gifts.gifts >= 5 && gifts.emblem === 1, 'the Gift Dice come right under it: a gift before the title, five d6s', gifts)
+  p.check(gifts.cardsNext && gifts.cardsSide && gifts.cardNames.every(f => f === '28px'), 'the Innate Abilities come right under the Gift Dice, as cards side by side, their names at 28px', gifts)
+  p.check(gifts.kitCards, "her Gift's talents and items follow the Mishaps as cards side by side", gifts.kitCards)
+  p.check(gifts.specialNames.length >= 1 && gifts.specialNames.every(f => f === '28px'), "the Special Abilities' names are 28px, as the cards' are", gifts.specialNames)
+  p.check(gifts.specialNext && gifts.mishapsNext && gifts.mishapsFolded, 'the Special Abilities follow the Innate cards, and the Mishaps follow them in a closed fold', gifts)
+  p.check(gifts.heads.length >= 3 && gifts.heads.every(f => f === '24px'), "the Gifts page's section heads are 24px", gifts.heads)
+  const otherHeads = await page.evaluate(() => {
+    const el = document.querySelector('.pc-sheet')
+    const sizes = sel => [...(el?.querySelectorAll(sel) ?? [])].map(l => getComputedStyle(l).fontSize)
+    return { purse: sizes('.pc-tab-purse .pc-items-top > .pc-label'), special: sizes('.pc-tab-special .pc-items-top > .pc-label'), story: sizes('.pc-tab-story .pc-prose > .pc-label') }
+  })
+  p.check(otherHeads.purse.length === 1 && otherHeads.special.length === 1 && otherHeads.story.length >= 1 &&
+    [...otherHeads.purse, ...otherHeads.special, ...otherHeads.story].every(f => f === '24px'), "the Purse, Special and Story pages' heads are 24px, as the Gifts page's", otherHeads)
+  // A new Princess is level 1: her three higher Special Abilities are folded away, the fold closed.
+  const fold = await page.evaluate(() => {
+    const t = document.querySelector('.pc-sheet .pc-tab-gifts')
+    const d = t?.querySelector('details.pc-locked-fold')
+    return { open: t?.querySelectorAll('.pc-ability:not(.pc-locked)').length ?? 0, folded: d?.querySelectorAll('.pc-ability.pc-locked').length ?? 0, closed: d ? !d.open : null, outside: t?.querySelectorAll(':scope .pc-locked:not(details .pc-locked)').length ?? 0 }
+  })
+  p.check(fold.folded >= 1 && fold.closed === true && fold.outside === 0, 'the Special Abilities above her level are folded away, the fold closed', fold)
+
+  // The Purse: each row shows its kind's icon in the sheet's ink where Foundry's white default picture
+  // was (weapons and armor among them), and the owner is told a row can be dragged.
+  await sheet.locator('nav [data-tab="purse"]').first().click()
+  const purse = await page.evaluate(() => {
+    const t = document.querySelector('.pc-sheet .pc-tab-purse')
+    const rows = [...(t?.querySelectorAll('.pc-item') ?? [])]
+    const kinds = rows.map(r => r.querySelector('.pc-kind-icon')?.dataset.kind ?? (r.querySelector('.pc-item-img img') ? 'custom' : null))
+    const icon = t?.querySelector('.pc-kind-icon')
+    return {
+      rows: rows.length,
+      kinds,
+      white: rows.filter(r => r.querySelector('.pc-item-img img[src^="icons/svg/"]')).length,
+      glyph: icon ? [...icon.classList].some(c => c.startsWith('fa-') && c !== 'fa-solid') && getComputedStyle(icon, '::before').content.length > 2 : false,
+      hint: Boolean(t?.querySelector('.pc-items-foot .pc-drag-hint'))
+    }
+  })
+  p.check(purse.rows > 0 && purse.kinds.every(Boolean) && purse.white === 0 && purse.glyph, "every row of the purse shows its kind's icon, none Foundry's white picture", purse)
+  const matched = await page.evaluate(async ({ id, orderJs }) => {
+    const { itemKind } = await import(orderJs)
+    const a = game.actors.get(id)
+    return [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')].map(r => {
+      const want = itemKind(a.items.get(r.dataset.itemId))
+      const got = r.querySelector('.pc-kind-icon')?.dataset.kind ?? 'custom'
+      return got === 'custom' || got === want ? null : `${want}≠${got}`
+    }).filter(Boolean)
+  }, { id, orderJs: systemScript('chargen/order.mjs') })
+  p.check(matched.length === 0 && purse.kinds.includes('weapon'), 'each row has the icon of its kind (her weapon a sword)', { matched, kinds: purse.kinds })
+  p.check(purse.hint, 'the purse tells its owner a row can be dragged to change its place')
+  // A thing her Gift gave her wears a Gift chip; nothing else does.
+  const giftChips = await page.evaluate((id) => {
+    const a = game.actors.get(id)
+    const rows = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')]
+    const fromGift = rows.filter(r => a.items.get(r.dataset.itemId)?.getFlag('pumpkin-coach', 'source') === 'gift')
+    return { gift: fromGift.length, chipped: fromGift.filter(r => r.querySelector('.pc-gift-tag')).length, stray: rows.filter(r => !fromGift.includes(r) && r.querySelector('.pc-gift-tag')).length }
+  }, id)
+  p.check(giftChips.gift >= 1 && giftChips.chipped === giftChips.gift && giftChips.stray === 0, 'the things from her Gift wear a Gift chip, and nothing else does', giftChips)
+  // A consumable (the kit's torches or food) shows its uses as marks, with Air Bladder's - and +.
+  const usesRow = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')].find(r => r.querySelector('.pc-uses i'))
+    return row ? { item: row.dataset.itemId, marks: row.querySelectorAll('.pc-uses i').length, filled: row.querySelectorAll('.pc-uses i.fa-solid').length, steps: row.querySelectorAll('.pc-use-step').length } : null
+  })
+  let usesOk = false
+  if (usesRow && usesRow.filled > 0) {
+    const usesNow = (want) => until(page, ({ actor, item, want }) => game.actors.get(actor).items.get(item)?.getFlag('pumpkin-coach', 'uses')?.value === want, { actor: id, item: usesRow.item, want }, { timeout: 8000 })
+    await sheet.locator(`.pc-item[data-item-id="${usesRow.item}"] .pc-use-step[data-step="-1"]`).first().click()
+    const spent = await usesNow(usesRow.filled - 1)
+    await sheet.locator(`.pc-item[data-item-id="${usesRow.item}"] .pc-use-step[data-step="1"]`).first().click()
+    const restored = await usesNow(usesRow.filled)
+    usesOk = usesRow.steps === 2 && Boolean(spent) && Boolean(restored)
+  }
+  p.check(usesOk, "a consumable shows its uses as marks, and the row's - and + spend and restore one", usesRow)
+
+  // The count dialog (a click on the uses): set most uses and uses left; at none left the row is spent,
+  // with a Spent chip and Throw away in place of the -; uses taken away count by quantity; then back.
+  let countOk = null
+  if (usesRow) {
+    const row = `.pc-sheet .pc-item[data-item-id="${usesRow.item}"]`
+    const flagIs = want => until(page, ({ actor, item, want }) => {
+      const u = game.actors.get(actor).items.get(item)?.getFlag('pumpkin-coach', 'uses') ?? {}
+      return Object.entries(want).every(([k, v]) => u[k] === v)
+    }, { actor: id, item: usesRow.item, want }, { timeout: 8000 })
+    const count = async ({ hasUses, left, most, quantity }) => {
+      await sheet.locator(`.pc-item[data-item-id="${usesRow.item}"] .pc-count-btn`).first().click()
+      const dialog = page.locator('.application.pc-count-dialog').last()
+      await dialog.waitFor({ timeout: 8000 })
+      const box = dialog.locator('input[name="hasUses"]')
+      if ((await box.isChecked()) !== hasUses) await box.click()
+      if (hasUses) {
+        await dialog.locator('input[name="usesMax"]').fill(String(most))
+        await dialog.locator('input[name="usesLeft"]').fill(String(left))
+      } else {
+        await dialog.locator('input[name="quantity"]').fill(String(quantity))
+      }
+      await dialog.locator('button[data-action="ok"]').click()
+    }
+    // Cancel first: nothing written (DialogV2 answers a null callback with the button's action).
+    const flagBefore = await page.evaluate(({ actor, item }) => JSON.stringify(game.actors.get(actor).items.get(item)?.flags['pumpkin-coach'] ?? null), { actor: id, item: usesRow.item })
+    await sheet.locator(`.pc-item[data-item-id="${usesRow.item}"] .pc-count-btn`).first().click()
+    await page.locator('.application.pc-count-dialog').last().waitFor({ timeout: 8000 })
+    await page.locator('.application.pc-count-dialog button[data-action="cancel"]').last().click()
+    await until(page, () => !document.querySelector('.application.pc-count-dialog'), null, { timeout: 8000 })
+    await new Promise(resolve => setTimeout(resolve, 500))
+    const cancelKept = await page.evaluate(({ actor, item, was }) => JSON.stringify(game.actors.get(actor).items.get(item)?.flags['pumpkin-coach'] ?? null) === was, { actor: id, item: usesRow.item, was: flagBefore })
+    await count({ hasUses: true, left: 0, most: 6 })
+    const spentSaved = Boolean(await flagIs({ value: 0, max: 6 }))
+    const spent = await until(page, row => {
+      const r = document.querySelector(row)
+      return r?.classList.contains('pc-spent') ? { tag: Boolean(r.querySelector('.pc-spent-tag')), throwAway: Boolean(r.querySelector('.pc-throw-away')), steps: r.querySelectorAll('.pc-use-step').length, marks: r.querySelectorAll('.pc-uses i').length } : null
+    }, row, { timeout: 8000 })
+    await count({ hasUses: false, quantity: 2 })
+    const offSaved = Boolean(await flagIs({ off: true }))
+    const plain = await until(page, row => { const r = document.querySelector(row); return r && !r.querySelector('.pc-uses') ? r.querySelector('.pc-count-btn')?.textContent.trim() : null }, row, { timeout: 8000 })
+    await count({ hasUses: true, left: usesRow.filled, most: usesRow.marks })
+    const back = Boolean(await flagIs({ value: usesRow.filled, max: usesRow.marks, off: false }))
+    countOk = { cancelKept, spentSaved, spent, offSaved, plain, back }
+  }
+  p.check(countOk && countOk.cancelKept && countOk.spentSaved && countOk.spent?.tag && countOk.spent.throwAway && countOk.spent.steps === 1 && countOk.spent.marks === 6 && countOk.offSaved && countOk.plain === '2' && countOk.back,
+    'a click on the uses opens the count dialog, whose Cancel writes nothing; it sets most uses and uses left; none left fades the row with a Spent chip and Throw away; uses taken away count by quantity', countOk)
+  // A weapon's attack: its d20 asks for the Virtue (the weapon's own checked) and rolls the damage on a hit.
+  const weaponRow = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')].find(r => r.querySelector('.pc-attack'))
+    return row ? { item: row.dataset.itemId, formula: row.querySelector('[data-action="itemRoll"]')?.textContent.trim() ?? '' } : null
+  })
+  let attack = null
+  if (weaponRow) {
+    await sheet.locator(`.pc-item[data-item-id="${weaponRow.item}"] .pc-attack`).first().click()
+    const normalButton = page.locator('dialog button[data-action="normal"], .application.pc-dialog button[data-action="normal"]').first()
+    await normalButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+    const checked = await page.evaluate(() => document.querySelector('input[name="virtue"]:checked')?.value ?? null)
+    // Enter on the Virtue submits the plain roll: the only submit button, so never advantage.
+    await page.locator('input[name="virtue"]:checked').first().press('Enter')
+    attack = await until(page, () => {
+      const m = game.messages.contents.slice(-5).reverse().find(m => String(m.flavor ?? '').includes('pc-chat-attack'))
+      if (!m) return null
+      const f = m.getFlag('pumpkin-coach', 'roll') ?? {}
+      return { rolls: m.rolls.length, success: f.success, virtue: f.virtue, damage: m.rolls[1]?.formula ?? null, d20: m.rolls[0]?.formula ?? null }
+    }, null, { timeout: 10000 })
+    if (attack) attack.checked = checked
+  }
+  const die = weaponRow?.formula.match(/d\d+/)?.[0] ?? '?'
+  p.check(Boolean(attack) && ['resolve', 'grace'].includes(attack.checked) && attack.virtue === attack.checked &&
+    attack.d20 === '1d20' && attack.rolls === (attack.success ? 2 : 1) && (!attack.success || attack.damage.includes(die)),
+  "a weapon's d20 tests the Virtue chosen (Enter on it rolls plain, not with advantage) and, on a hit, rolls its damage on the same card", { weaponRow, attack })
+  // Dropped on the hotbar, the weapon asks at hand or ranged and becomes a macro of that attack, with a
+  // weapon's picture; run, it opens the attack with that Virtue chosen.
+  let hotbar = null
+  if (weaponRow) {
+    const SLOT = 49
+    const uuid = await page.evaluate(({ actor, item }) => game.actors.get(actor).items.get(item).uuid, { actor: id, item: weaponRow.item })
+    await page.evaluate(({ uuid, slot }) => { Hooks.call('hotbarDrop', ui.hotbar, { type: 'Item', uuid }, slot) }, { uuid, slot: SLOT })
+    const rangedButton = page.locator('dialog button[data-action="grace"], .application.pc-dialog button[data-action="grace"]').first()
+    await rangedButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+    await rangedButton.click()
+    const macro = await until(page, (slot) => {
+      const m = game.macros.get(game.user.hotbar?.[slot])
+      return m ? { id: m.id, type: m.type, img: m.img, command: m.command } : null
+    }, SLOT, { timeout: 8000 })
+    if (macro) {
+      p.cleanup(() => page.evaluate(async ({ slot, macro }) => { await game.user.assignHotbarMacro(null, slot); await game.macros.get(macro)?.delete() }, { slot: SLOT, macro: macro.id }))
+      const before = await page.evaluate(() => game.messages.contents.filter(m => String(m.flavor ?? '').includes('pc-chat-attack')).length)
+      await page.evaluate((macro) => { game.macros.get(macro).execute() }, macro.id)
+      const normalButton = page.locator('dialog button[data-action="normal"], .application.pc-dialog button[data-action="normal"]').first()
+      await normalButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+      const checked = await page.evaluate(() => document.querySelector('input[name="virtue"]:checked')?.value ?? null)
+      await normalButton.click()
+      const card = await until(page, (before) => {
+        const cards = game.messages.contents.filter(m => String(m.flavor ?? '').includes('pc-chat-attack'))
+        return cards.length > before ? cards.at(-1).getFlag('pumpkin-coach', 'roll')?.virtue ?? null : null
+      }, before, { timeout: 10000 })
+      hotbar = { macro, checked, card }
+    }
+  }
+  p.check(Boolean(hotbar) && hotbar.macro.type === 'script' && !hotbar.macro.img.startsWith('icons/svg/') && hotbar.macro.command.includes('"grace"') &&
+    hotbar.checked === 'grace' && hotbar.card === 'grace',
+  'a weapon dropped on the hotbar asks at hand or ranged, and its macro makes that attack', hotbar)
+  // The portrait opens Air Bladder's picker, the GM's folder its gallery (empty here, so the GM is
+  // told where pictures go), with a picture's address and Browse; Close shuts it.
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await sheet.locator('.pc-portrait-img[data-action="editPortrait"]').first().click()
+  const picker = await until(page, () => {
+    const d = document.querySelector('.pc-portrait-dialog')
+    if (!d) return null
+    return { url: Boolean(d.querySelector('.pc-portrait-url-input')), browse: Boolean(d.querySelector('.pc-portrait-browse')), refresh: Boolean(d.querySelector('.pc-portrait-refresh')), empty: Boolean(d.querySelector('.pc-portrait-empty')) || d.querySelectorAll('.pc-portrait-choice, .pc-portrait-folder').length > 0 }
+  }, null, { timeout: 8000 })
+  await page.locator('.pc-portrait-dialog button[data-action="close"]').first().click()
+  const pickerGone = await until(page, () => !document.querySelector('.pc-portrait-dialog'), null, { timeout: 8000 })
+  p.check(Boolean(picker) && picker.url && picker.browse && picker.refresh && picker.empty && Boolean(pickerGone), "the portrait opens the picker: the GM's folder, a picture's address, Browse and Refresh; Close shuts it", picker)
+  // With pictures in the folder's list, the die shows; a roll sets another of them as the portrait
+  // and the token's picture. The list is the probe's for the moment and goes back as it was.
+  const listWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'portrait-list'))
+  p.cleanup(() => page.evaluate((was) => game.settings.set('pumpkin-coach', 'portrait-list', was), listWas))
+  const pictures = ['icons/svg/mystery-man.svg', 'icons/svg/cowled.svg']
+  await page.evaluate(async ({ id, pictures }) => {
+    await game.settings.set('pumpkin-coach', 'portrait-list', pictures)
+    await game.actors.get(id).sheet.render()
+  }, { id, pictures })
+  const portraitDie = page.locator('.pc-sheet .pc-portrait-roll').first()
+  await portraitDie.waitFor({ state: 'visible', timeout: scaled(8000) })
+  await portraitDie.click()
+  const rolled = await until(page, ({ id, pictures }) => {
+    const a = game.actors.get(id)
+    return pictures.includes(a.img) && a.prototypeToken.texture.src === a.img ? { img: a.img, token: a.prototypeToken.texture.src } : null
+  }, { id, pictures }, { timeout: 8000 })
+  p.check(Boolean(rolled), "the die on the portrait sets a picture from the GM's folder as the portrait and the token's picture", rolled)
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'portrait-list', was), listWas)
+  // Theme (in the foot) and Gift (on the Gifts page, in creation mode) are as wide as their longest
+  // choice, never cut short: each measured where it shows.
+  const measure = (name) => page.evaluate((name) => {
+    const sel = [...document.querySelectorAll(`.pc-sheet select[name="${name}"]`)].find(s => s.offsetWidth > 0)
+    if (!sel) return { name, width: 0, natural: 1 }
+    const clone = sel.cloneNode(true)
+    clone.style.cssText = 'position:absolute;visibility:hidden;width:auto'
+    sel.parentElement.append(clone)
+    const natural = clone.offsetWidth
+    clone.remove()
+    return { name, width: sel.offsetWidth, natural }
+  }, name)
+  const selects = [await measure('system.princessTheme.value')]
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  await until(page, () => document.querySelector('.pc-sheet .pc-tab-gifts')?.classList.contains('active'), null, { timeout: 5000 })
+  p.check(selects.every(s => s.width > 0 && s.width >= s.natural), 'the Theme choice is shown whole, not cut short', selects)
+
+  // Closed on another page, the sheet opens on Virtues again.
+  await page.evaluate((id) => game.actors.get(id).sheet.close(), id)
+  await until(page, () => !document.querySelector('.pc-sheet'), null, { timeout: 8000 })
+  await page.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  await page.locator('.pc-sheet').first().waitFor({ state: 'visible', timeout: scaled(15000) })
+  const reopened = await page.evaluate(() => document.querySelector('.pc-sheet .pc-tab.active')?.dataset.tab ?? null)
+  p.check(reopened === 'virtues', 'closed on the Gifts page, the sheet opens on Virtues again', reopened)
+
+  // A Virtue test, clicked: the dialog's normal roll, then the system's card.
+  const fresh = await messagesSince(page)
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await sheet.locator('[data-action="rollVirtue"]').first().click()
+  const normal = page.locator('dialog button[data-action="normal"], .application button[data-action="normal"]').first()
+  await normal.waitFor({ state: 'visible', timeout: scaled(10000) })
+  // The dialog wears her theme, as everything the sheet makes does.
+  const want = await page.evaluate((id) => {
+    const v = game.actors.get(id).system.princessTheme?.value
+    return ['default', 'market', 'candy', 'dragon'].includes(v) ? v : 'default'
+  }, id)
+  const themedDialog = await page.evaluate((want) => Boolean(document.querySelector(`.application.pc-dialog.pc-themed.pc-theme-${want}.theme-light button[data-action="normal"]`)), want)
+  await normal.click()
+  const vcard = await until(page, () => game.messages.contents.slice(-5).some(m => `${m.flavor}${m.content}`.includes('pc-chat-virtue')), null, { timeout: 10000 })
+  p.check(Boolean(vcard), 'a Virtue test clicked on the sheet posts its card')
+  const themedCard = await until(page, (want) => Boolean(document.querySelector(`#chat-log .pc-chat.pc-chat-virtue.pc-theme-${want}, .chat-log .pc-chat.pc-chat-virtue.pc-theme-${want}`)), want, { timeout: 8000 })
+  p.check(themedDialog && Boolean(themedCard), "the Virtue test's dialog and its chat card wear her theme", { want, themedDialog, themedCard })
+  // The card keeps its facts, not its words, and each reader draws it again in their own language
+  // (sheet/roll-cards.mjs): the flag names the Virtue by key, and the card in the chat is drawn from it.
+  const facts = await page.evaluate(() => {
+    const m = game.messages.contents.slice(-5).reverse().find(m => m.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
+    if (!m) return null
+    const card = m.getFlag('pumpkin-coach', 'card').data
+    const shown = document.querySelector(`[data-message-id="${m.id}"] .pc-chat-virtue .pc-chat-title`)?.textContent.trim()
+    const virtue = game.i18n.localize(`PUMPKINCOACH.Sheet.Virtue.${card.virtue}`)
+    return { key: card.virtue, mode: card.mode, shown, want: game.i18n.format('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue }) }
+  })
+  p.check(Boolean(facts) && /^[a-z]+$/.test(facts.key) && Boolean(facts.mode) && facts.shown === facts.want,
+    "a roll card keeps its facts by key, and is drawn from them in the reader's language", facts)
+
+  // The Gift Dice, clicked: the count dialog's default, then the card.
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  await sheet.locator('[data-action="rollGiftDice"]').first().click()
+  const ok = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
+  await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await ok.click()
+  const gcard = await until(page, () => game.messages.contents.slice(-5).some(m => `${m.flavor}${m.content}`.includes('pc-chat-gift-dice')), null, { timeout: 10000 })
+  p.check(Boolean(gcard), 'the Gift Dice clicked on the sheet post their card')
+  // The Heart Dice, clicked: d4s, as the rulebook has them, the count dialog offering the dice she has not spent.
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  const hok = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
+  await hok.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await hok.click()
+  const hcard = await until(page, () => {
+    const m = game.messages.contents.slice(-5).find(m => `${m.flavor}${m.content}`.includes('pc-chat-heart-dice'))
+    return m ? m.rolls[0]?.formula ?? '' : null
+  }, null, { timeout: 10000 })
+  p.check(typeof hcard === 'string' && /d4$/.test(hcard), 'the Heart Dice clicked on the sheet roll d4s and post their card', hcard)
+  const posted = (await fresh()).length
+  p.check(posted >= 3, 'three cards were posted', posted)
+
+  // Tooltips off and on again, without a re-render.
+  const tips = () => page.evaluate(() => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length)
+  const on = await tips()
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-tooltips', false))
+  const off = await until(page, () => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length === 0, null, { timeout: 5000 })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-tooltips', true))
+  const back = await until(page, () => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length, null, { timeout: 5000 })
+  p.check(on > 0 && off && back === on, `the tooltips go with the setting and come back (${on})`, { on, off, back })
+
+  // The theme.
+  const theme = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const was = a.system.princessTheme?.value ?? 'default'
+    const want = was === 'candy' ? 'dragon' : 'candy'
+    const select = document.querySelector('.pc-sheet select[name="system.princessTheme.value"]')
+    select.value = want
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    const end = Date.now() + 5000
+    while (Date.now() < end && document.querySelector('.pc-sheet')?.dataset.theme !== want) await new Promise(resolve => setTimeout(resolve, 100))
+    return { want, shown: document.querySelector('.pc-sheet')?.dataset.theme, saved: game.actors.get(id).system.princessTheme?.value }
+  }, id)
+  p.check(theme.shown === theme.want && theme.saved === theme.want, 'the theme select restyles the sheet and saves on her', theme)
+  // The foot's pumpkin wears the theme's accent.
+  const pumpkin = await until(page, () => {
+    const i = document.querySelector('.pc-sheet .pc-foot .pc-foot-pumpkin')
+    if (!i) return null
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--pc-accent)'
+    i.parentElement.append(probe)
+    const accent = getComputedStyle(probe).color
+    probe.remove()
+    const color = getComputedStyle(i).color
+    return color === accent ? { color } : null
+  }, null, { timeout: 5000 })
+  p.check(Boolean(pumpkin), "the foot's pumpkin wears the theme's accent", pumpkin)
+  // The foot's pumpkin opens the system's welcome.
+  await sheet.locator('.pc-foot button[data-action="openWelcome"]').first().click()
+  // It is headed by the publisher's Compatible logo, loaded, over the system's notice, and says where to buy the books.
+  const welcomed = await until(page, () => {
+    const w = foundry.applications.instances.get('pumpkin-coach-welcome')
+    if (!w?.rendered) return null
+    const logo = w.element.querySelector('.pc-welcome-head img.pc-welcome-logo')
+    if (!logo?.complete || !(logo.naturalWidth > 0)) return null
+    return {
+      logoWidth: Math.round(logo.getBoundingClientRect().width),
+      notice: w.element.querySelector('.pc-welcome-notice')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Notice'),
+      buy: [...w.element.querySelectorAll('.pc-required a.pc-buy')].filter(a => a.href.startsWith('https://')).length,
+      ownLinks: new Set([...w.element.querySelectorAll('.pc-required a.pc-buy')].map(a => a.href)).size,
+      scrolls: getComputedStyle(w.element.querySelector('.pc-body')).overflowY === 'auto' && w.element.getBoundingClientRect().height <= window.innerHeight * 0.88 + 1
+    }
+  }, null, { timeout: 8000 })
+  await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-welcome')?.close())
+  p.check(Boolean(welcomed) && welcomed.logoWidth >= 200 && welcomed.notice && welcomed.buy === 3 && welcomed.ownLinks === 3 && welcomed.scrolls,
+    "a click on the foot's pumpkin opens the welcome: the Compatible logo large at its head, the notice, each book's own buy link, and a body that scrolls", welcomed)
+
+  // The GM's free Heart Dice option: the count input shows, a count of 2 dims dice III, IV and Extra and
+  // turns the hint, and the roll offers her unspent dice among those two. Then the option goes off.
+  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false)))
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', true))
+  const countInput = await until(page, () => Boolean(document.querySelector('.pc-sheet input[name="flags.pumpkin-coach.heartDiceCount"]')), null, { timeout: 8000 })
+  await page.evaluate(() => {
+    const input = document.querySelector('.pc-sheet input[name="flags.pumpkin-coach.heartDiceCount"]')
+    input.value = '2'
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await until(page, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'heartDiceCount') === 2 &&
+    document.querySelectorAll('.pc-sheet .pc-heart-die.pc-beyond').length === 3, id, { timeout: 8000 })
+  const free = await page.evaluate((id) => {
+    const a = game.actors.get(id)
+    const dice = [...document.querySelectorAll('.pc-sheet .pc-heart-die')]
+    const keys = ['heart1', 'heart2']
+    return {
+      flag: a.getFlag('pumpkin-coach', 'heartDiceCount'),
+      beyond: dice.map(d => d.classList.contains('pc-beyond')),
+      hint: document.querySelector('.pc-sheet .pc-heart-dice .pc-dice-title')?.dataset.pcTip === 'heartDiceFree',
+      want: Math.max(1, keys.filter(k => !a.system.heartDice?.[k]).length)
+    }
+  }, id)
+  p.check(countInput && free.flag === 2 && free.beyond.join() === 'false,false,true,true,true' && free.hint, "with the free Heart Dice option, a count of 2 dims dice III, IV and Extra and turns the title's tip", free)
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  const countField = page.locator('dialog input[name="count"], .application.pc-dialog input[name="count"]').first()
+  await countField.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const offered = Number(await countField.inputValue())
+  await page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first().click()
+  p.check(offered === free.want, 'the Heart Dice roll offers her unspent dice among the count she set', { offered, want: free.want })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false))
+  const freeOff = await until(page, () => !document.querySelector('.pc-sheet input[name="flags.pumpkin-coach.heartDiceCount"]') &&
+    document.querySelector('.pc-sheet .pc-heart-dice .pc-dice-title')?.dataset.pcTip === 'heartDice', null, { timeout: 8000 })
+  p.check(freeOff, "the option off, the count input goes and the title's tip is the level one again", freeOff)
+
+  // The creation-mode wand.
+  const wand = page.locator('.pc-sheet button[data-action="toggleChargen"]').first()
+  await wand.click()
+  const creating = await until(page, () => Boolean(document.querySelector('.pc-sheet .pc-tab-chargen')), null, { timeout: 8000 })
+  // In creation mode the Gift select heads the Gifts page, its name under it, shown whole.
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  const giftSelect = await until(page, () => {
+    const t = document.querySelector('.pc-sheet .pc-tab-gifts.active')
+    const choice = t?.querySelector(':scope > .pc-gift-select')
+    if (!choice?.querySelector('select[name="system.giftChoice.value"]')) return null
+    return { first: t.firstElementChild === choice, titleNext: choice.nextElementSibling?.classList.contains('pc-gift-head') ?? false, narrow: choice.querySelector('.pc-gift-choice').getBoundingClientRect().width < t.clientWidth * 0.75 }
+  }, null, { timeout: 8000 })
+  const giftWidth = await measure('system.giftChoice.value')
+  p.check(Boolean(giftSelect) && giftSelect.first && giftSelect.titleNext && giftSelect.narrow && giftWidth.width >= giftWidth.natural, 'in creation mode the Gift select heads the Gifts page, narrower than the page and shown whole', { giftSelect, giftWidth })
+  await page.locator('.pc-sheet button[data-action="toggleChargen"]').first().click()
+  const done = await until(page, () => !document.querySelector('.pc-sheet .pc-tab-chargen'), null, { timeout: 8000 })
+  p.check(creating && done, 'the wand adds the Creation page, and takes it away again', { creating, done })
+
+  // The print page, built into a window of its own: one sheet of paper, nothing scrolling past it.
+  const print = await page.evaluate(async (id) => {
+    const win = window.open('', '_blank')
+    if (!win) return { opened: false }
+    try {
+      await game.pumpkinCoach.buildPrintPage(win, game.actors.get(id))
+      const box = win.document.querySelector('.sheet')
+      const mm = box ? box.getBoundingClientRect().height * 25.4 / 96 : 0
+      return { opened: true, mm: Math.round(mm), overflow: box ? box.scrollHeight > box.clientHeight + 1 : true, name: win.document.body.textContent.includes(game.actors.get(id).name) }
+    } finally { win.close() }
+  }, id)
+  p.check(print.opened && print.name, 'the print page opens and names her', print)
+  p.check(print.mm >= 255 && print.mm <= 262 && !print.overflow, 'the print page is one 261 mm sheet and nothing runs past it', { mm: print.mm, overflow: print.overflow })
+
+  // An Observer: the sheet, without the owner's dice and tests.
+  const other = await p.pageAs(viewer.name)
+  await other.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  await other.locator('.pc-sheet').first().waitFor({ state: 'visible', timeout: scaled(15000) })
+  const watched = await other.evaluate(() => ({
+    tests: document.querySelectorAll('.pc-sheet button[data-action="rollVirtue"]').length,
+    dice: [...document.querySelectorAll('.pc-sheet button[data-action="rollPool"], .pc-sheet button[data-action="rollGiftDice"], .pc-sheet button[data-action="rollHeartDice"], .pc-sheet button[data-action="itemAttack"], .pc-sheet button[data-action="itemUse"]')].filter(b => !b.disabled).length,
+    banners: document.querySelectorAll('.pc-sheet .pc-roll').length,
+    welcome: document.querySelector('.pc-sheet .pc-foot button[data-action="openWelcome"]')?.disabled === false,
+    chip: document.querySelector('.pc-sheet .pc-gift-chip')?.disabled === false
+  }))
+  p.check(watched.banners >= 3 && watched.tests === 0 && watched.dice === 0, 'an Observer sees the Virtues but no tests or dice to roll', watched)
+  p.check(watched.welcome && watched.chip, "an Observer can still open the welcome from the foot's pumpkin, and the Gifts page from her Gift", watched)
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

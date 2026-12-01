@@ -1,0 +1,10 @@
+{{!-- An offer card (scripts/give/offer.mjs): its state line and buttons are drawn afresh on every render. --}}
+<div class="pumpkin-coach pc-chat pc-offer">
+  <div class="pc-chat-item-head">
+    {{#if img}}<img class="pc-chat-item-img" src="{{img}}" alt="">{{/if}}
+    <h3 class="pc-chat-title">{{title}}</h3>
+  </div>
+  <p class="pc-chat-text">{{text}}</p>
+  <p class="pc-offer-state pc-hint">{{state}}</p>
+  <div class="pc-offer-actions"></div>
+</div>

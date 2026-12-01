@@ -1,0 +1,169 @@
+/**
+ * The generator's mechanics, and how it reads the rows of the Game Master's tables: pure functions
+ * with no Foundry dependency, so they are tested in Node. The dice and the order of steps are the
+ * rulebook's character-creation procedure; every word a Princess ends up with comes from the GM's
+ * own tables at run time, never from here (CLAUDE.md, Content policy).
+ */
+import { choices } from '../rulebook/tables.mjs'
+
+/** The system's Virtues, in the order the book rolls them. */
+export const VIRTUES = ['resolve', 'grace', 'wits']
+
+/** The book's dice for the steps that are not a table. */
+export const DICE = { virtue: '4d4', hp: '1d4 + 4' }
+
+/** The tables the generator draws from, by catalogue name (scripts/rulebook/catalogue.mjs). */
+export const TABLES = {
+  first: 'First Names',
+  adjective: 'Realm Adjectives',
+  place: 'Realm Places',
+  godmother: 'Fairy Godmothers',
+  gift: 'Gifts',
+  giftItems: 'Gift Items',
+  giftTalents: 'Gift Talents',
+  appearance: 'Appearance',
+  reputation: 'Reputations',
+  secret: 'Secrets',
+  motivation: 'Motivations',
+  talent: 'Talents',
+  kit: 'Starting Kit',
+  clothing: 'Clothing',
+  armor: 'Armor',
+  purse: ['Purse Column One', 'Purse Column Two', 'Purse Column Three'],
+  bonus: 'Bonus Item',
+  weapon: 'Weapons'
+}
+
+/** Every table name the generator may look up. */
+export const ALL_TABLES = Object.values(TABLES).flat()
+
+/**
+ * The system's `giftChoice` values, which are its code (CLAUDE.md, Content policy). Each is the
+ * start of each word of its Gift's name run together, which is how giftKeyFor matches a name to it.
+ */
+export const GIFT_KEYS = ['bogwis', 'elementcon', 'enchantvoice', 'glimaura', 'healtouch', 'kitchmag', 'powfriend', 'regpres', 'sageint', 'spriteag', 'wildheart']
+
+/** Whether `key` is made of a prefix (two letters or more) of each of `words`, in order, using them all. */
+const consumes = (key, words) => {
+  if (!key) return words.length === 0
+  if (!words.length) return false
+  const [word, ...rest] = words
+  for (let n = Math.min(word.length, key.length); n >= 2; n--) {
+    if (key.startsWith(word.slice(0, n)) && consumes(key.slice(n), rest)) return true
+  }
+  return false
+}
+
+/** The system's gift key for a Gift's name as the GM's table has it, or null when none fits. */
+export const giftKeyFor = (name, keys = GIFT_KEYS) => {
+  const words = String(name ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean)
+  if (!words.length) return null
+  return keys.find(k => consumes(k, words)) ?? null
+}
+
+const tidySpaces = s => String(s ?? '').replace(/\s+/g, ' ').trim()
+const capitalise = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
+
+/**
+ * The inventory slots an entry marks, "(1)" or "(2)", taken out of its text: "Button tin (1)" ->
+ * { text: "Button tin", slots: 1 }. The first marker counts; an unmarked entry takes no slot.
+ */
+export const slotsOf = text => {
+  let n = null
+  const clean = String(text ?? '').replace(/\s*\((\d)\)/g, (_, d) => {
+    n ??= Number(d)
+    return ' '
+  })
+  return { text: tidySpaces(clean), slots: n ?? 0 }
+}
+
+/** A damage die named in an entry, "(d6 damage)" or "d6 damage.", taken out of its text. */
+export const damageOf = text => {
+  const m = String(text ?? '').match(/\s*\(?\bd(\d+)\s+damage\.?\)?/i)
+  if (!m) return { text: tidySpaces(text), damage: null }
+  return { text: tidySpaces(String(text).replace(m[0], ' ')), damage: `d${m[1]}` }
+}
+
+/** Where a long entry's name ends and its detail begins. */
+const CLAUSE = /,| with | including | decorated | containing /i
+
+/**
+ * An entry of a purse column or a Gift's items as an item: its slot marker and damage die taken
+ * out, named by its first clause when it runs on, with the whole entry kept as its description then.
+ */
+export const itemFromText = raw => {
+  const { text: unslotted, slots } = slotsOf(raw)
+  const { text, damage } = damageOf(unslotted)
+  const full = text.replace(/[.;,]+$/, '').trim()
+  const cut = full.search(CLAUSE)
+  const name = capitalise(cut > 0 ? full.slice(0, cut).trim() : full)
+  return { name, description: cut > 0 ? full : '', slots, damage }
+}
+
+/** A Gift's items paragraph as items: entries separated by semicolons. */
+export const giftItems = text => String(text ?? '').split(/\s*;\s*/).map(s => s.trim()).filter(Boolean).map(itemFromText)
+
+/**
+ * A line of the starting kit as an item. A line that opens with dice ("3d6 coins") is a quantity to
+ * roll, of an item named by the rest; any other line is one item named as written ("4 sticks (1)" is
+ * one bundle), taking the slots it marks.
+ */
+export const kitLine = text => {
+  const dice = String(text ?? '').match(/^(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+(.+)$/i)
+  if (dice) {
+    const { text: name } = slotsOf(dice[2])
+    return { name: capitalise(name), formula: dice[1].replace(/\s+/g, ''), quantity: null, slots: 0 }
+  }
+  const { text: name, slots } = slotsOf(text)
+  return { name: capitalise(name), formula: null, quantity: 1, slots }
+}
+
+/** The slot marker right after a word: "HEAVY (2) with a SHIELD (2)", "shield" -> 2; none -> null. */
+const slotsAfter = (lower, word) => {
+  const m = lower.match(new RegExp(`\\b${word}\\s*\\((\\d)\\)`))
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * What an armor row gives, from its name: the book's two classes of armor stop 2 (heavy) or 1
+ * (light) point of damage and take that many slots unless the row marks otherwise; a shield is an
+ * item of its own, since it only counts while wielded. The words are the row's, title-cased, so
+ * the items can be named as the book names them.
+ *   "Heavy (2) with a Shield (2)" -> { armor: 'heavy', word: 'Heavy', value: 2, slots: 2, shield: 2, shieldWord: 'Shield' }
+ *   "No Armor"                   -> { armor: null, word: null, value: 0, slots: 0, shield: null, shieldWord: null }
+ */
+export const armorParts = name => {
+  const text = String(name ?? '')
+  const lower = text.toLowerCase()
+  const armor = /\bheavy\b/.test(lower) ? 'heavy' : /\blight\b/.test(lower) ? 'light' : null
+  const shield = /\bshield\b/.test(lower)
+  const wordOf = w => capitalise(text.match(new RegExp(`\\b${w}\\b`, 'i'))[0].toLowerCase())
+  return {
+    armor,
+    word: armor ? wordOf(armor) : null,
+    value: armor === 'heavy' ? 2 : armor === 'light' ? 1 : 0,
+    slots: armor ? (slotsAfter(lower, armor) ?? (armor === 'heavy' ? 2 : 1)) : 0,
+    shield: shield ? (slotsAfter(lower, 'shield') ?? 2) : null,
+    shieldWord: shield ? wordOf('shield') : null
+  }
+}
+
+/** Which purse column a Bonus Item row sends the roll to: 1, 2, 3, 'any', or null when it names none. */
+export const bonusColumn = text => {
+  const lower = String(text ?? '').toLowerCase()
+  const m = lower.match(/\bcolumn\s+(one|two|three|1|2|3)\b/)
+  if (m) return { one: 1, two: 2, three: 3 }[m[1]] ?? Number(m[1])
+  return /\bany\b/.test(lower) ? 'any' : null
+}
+
+/** The two offers of an "X or Y" row, or the one of a plain row. */
+export const offersOf = text => choices(String(text ?? ''))
+
+/** The families of a Gift's own per-Gift tables (rulebook/gifts.mjs), by what the sheet calls them. */
+export const GIFT_FAMILIES = { innate: 'Innate Abilities', special: 'Special Abilities', mishaps: 'Mishaps' }
+
+/** A Gift's talents paragraph as a list: entries set apart by commas or semicolons. */
+export const giftTalents = text => String(text ?? '').split(/[,;]/).map(s => s.trim().replace(/[.]+$/, '')).filter(Boolean)
+
+/** The number of the Gifts row whose name maps to a system key, or null. */
+export const giftIndexForKey = (rows, key, keys = GIFT_KEYS) => (rows ?? []).find(r => giftKeyFor(r.name, keys) === key)?.range?.[0] ?? null

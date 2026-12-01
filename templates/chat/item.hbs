@@ -1,0 +1,10 @@
+{{!-- An item's card in the chat: picture, name, description, and a roll button when it has a die
+      (bound by scripts/sheet/rolls.mjs bindChatCard). --}}
+<div class="pc-chat pc-chat-item" data-item-uuid="{{uuid}}">
+  <div class="pc-chat-item-head">
+    <img class="pc-chat-item-img" src="{{img}}" alt="">
+    <h3 class="pc-chat-title">{{name}}</h3>
+  </div>
+  {{#if description}}<div class="pc-chat-text">{{{description}}}</div>{{/if}}
+  {{#if formula}}<button type="button" class="pc-chat-roll" data-pc-roll="{{uuid}}" data-pc-formula="{{formula}}"><i class="fa-solid fa-dice-d20" inert></i> <span class="pc-chat-roll-label">{{localize "PUMPKINCOACH.Sheet.Roll.RollFormula" formula=formula}}</span></button>{{/if}}
+</div>

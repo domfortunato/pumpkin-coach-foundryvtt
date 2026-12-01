@@ -1,0 +1,99 @@
+/**
+ * The change log's pure half (Air Bladder's change log, ported at the user's ask, 2026-11-30): what
+ * is tracked on a Princess, the entries a change makes, and their lines. Numbers (Heart Points and
+ * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Heart and Gift Dice) and her
+ * things (added, removed, quantity, a consumable's uses, renamed); never story text, descriptions or the list's order.
+ * Entries are data, never text, so each reader's card is written in the reader's own language
+ * (changelog.mjs). No Foundry here.
+ */
+import { AILMENTS, GIFT_DICE, HEART_DICE, PATHS, TRAUMA, VIRTUES } from '../system-fields.mjs'
+
+/** The tracked fields of a Princess: the source path, the label's id, and whether it is a tick box. */
+export const TRACKED = [
+  { path: `system.${PATHS.hp}`, id: 'hp' },
+  { path: `system.${PATHS.hpMax}`, id: 'hpMax' },
+  ...VIRTUES.map(v => ({ path: `system.${PATHS.virtue(v)}`, id: `virtue.${v}` })),
+  { path: `system.${PATHS.armor}`, id: 'armor' },
+  { path: `system.${PATHS.level}`, id: 'level' },
+  ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),
+  ...TRAUMA.map(t => ({ path: `system.${PATHS.trauma(t)}`, id: `trauma.${t}`, tick: true })),
+  ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
+  ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true }))
+]
+
+/** An item's tracked fields. */
+/** A consumable's uses (sheet: the Purse's - and +), kept in the system's flag. */
+const USES = 'flags.pumpkin-coach.uses.value'
+export const ITEM_TRACKED = ['system.quantity', 'name', USES]
+
+/** A cap on one card's lines. */
+export const MAX_LINES = 100
+
+const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj)
+const same = (a, b) => String(a ?? '') === String(b ?? '')
+
+/** The old values of the tracked paths an update touches: `changed` flattened, `source` before it. */
+export const stashOf = (source, changedFlat, paths) => {
+  const before = {}
+  for (const path of paths) if (path in changedFlat) before[path] = get(source, path) ?? null
+  return before
+}
+
+/** The actor stash for an update. */
+export const stashActor = (source, changedFlat) => stashOf(source, changedFlat, TRACKED.map(t => t.path))
+
+/** The item stash for an update. */
+export const stashItem = (source, changedFlat) => stashOf(source, changedFlat, ITEM_TRACKED)
+
+/** What an actor update changed, as entries: a number's old and new value, a tick's new state. */
+export const actorEntries = (before, source) => {
+  const entries = []
+  for (const t of TRACKED) {
+    if (!before || !(t.path in before)) continue
+    const now = get(source, t.path) ?? null
+    if (t.tick) {
+      if (Boolean(before[t.path]) !== Boolean(now)) entries.push({ k: 'tick', id: t.id, on: Boolean(now) })
+    } else if (!same(before[t.path], now)) entries.push({ k: 'field', id: t.id, from: before[t.path], to: now })
+  }
+  return entries
+}
+
+/** What an item update changed: its quantity and its name. `name` is the item's name now. */
+export const itemEntries = (before, source) => {
+  const entries = []
+  if (!before) return entries
+  if ('system.quantity' in before && !same(before['system.quantity'], get(source, 'system.quantity'))) {
+    entries.push({ k: 'qty', name: source.name, from: before['system.quantity'], to: get(source, 'system.quantity') ?? null })
+  }
+  if (USES in before && !same(before[USES], get(source, USES))) {
+    // Uses never stored before were all there: their maximum.
+    entries.push({ k: 'uses', name: source.name, from: before[USES] ?? get(source, 'flags.pumpkin-coach.uses.max') ?? null, to: get(source, USES) ?? null })
+  }
+  if ('name' in before && !same(before.name, source.name)) entries.push({ k: 'rename', from: before.name, to: source.name })
+  return entries
+}
+
+/** An item added to her, or taken away. */
+export const itemAdded = (name, added) => ({ k: 'item', name: String(name ?? ''), added: Boolean(added) })
+
+const shown = v => (v === null || v === undefined || v === '' ? '—' : String(v))
+
+/**
+ * One entry's line, through `format(key, data)` (the language's) and `label(id)` (a field's name).
+ * An entry of no kind it knows gives null, so a crafted flag shows nothing.
+ */
+export const lineOf = (entry, { format, label }) => {
+  const k = 'PUMPKINCOACH.ChangeLog.'
+  switch (entry?.k) {
+    case 'field': return format(`${k}Field`, { label: label(entry.id), from: shown(entry.from), to: shown(entry.to) })
+    case 'tick': return format(entry.on ? `${k}Marked` : `${k}Cleared`, { label: label(entry.id) })
+    case 'item': return format(entry.added ? `${k}ItemAdded` : `${k}ItemRemoved`, { name: shown(entry.name) })
+    case 'qty': return format(`${k}Quantity`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
+    case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
+    case 'rename': return format(`${k}Renamed`, { from: shown(entry.from), to: shown(entry.to) })
+    default: return null
+  }
+}
+
+/** Escape text for the stored HTML body. */
+export const escapeHTML = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')

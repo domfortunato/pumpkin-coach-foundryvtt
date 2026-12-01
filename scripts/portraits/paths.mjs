@@ -1,0 +1,77 @@
+/**
+ * The portrait folder's paths, pure (no Foundry): Air Bladder's custom-portrait helpers
+ * (module/character-generator.js clientPathPrefix, module/art-picker.js splitCustomPaths,
+ * randomPortraitInSameFolder's choice), ported for the GM's own portrait folder (folder.mjs).
+ */
+
+/** The image files a scan keeps. */
+export const IMAGE_RE = /\.(?:webp|png|jpe?g|gif|svg|avif|bmp)$/i
+
+/**
+ * The prefix every scanned path of the folder `root` starts with, with its trailing slash: Foundry's
+ * browse hands back web paths, percent-encoded, so a root typed with a space is encoded the same way
+ * (an already encoded root is left as it is). "" for no root.
+ */
+export const clientPathPrefix = (root, encode = globalThis.foundry?.utils?.encodeURL ?? encodeURI) => {
+  const trimmed = String(root ?? '').replace(/\/+$/, '')
+  if (!trimmed) return ''
+  let encoded
+  try {
+    encoded = decodeURIComponent(trimmed) !== trimmed ? trimmed : encode(trimmed)
+  } catch {
+    encoded = encode(trimmed)
+  }
+  return `${encoded}/`
+}
+
+/** A folder's display name: percent-decoded, each word given a capital unless it has one. */
+export const folderLabel = key => {
+  let text = String(key ?? '')
+  try { text = decodeURIComponent(text) } catch { /* keep it as it is */ }
+  return text.split('/').map(part => part.split(/[\s_-]+/).filter(Boolean)
+    .map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ')).join(' / ')
+}
+
+/**
+ * The scanned paths split into the images loose in the folder and its subfolders (each a key, the
+ * path under the folder, and its images' names), the subfolders by their label.
+ */
+export const foldersOf = (paths, root, encode) => {
+  const prefix = clientPathPrefix(root, encode)
+  const loose = []
+  const byKey = new Map()
+  for (const p of paths ?? []) {
+    const rest = prefix && p.startsWith(prefix) ? p.slice(prefix.length) : null
+    const cut = rest === null ? -1 : rest.lastIndexOf('/')
+    if (cut < 0) { loose.push(p); continue }
+    const key = rest.slice(0, cut)
+    const name = rest.slice(cut + 1)
+    if (!key || !name) { loose.push(p); continue }
+    if (!byKey.has(key)) byKey.set(key, [])
+    byKey.get(key).push(name)
+  }
+  const folders = [...byKey.entries()].map(([key, names]) => ({ key, names, label: folderLabel(key) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+  return { loose, folders }
+}
+
+/**
+ * The pool a die on the portrait rolls from: the images in the current picture's own subfolder
+ * when it is one of the folder's (so a folder of fairies keeps rolling fairies), else the whole
+ * folder.
+ */
+export const poolFor = (current, paths) => {
+  const all = paths ?? []
+  if (!all.includes(current)) return all
+  const dir = current.slice(0, current.lastIndexOf('/') + 1)
+  const same = all.filter(p => p.startsWith(dir) && !p.slice(dir.length).includes('/'))
+  return same.length > 1 ? same : all
+}
+
+/** One of the pool, never the current picture when there is another; null for an empty pool. */
+export const pickFrom = (pool, current, random = Math.random) => {
+  if (!pool?.length) return null
+  const others = pool.filter(p => p !== current)
+  const choices = others.length ? others : pool
+  return choices[Math.floor(random() * choices.length)]
+}

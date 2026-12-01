@@ -1,0 +1,910 @@
+# Pumpkin Coach — working notes
+
+A Foundry VTT **v14** game **system** (id `pumpkin-coach`, repository `pumpkin-coach-foundryvtt`) for
+playing with the Perils & Princesses books: Princess creation from the tables in the Game Master's
+own rulebook, a Princess sheet, a marketplace, giving, a change log and a Game Master's dashboard.
+Started 2026-11-29 as a module for helloshyann's Perils & Princesses system; **a system of its own
+since 2026-12-01** (below). Two of the maintainer's projects are its models: Base Knavery's rulebook
+import (the GM's PDF read in the browser, a review before any write, tables into the world) and Air
+Bladder (the sheet's layout, the rails, the portrait picker, the change log, the dashboard).
+
+## A system of its own (2026-12-01)
+
+The maintainer's ruling: Pumpkin Coach stands alone, wholly ApplicationV2, with no code or data
+structure that would break on Foundry 15; the module repository is discontinued. What that means here:
+
+- **Read the rest of this file with its history in mind.** Sections below were written while Pumpkin
+  Coach was a module. Where they say "the module" they mean Pumpkin Coach, and where they say "the
+  system", "the system's sheet", "the system's fonts, colours or art" or "upstream" they mean the
+  former host, helloshyann's `perilsandprincesses`. Every such dependency is gone: there is no host,
+  no second Princess sheet to fall back to, no `sheet` or `sheet-default` setting, and nothing is
+  loaded from another package. The reasons recorded for each design choice still stand.
+- **Nothing is taken from the former host but its field names.** Its MIT licence (Asacolips'
+  boilerplate) covers code only; its font, its art and the Gift text typed into its sheet carried no
+  licence and are not here. `scripts/data/models.mjs` keeps its data paths (`virtues.<v>.value`,
+  `hp`, `giftChoice.value`, `heartDice`, an item's `weight`, `roll` and so on), fixing its slips
+  (`pronouns.value` declared, the level a number, an item's `description` declared, a new item with
+  no die), so a document exported from one of its worlds imports. `LICENSE.txt` and the README
+  credit that heritage and reproduce its notice. Never copy a file from that system.
+- **Data: TypeDataModels and `documentTypes`, no `template.json`** (deprecated; gone in v16). One
+  model per type (Actor `character`, `npc`; Item `item`, `feature`), strict schemas, nothing derived
+  stored. Every `HTMLField` is also listed in `system.json` `htmlFields`: the server cleans only what
+  the manifest names (`tests/unit/models.test.mjs` holds the two lists together).
+- **Three sheets, all `HandlebarsApplicationMixin(…SheetV2)`**, registered with
+  `foundry.documents.collections.Actors/Items.registerSheet` as each type's default. Core has no v14
+  sheet to unregister, and naming the old ones would break when they are removed. The Princess sheet
+  (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
+  Princess (Virtues to test, Heart Points, armor, a save, level, Ailments, things, features, notes);
+  `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row). The two
+  plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme.
+- **Documents** (`scripts/documents.mjs`): `getRollData` is the system data, an item's with its
+  owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
+  the books' own order of play is not automated.
+- **The API is `game.pumpkinCoach`** (it was the module's `api`); a weapon's hotbar macro calls
+  `game.pumpkinCoach.attack(...)`. Any other item dropped on the hotbar is core's own macro.
+- **Foundry 15 readiness.** The shipped client is the authority: its `logCompatibilityWarning`
+  calls carry `{since, until}`. No ApplicationV1, no jQuery, no global aliases (`foundry.*`
+  namespaces only), `messageMode` not `rollMode`, `renderChatMessageHTML`, `render({ force: true })`.
+  A probe run must log no deprecation warning naming this system (`lib.mjs systemWarnings`).
+- **The look is the system's own.** `--pc-*` variables only; two bundled faces under the SIL Open
+  Font License (`fonts/`, with their licences and a `CREDITS.md`: Roboto Flex for text, and for
+  headings Grenze Gotisch until the maintainer picks among the candidates), declared as "PC Body" and
+  "PC Display"; nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
+  `-d6`, `-d4`) and the paper a plain colour: the former host's dice pictures, paper and heading font
+  had no licence. Type sizes recorded below were tuned for the old heading face; check them against
+  the new one.
+- **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01): thirty characters, each
+  a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
+  `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above
+  the GM's own folder with her name and the licence; a gallery portrait sets its paired token, and
+  the die rolls within the gallery. Non-commercial and share-alike: it is not under the MIT licence.
+- **The statement** (the maintainer's words, 2026-12-01), explicit in the README, `LICENSE.txt` and
+  the welcome: no art or game text from Perils & Princesses is distributed with the system, other
+  than the publisher's compatibility logo; Game Masters must provide their own purchased PDFs; the
+  only art included is Lydia Comer's.
+- **The publisher's Creation Guide is followed always** (the maintainer's ruling, 2026-12-01;
+  <https://perilsandprincesses.notion.site/>, the Perils & Princesses 3rd party license): the game's
+  mechanics may be built on; its text and art may not be reused; its own logo is never used, only
+  the "Compatible" logos, unaltered; nothing may suggest an official or endorsed product; and the
+  independence notice (`Sheet.Notice`, the README's head) shows where the system is published.
+- **Old worlds start fresh** (the maintainer's pick): a world cannot change its system, and no
+  migration tool is built. Tables are built again from the books.
+
+**Never put private infrastructure in this repository**: no IP addresses, hostnames, box or VM
+numbers, SSH or fleet commands, private URLs or local paths. The repository is public. Those details
+live in the maintainer's notes outside it. **Commit messages count**: they are as public as the
+files (2026-11-30: a probe fix's message named a server and two probe-run ids, and the history was
+reworded). **A check enforces it**: `tools/dev/private-check.py` runs beside the book check from the
+same git hooks (staged changes, the message, every commit a push sends, messages included), which
+`npm run hooks` installs; `npm run check:private` audits the tree and every message. It matches patterns that
+name nothing themselves (private IPv4 addresses, container and VM numbers, probe-run ids, user and
+server paths, SSH and Proxmox commands, the maintainer's ops scripts, private host suffixes) and the
+maintainer's private names from a list kept outside the repository, not even hashed here. Exceptions
+go in `tools/dev/private-check.allow` by hash, only with the maintainer's say-so. Describe a failure
+by what failed ("a probe timed out on a click"), never by where.
+
+## Content policy (non-negotiable)
+
+Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers its code only.
+
+- **No rulebook content in this repository, its packs, its releases, its tests or its probe output.**
+  No table rows, no rules text, no art, no PDF. Not as fixtures, not as examples, not in a comment.
+- The catalogue (`scripts/rulebook/catalogue.mjs`) holds **structure only**: table names, printed
+  page numbers, which part of the page, the dice, and how a row is shaped. It is read from the
+  book's layout, never from its words.
+- The book is read in the GM's browser, from the GM's own copy, with the pdf.js build Foundry serves.
+  Results are written only into the GM's world. Nothing is read on a server, and nothing is written
+  until the GM has reviewed it and pressed Build.
+- Reference PDFs live in `reference/`, which is gitignored along with every `*.pdf`. A tool that
+  prints what it read from a PDF prints for the maintainer's eyes; its output is never committed.
+- Tests use invented fixture text in the book's *shape*, never its words.
+- The system's own identifiers (its gift keys, field names, item types) are code and may be used.
+- **The publisher's Perils & Princesses Compatible logos are shipped, at the maintainer's direction**
+  (2026-12-01): two of the files the publisher issues to compatible products, copied as they are
+  into `assets/compatible/` (the full-colour logo for light grounds, and the one-colour ink logo).
+  They are a licensed mark, not book art, so the no-art rule above does not cover them. They are
+  never recoloured or redrawn, and no other of the publisher's art comes with them.
+- **No AI-made art, ever** (the maintainer's ruling, 2026-12-01: a drawing made for the foot was
+  AI art and was taken out of the repository and its history). A picture in the module is the
+  publisher's licensed logos above, a Font Awesome glyph from the set Foundry ships, or human-made
+  art under a licence that allows it, credited where it shows.
+- **A check enforces it** (2026-11-30, after book text had to be scrubbed from the public history):
+  `tools/dev/book-check.py` compares what a commit or push adds with the maintainer's PDFs in
+  `reference/` and refuses book text: five words in a row, a quoted phrase of two words or more, or
+  an entry name the books set. Git hooks run it before every commit (staged changes and the
+  message) and every push; install them on a clone with `npm run hooks`, and audit the whole tree
+  with `npm run check:book`. Matches the policy allows (headings the catalogue anchors on, the
+  system's labels, the books' titles, rules terms) are listed in `tools/dev/book-check.allow` by a
+  hash, never by their text; add to it only with the maintainer's say-so. Without the PDFs the check
+  passes and says why. Examples in code, comments and tests are invented (kitchen things), never
+  taken from the books.
+
+## Design decisions
+
+- **A module, not a fork** (user, 2026-11-29). Upstream is quiet and would not take a generator, and
+  a fork would carry it forever. The module writes actor data the system already has and adds its
+  own UI.
+- **Never reach into the system's sheet.** Its sheets are ApplicationV1, scheduled for removal. The
+  module writes through the Document API only, and its own apps are ApplicationV2. (Until
+  2026-11-30 its entry points were the sidebars and its own windows alone; the module's own sheet,
+  below, supersedes that.)
+- **The module ships its own Princess sheet** (user, 2026-11-30; `scripts/sheet/`): an
+  ApplicationV2 `ActorSheetV2` for the system's `character` type, registered beside the system's
+  sheet (the `sheet` setting, default on, is its switch) and by default in its place (`sheet-default`;
+  a GM's own Default Sheets choice still wins, and any Princess can be switched back in her sheet's
+  configuration). It is the home of the sheet-side features the system's V1 sheet cannot carry:
+  pop-out, print, tooltips, character-generation mode, the marketplace and giving. It shows the same
+  fields as the system's sheet, in the system's five pages, and writes nothing the system does not
+  have (`scripts/system-fields.mjs` is the one field map, with a shape test). The system's item
+  sheet stays the system's. Its stylesheet uses the module's own `pc-` classes only, no `rem` (the
+  system sets a global root font size), the system's fonts and colours through the variables its
+  stylesheet puts on `:root`, and the system's art (paper, dice) by URL at render.
+  It does style core's `<prose-mirror>` editor by the classes core gives its inner elements
+  (`.editor`, `.editor-content`, `button.toggle`, `.active`): no documented hook exists for the
+  editor's look, so a rename in a later build would only lose padding and ink colour (review #1,
+  2026-11-30). The rail of pages and the title bar buttons are selected by `[data-tab]` and
+  `[data-action]`, not by core's tag or class names.
+- **The pages are a thumb-tab rail hung off the window's edge, Air Bladder's and Base Knavery's,
+  and the sheet opens on Virtues** (user, 2026-11-30; a first cut drew core's vertical tab
+  navigation inside the page and the user rejected it: "look at how we have deployed thumb rails in
+  the Air Bladder and Knave modules"). `scripts/sheet/tab-rail.mjs` is Air Bladder's
+  `module/actor/tab-rail.js` ported: the rails are one render part
+  (`templates/sheet/tab-rail.hbs`, drawn first, straight inside `.window-content` where core's
+  `changeTab` looks), a wrapper absolutely placed against the frame, which wears `pc-railed` and
+  stops clipping, holding the rail of pages and, 24px beneath it (the user asked for more room,
+  2026-12-01), **a second rail of her dice** (d20,
+  d6s, d4s; the user's ask, 2026-12-01: "icons in their own separate thumb rail", which neither
+  Air Bladder nor Base Knavery has, so it is the same box again, the dice taken off the name bar;
+  drawn for a user who can edit her, as the dice always were); the page buttons with
+  `data-action="tab"`, the icon `inert`, `data-always-live` so a viewer who cannot edit still turns
+  pages. Each page is an icon whose name is its tooltip and accessible label (the user's pick: icons
+  only), on **40px squares with 22px icons** and the dice art at 34px (the user asked for bigger
+  icons, 2026-12-01); the pages run **Virtues, Gifts, Purse, Story, Special** (the user's order,
+  2026-12-01; the system's sheet puts Story first). The Story page is the book with a heart
+  (`fa-book-heart`; the user asked for a better book than `fa-book-open`, 2026-12-01). The Purse is the shopping bag
+  (`fa-bag-shopping`): a sack of coins tried in its place was rejected the same day as a money
+  bag, not a purse. Each user's `sheet-rail` client setting picks
+  the side (left by default); a side with no room between the frame and the screen's edge hands
+  the rails to the other (`railHangsLeft`, measured on every move in `_onPosition`); a change of
+  setting moves open rails without a render (`placeEveryRail`). Popped out, the sheet fills its
+  window less the rails (`fitDetached`) and comes home at its old size. A Limited viewer's one page
+  draws the page rail hidden. A closed sheet forgets its page (`_onClose`), so it always opens on
+  Virtues (Story for a Limited viewer, Creation in creation mode).
+- **A Gift's text on the module's sheet comes only from the GM's built tables** (2026-11-30): the
+  Gifts row for the name and introduction, the two shared tables for items and talents, and the
+  three per-Gift tables, found by flags. An unbuilt Gift shows one sentence pointing the GM at the
+  import (a player is told to ask), never the system's hard-coded text. The Gift Dice roll detects
+  doubles and reads the Mishap from the Gift's Mishaps table, with `[SUM]` and `[DICE]` filled in.
+- **The sheet's tooltips are the module's own words** (2026-11-30; `scripts/sheet/tooltips.mjs`): what
+  a heading or a control is for on this sheet, never what the rulebook says a thing does (an
+  Ailment's tip sends the reader to the book). Each user turns them off with the `sheet-tooltips`
+  client setting; the icon buttons' labels are not tips and stay. **One exception, the Virtues**
+  (user, 2026-11-30): what each Virtue is tested for, and its examples, come from the GM's own
+  "Virtue Examples" table (page 30 of the core book, read by the import like every table;
+  `scripts/sheet/virtue-view.mjs`), the text before its examples as the Virtue's tip
+  (`data-pc-tip-text`, which takes the place of the module's words and follows the same
+  preference) and the examples listed beside the Virtue. Unbuilt, the Virtue keeps the module's
+  tip, shows no examples, and the GM sees one line pointing at the import. Each Virtue's name
+  carries the system's d20 art to say it rolls. **The Ailments are the second exception** (user,
+  2026-12-01: hovering an Ailment should say what it does and how it is cured): the GM's own
+  "Ailments" table, the core book's page on them (page 44) read by the import as one block
+  (catalogue kind `blocks`, under its heading to the foot of the page), split by
+  `scripts/sheet/ailment-view.mjs` into the sentence that names each Ailment (by the system's key)
+  and the text after the last of them, which says how they end; the two are the Ailment's tip
+  (`data-pc-tip-text`). Unbuilt, each Ailment's tip is the module's own, pointing at the book and
+  the import, and the GM sees a line under the Ailments with the import's button. The import lists
+  the two tables the sheet reads (`group: 'sheet'` in the catalogue) in a group of their own, "For
+  the Princess sheet", after character creation (2026-12-01: filed among the creation tables, the
+  user took the Ailments table for missing).
+- **A Princess's things are in Air Bladder's order** (user, 2026-11-30, "Air Bladder's way
+  exactly", its lights and rations added the same day; `scripts/chargen/order.mjs`): creation
+  writes `sort` in bands (weapons, meaning the weapon step or anything with a damage die, then
+  armor and shields, then the rest in the order rolled, then the lights with each oil straight
+  under the lantern or lamp it feeds, then the food), spaced by core's sort density. Lights and
+  food are read from plain English words in the name (Air Bladder's `LIGHT_SOURCE_RE` and
+  `RATIONS_RE`, food widened to meals and provisions), never from a list of the book's things;
+  source and die come first; a step rolled again in creation mode bands her things
+  once more (`reorderInventory`); a thing added later (bought, given, dropped, made) goes to the
+  bottom (`preCreateItem` in `main.mjs`); the lists read `sort`, then the name; a drag moves
+  anything anywhere, and both lists say so under them. It is not a display sort: the player's own
+  order wins after creation; Princesses made before it keep their order (the user's call).
+- **A row's picture is its kind's icon** (user, 2026-11-30: Foundry's white default bag could not
+  be read on the sheet): where an item's picture is one of Foundry's own (`icons/svg/…`), the Purse
+  shows the icon of its kind (`itemKind` in `order.mjs`: weapon, armor, light, food, coins, other)
+  and the Special page a star, in the ink of the row's other icons; a picture someone chose still
+  shows. The icons are Font Awesome glyphs from the set Foundry ships (the Pro set: `fa-sword`,
+  `fa-helmet-battle`, `fa-candle-holder` for a light, since it has no lantern or torch,
+  `fa-apple-whole`, `fa-coins`, `fa-sack`), the same style as the row's other icons: a first cut
+  used game-icons.net silhouettes as masks and the user said they did not look right
+  (2026-12-01).
+- **The sheet is laid out after Air Bladder's character sheet, in P&P's colours** (user,
+  2026-11-30, after rejecting a "compact" pass of my own: "model the Pumpkin Coach sheets after
+  the airbladder sheets while keeping the color schemes"; and 2026-12-01, at Air Bladder's own
+  480px and 13px: "i like the layout but the text is too small. We may have to go with wider
+  sheets and fonts the same size that they were originally"; and again the same day, at 14px
+  text under 20px small-caps labels: "The font is still too small. I thought I asked you to set
+  it back to the default size?"). So Air Bladder's structure, read from its `css/cairn.css` and
+  templates, at the sheet's original width and the system's own type: a **700px frame, 800 tall
+  by default** (the Virtues page fits it with a little air, the longer pages scroll as Air
+  Bladder's do); the head, **shown with the Virtues page only** (the user's ask, 2026-12-01: a
+  page turn is no render, so the stylesheet hides it by the open page with `:has()`, and a Limited
+  viewer's sheet, Story alone, keeps it by `pc-head-always`), a grid of a **180px portrait**
+  (rounded square; the user asked for it much larger, 2026-12-01), **her Gift under it** (the
+  user's ask, 2026-12-01: the word Gift small above the GM's name for it, in the display font at
+  28px over two lines when it needs them, always glowing in the
+  theme's colour and brighter under the pointer; a click opens the Gifts page, `openGifts`, live
+  for an Observer too; not for a Limited viewer), beside two rows (52px name bar
+  in the theme colour, its name at 40px (the user asked for it a little larger, 2026-12-01); a long name shrinks to fit the bar, down to 18px, the bar keeping its height (`fit-name.mjs`, measured on a canvas in the display font; the user's choice of shrinking over wrapping, 2026-12-01), then Pronouns and Level), then **her appearance** (the
+  system's `appearance`, her clothes; the user moved it from the Purse page, 2026-12-01): core's
+  toggled editor beside its label as Pronouns has, two lines at most at rest, a click on the text
+  opening it (`open`), not for a Limited viewer; the head kept its height by moving the Heart Dice
+  hint into their title's tooltip (`heartDice`, `heartDiceFree`), and the Heart Dice are **one
+  line**: the title, the dice right after it (the user's ask, 2026-12-01), then a short Roll button
+  (its full name its accessible label), the free option's count wrapping beneath; **a foot on every page**
+  (`footer.hbs`, a part after the pages; the user's ask, 2026-12-01) with the Theme select, **the
+  module's notice** (the user's words, 11px so the foot stays one 40px row; it matches the books'
+  own notice wording, so its matches are in `book-check.allow` with the user's say-so, 2026-12-01),
+  and a Font Awesome pumpkin (`fa-pumpkin`) at 40px in the theme's accent with "PC" reversed out of
+  it in the paper's colour (typeset letters over the glyph, not a drawing), in place of the
+  publisher's Compatible logo, which did not read at that size and now heads the welcome (the
+  user's asks, 2026-12-01), a button that opens the
+  module's welcome for anyone (`openWelcome`, `data-always-live`; the user's ask, 2026-12-01); **the Gifts page** (the user's
+  asks, 2026-12-01): the Gift select at its top **in creation mode only** (the Gift is chosen
+  while she is made; outside the mode one line says how: the wand, or ask the GM), then her
+  Gift's name and introduction, the Gift Dice right under them, then **the Innate Abilities as
+  cards side by side** (`.pc-innate-cards`, two columns, each name at 28px), so a player sees what the dice are for,
+  then the Special Abilities (each "Level N" and name at 28px, as the cards'), then **the Mishaps in a closed fold** (`details[data-sync]`, its
+  heading the summary), then the talents and items as two cards side by side too (`.pc-gift-kit`;
+  the user's ask, 2026-12-01) and the other talents;
+  the select never the page's width; each select as wide as its longest choice, so none is cut short;
+  **the Heart Dice in the head, under Pronouns and Level** (below); the Virtues page **in the
+  first sheet's shape** (the user, 2026-12-01: "three columns for the virtues, everything else
+  underneath that"): the three Virtues side by side, each a column of the name at 34px with its
+  32px d20 (both glow brightly under the pointer or the keyboard: stacked `text-shadow` on the
+  name, stacked `drop-shadow` on the d20; the user asked for both larger and glowing,
+  2026-12-01), an 88px circle with its 54px number and the GM's examples as the 14px italic
+  hint beneath; then, under a rule, Air Bladder's widgets: the 56px Heart Points bar with ±
+  steps (`hpStep`, 28px, at the label's two edges) and a fill, its words spelled out at 24px,
+  weight 700, and stacked, centred on each other between the steps
+  (`width: min-content`; the user's asks, 2026-12-01; the slots line it had beside it went the
+  same day: the Purse sums the slots), beside the Armor shield 52×58, level with the bar (not the heading above it; the user's ask, 2026-12-01); then **one line across of
+  the Ailments and, after them, the Trauma** (`.pc-states`), 24px boxes with 14px labels, each
+  Ailment's tip from the GM's table (above); **one paper panel per page with ruled blocks**,
+  no cards and no h-tags (an AppV2 heading renders at 28px): the text is **15px, the system's own
+  root size** (core's 14px read small beside the system's sheet); the label face is the old
+  heading face, 20px in the system's display font **with no small caps** (Air Bladder's small
+  capitals shrank Pentacle to the eye, the second time the type read small); column heads 12px small capitals
+  in the body font; hints 14px italic; inputs 28px; the lists are Air Bladder's rows (28px line +
+  1px hairline, hover wash, controls at 70%, the reorder hint in the foot). Never shrink the type
+  again to gain room: widen the frame instead. The colour scheme is the system's: the theme accent on the frame, rules, name bar,
+  circles and fills; the paper texture on the window; Pentacle and Roboto Flex; the dice art.
+- **The Heart Dice and the Gift Dice are drawn as dice, made prominent** (the user,
+  2026-12-01; the Gift Dice keep their level rule). The Heart Dice sit in the head, under Pronouns
+  and Level (the user moved them there from the top of the Virtues page the same day, so the
+  Virtues page fits the frame); the Gift Dice under the Gift's name on the Gifts page. Each
+  is a panel washed in the theme's colour (`.pc-dice-panel`): the title at 28px, the five boxes
+  drawn as Font Awesome's own dice (the user's ask, 2026-12-01: Heart Dice should look like d4s,
+  Gift Dice like d6s): plain `fa-dice-d4` and `fa-dice-d6`, with one heart or gift before the title
+  (`.pc-dice-emblem`; a mark on every die was tried, then one at the row's end, and the user moved
+  it before the title, 2026-12-01) (`.pc-face-die`; each keeps its real
+  checkbox, unseen over the face, so the form, the keyboard and the change log are as before; a
+  spent die is the die in outline, faded), and a 40px roll button in the theme's colour. The dice
+  titles and the Gifts page's section heads glow in the theme's colour, the section heads at 24px,
+  left-aligned over their left-aligned text (the user's ask, 2026-12-01). Heart Dice:
+  and a 40px **Roll Heart Dice** button in the theme's colour (`rollHeartDice` in `rolls.mjs`:
+  **d4s**, the count dialog offering the unspent dice, a card of its own). **Heart Dice are d4s**:
+  the core book's rule on page 43, its quick reference and its character sheet all say so; round
+  7 (2026-12-01) wrongly made them d6s from the user's wish for six-sided dice with hearts, and
+  the user corrected it the same day. **The GM's free Heart Dice option** (`heart-dice-free`, a restricted
+  world setting, off by default): each player sets her count, 1 to 5, whatever her level, in an
+  input beside the dice; it is stored as the actor's flag `flags.pumpkin-coach.heartDiceCount`
+  (the system has no field for it), unset meaning her level, held to 1–5 on submit
+  (`availableDice` in `gift-lookup.mjs`); the dice past the count dim (`diceBoxes`' `available`,
+  over all five boxes, the extra one included), the roll offers the unspent among them
+  (`defaultDiceCount`'s `available`), the title's tooltip becomes the user's words for the option, and the
+  print page dims the same boxes. The print page keeps plain tick boxes for the dice. The change
+  log does not track the count.
+- **A weapon attacks from its row** (user, 2026-12-01): a weapon in the Purse (a gear item with a
+  damage die) wears the system's d20 beside its die. It opens a dialog to pick the Virtue the
+  attack tests, RESOLVE at hand and GRACE ranged, the weapon's own checked: ranged when its name or
+  description says so in plain words (the book's range note, a bow, a sling, a thing thrown;
+  `scripts/sheet/attack.mjs isRanged`), since some weapons may test the other Virtue, the player
+  can switch. Then it asks how the d20 is rolled. A roll at or under the Virtue hits and a 1 is a
+  critical hit (the book's rule, core page 50); a hit rolls the damage at once, two of its dice on
+  a critical (`critFormula`). One card carries both rolls (`templates/chat/attack.hbs`), made as
+  core's `Roll#toMessage` makes a message (`applyMode` with the user's message mode), since
+  `toMessage` keeps one roll only. The die itself still rolls the damage alone. **Dragged onto the
+  hotbar** (user, 2026-12-01; `scripts/sheet/attack-macro.mjs`, the `hotbarDrop` hook in
+  `main.mjs`, which answers only a weapon of an actor's and returns false so core makes no macro
+  of its own), a weapon asks whether the macro is for attacks at hand or ranged (the weapon's own
+  way first; the user's idea, so a dagger can have a macro for throwing it) and becomes a script
+  macro calling `api.attack(uuid, { virtue })`, its picture the weapon's own or one of Foundry's
+  core weapon pictures picked by plain words in its name (`weaponIcon`); the macro opens the same
+  attack dialog with that Virtue chosen. A user's own macro for the same weapon and way is reused.
+- **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
+  quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
+  `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its
+  Purse row as Air Bladder's filled and hollow circles in the quantity column (ten at most, else
+  "value/max"), with Air Bladder's - and + among the row's controls, one at a time
+  (`#useQueue`). The uses are the module's flag `flags.pumpkin-coach.uses` ({ value, max }; the
+  system has no field); until one is spent they are all there, counted from the name: a leading
+  number (as the starting kit writes its lights and food), else the book's bundle for one inventory
+  space (torches 4, candles 8, lamp oil 4, meals 6, core page 49). A consumable is never stacked by
+  the market or a gift (each one is a thing of its own, its uses with it; the user's ruling, 2026-12-01:
+  buying a bundle adds a new row, never refills a spent one); the print page shows
+  "value/max"; the change log tells a use spent or restored. There is no bundle rollover: Air
+  Bladder's spends a quantity when the uses run out, and here there is no quantity.
+  **The count dialog** (user, 2026-12-01; `scripts/sheet/count-dialog.mjs`, `order.mjs countPatch`):
+  a click on a row's quantity or uses (editors only; never a weapon's, armor's or coins', whose
+  quantity is the item sheet's) sets uses left and most uses (1 to 99), or turns uses off for a
+  quantity (`uses.off`, which beats the name's bundle), or gives uses to any other thing: the book
+  bundles arrows with torches and food. **Spent** (no use left): the row fades, wears a Spent chip,
+  and Throw away (core's delete dialog) takes the -'s place; + still restores. Never deleted by
+  itself: the book says nothing of an empty bundle, and a thing vanishing would surprise a player.
+- **Everything the sheet makes wears the Princess's theme** (user, 2026-12-01: "apply the css and
+  colors to everything that is produced by the character sheet"; `scripts/sheet/theme.mjs`): its
+  dialogs (`dialogClasses`: the Virtue and attack dialogs, the dice counts, the pickers, the give
+  confirm, the item delete, the hotbar question, the portrait picker) and the market window
+  (`dressElement`, by the Princess it shops for) wear `pc-themed pc-theme-<theme>` with core's
+  light scheme (`themed theme-light`, so core's fields read on the paper): the accent on the frame
+  and title bar, the title in the display face, the sheet's paper and ink, buttons washed in the
+  accent; the module's chat cards (rolls, attack, items, offers, the change log, the creation card)
+  wear their speaker's theme, put on at every render (`themeChatCard` in `renderChatMessageHTML`),
+  so a card follows a theme changed later. The print page stays ink on white, for paper. The
+  theme's colours are one block for all of them in `princess-sheet.css`. In the foot the Theme
+  select keeps its whole width (it ran under the notice, which now wraps to three lines).
+- **A thing from her Gift wears a Gift chip** (user, 2026-12-01): on its Purse row, after its
+  name, a small chip saying Gift, for an item whose `flags.pumpkin-coach.source` is `gift` (the
+  creation step that dealt the Gift's items). Bought, given or hand-made things wear none.
+- **The portrait picker is Air Bladder's, with the GM's folder as its one gallery** (user,
+  2026-12-01: "the same portrait picker mechanism that Air Bladder has"; Air Bladder's shipped
+  galleries were left out by the user's pick, so the module ships no portraits). Ported from Air
+  Bladder's `art-picker.js` and its custom-portrait helpers (`scripts/portraits/`): the world
+  setting `portrait-folder` (default `pumpkin-coach-portraits` at the data root, never inside the
+  module) and its cache `portrait-list`, written only by the active GM, on login and from the
+  picker's Refresh (a breadth-first scan, 200 folders and six levels at most), so a player who may
+  not browse files still sees the pictures; the picker, a dialog beside the sheet with the loose
+  pictures, a tile per subfolder, a picture's address and core's file picker for a user allowed
+  to browse; the portrait's click and Air Bladder's list button open it, and its die (shown while
+  the folder has pictures) rolls one from the current picture's own subfolder. A pick sets the
+  prototype token's picture too, and her placed tokens still wearing the old one (Air Bladder's
+  `_setPortrait`; the GM's pictures are their own tokens). Not ported: the galleries, a portrait
+  dealt at creation, Air Bladder's reserved category folders.
+- **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
+  closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
+  render; the print page still shows all four, the locked ones grey.
+- **The change log** (user, 2026-11-30, Air Bladder's ported; `scripts/changelog/`): a change a user
+  makes to a Princess (Heart Points and their maximum, the Virtues, Armor, Level, the Ailment,
+  Trauma, Heart Dice and Gift Dice ticks, things added or taken away, a thing's quantity or name;
+  the user's pick, never story text, descriptions or the list's order) is told in a chat card
+  whispered to everyone with Observer or better. Only the client that made the change posts, so a
+  change is told once; writes in the same moment make one card. The module's own writes that post
+  cards of their own (creation mode, the market, giving) pass `{ pcSilent: true }`. The card's
+  entries are data in its flag and each reader's card is written again in the reader's language;
+  no roll is attached. One switch, `change-log` (world, on by default).
+- **Roll cards are in each reader's language** (the user's ruling, 2026-12-01, after Foundry review
+  #2; `scripts/sheet/roll-cards.mjs`): a Virtue test, d20, pool, Heart Dice, Gift Dice, attack or
+  item roll keeps its facts in `flags.pumpkin-coach.card` (`{ name, data }`: the template and keys
+  and numbers, never words), and every client draws the card again from its template as the
+  message renders (`renderChatMessageHTML`, before the theme), the templates loaded at `init` so the
+  redraw is synchronous. A Mishap's words are the GM's table's and stay as written; a weapon's or
+  item's name is its own. The flavor written at roll time, in the roller's language, is what a
+  client without the module sees. The item card's Roll button is relabelled the same way. **The
+  creation card and the market note too** (the user's ask, the same day): the card keeps its steps'
+  facts (step keys, the dice, the GM's tables' words, skipped steps' notes as keys) and whether it is
+  creation mode's, the note whether she bought or took, the item and the cost; `noteLine` is the one
+  wording of a skipped step for the card and the warning.
+- **The pop-out is core's detach** (2026-11-30; `scripts/sheet/popout.mjs`): a title bar button runs
+  core's own `detach` action (the title bar menu's Detach entry goes, being its double; Attach
+  stays), and the `sheet-popout` client setting pops a sheet out as it opens. A browser may refuse a
+  window no click asked for: core says so, the sheet stays, and the module says once a session where
+  the setting is. Every dialog the sheet opens passes `dialogBesideOf(this)` (`host-window.mjs`), so
+  it lands in the sheet's window: a `DialogV2` helper (`wait`, `confirm`, `prompt`, `input`, and
+  `Document#deleteDialog` over `confirm`) takes render options as its `renderOptions`, and a
+  `window.windowId` put in its config is ignored without a word (found in the browser, 2026-11-30).
+  A sheet rendered directly takes `besideOf(this)` as its render options.
+  **A DialogV2 button's callback never returns null or undefined for "nothing"**: core answers it
+  with the button's action (`dialog.mjs`, `callback() ?? button.action`), so a Cancel returning null
+  came back as the word 'cancel' (2026-12-01: the picker's Cancel rolled a creation step at random,
+  the count dialog's set a quantity of 0). Return false, and read a result by its type.
+- **The windows the sheet opens are its children** (Foundry review #2, 2026-12-01; `openFrom` in
+  `host-window.mjs`): the market, the import window, the welcome, the portrait picker, and the file
+  picker the portrait picker opens are rendered through core's `renderChild`, so they open in the
+  sheet's browser window and move with it. Core moves an already open window between browser
+  windows without drawing it again (`#move` skips `_prepareContext`), so `openFrom` draws a moved
+  window afresh: the market may have been opened for another Princess. The welcome and the guide
+  open each other, and the import window, as plain windows, never as children: a pair of windows
+  each the other's child would close each other, and a window opened from the welcome would close
+  with it in a detached window. The sheet's `DialogV2.wait` helpers stay `dialogBesideOf` (they
+  are answered and gone).
+- **Cards are whispered within core's whisper rule** (Foundry review #2, 2026-12-01;
+  `scripts/whisper.mjs`): core refuses a whispered message from a user whose role lacks
+  `MESSAGE_WHISPER` unless every recipient is a GM or the user, so the creation card, the market's
+  note and the change log's card go to the GMs and the user alone for such a user. The user is
+  always a recipient (an empty whisper list is a public message). A card refused anyway never
+  reads as the work failing: the Princess, the step or the purchase is already written, so the
+  refusal goes to the console.
+- **One creation step at a time per Princess** (Foundry review #2, 2026-12-01; `scripts/serial.mjs`):
+  `applyField`, `rollRest` and `changeGift` queue by the actor's uuid, since each reads the record,
+  rolls and writes items and record in turn; two at once (a double click) duplicated items. The
+  generator's Create and Blank ignore a second submit while the first runs.
+- **The Game Master's dashboard** (user, 2026-12-01: "model it after the warden dashboard and party
+  sheet in Air Bladder", no calendar; `scripts/dashboard/`). Air Bladder's Warden's Dashboard ported:
+  one window (`dashboard-app.mjs`), GM only (`openDashboard` refuses anyone else), opened by one
+  labelled button prepended to core's `#ui-left-column-2` (`placeDashboardButton`, id-guarded, on
+  `renderSceneNavigation` and `ready`; the `dashboard` world setting is its switch), two pages on the
+  sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
+  each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`, a resize kept
+  for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
+  **Party** (`party.mjs`, `templates/dashboard/party.hbs`): the roster is the Actors folder named Party
+  (the user's pick of Air Bladder's way), the module's flagged folder first, then one named Party;
+  when Princesses with a player are outside it, the page offers to make or fill it (asks once, naming
+  them). Rows in the marching order (the internal world setting `party-marching-order`, ids leader
+  first; a stale id is skipped), dragged to reorder; an item dropped on a row is copied to her. Every
+  cell reads what her sheet shows; the one rule computed here is the book's carrying limit, double
+  her Resolve (red past it, amber at it). Colour does the warning: red at no Heart Points, no dice
+  left, no meals, no light uses, any Trauma; amber below her most Heart Points. The bulk buttons (the
+  user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
+  (asks, naming who changes) or cleared (does not ask), and every spent Heart Die and Gift Die given
+  back (asks). The GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
+  secret. The part redraws on actor, item, folder and user changes, debounced, and waits for a focused
+  note to blur. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
+  every world roll table on four tabs (the user's pick): Creation (the books' character-creation
+  tables, then the two the sheet reads), Gifts (the shared tables, then each Gift's three under its
+  name), Market (`Market: …` tables) and Your tables; a book's table is known by the import's
+  `rulebook` flag, never its name. Each is a roll button, an eye and an open link. A roll posts core's
+  own card (`draw` without chat, then `toMessage`, the table as speaker, never a selected token) at the
+  visibility chosen above the tabs (kept across the part's redraw), and its flavor line is rewritten in
+  each reader's language (`bindDrawCard`, flag `tableDraw`). The eye is public whatever the choice: each
+  active player's client is asked to open the table's read-only window over a user query
+  (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
+  the rows. Probe `dev:dashboard`.
+- **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry review #2,
+  2026-12-01): the portrait scan (its list is a world setting) and the market's prices check
+  `isGM && can('SETTINGS_MODIFY')`, so an Assistant GM whose role may not write settings sees no
+  Refresh or price boxes rather than a refusal.
+- **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): one fixed
+  186 × 261 mm page, the A4 and US Letter intersection, written into a window opened synchronously
+  in the click (a popup blocker allows `window.open` only inside the gesture) from the sheet's own
+  browser window, then handed to the browser's print dialog. Every zone has a fixed height in px,
+  so the page count never depends on the machine's fonts; a text that was cut is marked and the
+  foot says so. The portrait falls back to the prototype token's picture when it is Foundry's blank
+  one. Nothing secret prints (enriched without secrets); a viewer with Limited permission has no
+  print button and the action refuses. The Gift's text is the GM's tables', as on the sheet.
+- **Creation is one path, and the record is its truth** (2026-11-30; `scripts/chargen/fields.mjs`):
+  every step of the book's character creation is a field that knows its tables, how it rolls, what
+  it writes on the actor and which items are its. The generator runs every field in the book's
+  order; the sheet's creation mode (`scripts/sheet/chargen-mode.mjs`) runs one at a time, rolled,
+  picked by hand or taken away, over the record the actor carries in
+  `flags.pumpkin-coach.chargen.record`. While the mode is on that record is the source of truth: a
+  step rolled again rewrites its field and replaces the items of its source (an item's
+  `flags.pumpkin-coach.source`), and nothing else. Outside the mode nothing is touched. A blank
+  Princess is the same actor with nothing rolled, opened in the mode. Players without core's
+  Create Actor permission still cannot create Princesses, blank or rolled: the module relays no
+  creation through the GM, which would grant a permission the GM did not configure.
+- **A welcome and a guide, in the module's own words** (user, 2026-11-30; `scripts/welcome/`): the Game
+  Master sees a welcome window once per version of the module (the version is kept in the
+  `welcomed-version` world setting when the window closes), and anyone opens from the sheet's
+  pumpkin. Since 2026-12-01 (the user's asks) it is headed by the publisher's full-colour
+  Compatible logo, large (the window is always `theme-light`, the file being the one for light
+  grounds), with the module's notice (`Sheet.Notice`, the foot's) under it; then a box saying the
+  books must be the Game Master's own purchased copies, each with a buy link (the publisher's itch.io
+  pages, opening in a new tab): the Core Rulebook, required (eight Gifts); The Princess and the
+  Dragon, a separate adventure (two Gifts); The Secret of the Night Market, the adventure the Bog
+  Wisdom Gift comes with (one Gift), both optional, each with its own itch.io page (the user's
+  ruling and links, 2026-12-01: three separate purchases, the third named as the adventure to
+  buy). The books are one list, `BOOKS` in `welcome-app.mjs`, and the welcome's body scrolls
+  inside a window at most 88% of the screen tall, so more books only lengthen the list; then what the
+  module does and the three things to do first, with where each stands in this world.
+  The guide is a window anyone may open from the module's settings, a template in English
+  (`templates/guide.hbs`) that explains the module and links to the shop; it carries nothing of
+  the book, and no compendium pack is involved.
+- **The marketplace sells at the book's price tiers, and the GM's prices win** (user, 2026-11-30;
+  `scripts/market/`). The book prices gear in six tiers (an amount each, with a line of what sells
+  at it), not per item; the user's text-only edition of the book showed them, and they are on a
+  page of the "Digital Pages" PDF too. The amounts are a rule, so they are code (`TIERS`); what
+  sells at each is the book's text, read from the GM's copy as the "Gear Prices" table (kind
+  `amounts`) and shown in the shop as a legend. The stock is the book's own lists (the kit, the
+  purse's columns, the weapons, the armor, each Gift's items), read with the generator's readings
+  so an item bought is the item a Princess would have rolled, plus any roll table the GM names
+  "Market: …" (a text row read like a purse entry, with a price named in it taken out; a row
+  linking an Item sells that item at its cost). The module's reading of the tiers prices each
+  item by what it is (a weapon by its damage die, armor by its class, the kit at the lowest tier);
+  the GM's price for an item, set in the shop and kept by the item's name in the `market-prices`
+  world setting, wins wherever that item appears. The "Market:" prefix is a fixed English token,
+  not a language string: a GM's and a player's clients may run different languages, and both must
+  find the same tables. A Princess pays in the coins her kit gave her:
+  the kit's dice line is her coin item (flagged `coins` at creation; found by the kit's name for
+  older Princesses), and buying takes from its quantity. The coins go first and come back if the
+  item cannot be added. The GM takes without paying, and so does a Princess in creation mode
+  (she is still packing); `player-market` lets players shop for their own Princesses.
+- **Giving is an offer, settled between the two players' clients** (2026-11-30; `scripts/give/`).
+  A Princess's owner offers one of her things to another Princess on a public chat card; the
+  other's owner accepts or declines on it, with no Game Master needed. The receiver creates the
+  item first, and the giver's client takes its own away only after seeing the created item on the
+  receiver; a hand-over that fails leaves the offer standing. The questions between the two
+  clients go over core's user queries (`CONFIG.queries`, `User#query`): a claim first, so that one
+  of the giver's tabs is elected and the others stay silent, then the work to that tab; who asked
+  is the server-authenticated `user` of the query context, never anything in the payload. The
+  card's flag is the offer's state and only its author (or the GM) writes it; the author must own
+  the giving Princess, or the card gets no Accept and every path refuses it (a crafted card could
+  otherwise have the GM's Accept move someone else's item). The GM, or a user who owns both
+  Princesses, hands the item over on the spot. A player needs core's Query Users permission to
+  answer any offer they did not post themselves (the GM's included: the question goes to the
+  author's client either way); the module says so and names the GM as the way round. Drops:
+  an item dropped onto a Princess sheet or token the user does not own is offered (the module's
+  sheet accepts a non-owner's drop for that); dropped onto another Princess of the user's own, it
+  moves. Drops onto the system's own sheet are out of scope: a V1 sheet never takes a non-owner's
+  drop. One switch, `give`.
+- **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
+- **Tables are the GM's.** The import builds world RollTables under the names the generator looks
+  up, each carrying a hash of its rows as built. A rebuild replaces a table only when that hash still
+  matches, and reports the ones it kept. A table the GM made or edited is never overwritten.
+- **An empty table skips its step and says so.** The generator never invents a result.
+- **The sources are the GM's books** (2026-11-30): the v1.2 Core Rulebook as its single-page
+  "Digital Pages" PDF, and the supplements that hold the other Gifts (*The Princess and the Dragon*,
+  "Digital Pages"; the one-page *Bog Wisdom* Gift). Each is a PDF the GM owns, with its own path and
+  page offset setting (printed page + offset = PDF page; 2 in the "Digital Pages" PDFs). A book with
+  no path is simply not read: the rows that come from it show as "not read", never as missing. The
+  module checks each page count and offers the offset for other printings, as Base Knavery does.
+- **The Gifts table's formula follows the rows built**: `1d8` from the core alone, `1d11` with
+  both supplements (a null catalogue formula means "1d<rows>"). A GM who wants the book's strict
+  d8 edits the formula once; the hash then keeps that edit. The same goes for the Gifts' shared
+  tables (Gift Items, Gift Talents), which are drawn by the Gift's number anyway.
+- **A Gift's talents are recorded, not written.** The system's sheet already shows a Gift's own
+  talents from its own data, so writing them into `otherTalents` would double them. The generator
+  records them (`record.gift.talents`, a card step); `otherTalents` keeps the rolled hidden talent.
+- **Per-Gift tables are named at build time** ("Mishaps: <the Gift's name>", the name from the
+  Gifts table just read) and found by flags (`key` such as `mishaps-3`, `family`, `gift`, and
+  `giftKey` when the name matched a system key), never by name. The catalogue holds no Gift names.
+- **Wording:** "Game Master" in titles and at first mention, "GM" after. "Princess" is the game's
+  gender-neutral word for a player character and is used as such.
+
+## Layout
+
+- `system.json`: the manifest (types and their HTML fields); `scripts/data/models.mjs`: the data
+  models; `scripts/documents.mjs`: the Actor and Item classes; `fonts/`, `art/lydia-comer/`,
+  `assets/compatible/`: the faces, the portraits, the publisher's compatibility logos.
+- `scripts/main.mjs`: entry; the documents, models and sheets; the world settings (a path and a page offset per book, the generator's
+  two switches), the settings menu and the button at the foot of the Rollable Tables sidebar that
+  open the import window; `game.pumpkinCoach`
+- `scripts/rulebook/catalogue.mjs`: the books (`SOURCES`) and where the eighteen character-creation
+  tables are (structure only, see Content policy), plus `ALL_SPECS`, which adds the Gifts' own
+  tables from `gifts.mjs` (the eleven spreads, the two shared tables and the three per-Gift
+  families, the Gear Prices and the Virtue Examples: 55 tables in all); `scripts/rulebook/tables.mjs`: pure functions that read them out of
+  pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
+  in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
+  `world-tables.mjs`: the build into world roll tables and the never-overwrite rule;
+  `import-app.mjs` and `templates/import.hbs`: the import window.
+- `scripts/chargen/`: the generator. `rules.mjs`: the mechanics (the dice, the table names, the
+  system's gift keys) and the readings of a row (slots, damage dice, a kit line, an armor row, a
+  bonus row), pure; `fields.mjs`: the steps as fields (tables, roll, patch, has, clear, text, the
+  items' source), the blank record, the procedure's context, the record as actor and item data,
+  pure; `princess.mjs`: the procedure, every field in the book's order over services the caller
+  supplies, pure; `create.mjs`: those services on Foundry (the world tables, Foundry's dice), the
+  language strings the patches need, the chat card, `createPrincess` and `createBlankPrincess`;
+  `generator-app.mjs` and `templates/chargen.hbs`: the Create a Princess window;
+  `templates/chargen-card.hbs`: the card.
+- `scripts/sheet/`: the Princess sheet. `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the
+  rails (`tab-rail.mjs`: the pages and the dice, their side and placing), head, Virtues, Gifts,
+  Purse, Story, Special, and the foot (the Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
+  GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `rolls.mjs`:
+  the dice and chat cards (a Virtue test at or under the Virtue, with advantage `2d20kl` and
+  disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an item's card
+  and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML` handler on
+  `data-pc-roll`); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs` (pure):
+  tables by flags, doubles, placeholders, the default dice count; `host-window.mjs`: opening a
+  dialog or sheet beside a detached window; `tooltips.mjs`: the tips (`data-pc-tip` ids to
+  `PUMPKINCOACH.Tip.*`, the `sheet-tooltips` preference); `popout.mjs`: the pop-out on core's detach
+  (the `sheet-popout` preference); `print.mjs`: the print page (`printPrincess`, `buildPrintPage`,
+  `printContext`, `markClipped`; `templates/print/princess-print.hbs`); `print-layout.mjs` (pure):
+  the page, the row caps, the portrait's fallback, text out of HTML, absolute URLs, and the dice
+  boxes the sheet draws too; `chargen-mode.mjs`: the creation mode (who may use it, the record on
+  the actor, `applyField`, `rollRest`, `pickField`, `changeGift`, the Creation page's rows;
+  `templates/sheet/chargen.hbs`); `pick-dialog.mjs`: the picker, a `DialogV2` radio list under a
+  filter box; `pick-list.mjs` (pure): its entries and filter. `scripts/system-fields.mjs` (pure):
+  the system's field paths. `styles/princess-sheet.css`.
+- `scripts/market/`: the marketplace. `prices.mjs` (pure): the tiers, the default price by what an
+  item is, the GM's price by name slug, a price named in a row's text, the legend; `stock.mjs`
+  (pure): the aisles out of table rows, the search, a bought item's record shape; `market.mjs`:
+  who may shop and who takes free, the coin item, the stock from this world's tables (and the
+  "Market: …" tables, linked Items included), `buy`; `market-app.mjs` and `templates/market.hbs`:
+  the window.
+- `scripts/portraits/`: the portrait picker, Air Bladder's ported. `paths.mjs` (pure): the folder's
+  prefix, its pictures split into loose ones and subfolders, the die's pool and choice;
+  `folder.mjs`: the settings, the folder made and scanned by the active GM, the cached list;
+  `picker.mjs` and `templates/portrait-picker.hbs`: the dialog and the die.
+- `scripts/give/`: giving. `relay.mjs`: the user queries (the claim and the election of one tab,
+  `queryUser`, `registerQueries`); `offer-state.mjs` (pure): the states, the buttons a viewer
+  gets, the giver's judgement of an answer and of "done", the targets' order, the gift's data;
+  `offer.mjs`: the picker and the card (`offerItem`, `createOffer`, `bindOfferCard`), the answers
+  and the hand-over on both sides, the drops (`offerFromDrop`, `moveItem`, `onCanvasDrop`);
+  `templates/chat/offer.hbs`.
+- `scripts/dashboard/`: the Game Master's dashboard. `rows.mjs` (pure): the marching order, the
+  cells' warnings, the Tables page's groups; `party.mjs`: the Party page (the roster, a row, the bulk
+  acts, `PartyPage`); `tables.mjs`: a roll, a table shown, its window and query; `dashboard-app.mjs`:
+  the window, its button and hooks; `templates/dashboard/`.
+- `scripts/chargen/order.mjs` (pure): the bands of a Princess's things and the lists' order.
+- `scripts/changelog/`: `audit.mjs` (pure: the tracked fields, the entries, their lines) and
+  `changelog.mjs` (the hooks, the card, its rebuild for each reader).
+- `scripts/welcome/`: `welcome-app.mjs` (the welcome, `openIfNew` on ready, the shop links;
+  `templates/welcome.hbs`) and `guide-app.mjs` (the guide, a settings menu entry for anyone;
+  `templates/guide.hbs`, its prose in English, with a contents list that scrolls the window).
+- `lang/en.json`, `styles/pumpkin-coach.css`, `templates/`
+- `tools/dev/book-check.py`, `private-check.py` and `install-hooks.sh`: the book-text check, the
+  private-infrastructure check (first paragraph) and the git hooks that run both.
+- `tools/dev/catalogue-check.mjs`: `npm run check:catalogue -- <core.pdf> [--source dragon <pdf>] [--source bog <pdf>] [--pdfjs <dir>] [--show <table>|<key>|all]`
+  reads every catalogued table from local PDFs with a Foundry install's pdf.js build and reports
+  the counts; `--show` prints rows for the terminal only.
+- `tools/dev/e2e-*.mjs`: the browser probes (Playwright, pinned to the maintainer's probe image),
+  each a `dev:<name>` script, run as `FOUNDRY_URL=… npm run dev:<name>` against a Foundry the
+  maintainer names outside this repository: `setup` (what the others assume: API, settings, the
+  sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the
+  GM's edit kept), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme,
+  the creation wand, print, an Observer's view), `market` (stock, Buy, stacking, Take, the GM's
+  price, a "Market: …" table) and `give` (accept, decline and take back between two players'
+  clients, a crafted card refused), `changelog` (the change log between two clients) and `dashboard`
+  (the GM's dashboard: its button, the Party page's rows and bulk acts, the Tables page's rolls and
+  shows). `lib.mjs` holds their helpers (Linemap's and Base Knavery's
+  pattern: one line per check, a summary line, a watchdog, `PROBE_TAG` on everything made).
+  `settle-world.mjs` readies a probe world: the module on, each book's setting at the GM's PDF in
+  the `pumpkin-coach` data folder, every table built through the import window. **The probes need
+  the GM's PDFs on the server they run against, and print counts and keys only, never a row**
+  (Content policy); invented rows (kitchen things) where a probe makes a table of its own.
+- `tests/unit/`: vitest on invented fixtures (`npm test`). On Windows, run it from a working
+  directory whose drive letter is upper case: a lower-case one makes vitest load two copies of
+  itself and fail to find its suite.
+
+## The parser, and what the book taught it (2026-11-29)
+
+Base Knavery's parser, ported and extended; the catalogue was proved complete against the v1.2
+"Digital Pages" PDF with both the pdf.js 4 build of Foundry 14.365 and the pdf.js 6 build of
+14.371.
+
+- Entries are numbered with a period ("7. Name"), and a number set apart from its text joins it
+  across a wider gap. Range entries ("1-2:", "3–5:") stand alone over their lines; a table made
+  only of them has no "N text" entry to align bare numbers with, so every bare number in range
+  starts an entry there.
+- Tables stand side by side in thirds of a page (names; the purse), as a region of fractions of the
+  page width; four tables share the personality page, so `above` ends a region at a heading as
+  `below` starts one. Both headings are looked for on the whole page.
+- The weapons are scattered over two pages in no column order, with the "(1)" slot marker set a few
+  points above or below the name: a marker alone on its line joins the segment that ends just
+  before it. Lines above any entry in their sub-column are dropped (`wraps` is off; Base Knavery's
+  d100 lists needed the opposite).
+- The starting kit is an unnumbered list (`kind: 'list'`, `count`), one line per entry.
+- Each Gift's own items are a labelled paragraph on the first page of its spread, the spreads in
+  the d8's order (`kind: 'paragraphs'`, one row per page: the segment opening with `label`, then
+  every segment below it in its column down to the one opening with `until`). Row N is Gift N's kit.
+- The Gifts' own spreads (2026-11-30, `gifts.mjs`): the name set large over an introduction that
+  runs down to "ITEMS:" (`giftHead`: the largest text above the label, over one line or two, then
+  the smaller text in the label's column; the row reads "NAME. Introduction" so the 'gift' shape
+  names it), "TALENTS:" as a second labelled paragraph, two "Name: text" paragraphs under "Innate
+  Abilities" (`kind: 'headed'`, unnumbered: a line that opens with a short capitalised name and a
+  colon starts an entry), four numbered Special Abilities (`kind: 'colon'`), and six Mishaps
+  numbered "1s–" to "6s–" (`entry: 'doubles'`). The core sets a Special Ability's name as a short
+  line over its text ("1. Stargazer"); the supplements set "1. Name: text" on one line. A 'colon' table is
+  parsed `named`: an entry must open with a name, so an inline "4. …" wrapped onto a new line stays
+  in its entry, and a name without a colon is given one, so every row reads "Name: text" and
+  `colonParts` splits it. One core spread sets the capital A of "Innate Abilities" and "Special
+  Abilities" as a glyph pdf.js drops ("Innate bilities"), so those headings are matched on
+  "Innate" and "Special". Bog Wisdom is one landscape page: its two halves are the spread's two
+  sides, each a ref with its own region. Pages are keyed `"<source>:<pdfIndex>"`, and a ref whose
+  book is not read makes its rows `unread`, not missing. The check tool reads all 53 tables
+  complete from the maintainer's three PDFs.
+- Row shapes: 'gift' takes the name set in capitals out of its paragraph; 'named' splits a leading
+  name in capitals from its description ("HELM (1) and a CLOAK (1)" stays whole); 'weapon' yields
+  name, slots and damage die; 'either' rows offer two choices split on "or".
+- pdf.js 6 under Node 24 needs a `Uint8Array.prototype.toHex` polyfill (the check tool has it; the
+  browser does not need it).
+
+## The import (2026-11-29)
+
+One window (`import-app.mjs`, ApplicationV2): each book's path on the server (core's file picker,
+or an upload from this computer into the `pumpkin-coach` folder at the data root) with its page
+offset, Read, then every table, grouped (character creation; the tables the Princess sheet reads;
+the Gifts' shared tables; then each Gift's three tables under "Gift N: <name>"), with its rows in an editable box (one per line,
+"N text" or "N-M text"; `parseRows` reads them back), and Build. Read saves whatever paths are
+typed first, so the button is never disabled; Enter in a path or offset field reads too, and
+never submits the form (which is Build). A row corrected in a box is what the window keeps after
+Build, so a later Build writes the correction again, and the boxes keep their open state over a
+render (`details[data-sync]`). An uploaded PDF, like any file in the user data, can be fetched by
+every user of the world, and its path is a world setting every client receives: the window, the
+setting's hint and the guide say so, and the GM decides (user's default, 2026-11-30: warn, keep
+the upload). Tables land in a "From your rulebook" folder under
+their catalogue names (the per-Gift ones in its "Gifts" subfolder, named "<family>: <Gift name>"
+from the Gifts rows just read, else the world's Gifts table, else "Gift N"), each with
+`flags.pumpkin-coach.key` (the name's slug, or the per-Gift key, so a rename is still found) and
+`flags.pumpkin-coach.rulebook.hash` (a digest of the rows as stored); core's Duplicate copies the
+flags, so when two tables carry a key the oldest is used and the console says so once. A rebuild
+creates the new rows before deleting the old, so a failure never leaves an empty table, and a
+table with no catalogue formula gets one die over its highest row. A rebuild replaces only a
+table whose digest still matches; a hand-made or edited table shows "yours: kept", unticked and
+locked, and is reported by name. A row stores a short `name` and, for gifts, named rows and
+weapons, the full text as `description`, so the generator can parse slots and damage from it.
+Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
+three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its
+browser proof is pending.
+
+## The generator (2026-11-29)
+
+**Create a Princess**, at the foot of the Actors sidebar for the GM (and for players when the
+`player-chargen` setting is on and core lets their role create actors; the `chargen` setting is the
+feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
+(blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table) and whether to
+open the sheet; `api.createPrincess(options)` does the same without the window.
+
+The procedure (`princess.mjs`) follows the book's four steps in order, and is pure: it takes
+`roll`, `draw`, `rows` and `random` services, so the tests run it on fakes and invented tables, and
+Foundry runs it on its dice and the GM's world tables (`create.mjs`). What is a rule is code:
+4d4 per Virtue in order, d4+4 Heart Points, one d20 on each of the three name columns, one on each
+purse column plus the bonus item's column, heavy armor stops 2 and light 1. Every word comes from
+the GM's tables. A missing or empty table skips its step and is noted on the card and in a warning;
+nothing is invented. A "X or Y" row (first names, talents) takes one at random and the card shows
+both. The bonus item draws again, up to five times, when it repeats an item already in the purse.
+
+Draws are the module's own roll on the table's formula and `RollTable#getResultsForRoll`, never
+`RollTable#draw` (which posts to chat and marks results drawn); a roll in a gap of a GM's edited
+table takes a row at random. A row is found by its range alone, so a row the GM's own Draw
+marked drawn is still found (core's `getResultsForRoll` skips those). A formula the dice cannot
+read (`Roll.validate`) is rolled as one die over the rows, and the GM is told once which table
+it was. The actor is created with her items in one write. The generator's dice are its own
+(`Roll#evaluate({ allowInteractive: false })`), so Foundry's manual dice entry never asks for them.
+
+The record lands where the system's `character` template has a place for it: Virtues, HP (value
+and max), `giftChoice.value` (the system's key matched from the Gift's name by prefixes of its
+words, `rules.mjs` `giftKeyFor`; an unmatched Gift is noted and left for the sheet), `fairyGodmother`,
+`personalityQuestion1`–`4` (appearance, reputation, secret, motivation, the sheet's order),
+`otherTalents` (the hidden talent), `appearance` (the clothes), `armor.value`. Items are the system's
+`item` type: slots as `weight`, a damage die as `roll` (so the sheet's chat roll works), a `(1)`
+bundle as one item named as written, a dice line of the kit ("3d6 …") rolled into `quantity`. The
+Gift's own items come from the Gift Items table (above), split on semicolons; its talents from the
+Gift Talents table, split on commas or semicolons, recorded for the card and not written to the
+actor (see Design decisions). A shield is an item,
+not armor value, since it counts only while wielded. Each item carries `flags.pumpkin-coach.source`.
+
+The card is whispered to the GM and the actor's owners, and lists every step with its dice. A
+player's Princess is owned by that player. The actor also carries the record itself
+(`flags.pumpkin-coach.chargen.record`, with the module's version, the Gift's number and name,
+`mode` and `handBuilt`), for the sheet's creation mode.
+
+The window's second button makes a **blank Princess** (`createBlankPrincess`, `api.createBlankPrincess`):
+the title, name and pronouns typed, nothing rolled, no tables needed, the sheet opened in creation
+mode with `handBuilt` set. Her name is the "New Princess" label until she has a first name.
+
+Known upstream quirk, not worked around: the system's Story tab (v1.3) shows `fairyGodmother`
+under its "curses, injuries and trauma" heading and `cursesWounds` under "my fairy godmother is".
+The module writes the field the template names; if upstream fixes the labels the data is right.
+
+## The Princess sheet (2026-11-30)
+
+`PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×800, resizable, `submitOnChange`.
+The head, shown with the Virtues page, holds the portrait (core's `editImage`), name, level and
+pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, market, candy, dragon, as a
+`data-theme` on the sheet with one accent variable each) and a pumpkin in its accent; the
+Gift (a select of the GM's Gifts rows that match a system key, under the GM's names; a stored key
+not among them is offered as itself) is on the Gifts page; the d20/d6/d4 buttons are the
+dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (the boxes
+past the Princess's level, or past her set count under the GM's option, dimmed). Virtues: the
+three Virtues in rings with a banner each that runs the test, Heart Points, Armor, then the
+Ailments (each with its tip from the GM's Ailments table) and Trauma on one line. Story: six `<prose-mirror>` editors under the headings the
+fields are named for (see the upstream quirk above). Gifts: the Gift select (in creation mode only), the Gift's name and introduction, the Gift Dice and
+their roll, the Innate Abilities as cards, Special Abilities (one per level, those above the
+Princess's level folded away), the Mishaps table in a closed fold, its talents and items, and the
+other-talents editor. Purse:
+the items (picture posts the card, name, slots = quantity × weight,
+quantity, the die rolls, edit, delete; rows draggable; the slots carried summed). Special: the
+features the same way. A viewer with Limited permission sees the head and Story only; a page a
+render no longer has (the owner's pages once a viewer is lowered to Limited, the Creation page
+once the mode goes off) leaves the DOM, since core keeps a skipped part's old element. A viewer
+who may see but not edit her (Observer) gets no dice, no Virtue tests, no posting or rolling of
+items: those are the owner's acts, and core disables every button of a sheet its viewer cannot
+edit. Only an item's own sheet still opens, read-only (user's default, 2026-11-30). Dialogs are
+`DialogV2`, opened beside the sheet's window (`host-window.mjs`). Drops onto the sheet are core's:
+an item from elsewhere is copied in, an own item re-sorted.
+
+The title bar has three buttons of the module's (`_getFrameButtons`): the creation-mode wand
+(below), print, and the pop-out, core's `detach` action, hidden while the sheet is in a window of
+its own (`_canDetach()`, synced on render, detach and attach); core's Detach entry leaves the
+title bar menu, its Attach stays.
+
+**Creation mode** (`chargen-mode.mjs`): the wand is shown to those who may use it (the GM; a
+player who owns the Princess when `player-chargen` is on; always behind the `chargen` switch) and
+lit while the mode is on. The mode is the actor's `flags.pumpkin-coach.chargen.mode`, so every
+user who may use it sees the same state. On, the sheet gains a Creation page, first among the
+tabs and opened when the mode starts or the sheet opens in it: every step of the book's character
+creation in order, with what it gave her, a roll button (the table, the dice, or "deal the kit"),
+a pick button on the steps that are one roll on one table (a `DialogV2` radio list of the GM's
+rows, an "X or Y" row as two entries, a filter box, the dice as the first entry) and a clear
+button; "Roll the rest" rolls every empty step in order; "Done creating" leaves the mode. Each
+apply rolls the field into the record (`fields.mjs`), writes the record and the field's patch in
+one update, replaces the actor's items whose `source` is the field's (the new ones created
+first), warns of a skipped table and whispers a card of the steps. A Gift chosen in the head of
+the sheet while the mode is on swaps the Gift's items and talents (`_processSubmitData`); a key
+the GM's Gifts table has no row for keeps the key and only takes the old items away. A Princess
+with no record (made by hand, or before the mode) gets a blank one that keeps her name as its
+first name, so a roll of the realm adds to it and only a roll of the first name replaces it. The `sheet-popout`
+client setting (`popout.mjs`) calls `detachWindow()` from `_onFirstRender` without awaiting it (the
+move is a render of its own, queued behind the one in progress) and polls `window.windowId` for up
+to five seconds; a refused window leaves the sheet where it is, with core's notice and one of the
+module's a session. Tooltips (`tooltips.mjs`): a template marks an element `data-pc-tip="id"`, with
+`data-pc-arg-*` for a string's arguments; `applyTooltips` sets or strips `data-tooltip-text` on
+every render and when the `sheet-tooltips` client setting changes, without a re-render. An element
+carries a tip or a label tooltip, never both. A test checks that every tip id on the templates has
+its text and arguments, and every text a place; another that every language key the templates and
+scripts name is a string (a key naming a group showed on the sheet as the key itself, 2026-11-30).
+
+The print page (`print.mjs`, `templates/print/princess-print.hbs`) is self-contained HTML, styles
+inline and URLs absolute (`absoluteUrl`: a URL of its own passes through, a path goes through
+`foundry.utils.getRoute` and the origin), ink on white with no fills, the system's heading font by
+URL as its art is. Its grid, top to bottom: the head (round portrait, name, "Level N · pronouns ·
+Gift", the Gift's talents, the three Virtues in rings), a strip (Heart Points, Armor, Heart Dice,
+Gift Dice, Ailments, Trauma as tick boxes), the Story fields and appearance clamped to three lines
+each beside the Gift (introduction, items, Innate, Special with the locked ones grey, Mishaps one
+line each), the purse (14 rows then "+N more", the slots carried) beside the features (6 rows), and
+a foot with the module's line. `buildPrintPage(win, actor)` writes and settles the page (fonts and
+portrait awaited, three seconds at most, then `markClipped`) without printing, so a check can measure
+it; `printPrincess` opens the window in the click, builds and prints. A browser check measures the
+`.sheet` box against its content: it is 261 mm tall and nothing scrolls past it.
+
+## The marketplace (2026-11-30)
+
+One window (`market-app.mjs`): the Princess shopping (a select of the characters this user may
+shop for; the sheet's Purse page opens it on that Princess, beside a popped-out sheet), her coins
+(the coin item's quantity, or "no coins"), a search box that filters the rows without a render, the
+legend from the GM's Gear Prices table when built, and the aisles as `<details>` (the kit, the
+purse, weapons, armor and shields, each Gift's items under the Gift's name, then the GM's Market
+tables), each row with its description, slots, price (an input for the GM, written to
+`market-prices` by the item's name slug on change) and Buy, plus Take for those who take free.
+Buy is disabled while she cannot afford the item and during a purchase (one at a time). A purchase
+(`market.mjs` `buy`) takes the coins, then adds the item: one more of a thing she already has by
+that name (never the coins), else a new item with `system.cost` set to its price and `source:
+'market'`; then whispers the GM and her owners. Entry points: the Purse page's shop button, the
+foot of the Actors sidebar, `api.openMarket(actor)`. The Gear Prices table (catalogue kind
+`amounts`: unnumbered entries that open with an amount and a colon, in two columns under the
+heading) is optional and only feeds the legend. A row linking an Item is fetched with `fromUuid`,
+since a compendium Item resolves synchronously only to its index entry.
+
+**Stacking and creation's sources.** "One more of the same" (a purchase, a gift) stacks only
+onto an item that is no creation step's: one bought (`source: 'market'`), given (`'given'`) or
+made by hand (no source). A step rolled again in creation mode takes away the items of its
+source, so a bought or given thing stacked onto a rolled one would go with it. An item moved
+between two of the user's own Princesses arrives as `given` for the same reason.
+
+## Giving (2026-11-30)
+
+The Purse page's give button (not on the coins) asks whom to give the item to (the picker of
+`sheet/pick-dialog.mjs`: the other Princesses, those with a player first, each with her players
+and whether one is online) and posts the card (`templates/chat/offer.hbs`, the offer in
+`flags.pumpkin-coach.offer`: state, the giver's and target's uuids, the item's id, name, picture
+and slots, the acceptor). Every render of the card redraws its state line and buttons from the
+flag. Accept on the receiver's side: the GM, or the author when they own the target, run the whole
+hand-over locally (accepted → create one of the item on the target, one more of a thing she has
+by that name → the giver's one fewer, or gone → settled; a failed creation reopens); anyone else
+asks the author's elected tab (`offerAccept`: judged, marked accepted with the asker as acceptor,
+one of the item returned), creates it, then reports (`offerDone` with the created id: the giver's
+client checks the item is on the target, takes its own away and settles, else reopens). Decline
+and Cancel write the state the same way, Decline through the author's tab when the decliner is
+not the author or the GM. An item gone from the giver when answered marks the offer lapsed. One
+offer is handled at a time per client (`inFlight`), and an accept the receiver has sent is not
+sent twice (`pending`). Two tabs of the giver elect one; the narrow window between two elected
+tabs answering two acceptors at once is not closed. Nothing exercised the drops on the canvas
+beyond the hook's own checks.
+
+**An accepted offer always ends** (review #1, 2026-11-30). If the receiver's `offerDone` never
+comes (the author's tab closed, a query timed out, a handler failed), the author's elected tab
+reopens the offer a minute after accepting it, and the author or the GM can take back an offer
+stuck in "accepted" at any time. The receiver's client, unless `offerDone` answered ok or it sees
+the offer settled, takes its delivered one away again (one fewer of a stack, or the new item
+deleted), so an item is never doubled; a late `offerDone` is refused once the offer has moved
+on. With the `give` switch off, posted cards show no Accept or Decline and every answer is
+refused; Take it back still works, so a card can always be cleared.
+
+## Releasing
+
+Versions are tags `vX.Y.Z`. A release carries `system.json` and `system.zip`, so Foundry's
+installer can fetch them from the manifest URL in `system.json` (`.github/workflows/release.yml`
+builds both from the tag with `git archive`). Nothing of the book goes into a
+release (see Content policy). The zip carries what Foundry loads and the README, CHANGELOG and
+LICENSE: `.gitattributes` marks the working notes, tests and tooling `export-ignore`, so a
+`git archive` leaves them out; a workflow that zips by hand must leave out the same.

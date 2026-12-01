@@ -1,0 +1,33 @@
+{
+  "id": "pumpkin-coach",
+  "title": "Pumpkin Coach",
+  "description": "A game system for playing with the Perils & Princesses books: Princess creation rolled the rulebook's way from the tables in your own purchased copy, a Princess sheet, a marketplace and a Game Master's dashboard. It contains no art or game text from the books.",
+  "version": "0.1.0",
+  "authors": [{ "name": "Dominic Bosco" }],
+  "compatibility": { "minimum": "14.368", "verified": "14.371" },
+  "esmodules": ["scripts/main.mjs"],
+  "styles": [{ "src": "styles/pumpkin-coach.css" }, { "src": "styles/princess-sheet.css" }],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
+  "documentTypes": {
+    "Actor": {
+      "character": {
+        "htmlFields": ["fairyGodmother", "cursesWounds", "personalityQuestion1", "personalityQuestion2", "personalityQuestion3", "personalityQuestion4", "otherTalents", "appearance"]
+      },
+      "npc": { "htmlFields": ["notes"] }
+    },
+    "Item": {
+      "item": { "htmlFields": ["description"] },
+      "feature": { "htmlFields": ["description"] }
+    }
+  },
+  "packs": [],
+  "grid": { "distance": 5, "units": "ft" },
+  "primaryTokenAttribute": "hp",
+  "url": "https://github.com/domfortunato/pumpkin-coach-foundryvtt",
+  "readme": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/blob/main/README.md",
+  "changelog": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/blob/main/CHANGELOG.md",
+  "bugs": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/issues",
+  "license": "LICENSE.txt",
+  "manifest": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json",
+  "download": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/download/v0.1.0/system.zip"
+}

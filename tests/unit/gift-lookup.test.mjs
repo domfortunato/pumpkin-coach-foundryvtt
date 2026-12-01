@@ -1,0 +1,81 @@
+// How the sheet finds a Gift's tables and reads the Gift Dice, over invented flags and text.
+import { expect, test } from 'vitest'
+import { MAX_FREE_DICE, availableDice, defaultDiceCount, doubles, fillTokens, giftTablesFor, introOf } from '../../scripts/sheet/gift-lookup.mjs'
+
+const tables = [
+  { id: 'a', family: 'Innate Abilities', gift: 2, giftKey: 'silvspoon' },
+  { id: 'b', family: 'Mishaps', gift: 2, giftKey: 'silvspoon' },
+  { id: 'c', family: 'Mishaps', gift: 3, giftKey: null },
+  { id: 'd', family: 'Special Abilities', gift: 3, giftKey: 'goldcup' },
+  { id: 'e', family: null, gift: null, giftKey: null, key: 'gifts' }
+]
+
+test('a Gift finds its tables by key first, then by number, one per family', () => {
+  const byKey = giftTablesFor(tables, { key: 'silvspoon', n: 3 })
+  expect(byKey['Innate Abilities'].id).toBe('a')
+  expect(byKey.Mishaps.id).toBe('b')
+  // A family the key does not cover falls back to the number
+  expect(byKey['Special Abilities'].id).toBe('d')
+  const byNumber = giftTablesFor(tables, { key: 'copotlid', n: 3 })
+  expect(byNumber.Mishaps.id).toBe('c')
+  expect(byNumber['Innate Abilities']).toBeUndefined()
+  expect(giftTablesFor(tables, {})).toEqual({})
+  expect(giftTablesFor(null, { key: 'silvspoon' })).toEqual({})
+})
+
+test('doubles are the faces that come up twice or more', () => {
+  expect(doubles([3, 5])).toEqual([])
+  expect(doubles([4, 4])).toEqual([4])
+  expect(doubles([6, 2, 6, 2, 1])).toEqual([2, 6])
+  expect(doubles([1, 1, 1])).toEqual([1])
+  expect(doubles([])).toEqual([])
+  expect(doubles(null)).toEqual([])
+})
+
+test('the book\'s placeholders are filled from the roll', () => {
+  expect(fillTokens('Mend [SUM] cups for [DICE] rounds.', { sum: 9, dice: 2 })).toBe('Mend 9 cups for 2 rounds.')
+  expect(fillTokens('[sum] and [ DICE ]', { sum: 3, dice: 1 })).toBe('3 and 1')
+  expect(fillTokens(null, { sum: 1, dice: 1 })).toBe('')
+})
+
+test('the default count is the level\'s dice less the spent ones, at least one', () => {
+  const keys = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']
+  expect(defaultDiceCount({}, 1, keys)).toBe(1)
+  expect(defaultDiceCount({}, 3, keys)).toBe(3)
+  expect(defaultDiceCount({ gift1: true }, 3, keys)).toBe(2)
+  expect(defaultDiceCount({ gift1: true, gift2: true, gift3: true }, 3, keys)).toBe(1)
+  expect(defaultDiceCount({ extraGift: false }, 9, keys)).toBe(4)
+  expect(defaultDiceCount(null, 0, keys)).toBe(1)
+})
+
+test('an introduction loses the name it opens with', () => {
+  expect(introOf('SILVER SPOON. It stirs the pot of fate.', 'Silver Spoon')).toBe('It stirs the pot of fate.')
+  expect(introOf('Silver Spoon: shiny.', 'Silver Spoon')).toBe('shiny.')
+  expect(introOf('It stirs the pot.', 'Silver Spoon')).toBe('It stirs the pot.')
+  expect(introOf('', 'Silver Spoon')).toBe('')
+  expect(introOf('Anything', '')).toBe('Anything')
+})
+
+test('the default dice count follows the count a player set, the extra die included', () => {
+  const keys = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
+  expect(defaultDiceCount({}, 1, keys, 5)).toBe(5)
+  expect(defaultDiceCount({ heart1: true }, 4, keys, 2)).toBe(1)
+  expect(defaultDiceCount({ heart1: true, heart2: true }, 4, keys, 2)).toBe(1)
+  expect(defaultDiceCount({ heart3: true }, 1, keys, 5)).toBe(4)
+  expect(defaultDiceCount({}, 3, keys, undefined)).toBe(3)
+})
+
+test('the free Heart Dice count is held to 1 to 5, and is her level while unset', () => {
+  expect(MAX_FREE_DICE).toBe(5)
+  expect(availableDice(undefined, 3)).toBe(3)
+  expect(availableDice(null, 2)).toBe(2)
+  expect(availableDice('', 4)).toBe(4)
+  expect(availableDice(undefined, 9)).toBe(5)
+  expect(availableDice(undefined, 0)).toBe(1)
+  expect(availableDice(5, 1)).toBe(5)
+  expect(availableDice('2', 4)).toBe(2)
+  expect(availableDice(0, 4)).toBe(1)
+  expect(availableDice(12, 1)).toBe(5)
+  expect(availableDice(2.6, 1)).toBe(3)
+  expect(availableDice('lots', 2)).toBe(2)
+})

@@ -1,0 +1,32 @@
+{{!-- The Special page: the Princess's features (the system's `feature` type), Air Bladder's list as the Purse's. --}}
+<section class="tab pc-tab pc-tab-special {{tab.cssClass}}" data-group="primary" data-tab="special">
+  <div class="pc-block pc-items pc-items-features">
+    <div class="pc-items-top">
+      <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Purse.Name"}}</span>
+      <span class="pc-items-top-controls">
+        {{#if editable}}<button type="button" class="pc-head-link" data-action="itemCreate" data-type="feature"><i class="fa-solid fa-plus" inert></i> {{localize 'PUMPKINCOACH.Sheet.Special.Add'}}</button>{{/if}}
+      </span>
+    </div>
+    <div class="pc-items-head">
+      <span></span>
+      <span class="pc-num pc-colhead" data-pc-tip="roll">{{localize "PUMPKINCOACH.Sheet.Purse.Roll"}}</span>
+      <span></span>
+    </div>
+    {{#each features}}
+    <div class="pc-item draggable" data-item-id="{{id}}">
+      <span class="pc-item-name">
+        {{#if @root.editable}}<button type="button" class="pc-item-img" data-action="itemPost" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</button>{{else}}<span class="pc-item-img">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</span>{{/if}}
+        <span class="pc-item-title">{{name}}</span>
+      </span>
+      <span class="pc-num">{{#if formula}}{{#if @root.editable}}<button type="button" class="pc-link" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}">{{formula}}</button>{{else}}{{formula}}{{/if}}{{else}}&mdash;{{/if}}</span>
+      <span class="pc-controls">
+        <button type="button" class="pc-icon" data-action="itemEdit" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}"><i class="fa-solid fa-feather-pointed" inert></i></button>
+        {{#if @root.editable}}<button type="button" class="pc-icon" data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+      </span>
+    </div>
+    {{else}}
+    <p class="pc-hint pc-empty">{{localize "PUMPKINCOACH.Sheet.Special.Empty"}}</p>
+    {{/each}}
+    {{#if features.length}}{{#if editable}}<div class="pc-items-foot"><span class="pc-hint pc-drag-hint"><i class="fa-solid fa-up-down" inert></i> {{localize "PUMPKINCOACH.Sheet.DragHint"}}</span></div>{{/if}}{{/if}}
+  </div>
+</section>

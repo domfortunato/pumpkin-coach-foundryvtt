@@ -1,0 +1,45 @@
+{{!-- The sheet of a thing or a feature (scripts/sheet/item-sheet.mjs). --}}
+<section class="pc-doc">
+  <header class="pc-doc-head">
+    <img class="pc-doc-img" src="{{item.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+    <input type="text" name="name" class="pc-doc-name" value="{{item.name}}" aria-label="{{localize 'PUMPKINCOACH.Item.Name'}}">
+  </header>
+  <div class="pc-doc-fields">
+    {{#if gear}}
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Item.Quantity"}}</span>
+      <input type="number" name="system.quantity" value="{{source.quantity}}" min="0" step="1">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Item.Slots"}}</span>
+      <input type="number" name="system.weight" value="{{source.weight}}" min="0" step="any">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Item.Cost"}}</span>
+      <input type="text" name="system.cost" value="{{source.cost}}">
+    </label>
+    {{/if}}
+    <fieldset class="pc-doc-roll">
+      <legend>{{localize "PUMPKINCOACH.Item.Die"}}</legend>
+      <label class="pc-doc-field">
+        <span>{{localize "PUMPKINCOACH.Item.DiceNum"}}</span>
+        <input type="number" name="system.roll.diceNum" value="{{source.roll.diceNum}}" min="0" step="1">
+      </label>
+      <label class="pc-doc-field">
+        <span>{{localize "PUMPKINCOACH.Item.DiceSize"}}</span>
+        <select name="system.roll.diceSize">
+          {{#each dice}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </label>
+      <label class="pc-doc-field">
+        <span>{{localize "PUMPKINCOACH.Item.DiceBonus"}}</span>
+        <input type="text" name="system.roll.diceBonus" value="{{source.roll.diceBonus}}">
+      </label>
+      {{#if formula}}<button type="button" class="pc-doc-rollbtn" data-action="rollItem"><i class="fa-solid fa-dice" inert></i> {{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}</button>{{/if}}
+    </fieldset>
+  </div>
+  <div class="pc-doc-prose">
+    <span class="pc-doc-label">{{localize "PUMPKINCOACH.Item.Description"}}</span>
+    <prose-mirror name="system.description" value="{{description.value}}" {{#if editable}}toggled{{/if}} data-document-uuid="{{item.uuid}}">{{{description.enriched}}}</prose-mirror>
+  </div>
+</section>

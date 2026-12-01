@@ -1,0 +1,9 @@
+{{!-- The Story page: the six prose fields, each a ruled block under the line its field is named for. --}}
+<section class="tab pc-tab pc-tab-story {{tab.cssClass}}" data-group="primary" data-tab="story">
+  {{#each story}}
+  <div class="pc-block pc-prose">
+    <div class="pc-label">{{label}}</div>
+    <prose-mirror name="system.{{key}}" value="{{value}}" toggled data-document-uuid="{{@root.actor.uuid}}">{{{enriched}}}</prose-mirror>
+  </div>
+  {{/each}}
+</section>

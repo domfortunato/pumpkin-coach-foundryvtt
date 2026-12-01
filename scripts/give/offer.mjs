@@ -1,0 +1,424 @@
+/* global CONFIG, HTMLElement, document, foundry, game, ui */
+/**
+ * Giving an item from one Princess to another, between two players with no Game Master needed:
+ * the giver's user posts a public offer card; the receiving Princess's owner accepts or declines
+ * on it; the giver's client releases one of the item, the receiver creates it, and only then does
+ * the giver's client take its own away (offer-state.mjs has the states; relay.mjs carries the
+ * questions between the two clients). The GM may answer or settle any offer; a user who owns both
+ * Princesses, or the GM, hands the item over on the spot. Dropping an item onto a Princess sheet
+ * or token the user does not own offers it instead (CLAUDE.md, Design decisions).
+ */
+import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { ITEM_TYPES } from '../system-fields.mjs'
+import { dialogBesideOf } from '../sheet/host-window.mjs'
+import { pickRow } from '../sheet/pick-dialog.mjs'
+import { accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from './offer-state.mjs'
+import { usesOf } from '../chargen/order.mjs'
+import { QUERIES, queryUser, registerQueries } from './relay.mjs'
+import { dialogClasses } from '../sheet/theme.mjs'
+
+const FLAG = 'offer'
+/** A hand-over is on its own card, so the change log stays out of its writes (changelog/). */
+const SILENT = () => ({ pcSilent: true })
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
+const docOf = uuid => (uuid ? foundry.utils.fromUuidSync(uuid, { strict: false }) : null)
+
+export const giveEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.give))
+
+const stackable = item => stackableSource(item?.getFlag?.(FLAG_SCOPE, 'source'))
+
+/** An item a user may give: one of this user's Princess's things, never her coins. */
+export const canGive = item => giveEnabled() && item?.type === ITEM_TYPES.gear && Boolean(item.actor?.isOwner) && !item.getFlag(FLAG_SCOPE, 'coins')
+
+/** A Princess that can be given to: a character in the world, not the giver herself. */
+export const canReceive = (actor, giver = null) => Boolean(actor) && actor.type === 'character' && !actor.isToken && !actor.pack && actor.uuid !== giver?.uuid
+
+const offerOf = message => message?.getFlag(FLAG_SCOPE, FLAG) ?? null
+const setOffer = (message, offer) => message.setFlag(FLAG_SCOPE, FLAG, offer)
+const ownersOf = actor => game.users.filter(u => !u.isGM && actor.testUserPermission(u, 'OWNER'))
+
+/** Does the card's author own the actor it says is giving? (offer-state.mjs explains why it matters.) */
+const authorOwnsGiver = (message, offer) => {
+  const giver = docOf(offer?.giverUuid)
+  return Boolean(giver && message.author && giver.testUserPermission?.(message.author, 'OWNER'))
+}
+
+const names = offer => ({
+  giver: docOf(offer?.giverUuid)?.name ?? '?',
+  target: docOf(offer?.targetUuid)?.name ?? '?',
+  item: offer?.item?.name ?? '?'
+})
+const refuse = (reason, offer) => ui.notifications.warn(`PUMPKINCOACH.Offer.Refused.${reason}`, { format: names(offer) })
+
+/* -------------------------------------------- */
+/*  Offering                                     */
+/* -------------------------------------------- */
+
+/** Where an item can go: the other Princesses, those with a player first, each with her players and whether one is online. */
+export const offerTargets = giver => orderTargets(game.actors
+  .filter(a => canReceive(a, giver) && (a.visible || a.hasPlayerOwner))
+  .map(a => {
+    const owners = ownersOf(a)
+    return { uuid: a.uuid, name: a.name, hasPlayerOwner: owners.length > 0, owners: owners.map(u => u.name), online: owners.some(u => u.active) }
+  }))
+
+/** Offer an item: choose a Princess, then post the card. One the user owns too is handed over at once. */
+export const offerItem = async (item, { from = null } = {}) => {
+  if (!canGive(item)) {
+    ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
+    return null
+  }
+  const giver = item.actor
+  const targets = offerTargets(giver)
+  if (!targets.length) {
+    ui.notifications.warn('PUMPKINCOACH.Offer.NoTargets', { localize: true })
+    return null
+  }
+  const entries = targets.map(t => ({
+    id: t.uuid,
+    label: t.name,
+    hint: t.hasPlayerOwner ? (t.online ? listOf(t.owners) : F('PUMPKINCOACH.Offer.Offline', { owners: listOf(t.owners) })) : L('PUMPKINCOACH.Offer.NoPlayer')
+  }))
+  const choice = await pickRow({ title: F('PUMPKINCOACH.Offer.PickTitle', { item: item.name }), entries, from })
+  const target = docOf(choice)
+  if (!target || !canReceive(target, giver)) return null
+  const message = await createOffer(giver, item, target)
+  if (message && target.isOwner) await runLocal(message)
+  return message
+}
+
+/** The offer card: public, the giver's user its author, the offer its flag. */
+export const createOffer = async (giver, item, target) => {
+  const offer = newOffer({ giverUuid: giver.uuid, targetUuid: target.uuid, itemId: item.id, item: { name: item.name, img: item.img, slots: Number(item.system.weight) || 0 } })
+  const content = await foundry.applications.handlebars.renderTemplate(`${SYSTEM_PATH}/templates/chat/offer.hbs`, cardView(offer))
+  const Message = CONFIG.ChatMessage.documentClass
+  const message = await Message.create({ speaker: Message.getSpeaker({ actor: giver }), content, flags: { [FLAG_SCOPE]: { [FLAG]: offer } } })
+  ui.notifications.info('PUMPKINCOACH.Offer.Posted', { format: { item: item.name, target: target.name } })
+  return message
+}
+
+const cardView = offer => ({
+  img: offer.item?.img ?? null,
+  title: L('PUMPKINCOACH.Offer.CardTitle'),
+  text: F('PUMPKINCOACH.Offer.CardBody', names(offer)),
+  state: F(`PUMPKINCOACH.Offer.State.${offer.state}`, names(offer))
+})
+
+/** Dropping an item onto a Princess the user does not own offers it, once they have said so. */
+export const offerFromDrop = async (target, item, { from = null } = {}) => {
+  if (!canGive(item) || !canReceive(target, item.actor)) {
+    ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
+    return null
+  }
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    classes: dialogClasses(item.actor),
+    window: { title: F('PUMPKINCOACH.Offer.DropTitle', { item: item.name }) },
+    content: `<p>${foundry.utils.escapeHTML(F('PUMPKINCOACH.Offer.DropBody', { item: item.name, target: target.name }))}</p>`,
+    rejectClose: false,
+    ...dialogBesideOf(from)
+  })
+  if (!yes) return null
+  return createOffer(item.actor, item, target)
+}
+
+/**
+ * An item moved between two Princesses the user owns: created on the one, then taken from the other.
+ * Never her coins, which are paid, not handed over (canGive), and a second coin item would split her
+ * purse. It goes to the bottom of the other's list (main.mjs preCreateItem), not to its old place.
+ */
+export const moveItem = async (item, target) => {
+  if (!item?.actor?.isOwner || !target?.isOwner || item.type !== ITEM_TYPES.gear) return null
+  if (item.getFlag(FLAG_SCOPE, 'coins')) {
+    ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
+    return null
+  }
+  const data = item.toObject()
+  delete data._id
+  data.sort = 0
+  // On the other Princess it is no creation step's: a re-roll there must not take it away.
+  data.flags = { ...(data.flags ?? {}), [FLAG_SCOPE]: { ...(data.flags?.[FLAG_SCOPE] ?? {}), source: 'given' } }
+  const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
+  if (created) await item.delete(SILENT())
+  return created ?? null
+}
+
+/* -------------------------------------------- */
+/*  The card                                     */
+/* -------------------------------------------- */
+
+/** The card's state line and buttons, drawn afresh on every render of the message. */
+export const bindOfferCard = (message, html) => {
+  const root = html instanceof HTMLElement ? html : null
+  const offer = offerOf(message)
+  const card = root?.querySelector('.pc-offer')
+  if (!offer || !card) return
+  const view = cardView(offer)
+  const title = card.querySelector('.pc-chat-title')
+  if (title) title.textContent = view.title
+  card.querySelector('.pc-chat-text').textContent = view.text
+  card.querySelector('.pc-offer-state').textContent = view.state
+  const actions = card.querySelector('.pc-offer-actions')
+  actions.replaceChildren()
+  const target = docOf(offer.targetUuid)
+  const buttons = offerButtons(offer, {
+    isGM: game.user.isGM,
+    isAuthor: Boolean(message.isAuthor),
+    ownsTarget: Boolean(target?.testUserPermission?.(game.user, 'OWNER')),
+    authorOwnsGiver: authorOwnsGiver(message, offer),
+    enabled: giveEnabled()
+  })
+  const button = (key, icon, fn) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'pc-chat-roll pc-offer-button'
+    const i = document.createElement('i')
+    i.className = `fa-solid ${icon}`
+    i.inert = true
+    b.append(i, document.createTextNode(` ${L(key)}`))
+    b.addEventListener('click', () => fn(message))
+    actions.append(b)
+  }
+  if (buttons.accept) button('PUMPKINCOACH.Offer.Accept', 'fa-check', onAccept)
+  if (buttons.decline) button('PUMPKINCOACH.Offer.Decline', 'fa-xmark', onDecline)
+  if (buttons.cancel) button('PUMPKINCOACH.Offer.Cancel', 'fa-rotate-left', onCancel)
+}
+
+/* -------------------------------------------- */
+/*  Answering                                    */
+/* -------------------------------------------- */
+
+/** The offers this client is handling, by message id: the user whose answer is in hand. */
+const inFlight = new Map()
+/** The accepts this client has sent and is waiting on. */
+const pending = new Set()
+
+const onAccept = async message => {
+  const offer = offerOf(message)
+  if (!giveEnabled()) return refuse('off', offer)
+  if (!offer || offer.state !== 'open') return refuse('answered', offer)
+  const target = docOf(offer.targetUuid)
+  if (!target) return refuse('targetGone', offer)
+  if (!(game.user.isGM || target.testUserPermission(game.user, 'OWNER'))) return refuse('notYours', offer)
+  if (!authorOwnsGiver(message, offer)) return refuse('notYours', offer)
+  if (game.user.isGM || (message.isAuthor && target.isOwner)) return runLocal(message)
+  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { localize: true })
+  const author = message.author
+  if (!author?.active) return ui.notifications.warn('PUMPKINCOACH.Offer.GiverOffline', { format: names(offer) })
+  if (pending.has(message.id)) return
+  pending.add(message.id)
+  try {
+    const answer = await queryUser(author, QUERIES.accept, { messageId: message.id })
+    if (answer?.refusal) return refuse(answer.refusal, offer)
+    let delivered = null
+    try {
+      delivered = await deliver(target, answer?.item)
+    } catch (err) {
+      console.error('Pumpkin Coach | the gift could not be created', err)
+    }
+    let done = null
+    try {
+      done = await queryUser(author, QUERIES.done, { messageId: message.id, ok: Boolean(delivered), createdId: delivered?.item.id ?? null })
+    } catch (err) {
+      console.error('Pumpkin Coach | the giver did not confirm the hand-over', err)
+    }
+    // Unless the giver's client settled it, the receiver's one goes again: no item is ever doubled.
+    if (!done?.ok && offerOf(message)?.state !== 'settled') {
+      if (delivered) await undoDelivery(delivered)
+      ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
+    }
+  } catch (err) {
+    console.error('Pumpkin Coach | the giver did not answer', err)
+    ui.notifications.warn('PUMPKINCOACH.Offer.NoAnswer', { format: names(offer) })
+  } finally {
+    pending.delete(message.id)
+  }
+}
+
+const onDecline = async message => {
+  const offer = offerOf(message)
+  if (!giveEnabled()) return refuse('off', offer)
+  if (!offer || offer.state !== 'open') return refuse('answered', offer)
+  if (game.user.isGM || message.isAuthor) {
+    if (!inFlight.has(message.id)) await setOffer(message, declined(offer))
+    return
+  }
+  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { localize: true })
+  if (!message.author?.active) return ui.notifications.warn('PUMPKINCOACH.Offer.GiverOffline', { format: names(offer) })
+  try {
+    const answer = await queryUser(message.author, QUERIES.decline, { messageId: message.id })
+    if (answer?.refusal) refuse(answer.refusal, offer)
+  } catch (err) {
+    console.error('Pumpkin Coach | the giver did not answer', err)
+    ui.notifications.warn('PUMPKINCOACH.Offer.NoAnswer', { format: names(offer) })
+  }
+}
+
+const onCancel = async message => {
+  const offer = offerOf(message)
+  if (!offer || !['open', 'accepted'].includes(offer.state) || !(game.user.isGM || message.isAuthor) || inFlight.has(message.id)) return
+  await setOffer(message, cancelled(offer))
+}
+
+/* -------------------------------------------- */
+/*  The hand-over                                */
+/* -------------------------------------------- */
+
+/**
+ * One of the item for the receiver: one more of the same thing when she has it already (bought,
+ * given or her own, never a creation step's), else a new item.
+ * @returns {Promise<{item: Item, stacked: boolean}|null>}
+ */
+const deliver = async (target, raw) => {
+  const data = giftData(raw, { scope: FLAG_SCOPE, type: ITEM_TYPES.gear })
+  if (!data || !canReceive(target)) return null
+  const name = String(data.name ?? '').trim().toLowerCase()
+  // A consumable (uses, not a quantity) arrives as a thing of its own, its uses with it.
+  const stack = usesOf(data) ? null : target.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img && !i.getFlag(FLAG_SCOPE, 'coins') && stackable(i) && !usesOf(i))
+  if (stack) {
+    await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 1) + 1 }, SILENT())
+    return { item: stack, stacked: true }
+  }
+  const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
+  return created ? { item: created, stacked: false } : null
+}
+
+/** A delivery taken back: one fewer of the stack, or the new item gone. */
+const undoDelivery = async ({ item, stacked }) => {
+  if (!item?.parent?.items.get(item.id)) return
+  const left = (Number(item.system.quantity) || 1) - 1
+  if (stacked && left > 0) await item.update({ 'system.quantity': left }, SILENT())
+  else await item.delete(SILENT())
+}
+
+/** The giver's one of it goes: one fewer, or the item when it was the last. */
+const removeGiverHalf = async (giver, itemId) => {
+  const item = giver?.items.get(itemId)
+  if (!item) return
+  const left = (Number(item.system.quantity) || 1) - 1
+  if (left > 0) await item.update({ 'system.quantity': left }, SILENT())
+  else await item.delete(SILENT())
+}
+
+/** The whole hand-over on this client: the GM's, or a user's who owns both Princesses. */
+const runLocal = async message => {
+  if (inFlight.has(message.id)) return
+  inFlight.set(message.id, game.user.id)
+  try {
+    const offer = offerOf(message)
+    if (!giveEnabled()) return refuse('off', offer)
+    if (offer?.state !== 'open' || !authorOwnsGiver(message, offer)) return
+    const giver = docOf(offer.giverUuid)
+    const target = docOf(offer.targetUuid)
+    const item = giver?.items.get(offer.itemId)
+    if (!item) return setOffer(message, lapsed(offer))
+    await setOffer(message, accepted(offer, game.user.id))
+    let delivered = null
+    try {
+      delivered = await deliver(target, item.toObject())
+    } catch (err) {
+      console.error('Pumpkin Coach | the gift could not be created', err)
+    }
+    if (!delivered) {
+      await setOffer(message, reopened(offer))
+      return ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
+    }
+    await removeGiverHalf(giver, offer.itemId)
+    await setOffer(message, settled(offer))
+  } finally {
+    inFlight.delete(message.id)
+  }
+}
+
+/* -------------------------------------------- */
+/*  The giver's client, asked by the receiver's  */
+/* -------------------------------------------- */
+
+/** An accept or a decline, judged on the giver's side; `user` is who the server says asked. */
+const answer = async ({ messageId }, { user }, kind) => {
+  const message = game.messages.get(messageId ?? '')
+  if (!message?.isAuthor || !user) return { refusal: 'notYours' }
+  if (!giveEnabled()) return { refusal: 'off' }
+  const offer = offerOf(message)
+  const target = docOf(offer?.targetUuid)
+  const giver = docOf(offer?.giverUuid)
+  const item = giver?.items.get(offer?.itemId ?? '')
+  const verdict = judgeAnswer(offer, user.id, {
+    authorOwnsGiver: Boolean(offer) && authorOwnsGiver(message, offer),
+    targetExists: Boolean(target),
+    senderIsGM: user.isGM,
+    senderOwnsTarget: Boolean(target?.testUserPermission(user, 'OWNER')),
+    inFlightBy: inFlight.get(message.id) ?? null,
+    itemExists: Boolean(item)
+  })
+  if (verdict.refusal === 'lapsed') await setOffer(message, lapsed(offer))
+  if (verdict.refusal) return { refusal: verdict.refusal }
+  if (kind === 'decline') {
+    await setOffer(message, declined(offer))
+    return { ok: true }
+  }
+  inFlight.set(message.id, user.id)
+  try {
+    await setOffer(message, accepted(offer, user.id))
+    setTimeout(() => reopenIfStuck(message.id, user.id), STUCK_MS)
+    return { ok: true, item: giftData(item.toObject(), { scope: FLAG_SCOPE, type: ITEM_TYPES.gear }) }
+  } finally {
+    inFlight.delete(message.id)
+  }
+}
+
+/** How long an accepted offer waits for the receiver's "done" before it stands again. */
+const STUCK_MS = 60000
+
+/**
+ * An offer still accepted by the same user when the wait is over never heard "done": it stands
+ * again. A "done" arriving later is refused, and the receiver's client then takes its one away.
+ */
+const reopenIfStuck = async (messageId, acceptorId) => {
+  const message = game.messages.get(messageId)
+  const offer = offerOf(message)
+  if (!message?.isAuthor || offer?.state !== 'accepted' || offer.acceptorId !== acceptorId || inFlight.has(messageId)) return
+  await setOffer(message, reopened(offer))
+}
+
+/** The receiver says the item is created (or could not be): the giver's one goes, or the offer stands again. */
+const done = async ({ messageId, ok, createdId }, { user }) => {
+  const message = game.messages.get(messageId ?? '')
+  if (!message?.isAuthor || !user) return { refusal: 'notYours' }
+  const offer = offerOf(message)
+  const verdict = judgeDone(offer, user.id)
+  if (verdict.refusal) return verdict
+  const target = docOf(offer.targetUuid)
+  if (!ok || !createdId || !target?.items.get(createdId)) {
+    await setOffer(message, reopened(offer))
+    return { ok: false }
+  }
+  await removeGiverHalf(docOf(offer.giverUuid), offer.itemId)
+  await setOffer(message, settled(offer))
+  return { ok: true }
+}
+
+/** The queries this client answers for the offers it authored (relay.mjs). Called once, at init. */
+export const registerOfferQueries = () => registerQueries({
+  [QUERIES.accept]: (data, context) => answer(data, context, 'accept'),
+  [QUERIES.decline]: (data, context) => answer(data, context, 'decline'),
+  [QUERIES.done]: done
+})
+
+/* -------------------------------------------- */
+/*  Drops on the canvas                          */
+/* -------------------------------------------- */
+
+/** An item dropped on a token: moved to a Princess the user owns, offered to one they do not. */
+export const onCanvasDrop = (canvas, data) => {
+  if (!giveEnabled() || data?.type !== 'Item' || !data.uuid) return true
+  const item = docOf(data.uuid)
+  if (!item?.actor || !canGive(item)) return true
+  const token = canvas.tokens?.placeables.find(t => t.visible && t.bounds?.contains(data.x, data.y))
+  const target = token?.actor
+  if (!target || target.uuid === item.actor.uuid || target.type !== 'character') return true
+  if (target.isOwner) moveItem(item, target)
+  else offerFromDrop(target, item)
+  return false
+}

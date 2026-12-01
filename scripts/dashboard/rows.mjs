@@ -1,0 +1,121 @@
+/**
+ * The Game Master's dashboard, the pure part (no Foundry): the Party page's order and the warnings
+ * its cells carry, and the Tables page's tabs and groups. Air Bladder's Warden's Dashboard and Party
+ * sheet are the model (the user's ask, 2026-12-01); the rules are Perils & Princesses' own.
+ */
+import { TABLES, specByKey } from '../rulebook/catalogue.mjs'
+
+/* -------------------------------------------- */
+/*  The Party page                              */
+/* -------------------------------------------- */
+
+/**
+ * The members in the marching order: the stored ids still in the party, in their order, then
+ * anyone the order has not seen, by name. A stale id is skipped, and the next drop writes it away.
+ * @param {{id: string, name: string}[]} members
+ * @param {string[]} stored
+ * @param {string} [lang]
+ */
+export const inMarchingOrder = (members, stored, lang) => {
+  const byId = new Map(members.map(m => [m.id, m]))
+  const placed = []
+  for (const id of Array.isArray(stored) ? stored : []) {
+    const m = byId.get(id)
+    if (m && !placed.includes(m)) placed.push(m)
+  }
+  const rest = members.filter(m => !placed.includes(m)).sort((a, b) => String(a.name).localeCompare(String(b.name), lang))
+  return [...placed, ...rest]
+}
+
+/**
+ * The order after a row is dropped on another: dropped on a later row it goes after it, on an
+ * earlier row before it, as a list reads to anyone dragging down it. Null when nothing moves.
+ */
+export const movedInOrder = (ids, from, to) => {
+  const fromAt = ids.indexOf(from)
+  const toAt = ids.indexOf(to)
+  if (fromAt < 0 || toAt < 0 || from === to) return null
+  const next = ids.filter(id => id !== from)
+  next.splice(next.indexOf(to) + (fromAt < toAt ? 1 : 0), 0, from)
+  return next
+}
+
+/** Heart Points: red at none, amber below her most. */
+export const hpTone = (value, max) => value <= 0 ? 'alert' : value < max ? 'warn' : ''
+
+/**
+ * What she carries against what she may: the book's rule is no more items than double her Resolve.
+ * Red past it, amber at it exactly.
+ */
+export const carryOf = (slots, resolve) => {
+  const max = 2 * Math.max(0, Number(resolve) || 0)
+  return { used: slots, max, tone: slots > max ? 'alert' : slots === max ? 'warn' : '' }
+}
+
+/**
+ * Dice left of those she has: the first `n` boxes (her level's, or the count she set under the GM's
+ * free Heart Dice option), a ticked box being a spent die, as the sheet's roll counts them.
+ */
+export const diceLeft = (boxes, keys, n) => {
+  const counted = keys.slice(0, Math.max(0, Math.min(keys.length, n)))
+  const left = counted.filter(k => !boxes?.[k]).length
+  return { left, of: counted.length, tone: counted.length && !left ? 'alert' : '' }
+}
+
+/** Uses left across her things of one kind ({ value } from order.mjs usesOf, null when none). */
+export const usesTotal = uses => uses.reduce((n, u) => n + (u ? u.value : 0), 0)
+
+/* -------------------------------------------- */
+/*  The Tables page                             */
+/* -------------------------------------------- */
+
+/** The Tables page's tabs, in order. */
+export const TABLE_TABS = ['creation', 'gifts', 'market', 'yours']
+
+/**
+ * The world's tables on the Tables page's tabs: those built from the books on Creation (the
+ * character-creation tables, then those the Princess sheet reads) and Gifts (the shared tables,
+ * then each Gift's own, under its name), the GM's "Market: …" tables on Market, and every other
+ * table on Yours. A book's table is known by the import's flag, never by its name; within a group
+ * the catalogue's order, on Market and Yours by name.
+ * @param {{id: string, name: string, flags?: object}[]} tables
+ * @param {{giftName?: (n: number) => string, prefix?: string, lang?: string}} [options]
+ * @returns {Record<string, {head: string|null, gift?: number, tables: object[]}[]>}
+ */
+export const tableGroups = (tables, { giftName = n => `Gift ${n}`, prefix = 'Market:', lang } = {}) => {
+  const creation = []
+  const sheet = []
+  const shared = []
+  const perGift = new Map()
+  const market = []
+  const yours = []
+  const at = t => {
+    const spec = specByKey(t.flags?.['pumpkin-coach']?.key)
+    const i = spec ? TABLES.indexOf(spec) : -1
+    return i < 0 ? 999 : i
+  }
+  for (const t of tables) {
+    const f = t.flags?.['pumpkin-coach'] ?? {}
+    if (f.rulebook) {
+      if (f.gift != null) {
+        if (!perGift.has(f.gift)) perGift.set(f.gift, [])
+        perGift.get(f.gift).push(t)
+        continue
+      }
+      const spec = specByKey(f.key)
+      if (spec && TABLES.includes(spec)) (spec.group === 'sheet' ? sheet : creation).push(t)
+      else shared.push(t)
+    } else if (String(t.name).startsWith(prefix)) market.push(t)
+    else yours.push(t)
+  }
+  const byCatalogue = list => [...list].sort((a, b) => at(a) - at(b) || String(a.name).localeCompare(String(b.name), lang))
+  const byName = list => [...list].sort((a, b) => String(a.name).localeCompare(String(b.name), lang))
+  const groups = list => list.filter(g => g.tables.length)
+  return {
+    creation: groups([{ head: 'creation', tables: byCatalogue(creation) }, { head: 'sheet', tables: byCatalogue(sheet) }]),
+    gifts: groups([{ head: 'shared', tables: byName(shared) },
+      ...[...perGift.keys()].sort((a, b) => a - b).map(n => ({ head: giftName(n), gift: n, tables: byName(perGift.get(n)) }))]),
+    market: groups([{ head: null, tables: byName(market) }]),
+    yours: groups([{ head: null, tables: byName(yours) }])
+  }
+}

@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/* global game, foundry */
+// dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
+// sidebar for the GM and opens its window; Princesses rolled through the API land with every step
+// filled (no table skipped), Virtues and Heart Points in the book's dice ranges, a Gift the system
+// knows, items each flagged with their step, the record on the actor and a card in the chat. A Gift
+// chosen by number (a supplement's) is the one she gets. A blank Princess opens in creation mode with
+// nothing rolled, and "roll the rest" fills her in. Her things are in Air Bladder's order (weapons,
+// armor, the rest) and a thing added later goes to the bottom. Create submitted twice, and "roll the
+// rest" asked twice at once, each do their work once. Counts, keys and ranges only.
+import { PROBE_TAG, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
+
+const p = probe('dev:chargen', { watchdogMs: 300000 })
+const ROLLS = 6
+try {
+  const page = await p.gmPage()
+  p.cleanup(() => sweep(page))
+
+  // The window, from the Actors sidebar.
+  await sidebarTab(page, 'actors')
+  const opener = page.locator('#sidebar .pumpkin-coach-chargen-open').first()
+  await opener.waitFor({ state: 'visible', timeout: scaled(15000) })
+  await opener.click()
+  const win = await page.waitForFunction(() => [...foundry.applications.instances.values()]
+    .some(a => a.constructor.name === 'GeneratorApp' && a.rendered), null, { timeout: scaled(15000) }).then(() => true).catch(() => false)
+  p.check(win, 'Create a Princess at the foot of the Actors sidebar opens the generator window')
+  // Create, submitted twice at once (a double click), makes one Princess, not two.
+  const twice = `${PROBE_TAG} twice`
+  await page.evaluate((name) => {
+    const form = [...foundry.applications.instances.values()].find(a => a.constructor.name === 'GeneratorApp')?.element
+    if (!form) return
+    form.querySelector('input[name="name"]').value = name
+    form.querySelector('input[name="sheet"]').checked = false
+    form.requestSubmit()
+    form.requestSubmit()
+  }, twice)
+  p.cleanup(() => page.evaluate((name) => Promise.all(game.actors.filter(a => a.name.includes(name)).map(a => a.delete())), twice))
+  await until(page, (name) => game.actors.some(a => a.name.includes(name)) || null, twice, { timeout: 15000 })
+  await page.waitForTimeout(scaled(2000))
+  const made = await page.evaluate((name) => game.actors.filter(a => a.name.includes(name)).length, twice)
+  p.check(made === 1, 'Create, submitted twice at once, makes one Princess', made)
+  await page.evaluate(() => [...foundry.applications.instances.values()].filter(a => a.constructor.name === 'GeneratorApp').forEach(a => a.close()))
+
+  // Rolled Princesses.
+  const ids = []
+  for (let i = 1; i <= ROLLS; i++) {
+    const id = await rolledPrincess(p, page, `chargen ${i}`)
+    if (id) ids.push(id)
+  }
+  p.check(ids.length === ROLLS, `the generator made ${ROLLS} Princesses`, ids.length)
+  const seen = await page.evaluate(async ({ ids, rules }) => {
+    const { GIFT_KEYS, VIRTUES } = await import(rules)
+    return ids.map(id => {
+      const a = game.actors.get(id)
+      const s = a.system
+      const flag = a.getFlag('pumpkin-coach', 'chargen') ?? {}
+      const items = a.items.contents
+      return {
+        type: a.type,
+        virtues: VIRTUES.map(v => Number(s.virtues?.[v]?.value)),
+        hp: [Number(s.hp?.value), Number(s.hp?.max)],
+        gift: GIFT_KEYS.includes(s.giftChoice?.value),
+        giftN: flag.gift?.n ?? null,
+        notes: flag.record?.notes?.length ?? -1,
+        items: items.length,
+        unflagged: items.filter(i => !i.getFlag('pumpkin-coach', 'source')).length,
+        sources: [...new Set(items.map(i => i.getFlag('pumpkin-coach', 'source')))].sort(),
+        card: game.messages.some(m => m.speaker?.actor === id),
+        // The creation card keeps its facts, so each reader draws it in their own language (sheet/roll-cards.mjs).
+        cardFacts: game.messages.some(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card' && (m.getFlag('pumpkin-coach', 'card').data?.steps?.length ?? 0) > 0),
+        sheet: a.sheet?.constructor?.name
+      }
+    })
+  }, { ids, rules: systemScript('chargen/rules.mjs') })
+  const all = (fn) => seen.length > 0 && seen.every(fn)
+  p.check(all(s => s.type === 'character'), 'each is a character')
+  p.check(all(s => s.virtues.every(v => v >= 4 && v <= 16)), 'each Virtue is in 4d4\'s range', seen.map(s => s.virtues))
+  p.check(all(s => s.hp[0] === s.hp[1] && s.hp[1] >= 5 && s.hp[1] <= 8), 'Heart Points are d4 + 4, full', seen.map(s => s.hp))
+  p.check(all(s => s.gift && s.giftN >= 1 && s.giftN <= 11), "each has a Gift the system knows, and the Gift's number on the record", seen.map(s => [s.gift, s.giftN]))
+  p.check(all(s => s.notes === 0), 'no step was skipped for a missing table', seen.map(s => s.notes))
+  p.check(all(s => s.items >= 5 && s.unflagged === 0), 'each has her things, every one flagged with its step', seen.map(s => [s.items, s.unflagged]))
+  const SOURCES = ['armor', 'gift', 'kit', 'purse', 'weapon']
+  p.check(SOURCES.every(src => seen.some(s => s.sources.includes(src))), 'the kit, purse, weapon, armor and Gift steps all gave items', [...new Set(seen.flatMap(s => s.sources))])
+  p.check(all(s => s.card), 'each has a creation card in the chat')
+  p.check(all(s => s.cardFacts), "each creation card keeps its steps' facts, for every reader's own language", seen.map(s => s.cardFacts))
+  p.check(all(s => s.sheet === 'PrincessSheet'), "each opens in the system's Princess sheet", seen.map(s => s.sheet))
+
+  // Air Bladder's order: weapons first, then armor and shields, the rest, the lights, the food; a thing added later goes to the bottom.
+  const order = await page.evaluate(async ({ ids, orderJs, tag }) => {
+    const { orderBand } = await import(orderJs)
+    const bands = ids.map(id => game.actors.get(id).items.filter(i => i.type === 'item').sort((a, b) => a.sort - b.sort).map(i => orderBand(i)))
+    const a = game.actors.get(ids[0])
+    const [added] = await a.createEmbeddedDocuments('Item', [{ name: `${tag} added`, type: 'item' }])
+    const last = Math.max(...a.items.filter(i => i.id !== added.id).map(i => i.sort ?? 0))
+    const out = { banded: bands.every(b => b.every((x, i) => i === 0 || x >= b[i - 1])), weaponFirst: bands.filter(b => b.includes(0)).every(b => b[0] === 0), bottom: added.sort > last }
+    await added.delete()
+    return out
+  }, { ids, orderJs: systemScript('chargen/order.mjs'), tag: PROBE_TAG })
+  p.check(order.banded && order.weaponFirst, "her things are in Air Bladder's order: weapons, armor and shields, the rest, lights, food", order)
+  p.check(order.bottom, 'a thing added later goes to the bottom of her list', order.bottom)
+
+  // A Gift chosen by its number: the tenth, from a supplement.
+  const chosen = await page.evaluate(async (name) => {
+    const a = await game.pumpkinCoach.createPrincess({ name, gift: 10, sheet: false })
+    return a ? { id: a.id, n: a.getFlag('pumpkin-coach', 'chargen')?.gift?.n, gifted: a.items.filter(i => i.getFlag('pumpkin-coach', 'source') === 'gift').length } : null
+  }, `${PROBE_TAG} chosen`)
+  if (chosen) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), chosen.id))
+  p.check(chosen?.n === 10 && chosen?.gifted >= 1, "a Gift chosen by number is hers, with that Gift's items", chosen && { n: chosen.n, gifted: chosen.gifted })
+
+  // A blank Princess, in creation mode, then the rest rolled.
+  const blank = await page.evaluate(async (name) => {
+    const api = game.pumpkinCoach
+    const a = await api.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    const flag = a.getFlag('pumpkin-coach', 'chargen') ?? {}
+    const at = { id: a.id, mode: flag.mode === true, handBuilt: flag.handBuilt === true, items: a.items.size }
+    // Twice at once, as a double click would: the second waits, then finds nothing left to roll.
+    const [first, second] = await Promise.all([api.chargen.rollRest(a), api.chargen.rollRest(a)])
+    const after = game.actors.get(a.id)
+    at.rolled = after.items.size
+    at.once = first?.length > 0 && Array.isArray(second) && second.length === 0 &&
+      after.items.size === (after.getFlag('pumpkin-coach', 'chargen')?.record?.items?.length ?? -1)
+    at.gift = Boolean(after.system.giftChoice?.value)
+    at.notes = after.getFlag('pumpkin-coach', 'chargen')?.record?.notes?.length ?? -1
+    await api.chargen.setMode(after, false)
+    at.off = after.getFlag('pumpkin-coach', 'chargen')?.mode === false
+    return at
+  }, `${PROBE_TAG} blank`)
+  if (blank) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), blank.id))
+  p.check(blank?.mode && blank?.handBuilt && blank?.items === 0, 'a blank Princess starts in creation mode, hand-built, with nothing', blank)
+  p.check(blank?.rolled >= 5 && blank?.gift && blank?.notes === 0, '"Roll the rest" fills every step', blank && { items: blank.rolled, gift: blank.gift, notes: blank.notes })
+  p.check(blank?.once, '"Roll the rest" twice at once rolls once, and her things match her record', blank)
+  p.check(blank?.off, 'creation mode turns off')
+
+  // The picker's Cancel takes nothing: DialogV2 answers a callback that returns null with the button's
+  // action, and the word 'cancel' once rolled the step at random.
+  const picked = await page.evaluate(async (name) => {
+    const api = game.pumpkinCoach
+    const a = await api.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    const before = JSON.stringify(api.chargen.recordOf(a))
+    const asked = api.chargen.pickField(a, 'armor')
+    const end = Date.now() + 8000
+    let cancel = null
+    while (Date.now() < end && !(cancel = document.querySelector('.application.pc-pick-dialog button[data-action="cancel"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+    cancel?.click()
+    const result = await asked
+    const after = game.actors.get(a.id)
+    return { id: a.id, dialog: Boolean(cancel), result: result ?? null, same: JSON.stringify(api.chargen.recordOf(after)) === before, items: after.items.size }
+  }, `${PROBE_TAG} pick`)
+  if (picked) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), picked.id))
+  p.check(picked?.dialog && picked.result === null && picked.same && picked.items === 0, "the picker's Cancel takes nothing: the step stays as it was", picked)
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

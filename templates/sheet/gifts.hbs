@@ -1,0 +1,120 @@
+{{!-- The Gifts page (the user's asks, 2026-12-01): in creation mode only, the Gift's select at the top,
+      not the page's width (the Gift is chosen while she is made); her Gift's name and introduction;
+      the Gift Dice right under them, made prominent (a gift before the title, Font Awesome's d6s, a
+      spent one hollow, and their roll); the Innate Abilities as cards side by side, so the player sees
+      what the dice are for; the Special Abilities; the Mishaps in a closed fold; her talents and items
+      as cards too; then the rest of her Gift as the GM's tables have it
+      (scripts/sheet/gift-view.mjs) and the other-talents editor, as ruled blocks. Nothing here comes
+      from the system itself. With no Gift chosen, one line says how to choose one. --}}
+<section class="tab pc-tab pc-tab-gifts {{tab.cssClass}}" data-group="primary" data-tab="gifts">
+  {{#if creating}}
+  <div class="pc-block pc-gift-select">
+    <label class="pc-select-field pc-gift-choice" data-pc-tip="gift">
+      <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Gift"}}</span>
+      <select name="system.giftChoice.value">
+        {{selectOptions giftOptions selected=source.giftChoice.value valueAttr="value" labelAttr="label"}}
+      </select>
+    </label>
+  </div>
+  {{/if}}
+  {{#if gift}}
+  <div class="pc-block pc-gift-head">
+    <div class="pc-label pc-gift-title">{{giftTitle}}</div>
+    {{#if gift.intro}}<p class="pc-hint pc-gift-intro">{{gift.intro}}</p>{{/if}}
+    {{#unless gift.built}}
+    <p class="pc-hint pc-gift-unbuilt">
+      {{#if isGM}}{{localize "PUMPKINCOACH.Sheet.GiftState.NoTablesGM"}}
+      <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
+      {{else}}{{localize "PUMPKINCOACH.Sheet.GiftState.NoTables"}}{{/if}}
+    </p>
+    {{/unless}}
+  </div>
+  <div class="pc-block pc-dice-panel pc-gift-dice">
+    <div class="pc-dice-row">
+      <i class="fa-solid fa-gift pc-dice-emblem" aria-hidden="true"></i>
+      <span class="pc-label pc-dice-title">{{localize "PUMPKINCOACH.Sheet.GiftDice"}}</span>
+      <div class="pc-boxes pc-face-boxes">
+        {{#each giftDice}}
+        <label class="pc-box pc-face-die pc-gift-die{{#if beyond}} pc-beyond{{/if}}">
+          <input type="checkbox" name="system.giftDice.{{key}}" {{checked checked}}>
+          <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span>
+          <span class="pc-box-label">{{label}}</span>
+        </label>
+        {{/each}}
+      </div>
+      {{#if editable}}
+      <button type="button" class="pc-button pc-roll-dice" data-action="rollGiftDice" data-pc-tip="rollGiftDice"><i class="fa-solid fa-dice" inert></i> {{localize "PUMPKINCOACH.Sheet.RollGiftDice"}}</button>
+      {{/if}}
+    </div>
+    <p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftDiceHint"}}</p>
+  </div>
+  <div class="pc-block pc-innate">
+    <div class="pc-label" data-pc-tip="innate">{{localize "PUMPKINCOACH.Sheet.Innate"}}</div>
+    {{#if gift.innate.length}}
+    <div class="pc-innate-cards">
+      {{#each gift.innate}}
+      <div class="pc-ability pc-card">
+        <div class="pc-ability-title">{{name}}</div>
+        <div class="pc-ability-text">{{text}}</div>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/if}}
+  </div>
+  <div class="pc-block pc-special">
+    <div class="pc-label" data-pc-tip="special">{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</div>
+    {{#each gift.special}}{{#if unlocked}}
+    <div class="pc-ability">
+      <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
+      <div class="pc-ability-text">{{text}}</div>
+    </div>
+    {{/if}}{{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/each}}
+    {{#if gift.specialLocked.length}}
+    {{!-- The abilities above her level, folded away; core keeps the fold's open state over a render. --}}
+    <details class="pc-locked-fold" data-sync="special-locked">
+      <summary class="pc-hint">{{lockedFold}}</summary>
+      {{#each gift.specialLocked}}
+      <div class="pc-ability pc-locked" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.LockedTip' n=level}}">
+        <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
+        <div class="pc-ability-text">{{text}}</div>
+      </div>
+      {{/each}}
+    </details>
+    {{/if}}
+  </div>
+  {{!-- The Mishaps in a fold, closed until opened; core keeps its open state over a render. --}}
+  <div class="pc-block pc-mishaps-block">
+    <details class="pc-mishaps-fold" data-sync="mishaps">
+    <summary class="pc-label" data-pc-tip="mishaps">{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</summary>
+    {{#if gift.mishaps.length}}
+    <div class="pc-mishaps">
+      {{#each gift.mishaps}}
+      <div class="pc-mishap"><span class="pc-mishap-n">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="pc-mishap-body"><strong>{{name}}</strong>{{#if text}}<span class="pc-mishap-text">{{text}}</span>{{/if}}</span></div>
+      {{/each}}
+    </div>
+    {{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/if}}
+    </details>
+  </div>
+  {{!-- Her Gift's talents and items as cards side by side, as the Innate Abilities are (the user's ask, 2026-12-01). --}}
+  <div class="pc-block pc-gift-kit">
+    <div class="pc-innate-cards">
+      <div class="pc-ability pc-card">
+        <div class="pc-ability-title" data-pc-tip="talents">{{localize "PUMPKINCOACH.Sheet.Talents"}}</div>
+        {{#if giftTalentsLine}}<div class="pc-ability-text pc-gift-talents">{{giftTalentsLine}}</div>{{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/if}}
+      </div>
+      {{#if gift.items}}
+      <div class="pc-ability pc-card">
+        <div class="pc-ability-title" data-pc-tip="giftItems">{{localize "PUMPKINCOACH.Sheet.GiftItems"}}</div>
+        <div class="pc-ability-text pc-gift-items">{{gift.items}}</div>
+      </div>
+      {{/if}}
+    </div>
+  </div>
+  <div class="pc-block pc-prose">
+    <div class="pc-label">{{localize "PUMPKINCOACH.Sheet.OtherTalents"}}</div>
+    <prose-mirror name="system.otherTalents" value="{{talents.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{talents.enriched}}}</prose-mirror>
+  </div>
+  {{else}}
+  <p class="pc-hint pc-gift-none">{{#if creating}}{{localize "PUMPKINCOACH.Sheet.GiftState.ChooseOne"}}{{else if canCreate}}{{localize "PUMPKINCOACH.Sheet.GiftState.ChooseInMode"}}{{else}}{{localize "PUMPKINCOACH.Sheet.GiftState.ChooseAsk"}}{{/if}}</p>
+  {{/if}}
+</section>

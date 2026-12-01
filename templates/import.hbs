@@ -1,0 +1,69 @@
+{{!-- The import window (scripts/rulebook/import-app.mjs): the GM's books, each a PDF with its page
+     offset, then every table read from them for review, grouped by what it is for and by Gift.
+     Each row can be corrected or dropped in its box, one per line, "N text" or "N-M text". A table
+     the GM made or edited is kept, never overwritten. --}}
+<div class="pc-body">
+  <section class="pc-source">
+    <p class="hint">{{localize "PUMPKINCOACH.Import.Intro"}}</p>
+    {{#each sources}}
+    <div class="form-group pc-book">
+      <label>{{this.label}}</label>
+      <div class="form-fields">
+        <input type="text" name="{{this.pdfSetting}}" value="{{this.path}}" placeholder="{{localize 'PUMPKINCOACH.Import.PathPlaceholder'}}">
+        <button type="button" data-action="browse" data-source="{{this.id}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Import.Browse'}}" aria-label="{{localize 'PUMPKINCOACH.Import.Browse'}}"><i class="fa-solid fa-folder-open" inert></i></button>
+        {{#if ../canUpload}}
+        <button type="button" data-action="upload" data-source="{{this.id}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Import.FromComputer'}}" aria-label="{{localize 'PUMPKINCOACH.Import.FromComputer'}}"><i class="fa-solid fa-file-arrow-up" inert></i></button>
+        {{/if}}
+        <input type="number" class="pc-offset" name="{{this.offsetSetting}}" value="{{this.offset}}" min="0" max="20" step="1" data-tooltip-text="{{localize 'PUMPKINCOACH.Settings.OffsetHint'}}" aria-label="{{localize 'PUMPKINCOACH.Settings.Offset'}}">
+      </div>
+      <p class="hint">{{this.hint}}</p>
+      {{#if this.otherEdition}}<p class="pc-warning">{{this.otherEdition}}</p>{{/if}}
+    </div>
+    {{/each}}
+    <p class="hint">{{localize "PUMPKINCOACH.Settings.OffsetHint"}}</p>
+    <p class="hint pc-warning">{{localize "PUMPKINCOACH.Import.Exposure"}}</p>
+    <div class="pc-tools">
+      <button type="button" data-action="read"><i class="fa-solid fa-book-open-reader" inert></i> {{localize "PUMPKINCOACH.Import.Read"}}</button>
+    </div>
+  </section>
+
+  {{#if groups}}
+  <p class="hint">{{localize "PUMPKINCOACH.Import.ReviewIntro"}}</p>
+  <div class="pc-tools">
+    <span class="pc-summary">{{summary}}</span>
+    <button type="button" data-action="selectAll">{{localize "PUMPKINCOACH.Import.SelectAll"}}</button>
+    <button type="button" data-action="selectNone">{{localize "PUMPKINCOACH.Import.SelectNone"}}</button>
+  </div>
+  <ol class="pc-list">
+    {{#each groups}}
+    <li class="pc-group"><h3>{{this.title}}</h3></li>
+    {{#each this.tables}}
+    <li class="pc-table pc-{{this.status}}">
+      <details data-sync="table-{{this.index}}">
+        <summary>
+          <input type="checkbox" name="build-{{this.index}}" {{checked this.checked}} {{disabled this.disabled}}>
+          <span class="pc-name">{{this.name}}</span>
+          {{#if this.page}}<span class="pc-page">{{localize "PUMPKINCOACH.Import.PageN" n=this.page}}</span>{{/if}}
+          {{#if this.unsetBooks}}
+          <span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>
+          {{else}}
+          <span class="pc-count {{#unless this.complete}}pc-short{{/unless}}">{{this.count}} / {{this.expected}}</span>
+          <span class="pc-status">{{this.statusLabel}}</span>
+          {{/if}}
+        </summary>
+        {{#if this.missing}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.MissingLine" rows=this.missing}}</p>{{/if}}
+        {{#if this.doubled}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.DoubledLine" rows=this.doubled}}</p>{{/if}}
+        {{#if this.unread}}<p class="hint">{{this.unread}}</p>{{/if}}
+        {{#unless this.unsetBooks}}
+        <textarea data-index="{{this.index}}" rows="{{this.lines}}" spellcheck="false">{{this.text}}</textarea>
+        {{/unless}}
+      </details>
+    </li>
+    {{/each}}
+    {{/each}}
+  </ol>
+  <footer class="pc-foot">
+    <button type="submit"><i class="fa-solid fa-hammer" inert></i> {{localize "PUMPKINCOACH.Import.Build"}}</button>
+  </footer>
+  {{/if}}
+</div>

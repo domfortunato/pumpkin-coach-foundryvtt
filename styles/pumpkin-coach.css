@@ -1,0 +1,180 @@
+/* Pumpkin Coach. Foundry's own theme variables throughout, so light and dark both read. */
+
+/* ---- The import window (scripts/rulebook/import-app.mjs) ---- */
+.pc-import .window-content { padding: 8px 12px; }
+.pc-import .pc-body { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.pc-import .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
+.pc-import .pc-source { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.pc-import .form-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.pc-import .form-group > label { flex: 0 0 9em; font-weight: bold; }
+.pc-import .form-fields { display: flex; flex: 1; align-items: center; gap: 4px; }
+.pc-import .form-fields input[type="text"] { flex: 1; }
+.pc-import .form-fields input[type="number"] { width: 5em; flex: 0 0 auto; }
+.pc-import .form-fields button { flex: 0 0 auto; width: auto; }
+.pc-import .form-group .hint { flex-basis: 100%; }
+.pc-import .pc-tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.pc-import .pc-tools button { flex: 0 0 auto; width: auto; }
+.pc-import .pc-summary { flex: 1; color: var(--color-text-secondary); }
+.pc-import .pc-warning { margin: 0; color: var(--color-level-error); }
+.pc-import .pc-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.pc-import .pc-table { border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-import .pc-table summary { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; }
+.pc-import .pc-table summary input { flex: 0 0 auto; margin: 0; }
+.pc-import .pc-name { flex: 1; font-weight: bold; }
+.pc-import .pc-page, .pc-import .pc-status { color: var(--color-text-secondary); font-size: var(--font-size-12); }
+.pc-import .pc-count { font-size: var(--font-size-12); font-variant-numeric: tabular-nums; }
+.pc-import .pc-count.pc-short { color: var(--color-level-error); font-weight: bold; }
+.pc-import .pc-keep .pc-status { color: var(--color-level-warning); }
+.pc-import .pc-table textarea { width: 100%; margin: 2px 0 6px; font-family: var(--font-monospace, monospace); font-size: var(--font-size-12); resize: vertical; }
+.pc-import .pc-foot { display: flex; justify-content: flex-end; flex: 0 0 auto; }
+.pc-import .pc-foot button { width: auto; }
+
+/* ---- The Rollable Tables sidebar's button (scripts/main.mjs) ---- */
+.pumpkin-coach-import-open { width: 100%; }
+
+/* ---- The Create a Princess window (scripts/chargen/generator-app.mjs) ---- */
+.pc-chargen .window-content { padding: 8px 12px; }
+.pc-chargen .pc-body { display: flex; flex-direction: column; gap: 8px; }
+.pc-chargen .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
+.pc-chargen .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
+.pc-chargen .pc-tools { display: flex; align-items: center; gap: 6px; }
+.pc-chargen .pc-tools button { flex: 0 0 auto; width: auto; }
+.pc-chargen .form-group { display: flex; align-items: center; gap: 6px; margin: 0; }
+.pc-chargen .form-group > label { flex: 0 0 7em; font-weight: bold; }
+.pc-chargen .form-fields { display: flex; flex: 1; align-items: center; gap: 4px; }
+.pc-chargen .form-fields input[type="text"], .pc-chargen .form-fields select { flex: 1; }
+.pc-chargen .form-fields input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+.pc-chargen .pc-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+.pc-chargen .pc-foot button { width: auto; }
+
+/* ---- The creation card in the chat (templates/chargen-card.hbs) ---- */
+.pc-card .pc-card-title h3 { margin: 0 0 4px; font-size: var(--font-size-14); }
+.pc-card .pc-steps, .pc-card .pc-notes { margin: 0; padding-left: 1.2em; font-size: var(--font-size-12); }
+.pc-card .pc-steps li { margin: 1px 0; }
+.pc-card .pc-label { font-weight: bold; }
+.pc-card .pc-label::after { content: ":"; }
+.pc-card .pc-dice { color: var(--color-text-secondary); font-size: var(--font-size-11); }
+.pc-card .pc-notes { margin-top: 6px; color: var(--color-level-warning); list-style: none; padding-left: 0; }
+
+/* ---- The Actors sidebar's button (scripts/main.mjs) ---- */
+.pumpkin-coach-chargen-open { width: 100%; }
+
+/* The import's books and groups */
+.pc-import .pc-book .pc-offset { flex: 0 0 4.5em; }
+.pc-import .pc-group { list-style: none; margin-top: 8px; }
+.pc-import .pc-group h3 { margin: 4px 0 2px; font-size: var(--font-size-14); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-import .pc-unset .pc-name { color: var(--color-text-secondary); }
+
+/* ---- The picker (scripts/sheet/pick-dialog.mjs): one row of a table, under a filter box ---- */
+.pc-pick-dialog .pc-pick { display: flex; flex-direction: column; gap: 6px; }
+.pc-pick-dialog .pc-pick-filter { width: 100%; }
+.pc-pick-dialog .pc-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; padding-right: 4px; }
+.pc-pick-dialog .pc-pick-row { display: flex; align-items: flex-start; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.pc-pick-dialog .pc-pick-row:hover { background: var(--color-cool-5, rgba(128, 128, 128, 0.15)); }
+.pc-pick-dialog .pc-pick-row[hidden] { display: none; }
+.pc-pick-dialog .pc-pick-row input { flex: 0 0 auto; margin: 2px 0 0; }
+.pc-pick-dialog .pc-pick-text { display: flex; flex-direction: column; min-width: 0; }
+.pc-pick-dialog .pc-pick-label { font-weight: bold; }
+.pc-pick-dialog .pc-pick-random .pc-pick-label { font-style: italic; font-weight: normal; }
+.pc-pick-dialog .pc-pick-hint { font-size: var(--font-size-11); color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- The welcome (scripts/welcome/welcome-app.mjs) ---- */
+.pc-welcome { max-height: 88vh; }
+/* The body scrolls, so a longer list of books never pushes the window off the screen. */
+.pc-welcome .window-content { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.pc-welcome .pc-body { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 14px 10px; }
+.pc-welcome p { margin: 0; }
+.pc-welcome .pc-lead { font-size: var(--font-size-15); font-weight: bold; }
+.pc-welcome h3 { margin: 4px 0 0; font-size: var(--font-size-15); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+/* The publisher's Compatible logo heads the welcome, large, over the system's notice (the user's ask,
+   2026-12-01); then the box saying the books must be bought, with where. */
+.pc-welcome .pc-welcome-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-welcome .pc-welcome-logo { display: block; width: 300px; max-width: 80%; height: auto; border: none; }
+.pc-welcome .pc-welcome-notice { max-width: 46em; font-size: var(--font-size-12); line-height: 1.35; text-align: center; color: var(--color-text-secondary); }
+.pc-welcome .pc-required { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border: 2px solid #b0405c; border-radius: 6px; background: rgba(176, 64, 92, 0.08); }
+.pc-welcome .pc-required h2 { margin: 0; border: none; font-size: var(--font-size-18); font-weight: bold; color: #8a2a44; }
+.pc-welcome .pc-books { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pc-welcome .pc-books li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pc-welcome .pc-tag { margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 8px; font-size: var(--font-size-11); font-variant: small-caps; white-space: nowrap; }
+.pc-welcome .pc-tag-required { color: #8a2a44; font-weight: bold; }
+.pc-welcome .pc-buy { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 4px; background: #b0405c; color: #fff; font-weight: bold; text-decoration: none; }
+.pc-welcome .pc-buy:hover, .pc-welcome .pc-buy:focus-visible { background: #8a2a44; color: #fff; text-shadow: none; }
+.pc-welcome .pc-steps-list { margin: 0; padding-left: 1.4em; }
+.pc-welcome .pc-steps-list li { margin: 2px 0; }
+.pc-welcome .pc-status { margin-left: 4px; padding: 0 6px; border-radius: 8px; font-size: var(--font-size-11); white-space: nowrap; }
+.pc-welcome .pc-status.pc-done { background: var(--color-level-success-bg, rgba(64, 160, 96, 0.25)); color: var(--color-level-success, #4a9a5c); }
+.pc-welcome .pc-status.pc-todo { background: var(--color-level-warning-bg, rgba(200, 150, 50, 0.25)); color: var(--color-level-warning, #c89632); }
+.pc-welcome .pc-tools { display: flex; gap: 6px; margin-top: 4px; }
+.pc-welcome .pc-tools button { flex: 1; }
+.pc-welcome .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.pc-welcome .pc-foot .hint { flex: 1; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-11); }
+.pc-welcome .pc-foot button { flex: 0 0 auto; width: auto; }
+
+/* ---- The guide (scripts/welcome/guide-app.mjs) ---- */
+.pc-guide .window-content { padding: 0; }
+.pc-guide .pc-body { display: flex; height: 100%; min-height: 0; }
+.pc-guide .pc-guide-contents { flex: 0 0 11em; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-guide .pc-guide-contents a { padding: 3px 6px; border-radius: 4px; cursor: pointer; font-size: var(--font-size-12); }
+.pc-guide .pc-guide-contents a:hover { background: var(--color-cool-5, rgba(128, 128, 128, 0.15)); text-shadow: none; }
+.pc-guide .pc-guide-body { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 16px 16px; }
+.pc-guide section { margin-bottom: 18px; }
+.pc-guide h2 { margin: 8px 0 6px; font-size: var(--font-size-18); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-guide p { margin: 0 0 6px; line-height: 1.45; }
+.pc-guide ul { margin: 0 0 6px; padding-left: 1.4em; }
+.pc-guide li { margin: 2px 0; line-height: 1.4; }
+.pc-guide code { padding: 0 3px; border-radius: 3px; background: var(--color-cool-5, rgba(128, 128, 128, 0.15)); }
+.pc-guide button.pc-inline { display: inline-flex; align-items: center; gap: 4px; width: auto; height: auto; padding: 1px 8px; margin-left: 4px; font-size: var(--font-size-12); line-height: 1.6; vertical-align: middle; }
+.pc-guide .pc-guide-foot { margin-top: 12px; }
+
+/* ---- The marketplace (scripts/market/market-app.mjs) ---- */
+.pc-market .window-content { padding: 8px 12px; }
+.pc-market .pc-body { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.pc-market .pc-market-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.pc-market .pc-market-for { display: flex; align-items: center; gap: 6px; flex: 1; font-weight: bold; }
+.pc-market .pc-market-for select { flex: 1; }
+.pc-market .pc-market-coins { flex: 0 0 auto; font-weight: bold; white-space: nowrap; }
+.pc-market .pc-market-search { flex: 0 0 12em; }
+.pc-market .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
+.pc-market .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
+.pc-market .pc-market-legend { flex: 0 0 auto; font-size: var(--font-size-12); }
+.pc-market .pc-market-legend summary { cursor: pointer; font-weight: bold; }
+.pc-market .pc-market-legend ul { margin: 2px 0 4px; padding-left: 1.2em; }
+.pc-market .pc-market-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.pc-market .pc-aisle { margin-bottom: 6px; }
+.pc-market .pc-aisle > summary { padding: 3px 4px; border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); cursor: pointer; font-weight: bold; }
+.pc-market .pc-aisle-count { color: var(--color-text-secondary); font-size: var(--font-size-11); font-weight: normal; }
+.pc-market .pc-market-row { display: grid; grid-template-columns: 1fr 44px 92px auto; align-items: center; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.2)); }
+.pc-market .pc-market-row[hidden] { display: none; }
+.pc-market .pc-market-name { display: flex; flex-direction: column; min-width: 0; }
+.pc-market .pc-market-title { font-weight: bold; }
+.pc-market .pc-market-desc { color: var(--color-text-secondary); font-size: var(--font-size-11); }
+.pc-market .pc-market-slots { text-align: center; color: var(--color-text-secondary); font-size: var(--font-size-12); white-space: nowrap; }
+.pc-market .pc-market-price { display: flex; align-items: center; justify-content: flex-end; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pc-market .pc-market-price-input { width: 4em; text-align: right; }
+.pc-market .pc-market-actions { display: flex; gap: 4px; }
+.pc-market .pc-market-actions button { width: auto; padding: 0 8px; line-height: 1.8; font-size: var(--font-size-12); }
+.pumpkin-coach-market-open { width: 100%; }
+.pc-market-note { margin: 0; }
+
+/* The portrait picker (scripts/portraits/picker.mjs), Air Bladder's art picker's looks. */
+.pc-portrait-dialog .pc-portrait-gallery { display: flex; flex-direction: column; gap: 10px; }
+.pc-portrait-dialog .pc-portrait-grid { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 6px; max-height: 420px; overflow-y: auto; justify-content: center; padding: 4px; }
+.pc-portrait-dialog .pc-portrait-grid:empty { display: none; }
+.pc-portrait-dialog .pc-portrait-choice { width: 72px; height: 72px; object-fit: cover; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
+.pc-portrait-dialog .pc-portrait-choice:hover { border-color: var(--color-border-highlight, #ff6400); }
+.pc-portrait-dialog .pc-portrait-choice.selected { border-color: var(--color-border-highlight, #ff6400); box-shadow: 0 0 6px var(--color-border-highlight, #ff6400); }
+.pc-portrait-dialog .pc-portrait-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 420px; overflow-y: auto; padding: 4px; }
+.pc-portrait-dialog .pc-portrait-folder { display: flex; align-items: center; gap: 8px; width: auto; height: auto; min-height: 44px; padding: 6px 8px; border-radius: 4px; text-align: left; line-height: 1.2; }
+.pc-portrait-dialog .pc-portrait-folder img { flex: 0 0 auto; width: 32px; height: 32px; object-fit: cover; border: none; border-radius: 3px; }
+.pc-portrait-dialog .pc-portrait-folder span { flex: 1 1 auto; min-width: 0; font-size: 12px; overflow-wrap: break-word; }
+.pc-portrait-dialog .pc-portrait-drill { display: flex; flex-direction: column; }
+.pc-portrait-dialog .pc-portrait-back { align-self: flex-start; width: auto; margin-bottom: 4px; }
+.pc-portrait-dialog .pc-portrait-empty { margin: 0; padding: 16px 8px; text-align: center; font-size: 12px; font-style: italic; opacity: 0.75; }
+.pc-portrait-dialog .pc-portrait-url { display: flex; gap: 6px; align-items: center; }
+.pc-portrait-dialog .pc-portrait-url-input { flex: 1 1 auto; min-width: 0; }
+.pc-portrait-dialog .pc-portrait-url-set, .pc-portrait-dialog .pc-portrait-refresh, .pc-portrait-dialog .pc-portrait-browse { flex: 0 0 auto; width: auto; }
+
+.pc-welcome .pc-art-credit { margin: 8px 0 0; font-size: 13px; }
+.pc-portrait-dialog .pc-portrait-head { margin: 6px 0 4px; font-weight: 600; }
+.pc-portrait-dialog .pc-portrait-licence { font-weight: 400; font-size: 12px; opacity: 0.75; }
+.pc-portrait-dialog .pc-portrait-shipped { max-height: 240px; }

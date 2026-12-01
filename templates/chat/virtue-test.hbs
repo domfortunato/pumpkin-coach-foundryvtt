@@ -1,0 +1,6 @@
+{{!-- A Virtue test's flavor (scripts/sheet/rolls.mjs): the Virtue, its value, how the d20 was rolled, and the outcome. --}}
+<div class="pc-chat pc-chat-virtue">
+  <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.VirtueTitle" virtue=virtue}}</h3>
+  <p class="pc-chat-line">{{localize "PUMPKINCOACH.Sheet.Roll.Against" value=value}}{{#unless plain}} &middot; {{modeLabel}}{{/unless}}</p>
+  <div class="pc-chat-result {{#if success}}pc-success{{else}}pc-failure{{/if}}">{{#if success}}{{localize "PUMPKINCOACH.Sheet.Roll.Success"}}{{else}}{{localize "PUMPKINCOACH.Sheet.Roll.Failure"}}{{/if}}</div>
+</div>

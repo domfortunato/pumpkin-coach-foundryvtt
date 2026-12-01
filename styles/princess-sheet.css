@@ -1,0 +1,917 @@
+/* The Pumpkin Coach sheets (scripts/sheet/) and their chat cards. Everything is scoped under
+   .pc-sheet, .pc-themed, .pc-chat or .pc-card, with the system's own pc- class names, and no rem.
+   The two faces are the system's own files (fonts/, each with its licence beside it): nothing is
+   fetched from another host.
+
+   The Princess sheet is laid out after Air Bladder's character sheet (its css/cairn.css, the
+   character-sheet block) at its own type (the user's asks, 2026-12-01): a 700px frame, 15px text,
+   20px display-face labels with no small caps, fixed row heights, 12px column heads, 14px hints,
+   28px inputs, one paper panel per page with ruled blocks and no headings (an AppV2 h-tag renders
+   at 28px), and 28px list rows on hairlines. */
+@font-face { font-family: "PC Display"; src: url("../fonts/display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "PC Body"; src: url("../fonts/body.woff2") format("woff2"); font-weight: 100 1000; font-style: normal; font-display: swap; }
+/* The body face slants on an axis of its own: italic text asks for it. */
+@font-face { font-family: "PC Body"; src: url("../fonts/body.woff2") format("woff2"); font-weight: 100 1000; font-style: oblique 0deg 10deg; font-display: swap; }
+
+/* The theme's colours: on the sheet, and on everything it makes (sheet/theme.mjs: its dialogs, the
+   market window, the chat cards), each by its theme's class. */
+.pc-sheet, .pc-themed, .pc-chat, .pc-card {
+  --pc-accent: #c9919c;
+  --pc-ink: #4e3f3f;
+  --pc-ink-soft: #5a504c;
+  --pc-paper-color: #f8f6f8;
+  --pc-soft: rgba(208, 197, 209, 0.25);
+  --pc-display: "PC Display", "Palatino Linotype", serif;
+  --pc-body: "PC Body", "Segoe UI", sans-serif;
+  --pc-success: #4a5d4e;
+  --pc-failure: #8e444a;
+  --pc-rule: rgba(78, 63, 63, 0.22);
+  --pc-rule-strong: var(--pc-accent);
+  --pc-wash: var(--pc-soft);
+  --pc-hp-fill: var(--pc-accent);
+}
+.pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #cec58e; }
+.pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #b3a7d7; }
+.pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #b7d4c2; }
+/* The border ink of a card or window: the accent deepened toward the ink, so a pastel still shows on paper. */
+.pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
+
+/* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
+   the head (with the Virtues page), the open page, which scrolls itself (so core keeps its place over
+   a render), and the foot. */
+.pc-sheet.sheet { min-width: 560px; }
+.pc-sheet .window-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  overflow: hidden;
+  background-color: var(--pc-accent);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: var(--pc-ink);
+  font-family: var(--pc-body);
+  /* 15px, not core's 14px (the user's ask). */
+  font-size: 15px;
+}
+.pc-sheet .pc-head, .pc-sheet .pc-tab, .pc-sheet .pc-foot {
+  padding: 8px;
+  border: 2px solid var(--pc-accent);
+  border-radius: 6px;
+  background: var(--pc-paper-color);
+  color: var(--pc-ink);
+}
+.pc-sheet .pc-tab { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.pc-sheet .pc-tab:not(.active) { display: none; }
+
+/* The faces: the label (the sheet's old heading face: the display font at 20px, no small caps, which
+   shrank it to the eye), the column head (the old list head: small capitals in the body font) and the hint. */
+.pc-sheet .pc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); white-space: nowrap; }
+.pc-sheet .pc-colhead { font-family: var(--pc-body); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 14px; color: var(--pc-ink-soft); }
+.pc-sheet .pc-hint { margin: 0; font-size: 14px; font-style: italic; font-weight: 400; line-height: 1.35; color: var(--pc-ink-soft); }
+.pc-sheet .pc-text { margin: 0; font-size: 15px; line-height: 1.4; }
+.pc-sheet .pc-tiny { font-size: 12px; font-weight: 600; }
+.pc-sheet p { margin: 0; }
+
+/* Blocks: ruled apart, never boxed. */
+.pc-sheet .pc-block { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+.pc-sheet .pc-block ~ .pc-block { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--pc-rule); }
+
+/* Inputs: 28px, the theme's border. */
+.pc-sheet input[type="text"], .pc-sheet input[type="number"], .pc-sheet select {
+  height: 28px;
+  padding: 0 6px;
+  background: var(--pc-paper-color);
+  border: 1px solid var(--pc-accent);
+  border-radius: 4px;
+  color: var(--pc-ink);
+  font-family: var(--pc-body);
+  font-size: 15px;
+  line-height: 26px;
+}
+.pc-sheet input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.pc-sheet input[type="number"]::-webkit-outer-spin-button, .pc-sheet input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pc-sheet input:focus, .pc-sheet select:focus { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
+.pc-sheet select option { background: var(--pc-paper-color); color: var(--pc-ink); }
+/* Checkboxes drawn by the sheet (Air Bladder's): a square in the theme's colour, an ink tick. */
+.pc-sheet input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--pc-paper-color);
+  border: 2px solid var(--pc-accent);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.pc-sheet input[type="checkbox"]:checked { background: var(--pc-accent); }
+.pc-sheet input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 5px;
+  height: 9px;
+  border: solid var(--pc-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.pc-sheet input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
+.pc-sheet input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
+
+/* The head: Air Bladder's grid, the portrait beside four fixed rows, the portrait 180px (the user's
+   ask, 2026-12-01, for a much larger one) with the rows spread down its height. It is the Virtues page's (the
+   user's ask, 2026-12-01): a page turn is no render, so the stylesheet reads the open page and hides
+   the head while another is open. A Limited viewer's sheet, Story alone, keeps it (pc-head-always). */
+.pc-sheet .pc-head { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 12px; align-items: stretch; flex: 0 0 auto; }
+.pc-sheet .window-content:has(> .pc-tab.active:not(.pc-tab-virtues)) > .pc-head:not(.pc-head-always) { display: none; }
+.pc-sheet .pc-portrait-col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+.pc-sheet .pc-portrait { position: relative; width: 180px; height: 180px; }
+/* Air Bladder's two corner buttons on the portrait: the list (the picker) and the die. */
+.pc-sheet .pc-portrait-buttons { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
+.pc-sheet .pc-portrait-btn { --button-size: 26px; width: 26px; height: 26px; min-height: 26px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 13px; box-shadow: none; opacity: 0.85; cursor: pointer; }
+.pc-sheet .pc-portrait-btn:hover, .pc-sheet .pc-portrait-btn:focus-visible { opacity: 1; background: #000; color: #fff; outline: none; }
+/* Her Gift under the portrait, glowing in the theme's colour, brighter under the pointer; it opens the
+   Gifts page (the user's ask, 2026-12-01): the word Gift small above it, the name at 28px over two
+   lines when it needs them. */
+.pc-sheet .pc-gift-chip {
+  --button-size: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 2px 6px;
+  border: 2px solid var(--pc-accent);
+  border-radius: 6px;
+  background: var(--pc-paper-color);
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-family: var(--pc-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent);
+  transition: text-shadow 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.pc-sheet .pc-gift-chip-label { display: block; text-shadow: none; }
+.pc-sheet .pc-gift-chip-name { display: block; }
+.pc-sheet .pc-gift-chip:hover, .pc-sheet .pc-gift-chip:focus-visible {
+  outline: none;
+  background: var(--pc-paper-color);
+  transform: translateY(-1px);
+  box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent);
+  text-shadow: 0 0 4px var(--pc-accent), 0 0 8px var(--pc-accent), 0 0 16px var(--pc-accent), 0 0 26px var(--pc-accent), 0 0 36px var(--pc-accent);
+}
+.pc-sheet .pc-portrait-img {
+  display: block;
+  width: 180px;
+  height: 180px;
+  border: 2px solid var(--pc-accent);
+  border-radius: 5px;
+  object-fit: cover;
+  background: var(--pc-paper-color);
+}
+.pc-sheet .pc-portrait-img[data-action] { cursor: pointer; }
+.pc-sheet .pc-identity { display: grid; grid-template-rows: 52px 32px auto auto; align-content: start; row-gap: 8px; min-width: 0; }
+/* Her appearance, under Pronouns and Level (the user's ask, 2026-12-01): the label as Pronouns', the
+   text two lines at most at rest (the whole in the editor), the editor's pencil kept; the head keeps
+   its height, since the Heart Dice hint went into their title's tooltip for it. */
+.pc-sheet .pc-appearance-field { align-items: flex-start; }
+.pc-sheet .pc-appearance-field > .pc-label { line-height: 28px; flex: 0 0 auto; }
+.pc-sheet .pc-appearance-field prose-mirror { flex: 1 1 auto; min-width: 0; min-height: 28px; }
+.pc-sheet .pc-appearance-field prose-mirror:not(.active) { cursor: text; }
+.pc-sheet .pc-appearance-field prose-mirror:not(.active) .editor-content {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 26px;
+  max-height: 46px;
+  padding: 2px 28px 2px 8px;
+  line-height: 20px;
+}
+.pc-sheet .pc-appearance-field prose-mirror:not(.active) .editor-content p { margin: 0; }
+.pc-sheet .pc-name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* The name as Air Bladder's name bar, in the theme's colour, at 40px; a long name shrinks to fit (fit-name.mjs). */
+.pc-sheet input.pc-name {
+  flex: 1 1 auto;
+  width: 0;
+  height: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
+  background: var(--pc-accent);
+  color: var(--pc-ink);
+  font-family: var(--pc-display);
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1;
+}
+.pc-sheet input.pc-name:focus { box-shadow: inset 0 0 0 2px var(--pc-ink); }
+.pc-sheet .pc-id-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pc-sheet .pc-id-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pc-sheet .pc-pronouns-field { flex: 1 1 auto; }
+.pc-sheet .pc-pronouns-field input[type="text"] { flex: 1 1 auto; width: 0; }
+.pc-sheet .pc-level-field { flex: 0 0 auto; }
+.pc-sheet .pc-level-field input[type="number"] { width: 56px; text-align: center; }
+/* The Theme (in the foot) and the Gift (on the Gifts page): each select as wide as its longest
+   choice, so none is cut short (the user's ask, 2026-11-30), and never the page's width (2026-12-01). */
+.pc-sheet .pc-select-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pc-sheet .pc-select-field select { flex: 0 1 auto; width: auto; min-width: 180px; max-width: 100%; }
+.pc-sheet .pc-gift-choice { align-self: flex-start; max-width: 340px; }
+
+/* The foot of every page (footer.hbs): the Theme select, as wide as its longest name, and a Font
+   Awesome pumpkin at 40px in the theme's accent (the user's ask, 2026-12-01: the publisher's logo
+   did not read at that size). */
+.pc-sheet .pc-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; }
+.pc-sheet .pc-foot-mark { position: relative; display: block; }
+.pc-sheet .pc-foot-pumpkin { display: block; font-size: 40px; line-height: 40px; color: var(--pc-accent); }
+/* "PC" reversed out of the pumpkin, in the paper's colour, centred on the pumpkin's body below its
+   stem: measured from the drawn shapes (2026-12-01), the body's middle is 23px down the 40px mark and
+   the letters' ink sits 3px above their box's middle, so the box's middle goes at 26px. */
+.pc-sheet .pc-foot-letters { position: absolute; left: 0; right: 0; top: 26px; transform: translateY(-50%); font-family: var(--pc-display); font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: 0; text-align: center; color: var(--pc-paper-color); opacity: 0.85; pointer-events: none; }
+/* The system's notice between the Theme and the logo, small enough to keep the foot one 40px row
+   (the user's ask, 2026-12-01). */
+.pc-sheet .pc-theme-field { flex: 0 0 auto; }
+.pc-sheet .pc-theme-field select { min-width: 0; width: auto; }
+.pc-sheet .pc-notice { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 11px; line-height: 13px; color: var(--pc-ink-soft); text-align: center; }
+/* The logo is a button: a click opens the system's welcome. */
+.pc-sheet .pc-compat-link { --button-size: 40px; flex: 0 0 auto; width: auto; height: 40px; min-height: 40px; margin: 0; padding: 0; border: none; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
+.pc-sheet .pc-compat-link:hover, .pc-sheet .pc-compat-link:focus-visible { outline: none; box-shadow: none; background: none; transform: translateY(-1px); filter: drop-shadow(0 0 4px var(--pc-accent)) drop-shadow(0 0 8px var(--pc-accent)); }
+
+/* The thumb-tab rails (scripts/sheet/tab-rail.mjs, templates/sheet/tab-rail.hbs), Air Bladder's and
+   Base Knavery's rail of pages and, beneath it, a rail of her dice (the user's ask, 2026-12-01): one
+   render part inside .window-content, which is not positioned, so its wrapper is placed against the
+   frame and hangs outside it, each rail a box of its own. The frame stops clipping so they can show,
+   and rounds its header and content itself; the dark theme's backdrop blur on .window-content is
+   off, since a backdrop filter would make the content the rails' containing block and clip them.
+   They hang on the left (pc-rail-left) unless the user chose the right, or that side has no room
+   (tab-rail.mjs decides), and the right side's rules are mirrored there. */
+.pc-sheet.pc-railed { overflow: visible; }
+.pc-sheet.pc-railed > .window-header { border-radius: 6px 6px 0 0; }
+.pc-sheet.pc-railed > .window-content {
+  border-radius: 0 0 6px 6px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.theme-dark .pc-sheet.pc-railed:not(.theme-light),
+.pc-sheet.pc-railed.theme-dark { --background: var(--color-cool-5); }
+.pc-sheet.pc-railed > .window-content > .pc-rails {
+  position: absolute;
+  top: calc(var(--header-height, 36px) + 12px);
+  left: 100%;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  /* Room between the rail of pages and the rail of dice (the user's ask, 2026-12-01). */
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  line-height: normal;
+}
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 4px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px;
+  border: 2px solid var(--pc-accent);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  background-color: var(--pc-paper-color);
+  background-size: cover;
+  box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.3);
+}
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav[hidden] { display: none; }
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav button {
+  /* Core keeps a button at least --button-size (2em) tall; a tab is a 40px square (the user asked for
+     bigger icons, 2026-12-01). */
+  --button-size: 40px;
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-size: 22px;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav button i { margin: 0; color: inherit; pointer-events: none; }
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav button:hover,
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav button:focus-visible { background: var(--pc-soft); outline: none; }
+/* The open page: the theme's colour, as the frame. */
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-tab-rail button.active { background: var(--pc-accent); color: var(--pc-ink); }
+/* The dice: Font Awesome's own, on the same squares, lifting under the pointer. */
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die { transition: background-color 0.12s, transform 0.15s ease; }
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die i { font-size: 28px; }
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die:hover { transform: translateY(-2px); background-color: var(--pc-soft); }
+.pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails { left: auto; right: 100%; align-items: flex-end; }
+.pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails > nav {
+  border-left: 2px solid var(--pc-accent);
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  box-shadow: -3px 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* The Virtues page in the first sheet's shape (the user's ask, 2026-12-01): the three Virtues side by
+   side, each a column of the name with its d20, the sheet's old 68px circle and the GM's examples in
+   the hint slot beneath; then, under a rule, the rest in two columns (.pc-under). */
+.pc-sheet .pc-virtues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
+.pc-sheet .pc-virtue { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.pc-sheet .pc-circle {
+  flex: 0 0 88px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc-accent);
+  border-radius: 50%;
+}
+.pc-sheet .pc-circle input[type="number"] { width: 80px; height: 80px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 54px; font-weight: 600; line-height: 80px; }
+.pc-sheet .pc-roll {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--pc-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  color: var(--pc-ink);
+  text-align: center;
+}
+.pc-sheet button.pc-roll { cursor: pointer; transition: text-shadow 0.15s; }
+/* Under the pointer (or the keyboard) the name and its d20 both glow, brightly (the user's ask, 2026-12-01). */
+.pc-sheet button.pc-roll:hover, .pc-sheet button.pc-roll:focus-visible {
+  outline: none;
+  box-shadow: none;
+  text-shadow: 0 0 4px var(--pc-accent), 0 0 8px var(--pc-accent), 0 0 16px var(--pc-accent), 0 0 26px var(--pc-accent), 0 0 36px var(--pc-accent);
+}
+.pc-sheet .pc-d20-icon { flex: 0 0 auto; width: 32px; height: 32px; margin: 0; font-size: 28px; line-height: 32px; text-align: center; color: inherit; opacity: 0.85; transition: filter 0.15s, opacity 0.15s, transform 0.15s; }
+.pc-sheet button.pc-roll:hover .pc-d20-icon, .pc-sheet button.pc-roll:focus-visible .pc-d20-icon {
+  opacity: 1;
+  transform: scale(1.1);
+  filter: drop-shadow(0 0 3px var(--pc-accent)) drop-shadow(0 0 7px var(--pc-accent)) drop-shadow(0 0 14px var(--pc-accent));
+}
+.pc-sheet .pc-virtue-examples { margin-top: 2px; }
+.pc-sheet .pc-virtue-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+/* Under the Virtues, past a rule in the theme's colour: the Heart Points bar beside Armor, then one
+   line across of the Ailments and the Trauma (the user's ask, 2026-12-01), larger boxes. */
+.pc-sheet .pc-under { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--pc-rule-strong); }
+.pc-sheet .pc-under-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.pc-sheet .pc-boxes { display: flex; align-items: flex-start; gap: 10px; }
+.pc-sheet .pc-box { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; cursor: pointer; }
+.pc-sheet .pc-box-label { font-size: 12px; font-weight: 600; line-height: 12px; color: var(--pc-ink); }
+.pc-sheet .pc-box.pc-beyond { opacity: 0.45; }
+.pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--pc-rule); }
+.pc-sheet .pc-state-group { display: flex; align-items: center; gap: 14px; }
+.pc-sheet .pc-state-group .pc-boxes { gap: 14px; }
+.pc-sheet .pc-state-box { gap: 4px; }
+.pc-sheet .pc-state-box input[type="checkbox"] { width: 24px; height: 24px; }
+.pc-sheet .pc-state-box input[type="checkbox"]:checked::after { left: 7px; top: 2px; width: 7px; height: 12px; border-width: 0 3px 3px 0; }
+.pc-sheet .pc-state-box .pc-box-label { font-size: 14px; line-height: 14px; }
+.pc-sheet .pc-ailments-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+
+/* The Heart Dice (in the head, under Pronouns) and the Gift Dice (under the Gift's select), made
+   prominent (the user's asks, 2026-12-01): a panel washed in the theme's colour, the title at the
+   Gift's face, Font Awesome's d4 (the Heart Dice) or d6 (the Gift Dice) with a heart or a gift ending the row, a spent die in outline and faded, and the
+   roll in the theme's colour. Each die keeps its real checkbox, laid unseen over the face so it still
+   takes a click and the keyboard, with a ring on the face for focus. */
+.pc-sheet .pc-dice-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 2px solid var(--pc-accent); border-radius: 6px; background: var(--pc-soft); }
+.pc-sheet .pc-block.pc-dice-panel { margin-top: 10px; padding: 8px 10px; border: 2px solid var(--pc-accent); }
+.pc-sheet .pc-block.pc-dice-panel + .pc-block { border-top: none; }
+.pc-sheet .pc-dice-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 6px; }
+.pc-sheet .pc-dice-title { font-size: 28px; line-height: 32px; }
+/* The Gifts page's section heads and the dice titles: larger, glowing in the theme's colour (the
+   user's ask, 2026-12-01); left-aligned over their left-aligned text. */
+.pc-sheet .pc-dice-title, .pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title) { text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
+.pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title):not(.pc-dice-title) { font-size: 24px; line-height: 28px; }
+/* The Purse, Special and Story pages' heads as large as the Gifts page's (the user's ask, 2026-12-01). */
+.pc-sheet .pc-tab-purse .pc-items-top > .pc-label,
+.pc-sheet .pc-tab-special .pc-items-top > .pc-label,
+.pc-sheet .pc-tab-story .pc-prose > .pc-label { font-size: 24px; line-height: 28px; }
+.pc-sheet .pc-tab-gifts .pc-block > .pc-label + * { margin-top: 2px; }
+.pc-sheet .pc-face-boxes { gap: 8px; }
+.pc-sheet .pc-face-die { position: relative; gap: 3px; }
+.pc-sheet .pc-face-die input[type="checkbox"] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  opacity: 0;
+}
+/* A die's face (the user's asks, 2026-12-01): Font Awesome's own die, the d4 for the Heart Dice and
+   the d6 for the Gift Dice, plain; one heart or gift ends the row (.pc-dice-emblem). Spent: the die
+   in outline, faded. */
+.pc-sheet .pc-die-face {
+  --pc-die-ink: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink));
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 32px;
+  transition: opacity 0.12s, transform 0.12s, filter 0.12s;
+}
+.pc-sheet .pc-die-face i { position: absolute; left: 50%; top: 50%; margin: 0; line-height: 1; transform: translate(-50%, -50%); pointer-events: none; }
+.pc-sheet .pc-die-shape { font-size: 32px; color: var(--pc-die-ink); }
+/* The row's emblem: one heart (the Heart Dice) or gift (the Gift Dice) before the title (the user's ask, 2026-12-01). */
+.pc-sheet .pc-dice-emblem { --pc-die-ink: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); align-self: center; margin: 0; font-size: 26px; line-height: 26px; color: var(--pc-die-ink); }
+.pc-sheet .pc-face-die:hover .pc-die-face { transform: translateY(-1px); filter: drop-shadow(0 0 3px var(--pc-accent)); }
+.pc-sheet .pc-face-die .pc-face-spent { display: none; }
+.pc-sheet .pc-face-die input:checked + .pc-die-face { opacity: 0.6; }
+.pc-sheet .pc-face-die input:checked + .pc-die-face .pc-face-full { display: none; }
+.pc-sheet .pc-face-die input:checked + .pc-die-face .pc-face-spent { display: block; }
+.pc-sheet .pc-face-die input:focus-visible + .pc-die-face { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 2px var(--pc-ink)); }
+.pc-sheet .pc-face-die { gap: 2px; }
+.pc-sheet .pc-face-die .pc-box-label { font-size: 12px; line-height: 12px; }
+.pc-sheet .pc-face-die.pc-beyond { opacity: 0.35; }
+.pc-sheet .pc-heart-count { display: flex; align-items: center; gap: 6px; }
+/* The Heart Dice in the head on one line (the user's ask, 2026-12-01): title, dice, Roll; the GM's
+   free option's count wraps to a line of its own beneath. */
+.pc-sheet .pc-heart-dice .pc-dice-row { column-gap: 12px; }
+.pc-sheet .pc-heart-dice .pc-heart-count { flex: 1 0 100%; }
+.pc-sheet .pc-heart-count input[type="number"] { width: 48px; text-align: center; }
+.pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
+.pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
+
+/* The rest's widgets, Air Bladder's: the shield and the Heart Points bar. */
+.pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 10px; height: 56px; }
+/* Armor level with the Heart Points bar, not with the heading above it (the user's ask, 2026-12-01). */
+.pc-sheet .pc-under-col:has(> .pc-armor-row) { justify-content: flex-end; }
+.pc-sheet .pc-shield {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 58px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc-accent);
+  border-radius: 50% 50% 50% 50% / 12% 12% 88% 88%;
+}
+.pc-sheet .pc-shield input[type="number"] { width: 40px; height: 32px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 26px; font-weight: 600; line-height: 32px; }
+.pc-sheet .pc-hp-head { display: flex; width: 100%; margin-bottom: -5px; }
+.pc-sheet .pc-hp-head > * { flex: 1 1 auto; text-align: center; }
+.pc-sheet .pc-hp-head > :last-child { flex: 0 0 120px; }
+.pc-sheet .pc-hp {
+  display: flex;
+  width: 100%;
+  height: 56px;
+  box-sizing: border-box;
+  border: 2px solid var(--pc-accent);
+  border-radius: 5px;
+  overflow: hidden;
+}
+/* The steps at the label's two edges, the words centred between them, heavier (the user's ask, 2026-12-01). */
+.pc-sheet .pc-hp-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px; background: var(--pc-accent); color: var(--pc-ink); }
+.pc-sheet .pc-hp-word { width: min-content; margin: 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
+.pc-sheet .pc-hp-step {
+  --button-size: 28px;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 2px solid var(--pc-ink);
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.pc-sheet .pc-hp-step:hover { background: var(--pc-paper-color); box-shadow: none; }
+.pc-sheet .pc-hp-values { position: relative; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.pc-sheet .pc-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pc-hp-fill); opacity: 0.45; pointer-events: none; }
+.pc-sheet .pc-hp-values input[type="number"] { position: relative; width: 40%; height: 100%; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 28px; font-weight: 600; }
+.pc-sheet .pc-hp-slash { position: relative; color: var(--pc-ink-soft); }
+.pc-sheet .pc-hp.pc-peril { border-color: var(--pc-failure); }
+.pc-sheet .pc-hp.pc-peril input[name="system.hp.value"] { color: var(--pc-failure); }
+
+/* Prose: the editor at rest shown as a field (Air Bladder's), open as paper. */
+.pc-sheet .pc-prose prose-mirror { min-height: 48px; }
+.pc-sheet prose-mirror.editor {
+  margin: 0;
+  border: 1px solid var(--pc-rule);
+  border-radius: 6px;
+  background: var(--pc-wash);
+  color: var(--pc-ink);
+  font-family: var(--pc-body);
+  font-size: 15px;
+}
+.pc-sheet prose-mirror .editor-content { padding: 4px 28px 4px 10px; min-height: 44px; }
+.pc-sheet prose-mirror .editor-content p { margin: 0 0 4px; }
+.pc-sheet prose-mirror button.toggle { color: var(--pc-ink-soft); }
+.pc-sheet prose-mirror button.toggle:hover { color: var(--pc-ink); background: var(--pc-wash); }
+.pc-sheet prose-mirror.active { min-height: 160px; background: var(--pc-paper-color); }
+
+/* Gifts */
+.pc-sheet .pc-gift-title { font-size: 34px; line-height: 38px; white-space: normal; }
+.pc-sheet .pc-gift-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pc-sheet .pc-ability { padding: 4px 0; }
+.pc-sheet .pc-ability ~ .pc-ability { border-top: 1px solid var(--pc-rule); }
+.pc-sheet .pc-ability-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; }
+.pc-sheet .pc-ability-level { margin-right: 6px; color: var(--pc-ink-soft); }
+.pc-sheet .pc-ability-text { font-size: 15px; line-height: 1.4; }
+.pc-sheet .pc-ability.pc-locked { opacity: 0.55; }
+/* The Innate Abilities as cards side by side, under the Gift Dice (the user's ask, 2026-12-01). */
+/* The Gift's introduction as large and plain as the cards' text under it (the user's ask, 2026-12-01). */
+.pc-sheet .pc-gift-intro { font-size: 15px; line-height: 1.4; font-style: normal; color: var(--pc-ink); }
+.pc-sheet .pc-innate-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.pc-sheet .pc-ability.pc-card { padding: 8px 10px; border: 2px solid var(--pc-accent); border-radius: 6px; background: var(--pc-soft); }
+.pc-sheet .pc-ability.pc-card ~ .pc-ability.pc-card { border-top: 2px solid var(--pc-accent); }
+/* The cards' names large, in the display font (the user's ask, 2026-12-01). */
+.pc-sheet .pc-ability.pc-card .pc-ability-title { margin-bottom: 4px; font-size: 28px; line-height: 32px; }
+/* The Special Abilities' names ("Level N" and the name), as large as the cards' (the user's ask, 2026-12-01). */
+.pc-sheet .pc-special .pc-ability-title { font-size: 28px; line-height: 32px; }
+.pc-sheet .pc-locked-fold > summary { cursor: pointer; }
+.pc-sheet .pc-locked-fold[open] > summary { margin-bottom: 2px; }
+.pc-sheet .pc-mishaps { display: flex; flex-direction: column; }
+/* The Mishaps fold (the user's ask, 2026-12-01): its heading is the summary, as large and glowing as
+   the page's other heads, closed until opened. */
+.pc-sheet .pc-mishaps-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
+.pc-sheet .pc-mishaps-fold[open] > summary { margin-bottom: 4px; }
+.pc-sheet .pc-mishap { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 1.4; }
+.pc-sheet .pc-mishap ~ .pc-mishap { border-top: 1px solid var(--pc-rule); }
+.pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-display); font-size: 24px; font-weight: 700; }
+.pc-sheet .pc-mishap-text::before { content: ": "; }
+
+/* Buttons: Air Bladder's 34px, with the theme's border. */
+.pc-sheet .pc-button {
+  width: auto;
+  height: 34px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--pc-accent);
+  border-radius: 4px;
+  background: var(--pc-paper-color);
+  color: var(--pc-ink);
+  font-family: var(--pc-body);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-sheet .pc-button i { margin-right: 5px; }
+.pc-sheet .pc-button:hover { background: var(--pc-accent); box-shadow: none; }
+.pc-sheet .pc-button.pc-inline { height: 26px; min-height: 26px; padding: 0 8px; font-size: 14px; }
+.pc-sheet .pc-button:disabled { opacity: 0.45; cursor: default; }
+.pc-sheet .pc-button:disabled:hover { background: var(--pc-paper-color); box-shadow: none; }
+.pc-sheet .pc-icon {
+  width: 20px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-size: 15px;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+.pc-sheet .pc-icon:hover { color: var(--pc-failure); box-shadow: none; }
+.pc-sheet .pc-link {
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 28px;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.pc-sheet .pc-link:hover { color: var(--pc-failure); box-shadow: none; }
+
+/* The lists (Air Bladder's inventory): a top line, a line of column heads, 28px rows on hairlines. */
+.pc-sheet .pc-items { gap: 0; }
+.pc-sheet .pc-items-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; border-bottom: 1px solid var(--pc-rule); }
+.pc-sheet .pc-items-top-controls { display: flex; align-items: center; gap: 14px; }
+.pc-sheet .pc-head-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-size: 15px;
+  cursor: pointer;
+}
+.pc-sheet .pc-head-link:hover { color: var(--pc-failure); box-shadow: none; }
+.pc-sheet .pc-items-head, .pc-sheet .pc-item { display: grid; grid-template-columns: minmax(0, 1fr) 56px 96px 76px 116px; align-items: center; column-gap: 4px; }
+/* A consumable's uses (Air Bladder's marks): a filled circle a use left, a hollow one a use spent. */
+.pc-sheet .pc-uses { display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 9px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
+.pc-sheet .pc-uses i { margin: 0; }
+/* The quantity or uses as a button that opens the count dialog (count-dialog.mjs): the number as it was, a dotted underline on hover. */
+.pc-sheet .pc-count-btn {
+  width: auto;
+  height: 26px;
+  min-height: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: 26px;
+  cursor: pointer;
+}
+.pc-sheet .pc-count-btn:hover, .pc-sheet .pc-count-btn:focus-visible { background: var(--pc-soft); box-shadow: none; text-decoration: underline dotted; }
+/* A spent consumable: faded, with a Spent chip, until it is thrown away or a use restored. */
+.pc-sheet .pc-item.pc-spent .pc-item-title, .pc-sheet .pc-item.pc-spent .pc-uses { opacity: 0.5; }
+.pc-sheet .pc-spent-tag { flex: 0 0 auto; padding: 0 6px; border: 1px dashed var(--pc-ink); border-radius: 8px; color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; opacity: 0.75; }
+.pc-count-dialog .pc-count .hint { margin: 0 0 6px; }
+/* A weapon's attack: a d20 beside its die. */
+.pc-sheet .pc-die-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.pc-sheet .pc-attack { --button-size: 22px; flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; border: none; background: none; box-shadow: none; cursor: pointer; }
+.pc-sheet .pc-attack .pc-d20-icon { display: block; width: 20px; height: 20px; font-size: 18px; line-height: 20px; }
+.pc-sheet .pc-attack:hover, .pc-sheet .pc-attack:focus-visible { outline: none; box-shadow: none; background: none; }
+.pc-sheet .pc-attack:hover .pc-d20-icon, .pc-sheet .pc-attack:focus-visible .pc-d20-icon { opacity: 1; filter: drop-shadow(0 0 3px var(--pc-accent)) drop-shadow(0 0 7px var(--pc-accent)); }
+.pc-sheet .pc-items-features .pc-items-head, .pc-sheet .pc-items-features .pc-item { grid-template-columns: minmax(0, 1fr) 64px 48px; }
+.pc-sheet .pc-items-head { height: 20px; line-height: 20px; border-bottom: 1px solid var(--pc-rule); }
+.pc-sheet .pc-items-head .pc-num { text-align: center; }
+.pc-sheet .pc-item { height: 29px; line-height: 28px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
+.pc-sheet .pc-item:hover { background: var(--pc-wash); }
+.pc-sheet .pc-item.draggable { cursor: grab; }
+.pc-sheet .pc-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; }
+.pc-sheet .pc-item-img { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 24px; height: 28px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none; color: var(--pc-ink); cursor: pointer; }
+.pc-sheet .pc-item-img img { width: 22px; height: 22px; border: none; object-fit: cover; border-radius: 3px; }
+/* The kind of thing (scripts/chargen/order.mjs itemKind) where Foundry's own white picture would be:
+   a Font Awesome glyph in the row's ink, the same set and style as the give, edit and delete icons
+   (the user's pick, 2026-12-01, over game-icons silhouettes). */
+.pc-sheet .pc-kind-icon { font-size: 16px; line-height: 28px; opacity: 0.65; }
+.pc-sheet .pc-item-img:hover .pc-kind-icon { opacity: 1; }
+.pc-sheet .pc-item-img:hover { box-shadow: none; }
+.pc-sheet .pc-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A thing from her Gift (the user's ask, 2026-12-01): a small chip after its name, kept whole. */
+.pc-sheet .pc-gift-tag { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; background: var(--pc-soft); color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; }
+.pc-sheet .pc-item .pc-num { text-align: center; }
+.pc-sheet .pc-controls { display: flex; justify-content: flex-end; align-items: center; gap: 4px; opacity: 0.7; }
+.pc-sheet .pc-item:hover .pc-controls { opacity: 1; }
+.pc-sheet .pc-items-foot { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 2px; }
+.pc-sheet .pc-items-foot .pc-slots { margin-left: auto; font-size: 14px; color: var(--pc-ink-soft); }
+.pc-sheet .pc-drag-hint { display: inline-flex; align-items: center; gap: 4px; }
+.pc-sheet .pc-drag-hint i { opacity: 0.7; }
+.pc-sheet .pc-empty { padding: 4px; }
+
+/* The dialogs the sheet opens, and the market window, in the Princess's theme (sheet/theme.mjs): the
+   accent on the frame and title bar, the title in the display face, the sheet's paper and ink inside,
+   the buttons washed in the accent. Core's light scheme rides with them, for its own fields. */
+.pc-dialog .dialog-content p { margin: 0 0 8px; }
+.pc-themed.application { border: 2px solid var(--pc-accent); }
+.pc-themed.application > .window-header { background: var(--pc-accent); color: var(--pc-ink); border-bottom: 2px solid var(--pc-edge); }
+.pc-themed.application > .window-header .window-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; color: var(--pc-ink); }
+.pc-themed.application > .window-header button, .pc-themed.application > .window-header .header-control { color: var(--pc-ink); }
+.pc-themed.application > .window-content { background: var(--pc-paper-color); color: var(--pc-ink); font-family: var(--pc-body); font-size: 15px; }
+.pc-themed.application > .window-content button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: var(--pc-ink); }
+.pc-themed.application > .window-content button:hover, .pc-themed.application > .window-content button:focus-visible { background: var(--pc-accent); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
+.pc-themed.application > .window-content .form-footer button[autofocus], .pc-themed.application > .window-content .form-footer button.default { border-width: 2px; font-weight: 700; }
+
+/* Chat cards, in the theme of the Princess who speaks them (sheet/theme.mjs). */
+.pc-chat {
+  padding: 8px 10px;
+  border: 4px double var(--pc-edge);
+  border-radius: 8px;
+  background: #f8f6f8;
+  color: #4e3f3f;
+}
+.pc-chat .pc-chat-title {
+  margin: 0 0 4px;
+  border-bottom: 2px solid var(--pc-accent);
+  font-family: var(--pc-display);
+  font-size: var(--font-size-18, 18px);
+  font-weight: 600;
+  color: #4e3f3f;
+}
+.pc-chat .pc-chat-line { margin: 0; font-size: var(--font-size-12, 12px); }
+.pc-chat .pc-chat-result {
+  margin: 4px 0 0;
+  text-align: center;
+  font-family: var(--pc-display);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.pc-chat .pc-success { color: #4a5d4e; }
+.pc-chat .pc-failure { color: #8e444a; }
+.pc-chat .pc-doubles { font-weight: 700; }
+.pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
+.pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 1; }
+.pc-chat .pc-mishap-text::before { content: ": "; }
+.pc-chat .pc-hint { color: #5a504c; }
+.pc-chat .pc-chat-item-head { display: flex; align-items: center; gap: 8px; }
+.pc-chat .pc-chat-item-head .pc-chat-title { flex: 1; }
+.pc-chat .pc-chat-item-img { width: 36px; height: 36px; border: none; border-radius: 4px; object-fit: cover; }
+.pc-chat .pc-chat-text { margin: 4px 0; font-size: var(--font-size-13, 13px); }
+.pc-chat .pc-chat-text p { margin: 0 0 4px; }
+.pc-chat .pc-chat-roll {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px;
+  border: 2px solid var(--pc-edge);
+  border-radius: 6px;
+  background: var(--pc-accent);
+  color: #4e3f3f;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pc-chat .pc-chat-roll:hover { background: #f8f6f8; color: #4e3f3f; box-shadow: 0 0 4px var(--pc-accent); }
+.pc-chat.pc-offer .pc-offer-button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: #4e3f3f; }
+.pc-chat.pc-offer .pc-offer-button:hover { background: var(--pc-accent); }
+/* The creation card (chargen/create.mjs) in the same dress. */
+.pc-card { padding: 8px 10px; border: 4px double var(--pc-edge); border-radius: 8px; background: #f8f6f8; color: #4e3f3f; }
+.pc-card .pc-card-title h3 { border-bottom: 2px solid var(--pc-accent); font-family: var(--pc-display); color: #4e3f3f; }
+
+/* The Creation page (scripts/sheet/chargen-mode.mjs, templates/sheet/chargen.hbs) */
+.pc-sheet .pc-chargen-tools .pc-row { flex-wrap: wrap; gap: 8px; }
+.pc-sheet .pc-spacer { flex: 1; }
+.pc-sheet .pc-steps .pc-item { grid-template-columns: 10em minmax(0, 1fr) 84px; }
+.pc-sheet .pc-step-label { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--pc-ink-soft); }
+.pc-sheet .pc-step-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-sheet .pc-step-empty { border-bottom-style: dashed; }
+.pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
+
+/* The title bar's creation-mode wand, lit while the mode is on */
+.pc-sheet .window-header [data-action="toggleChargen"].pc-on { color: var(--color-warm-2, #d9a35a); }
+.pc-sheet .window-header [data-action="toggleChargen"].pc-on:hover { color: var(--color-warm-1, #f2c882); }
+
+/* An offer card (give/offer.mjs, templates/chat/offer.hbs) */
+.pc-chat.pc-offer .pc-offer-state { margin: 2px 0 0; font-size: var(--font-size-12, 12px); font-style: italic; }
+.pc-chat.pc-offer .pc-offer-actions { display: flex; gap: 4px; }
+.pc-chat.pc-offer .pc-offer-actions:empty { display: none; }
+.pc-chat.pc-offer .pc-offer-button { flex: 1; margin-top: 6px; }
+
+/* The change log's card (changelog/): who changed what, one line each, in the whisper's colours. */
+.pc-chat.pc-change-log .pc-change-log-by { margin: 0 0 2px; font-size: var(--font-size-12, 12px); opacity: 0.8; }
+.pc-chat.pc-change-log ul { margin: 0; padding-left: 18px; }
+
+/* The attack dialog's Virtue choice (rolls.mjs weaponAttack). */
+.pc-dialog .pc-attack-virtues { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.pc-dialog .pc-attack-virtue { display: flex; align-items: center; gap: 6px; }
+
+/* The Game Master's dashboard (scripts/dashboard/; Air Bladder's Warden's Dashboard and Party sheet, in
+   the sheet's paper and default colours): two pages on the sheet's rail, each a paper panel. */
+.pc-dashboard > .window-content > .pc-tab { overflow: hidden; gap: 8px; }
+.pc-dashboard .pc-tables-body > .tab:not(.active) { display: none; }
+.pc-dashboard-nav { pointer-events: all; }
+.pc-dashboard-button { display: flex; align-items: center; gap: 8px; width: max-content; padding: 0 12px; height: 36px; font-weight: 600; }
+.pc-dashboard-button i { margin: 0; }
+
+/* The Party page: the folder's offer, the bulk bar, then the table, which scrolls both ways. */
+.pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pc-dashboard .pc-party-bulk select { width: auto; }
+.pc-dashboard .pc-party-bulk .pc-button { height: 28px; padding: 0 10px; font-size: 14px; }
+.pc-dashboard .pc-party-bulk .pc-button:disabled { opacity: 0.45; cursor: default; }
+.pc-dashboard .pc-party-drop-hint { margin-left: auto; font-size: 13px; }
+.pc-dashboard .pc-party-scroll { flex: 1; min-height: 0; overflow: auto; }
+.pc-dashboard .pc-party-table { width: 100%; margin: 0; border-collapse: collapse; background: none; border: none; font-size: 15px; }
+.pc-dashboard .pc-party-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 6px;
+  background: var(--pc-paper-color);
+  border-bottom: 2px solid var(--pc-accent);
+  color: var(--pc-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+.pc-dashboard .pc-party-table td { padding: 3px 6px; border-bottom: 1px solid var(--pc-rule); color: var(--pc-ink); vertical-align: middle; }
+.pc-dashboard .pc-party-table tbody tr:hover td { background: var(--pc-soft); }
+.pc-dashboard .pc-party-table tbody tr { cursor: grab; }
+.pc-dashboard .pc-party-table tr.pc-dragging td { opacity: 0.5; }
+.pc-dashboard .pc-party-table tr.pc-drop-target td { box-shadow: inset 0 2px 0 var(--pc-accent); background: var(--pc-soft); }
+.pc-dashboard .pc-party-num { text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pc-dashboard .pc-party-pick { width: 24px; text-align: center; }
+.pc-dashboard .pc-party-order { width: 40px; white-space: nowrap; color: var(--pc-ink-soft); }
+/* The name in the body face, bold: Pentacle's small letters read far smaller than the 15px around them. */
+.pc-dashboard .pc-party-name { min-width: 210px; max-width: 280px; }
+.pc-dashboard .pc-party-name a { display: flex; align-items: center; gap: 6px; font-family: var(--pc-body); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: normal; cursor: pointer; }
+.pc-dashboard .pc-party-name img { flex: 0 0 28px; }
+.pc-dashboard .pc-party-name img { width: 28px; height: 28px; object-fit: cover; border: 1px solid var(--pc-accent); border-radius: 4px; }
+.pc-dashboard .pc-party-wrap { min-width: 70px; }
+.pc-dashboard .pc-party-notes { min-width: 180px; }
+.pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
+.pc-dashboard .pc-party-ailment { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border: 1px solid var(--pc-failure); border-radius: 8px; color: var(--pc-failure); font-size: 12px; font-weight: 700; line-height: 18px; }
+.pc-dashboard .pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
+.pc-dashboard .pc-tone-warn { color: #9a6a1c; font-weight: 700; }
+
+/* The Tables page: the visibility, the tabs, then the pairs in a grid of two columns, the glyph in a
+   fixed box and the label left-aligned and wrapping. */
+.pc-dashboard .pc-tables-visibility { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pc-dashboard .pc-tables-visibility select { width: auto; }
+.pc-dashboard .pc-tables > nav.pc-tables-tabs { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; flex: 0 0 auto; margin: 0; border-bottom: 2px solid var(--pc-accent); }
+.pc-dashboard .pc-tables > nav.pc-tables-tabs > a.item { flex: 0 0 auto; padding: 4px 12px; border-radius: 6px 6px 0 0; color: var(--pc-ink); font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 26px; text-shadow: none; }
+.pc-dashboard .pc-tables-tabs .item.active { background: var(--pc-accent); }
+.pc-dashboard .pc-tables-body { flex: 1; min-height: 0; overflow-y: auto; }
+.pc-dashboard .pc-tables-head { margin: 10px 0 4px; }
+.pc-dashboard .pc-tables-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.pc-dashboard .pc-tables-pair { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
+.pc-dashboard .pc-tables-pair button { min-height: 30px; height: auto; margin: 0; border: 1px solid var(--pc-accent); background: var(--pc-paper-color); color: var(--pc-ink); box-shadow: none; }
+.pc-dashboard .pc-tables-pair button:hover { background: var(--pc-soft); }
+.pc-dashboard .pc-tables-roll { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; padding: 3px 8px; text-align: left; font-size: 15px; line-height: 1.25; }
+.pc-dashboard .pc-tables-roll i { flex: 0 0 18px; margin: 0; text-align: center; }
+.pc-dashboard .pc-tables-roll span { white-space: normal; overflow-wrap: anywhere; }
+.pc-dashboard .pc-tables-icon { flex: 0 0 30px; width: 30px; padding: 0; }
+.pc-dashboard .pc-tables-icon i { margin: 0; }
+
+/* A shown table: its window and its card. */
+.pumpkin-coach.pc-shown-table .pc-shown-title { font-weight: 700; font-size: 15px; }
+.pumpkin-coach.pc-shown-table .pc-shown-formula { margin-bottom: 4px; font-size: 12px; opacity: 0.75; }
+.pumpkin-coach.pc-shown-table .pc-shown-row { display: flex; gap: 8px; padding: 2px 0; border-top: 1px solid rgba(0, 0, 0, 0.12); }
+.pumpkin-coach.pc-shown-table .pc-shown-range { flex: 0 0 3em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pumpkin-coach.pc-shown-table .pc-shown-text { flex: 1; }
+.pumpkin-coach.pc-shown-table .pc-shown-text p { margin: 0; }
+.pc-shown-window .window-content { padding: 8px 12px; overflow-y: auto; max-height: 70vh; }
+
+/* The item sheet and the sheet of a character who is no Princess (sheet/item-sheet.mjs,
+   sheet/npc-sheet.mjs): themed windows (.pc-themed above) with one plain page. */
+.pc-item-sheet .pc-doc, .pc-npc-sheet .pc-doc { display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.pc-doc .pc-doc-head { display: flex; align-items: center; gap: 10px; }
+.pc-doc .pc-doc-img { flex: 0 0 64px; width: 64px; height: 64px; border: 2px solid var(--pc-accent); border-radius: 8px; object-fit: cover; background: var(--pc-soft); }
+.pc-doc .pc-doc-img[data-action] { cursor: pointer; }
+.pc-doc input.pc-doc-name { flex: 1 1 auto; height: 44px; border: none; border-bottom: 2px solid var(--pc-accent); border-radius: 0; background: transparent; color: var(--pc-ink); font-family: var(--pc-display); font-size: 30px; font-weight: 600; }
+.pc-doc .pc-doc-d20 { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font-size: 24px; }
+.pc-doc .pc-doc-d20 i { margin: 0; }
+.pc-doc .pc-doc-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.pc-doc .pc-doc-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--pc-ink-soft); }
+.pc-doc .pc-doc-field input, .pc-doc .pc-doc-field select { width: 96px; height: 28px; background: var(--pc-paper-color); color: var(--pc-ink); border: 1px solid var(--pc-rule); font-size: 15px; font-variant: normal; letter-spacing: 0; }
+.pc-doc .pc-doc-field input[type="text"] { width: 150px; }
+.pc-doc .pc-doc-roll { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
+.pc-doc .pc-doc-roll legend, .pc-doc .pc-doc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
+.pc-doc .pc-doc-rollbtn { flex: 0 0 auto; width: auto; height: 28px; padding: 0 10px; }
+.pc-doc .pc-doc-prose { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 120px; }
+.pc-doc .pc-doc-prose prose-mirror { flex: 1 1 auto; min-height: 100px; }
+.pc-npc .pc-npc-virtues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pc-npc .pc-npc-virtue { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 2px solid var(--pc-accent); border-radius: 8px; }
+.pc-npc .pc-npc-test { width: 100%; height: 30px; font-family: var(--pc-display); font-size: 20px; }
+.pc-npc .pc-npc-virtue input { width: 72px; height: 44px; text-align: center; font-size: 28px; font-weight: 700; background: var(--pc-paper-color); color: var(--pc-ink); border: 1px solid var(--pc-rule); }
+.pc-npc .pc-npc-pair { display: flex; align-items: center; gap: 4px; font-variant: normal; }
+.pc-npc .pc-npc-pair input { width: 56px; }
+.pc-npc .pc-npc-ailments { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.pc-npc .pc-npc-tick { display: flex; align-items: center; gap: 6px; }
+.pc-npc .pc-npc-list-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--pc-accent); }
+.pc-npc .pc-npc-add { width: auto; height: 26px; padding: 0 8px; font-size: 13px; }
+.pc-npc .pc-npc-item { display: grid; grid-template-columns: 1fr 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
+.pc-npc .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; }
+.pc-npc .pc-npc-item button.pc-npc-name, .pc-npc .pc-npc-item span.pc-npc-name { justify-self: start; text-align: left; font-weight: 600; }
+.pc-npc .pc-npc-num { text-align: center; }
+.pc-npc .pc-npc-controls { display: flex; justify-content: flex-end; }

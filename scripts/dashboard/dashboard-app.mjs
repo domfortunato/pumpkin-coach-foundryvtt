@@ -1,0 +1,349 @@
+/* global CONFIG, CSS, Hooks, document, foundry, game, ui */
+/**
+ * The Game Master's dashboard (the user's ask, 2026-12-01: modelled on Air Bladder's Warden's
+ * Dashboard and Party sheet, no calendar): one window, two pages on the sheets' thumb rail.
+ *
+ * - **Party** (party.mjs): the party's table, in marching order, with the bulk buttons.
+ * - **Tables** (rows.mjs, tables.mjs): the world's roll tables on four tabs (the books' character
+ *   creation tables, the Gifts' tables, the GM's Market tables, the GM's other tables), each a
+ *   roll button, an eye that shows it to the players, and a link that opens it; one visibility
+ *   choice for the rolls.
+ *
+ * Game Master only: one button at the top of the left column opens it (Air Bladder's), and
+ * `openDashboard` refuses anyone else. Each page keeps its own size; the window pops out with the
+ * title bar's button, as the sheet does.
+ */
+import { SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { MARKET_PREFIX } from '../market/stock.mjs'
+import { giftRows } from '../sheet/gift-view.mjs'
+import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
+import { PartyPage, partyContext } from './party.mjs'
+import { TABLE_TABS, tableGroups } from './rows.mjs'
+import { rollTable, showTable } from './tables.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+
+/** The rolls' visibility when the window opens: the GM alone, as Air Bladder's. */
+const DEFAULT_MODE = 'gm'
+
+/** Each Tables tab's icon, worn by its buttons too. */
+const TAB_ICONS = { creation: 'fa-wand-magic-sparkles', gifts: 'fa-gift', market: 'fa-store', yours: 'fa-table-list' }
+
+/** Each page's opening size; what the GM resizes one to is kept for the session. */
+export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 } }
+const pageSizes = {}
+
+/** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
+const RAIL_ROOM = 64
+
+const sizeOfPage = page => {
+  const size = { ...(pageSizes[page] ?? PAGE_SIZE[page] ?? PAGE_SIZE.tables) }
+  const room = document.documentElement.clientWidth - RAIL_ROOM
+  if (room > 0 && size.width > room) {
+    size.width = room
+    size.left = preferredRailSide() === 'left' ? RAIL_ROOM : 0
+  }
+  return size
+}
+
+export class Dashboard extends foundry.applications.api.HandlebarsApplicationMixin(foundry.applications.api.ApplicationV2) {
+  static DEFAULT_OPTIONS = {
+    id: 'pumpkin-coach-dashboard',
+    // `pc-sheet` gives it the sheet's paper, type and rail; `pc-dashboard` its own blocks.
+    classes: ['pumpkin-coach', 'pc-sheet', 'pc-dashboard', RAILED],
+    window: { title: 'PUMPKINCOACH.Dashboard.Title', icon: 'fa-solid fa-crown', resizable: true },
+    position: { ...PAGE_SIZE.party },
+    actions: {
+      rollTable: Dashboard.#onRollTable,
+      showTable: Dashboard.#onShowTable,
+      openTable: Dashboard.#onOpenTable,
+      openSheet: Dashboard.#onOpenSheet,
+      partyBulk: Dashboard.#onPartyBulk,
+      fileParty: Dashboard.#onFileParty
+    }
+  }
+
+  static PARTS = {
+    rail: { template: `${SYSTEM_PATH}/templates/sheet/tab-rail.hbs` },
+    party: { template: `${SYSTEM_PATH}/templates/dashboard/party.hbs`, scrollable: ['.pc-party-scroll'] },
+    tables: { template: `${SYSTEM_PATH}/templates/dashboard/tables.hbs`, scrollable: ['.pc-tables-body'] }
+  }
+
+  /** Two groups, so core fills no `context.tabs`: `_prepareContext` prepares both. */
+  static TABS = {
+    page: {
+      initial: 'party',
+      tabs: [
+        { id: 'party', icon: 'fa-solid fa-users', label: 'PUMPKINCOACH.Dashboard.Page.Party' },
+        { id: 'tables', icon: 'fa-solid fa-table-list', label: 'PUMPKINCOACH.Dashboard.Page.Tables' }
+      ]
+    },
+    tables: {
+      initial: 'creation',
+      tabs: TABLE_TABS.map(id => ({ id, label: `PUMPKINCOACH.Dashboard.Tab.${id}` }))
+    }
+  }
+
+  /** The Party page's behaviour: its ticks, drags, drops and notes. */
+  party = new PartyPage(this)
+
+  async _prepareContext (options) {
+    const context = await super._prepareContext(options)
+    context.pageTabs = this._prepareTabs('page')
+    const tableTabs = this._prepareTabs('tables')
+    const names = Object.fromEntries(giftRows().map(r => [r.n, r.name]))
+    const giftName = n => names[n] ? F('PUMPKINCOACH.Import.GiftTitle', { n, gift: names[n] }) : F('PUMPKINCOACH.Import.GiftN', { n })
+    const groups = tableGroups(game.tables.contents, { giftName, prefix: MARKET_PREFIX, lang: game.i18n.lang })
+    const HEADS = { creation: 'PUMPKINCOACH.Dashboard.Group.creation', sheet: 'PUMPKINCOACH.Dashboard.Group.sheet', shared: 'PUMPKINCOACH.Dashboard.Group.shared' }
+    context.tablePanels = TABLE_TABS.map(id => ({
+      ...tableTabs[id],
+      icon: TAB_ICONS[id],
+      empty: !groups[id].length,
+      emptyText: L(`PUMPKINCOACH.Dashboard.Empty.${id}`),
+      groups: groups[id].map(g => ({
+        head: g.head == null ? null : (HEADS[g.head] ? L(HEADS[g.head]) : g.head),
+        tables: g.tables.map(t => ({ id: t.id, label: id === 'market' ? t.name.slice(MARKET_PREFIX.length).trim() || t.name : t.name, icon: TAB_ICONS[id] }))
+      }))
+    }))
+    context.modes = Object.entries(CONFIG.ChatMessage.modes).map(([value, cfg]) => ({ value, label: L(cfg.label), selected: value === DEFAULT_MODE }))
+    return context
+  }
+
+  async _preparePartContext (partId, context, options) {
+    context = await super._preparePartContext(partId, context, options)
+    if (partId === 'rail') {
+      const tabs = Object.values(context.pageTabs).map(tab => ({ ...tab, tip: L(tab.label) }))
+      return { ...context, tabs, railShown: true, editable: false }
+    }
+    if (partId === 'party') {
+      this.party.pruneTicks()
+      Object.assign(context, partyContext(this.party.picks, this.party.ailment))
+    }
+    return context
+  }
+
+  /** Turning a page hands the window that page's size; popped out, every page fills the window. */
+  changeTab (tab, group, options = {}) {
+    if (group !== 'page' || !this.rendered || options._deferred) return super.changeTab(tab, group, options)
+    const from = this.tabGroups.page
+    if (from === tab && !options.force) return
+    if (isPrimaryDetached(this)) {
+      super.changeTab(tab, group, { ...options, updatePosition: false })
+      fitDetached(this)
+      return
+    }
+    if (from && !this.minimized) pageSizes[from] = { width: this.position.width, height: this.position.height }
+    super.changeTab(tab, group, { ...options, updatePosition: false })
+    this.setPosition(sizeOfPage(tab))
+  }
+
+  async _onFirstRender (context, options) {
+    await super._onFirstRender(context, options)
+    this.party.bindFrame(this.element)
+  }
+
+  async _onRender (context, options) {
+    await super._onRender(context, options)
+    const el = this.element
+    el.dataset.theme = 'default'
+    if ((options.parts ?? []).includes('party')) {
+      const party = el.querySelector(':scope > .window-content > .pc-party')
+      if (party) this.party.bind(party)
+    }
+    placeRailSoon(this)
+  }
+
+  /** The visibility choice survives the Tables part's redraw (core restores no field's value). */
+  _preSyncPartState (partId, newElement, priorElement, state) {
+    super._preSyncPartState(partId, newElement, priorElement, state)
+    if (partId === 'tables') state.messageMode = priorElement.querySelector('[name=messageMode]')?.value
+  }
+
+  _syncPartState (partId, newElement, priorElement, state) {
+    super._syncPartState(partId, newElement, priorElement, state)
+    if (partId !== 'tables') return
+    const select = newElement.querySelector('[name=messageMode]')
+    if (select && state.messageMode && state.messageMode in CONFIG.ChatMessage.modes) select.value = state.messageMode
+  }
+
+  /** The visibility picked for the rolls. */
+  get messageMode () {
+    const value = this.element?.querySelector('[name=messageMode]')?.value
+    return value in CONFIG.ChatMessage.modes ? value : DEFAULT_MODE
+  }
+
+  /** A button off while its work runs, so a double click does it once; focus put back after. */
+  async #whileDisabled (button, work) {
+    const doc = button.ownerDocument ?? document
+    const hadFocus = doc.activeElement === button
+    button.disabled = true
+    try {
+      return await work()
+    } finally {
+      button.disabled = false
+      if (hadFocus) (button.isConnected ? button : (button.id ? this.element?.querySelector(`#${CSS.escape(button.id)}`) : null))?.focus()
+    }
+  }
+
+  static async #onRollTable (_event, target) {
+    const table = game.tables.get(target.closest('[data-table]')?.dataset.table)
+    if (!table) return ui.notifications.warn('PUMPKINCOACH.Dashboard.NoTable', { localize: true })
+    await this.#whileDisabled(target, () => rollTable(table, this.messageMode))
+  }
+
+  /** The eye: public by design, whatever the visibility choice says. */
+  static async #onShowTable (_event, target) {
+    const table = game.tables.get(target.closest('[data-table]')?.dataset.table)
+    if (!table) return ui.notifications.warn('PUMPKINCOACH.Dashboard.NoTable', { localize: true })
+    await this.#whileDisabled(target, () => showTable(table))
+  }
+
+  static #onOpenTable (_event, target) {
+    const table = game.tables.get(target.closest('[data-table]')?.dataset.table)
+    table?.sheet?.render({ force: true })
+  }
+
+  static #onOpenSheet (_event, target) {
+    game.actors.get(target.closest('[data-actor-id]')?.dataset.actorId)?.sheet?.render({ force: true })
+  }
+
+  static async #onPartyBulk (_event, target) {
+    await this.#whileDisabled(target, () => this.party.runBulk(target.dataset.bulk))
+  }
+
+  static async #onFileParty (_event, target) {
+    await this.#whileDisabled(target, () => this.party.fileParty())
+  }
+
+  _getFrameButtons (options) {
+    return [
+      ...super._getFrameButtons(options),
+      { action: 'detach', icon: 'fa-solid fa-arrow-up-right-from-square', label: 'PUMPKINCOACH.Dashboard.PopOut' }
+    ]
+  }
+
+  _getHeaderControls () {
+    return super._getHeaderControls().filter(c => c.action !== 'detach')
+  }
+
+  _onDetach (from, to) {
+    super._onDetach(from, to)
+    const page = this.tabGroups.page
+    if (page && !this.minimized) pageSizes[page] = { width: this.position.width, height: this.position.height }
+    this.#syncPopOut()
+    placeRailSoon(this)
+  }
+
+  _onAttach (from, to) {
+    super._onAttach(from, to)
+    this.#syncPopOut()
+    this.setPosition(sizeOfPage(this.tabGroups.page ?? 'party'))
+    placeRailSoon(this)
+  }
+
+  _onPosition (position) {
+    super._onPosition(position)
+    placeRail(this, position)
+  }
+
+  #syncPopOut () {
+    const button = this.element?.querySelector('.window-header button[data-action="detach"]')
+    if (button) button.hidden = !this._canDetach()
+  }
+}
+
+/* -------------------------------------------- */
+/*  Opening it                                  */
+/* -------------------------------------------- */
+
+let dashboard = null
+
+/** Whether the dashboard is on (its world setting). */
+export const dashboardEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.dashboard))
+
+/**
+ * Open the dashboard, the one window reused, on the page asked for, else the page it was left on.
+ * Open already, it comes forward and redraws. Game Master only.
+ * @param {{page?: 'party'|'tables'}} [options]
+ */
+export const openDashboard = async ({ page } = {}) => {
+  if (!game.user.isGM) {
+    ui.notifications.warn('PUMPKINCOACH.Dashboard.GMOnly', { localize: true })
+    return null
+  }
+  const want = ['party', 'tables'].includes(page) ? page : null
+  dashboard ??= new Dashboard()
+  if (dashboard.rendered) {
+    await dashboard.render({ force: true })
+    if (want) dashboard.changeTab(want, 'page')
+    return dashboard
+  }
+  if (want) dashboard.tabGroups.page = want
+  return dashboard.render({ force: true, position: sizeOfPage(dashboard.tabGroups.page ?? 'party') })
+}
+
+/** The open dashboard, for the probes; null when none. */
+export const currentDashboard = () => dashboard?.rendered ? dashboard : null
+
+/** Redraw the Party page soon and once. */
+export const refreshParty = () => { if (dashboard?.rendered) dashboard.party.queueRender() }
+
+/** Redraw the Tables page soon and once. */
+export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['tables'] }) }, 150)
+
+export const DASHBOARD_BUTTON_ID = 'pumpkin-coach-dashboard-button'
+
+/**
+ * The one button that opens it: labelled, at the top of core's left column beside the scene
+ * controls, above the scene navigation (Air Bladder's). For a Game Master, while the dashboard is on.
+ */
+export const placeDashboardButton = () => {
+  const existing = document.getElementById(DASHBOARD_BUTTON_ID)
+  if (!game.user?.isGM || !dashboardEnabled()) {
+    existing?.closest('nav')?.remove()
+    return
+  }
+  const column = document.getElementById('ui-left-column-2')
+  if (!column || existing) return
+  const nav = document.createElement('nav')
+  nav.className = 'flexcol pc-dashboard-nav'
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.id = DASHBOARD_BUTTON_ID
+  button.className = 'ui-control pc-dashboard-button'
+  const icon = document.createElement('i')
+  icon.className = 'fa-solid fa-crown'
+  icon.setAttribute('inert', '')
+  const label = document.createElement('span')
+  label.textContent = L('PUMPKINCOACH.Dashboard.Title')
+  button.append(icon, label)
+  button.addEventListener('click', () => {
+    openDashboard().catch(err => {
+      console.error('Pumpkin Coach | the dashboard could not open', err)
+      ui.notifications.error('PUMPKINCOACH.Dashboard.Failed', { localize: true })
+    })
+  })
+  nav.append(button)
+  column.prepend(nav)
+}
+
+/**
+ * The button on the scene navigation's render and at `ready`, and the hooks that keep an open
+ * dashboard current. They fire on every client and cost a property read where no dashboard is open.
+ */
+export const registerDashboard = () => {
+  const worldTable = doc => !doc?.pack
+  Hooks.on('createRollTable', doc => { if (worldTable(doc)) refreshTables() })
+  Hooks.on('deleteRollTable', doc => { if (worldTable(doc)) refreshTables() })
+  Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) refreshTables() })
+  const princess = actor => actor?.type === 'character'
+  Hooks.on('createActor', actor => { if (princess(actor)) refreshParty() })
+  Hooks.on('updateActor', actor => { if (princess(actor)) refreshParty() })
+  Hooks.on('deleteActor', actor => { if (princess(actor)) refreshParty() })
+  for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
+  for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') refreshParty() })
+  Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })
+  Hooks.on('renderSceneNavigation', placeDashboardButton)
+  Hooks.once('ready', placeDashboardButton)
+}

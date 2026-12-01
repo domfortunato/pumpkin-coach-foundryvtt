@@ -1,0 +1,358 @@
+/* global game, ui, foundry, document, globalThis, location, Event */
+// Helpers for the browser probes in tools/dev (e2e-*.mjs): each is a `dev:<name>` script in
+// package.json, run against a Foundry world on this system
+// enabled and the GM's books set and built (tools/dev/settle-world.mjs does both):
+//
+//   FOUNDRY_URL=http://<host>:<port> npm run dev:setup
+//
+// A probe prints one line per check and a summary line last, and exits 0 only when everything passed:
+//
+//   "  ok    <what>"  a check that passed     "  FAIL  <what>"  a check that failed
+//   "PASS 7/7 checks on <url>" or "FAIL 6/7 checks on <url>"
+//
+// A probe that hangs is stopped by its watchdog, which says "exceeded <n>ms: treating as a hang".
+// MB_TIME_SCALE (a number, default 1) stretches every wait and the watchdog, for slow machines.
+// MB_SHOTS is where screenshots of a failure go (default tools/dev/out).
+//
+// The rules every probe keeps:
+// - It prints no text from the books: counts, keys and the system's own words only. A failing
+//   check says what it saw as a number or a key, never a row (CLAUDE.md, "Content policy").
+// - It leaves the world as it found it: whatever it makes carries PROBE_TAG in its name, so `sweep`
+//   removes what a probe that died left behind. It never deletes or edits the built tables.
+
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import path from 'node:path'
+
+export const FOUNDRY_URL = (process.env.FOUNDRY_URL ?? '').replace(/\/$/, '')
+if (!FOUNDRY_URL) {
+  console.error('FOUNDRY_URL is required: the Foundry server to probe, e.g. FOUNDRY_URL=http://<host>:30000')
+  process.exit(2)
+}
+export const SYSTEM_ID = 'pumpkin-coach'
+/** Foundry's minimum supported resolution; below it, it logs a console error. */
+export const VIEWPORT = { width: 1600, height: 1000 }
+export const TIME_SCALE = Math.max(1, Number(process.env.MB_TIME_SCALE) || 1)
+export const SHOTS = process.env.MB_SHOTS ?? path.resolve('tools/dev/out')
+/** In the name of everything a probe creates. */
+export const PROBE_TAG = '[pc-probe]'
+
+export const scaled = (ms) => Math.round(ms * TIME_SCALE)
+
+/**
+ * One probe's checks and summary line.
+ *
+ *   const p = probe('dev:setup')
+ *   p.check(cond, 'what was expected', 'what was seen instead')
+ *   await p.finish()   // runs the cleanups, prints the summary, closes the browser, exits
+ */
+export function probe (label, { watchdogMs = 300000 } = {}) {
+  let passed = 0
+  let total = 0
+  const errors = []
+  const warnings = []
+  let browser = null
+  const pages = []
+  const cleanups = []
+
+  const check = (cond, what, seen) => {
+    total++
+    if (cond) {
+      passed++
+      console.log(`  ok    ${what}`)
+    } else {
+      console.log(`  FAIL  ${what}${seen === undefined ? '' : ` (saw: ${typeof seen === 'string' ? seen : JSON.stringify(seen)})`}`)
+    }
+    return Boolean(cond)
+  }
+
+  const summary = () => {
+    const good = passed === total && total > 0
+    console.log(`\n${good ? 'PASS' : 'FAIL'} ${passed}/${total} checks on ${FOUNDRY_URL} (${label})`)
+    return good
+  }
+
+  async function runCleanups () {
+    while (cleanups.length) {
+      const fn = cleanups.pop()
+      try { await fn() } catch (err) { console.log(`  note  cleanup: ${String(err?.message ?? err).split('\n')[0]}`) }
+    }
+  }
+
+  // A hang is the worst failure: it costs the run its time and says nothing. Undo what can be undone,
+  // close the browser (a parked GM session would disturb the next probe) and exit with what was seen.
+  const ms = scaled(watchdogMs)
+  const timer = setTimeout(async () => {
+    console.log(`  FAIL  ${label} exceeded ${ms}ms: treating as a hang`)
+    total++
+    await Promise.race([runCleanups(), new Promise(resolve => setTimeout(resolve, 5000))]).catch(() => {})
+    await Promise.race([browser?.close(), new Promise(resolve => setTimeout(resolve, 2000))]).catch(() => {})
+    summary()
+    process.exit(1)
+  }, ms)
+  timer.unref()
+
+  async function newPage () {
+    browser ??= await chromium.launch()
+    const page = await (await browser.newContext({ viewport: VIEWPORT })).newPage()
+    watchPage(page, errors, warnings)
+    pages.push(page)
+    return page
+  }
+
+  return {
+    check,
+    errors,
+    warnings,
+    /** Something to undo however the probe ends; run last-registered first. */
+    cleanup: (fn) => cleanups.push(fn),
+    /** A browser page joined to the world as the Gamemaster, watched for errors. */
+    async gmPage () {
+      const page = await newPage()
+      await joinAs(page)
+      return page
+    },
+    /** Another page, in its own browser context (its own session), joined as the named user. */
+    async pageAs (name) {
+      const page = await newPage()
+      await joinAs(page, name)
+      // Log this user out before anything deletes it. A probe's temporary user is deleted by a cleanup
+      // registered before this page opened, and cleanups run last-first, so this runs ahead of it: close
+      // the page, then wait until another page sees the user go inactive. Foundry 14.371's server keeps a
+      // user deleted while connected in its active-user list until it restarts, and every /join after that
+      // throws (2026-11-27; 14.370 pruned it).
+      cleanups.push(async () => {
+        await page.context().close().catch(() => {})
+        const other = pages.find(pg => pg !== page && !pg.isClosed())
+        if (!other) return
+        const gone = await until(other, (n) => game.users.getName(n)?.active !== true, name, { timeout: 15000 }).catch(() => true)
+        if (!gone) console.log(`  note  cleanup: ${name} still shows as active after its page closed`)
+      })
+      return page
+    },
+    /** A screenshot into SHOTS, named for the probe; never fails the probe. */
+    async shot (page, name) {
+      try {
+        fs.mkdirSync(SHOTS, { recursive: true })
+        const file = path.join(SHOTS, `${label.replace(/[^a-z0-9-]+/gi, '_')}-${name}.png`)
+        await page.screenshot({ path: file })
+        console.log(`  note  screenshot ${file}`)
+      } catch (err) { console.log(`  note  no screenshot: ${String(err?.message ?? err).split('\n')[0]}`) }
+    },
+    /** Record a thrown error as a failed check, with a screenshot of every page. */
+    async threw (err) {
+      const lines = String(err?.message ?? err).split('\n')
+      check(false, `the probe ran to the end without throwing: ${err?.name ?? 'Error'}: ${lines[0]}`)
+      // Playwright's call log (what it waited for, what was in the way) follows the first line
+      for (const l of lines.slice(1, 12)) if (l.trim()) console.log(`        ${l.trim()}`)
+      for (const [i, page] of pages.entries()) if (!page.isClosed()) await this.shot(page, `threw-${i}`)
+    },
+    async finish () {
+      clearTimeout(timer)
+      await runCleanups()
+      if (errors.length) {
+        console.log('\nconsole errors:')
+        for (const e of errors.slice(0, 10)) console.log(`  ${e}`)
+      }
+      check(errors.length === 0, 'no console errors, page errors or missing system files', `${errors.length}, listed above`)
+      await browser?.close().catch(() => {})
+      process.exit(summary() ? 0 : 1)
+    }
+  }
+}
+
+/**
+ * Console errors, page errors and any of this system's files that 404, minus what headless Chromium
+ * and core always raise; warnings are kept apart (a probe checks the ones it cares about).
+ */
+export function watchPage (page, errors = [], warnings = []) {
+  const ignore = [
+    /requires a screen resolution/i,
+    /hardware acceleration/i,
+    // A race inside core's notification UI (it re-queries its own card after an animation).
+    /Cannot set properties of null \(setting 'hidden'\)[\s\S]*#postNotification/
+  ]
+  const keep = (t) => !ignore.some(re => re.test(t))
+  page.on('console', m => {
+    const url = m.location()?.url ?? ''
+    const where = url ? ` [${url.replace(FOUNDRY_URL, '')}]` : ''
+    // A resource from another site that the box's network could not fetch is the network's
+    // trouble: kept as a warning, never failed on. The system itself asks no other site for anything.
+    const offsite = /^Failed to load resource: net::/.test(m.text()) && url && !url.startsWith(FOUNDRY_URL)
+    if (m.type() === 'error' && offsite) warnings.push(`${m.text()}${where}`)
+    else if (m.type() === 'error' && keep(m.text())) errors.push(`${m.text()}${where}`)
+    else if (m.type() === 'warning') warnings.push(`${m.text()}${where}`)
+  })
+  page.on('pageerror', e => {
+    const frames = String(e.stack ?? '').split('\n').slice(1, 5).map(s => s.trim()).join(' <- ')
+    const t = `pageerror: ${e.message}${frames ? `\n    at ${frames}` : ''}`
+    if (keep(t)) errors.push(t)
+  })
+  page.on('response', r => {
+    if (r.status() === 404 && r.url().includes(`/systems/${SYSTEM_ID}/`)) errors.push(`404 ${r.url().replace(FOUNDRY_URL, '')}`)
+  })
+  return { errors, warnings }
+}
+
+/** Deprecation warnings that name this system (a deprecation's stack names the file that called it). */
+export const systemWarnings = (warnings, since = 0) =>
+  warnings.slice(since).filter(w => /pumpkin-coach/i.test(w) && /deprecat|since v?\d+|until v?\d+/i.test(w))
+
+/**
+ * Join as the Gamemaster (the role-4 user), or as the user named, whichever join form this build
+ * draws: a typed `username` on 14.367 and 14.368, a `userId` dropdown from 14.369 (which disables a
+ * user already in the world: that is waited out, since a parked session would skew the probe).
+ */
+export async function joinAs (page, name = null) {
+  await page.goto(`${FOUNDRY_URL}/join`, { waitUntil: 'networkidle', timeout: scaled(60000) })
+  const deadline = Date.now() + scaled(20000)
+  for (;;) {
+    await page.waitForSelector('select[name="userid" i] option[value]:not([value=""]), input[name="username"]',
+      { state: 'attached', timeout: scaled(30000) })
+    const r = await page.evaluate((name) => {
+      const raw = globalThis.game?.users
+      const users = raw?.contents ?? (Array.isArray(raw) ? raw : [])
+      const user = name ? users.find(u => u.name === name) : users.find(u => u.role === 4)
+      if (!user) return { picked: null }
+      const id = user.id ?? user._id
+      const select = document.querySelector('select[name="userid" i]')
+      if (select) {
+        const opt = [...select.options].find(o => o.value === id)
+        if (!opt) return { picked: null }
+        if (opt.disabled || user.active === true) return { busy: user.name }
+        select.value = id
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        return { picked: user.name }
+      }
+      const field = document.querySelector('input[name="username"]')
+      if (!field) return { picked: null }
+      if (user.active === true) return { busy: user.name }
+      field.value = user.name
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+      return { picked: user.name }
+    }, name)
+    if (r.picked) break
+    if (!r.busy) throw new Error(`join: the world has no ${name ? `user "${name}"` : 'Gamemaster user'} to join as`)
+    if (Date.now() > deadline) throw new Error(`join: "${r.busy}" already holds a session in this world (a parked tab or an orphaned probe browser)`)
+    await page.waitForTimeout(2000)
+    await page.goto(`${FOUNDRY_URL}/join`, { waitUntil: 'networkidle', timeout: scaled(60000) })
+  }
+  await page.locator('button[type="submit"][name="join"], form#join-game button[type="submit"]').first().click({ timeout: scaled(15000) })
+  await waitReady(page, 'after the join')
+}
+
+/** Wait for game.ready and the system's API; on a timeout, say what the page showed. */
+export async function waitReady (page, when) {
+  try {
+    await page.waitForFunction((id) => globalThis.game?.ready === true && (game.system.id !== id || Boolean(game.pumpkinCoach)),
+      SYSTEM_ID, { timeout: scaled(90000) })
+  } catch (err) {
+    const shown = await page.evaluate(() => `${location.pathname}: ${document.title}: ${document.body?.innerText?.replace(/\s+/g, ' ').slice(0, 300)}`).catch(() => '?')
+    throw new Error(`the world never became ready ${when}; the page showed ${shown}`)
+  }
+  await dismissChrome(page)
+}
+
+export async function reload (page) {
+  await page.reload({ waitUntil: 'networkidle', timeout: scaled(60000) })
+  await waitReady(page, 'after a reload')
+}
+
+/** Tours, notifications and framed windows (the system's welcome) cover the page; clear them. */
+export async function dismissChrome (page) {
+  await page.evaluate(async () => {
+    try { for (const t of globalThis.game?.tours?.contents ?? []) if (t.status === 'in-progress') t.exit() } catch { /* no tours */ }
+    document.querySelectorAll('.tour-overlay, .tour.active').forEach(e => e.remove())
+    try { globalThis.ui?.notifications?.clear?.() } catch { /* pre-ready */ }
+    document.querySelectorAll('#notifications > li').forEach(e => e.remove())
+    for (const app of [...(globalThis.foundry?.applications?.instances?.values() ?? [])]) {
+      if (app.hasFrame && app.rendered) await app.close({ animate: false }).catch(() => {})
+    }
+  }).catch(() => {})
+}
+
+/** Poll in the page until fn(arg) returns a truthy value, or give up and return it falsy. */
+export async function until (page, fn, arg, { timeout = 15000, every = 150 } = {}) {
+  const end = Date.now() + scaled(timeout)
+  let v
+  do {
+    v = await page.evaluate(fn, arg)
+    if (v) return v
+    await page.waitForTimeout(every)
+  } while (Date.now() < end)
+  return v
+}
+
+/**
+ * Delete every chat message, Actor, world Item and User a probe made (PROBE_TAG in its name, or in
+ * the speaker's name for a message). Returns how many went.
+ */
+export async function sweep (page) {
+  return page.evaluate(async (tag) => {
+    let n = 0
+    const mine = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag)
+    for (const coll of [game.messages, game.actors, game.items, game.users]) {
+      const ids = coll.filter(d => mine(d) && !(coll === game.users && d.id === game.user.id)).map(d => d.id)
+      if (ids.length) {
+        await coll.documentClass.deleteDocuments(ids)
+        n += ids.length
+      }
+    }
+    return n
+  }, PROBE_TAG)
+}
+
+/** The route of one of the system's own script files, for `await import(...)` inside page.evaluate. */
+export const systemScript = (rel) => `/systems/${SYSTEM_ID}/scripts/${rel}`
+
+/**
+ * A Princess rolled by the system's generator, named with PROBE_TAG, deleted (with her chat cards)
+ * when the probe ends; `owner` (a user id) gets OWNER on her. Returns her id, or null.
+ */
+export async function rolledPrincess (p, page, name, { owner = null } = {}) {
+  const id = await page.evaluate(async ({ name, owner }) => {
+    const actor = await game.pumpkinCoach.createPrincess({ name, sheet: false })
+    if (!actor) return null
+    if (owner) await actor.update({ [`ownership.${owner}`]: 3 })
+    return actor.id
+  }, { name: `${PROBE_TAG} ${name}`, owner })
+  if (id) {
+    p.cleanup(() => page.evaluate(async (id) => {
+      const msgs = game.messages.filter(m => m.speaker?.actor === id).map(m => m.id)
+      if (msgs.length) await ChatMessage.deleteDocuments(msgs) // eslint-disable-line no-undef
+      await game.actors.get(id)?.delete()
+    }, id))
+  }
+  return id
+}
+
+/**
+ * A temporary Player user named with PROBE_TAG, deleted when the probe ends (its page, opened later
+ * with pageAs, is logged out first). Returns { id, name }.
+ */
+export async function probeUser (p, page, name) {
+  const full = `${PROBE_TAG} ${name}`
+  const id = await page.evaluate(async (name) => (await foundry.documents.User.create({ name, role: 1 })).id, full)
+  p.cleanup(() => page.evaluate((id) => game.users.get(id)?.delete(), id))
+  return { id, name: full }
+}
+
+/** The ids of chat messages posted from now on: `const fresh = await messagesSince(page)`, later `await fresh()`. */
+export async function messagesSince (page) {
+  const before = await page.evaluate(() => game.messages.map(m => m.id))
+  return () => page.evaluate((before) => game.messages.filter(m => !before.includes(m.id)).map(m => m.id), before)
+}
+
+/**
+ * Open a sidebar tab, expanded: a fresh world's sidebar starts collapsed, which leaves a tab's
+ * buttons and chat cards off the screen, where nothing can click them.
+ */
+export async function sidebarTab (page, tab) {
+  await page.evaluate(async (tab) => {
+    ui.sidebar.changeTab(tab, 'primary')
+    if (!ui.sidebar.expanded) ui.sidebar.expand()
+  }, tab)
+  await until(page, () => ui.sidebar.expanded, null, { timeout: 5000 })
+  await page.waitForTimeout(scaled(500))
+}

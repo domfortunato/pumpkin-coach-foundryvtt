@@ -1,0 +1,602 @@
+/**
+ * Read roll tables out of the Game Master's own rulebook PDFs.
+ *
+ * Pure functions over pdf.js text content (items with a string and a position), with no Foundry
+ * dependency, so the same code runs in the GM's browser (the import) and in Node for development
+ * (tools/dev/catalogue-check.mjs, against local PDFs; its output is never committed). Nothing here
+ * holds the books' text: only how their tables are laid out.
+ *
+ * Ported from Base Knavery's rulebook-tables.js and extended for these books: entries numbered with
+ * a period ("7. Something") or as doubles ("3s–Something"), range entries ("3-5:" with the text on
+ * the lines below), tables that stand side by side in parts of a page (a region as fractions of
+ * the width), a heading that ends a region (`above`), unnumbered lists, labelled paragraphs,
+ * paragraphs that open with a name and a colon, a Gift's name set large over its introduction,
+ * and the small "(1)" slot markers the book sets a little above or below a weapon's name.
+ *
+ * A table is a numbered list in a region of one or more pages. Entries may stand in several
+ * sub-columns and may wrap over several lines; a line without a number joins the entry above it in
+ * its sub-column. Text above the table's first entry and bare page numbers are dropped.
+ */
+
+/** Items closer than this (PDF points) on one line join into one segment. */
+const JOIN_GAP = 7
+/** A bare entry number joins the text beside it across up to this gap. */
+const NUMBER_GAP = 22
+/** Lines whose baselines differ by less than this are one line. */
+const LINE_TOLERANCE = 2.5
+/** A line belongs to an entry whose number stands at most this far below it (a centred number). */
+const OWN_TOLERANCE = 7
+/** Entry starts further apart than this horizontally are different sub-columns. */
+const COLUMN_GAP = 18
+/** A slot marker "(1)" at most this far off its name's baseline, and this close after its end. */
+const MARKER_DY = 8
+const MARKER_GAP = 12
+/** Text set at least this fraction of the largest size above a Gift's items is its name. */
+const TITLE_SIZE = 0.9
+
+/** "17 Something", "17. Something", "3-5: Something" (a hyphen or an en dash). */
+const ENTRY = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*[.:]?\s+(\S.*)$/
+/** A number or a range standing alone: "17", "17.", "3–5:". */
+const BARE = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*[.:]?$/
+/** Doubles: "3s–Something", "3s - Something"; and "3s–" standing alone. */
+const DOUBLES_ENTRY = /^(\d)s\s*[-–—]\s*(\S.*)$/
+const DOUBLES_BARE = /^(\d)s\s*[-–—]?$/
+const MARKER = /^\(\d\)$/
+
+/**
+ * One page's text items, in PDF points with y growing downward from the top, each with its font
+ * size (a Gift's name is the largest text on its page).
+ * @param {{items: object[]}} textContent  pdf.js page.getTextContent()
+ * @param {number} pageHeight
+ */
+export const pageItems = (textContent, pageHeight) => textContent.items
+  .filter(it => typeof it.str === 'string' && it.str.trim())
+  .map(it => ({ str: it.str, x: it.transform[4], y: pageHeight - it.transform[5], w: it.width, size: Math.hypot(it.transform[0], it.transform[1]) }))
+
+/** Whether an item starts inside a region: 'full', 'left', 'right', or { x: [from, to] } as fractions. */
+const inRegion = (it, region, pageWidth) => {
+  if (!region || region === 'full') return true
+  const mid = pageWidth / 2
+  if (region === 'left') return it.x < mid - 2
+  if (region === 'right') return it.x >= mid - 2
+  const [from, to] = region.x
+  return it.x >= from * pageWidth && it.x < to * pageWidth
+}
+
+const bareText = s => BARE.test(s.trim())
+
+/** Lines of one entry joined: a hyphen at a line's end carries the word over. */
+const joinLines = (acc, text) => (!text ? acc : !acc ? text : acc.endsWith('-') ? acc + text : `${acc} ${text}`)
+const byPosition = (a, b) => a.y - b.y || a.x - b.x
+
+/** A "(1)" set a little off its line joins the segment that ends just before it. */
+const attachMarkers = segs => {
+  const dropped = new Set()
+  for (const m of segs) {
+    if (!MARKER.test(m.text)) continue
+    let best = null
+    for (const s of segs) {
+      if (s === m || MARKER.test(s.text) || s.y === m.y) continue
+      const dy = Math.abs(s.y - m.y)
+      const gap = m.x - (s.x + s.w)
+      if (dy > MARKER_DY || gap < 0 || gap > MARKER_GAP) continue
+      if (!best || dy < best.dy) best = { s, dy }
+    }
+    if (best) {
+      best.s.text += ` ${m.text}`
+      best.s.w = m.x + m.w - best.s.x
+      dropped.add(m)
+    }
+  }
+  return segs.filter(s => !dropped.has(s))
+}
+
+/** Lines of segments in a region, between two baselines, top to bottom. */
+const segments = (items, { pageWidth, region = 'full', belowY = -Infinity, aboveY = Infinity }) => {
+  const kept = items.filter(it => inRegion(it, region, pageWidth) &&
+    it.y > belowY + LINE_TOLERANCE && it.y < aboveY - LINE_TOLERANCE)
+  // Where the entry numbers stand: x positions at which three or more bare numbers line up. A bare
+  // number there always starts a new segment, however close the end of a long entry before it.
+  const counts = new Map()
+  for (const it of kept) if (bareText(it.str)) counts.set(Math.round(it.x), (counts.get(Math.round(it.x)) ?? 0) + 1)
+  const numberXs = [...counts].filter(([, n]) => n >= 3).map(([x]) => x)
+  const atNumberColumn = it => bareText(it.str) && numberXs.some(x => Math.abs(x - it.x) <= 1.5)
+  const lines = []
+  for (const it of [...kept].sort(byPosition)) {
+    const line = lines.find(l => Math.abs(l.y - it.y) < LINE_TOLERANCE)
+    if (line) line.items.push(it)
+    else lines.push({ y: it.y, items: [it] })
+  }
+  const out = []
+  for (const line of lines) {
+    let seg = null
+    for (const it of line.items.sort((a, b) => a.x - b.x)) {
+      // A bare number joins the text beside it even across the wider gap a right-aligned numbering
+      // leaves ("1.      Something"); it never joins what is before it.
+      const bareNumber = seg && bareText(seg.text)
+      const startsEntry = seg && atNumberColumn(it)
+      const gap = seg ? it.x - (seg.x + seg.w) : Infinity
+      if (seg && !startsEntry && gap < (bareNumber ? NUMBER_GAP : JOIN_GAP)) {
+        const space = (bareNumber || gap > 0.8) && !seg.text.endsWith(' ') && !it.str.startsWith(' ')
+        seg.text += (space ? ' ' : '') + it.str
+        seg.w = it.x + it.w - seg.x
+        seg.size = Math.max(seg.size, it.size ?? 0)
+      } else {
+        seg = { x: it.x, y: line.y, w: it.w, size: it.size ?? 0, text: it.str }
+        out.push(seg)
+      }
+    }
+  }
+  for (const s of out) s.text = s.text.replace(/\s+/g, ' ').trim()
+  return attachMarkers(out.filter(s => s.text))
+}
+
+const plainQuotes = s => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').toLowerCase()
+const opens = (s, text) => plainQuotes(s.text).startsWith(plainQuotes(text))
+const sameColumn = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP
+
+/** A heading's baseline anywhere on the page: the first segment that starts with it, case-insensitive. */
+const headingY = (items, { pageWidth, text }) => {
+  const hit = segments(items, { pageWidth }).find(s => opens(s, text))
+  return hit ? hit.y : null
+}
+
+/** Both baselines a table lies between, or null when a named heading is not on the page. */
+const bounds = (items, { pageWidth, below, above }) => {
+  let belowY = -Infinity
+  let aboveY = Infinity
+  if (below) {
+    const y = headingY(items, { pageWidth, text: below })
+    if (y === null) return null
+    belowY = y
+  }
+  if (above) {
+    const y = headingY(items, { pageWidth, text: above })
+    if (y === null) return null
+    aboveY = y
+  }
+  return { belowY, aboveY }
+}
+
+/**
+ * Parse one region of one page into numbered entries in reading order.
+ *
+ * An entry starts at a number: "17. Something" on one line, "3-5:" alone above its lines, or a bare
+ * number standing in a column of numbers; with `entry: 'doubles'`, at "3s–Something". Every other
+ * line joins the entry in its sub-column whose number stands at most OWN_TOLERANCE below it and
+ * nearest above otherwise. A line before any entry in its sub-column is dropped, unless `wraps`
+ * says entries run on across sub-columns, when it continues the last entry of the sub-column before.
+ * @returns {{n:number, to:number, text:string}[]}
+ */
+export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return []
+  const segs = segments(items, { pageWidth, region, ...span })
+  const inRange = (n, to) => n >= first && to <= last && n <= to
+  const doubles = entry === 'doubles'
+
+  const startOf = s => {
+    const m = s.text.match(doubles ? DOUBLES_ENTRY : ENTRY)
+    if (m) {
+      const n = Number(m[1])
+      const to = doubles ? n : (m[2] ? Number(m[2]) : n)
+      const text = doubles ? m[2] : m[3]
+      // In a table of named entries, a numbered line that opens with no name ("4. Sing …" inside
+      // an entry's text) is part of the entry above, not a new one.
+      const ok = inRange(n, to) && !/^\d{1,3}$/.test(text.trim()) && (!named || opensWithName(text))
+      return ok ? { n, to, text, bare: false } : null
+    }
+    const b = s.text.match(doubles ? DOUBLES_BARE : BARE)
+    if (!b) return null
+    const n = Number(b[1])
+    const to = doubles ? n : (b[2] ? Number(b[2]) : n)
+    return inRange(n, to) ? { n, to, text: '', bare: true } : null
+  }
+  const parsed = new Map()
+  for (const s of segs) {
+    const p = startOf(s)
+    if (p) parsed.set(s, p)
+  }
+  // Entry starts: "N text", and a bare N where other entries' numbers stand, or everywhere when the
+  // table is set as bare numbers over their lines (a range table).
+  const withText = segs.filter(s => parsed.get(s)?.bare === false)
+  const numberXs = withText.map(s => s.x)
+  const bareStarts = segs.filter(s => parsed.get(s)?.bare === true &&
+    (!withText.length || numberXs.some(x => Math.abs(x - s.x) <= 6)))
+  const starts = [...withText, ...bareStarts]
+  if (!starts.length) return []
+
+  // Sub-columns, from where the entries start.
+  const xs = [...new Set(starts.map(s => Math.round(s.x)))].sort((a, b) => a - b)
+  const cols = []
+  for (const x of xs) if (!cols.length || x - cols.at(-1) > COLUMN_GAP) cols.push(x)
+  const colOf = s => {
+    let c = 0
+    for (let i = 0; i < cols.length; i++) if (s.x >= cols[i] - COLUMN_GAP / 2) c = i
+    return c
+  }
+
+  const entries = starts.map(s => {
+    const { n, to, text } = parsed.get(s)
+    return { n, to, col: colOf(s), y: s.y, head: text, parts: [] }
+  }).sort((a, b) => a.col - b.col || a.y - b.y)
+
+  const startSet = new Set(starts)
+  for (const s of segs) {
+    if (startSet.has(s) || BARE.test(s.text)) continue
+    const col = colOf(s)
+    let owner = null
+    for (const e of entries) if (e.col === col && e.y <= s.y + OWN_TOLERANCE) owner = e
+    if (!owner && wraps) owner = entries.filter(e => e.col < col).at(-1) ?? null
+    if (owner) owner.parts.push({ y: s.y, text: s.text })
+  }
+
+  return entries
+    .map(e => {
+      const body = e.parts.sort((a, b) => a.y - b.y).reduce((acc, p) => joinLines(acc, p.text), '')
+      // A named entry set as a short line over its text ("1. Stargazer", then the text below) is
+      // given the colon the other layouts set, so every such row reads "Name: text".
+      const text = named && body && e.head && !e.head.includes(':') ? `${e.head}: ${body}` : joinLines(e.head, body)
+      return { n: e.n, to: e.to, text }
+    })
+    .filter(e => e.text)
+}
+
+/**
+ * Parse an unnumbered list: every line of the region between its headings is one entry, in order.
+ * @returns {{n:number, to:number, text:string}[]}
+ */
+export const parseList = (items, { pageWidth, region = 'full', below = null, above = null }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return []
+  const lines = []
+  for (const s of segments(items, { pageWidth, region, ...span })) {
+    const line = lines.find(l => Math.abs(l.y - s.y) < LINE_TOLERANCE)
+    if (line) line.text += ` ${s.text}`
+    else lines.push({ y: s.y, text: s.text })
+  }
+  return lines.sort((a, b) => a.y - b.y).map((l, i) => ({ n: i + 1, to: i + 1, text: l.text }))
+}
+
+/**
+ * Parse unnumbered paragraphs that each open with a name and a colon ("Tinker: You can …"),
+ * between the headings, in order: a line that opens that way starts an entry, every other line
+ * joins the entry above it in its column, and lines before any entry are dropped.
+ * @returns {{n:number, to:number, text:string}[]}
+ */
+export const parseHeaded = (items, { pageWidth, region = 'full', below = null, above = null, entry = 'name' }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return []
+  const entries = []
+  for (const s of segments(items, { pageWidth, region, ...span }).sort(byPosition)) {
+    if (BARE.test(s.text)) continue
+    const { name } = colonParts(s.text, entry)
+    if (name) entries.push({ x: s.x, y: s.y, parts: [s.text] })
+    else {
+      const owner = entries.filter(e => Math.abs(e.x - s.x) <= COLUMN_GAP).at(-1)
+      if (owner) owner.parts.push(s.text)
+    }
+  }
+  // Entries set in columns are read down each column in turn, left to right, not across.
+  const columns = []
+  for (const e of [...entries].sort((a, b) => a.x - b.x)) {
+    const column = columns.find(c => Math.abs(c.x - e.x) <= COLUMN_GAP)
+    if (column) column.entries.push(e)
+    else columns.push({ x: e.x, entries: [e] })
+  }
+  const ordered = columns.flatMap(c => c.entries.sort((a, b) => a.y - b.y))
+  return ordered.map((e, i) => ({ n: i + 1, to: i + 1, text: e.parts.reduce(joinLines, '') }))
+}
+
+/**
+ * Parse one labelled paragraph: the segment that opens with `label` and every segment below it in
+ * its column, down to the one that opens with `until` (or the foot of the region). The label itself
+ * is dropped. Null when the label is not on the page.
+ * @returns {string|null}
+ */
+export const parseParagraph = (items, { pageWidth, region = 'full', label, until = null }) => {
+  const segs = segments(items, { pageWidth, region })
+  const head = segs.find(s => opens(s, label))
+  if (!head) return null
+  const stop = until ? segs.find(s => s.y > head.y + LINE_TOLERANCE && sameColumn(s, head) && opens(s, until)) : null
+  const lines = segs
+    .filter(s => s.y >= head.y - LINE_TOLERANCE && (!stop || s.y < stop.y - LINE_TOLERANCE) && sameColumn(s, head))
+    .sort(byPosition)
+    .map(s => (s === head ? s.text.slice(label.length) : s.text).trim())
+    .filter(Boolean)
+  const text = lines.reduce(joinLines, '')
+  return text || null
+}
+
+/**
+ * Parse a Gift's head: above the segment that opens with `label`, the largest text in the region
+ * is the Gift's name (over one line or two) and the smaller text in the label's column is its
+ * introduction. Returns "NAME. Introduction", the name in capitals so the 'gift' row shape finds
+ * it; null when the label is not on the page.
+ * @returns {string|null}
+ */
+export const parseGiftHead = (items, { pageWidth, region = 'full', label }) => {
+  const segs = segments(items, { pageWidth, region })
+  const head = segs.find(s => opens(s, label))
+  if (!head) return null
+  const above = segs.filter(s => s.y < head.y - LINE_TOLERANCE && !BARE.test(s.text))
+  const max = Math.max(0, ...above.map(s => s.size))
+  if (!max) return null
+  const isTitle = s => s.size >= max * TITLE_SIZE
+  const title = above.filter(isTitle).sort(byPosition).map(s => s.text).join(' ').toUpperCase()
+  const intro = above.filter(s => !isTitle(s) && sameColumn(s, head)).sort(byPosition).map(s => s.text).reduce(joinLines, '')
+  return intro ? `${title}. ${intro}` : title
+}
+
+/**
+ * Parse a block of text: everything in the region between the headings, in reading order, as one
+ * text. Null when a heading is not on the page or the region is empty.
+ * @returns {string|null}
+ */
+export const parseBlock = (items, { pageWidth, region = 'full', below = null, above = null }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return null
+  const text = segments(items, { pageWidth, region, ...span }).sort(byPosition).map(s => s.text).reduce(joinLines, '')
+  return text || null
+}
+
+/** What a parser's pages are keyed by: a ref's source and PDF index, "core:16". */
+export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
+
+/**
+ * The kinds that are a list of `count` entries rather than numbered rows: a 'list', the 'headed'
+ * paragraphs, and 'amounts', a 'headed' table whose entries open with an amount ("5sp: …").
+ */
+export const listLike = spec => spec.kind === 'list' || spec.kind === 'headed' || spec.kind === 'amounts'
+const parserFor = spec => (spec.kind === 'list' ? parseList : spec.kind === 'headed' || spec.kind === 'amounts' ? parseHeaded : parseRegion)
+
+/**
+ * Parse a resolved table spec (catalogue.mjs resolveSpec: `refs`, and `append` with refs) over its
+ * pages, which map pageKey(ref) to { items, width }. `below` applies on the first page and `above`
+ * on the last. A 'paragraphs' or 'blocks' table reads one row per ref; `append` rows are each read off their
+ * own page. A ref whose source is not in `loaded` is unread, not missing: its rows are listed in
+ * `unread` and expected of no one.
+ * @returns {{rows: {range:[number,number], text:string}[], missing:number[], duplicates:number[], unread:number[]}}
+ */
+export const parseTable = (spec, pages, { loaded = null } = {}) => {
+  const refs = spec.refs ?? []
+  const isLoaded = ref => !loaded || loaded.has(ref.source)
+  const pageOf = ref => pages[pageKey(ref)] ?? null
+  const unread = []
+  if (spec.kind === 'paragraphs' || spec.kind === 'blocks') {
+    const rows = []
+    const missing = []
+    refs.forEach((ref, i) => {
+      const n = i + 1
+      if (!isLoaded(ref)) return unread.push(n)
+      const page = pageOf(ref)
+      const read = spec.kind === 'blocks'
+        ? p => parseBlock(p.items, { pageWidth: p.width, region: ref.region, below: spec.below, above: spec.above })
+        : p => parseParagraph(p.items, { pageWidth: p.width, region: ref.region, label: spec.label, until: spec.until })
+      const text = page ? read(page) : null
+      if (text) rows.push({ range: [n, n], text: tidy(text) })
+      else missing.push(n)
+    })
+    return { rows, missing, duplicates: [], unread }
+  }
+  const first = spec.first ?? 1
+  const last = listLike(spec) ? (spec.count ?? 0) : (spec.last ?? 100)
+  // A table whose every page is in a book not read is unread as a whole.
+  if (refs.length && refs.every(r => !isLoaded(r))) {
+    for (let n = first; n <= last; n++) unread.push(n)
+    return { rows: [], missing: [], duplicates: [], unread }
+  }
+  const all = []
+  refs.forEach((ref, i) => {
+    const page = pageOf(ref)
+    if (!page) return
+    all.push(...parserFor(spec)(page.items, {
+      pageWidth: page.width,
+      region: ref.region,
+      below: i === 0 ? spec.below : null,
+      above: i === refs.length - 1 ? spec.above : null,
+      first,
+      last,
+      wraps: spec.wraps,
+      entry: spec.kind === 'amounts' ? 'amount' : spec.entry,
+      named: spec.kind === 'colon'
+    }))
+  })
+  if (listLike(spec)) {
+    const rows = all.map((e, i) => ({ range: [i + 1, i + 1], text: tidy(e.text) }))
+    const missing = []
+    for (let n = rows.length + 1; n <= last; n++) missing.push(n)
+    return { rows, missing, duplicates: [], unread }
+  }
+  const byN = new Map()
+  const duplicates = []
+  const put = e => {
+    if (byN.has(e.n)) duplicates.push(e.n)
+    else byN.set(e.n, e)
+  }
+  for (const e of all) put(e)
+  for (const a of spec.append ?? []) {
+    if (!isLoaded(a.ref)) {
+      unread.push(a.n)
+      continue
+    }
+    const page = pageOf(a.ref)
+    const text = page ? parseGiftHead(page.items, { pageWidth: page.width, region: a.ref.region, label: a.label }) : null
+    if (text) put({ n: a.n, to: a.n, text })
+  }
+  const rows = [...byN.values()].sort((a, b) => a.n - b.n).map(e => ({ range: [e.n, e.to], text: tidy(e.text) }))
+  const missing = []
+  for (let n = first; n <= last; n++) {
+    if (unread.includes(n)) continue
+    if (!rows.some(r => n >= r.range[0] && n <= r.range[1])) missing.push(n)
+  }
+  return { rows, missing, duplicates, unread }
+}
+
+/** Typographic clean-up: spaces, and the PDF's ligature forms. */
+const tidy = text => text
+  .replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
+  .replace(/\s+([,.;:)])/g, '$1')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+/** The key of a table's name: lower case, accents dropped, runs of anything else one "-". */
+export const keyOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
+
+/* -------------------------------------------- */
+/*  Row shapes                                   */
+/* -------------------------------------------- */
+
+const GLUE = new Set(['and', 'a', 'an', 'of', 'the', 'or'])
+/** Small words a paragraph's name may hold inside it ("Song of the Sea", "Light in the Dark"). */
+const NAME_GLUE = new Set([...GLUE, 'is', 'in', 'on', 'to', 'for', 'with', 'at', 'by', 'from', 'up'])
+const CAPS_WORD = /^[A-Z][A-Z'’-]*[,.]?$/
+const SLOTS = /^\(\d\)$/
+/** "Name: text", the name at most this many words. */
+const NAME_WORDS = 6
+const COLON_ENTRY = /^([^:]{1,60}):\s+(\S.*)$/
+
+/** "A TAILOR" -> "A Tailor"; "(2)" and "&" stay; glue words stay lower unless first. */
+export const titleCase = s => s.split(/\s+/).map((w, i) => {
+  if (SLOTS.test(w) || w === '&') return w
+  const lower = w.toLowerCase()
+  if (GLUE.has(lower) && i > 0) return lower
+  return lower[0].toUpperCase() + lower.slice(1)
+}).join(' ')
+
+/** "X or Y": the two choices a row offers; a row without "or" is one choice. */
+export const choices = text => text.split(/\s+or\s+/i).map(s => s.trim()).filter(Boolean)
+
+/**
+ * The name a gift paragraph sets in capitals ("… a WILD HEART. Because …" -> "Wild Heart"): the first
+ * run of two or more capitalised words, else the first capitalised word, else null.
+ */
+export const giftName = text => {
+  const m = text.match(/\b([A-Z]{2,}(?:\s+[A-Z]{2,})+)\b/) ?? text.match(/\b([A-Z]{2,})\b/)
+  return m ? titleCase(m[1]) : null
+}
+
+/**
+ * A row that opens with a name in capitals, then its description: "A TAILOR Thimble hat" ->
+ * { name: "A Tailor", rest: "Thimble hat" }. "(2)", "&" and glue words may sit inside the name
+ * ("HELM (1) and a CLOAK (1)"), but the name never ends on a glue word.
+ */
+export const namedParts = text => {
+  const words = text.split(/\s+/)
+  let end = 0
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]
+    if (CAPS_WORD.test(w) || SLOTS.test(w) || w === '&') end = i + 1
+    else if (!GLUE.has(w.toLowerCase())) break
+  }
+  if (!end) return { name: '', rest: text }
+  return { name: titleCase(words.slice(0, end).join(' ').replace(/[,.]$/, '')), rest: words.slice(end).join(' ') }
+}
+
+/** Whether a run of words reads as a paragraph's name: short, each word capitalised or a small word. */
+const isEntryName = name => {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (!words.length || words.length > NAME_WORDS || !/^[A-Z]/.test(words[0])) return false
+  return words.every((w, i) => /^[A-Z]/.test(w) || (i > 0 && NAME_GLUE.has(w.toLowerCase())))
+}
+
+/**
+ * A paragraph that opens with its name and a colon: "Tinker: You can mend …" ->
+ * { name: "Tinker", rest: "You can mend …" }. A line whose text before the first colon does not
+ * read as a name is no entry: { name: "", rest: text }.
+ */
+/** An amount as an entry's name: a number and a short unit, with a few words after ("5sp", "100sp or more"). */
+const AMOUNT_NAME = /^\d+\s*[a-z]{1,4}(?:\s+[a-z]+){0,3}$/i
+
+/**
+ * The name before the first ": " and the rest, or no name when the text does not open with one.
+ * `entry` is 'name' (a short capitalised name) or 'amount' (a number with its unit).
+ */
+export const colonParts = (text, entry = 'name') => {
+  const m = String(text ?? '').match(COLON_ENTRY)
+  const ok = m && (entry === 'amount' ? AMOUNT_NAME.test(m[1].trim()) : isEntryName(m[1]))
+  if (!ok) return { name: '', rest: String(text ?? '') }
+  return { name: m[1].trim(), rest: m[2].trim() }
+}
+
+/** Whether an entry's first line opens with its name: "Name: text", or a short name on its own. */
+const opensWithName = text => Boolean(colonParts(text).name) || isEntryName(text)
+
+/**
+ * A weapon row: "Ladle (1) d4 damage. Hot soup …" ->
+ * { name: "Ladle", slots: 1, damage: "d4", description: "Hot soup …" }; null when the row
+ * has no "dN damage".
+ */
+export const weaponParts = text => {
+  const m = text.match(/^(.+?)\s*(?:\((\d)\))?\s+d(\d+)\s+damage\.?\s*(.*)$/s)
+  if (!m) return null
+  return { name: m[1].trim(), slots: m[2] ? Number(m[2]) : null, damage: `d${m[3]}`, description: m[4].trim() }
+}
+
+/**
+ * Shape a parsed row for its table's kind, into what the roll table stores: a short `name` (what a
+ * roll shows) and, for the kinds that carry more, the full text as `description`.
+ *   gift            the name set in capitals; the paragraph
+ *   named           the name in capitals; what follows it
+ *   colon, headed   the name before the colon; what follows it
+ *   amounts         the amount before the colon ("5sp"); what follows it
+ *   weapon          the weapon's name; the whole row, so its slots and damage stay readable
+ *   else            the text as the name, no description
+ */
+export const shapeRow = (kind, row) => {
+  const base = { range: row.range }
+  if (kind === 'gift') {
+    const name = giftName(row.text)
+    return name ? { ...base, name, description: row.text } : { ...base, name: row.text, description: '' }
+  }
+  if (kind === 'named') {
+    const { name, rest } = namedParts(row.text)
+    return name ? { ...base, name, description: rest } : { ...base, name: row.text, description: '' }
+  }
+  if (kind === 'colon' || kind === 'headed' || kind === 'amounts') {
+    const { name, rest } = colonParts(row.text, kind === 'amounts' ? 'amount' : 'name')
+    return name ? { ...base, name, description: rest } : { ...base, name: row.text, description: '' }
+  }
+  if (kind === 'weapon') {
+    const w = weaponParts(row.text)
+    return w ? { ...base, name: w.name, description: row.text } : { ...base, name: row.text, description: '' }
+  }
+  return { ...base, name: row.text, description: '' }
+}
+
+/* -------------------------------------------- */
+/*  The review's text form                       */
+/* -------------------------------------------- */
+
+/** Rows as the review shows them: one per line, "N text" or "N-M text". */
+export const rowsToText = rows => rows
+  .map(r => (r.range[0] === r.range[1] ? `${r.range[0]} ${r.text}` : `${r.range[0]}-${r.range[1]} ${r.text}`))
+  .join('\n')
+
+/**
+ * Rows back from the review's text: a line's number or range ("7", "7.", "3-5:", "3–5"), then its
+ * text; a line without a number follows the line before.
+ * @returns {{range:[number,number], text:string}[]}
+ */
+export const parseRows = raw => {
+  const rows = []
+  let next = 1
+  for (const line of String(raw ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    const m = line.match(/^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?(?:[.:)]|\s)\s*(.+)$/)
+    let range
+    let text
+    if (m) {
+      const a = Number(m[1])
+      const b = m[2] ? Number(m[2]) : a
+      range = [Math.min(a, b), Math.max(a, b)]
+      text = m[3].trim()
+    } else {
+      range = [next, next]
+      text = line
+    }
+    next = range[1] + 1
+    rows.push({ range, text })
+  }
+  return rows
+}

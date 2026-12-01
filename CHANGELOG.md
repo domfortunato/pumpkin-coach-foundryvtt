@@ -1,0 +1,152 @@
+# Changelog
+
+## Unreleased
+
+- 2026-12-01: **Pumpkin Coach is now a game system of its own**, no longer a module on another
+  system: its own data models, a sheet for items and features and one for characters who are not
+  Princesses, its own fonts and dice icons, and Lydia Comer's portraits as the picker's default
+  gallery. Worlds made on the module's host system cannot be opened by it: start a new world and build
+  the tables from your books again.
+- 2026-12-01: the Game Master's dashboard, from a button at the top of the left column: a Party page (the
+  Party folder's Princesses in marching order, with what needs a look marked, notes, and bulk buttons to
+  mark or clear an Ailment and give back spent dice) and a Tables page (every roll table, to roll, show
+  the players or open).
+- 2026-12-01: Cancel in creation mode's picker no longer rolls the step at random, and Cancel in the
+  new count dialog changes nothing.
+- 2026-12-01: click a thing's quantity or uses in the Purse to change them: set a consumable's most
+  uses and uses left, give uses to anything (arrows, say), or take them away. A consumable with no
+  uses left fades, says Spent, and offers to be thrown away.
+- 2026-12-01: a long name shrinks to fit the name bar instead of being cut short.
+- 2026-12-01: roll cards (Virtue tests, the d20, pools, Heart Dice, Gift Dice, attacks, item rolls)
+  read in each player's own language, not the roller's. So do the creation card and the market's
+  note.
+- 2026-12-01: each book in the welcome has its own buy link, and the welcome scrolls when its list
+  of books outgrows the screen.
+- 2026-12-01: the welcome lists the three books as the separate purchases they are: the Core
+  Rulebook (required), The Princess and the Dragon, and The Secret of the Night Market, which
+  comes with the Bog Wisdom Gift.
+- 2026-12-01: the Purse, Special and Story pages' headings are as large as the Gifts page's.
+- 2026-12-01: the pumpkin in the foot carries the letters PC. The welcome opens with the Perils &
+  Princesses Compatible logo and the module's notice, then says plainly that your own purchased
+  copies of the books are needed, with links to buy them.
+  It names the Game Master as the one who needs them; the PC on the pumpkin is larger.
+- 2026-12-01: the Gift's introduction is as large as the abilities' text and no longer italic; the
+  Theme box is only as wide as its names; a pumpkin takes the logo's place in the foot.
+- 2026-12-01: fixes from a review against Foundry's documentation. Rolling creation steps quickly
+  (or Create clicked twice) no longer duplicates her things or makes two Princesses. Enter in the
+  attack dialog rolls plainly, not with advantage. A player whose role may not whisper still gets
+  the creation card, the market note and the change log to the Game Master, and a purchase no
+  longer reports failure after it went through. The market, import, welcome, portrait picker and
+  its file browser open in a popped-out sheet's window and move with it; the market shows the
+  right Princess when moved. Coins can no longer be dragged between Princesses; a thing moved,
+  bought or given goes to the bottom of her list. The market sells only gear from a Market table.
+  The chat card's roll button is for her owners. Dropping a weapon on the hotbar says why when the
+  role may not make script macros. The import window keeps the boxes as ticked, and edits in boxes
+  not built, after Build. A price the GM sets reaches every open market, and its box keeps focus.
+  Plurals and number lists follow the language; the Heart Points buttons have spoken labels.
+
+- 2026-12-01: the dialogs the sheet opens, the market window and the module's chat cards wear the
+  Princess's colour theme. The Theme select in the foot no longer runs under the notice.
+- 2026-12-01: the portrait picker of Air Bladder's: a click on the portrait (or its list button)
+  shows the pictures in the Game Master's portrait folder, a tile for each subfolder, with a
+  picture's address and the file browser; a die on the portrait rolls one from the same folder,
+  and the token's picture follows. A new setting names the folder. The things her Gift gave her
+  wear a Gift chip in the purse.
+- 2026-12-01: the foot of the sheet says who made the module and whose game it is.
+- 2026-12-01: the Gifts page opens on her Gift's name and introduction, then the Gift Dice, then
+  the Innate Abilities as cards side by side, the Special Abilities, the Mishaps in a fold, and
+  the Gift's talents and items as cards;
+  the Gift is chosen in creation mode only. A heart
+  and a gift lead the Heart Dice and Gift Dice titles. The name is larger, the Armor shield sits
+  level with the Heart Points bar, and the Story page's icon is a book with a heart.
+- 2026-12-01: her appearance moved from the purse to the head of the Virtues page, under Pronouns
+  and Level: two lines at rest, a click to edit. The Heart Dice are one line, the dice right after
+  their title and a short Roll button after them; their explanation is now the title's tooltip.
+- 2026-12-01: a weapon dragged from the purse onto the hotbar asks whether the macro is for
+  attacks at hand or ranged, and becomes a macro of that attack with a picture of the weapon.
+- 2026-12-01: a weapon in the purse has a d20 that makes its attack: Resolve at hand or Grace
+  ranged (the weapon's own chosen, and the player can switch), and a hit rolls the damage on the
+  same card, two dice on a critical 1. Lights, oil and food have uses in place of a quantity, as
+  Air Bladder's do: marks on the row with - and + to spend and restore one; they are counted from
+  a count leading the name or the book's bundle for one space, and are never stacked. More room
+  between the rail of pages and the rail of dice.
+- 2026-12-01: Heart Dice roll d4s again, as the rulebook has them (an earlier change the same day
+  had made them d6s); their tooltip, hint and chat card say d4. The Heart Dice are drawn as d4s
+  and the Gift Dice as d6s, a heart or a gift ending each row; a spent die is drawn in outline.
+  The Gifts page's section heads are larger and glow in the theme's colour.
+- 2026-12-01: her Gift shows under the portrait, glowing in the theme's colour, and opens the
+  Gifts page; the Heart Points bar's − and + sit at its edges, larger, with the words heavier;
+  the import lists the tables the sheet reads (the Virtue Examples and the new Ailments) in a
+  group of their own, and the sheet points the Game Master at the import while the Ailments
+  table is not built.
+- 2026-12-01: the Heart Dice moved into the head, under Pronouns; the Gift select heads the Gifts
+  page with the Gift Dice right under it, drawn as six-sided dice with gifts and a big roll
+  button; the Virtue names, their d20s and their values are larger, and the name and d20 glow
+  under the pointer; Heart Points is larger and stacked on the bar; the Ailments and Trauma run
+  one line across with larger boxes, and each Ailment's tooltip says what it does and how it
+  ends, from a new Ailments table read from your rulebook; the Purse is the shopping bag again;
+  a click on the logo in the foot opens the module's welcome.
+- 2026-12-01: the rail's pages run Virtues, Gifts, Purse, Story, Special, on bigger icons (the
+  Purse a sack of coins); a foot on every page holds the Theme and the Perils & Princesses
+  Compatible logo that suits it; the Heart Dice lead the Virtues page, drawn as dice with
+  hearts, with a Roll Heart Dice button; a Game Master option
+  lets players set their Heart Dice, 1 to 5, whatever the level; Heart Points is spelled out on
+  the bar and the slots line is gone from the Virtues page; the Gift select moved to the Gifts
+  page, beside the Gift Dice.
+- 2026-12-01: the sheet's dice (a d20, d6s, d4s) are a second rail of their own beneath the rail
+  of pages; Virtues is the first page, Story the second; the head (portrait, name, pronouns,
+  level, Theme and Gift) shows with the Virtues page only, so the other pages have the whole
+  window; the type is the system's own size again (15px text, the 20px labels and 28px
+  Virtue names of the first sheet, with no small capitals); the Virtues page is in the first
+  sheet's shape again, the three Virtues side by side and the rest beneath them; and the
+  portrait is larger.
+- 2026-11-30: the sheet's pages are a rail of icon tabs hung off the window's edge (left, or right by
+  each player's setting, moving over when that side of the screen has no room), and it always opens on Virtues. Each Virtue's name carries a d20 to test it, and what
+  the Virtue is tested for, with its examples, shows beside it and as its tooltip, from a new
+  Virtue Examples table read from your rulebook. Special Abilities above her level are folded away.
+  A new Princess's things are in order: weapons, armor and shields, the rest, lights (lamp oil under
+  its lamp), then food; things added later go to the bottom, and your own drag order stays (the
+  lists say a row can be dragged). Each row shows an icon of its kind (a sword, armor, a lantern,
+  a meal, coins, a sack) in place of Foundry's white bag. The sheet is laid out after Air
+  Bladder's, at its own width and type sizes: the name on a bar in the theme's colour, the Virtues
+  as rows with their examples beneath, a Heart Points bar with + and − and a fill, ruled blocks in
+  place of cards, and dense lists; its Theme and Gift choices are never cut short. A change log: changes to a Princess (Heart
+  Points, Virtues, Armor, level, ticked boxes, her things) are told in a card whispered to
+  everyone who can see her (a world setting turns it off).
+- 2026-11-30: fixes from the first Foundry review. Giving: an offer whose hand-over never finished
+  can be taken back and stands again by itself, and the receiver's copy is taken away again, so
+  nothing is doubled; the switch reaches cards already posted. The import keeps a corrected row
+  after Build, Enter in a path field reads instead of building, and a rebuild never empties a
+  table. A bought or given item no longer stacks onto a rolled one that a re-roll would take away.
+  Market tables sell compendium Items too. The sheet's rolls use core's message mode (no warning
+  on every roll); a viewer lowered to Limited no longer sees the owner's pages; an Observer sees
+  no dice they cannot use. A GM table formula the dice cannot read is rolled on its rows and
+  said. The welcome closes even when it cannot save. Texts: plurals, the picker's Cancel, the
+  doubles mark and the book names are the language file's; a warning that an uploaded PDF can
+  be fetched by every user of the world. The manifest links the readme, changelog, issues and
+  licence. Examples in the notes, comments and tests are the module's own words.
+- 2026-11-30: giving items: an offer card in the chat that the other Princess's owner accepts or declines,
+  settled between the two players' clients with no Game Master needed; drops onto another Princess's sheet or
+  token offer the item, or move it between two of your own.
+- 2026-11-30: the marketplace: a shop stocked from the tables built from the rulebook and from "Market: …"
+  tables, priced by the rulebook's tiers with the Game Master's own prices on top; a Princess pays in the
+  coins her kit gave her. The Gear Prices table joins the import.
+- 2026-11-30: a welcome window for the Game Master, once per version, with links to where the books are
+  bought and the first things to do; and a guide, from the module's settings, on how to use it.
+- 2026-11-30: creation mode on the Princess sheet: a Creation page where every step of character creation
+  is rolled again, picked by hand from its table, or taken away, her items following; "Roll the rest";
+  the Gift swapped from the head of the sheet; and a blank Princess, made with nothing rolled.
+- 2026-11-30: the print page: a button in the sheet's title bar prints the Princess on one page, A4 or
+  Letter, through the browser's print dialog.
+- 2026-11-30: tooltips on the Princess sheet, in the module's own words, each player's to turn off; and the
+  pop-out: a title bar button that moves the sheet into a browser window of its own, or a preference that
+  does it as the sheet opens.
+- 2026-11-30: the module's own Princess sheet (ApplicationV2), registered beside the system's sheet and by
+  default in its place: the system's five pages and fields; the Gift's text from the tables built from the
+  rulebook; Virtue tests, d20 and dice pools; the Gift Dice with their Mishap on doubles; item cards.
+- 2026-11-30: three books (the Core Rulebook, The Princess and the Dragon, the Bog Wisdom page), the Gifts'
+  own tables (items, talents, Innate Abilities, Special Abilities, Mishaps: 53 tables in all), and the Gift's
+  talents on the creation card.
+- 2026-11-29: the rulebook import (18 tables from the Core Rulebook) and the Princess generator.
+
+- 2026-11-29: project started. The module loads on the Perils & Princesses system and does nothing yet.

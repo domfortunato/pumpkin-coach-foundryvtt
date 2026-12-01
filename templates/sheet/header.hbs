@@ -1,0 +1,78 @@
+{{!-- The head of the Pumpkin Coach Princess sheet (scripts/sheet/princess-sheet.mjs), laid out after Air
+      Bladder's: the portrait beside the name as a bar, then Pronouns and Level, then the Heart Dice
+      under them (the user's ask, 2026-12-01), between them her appearance (moved from the Purse page,
+      the user's ask, 2026-12-01: her clothes, two lines at rest, a click opens the editor): her d4s, drawn as Font Awesome's d4, a heart before the title, a spent one
+      hollow, and their roll; with the GM's free option, the count her player set beside the title.
+      The Theme is in the foot of every page (footer.hbs), the Gift on the Gifts page. The head is the
+      Virtues page's: the stylesheet hides it while another page is open; a Limited viewer, who has
+      the Story page alone, keeps it (pc-head-always) without the Heart Dice. Under the portrait, her Gift,
+      glowing in the theme's colour, opens the Gifts page (the user's ask, 2026-12-01). The dice are on
+      the rail. The Heart Dice are one line (the user's ask, 2026-12-01): the title, the dice right after
+      it, a short Roll button; under the GM's free option the count wraps beneath. --}}
+<header class="pc-head{{#if limited}} pc-head-always{{/if}}">
+  <div class="pc-portrait-col">
+    <div class="pc-portrait">
+      <img class="pc-portrait-img" src="{{actor.img}}" alt="{{actor.name}}"{{#if editable}} data-action="editPortrait" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Portrait'}}"{{/if}}>
+      {{#if editable}}
+      {{!-- Air Bladder's two corner buttons: the list is the portrait's click said out loud, the die a
+            picture from the same folder of the GM's (shown while the folder has pictures). --}}
+      <span class="pc-portrait-buttons">
+        {{#if hasPortraits}}<button type="button" class="pc-portrait-btn pc-portrait-roll" data-action="rollPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Roll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Roll'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
+        <button type="button" class="pc-portrait-btn pc-portrait-pick" data-action="editPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Title'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Title'}}"><i class="fa-solid fa-list-ul" inert></i></button>
+      </span>
+      {{/if}}
+    </div>
+    {{#unless limited}}
+    <button type="button" class="pc-gift-chip" data-action="openGifts" data-always-live data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.GiftChipTip'}}"><span class="pc-colhead pc-gift-chip-label">{{localize "PUMPKINCOACH.Sheet.Gift"}}</span><span class="pc-gift-chip-name">{{#if giftTitle}}{{giftTitle}}{{else}}{{localize "PUMPKINCOACH.Sheet.NoGift"}}{{/if}}</span></button>
+    {{/unless}}
+  </div>
+  <div class="pc-identity">
+    <div class="pc-name-line">
+      <input type="text" name="name" class="pc-name" value="{{actor.name}}" placeholder="{{localize 'PUMPKINCOACH.Sheet.Name'}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}">
+    </div>
+    <div class="pc-id-line">
+      <label class="pc-id-field pc-pronouns-field">
+        <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Pronouns"}}</span>
+        <input type="text" name="system.pronouns.value" value="{{source.pronouns.value}}">
+      </label>
+      <label class="pc-id-field pc-level-field" data-pc-tip="level">
+        <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Level"}}</span>
+        <input type="number" name="system.level.value" value="{{level}}" min="1" step="1">
+      </label>
+    </div>
+    {{#unless limited}}
+    <div class="pc-id-field pc-appearance-field">
+      <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.AppearanceShort"}}</span>
+      <prose-mirror name="system.appearance" value="{{appearance.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{appearance.enriched}}}</prose-mirror>
+    </div>
+    <div class="pc-dice-panel pc-heart-dice">
+      <div class="pc-dice-row">
+        <i class="fa-solid fa-heart pc-dice-emblem" aria-hidden="true"></i>
+        {{#if heartDiceFree}}
+        <span class="pc-label pc-dice-title" data-pc-tip="heartDiceFree">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
+        {{else}}
+        <span class="pc-label pc-dice-title" data-pc-tip="heartDice">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
+        {{/if}}
+        <div class="pc-boxes pc-face-boxes">
+        {{#each heartDice}}
+        <label class="pc-box pc-face-die pc-heart-die{{#if beyond}} pc-beyond{{/if}}">
+          <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}}>
+          <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
+          <span class="pc-box-label">{{label}}</span>
+        </label>
+        {{/each}}
+        </div>
+        {{#if editable}}
+        <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><i class="fa-solid fa-dice" inert></i> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
+        {{/if}}
+        {{#if heartDiceFree}}
+        <label class="pc-heart-count" data-pc-tip="heartDiceCount">
+          <span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HeartDiceCount"}}</span>
+          <input type="number" name="flags.pumpkin-coach.heartDiceCount" value="{{heartDiceCount}}" min="1" max="5" step="1">
+        </label>
+        {{/if}}
+      </div>
+    </div>
+    {{/unless}}
+  </div>
+</header>

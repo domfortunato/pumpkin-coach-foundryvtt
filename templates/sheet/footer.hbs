@@ -1,0 +1,16 @@
+{{!-- The foot of every page (the user's asks, 2026-12-01): the Theme select; the system's notice, in the
+      user's words; then a Font Awesome pumpkin in the theme's accent with "PC" reversed out of it, in
+      the paper's colour (in place of the publisher's logo, which did not read at 40px and now heads
+      the welcome); a click on it opens the system's welcome, for anyone. --}}
+<footer class="pc-foot">
+  <label class="pc-select-field pc-theme-field" data-pc-tip="theme">
+    <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Theme"}}</span>
+    <select name="system.princessTheme.value">
+      {{#each themeOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+  </label>
+  <p class="pc-notice">{{localize "PUMPKINCOACH.Sheet.Notice"}}</p>
+  <button type="button" class="pc-compat-link" data-action="openWelcome" data-always-live aria-label="{{localize 'PUMPKINCOACH.Sheet.AboutModule'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.AboutModule'}}">
+    <span class="pc-foot-mark"><i class="fa-solid fa-pumpkin pc-foot-pumpkin" inert></i><span class="pc-foot-letters" aria-hidden="true">PC</span></span>
+  </button>
+</footer>
