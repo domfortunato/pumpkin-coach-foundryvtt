@@ -70,6 +70,9 @@ structure that would break on Foundry 15; the module repository is discontinued.
   mechanics may be built on; its text and art may not be reused; its own logo is never used, only
   the "Compatible" logos, unaltered; nothing may suggest an official or endorsed product; and the
   independence notice (`Sheet.Notice`, the README's head) shows where the system is published.
+- **The name is the maintainer's mark** (2026-12-01): "Pumpkin Coach™" in the README's title and
+  the welcome's, unregistered, so never ®; `LICENSE.txt` and the README say no licence here covers
+  the name. The manifest's title stays plain.
 - **Old worlds start fresh** (the maintainer's pick): a world cannot change its system, and no
   migration tool is built. Tables are built again from the books.
 

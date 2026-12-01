@@ -17,6 +17,7 @@
     "dev:give": "node tools/dev/e2e-give.mjs",
     "dev:changelog": "node tools/dev/e2e-changelog.mjs",
     "dev:dashboard": "node tools/dev/e2e-dashboard.mjs",
+    "dev:items": "node tools/dev/e2e-items.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"
   },

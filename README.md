@@ -1,4 +1,4 @@
-<h1 align="center">Pumpkin Coach</h1>
+<h1 align="center">Pumpkin Coach™</h1>
 
 <p align="center"><img src="assets/compatible/pp-compatible-full-light.svg" alt="Perils &amp; Princesses Compatible" width="320"></p>
 
@@ -90,5 +90,7 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
 - **Fonts:** SIL Open Font License 1.1, each with its licence in `fonts/`.
 - **The Perils & Princesses Compatible logo:** © Outrider Creative LLC, used unaltered under the
   Perils & Princesses 3rd party license; not covered by any licence above.
+- **The name:** Pumpkin Coach™ is a trademark of Dominic Bosco. The licences above cover the code,
+  art and fonts, not the name: a fork or a derived work needs a name of its own.
 - **Perils & Princesses** is © Outrider Creative LLC. Pumpkin Coach is not an official product and
   is not endorsed or sponsored by Outrider Creative LLC.

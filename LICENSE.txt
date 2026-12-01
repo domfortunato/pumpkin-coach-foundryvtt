@@ -10,6 +10,10 @@ THIS DISTRIBUTION IS NOT UNDER A SINGLE LICENCE. What ships under which:
      logos                 the Perils & Princesses 3rd party
                            license; NOT under any licence above
 
+THE NAME. "Pumpkin Coach" is a trademark of Dominic Bosco. None of the licences here grants any
+right to the name: a fork or a derived work may say what it is derived from, but must carry a
+name of its own.
+
 WHAT IS NOT HERE. No art and no game text from Perils & Princesses is distributed with Pumpkin
 Coach: no rules text, no tables, no pictures, no PDF. The one exception is the publisher's
 "Perils & Princesses Compatible" logo (section D). Game Masters must provide their own purchased
