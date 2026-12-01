@@ -470,7 +470,8 @@
 .pc-sheet .pc-heart-count { display: flex; align-items: center; gap: 6px; }
 /* The Heart Dice in the head on one line (the user's ask, 2026-12-01): title, dice, Roll; the GM's
    free option's count wraps to a line of its own beneath. */
-.pc-sheet .pc-heart-dice .pc-dice-row { column-gap: 12px; }
+/* 8px: the bundled heading face is wider than the old one, and the row must stay one line. */
+.pc-sheet .pc-heart-dice .pc-dice-row { column-gap: 8px; }
 .pc-sheet .pc-heart-dice .pc-heart-count { flex: 1 0 100%; }
 .pc-sheet .pc-heart-count input[type="number"] { width: 48px; text-align: center; }
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
