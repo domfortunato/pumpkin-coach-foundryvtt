@@ -507,7 +507,8 @@
       "Rail": "Pages",
       "DiceRail": "Dice",
       "DragHint": "Drag a row to change its place in the list.",
-      "ArmorFromGift": "Her Gift gives this while she wears no armor. Type a number to set it by hand."
+      "ArmorFromGift": "Her Gift gives this while she wears no armor. Type a number to set it by hand.",
+      "MoreBelow": "More below: scroll down"
     },
     "Tip": {
       "level": "Her level, 1 to 4. It decides how many Heart Dice and Gift Dice she has, and which of her Special Abilities are hers yet.",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2026-12-02: a sheet page with more below fades at its foot and shows a bouncing down-arrow that scrolls on; the sheet opens 860 tall, so the Virtues page fits whole with the session's Heart Dice row.
 - 2026-12-02: the extra Heart Die and Gift Die are hers only when granted (a toggle on the die, or
   her Gift's own ability); a roll offers no more dice than she has left, and none left rolls
   nothing; a Gift's own Armor while she wears no armor counts toward her Armor; core's Create Actor

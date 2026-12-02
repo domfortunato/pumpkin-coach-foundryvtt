@@ -815,6 +815,15 @@ try {
   const sessionLabel = await until(page, () => document.querySelector('.pc-sheet .pc-heart-count .pc-colhead')?.textContent.trim() || null, null, { timeout: 8000 })
   const wantLabel = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Sheet.HeartDiceCount'))
   p.check(sessionLabel === wantLabel && /session/i.test(sessionLabel ?? ''), 'the free count reads as the Heart Dice at the start of the session', sessionLabel)
+  // With the count's row in the head, the Virtues page still fits the sheet's opening size whole.
+  const fitsWhole = await page.evaluate(async (id) => {
+    const sheet = game.actors.get(id).sheet
+    sheet.setPosition({ height: sheet.options.position.height })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const tab = sheet.element.querySelector('.pc-tab-virtues')
+    return { height: Math.round(sheet.position.height), want: sheet.options.position.height, scroll: tab.scrollHeight, client: tab.clientHeight }
+  }, id)
+  p.check(fitsWhole.height < fitsWhole.want || fitsWhole.scroll <= fitsWhole.client + 1, "with the free count's row, the Virtues page fits the sheet's opening size without scrolling", fitsWhole)
   await sheet.locator('.pc-rest-buttons button[data-action="rest"]').first().click()
   await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
   await okButton.click()
@@ -884,9 +893,10 @@ try {
   const noneBefore = await page.evaluate(() => game.messages.contents.length)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
   await page.waitForTimeout(scaled(1500))
+  // Only roll cards count: the change log may post its own card for the ticks just made.
   const none = await page.evaluate((n) => ({
     dialog: Boolean(document.querySelector('.application.pc-dialog input[name="count"]')),
-    posted: game.messages.contents.length - n
+    posted: game.messages.contents.slice(n).filter(m => `${m.flavor}${m.content}`.includes('pc-chat-heart-dice')).length
   }), noneBefore)
   p.check(!none.dialog && none.posted === 0, 'with no Heart Dice left, the roll asks nothing and rolls nothing', none)
 
@@ -905,6 +915,31 @@ try {
   }, id)
   p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she wears no armor: 1, then 2 from level 4", unarmored)
   await page.evaluate(({ id, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift }), { id, gift: giftWas, off: DICE_OFF })
+
+  // "More below": a page that can scroll further shows the down-arrow and fades its foot; at the bottom
+  // both go, and a click on the arrow scrolls down.
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  const moreCue = await page.evaluate(async (id) => {
+    const sh = game.actors.get(id).sheet
+    sh.setPosition({ height: 520 })
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    await wait(400)
+    const tab = sh.element.querySelector('.pc-tab.active')
+    const cue = sh.element.querySelector(':scope > .pc-more')
+    const shown = Boolean(cue && !cue.hidden && tab?.classList.contains('pc-more-below'))
+    const top = tab.scrollTop
+    cue?.click()
+    await wait(700)
+    const scrolled = tab.scrollTop > top
+    tab.scrollTop = tab.scrollHeight
+    await wait(300)
+    const gone = Boolean(cue?.hidden && !tab.classList.contains('pc-more-below'))
+    sh.setPosition({ height: sh.options.position.height })
+    tab.scrollTop = 0
+    return { shown, scrolled, gone }
+  }, id)
+  p.check(moreCue.shown && moreCue.scrolled && moreCue.gone, 'a page with more below shows the down-arrow, which scrolls on, and both go at the bottom', moreCue)
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
 
   // The creation-mode wand.
   const wand = page.locator('.pc-sheet button[data-action="toggleChargen"]').first()

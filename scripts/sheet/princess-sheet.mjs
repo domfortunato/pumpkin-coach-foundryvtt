@@ -32,6 +32,7 @@ import { HEART_DICE_COUNT, HEART_DICE_SESSION, currentSession, heartCountLocked,
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
+import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
 import { serial } from '../serial.mjs'
@@ -78,7 +79,9 @@ const editable = fn => function (event, target) {
 export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
     classes: ['pumpkin-coach', 'pc-sheet', RAILED],
-    position: { width: 700, height: 800 },
+    // 860 tall: the Virtues page fits whole, with a little air, with the free Heart Dice option's count row in the head
+    // (it needed 22px more than 800; the maintainer saw it squashed, 2026-12-02). Widen, never shrink.
+    position: { width: 700, height: 860 },
     window: { resizable: true, contentClasses: ['pc-sheet-content'] },
     form: { submitOnChange: true },
     actions: {
@@ -155,6 +158,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /** The observer keeping her name fitted to its bar (fit-name.mjs), one per render. */
   #nameWatch = null
+  /** The "more below" cue on the open page (more-below.mjs). */
+  #more = null
 
   /**
    * A viewer with Limited permission sees the head and the Story page only; the Creation page is
@@ -312,6 +317,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     })
     this.#nameWatch?.disconnect()
     this.#nameWatch = watchName(el.querySelector('input.pc-name'))
+    this.#more?.disconnect()
+    this.#more = watchMore(this)
     this.#syncFrameButtons()
     // Hang the rail on the side with room for it, once this render is laid out.
     placeRailSoon(this)
@@ -327,7 +334,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     delete this.tabGroups.primary
     this.#nameWatch?.disconnect()
     this.#nameWatch = null
+    this.#more?.disconnect()
+    this.#more = null
     this.#wasCreating = false
+  }
+
+  /** A page turn draws nothing: the "more below" cue looks at the new page. */
+  changeTab (...args) {
+    super.changeTab(...args)
+    this.#more?.update()
   }
 
   /** The pop-out preference: a sheet that has just opened in the game window moves to one of its own. */

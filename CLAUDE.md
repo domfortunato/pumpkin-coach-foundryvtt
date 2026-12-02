@@ -293,8 +293,9 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   sheets and fonts the same size that they were originally"; and again the same day, at 14px
   text under 20px small-caps labels: "The font is still too small. I thought I asked you to set
   it back to the default size?"). So Air Bladder's structure, read from its `css/cairn.css` and
-  templates, at the sheet's original width and the system's own type: a **700px frame, 800 tall
-  by default** (the Virtues page fits it with a little air, the longer pages scroll as Air
+  templates, at the sheet's original width and the system's own type: a **700px frame, 860 tall
+  by default** (800 until 2026-12-02, when the free Heart Dice option's count row made the Virtues
+  page scroll and cut off the Ailments; the Virtues page fits it with a little air, the longer pages scroll as Air
   Bladder's do); the head, **shown with the Virtues page only** (the user's ask, 2026-12-01: a
   page turn is no render, so the stylesheet hides it by the open page with `:has()`, and a Limited
   viewer's sheet, Story alone, keeps it by `pc-head-always`), a grid of a **180px portrait**
@@ -402,6 +403,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   once-a-day limit is not kept: nothing here knows the time of day. **A roll offers no more dice
   than she has left** (the maintainer's ask, 2026-12-02): the count dialog's most is her unspent
   dice among the boxes she has, and with none left nothing is asked or rolled, and she is told.
+- **A page with more below says so** (the maintainer's ask, 2026-12-02, about a Gifts page cut off at
+  the window's foot; `sheet/more-below.mjs`): while the open page can scroll further, its foot fades
+  out (a mask on the page) and a round down-arrow in the theme's colour bobs over it, above the
+  sheet's foot (still under `prefers-reduced-motion`); a click scrolls down most of a page; at the
+  bottom both go. It is watched on render, page turn (`changeTab`), scroll, a fold opened and resize.
 - **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
   2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
   level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die
@@ -915,7 +921,7 @@ The module writes the field the template names; if upstream fixes the labels the
 
 ## The Princess sheet (2026-11-30)
 
-`PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×800, resizable, `submitOnChange`.
+`PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×860, resizable, `submitOnChange`.
 The head, shown with the Virtues page, holds the portrait (core's `editImage`), name, level and
 pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, candy, dragon, as a
 `data-theme` on the sheet with one accent variable each; Market gold was dropped, the user's call,

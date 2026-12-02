@@ -980,3 +980,41 @@
 .pc-npc .pc-npc-item button.pc-npc-name, .pc-npc .pc-npc-item span.pc-npc-name { justify-self: start; text-align: left; font-weight: 600; }
 .pc-npc .pc-npc-num { text-align: center; }
 .pc-npc .pc-npc-controls { display: flex; justify-content: flex-end; }
+
+/* "More below" (more-below.mjs; the maintainer's ask, 2026-12-02): while the open page can scroll
+   further, its foot fades out and a round down-arrow in the theme's colour sits over it, bouncing
+   gently (still, for a reader who asks for less motion); a click scrolls down. */
+.pc-sheet .pc-tab.pc-more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
+}
+.pc-sheet > .pc-more {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink));
+  border-radius: 50%;
+  background: var(--pc-accent);
+  color: var(--pc-ink);
+  font-size: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: pc-more-bob 1.6s ease-in-out infinite;
+}
+.pc-sheet > .pc-more[hidden] { display: none; }
+.pc-sheet > .pc-more:hover, .pc-sheet > .pc-more:focus-visible { outline: none; filter: brightness(1.06); box-shadow: 0 0 8px var(--pc-accent), 0 2px 6px rgba(0, 0, 0, 0.35); }
+@keyframes pc-more-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-sheet > .pc-more { animation: none; }
+}
