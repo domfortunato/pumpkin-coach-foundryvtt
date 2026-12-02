@@ -7,7 +7,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 
 <p align="center"><img src="art/lydia-comer/readme/Femme14.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme04.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme19.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme07.webp" alt="A portrait drawn by Lydia Comer" height="90"></p>
 
-> **Status: early.** Nothing has had a release yet.
+> **Status: early.** Version 0.1.0 is the first release.
 
 ## What is, and is not, in the box
 
@@ -65,8 +65,10 @@ Each feature has its own switch in the system's settings.
 - Foundry VTT v14 (build 368 or later)
 - Your own purchased PDFs, as described above
 
-Not released yet. Once it is, install it in Foundry with the manifest URL
-`https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json`.
+In Foundry's Setup screen, open **Game Systems**, choose **Install System**, paste this manifest
+URL into the **Manifest URL** box at the foot of the window, and press **Install**:
+
+`https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json`
 
 ## AI disclosure
 
