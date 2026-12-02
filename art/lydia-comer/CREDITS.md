@@ -15,6 +15,8 @@ from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its 
 
 The six drawings in `readme/` (250×250) are six of the gallery's characters in the artist's
 transparent cut, white-filled so they read on light and dark pages; they head the system's README.
+Four of them (the line under the README's opening) are reframed so their faces match in size:
+cropped closer, or set smaller in the square. Nothing is redrawn or recoloured.
 
 ## What was done to the files
 

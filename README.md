@@ -1,8 +1,9 @@
 <h1 align="center"><img src="art/lydia-comer/readme/Femme09.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"> Pumpkin Coach™ <img src="art/lydia-comer/readme/Nb01.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"></h1>
+<p align="center"><strong>For use with the Perils &amp; Princesses RPG in Foundry VTT</strong></p>
 
 <p align="center"><em>Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider Creative LLC. Perils &amp; Princesses is copyright Outrider Creative LLC.</em></p>
 
-Pumpkin Coach is a fan-made, freely distributed game system for [Foundry Virtual Tabletop](https://foundryvtt.com) 14, compatible with the Perils & Princesses RPG. Its notable features are quick and easy random character generation, a marketplace, a Game Master's dashboard, and human-made character portrait art. Pumpkin Coach is free and will always be free. You just need to buy a Foundry licence and the delightful Perils & Princesses books!
+Pumpkin Coach is a fan-made, freely distributed game system compatible with the Perils & Princesses RPG for [Foundry Virtual Tabletop](https://foundryvtt.com) 14. Its notable features are quick and easy random character generation, a marketplace, a Game Master's dashboard, and human-made character portrait art. Pumpkin Coach is free and will always be free. You just need to buy a Foundry licence and the delightful Perils & Princesses books!
 
 <p align="center"><img src="art/lydia-comer/readme/Femme14.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme04.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme19.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme07.webp" alt="A portrait drawn by Lydia Comer" height="90"></p>
 
