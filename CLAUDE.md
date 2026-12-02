@@ -24,7 +24,8 @@ structure that would break on Foundry 15; the module repository is discontinued.
   licence and are not here. `scripts/data/models.mjs` keeps its data paths (`virtues.<v>.value`,
   `hp`, `giftChoice.value`, `heartDice`, an item's `weight`, `roll` and so on), fixing its slips
   (`pronouns.value` declared, the level a number, an item's `description` declared, a new item with
-  no die), so a document exported from one of its worlds imports. `LICENSE.txt` and the README
+  no die). No file makes any claim about documents from that system (the maintainer's ruling,
+  2026-12-01: nobody needs it). `LICENSE.txt` and the README
   credit that heritage and reproduce its notice. Never copy a file from that system.
 - **Data: TypeDataModels and `documentTypes`, no `template.json`** (deprecated; gone in v16). One
   model per type (Actor `character`, `npc`; Item `item`, `feature`), strict schemas, nothing derived
@@ -964,3 +965,12 @@ or the artist's licence. Each refusal is an explicit `exit 1` inside an `if`: ba
 failing command negated with `!`, so a bare `! grep` let the step pass (review #3). It also refuses
 while the README still says the system is unreleased: reword "Status" and "Install" before the
 first tag.
+
+**With the second release, prove the update check once** (the maintainer's ask, 2026-12-01).
+Foundry's Setup screen offers an update when the release behind the installed manifest's
+`manifest` URL carries a higher version; it has never been seen working for this system, which is
+not listed on foundryvtt.com (the 14.366 release notes mention a fault in update checks for such
+packages). Install the first release from its manifest URL, the way a player does, into a Foundry
+whose system folder is not a git checkout (pressing Update on a checkout replaces it with the zip);
+publish the second; check that Setup offers it and that the update installs and the world opens on
+it. Record the result here.

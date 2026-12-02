@@ -6,7 +6,7 @@
  * what the manifest names (tests/unit/models.test.mjs holds the two together).
  *
  * The field names are those of helloshyann's Perils & Princesses system, which this system's data
- * descends from (LICENSE.txt), so a Princess exported from a world of that system imports here.
+ * descends from (LICENSE.txt).
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
