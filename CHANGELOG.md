@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2026-12-02: a roll's spent Heart Dice and Gift Dice come off the end of the row, so the dice left stay together at its start.
 - 2026-12-02: spent dice are kept track of (a new game setting, on at first): a Gift Dice roll
   marks the dice that showed 4 to 6 as used up and a Heart Dice roll the dice rolled, and the sheet
   gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating

@@ -13,8 +13,10 @@ test('the boxes she has: her level of numbered ones then the extra, or the free 
   expect(usableKeys(KEYS, 4, 2)).toEqual(['heart1', 'heart2'])
 })
 
-test('a roll ticks the first unticked boxes, and says what it could not tick', () => {
-  expect(spendPatch(ticked('heart1'), ['heart1', 'heart2', 'heart3'], 1)).toEqual({ patch: { heart2: true }, spent: 1, short: 0 })
+test('a roll ticks unticked boxes from the end of the row, and says what it could not tick', () => {
+  expect(spendPatch({}, ['heart1', 'heart2', 'heart3'], 1)).toEqual({ patch: { heart3: true }, spent: 1, short: 0 })
+  expect(spendPatch(ticked('heart3'), ['heart1', 'heart2', 'heart3'], 1)).toEqual({ patch: { heart2: true }, spent: 1, short: 0 })
+  expect(spendPatch({}, KEYS, 2)).toEqual({ patch: { heart4: true, extraHeart: true }, spent: 2, short: 0 })
   expect(spendPatch({}, ['heart1', 'heart2'], 3)).toEqual({ patch: { heart1: true, heart2: true }, spent: 2, short: 1 })
   expect(spendPatch({}, ['heart1'], 0)).toEqual({ patch: {}, spent: 0, short: 0 })
 })
@@ -36,8 +38,8 @@ test('under the free option a Rest gives Heart Dice back only up to her level', 
   const up = restPatch(five, KEYS, { level: 2, available: 5 })
   expect(up).toEqual({ patch: { heart1: false, heart2: false }, back: 2, toLevel: true })
   expect(unspentOf({ ...five, ...up.patch }, KEYS)).toBe(2)
-  // Four spent, one left: one comes back, so she has her level's two.
-  expect(restPatch(ticked('heart1', 'heart2', 'heart3', 'heart4'), KEYS, { level: 2, available: 5 }).back).toBe(1)
+  // Four spent from the end, one left at the start: the next one back, so she has her level's two, together.
+  expect(restPatch(ticked('heart2', 'heart3', 'heart4', 'extraHeart'), KEYS, { level: 2, available: 5 })).toEqual({ patch: { heart2: false }, back: 1, toLevel: true })
   // Already at her level unspent: nothing comes back, nothing is taken.
   expect(restPatch(ticked('heart1', 'heart2'), KEYS, { level: 2, available: 5 }).back).toBe(0)
   // Never past the count she set.

@@ -29,13 +29,15 @@ export const usableKeys = (keys, level, available) => {
 export const unspentOf = (boxes, keys) => keys.filter(k => !boxes?.[k]).length
 
 /**
- * Tick the first `n` unticked boxes of `keys`: the patch (box key to true), how many it ticked, and
- * how many it could not (she rolled more than she had left).
+ * Tick `n` unticked boxes of `keys`, from the end of the row (the maintainer's ask, 2026-12-02: spent
+ * dice come off the end of the row, not the front), so the dice she has left stay together at its
+ * start: the patch (box key to true), how many it ticked, and how many it could not (she rolled more
+ * than she had left). A Rest gives dice back from the start (restPatch), keeping the same shape.
  */
 export const spendPatch = (boxes, keys, n) => {
   const want = Math.max(0, Math.round(Number(n) || 0))
   const free = keys.filter(k => !boxes?.[k])
-  const ticked = free.slice(0, want)
+  const ticked = want > 0 ? free.slice(-want) : []
   return { patch: Object.fromEntries(ticked.map(k => [k, true])), spent: ticked.length, short: want - ticked.length }
 }
 

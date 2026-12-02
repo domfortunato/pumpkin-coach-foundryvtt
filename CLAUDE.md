@@ -386,8 +386,9 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   are used up until a Rest and those showing 1 to 3 stay; a spent Heart Die is gone until a Rest;
   Heart Dice are spent at a Picnic and heal their sum, up to her most; a Rest fills her Heart Points
   and gives back every spent Gift Die and Heart Die; each eats a meal. So a Gift Dice roll ticks
-  as many boxes as faces of 4 to 6 and a Heart Dice roll the dice rolled, in box order among the
-  boxes she has (`usableKeys`: her level's numbered boxes then the extra, or the free count), and
+  as many boxes as faces of 4 to 6 and a Heart Dice roll the dice rolled, **from the end of the row**
+  (the maintainer's ask, 2026-12-02: spent dice come off the end, not the front; a Rest gives them
+  back from the start, so the dice left always sit together at the row's start) among the boxes she has (`usableKeys`: her level's numbered boxes then the extra, or the free count), and
   the card says how many (and how many she lacked). Two buttons closing the Armor row, Rest
   (`fa-campground`, Air Bladder's) and Picnic (`fa-sandwich`), ask in her theme, then write once.
   The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
