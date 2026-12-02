@@ -1,28 +1,26 @@
-<h1 align="center">Pumpkin Coach™</h1>
-
-<p align="center"><img src="assets/compatible/pp-compatible-full-light.svg" alt="Perils &amp; Princesses Compatible" width="320"></p>
+<h1 align="center"><img src="art/lydia-comer/readme/Femme09.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"> Pumpkin Coach™ <img src="art/lydia-comer/readme/Nb01.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"></h1>
 
 <p align="center"><em>Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider Creative LLC. Perils &amp; Princesses is copyright Outrider Creative LLC.</em></p>
 
-A game system for [Foundry Virtual Tabletop](https://foundryvtt.com) 14, for playing with the
-Perils & Princesses books: Princess creation rolled the rulebook's way from the tables in **your
-own copy**, a Princess sheet, a marketplace, giving, and a Game Master's dashboard.
+Pumpkin Coach is a fan-made, freely distributed game system for [Foundry Virtual Tabletop](https://foundryvtt.com) 14, compatible with the Perils & Princesses RPG. Its notable features are quick and easy random character generation, a marketplace, a Game Master's dashboard, and human-made character portrait art. Pumpkin Coach is free and will always be free. You just need to buy a Foundry licence and the delightful Perils & Princesses books!
+
+<p align="center"><img src="art/lydia-comer/readme/Femme14.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme04.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme19.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme07.webp" alt="A portrait drawn by Lydia Comer" height="90"></p>
 
 > **Status: early.** Nothing has had a release yet.
 
 ## What is, and is not, in the box
 
 - **No art and no game text from Perils & Princesses is distributed with this system.** No rules
-  text, no tables, no pictures, no PDF. The one exception is the publisher's "Perils & Princesses
-  Compatible" logo above, used under the
+  text, no tables, no pictures, no PDFs. The one exception is the publisher's "Perils & Princesses
+  Compatible" logo at the foot of this page, used under the
   [Perils & Princesses 3rd party license](https://perilsandprincesses.notion.site/).
 - **Game Masters must provide their own purchased PDFs to make the system work.** Pumpkin Coach
   knows only *where* the tables are in the books. It reads them in the Game Master's browser, from
   the Game Master's own copy, and writes what it reads only into the Game Master's world. Without
-  the books it has nothing to roll on.
+  the books it cannot build Princesses.
 - **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty character
-  portraits with their tokens, the portrait picker's default gallery. No AI was used to make it.
+  portraits with their tokens, the portrait picker's default gallery. Lydia made them with her own brain.
 
 ## The books you need
 
@@ -32,35 +30,35 @@ own copy**, a Princess sheet, a marketplace, giving, and a Game Master's dashboa
 | The Princess and the Dragon, an adventure of its own: two more Gifts | optional | [Outrider Creative on itch.io](https://outrider-creative.itch.io/the-princess-the-dragon) |
 | The Secret of the Night Market, an adventure that comes with the Bog Wisdom Gift: one more Gift | optional | [Outrider Creative on itch.io](https://outrider-creative.itch.io/the-secret-of-the-night-market) |
 
-## First things first
+## What to do
 
-1. Put your PDFs where the server can read them: the import window uploads them from your
+1. Install the system and create a world with it.
+2. Put your PDFs where the server can read them: the import window uploads them from your
    computer, or set their paths in the system's settings.
-2. Read the tables out of the books, look them over, and build them into your world.
-3. Create a Princess from the foot of the Actors sidebar, and open her sheet.
+3. Run the PDF import and select which tables will be imported.
+4. Click the button at the bottom of the Actors sidebar to create a Princess using either random generation, manual selection, or a combination of both.
 
-A welcome window says the same to the Game Master in the game, once per version, and a guide in the
-system's settings explains the rest.
+The Game Master sees a welcome window when they log in to a world created with Pumpkin Coach - it provides links to a how-to guide and prompts you to upload your PDFs.
 
 ## What it does
 
 | Feature | What it does | Needs |
 |---|---|---|
-| Rulebook tables | **Tables from your rulebook**, at the foot of the Rollable Tables sidebar: point it at your PDFs, on the server or uploaded from your computer. It reads the character-creation tables and every Gift's own pages, shows every table for review with its rows editable, and builds the ones you tick as roll tables in a "From your rulebook" folder. A rebuild never overwrites a table you have made or edited. | your PDFs |
-| Create a Princess | **Create a Princess**, at the foot of the Actors sidebar, rolls a new Princess the rulebook's way and whispers a card of every roll to the chat. A table you have not built is skipped and said so, never made up. Players can be allowed to roll their own. Or make a blank Princess and build her on her sheet in **creation mode**, where every step is rolled again, picked by hand from its table, or taken away. | the tables |
-| Princess sheet | Five pages on a rail of icon tabs, with her dice on a second rail: Virtue tests, Heart Dice and Gift Dice (with the Mishap read off her Gift's table on doubles), her Gift's text from your tables, her things in order with their dice, weapon attacks (and hotbar macros of them), uses for consumables, four colour themes, tooltips, a pop-out into a browser window of its own, and a print page. Her portrait opens a picker: Lydia Comer's gallery, and a folder of your own. | the tables, for the Gift |
-| Other sheets | A sheet for everyone who is not a Princess (Virtues to test, Heart Points, armor, notes, things) and one for items and features. | nothing |
+| Rulebook tables | **Tables from your rulebook** - If at any point you want to rebuild your tables, use the button at the bottom of the Rollable Tables sidebar: point it at your PDFs, on the server or uploaded from your computer. It reads the character-creation tables and every Gift's own pages, shows every table for review, and builds the ones you select in your "From your rulebook" folder. A rebuild replaces a table it built only while nobody has edited it: a table you have made or edited is kept, even under a new name. Delete one to have the rebuild make it fresh from the book. | your PDFs |
+| Create a Princess | **Create a Princess**, at the foot of the Actors sidebar, randomly generates a new Princess - any character features relying on a table you have not built or imported yet are skipped and left blank. Players can roll up their own Princess, or make a blank one and build her on her sheet in **creation mode**, where they can select specific table entries or randomly generate results in specific fields. | the tables |
+| Princess sheet | Five tabs on a thumb rail for content and dice on a second rail: Virtue tests, Heart Dice and Gift Dice (with the Mishap read off her Gift's table on doubles), her Gift's text from your tables, her things in order with their dice, weapon attacks (and hotbar macros of them), uses for consumables, four colour themes, tooltips, a pop-out into a browser window of its own, and a print page. Her portrait opens a picker: Lydia Comer's gallery, or a folder of your own artwork. | the tables, for the Gift |
+| NPC sheets | A sheet for everyone who is not a Princess (a Save, Heart Points, armor, notes, things) and one for items and features. | nothing |
 | Marketplace | **A shop** stocked from your tables and from any roll table you name "Market: …", priced by the rulebook's tiers, with your own price for any item a click away. A Princess pays in the coins her kit gave her. | the tables |
 | Giving | **Give an item** to another Princess: an offer card in the chat that her owner accepts or declines, with no Game Master needed. | nothing |
-| Change log | **Changes to a Princess told in the chat**, in a card whispered to everyone who can see her. | nothing |
-| Game Master's dashboard | **One window for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons) and a Tables page (every roll table, to roll, show the players, or open). | nothing |
+| Change log | **Changes to a Princess are logged in the chat**, in a card whispered to everyone who can see her. | nothing |
+| Game Master's dashboard | **A window full of tools for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons) and a Tables page (every roll table, to roll, show the players, or open). | nothing |
 
 Each feature has its own switch in the system's settings.
 
 ## Requirements and installing
 
-- Foundry VTT 14 (build 368 or later)
-- Your own purchased PDFs, above
+- Foundry VTT v14 (build 368 or later)
+- Your own purchased PDFs, as described above
 
 Not released yet. Once it is, install it in Foundry with the manifest URL
 `https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json`.
@@ -68,7 +66,7 @@ Not released yet. Once it is, install it in Foundry with the manifest URL
 ## AI disclosure
 
 - **No AI art.** The portraits are human-made, by Lydia Comer; the icons are Font Awesome's, which
-  Foundry ships.
+  Foundry ships. This system does not use AI art and will never use AI artwork.
 - **No AI game text.** The system holds no game text at all: it comes from your books.
 - **The code is written with the help of an AI coding assistant.**
 
@@ -86,6 +84,8 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
   ([source](https://domfortunato.itch.io/lydia-comer)): not for commercial use, and anything made
   from them carries the same licence.
+- **The portraits in this README:** [Lydia Comer](https://linktr.ee/lydiadidmyink),
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - **Fonts:** SIL Open Font License 1.1, each with its licence in `fonts/`.
 - **The Perils & Princesses Compatible logo:** © Outrider Creative LLC, used unaltered under the
   Perils & Princesses 3rd party license; not covered by any licence above.
@@ -93,3 +93,5 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   art and fonts, not the name: a fork or a derived work needs a name of its own.
 - **Perils & Princesses** is © Outrider Creative LLC. Pumpkin Coach is not an official product and
   is not endorsed or sponsored by Outrider Creative LLC.
+
+<p align="right"><img src="assets/compatible/pp-compatible-full-light.svg" alt="Perils &amp; Princesses Compatible" width="200"></p>

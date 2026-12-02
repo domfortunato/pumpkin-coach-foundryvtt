@@ -13,6 +13,9 @@ It is the only art that comes with Pumpkin Coach, and the portrait picker's defa
 Thirty characters, each as a square portrait (`portraits/`, 1000×1000) and the round token cut
 from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its token.
 
+The six drawings in `readme/` (250×250) are six of the gallery's characters in the artist's
+transparent cut, white-filled so they read on light and dark pages; they head the system's README.
+
 ## What was done to the files
 
 They are re-encoded to WebP, and the tokens are sized for the canvas. Nothing is cropped,
