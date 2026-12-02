@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: the sheet, the market, the sheet's dialogs, the dashboard and the chat cards are on
+  Foundry's parchment, as the welcome is, in place of the plain pale paper.
 - 2026-12-02: every weapon, armor and shield has the equip hand on its Purse row, and an equipped
   thing's name is bold; Princesses made before have their dealt armor given its Armor and equipped,
   once, when the Game Master logs in. The dice rolls' icons are the die they roll with a heart or

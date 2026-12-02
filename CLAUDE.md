@@ -104,8 +104,13 @@ structure that would break on Foundry 15; the module repository is discontinued.
   books' own heading face, is out of the stack until its foundry answers the maintainer's request
   for a written grant (asked 2026-12-01): its licences forbid an extractable copy, and naming it
   first gave only readers who own it a different sheet. Nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
-  `-d6`, `-d4`) and the paper a plain colour: the former host's dice pictures, paper and heading font
-  had no licence. Type sizes recorded below were tuned for the old heading face; check them against
+  `-d6`, `-d4`) and the paper Foundry's own parchment (`ui/parchment.jpg`, core's file, nothing
+  shipped; the user's ask, 2026-12-02, so the sheet matches the welcome and core's light windows,
+  where the cool plain colour clashed): the former host's dice pictures, paper and heading font had no
+  licence. The parchment is `--pc-paper`, on the sheet's panels and rails, the themed windows' content,
+  the dashboard's sticky head and the chat cards; fields, boxes and buttons on it wear `--pc-field`, a
+  white wash it shows through; the light marks that must stay opaque (the HP hearts, the roll badge,
+  the armor reset, native options) keep `--pc-paper-color`. Type sizes recorded below were tuned for the old heading face; check them against
   the new one.
 - **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01): thirty characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
