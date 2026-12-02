@@ -24,7 +24,7 @@ const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const TEMPLATE = `${SYSTEM_PATH}/templates/print/princess-print.hbs`
 /** The sheet's two faces (fonts/), by URL: the print page is a document of its own. */
-const HEADING_FONT = `${SYSTEM_PATH}/fonts/display.woff2`
+const HEADING_FONT = `${SYSTEM_PATH}/fonts/display.ttf`
 const BODY_FONT = `${SYSTEM_PATH}/fonts/body.woff2`
 /** How long the page waits for its portrait and fonts before printing anyway. */
 const SETTLE_MS = 3000

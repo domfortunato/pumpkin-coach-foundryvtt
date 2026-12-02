@@ -75,12 +75,16 @@ structure that would break on Foundry 15; the module repository is discontinued.
   A probe run must log no deprecation warning naming this system: `lib.mjs finish()` checks
   `systemWarnings` for every probe and every page (review #3; it had been one probe's check).
 - **The look is the system's own.** `--pc-*` variables only; two bundled faces under the SIL Open
-  Font License (`fonts/`, with their licences and a `CREDITS.md`: Roboto Flex for text, and for
-  headings Grenze Gotisch, the maintainer's pick, 2026-12-01), declared as "PC Body" and
-  "PC Display". The heading stack names Pentacle Gothic first, the books' own heading face, so a
-  reader who owns and has installed it sees it; it is a commercial font whose licences forbid an
-  extractable copy, so it is never bundled unless its foundry grants that in writing (asked,
-  2026-12-01); nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
+  Font License (`fonts/`, with their licences and a `CREDITS.md`), declared as "PC Body" and
+  "PC Display". **Roboto Flex is the text face, always** (the maintainer, 2026-12-02). **Headings are
+  Fondamento** (the maintainer's pick, 2026-12-02, from a mock-up of sixteen open faces, for its
+  fantasy feel; Grenze Gotisch, picked the day before, was disliked once lived with, and Fraunces
+  was passed over). Its licence reserves its name, so `display.ttf` is the published file,
+  unchanged: never subset or convert it (a modified copy may not be called Fondamento). It has one
+  weight, declared for 100 to 900 so no heading is drawn in a faked bold. **Pentacle Gothic**, the
+  books' own heading face, is out of the stack until its foundry answers the maintainer's request
+  for a written grant (asked 2026-12-01): its licences forbid an extractable copy, and naming it
+  first gave only readers who own it a different sheet. Nothing is fetched from another host. The dice are Font Awesome's (`fa-dice-d20`,
   `-d6`, `-d4`) and the paper a plain colour: the former host's dice pictures, paper and heading font
   had no licence. Type sizes recorded below were tuned for the old heading face; check them against
   the new one.

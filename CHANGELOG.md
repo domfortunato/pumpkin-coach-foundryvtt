@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 2026-12-02: headings are set in Fondamento (was Grenze Gotisch); Roboto Flex stays the text face.
 - 2026-12-01: characters who are not Princesses have one SAVE, tested from their sheet, and no
   Virtues, as the core book's monsters do. Their weapons no longer make attack macros.
 - 2026-12-01: the welcome opens each time a Game Master loads the world, until its "Show each time"

@@ -13,4 +13,5 @@ vitest.config.mjs export-ignore
 .gitattributes export-ignore
 .gitignore export-ignore
 *.woff2 binary
+*.ttf binary
 .github/ export-ignore

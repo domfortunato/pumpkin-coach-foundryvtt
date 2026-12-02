@@ -42,7 +42,7 @@ try {
   // The system's own files, and the books' PDFs the settings name.
   const served = await page.evaluate(async (id) => {
     const mod = game.system
-    const fonts = ['fonts/display.woff2', 'fonts/body.woff2']
+    const fonts = ['fonts/display.ttf', 'fonts/body.woff2']
     const files = [...(mod.esmodules ?? []), ...[...(mod.styles ?? [])].map(s => s.src ?? s), ...[...(mod.languages ?? [])].map(l => l.path), ...fonts]
       .map(f => foundry.utils.getRoute(`systems/${id}/${String(f).replace(/^systems\/[^/]+\//, '')}`))
     const status = async (url) => (await fetch(url, { method: 'HEAD' })).status

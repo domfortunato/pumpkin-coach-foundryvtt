@@ -8,7 +8,8 @@
    20px display-face labels with no small caps, fixed row heights, 12px column heads, 14px hints,
    28px inputs, one paper panel per page with ruled blocks and no headings (an AppV2 h-tag renders
    at 28px), and 28px list rows on hairlines. */
-@font-face { font-family: "PC Display"; src: url("../fonts/display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+/* Fondamento, one weight, shipped unmodified (its licence reserves its name for the original file); declared for every weight so no heading is drawn in a faked bold. */
+@font-face { font-family: "PC Display"; src: url("../fonts/display.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "PC Body"; src: url("../fonts/body.woff2") format("woff2"); font-weight: 100 1000; font-style: normal; font-display: swap; }
 /* The body face slants on an axis of its own: italic text asks for it. */
 @font-face { font-family: "PC Body"; src: url("../fonts/body.woff2") format("woff2"); font-weight: 100 1000; font-style: oblique 0deg 10deg; font-display: swap; }
@@ -23,7 +24,7 @@
   --pc-soft: rgba(208, 197, 209, 0.25);
   /* The books' own heading face first, for a reader who has bought and installed it; it is not
      bundled (no licence to). Everyone else reads the bundled face. */
-  --pc-display: "Pentacle Gothic", "PC Display", "Palatino Linotype", serif;
+  --pc-display: "PC Display", "Palatino Linotype", serif;
   --pc-body: "PC Body", "Segoe UI", sans-serif;
   --pc-success: #4a5d4e;
   --pc-failure: #8e444a;
@@ -845,7 +846,7 @@
 .pc-dashboard .pc-party-num { text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pc-dashboard .pc-party-pick { width: 24px; text-align: center; }
 .pc-dashboard .pc-party-order { width: 40px; white-space: nowrap; color: var(--pc-ink-soft); }
-/* The name in the body face, bold: Pentacle's small letters read far smaller than the 15px around them. */
+/* The name in the body face, bold, so it reads at the 15px of the cells around it. */
 .pc-dashboard .pc-party-name { min-width: 210px; max-width: 280px; }
 .pc-dashboard .pc-party-name a { display: flex; align-items: center; gap: 6px; font-family: var(--pc-body); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: normal; cursor: pointer; }
 .pc-dashboard .pc-party-name img { flex: 0 0 28px; }
