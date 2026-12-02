@@ -21,7 +21,9 @@
   @media screen { body { background: #ddd; padding: 12mm 0; } .sheet { background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35); } }
   img { display: block; }
   .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-rows: 92px 64px minmax(0, 1fr) 150px 18px; row-gap: 8px; }
-  h1, h2, .ring .v { font-family: "PC Heading", Georgia, serif; font-weight: normal; }
+  h1, h2 { font-family: "PC Heading", Georgia, serif; font-weight: normal; }
+  /* Numbers in the text face, bold: the heading face's numerals are hard to read. */
+  .ring .v { font-family: "PC Body", sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
   .k { font-size: 6.5pt; line-height: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #444; }
   .note { font-size: 8pt; line-height: 15px; font-style: italic; color: #555; }
   .col { min-width: 0; overflow: hidden; }

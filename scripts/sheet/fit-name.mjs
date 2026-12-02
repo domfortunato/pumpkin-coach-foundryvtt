@@ -4,7 +4,8 @@
  * was cut short). The bar keeps its height (the head's grid sets it); only the letters get smaller,
  * from the stylesheet's 40px down to NAME_MIN, and a name too long even then scrolls as an input does.
  */
-export const NAME_MIN = 18
+// 15, not 18, since the heading face became Fondamento (2026-12-02), about a fifth wider than the old one.
+export const NAME_MIN = 15
 
 /**
  * The font size, in half pixels, at which text `width` wide at size `max` fits in `room`.

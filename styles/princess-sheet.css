@@ -358,7 +358,8 @@
   border: 2px solid var(--pc-accent);
   border-radius: 50%;
 }
-.pc-sheet .pc-circle input[type="number"] { width: 80px; height: 80px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 54px; font-weight: 600; line-height: 80px; }
+/* Numbers are set in the text face, bold: the heading face's numerals are calligraphic and hard to read (the maintainer, 2026-12-02). */
+.pc-sheet .pc-circle input[type="number"] { width: 80px; height: 80px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 54px; font-weight: 700; line-height: 80px; }
 .pc-sheet .pc-roll {
   display: inline-flex;
   align-items: center;
@@ -422,6 +423,8 @@
 .pc-sheet .pc-block.pc-dice-panel + .pc-block { border-top: none; }
 .pc-sheet .pc-dice-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 6px; }
 .pc-sheet .pc-dice-title { font-size: 28px; line-height: 32px; }
+/* In the head the Heart Dice keep to one line: Fondamento is a quarter wider than the old face, so their title is smaller there. */
+.pc-sheet .pc-heart-dice .pc-dice-title { font-size: 22px; line-height: 28px; }
 /* The Gifts page's section heads and the dice titles: larger, glowing in the theme's colour (the
    user's ask, 2026-12-01); left-aligned over their left-aligned text. */
 .pc-sheet .pc-dice-title, .pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title) { text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
@@ -493,7 +496,7 @@
   border: 2px solid var(--pc-accent);
   border-radius: 50% 50% 50% 50% / 12% 12% 88% 88%;
 }
-.pc-sheet .pc-shield input[type="number"] { width: 40px; height: 32px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 26px; font-weight: 600; line-height: 32px; }
+.pc-sheet .pc-shield input[type="number"] { width: 40px; height: 32px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 700; line-height: 32px; }
 .pc-sheet .pc-hp-head { display: flex; width: 100%; margin-bottom: -5px; }
 .pc-sheet .pc-hp-head > * { flex: 1 1 auto; text-align: center; }
 .pc-sheet .pc-hp-head > :last-child { flex: 0 0 120px; }
@@ -529,7 +532,7 @@
 .pc-sheet .pc-hp-step:hover { background: var(--pc-paper-color); box-shadow: none; }
 .pc-sheet .pc-hp-values { position: relative; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .pc-sheet .pc-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pc-hp-fill); opacity: 0.45; pointer-events: none; }
-.pc-sheet .pc-hp-values input[type="number"] { position: relative; width: 40%; height: 100%; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-display); font-size: 28px; font-weight: 600; }
+.pc-sheet .pc-hp-values input[type="number"] { position: relative; width: 40%; height: 100%; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 28px; font-weight: 700; }
 .pc-sheet .pc-hp-slash { position: relative; color: var(--pc-ink-soft); }
 .pc-sheet .pc-hp.pc-peril { border-color: var(--pc-failure); }
 .pc-sheet .pc-hp.pc-peril input[name="system.hp.value"] { color: var(--pc-failure); }
@@ -557,7 +560,7 @@
 .pc-sheet .pc-ability { padding: 4px 0; }
 .pc-sheet .pc-ability ~ .pc-ability { border-top: 1px solid var(--pc-rule); }
 .pc-sheet .pc-ability-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; }
-.pc-sheet .pc-ability-level { margin-right: 6px; color: var(--pc-ink-soft); }
+.pc-sheet .pc-ability-level { margin-right: 6px; color: var(--pc-ink-soft); font-family: var(--pc-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .pc-sheet .pc-ability-text { font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-ability.pc-locked { opacity: 0.55; }
 /* The Innate Abilities as cards side by side, under the Gift Dice (the user's ask, 2026-12-01). */
@@ -579,7 +582,7 @@
 .pc-sheet .pc-mishaps-fold[open] > summary { margin-bottom: 4px; }
 .pc-sheet .pc-mishap { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-mishap ~ .pc-mishap { border-top: 1px solid var(--pc-rule); }
-.pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-display); font-size: 24px; font-weight: 700; }
+.pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
 .pc-sheet .pc-mishap-text::before { content: ": "; }
 
 /* Buttons: Air Bladder's 34px, with the theme's border. */
@@ -754,7 +757,7 @@
 .pc-chat .pc-failure { color: #8e444a; }
 .pc-chat .pc-doubles { font-weight: 700; }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
-.pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 1; }
+.pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }
 .pc-chat .pc-hint { color: #5a504c; }
 .pc-chat .pc-chat-item-head { display: flex; align-items: center; gap: 8px; }

@@ -175,7 +175,7 @@ try {
   p.check(layout.text === '15px' && layout.label === '20px' && layout.labelVariant === 'normal' && layout.virtueName === '34px', "the type is the system's 15px, with 20px labels (no small caps) and 34px Virtue names", layout)
   p.check(layout.heartInHead && layout.heartBoxes === 5 && layout.hearts >= 5 && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, five d4s, and their roll', layout)
   p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
-  p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 18 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
+  p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
   p.check(layout.heartOneLine, 'the Heart Dice are one line: the title, the dice right after it, then Roll', layout.heartOneLine)
   p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0, 'the bar says Heart Points whole, the slots line is gone, and the head has no selects', layout)
   // A long name shrinks to fit its bar, and the bar keeps its height. Typed only (an input event, never
@@ -195,7 +195,7 @@ try {
     const back = await type(was)
     return { long, back, height, size }
   })
-  p.check(fitted.long.size < 40 && fitted.long.size >= 18 && fitted.long.fits && fitted.long.height === fitted.height && fitted.long.size < fitted.size && fitted.back.size === fitted.size, 'a long name shrinks to fit its bar, the bar keeps its height, and her own name is its own size again', fitted)
+  p.check(fitted.long.size < 40 && fitted.long.size >= 15 && fitted.long.fits && fitted.long.height === fitted.height && fitted.long.size < fitted.size && fitted.back.size === fitted.size, 'a long name shrinks to fit its bar, the bar keeps its height, and her own name is its own size again', fitted)
   const stepped = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
     const was = Number(a.system.hp.value) || 0
