@@ -1099,6 +1099,17 @@ failing command negated with `!`, so a bare `! grep` let the step pass (review #
 while the README still says the system is unreleased: reword "Status" and "Install" before the
 first tag.
 
+The workflow's last step adds the version to the foundryvtt.com package listing through Foundry's
+Package Release API (`POST https://foundryvtt.com/_api/packages/release_version/`, header
+`Authorization` = the package's release token, `fvttp_…`). It sends `id`, `version`, the
+compatibility from `system.json`, the release page as `notes`, and as `manifest` this tag's own
+`releases/download/vX.Y.Z/system.json` (the API wants a version-specific manifest, while
+`system.json`'s own `manifest` stays on `/latest/`). It first checks that URL already serves this
+version. The token lives only in the repository secret `FOUNDRY_RELEASE_TOKEN`; without it the
+step warns and passes, and the version is added on the package page by hand. A refused request
+(HTTP not 200 or `status` not `success`) fails the run after the GitHub release is out, so the
+fix is on the package page, never a second tag. Version 0.1.0 was added by hand.
+
 **With the second release, prove the update check once** (the maintainer's ask, 2026-12-01).
 Foundry's Setup screen offers an update when the release behind the installed manifest's
 `manifest` URL carries a higher version; it has never been seen working for this system, which is
