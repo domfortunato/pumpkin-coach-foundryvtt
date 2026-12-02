@@ -30,9 +30,9 @@
       <div class="pc-hp-head"><span></span><span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HpCurrent"}} / {{localize "PUMPKINCOACH.Sheet.HpMax"}}</span></div>
       <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp">
         <div class="pc-hp-label">
-          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}">&minus;</button>{{/if}}
+          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
           <span class="pc-hp-word">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
-          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}">+</button>{{/if}}
+          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
         </div>
         <div class="pc-hp-values">
           <span class="pc-hp-fill" style="width: {{hpPercent}}%"></span>

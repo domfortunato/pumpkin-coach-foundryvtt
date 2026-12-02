@@ -302,11 +302,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   name, stacked `drop-shadow` on the d20; the user asked for both larger and glowing,
   2026-12-01), an 88px circle with its 54px number and the GM's examples as the 14px italic
   hint beneath; then, under a rule, Air Bladder's widgets: the 56px Heart Points bar with ±
-  steps (`hpStep`, 28px, at the label's two edges) and a fill, its words spelled out at 24px,
+  steps (`hpStep`, 32px: an ink sign floating on a paper-coloured Font Awesome heart, the user's ask, 2026-12-02; at the label's two edges) and a fill, its words spelled out at 24px,
   weight 700, and stacked, centred on each other between the steps
   (`width: min-content`; the user's asks, 2026-12-01; the slots line it had beside it went the
   same day: the Purse sums the slots), beside the Armor shield 52×58, level with the bar (not the heading above it; the user's ask, 2026-12-01); then **one line across of
-  the Ailments and, after them, the Trauma** (`.pc-states`), 24px boxes with 14px labels, each
+  the Ailments and, after them, the Trauma** (`.pc-states`), each group in a panel washed in the theme's colour with its heading at 24px and each box's name at 20px in the display face, as large as the Heart Points' words (the user's ask, 2026-12-02; 26px boxes; the word Armor is 24px too), each
   Ailment's tip from the GM's table (above); **one paper panel per page with ruled blocks**,
   no cards and no h-tags (an AppV2 heading renders at 28px): the text is **15px, the system's own
   root size** (core's 14px read small beside the system's sheet); the label face is the old
@@ -329,7 +329,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   spent die is the die in outline, faded), and a 40px roll button in the theme's colour. The dice
   titles and the Gifts page's section heads glow in the theme's colour, the section heads at 24px,
   left-aligned over their left-aligned text (the user's ask, 2026-12-01). Heart Dice:
-  and a 40px **Roll Heart Dice** button in the theme's colour (`rollHeartDice` in `rolls.mjs`:
+  and a 40px **Roll Heart Dice** button in the theme's colour, its icon a hand holding a heart (`fa-hand-holding-heart`; the Gift Dice's roll is a sparkling hand, `fa-hand-sparkles`: the user asked for icons other than core's two dice, 2026-12-02) (`rollHeartDice` in `rolls.mjs`:
   **d4s**, the count dialog offering the unspent dice, a card of its own). **Heart Dice are d4s**:
   the core book's rule on page 43, its quick reference and its character sheet all say so; round
   7 (2026-12-01) wrongly made them d6s from the user's wish for six-sided dice with hearts, and

@@ -207,17 +207,18 @@ try {
     return { was, now }
   }, id)
   p.check(stepped.now === Math.max(0, stepped.was - 1), "the bar's minus step takes one Heart Point", stepped)
-  // The bar's steps: 28px, at the label's two edges; and no pointer at an unbuilt Ailments table here.
+  // The bar's steps: 32px signs on hearts, at the label's two edges; and no pointer at an unbuilt Ailments table here.
   const steps = await page.evaluate(() => {
     const label = document.querySelector('.pc-sheet .pc-hp-label')?.getBoundingClientRect()
     const [minus, plus] = [...document.querySelectorAll('.pc-sheet .pc-hp-step')].map(b => b.getBoundingClientRect())
     return {
       size: minus ? Math.round(minus.width) : 0,
+      hearts: document.querySelectorAll('.pc-sheet .pc-hp-step i.fa-heart.pc-step-heart').length,
       edges: Boolean(label && minus && plus) && minus.left - label.left <= 12 && label.right - plus.right <= 12,
       unbuilt: Boolean(document.querySelector('.pc-sheet .pc-ailments-unbuilt'))
     }
   })
-  p.check(steps.size === 28 && steps.edges && !steps.unbuilt, "the bar's steps are 28px at its edges, and the built Ailments table needs no pointer", steps)
+  p.check(steps.size === 32 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 32px signs on hearts at its edges, and the built Ailments table needs no pointer", steps)
   // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
   const chip = await page.evaluate(() => {
     const c = document.querySelector('.pc-sheet .pc-portrait-col > .pc-gift-chip')

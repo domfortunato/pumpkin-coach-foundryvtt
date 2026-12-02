@@ -404,13 +404,17 @@
 .pc-sheet .pc-box { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; cursor: pointer; }
 .pc-sheet .pc-box-label { font-size: 12px; font-weight: 600; line-height: 12px; color: var(--pc-ink); }
 .pc-sheet .pc-box.pc-beyond { opacity: 0.45; }
-.pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--pc-rule); }
-.pc-sheet .pc-state-group { display: flex; align-items: center; gap: 14px; }
+/* The Ailments and the Trauma, each in a panel washed in the theme's colour, their words as large as
+   the Heart Points' (the user's ask, 2026-12-02): the heading 24px, each box's name 20px under it. */
+.pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 12px; margin-top: 8px; }
+.pc-sheet .pc-state-group { display: flex; align-items: center; gap: 14px; padding: 6px 12px; border: 2px solid var(--pc-accent); border-radius: 6px; background: var(--pc-soft); }
+.pc-sheet .pc-state-group.pc-ailments { flex: 1 1 auto; }
+.pc-sheet .pc-state-group > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
 .pc-sheet .pc-state-group .pc-boxes { gap: 14px; }
 .pc-sheet .pc-state-box { gap: 4px; }
-.pc-sheet .pc-state-box input[type="checkbox"] { width: 24px; height: 24px; }
-.pc-sheet .pc-state-box input[type="checkbox"]:checked::after { left: 7px; top: 2px; width: 7px; height: 12px; border-width: 0 3px 3px 0; }
-.pc-sheet .pc-state-box .pc-box-label { font-size: 14px; line-height: 14px; }
+.pc-sheet .pc-state-box input[type="checkbox"] { width: 26px; height: 26px; }
+.pc-sheet .pc-state-box input[type="checkbox"]:checked::after { left: 8px; top: 3px; width: 7px; height: 12px; border-width: 0 3px 3px 0; }
+.pc-sheet .pc-state-box .pc-box-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 22px; }
 .pc-sheet .pc-ailments-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 
 /* The Heart Dice (in the head, under Pronouns) and the Gift Dice (under the Gift's select), made
@@ -483,6 +487,8 @@
 
 /* The rest's widgets, Air Bladder's: the shield and the Heart Points bar. */
 .pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 10px; height: 56px; }
+/* The word as large as the Heart Points' (the user's ask, 2026-12-02). */
+.pc-sheet .pc-armor-row > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
 /* Armor level with the Heart Points bar, not with the heading above it (the user's ask, 2026-12-01). */
 .pc-sheet .pc-under-col:has(> .pc-armor-row) { justify-content: flex-end; }
 .pc-sheet .pc-shield {
@@ -512,24 +518,26 @@
 /* The steps at the label's two edges, the words centred between them, heavier (the user's ask, 2026-12-01). */
 .pc-sheet .pc-hp-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px; background: var(--pc-accent); color: var(--pc-ink); }
 .pc-sheet .pc-hp-word { width: min-content; margin: 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
+/* The steps are a sign floating on a heart (the user's ask, 2026-12-02): Font Awesome's heart in the paper's colour, the sign in ink over it. */
 .pc-sheet .pc-hp-step {
-  --button-size: 28px;
+  --button-size: 32px;
+  position: relative;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
-  border: 2px solid var(--pc-ink);
-  border-radius: 4px;
+  border: none;
   background: transparent;
   box-shadow: none;
   color: var(--pc-ink);
-  font-size: 16px;
-  font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
-.pc-sheet .pc-hp-step:hover { background: var(--pc-paper-color); box-shadow: none; }
+.pc-sheet .pc-hp-step .pc-step-heart { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
+.pc-sheet .pc-hp-step .pc-step-sign { position: relative; top: -1px; font-size: 13px; color: var(--pc-ink); }
+.pc-sheet .pc-hp-step:hover { background: transparent; box-shadow: none; }
+.pc-sheet .pc-hp-step:hover .pc-step-heart, .pc-sheet .pc-hp-step:focus-visible .pc-step-heart { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-paper-color)); }
 .pc-sheet .pc-hp-values { position: relative; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .pc-sheet .pc-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pc-hp-fill); opacity: 0.45; pointer-events: none; }
 .pc-sheet .pc-hp-values input[type="number"] { position: relative; width: 40%; height: 100%; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 28px; font-weight: 700; }
