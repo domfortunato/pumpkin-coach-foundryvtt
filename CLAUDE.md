@@ -400,7 +400,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   (the maintainer's ask, 2026-12-02: spent dice come off the end, not the front; a Rest gives them
   back from the start, so the dice left always sit together at the row's start) among the boxes she has (`usableKeys`: her level's numbered boxes then the extra, or the free count), and
   the card says how many (and how many she lacked). Two buttons closing the Armor row, Rest
-  (`fa-campground`, Air Bladder's) and Picnic (`fa-sandwich`), ask in her theme, then write once.
+  (a bed, `fa-bed`, the user's ask, 2026-12-02, in place of Air Bladder's campfire) and Picnic (`fa-sandwich`), stacked at 30px and 17px (the user asked for them larger, the same day), ask in her theme, then write once.
   The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
   warns when she has none**, going ahead anyway (her first food in list order: a use, else one of
   its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and under

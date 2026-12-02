@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: the Rest and Picnic buttons are larger, and Rest shows a bed. A folder of characters from a book that is one adventure is named by the book's plain title.
+
 - 2026-12-02: the import reads the books' stat blocks (the core book's monsters, its adventure's, and
   The Princess and the Dragon's) and, after review, builds each as a character in an Other
   Characters folder, a subfolder for each adventure, with its Heart Points, Save, Armor, notes, its

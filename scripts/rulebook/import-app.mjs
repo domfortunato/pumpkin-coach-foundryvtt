@@ -23,6 +23,11 @@ const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const bookName = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Book`)
+/** A book's plain title, for a folder named after it: its name up to its version ("… v1.0, …"). */
+const bookTitle = id => {
+  const name = bookName(id).replace(/\s+v\d[\s\S]*$/, '').trim()
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
 
 export const IMPORT_ID = 'pumpkin-coach-import'
 
@@ -133,9 +138,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   #adventureTitle (c) {
     if (c.title) return c.title
-    if (c.titleBook) return bookName(c.titleBook)
+    if (c.titleBook) return bookTitle(c.titleBook)
     if (c.label) return L(c.label)
-    return F('PUMPKINCOACH.Import.AdventureN', { book: bookName(c.source), n: c.adventure ?? 1 })
+    return F('PUMPKINCOACH.Import.AdventureN', { book: bookTitle(c.source), n: c.adventure ?? 1 })
   }
 
   /** An adventure's stat blocks for review: one line each, and what a Build would do to them. */

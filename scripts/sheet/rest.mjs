@@ -71,7 +71,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     title: F('PUMPKINCOACH.Rest.Title', { name: actor.name }),
     content: `<p>${esc(L('PUMPKINCOACH.Rest.Ask'))}</p>${ailmentBox(actor)}`,
     label: 'PUMPKINCOACH.Rest.Button',
-    icon: 'fa-solid fa-campground',
+    icon: 'fa-solid fa-bed',
     from
   })
   if (!answer) return null

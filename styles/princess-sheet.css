@@ -519,6 +519,9 @@
 /* Rest and Picnic, stacked at the row's end while spent dice are kept track of (sheet/rest.mjs). */
 .pc-sheet .pc-armor-row { align-self: stretch; }
 .pc-sheet .pc-rest-buttons { display: flex; flex-direction: column; gap: 4px; margin-left: auto; }
+/* Larger than the other inline buttons (the user's ask, 2026-12-02): 30px each, stacked, still clear of the Ailments below. */
+.pc-sheet .pc-rest-buttons .pc-button.pc-inline { height: 30px; min-height: 30px; padding: 0 12px; font-size: 17px; gap: 8px; }
+.pc-sheet .pc-rest-buttons .pc-button i { font-size: 18px; width: 20px; text-align: center; }
 .pc-sheet .pc-rest-buttons .pc-button { justify-content: flex-start; }
 .pc-sheet .pc-shield {
   position: relative;
