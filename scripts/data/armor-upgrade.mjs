@@ -1,0 +1,49 @@
+/* global game */
+/**
+ * Once per world, by the active Game Master: Princesses made before her Armor was worked out from
+ * what she has equipped (2026-12-02) have armor and shields with no Armor value, and weapons never
+ * equipped. Each armor or shield the generator dealt (source 'armor') gets its class's Armor, the
+ * book's (light 1, heavy 2, a shield 1), by the class word in its name; it and the weapon she was
+ * dealt (source 'weapon') are marked equipped, as she was using them. A value typed over her Armor
+ * that now equals what she wears is let go. Things bought, given or made by hand are not touched.
+ */
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { armorParts } from '../chargen/rules.mjs'
+import { ARMOR_VALUES, armorFrom } from '../system-fields.mjs'
+
+/** The Armor a dealt armor or shield gives, by the class word in its name; 0 when it names none. */
+export const dealtArmorValue = name => {
+  const parts = armorParts(name)
+  return parts.armor ? ARMOR_VALUES[parts.armor] : parts.shield ? ARMOR_VALUES.shield : 0
+}
+
+/** The item updates for one Princess's things (item data or documents). Pure. */
+export const upgradeUpdates = items => (items ?? []).flatMap(i => {
+  if (i?.type !== 'item') return []
+  const source = i.flags?.[FLAG_SCOPE]?.source
+  if (source === 'armor' && !(Number(i.system?.armor) > 0)) {
+    const armor = dealtArmorValue(i.name)
+    return armor > 0 ? [{ _id: i._id ?? i.id, 'system.armor': armor, 'system.equipped': true }] : []
+  }
+  if (source === 'weapon' && !i.system?.equipped) return [{ _id: i._id ?? i.id, 'system.equipped': true }]
+  return []
+})
+
+export const upgradeArmor = async () => {
+  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (game.settings.get(SYSTEM_ID, SETTINGS.armorUpgraded)) return
+  for (const actor of game.actors.filter(a => a.type === 'character')) {
+    const updates = upgradeUpdates(actor.items.contents.map(i => i.toObject()))
+    if (!updates.length) continue
+    try {
+      await actor.updateEmbeddedDocuments('Item', updates, { pcSilent: true })
+      const override = actor.system.armor?.override
+      if (override !== null && override !== undefined && armorFrom(actor.items.contents).worn === Number(override)) {
+        await actor.update({ 'system.armor.override': null }, { pcSilent: true })
+      }
+    } catch (err) {
+      console.warn(`Pumpkin Coach | could not upgrade the armor of ${actor.name}`, err)
+    }
+  }
+  await game.settings.set(SYSTEM_ID, SETTINGS.armorUpgraded, true)
+}

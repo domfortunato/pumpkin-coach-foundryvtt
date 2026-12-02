@@ -43,7 +43,7 @@
         {{/each}}
       </div>
       {{#if editable}}
-      <button type="button" class="pc-button pc-roll-dice" data-action="rollGiftDice" data-pc-tip="rollGiftDice"><i class="fa-solid fa-hand-sparkles" inert></i> {{localize "PUMPKINCOACH.Sheet.RollGiftDice"}}</button>
+      <button type="button" class="pc-button pc-roll-dice" data-action="rollGiftDice" data-pc-tip="rollGiftDice"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-roll-die" inert></i><i class="fa-solid fa-sparkles pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollGiftDice"}}</button>
       {{/if}}
     </div>
     <p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftDiceHint"}}</p>

@@ -63,7 +63,7 @@
         {{/each}}
         </div>
         {{#if editable}}
-        <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><i class="fa-solid fa-hand-holding-heart" inert></i> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
+        <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-roll-die" inert></i><i class="fa-solid fa-heart pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
         {{/if}}
         {{#if heartDiceFree}}
         <label class="pc-heart-count" data-pc-tip="heartDiceCount">

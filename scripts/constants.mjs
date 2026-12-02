@@ -18,6 +18,8 @@ export const SETTINGS = {
   sheetRail: 'sheet-rail',
   /** Whether the welcome opens at each Game Master's login (welcome/welcome-app.mjs; its box is its one switch). */
   welcomeOnStart: 'welcome-on-start',
+  /** Whether the Princesses made before Armor came from equipped things have had their armor upgraded (data/armor-upgrade.mjs). */
+  armorUpgraded: 'armor-upgraded',
   /** The marketplace (market/): its switch, whether players may shop, and the GM's prices by item name. */
   market: 'market',
   playerMarket: 'player-market',

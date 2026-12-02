@@ -23,7 +23,7 @@
       <span></span>
     </div>
     {{#each gear}}
-    <div class="pc-item draggable{{#if spent}} pc-spent{{/if}}" data-item-id="{{id}}">
+    <div class="pc-item draggable{{#if spent}} pc-spent{{/if}}{{#if equipped}} pc-is-equipped{{/if}}" data-item-id="{{id}}">
       <span class="pc-item-name">
         {{#if @root.editable}}<button type="button" class="pc-item-img" data-action="itemPost" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</button>{{else}}<span class="pc-item-img">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</span>{{/if}}
         <span class="pc-item-title">{{name}}</span>

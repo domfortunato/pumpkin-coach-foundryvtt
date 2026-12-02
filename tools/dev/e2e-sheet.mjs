@@ -216,11 +216,12 @@ try {
     return {
       size: minus ? Math.round(minus.width) : 0,
       hearts: document.querySelectorAll('.pc-sheet .pc-hp-step i.fa-heart.pc-step-heart').length,
-      edges: Boolean(label && minus && plus) && minus.left - label.left <= 12 && label.right - plus.right <= 12,
+      // The hearts hug the words: each within 12px of them, on either side.
+      edges: (() => { const w = document.querySelector('.pc-sheet .pc-hp-word')?.getBoundingClientRect(); return Boolean(label && minus && plus && w) && minus.right <= w.left + 1 && w.left - minus.right <= 12 && plus.left >= w.right - 1 && plus.left - w.right <= 12 })(),
       unbuilt: Boolean(document.querySelector('.pc-sheet .pc-ailments-unbuilt'))
     }
   })
-  p.check(steps.size === 40 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 40px signs on hearts at its edges, and the built Ailments table needs no pointer", steps)
+  p.check(steps.size === 40 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 40px signs on hearts close to its words, and the built Ailments table needs no pointer", steps)
   // Her Armor is worked out from what she has equipped (Air Bladder's way): a heavy armor unequipped
   // gives nothing, equipped gives 2; a value typed over it wins and shows the circular arrow, which
   // gives it back. The shield sits right of the word.

@@ -343,7 +343,9 @@ export const FIELDS = {
         quantity: 1,
         slots: parts?.slots ?? 0,
         damage: parts?.damage ?? null,
-        source: 'weapon'
+        source: 'weapon',
+        // Dealt in her hand (Air Bladder's equip).
+        equipped: true
       }])
     },
     patch: () => ({}),
@@ -395,8 +397,9 @@ export const itemData = (items, strings) => items.map(i => ({
     // A thing with no damage has no roll written: the model's own (one die, no size) applies, so a
     // die chosen later on its sheet rolls at once (review #3; the old 0 dice dated from the host's d4).
     ...(i.damage ? { roll: { diceNum: 1, diceSize: i.damage, diceBonus: '' } } : {}),
-    // Armor and shields carry the Armor their class gives (the book's), equipped when dealt.
-    ...(ARMOR_VALUES[i.armor] ? { armor: ARMOR_VALUES[i.armor], equipped: Boolean(i.equipped) } : {})
+    // Armor and shields carry the Armor their class gives (the book's); armor and a weapon dealt are equipped.
+    ...(ARMOR_VALUES[i.armor] ? { armor: ARMOR_VALUES[i.armor] } : {}),
+    ...(i.equipped ? { equipped: true } : {})
   },
   flags: { [FLAG_SCOPE]: { source: i.source, ...(i.coins ? { coins: true } : {}) } }
 }))

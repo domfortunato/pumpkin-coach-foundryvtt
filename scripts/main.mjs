@@ -28,6 +28,7 @@ import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { WelcomeApp, welcomeDue } from './welcome/welcome-app.mjs'
+import { upgradeArmor } from './data/armor-upgrade.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
 import { themeChatCard } from './sheet/theme.mjs'
@@ -262,9 +263,18 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true
   })
+  // A record, not configuration: the one-time armor upgrade has run (data/armor-upgrade.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.armorUpgraded, {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false
+  })
 })
 
 Hooks.once('ready', () => {
+  // The active GM gives the armor of Princesses made before 2026-12-02 its Armor, once (data/armor-upgrade.mjs).
+  upgradeArmor().catch(err => console.warn('Pumpkin Coach | the armor upgrade failed', err))
   // The active GM makes sure of the portrait folder and scans it (portraits/folder.mjs).
   scanOnReady()
   const mod = game.system

@@ -509,6 +509,12 @@
 /* Air Bladder's equip hand: faded while not equipped, in ink while it is. */
 .pc-sheet .pc-icon.pc-equip { opacity: 0.4; }
 .pc-sheet .pc-icon.pc-equip.pc-equipped { opacity: 1; }
+/* An equipped thing's name is bold, as in Air Bladder ("bold means equipped"). */
+.pc-sheet .pc-item.pc-is-equipped .pc-item-title { font-weight: 700; }
+/* The dice rolls' icon: the die the set rolls with, a badge of its emblem at its foot (the user's ask, 2026-12-02). */
+.pc-sheet .pc-roll-icon { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.pc-sheet .pc-roll-icon .pc-roll-die { font-size: 22px; }
+.pc-sheet .pc-roll-icon .pc-roll-badge { position: absolute; right: -5px; bottom: -4px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; background: var(--pc-paper-color); box-shadow: 0 0 0 1.5px var(--pc-accent); color: var(--pc-ink); font-size: 10px; line-height: 1; }
 .pc-sheet .pc-shield input[type="number"] { width: 40px; height: 32px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 700; line-height: 32px; }
 .pc-sheet .pc-hp-head { display: flex; width: 100%; margin-bottom: -5px; }
 .pc-sheet .pc-hp-head > * { flex: 1 1 auto; text-align: center; }
@@ -523,8 +529,9 @@
   overflow: hidden;
 }
 /* The steps at the label's two edges, the words centred between them, heavier (the user's ask, 2026-12-01). */
-.pc-sheet .pc-hp-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px; background: var(--pc-accent); color: var(--pc-ink); }
-.pc-sheet .pc-hp-word { width: min-content; margin: 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
+/* The hearts hug the words, the three centred in the label (the user's ask, 2026-12-02: they sat too far apart). */
+.pc-sheet .pc-hp-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; background: var(--pc-accent); color: var(--pc-ink); }
+.pc-sheet .pc-hp-word { width: min-content; margin: 0; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
 /* The steps are a sign floating on a heart (the user's asks, 2026-12-02: then bigger, the sign centred):
    Font Awesome's heart in the paper's colour and the sign in ink, stacked in one grid cell so both
    centre on the same point; the sign rides 2px high, where a heart's weight sits. */

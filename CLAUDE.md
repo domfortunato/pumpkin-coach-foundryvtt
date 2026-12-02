@@ -53,15 +53,20 @@ structure that would break on Foundry 15; the module repository is discontinued.
 - **A Princess's Armor is worked out from what she has equipped, Air Bladder's way** (the
   maintainer's ask, 2026-12-02, choosing a worn tick over counting all she carries). A thing has an
   `armor` value and an `equipped` tick (item sheet; the Purse row's hand, Air Bladder's, faded until
-  equipped, on anything giving Armor); her Armor is the sum of the equipped (`armorFrom` in
+  equipped, on every weapon, armor and shield, as Air Bladder's equips weapons and armor; an equipped
+  thing's name is bold, Air Bladder's "bold means equipped"); her Armor is the sum of the equipped (`armorFrom` in
   `system-fields.mjs`, set in `CharacterData.prepareDerivedData`; the stored `armor.value` is not
   read), with no cap, since the book sets none for a Princess. The values are the book's (Armor &
   Shields): light 1, heavy 2, a shield 1 while properly wielded (`ARMOR_VALUES`). Typing in the shield
   sets `armor.override`, which wins; the shield goes dashed and a circular arrow (`fa-rotate-left`)
-  gives it back, as an empty box does. Creation deals its armor and shield equipped with their
-  values and clears an override; the market's armor carries its class, unequipped; a thing given or
+  gives it back, as an empty box does. Creation deals its armor, shield and weapon equipped (the
+  armor with its values) and clears an override; the market's armor carries its class, unequipped; a thing given or
   moved arrives unequipped. A Princess from before keeps her Armor as an override
-  (`CharacterData.migrateData`), so nothing changes until the arrow is pressed. The change log tells a
+  (`CharacterData.migrateData`), and once per world the active GM's login gives her dealt armor and
+  shield their class's Armor and marks them and her dealt weapon equipped, letting go of an override
+  that then equals what she wears (`data/armor-upgrade.mjs`, the `armor-upgraded` world record;
+  found 2026-12-02: a Princess whose arrow was pressed showed Armor 0 in light armor, its item having
+  no value). The change log tells a
   typed Armor ("Armor set by hand") and a thing equipped or unequipped. NPCs keep a plain Armor
   number: the book gives monsters Armor as a stat. The shield sits right of the word Armor.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser

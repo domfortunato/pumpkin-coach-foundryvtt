@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 2026-12-02: every weapon, armor and shield has the equip hand on its Purse row, and an equipped
+  thing's name is bold; Princesses made before have their dealt armor given its Armor and equipped,
+  once, when the Game Master logs in. The dice rolls' icons are the die they roll with a heart or
+  sparkles on it, and the Heart Points steps sit closer to the words.
 - 2026-12-02: the Heart Points bar's tooltip says what they are, from your rulebook's Heart Points passage (a new table in the import's "For the Princess sheet" group).
 - 2026-12-02: a Princess's Armor is worked out from the armor and shields she has equipped (a hand on
   each row; light 1, heavy 2, a shield 1); typing in the shield sets it by hand, and a circular arrow

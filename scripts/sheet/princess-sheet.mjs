@@ -446,8 +446,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       spent: Boolean(uses) && uses.value === 0,
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
-      // Armor and shields (anything giving Armor) are equipped or not, with Air Bladder's hand.
-      equippable: type === ITEM_TYPES.gear && (Number(i.system.armor) || 0) > 0,
+      // Weapons, armor and shields are equipped or not, with Air Bladder's hand (the user's ask, 2026-12-02).
+      equippable: type === ITEM_TYPES.gear && (kind === 'weapon' || kind === 'armor'),
       equipped: Boolean(i.system.equipped),
       marks: uses && uses.max <= 10 ? Array.from({ length: uses.max }, (_, k) => k < uses.value) : null,
       id: i.id,
