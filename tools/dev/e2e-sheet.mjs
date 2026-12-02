@@ -128,6 +128,7 @@ try {
         return Boolean(a && t && under) && a.top >= under.bottom - 1 && Math.abs(a.top + a.height / 2 - (t.top + t.height / 2)) <= 4 && t.left >= a.right - 1
       })(),
       ailmentTips: [...el.querySelectorAll('.pc-ailments .pc-state-box')].filter(b => (b.dataset.pcTipText ?? '').length > 10).length,
+      hpTip: (el.querySelector('.pc-hp')?.dataset.pcTipText ?? '').length > 20,
       trauma: el.querySelectorAll('.pc-trauma .pc-box input[type="checkbox"]').length,
       portrait: Math.round(el.querySelector('.pc-portrait-img')?.getBoundingClientRect().width ?? 0),
       heartInHead: (() => {
@@ -172,6 +173,7 @@ try {
   p.check(layout.hp === 56 && layout.fillOk === true && layout.ailments === 3 && layout.trauma === 3, 'the Heart Points bar is 56px with its fill, and the Ailments and Trauma are boxes', layout)
   p.check(layout.statesLine === true, 'the Ailments and then the Trauma run one line across, under the bar and Armor', layout.statesLine)
   p.check(layout.ailmentTips === 3, "each Ailment's tip (what it does, how it ends) comes from the GM's Ailments table", layout.ailmentTips)
+  p.check(layout.hpTip, "the Heart Points bar's tip (what they are) comes from the GM's Heart Points table", layout.hpTip)
   p.check(layout.text === '15px' && layout.label === '20px' && layout.labelVariant === 'normal' && layout.virtueName === '34px', "the type is the system's 15px, with 20px labels (no small caps) and 34px Virtue names", layout)
   p.check(layout.heartInHead && layout.heartBoxes === 5 && layout.hearts >= 5 && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, five d4s, and their roll', layout)
   p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
@@ -207,7 +209,7 @@ try {
     return { was, now }
   }, id)
   p.check(stepped.now === Math.max(0, stepped.was - 1), "the bar's minus step takes one Heart Point", stepped)
-  // The bar's steps: 32px signs on hearts, at the label's two edges; and no pointer at an unbuilt Ailments table here.
+  // The bar's steps: 40px signs on hearts, at the label's two edges; and no pointer at an unbuilt Ailments table here.
   const steps = await page.evaluate(() => {
     const label = document.querySelector('.pc-sheet .pc-hp-label')?.getBoundingClientRect()
     const [minus, plus] = [...document.querySelectorAll('.pc-sheet .pc-hp-step')].map(b => b.getBoundingClientRect())
@@ -218,7 +220,31 @@ try {
       unbuilt: Boolean(document.querySelector('.pc-sheet .pc-ailments-unbuilt'))
     }
   })
-  p.check(steps.size === 32 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 32px signs on hearts at its edges, and the built Ailments table needs no pointer", steps)
+  p.check(steps.size === 40 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 40px signs on hearts at its edges, and the built Ailments table needs no pointer", steps)
+  // Her Armor is worked out from what she has equipped (Air Bladder's way): a heavy armor unequipped
+  // gives nothing, equipped gives 2; a value typed over it wins and shows the circular arrow, which
+  // gives it back. The shield sits right of the word.
+  const armored = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    await a.update({ 'system.armor.override': null })
+    const base = Number(a.system.armor.value) || 0
+    const [it] = await a.createEmbeddedDocuments('Item', [{ name: 'Pot armor', type: 'item', system: { armor: 2, equipped: false } }])
+    const off = Number(a.system.armor.value) === base
+    const hand = await until(() => sheet()?.querySelector(`[data-item-id="${it.id}"] button.pc-equip`))
+    sheet().querySelector(`[data-item-id="${it.id}"] button.pc-equip`).click()
+    const on = await until(() => Number(a.system.armor.value) === base + 2)
+    await a.update({ 'system.armor.override': 0 })
+    const typed = await until(() => Number(a.system.armor.value) === 0 && sheet()?.querySelector('.pc-shield.pc-armor-overridden .pc-armor-reset'))
+    sheet().querySelector('.pc-armor-reset').click()
+    const back = await until(() => a.system.armor.override === null && Number(a.system.armor.value) === base + 2 && !sheet()?.querySelector('.pc-armor-reset'))
+    const label = sheet()?.querySelector('.pc-armor-row > .pc-label')?.getBoundingClientRect()
+    const shield = sheet()?.querySelector('.pc-armor-row > .pc-shield')?.getBoundingClientRect()
+    await it.delete()
+    return { off, hand, on, typed, back, shieldRight: Boolean(label && shield) && shield.left >= label.right - 1 }
+  }, id)
+  p.check(Object.values(armored).every(Boolean), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
   // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
   const chip = await page.evaluate(() => {
     const c = document.querySelector('.pc-sheet .pc-portrait-col > .pc-gift-chip')

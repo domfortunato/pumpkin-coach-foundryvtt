@@ -83,7 +83,7 @@ test('the whole Princess as actor data: the merge of every field\'s patch, with 
   expect(data.type).toBe('character')
   expect(data.system).toEqual({
     giftChoice: { value: '' },
-    armor: { value: 2 },
+    armor: { override: null },
     fairyGodmother: '<p>A tall LAMPLIGHTER who hums.</p>',
     personalityQuestion1: '<p>freckles</p>',
     personalityQuestion2: '<p>stubborn</p>',
@@ -102,6 +102,10 @@ test('the whole Princess as actor data: the merge of every field\'s patch, with 
   const items = itemData(record.items, STRINGS)
   expect(items.map(i => i.name)).toEqual(['Trusty ladle', 'Tin of biscuits', 'Copper buttons', '4 candles', 'A blanket', 'Heavy armor', 'Shield', 'Tin cup', 'Blue thread', 'Lucky pebble', 'Red thread', 'Ladle'])
   expect(items.at(-1)).toMatchObject({ type: 'item', system: { quantity: 1, weight: 1, cost: '', description: '<p>Long reach.</p>', roll: { diceNum: 1, diceSize: 'd4', diceBonus: '' } }, flags: { 'pumpkin-coach': { source: 'weapon' } } })
+  // Armor and a shield are dealt equipped with the Armor their class gives; anything else carries none.
+  expect(items[5].system).toMatchObject({ armor: 2, equipped: true })
+  expect(items[6].system).toMatchObject({ armor: 1, equipped: true })
+  expect(items[2].system.armor).toBeUndefined()
   expect(items[2].system).toMatchObject({ quantity: 6, weight: 0 })
   expect(items[2].system.roll).toBeUndefined()
   // The kit's dice line is the coins, flagged so the marketplace finds them; nothing else is
@@ -116,7 +120,7 @@ test('a blank Princess: nothing rolled, a typed name kept, no patches that say a
   expect(data.name).toBe('Princess Pim')
   expect(data.system).toEqual({
     giftChoice: { value: '' },
-    armor: { value: 0 },
+    armor: { override: null },
     fairyGodmother: '',
     personalityQuestion1: '',
     personalityQuestion2: '',
@@ -211,7 +215,7 @@ test('a field with items replaces exactly its own when rolled again', async () =
   expect(itemsOf(record, 'kit').length).toBe(3)
   await FIELDS.armor.roll(ctx, { value: 2 })
   expect(itemsOf(record, 'armor').map(i => i.name)).toEqual(['Light'])
-  expect(FIELDS.armor.patch(record)).toEqual({ system: { armor: { value: 1 } } })
+  expect(FIELDS.armor.patch(record)).toEqual({ system: { armor: { override: null } } })
   // Cleared: the items of that source go with it
   FIELDS.gift.clear(record)
   expect(record.gift).toBeNull()
@@ -241,7 +245,7 @@ test('a missing table leaves a field empty and noted, never invented', async () 
   expect(notes).toEqual([{ key: 'armor', table: TABLES.armor }, { key: 'kit', table: TABLES.kit }])
   // Notes went where the caller asked, not into the record
   expect(record.notes).toEqual([])
-  expect(FIELDS.armor.patch(record)).toEqual({ system: { armor: { value: 0 } } })
+  expect(FIELDS.armor.patch(record)).toEqual({ system: { armor: { override: null } } })
 })
 
 test('merge joins plain objects and replaces arrays', () => {

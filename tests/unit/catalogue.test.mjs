@@ -108,5 +108,5 @@ test('lookups', () => {
 
 test("the tables the sheet reads are grouped as the sheet's", () => {
   const sheet = ALL_SPECS.filter(t => t.group === 'sheet').map(t => t.name).sort()
-  expect(sheet).toEqual(['Ailments', 'Virtue Examples'])
+  expect(sheet).toEqual(['Ailments', 'Heart Points', 'Virtue Examples'])
 })

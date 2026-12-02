@@ -66,6 +66,9 @@ export const TABLES = [
   // Not a roll: the page on the Ailments, one block under its heading to the foot of the page (what
   // each does, then how they end). The sheet shows each Ailment's part as its tooltip (sheet/ailment-view.mjs).
   { name: 'Ailments', pages: [{ source: 'core', page: 44, region: 'full' }], below: 'Ailments', kind: 'blocks', first: 1, last: 1, formula: null, group: 'sheet' },
+  // Not a roll: the passage under its heading on the Virtues' page, to the foot of the page (what Heart
+  // Points are). The sheet shows it as the Heart Points bar's tooltip (sheet/hp-view.mjs).
+  { name: 'Heart Points', pages: [{ source: 'core', page: 30, region: 'full' }], below: 'Heart Points', kind: 'blocks', first: 1, last: 1, formula: null, group: 'sheet' },
   d20('Talents', { pages: [33], region: 'full', kind: 'either' }),
   // Not a roll: the items every Princess packs, as an unnumbered list.
   { name: 'Starting Kit', pages: [34], region: 'full', below: 'adventure:', above: 'Roll on the following', kind: 'list', count: 6 },

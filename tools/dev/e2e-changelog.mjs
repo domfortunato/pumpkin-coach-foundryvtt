@@ -77,7 +77,7 @@ try {
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'change-log', false))
   await settle()
   t = await now()
-  await player.evaluate((id) => game.actors.get(id).update({ 'system.armor.value': Number(game.actors.get(id).system.armor.value || 0) + 1 }), id)
+  await player.evaluate((id) => game.actors.get(id).update({ 'system.armor.override': Number(game.actors.get(id).system.armor.value || 0) + 1 }), id)
   await settle()
   p.check((await cards(t)).length === 0, 'with the change log off, nothing is told')
 } catch (err) {

@@ -24,6 +24,7 @@
  * (unnamed, nameForm, dressedLike, armorItem), passed in so this stays pure.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
+import { ARMOR_VALUES } from '../system-fields.mjs'
 import { weaponParts } from '../rulebook/tables.mjs'
 import { DICE, TABLES, VIRTUES, armorParts, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf } from './rules.mjs'
 
@@ -276,11 +277,13 @@ export const FIELDS = {
       const parts = armorParts(row.name)
       ctx.record.armor = { ...parts, name: row.name, description: row.description }
       const items = []
-      if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: row.description, quantity: 1, slots: parts.slots, source: 'armor' })
-      if (parts.shield) items.push({ kind: 'shield', name: parts.shieldWord, quantity: 1, slots: parts.shield, source: 'armor' })
+      // Dealt equipped: her Armor is worked out from what she wears (system-fields.mjs armorFrom).
+      if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: row.description, quantity: 1, slots: parts.slots, source: 'armor', armor: parts.armor, equipped: true })
+      if (parts.shield) items.push({ kind: 'shield', name: parts.shieldWord, quantity: 1, slots: parts.shield, source: 'armor', armor: 'shield', equipped: true })
       ctx.replaceItems('armor', items)
     },
-    patch: r => ({ system: { armor: { value: r.armor?.value ?? 0 } } }),
+    // Her Armor comes from the armor she is dealt, equipped; any value typed over it is let go.
+    patch: () => ({ system: { armor: { override: null } } }),
     has: r => r.armor != null,
     clear: r => {
       r.armor = null
@@ -391,7 +394,9 @@ export const itemData = (items, strings) => items.map(i => ({
     description: para(i.description),
     // A thing with no damage has no roll written: the model's own (one die, no size) applies, so a
     // die chosen later on its sheet rolls at once (review #3; the old 0 dice dated from the host's d4).
-    ...(i.damage ? { roll: { diceNum: 1, diceSize: i.damage, diceBonus: '' } } : {})
+    ...(i.damage ? { roll: { diceNum: 1, diceSize: i.damage, diceBonus: '' } } : {}),
+    // Armor and shields carry the Armor their class gives (the book's), equipped when dealt.
+    ...(ARMOR_VALUES[i.armor] ? { armor: ARMOR_VALUES[i.armor], equipped: Boolean(i.equipped) } : {})
   },
   flags: { [FLAG_SCOPE]: { source: i.source, ...(i.coins ? { coins: true } : {}) } }
 }))

@@ -1,9 +1,10 @@
 // The pure parts of review #3's fixes, over invented values.
-import { afterEach, expect, test } from 'vitest'
-import { DIE_SIZES, dieOptions } from '../../scripts/system-fields.mjs'
+import { afterEach, describe, expect, test } from 'vitest'
+import { DIE_SIZES, armorFrom, dieOptions } from '../../scripts/system-fields.mjs'
 import { clearedPaths } from '../../scripts/sheet/form-numbers.mjs'
 import { arrivalData } from '../../scripts/give/offer-state.mjs'
 import { plural } from '../../scripts/i18n.mjs'
+import { itemEntries } from '../../scripts/changelog/audit.mjs'
 
 test('the die select keeps a stored die the list does not offer, and selects it', () => {
   const d3 = dieOptions('d3', 'none')
@@ -53,4 +54,22 @@ test("a translation's own plural forms win over English's", () => {
   globalThis.game = { i18n: i18n({}, en) }
   expect(plural('K', 1)).toBe('1 picture')
   expect(plural('K', 2)).toBe('2 pictures')
+})
+
+describe('armorFrom: her Armor from what she has equipped, or a value typed over it', () => {
+  const gear = (armor, equipped, type = 'item') => ({ type, system: { armor, equipped } })
+  test('the sum of the equipped things, with no cap the book does not set', () => {
+    expect(armorFrom([gear(2, true), gear(1, true), gear(1, false), gear(3, true, 'feature')], null)).toEqual({ value: 3, worn: 3, overridden: false })
+  })
+  test('a value typed over it wins, and an empty one does not count', () => {
+    expect(armorFrom([gear(2, true)], 0)).toEqual({ value: 0, worn: 2, overridden: true })
+    expect(armorFrom([gear(2, true)], '')).toEqual({ value: 2, worn: 2, overridden: false })
+  })
+})
+
+describe('the change log tells armor put on and taken off', () => {
+  test('an equipped change is an entry with its new state', () => {
+    expect(itemEntries({ 'system.equipped': false }, { name: 'Pot helmet', system: { equipped: true } })).toEqual([{ k: 'equip', name: 'Pot helmet', on: true }])
+    expect(itemEntries({ 'system.equipped': true }, { name: 'Pot helmet', system: { equipped: true } })).toEqual([])
+  })
 })

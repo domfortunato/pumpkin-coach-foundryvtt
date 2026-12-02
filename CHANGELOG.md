@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- 2026-12-02: the Heart Points bar's tooltip says what they are, from your rulebook's Heart Points passage (a new table in the import's "For the Princess sheet" group).
+- 2026-12-02: a Princess's Armor is worked out from the armor and shields she has equipped (a hand on
+  each row; light 1, heavy 2, a shield 1); typing in the shield sets it by hand, and a circular arrow
+  puts it back. Existing Princesses keep their Armor, set by hand, until the arrow is pressed.
+- 2026-12-02: the Heart Points steps are signs on hearts, the Ailments and Trauma sit in panels with
+  larger words, Armor is larger, and the dice rolls have icons of their own.
 - 2026-12-02: headings are set in Fondamento (was Grenze Gotisch); Roboto Flex stays the text face.
 - 2026-12-01: characters who are not Princesses have one SAVE, tested from their sheet, and no
   Virtues, as the core book's monsters do. Their weapons no longer make attack macros.

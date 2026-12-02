@@ -36,6 +36,8 @@ import { keepClearedNumbers } from './form-numbers.mjs'
 import { serial } from '../serial.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
+import { HP_TABLE, hpTip } from './hp-view.mjs'
+import { isRanged } from './attack.mjs'
 import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
 import { plural } from '../i18n.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -53,7 +55,7 @@ const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
 const ROMAN = ['I', 'II', 'III', 'IV']
 /** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */
-const KIND_ICONS = { weapon: 'fa-sword', armor: 'fa-helmet-battle', light: 'fa-candle-holder', food: 'fa-apple-whole', coins: 'fa-coins', other: 'fa-sack', feature: 'fa-star' }
+const KIND_ICONS = { weapon: 'fa-sword', ranged: 'fa-bow-arrow', armor: 'fa-helmet-battle', light: 'fa-candle-holder', food: 'fa-apple-whole', coins: 'fa-coins', other: 'fa-sack', feature: 'fa-star' }
 /** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
 const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
@@ -85,6 +87,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       hpStep: editable(PrincessSheet.#onHpStep),
+      armorReset: editable(PrincessSheet.#onArmorReset),
+      itemEquip: editable(PrincessSheet.#onItemEquip),
       itemCreate: editable(PrincessSheet.#onItemCreate),
       itemEdit: PrincessSheet.#onItemEdit,
       itemDelete: editable(PrincessSheet.#onItemDelete),
@@ -229,6 +233,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // The Heart Points bar's fill (Air Bladder's HP bar): what she has of her maximum.
       hpPercent: hpMax > 0 ? Math.max(0, Math.min(100, Math.round(hp / hpMax * 100))) : 0,
       hpZero: hp <= 0,
+      // What Heart Points are, from the GM's Heart Points table (hp-view.mjs), as the bar's tip.
+      hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
+      // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
+      armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden) },
       heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice }),
       // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
       heartDiceFree: freeDice !== undefined,
@@ -283,6 +291,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         if (!looks.open && !event.target.closest('a, button')) looks.open = true
       })
     }
+    // The shield's number is no form field: typing one sets it by hand (`armor.override`), and an
+    // empty box gives it back to what she has equipped (Air Bladder's armor input).
+    el.querySelector('input.pc-armor-input')?.addEventListener('change', event => {
+      event.stopPropagation()
+      if (!this.isEditable) return
+      const raw = event.currentTarget.value.trim()
+      const n = Math.max(0, Math.trunc(Number(raw)) || 0)
+      this.actor.update({ 'system.armor.override': raw === '' ? null : n })
+    })
     this.#nameWatch?.disconnect()
     this.#nameWatch = watchName(el.querySelector('input.pc-name'))
     this.#syncFrameButtons()
@@ -429,6 +446,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       spent: Boolean(uses) && uses.value === 0,
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
+      // Armor and shields (anything giving Armor) are equipped or not, with Air Bladder's hand.
+      equippable: type === ITEM_TYPES.gear && (Number(i.system.armor) || 0) > 0,
+      equipped: Boolean(i.system.equipped),
       marks: uses && uses.max <= 10 ? Array.from({ length: uses.max }, (_, k) => k < uses.value) : null,
       id: i.id,
       uuid: i.uuid,
@@ -436,7 +456,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       img: i.img,
       custom: !isCoreIcon(i.img),
       kind,
-      icon: KIND_ICONS[kind] ?? KIND_ICONS.other,
+      // A ranged weapon (its name or description says so in plain words, attack.mjs) is a bow, not a sword (the user's ask, 2026-12-02).
+      icon: KIND_ICONS[kind === 'weapon' && isRanged({ name: i.name, description: i.system.description }) ? 'ranged' : kind] ?? KIND_ICONS.other,
       quantity: Number(i.system.quantity) || 0,
       slots: slotsOf(i.system),
       formula,
@@ -534,6 +555,17 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const next = (Number(actor.system.hp?.value) || 0) + step
       return actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
     })
+  }
+
+  /** The circular arrow on the shield: her Armor goes back to what she has equipped. */
+  static #onArmorReset () {
+    return this.actor.update({ 'system.armor.override': null })
+  }
+
+  /** The hand on an armor or shield's row: equipped or not, and her Armor follows. */
+  static #onItemEquip (_event, target) {
+    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId)
+    if (item) return item.update({ 'system.equipped': !item.system.equipped })
   }
 
   static async #onItemCreate (_event, target) {

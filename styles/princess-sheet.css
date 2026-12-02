@@ -502,6 +502,13 @@
   border: 2px solid var(--pc-accent);
   border-radius: 50% 50% 50% 50% / 12% 12% 88% 88%;
 }
+/* Set by hand (Air Bladder's override): the shield dashed, and the circular arrow at its foot gives it back. */
+.pc-sheet .pc-shield.pc-armor-overridden { border-style: dashed; }
+.pc-sheet .pc-armor-reset { position: absolute; right: -10px; bottom: -6px; width: 22px; height: 22px; min-height: 22px; padding: 0; display: grid; place-items: center; border: 1px solid var(--pc-accent); border-radius: 50%; background: var(--pc-paper-color); color: var(--pc-ink); font-size: 11px; line-height: 1; box-shadow: none; cursor: pointer; }
+.pc-sheet .pc-armor-reset:hover { background: var(--pc-accent); box-shadow: none; }
+/* Air Bladder's equip hand: faded while not equipped, in ink while it is. */
+.pc-sheet .pc-icon.pc-equip { opacity: 0.4; }
+.pc-sheet .pc-icon.pc-equip.pc-equipped { opacity: 1; }
 .pc-sheet .pc-shield input[type="number"] { width: 40px; height: 32px; padding: 0; border: none; background: none; text-align: center; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 700; line-height: 32px; }
 .pc-sheet .pc-hp-head { display: flex; width: 100%; margin-bottom: -5px; }
 .pc-sheet .pc-hp-head > * { flex: 1 1 auto; text-align: center; }
@@ -518,14 +525,18 @@
 /* The steps at the label's two edges, the words centred between them, heavier (the user's ask, 2026-12-01). */
 .pc-sheet .pc-hp-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 8px; background: var(--pc-accent); color: var(--pc-ink); }
 .pc-sheet .pc-hp-word { width: min-content; margin: 0 auto; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
-/* The steps are a sign floating on a heart (the user's ask, 2026-12-02): Font Awesome's heart in the paper's colour, the sign in ink over it. */
+/* The steps are a sign floating on a heart (the user's asks, 2026-12-02: then bigger, the sign centred):
+   Font Awesome's heart in the paper's colour and the sign in ink, stacked in one grid cell so both
+   centre on the same point; the sign rides 2px high, where a heart's weight sits. */
 .pc-sheet .pc-hp-step {
-  --button-size: 32px;
-  position: relative;
+  --button-size: 40px;
   flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
   border: none;
   background: transparent;
@@ -534,8 +545,9 @@
   line-height: 1;
   cursor: pointer;
 }
-.pc-sheet .pc-hp-step .pc-step-heart { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
-.pc-sheet .pc-hp-step .pc-step-sign { position: relative; top: -1px; font-size: 13px; color: var(--pc-ink); }
+.pc-sheet .pc-hp-step > i { grid-area: 1 / 1; line-height: 1; }
+.pc-sheet .pc-hp-step .pc-step-heart { font-size: 38px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
+.pc-sheet .pc-hp-step .pc-step-sign { font-size: 15px; color: var(--pc-ink); transform: translateY(-2px); }
 .pc-sheet .pc-hp-step:hover { background: transparent; box-shadow: none; }
 .pc-sheet .pc-hp-step:hover .pc-step-heart, .pc-sheet .pc-hp-step:focus-visible .pc-step-heart { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-paper-color)); }
 .pc-sheet .pc-hp-values { position: relative; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; min-width: 0; }

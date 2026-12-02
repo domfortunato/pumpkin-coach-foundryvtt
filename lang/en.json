@@ -364,6 +364,9 @@
       "GiftChipTip": "Her Gift: open the Gifts page",
       "AilmentsUnbuilt": "Build the Ailments table in the import window to show what each Ailment does and how it ends, as its tooltip.",
       "Armor": "Armor",
+      "ArmorAuto": "What she has equipped gives this. Type a number to set it by hand.",
+      "ArmorOverridden": "Set by hand. What she has equipped gives {worn}.",
+      "ArmorReset": "Back to what she has equipped ({worn})",
       "Ailments": "Ailments",
       "Ailment": {
         "weary": "Weary",
@@ -392,6 +395,7 @@
       "Innate": "Innate Abilities",
       "SpecialAbilities": "Special Abilities",
       "Special": {
+        "Feature": "Special Feature",
         "Add": "Add a feature",
         "Empty": "No features yet."
       },
@@ -409,13 +413,15 @@
       },
       "Purse": {
         "FromGiftTip": "From her Gift",
-        "Name": "Name",
+        "Item": "Item",
         "Weight": "Weight",
         "Quantity": "Quantity",
         "Roll": "Roll",
         "Add": "Add an item",
         "Edit": "Edit",
         "Delete": "Delete",
+        "Equip": "Equip: it counts toward her Armor",
+        "Unequip": "Unequip: it no longer counts toward her Armor",
         "Post": "Show it in the chat",
         "Market": "Marketplace",
         "Give": "Give it to another Princess",
@@ -496,7 +502,7 @@
       "theme": "The sheet's colours, worn by everything the sheet makes.",
       "gift": "Her Gift. The Gifts page shows what it gives her, as the tables built from the rulebook have it.",
       "virtue": "Test {virtue}: roll a d20, and a result at or under {value} succeeds. Advantage keeps the lower of two d20, disadvantage the higher.",
-      "hp": "Heart Points: what she has now on the left, the most she can have on the right.",
+      "hp": "What Heart Points are is in the rulebook. Build the Heart Points table in the import window to show it here.",
       "ailments": "Tick the Ailments she is under. What each one does to her is in the rulebook.",
       "ailment": "{ailment}: what it does and how it ends are in the rulebook. Build the Ailments table in the import window to show them here.",
       "trauma": "A box for each trauma she carries.",
@@ -554,7 +560,10 @@
       "Trauma": "Trauma {n}",
       "HeartDie": "Heart Die {n}",
       "GiftDie": "Gift Die {n}",
-      "Extra": "(extra)"
+      "Extra": "(extra)",
+      "ArmorSet": "Armor set by hand",
+      "Equipped": "Equipped: {name}",
+      "Unequipped": "Unequipped: {name}"
     },
     "Dashboard": {
       "Title": "Game Master's Dashboard",
@@ -640,6 +649,9 @@
     "Item": {
       "Label": "Item sheet",
       "Picture": "Change the picture",
+      "Armor": "Armor",
+      "ArmorTip": "The Armor it gives while equipped: light armor 1, heavy 2, a shield 1.",
+      "Equipped": "Equipped",
       "Name": "Name",
       "Quantity": "Quantity",
       "Slots": "Slots each",

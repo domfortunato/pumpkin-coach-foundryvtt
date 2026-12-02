@@ -28,7 +28,7 @@
   <div class="pc-under">
     <div class="pc-under-col">
       <div class="pc-hp-head"><span></span><span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HpCurrent"}} / {{localize "PUMPKINCOACH.Sheet.HpMax"}}</span></div>
-      <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp">
+      <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp"{{#if hpTip}} data-pc-tip-text="{{hpTip}}"{{/if}}>
         <div class="pc-hp-label">
           {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
           <span class="pc-hp-word">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
@@ -44,8 +44,11 @@
     </div>
     <div class="pc-under-col">
       <div class="pc-armor-row" data-pc-tip="armor">
-        <span class="pc-shield"><input type="number" name="system.armor.value" value="{{source.armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}"></span>
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
+        <span class="pc-shield{{#if armor.overridden}} pc-armor-overridden{{/if}}">
+          <input type="number" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
+          {{#if armor.overridden}}{{#if editable}}<button type="button" class="pc-armor-reset" data-action="armorReset" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}"><i class="fa-solid fa-rotate-left" inert></i></button>{{/if}}{{/if}}
+        </span>
       </div>
     </div>
   </div>

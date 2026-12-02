@@ -31,12 +31,12 @@ const fuelOf = name => FUEL.find(f => f.re.test(name)) ?? null
 /**
  * What a thing is, for its band and its icon: `weapon` (the generator's weapon step, or anything
  * with a damage die: a weapon bought or given keeps its die), `armor` (the armor step's armor and
- * shields), `coins`, `light` (a light or its fuel), `food`, or `other`.
+ * shields, or anything giving Armor: a bought one), `coins`, `light` (a light or its fuel), `food`, or `other`.
  */
 export const itemKind = item => {
   const flags = item?.flags?.['pumpkin-coach'] ?? {}
   if (flags.source === 'weapon' || rollFormula(item?.system?.roll)) return 'weapon'
-  if (flags.source === 'armor') return 'armor'
+  if (flags.source === 'armor' || (Number(item?.system?.armor) || 0) > 0) return 'armor'
   if (flags.coins) return 'coins'
   const name = String(item?.name ?? '')
   if (FOOD_RE.test(name)) return 'food'

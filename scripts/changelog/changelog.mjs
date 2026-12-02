@@ -34,6 +34,7 @@ const label = id => {
     case 'hp': return L('PUMPKINCOACH.Sheet.HeartPoints')
     case 'hpMax': return L('PUMPKINCOACH.ChangeLog.MaxHp')
     case 'armor': return L('PUMPKINCOACH.Sheet.Armor')
+    case 'armorSet': return L('PUMPKINCOACH.ChangeLog.ArmorSet')
     case 'level': return L('PUMPKINCOACH.ChangeLog.Level')
     case 'virtue': return L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
     case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)

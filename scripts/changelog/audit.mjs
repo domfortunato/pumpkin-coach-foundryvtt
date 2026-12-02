@@ -14,6 +14,8 @@ export const TRACKED = [
   { path: `system.${PATHS.hpMax}`, id: 'hpMax' },
   ...VIRTUES.map(v => ({ path: `system.${PATHS.virtue(v)}`, id: `virtue.${v}` })),
   { path: `system.${PATHS.armor}`, id: 'armor' },
+  // Her Armor is worked out from what she has equipped; a value typed over it is told as such.
+  { path: `system.${PATHS.armorOverride}`, id: 'armorSet' },
   { path: `system.${PATHS.level}`, id: 'level' },
   ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),
   ...TRAUMA.map(t => ({ path: `system.${PATHS.trauma(t)}`, id: `trauma.${t}`, tick: true })),
@@ -24,7 +26,7 @@ export const TRACKED = [
 /** An item's tracked fields. */
 /** A consumable's uses (sheet: the Purse's - and +), kept in the system's flag. */
 const USES = 'flags.pumpkin-coach.uses.value'
-export const ITEM_TRACKED = ['system.quantity', 'name', USES]
+export const ITEM_TRACKED = ['system.quantity', 'name', USES, 'system.equipped']
 
 /** A cap on one card's lines. */
 export const MAX_LINES = 100
@@ -70,6 +72,10 @@ export const itemEntries = (before, source) => {
     entries.push({ k: 'uses', name: source.name, from: before[USES] ?? get(source, 'flags.pumpkin-coach.uses.max') ?? null, to: get(source, USES) ?? null })
   }
   if ('name' in before && !same(before.name, source.name)) entries.push({ k: 'rename', from: before.name, to: source.name })
+  // Armor or a shield put on or taken off (her Armor follows).
+  if ('system.equipped' in before && Boolean(before['system.equipped']) !== Boolean(get(source, 'system.equipped'))) {
+    entries.push({ k: 'equip', name: source.name, on: Boolean(get(source, 'system.equipped')) })
+  }
   return entries
 }
 
@@ -91,6 +97,7 @@ export const lineOf = (entry, { format, label }) => {
     case 'qty': return format(`${k}Quantity`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'rename': return format(`${k}Renamed`, { from: shown(entry.from), to: shown(entry.to) })
+    case 'equip': return format(entry.on ? `${k}Equipped` : `${k}Unequipped`, { name: shown(entry.name) })
     default: return null
   }
 }

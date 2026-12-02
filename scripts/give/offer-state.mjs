@@ -90,6 +90,8 @@ export const arrivalData = (data, { scope }) => {
   const out = JSON.parse(JSON.stringify(data))
   delete out._id
   out.sort = 0
+  // Armor arrives in her bag, not on her: she equips it herself.
+  if (out.system && 'equipped' in out.system) out.system.equipped = false
   const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
   delete own.coins
   out.flags = { ...(out.flags ?? {}), [scope]: own }
@@ -102,7 +104,8 @@ export const giftData = (data, { scope, type }) => {
   const out = JSON.parse(JSON.stringify(data))
   delete out._id
   out.sort = 0
-  out.system = { ...(out.system ?? {}), quantity: 1 }
+  // One of it, and armor arrives in her bag, not on her: she equips it herself.
+  out.system = { ...(out.system ?? {}), quantity: 1, ...('equipped' in (out.system ?? {}) ? { equipped: false } : {}) }
   const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
   delete own.coins
   out.flags = { ...(out.flags ?? {}), [scope]: own }

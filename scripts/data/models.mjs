@@ -10,7 +10,7 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, STORY, TRAUMA, VIRTUES } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, STORY, TRAUMA, VIRTUES, armorFrom } from '../system-fields.mjs'
 
 const fields = foundry.data.fields
 const RELIC_DICE = ['relic1', 'relic2', 'relic3', 'relic4', 'extraRelic']
@@ -47,6 +47,12 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     return {
       virtues: new fields.SchemaField(Object.fromEntries(VIRTUES.map(v => [v, boxed(int(8))]))),
       ...vitals(),
+      // Her Armor is worked out from what she has equipped (prepareDerivedData); `override` is a
+      // value typed over it, null for none (Air Bladder's way). The stored `value` is not read.
+      armor: new fields.SchemaField({
+        value: int(0),
+        override: new fields.NumberField({ required: true, nullable: true, integer: true, min: 0, initial: null })
+      }),
       pronouns: boxed(str()),
       princessTheme: boxed(str()),
       giftChoice: boxed(str()),
@@ -56,6 +62,25 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       otherTalents: html(),
       appearance: html()
     }
+  }
+
+  /**
+   * A Princess made before her Armor was worked out from her things carried it as a typed number:
+   * kept as the value typed over it, so she shows the same Armor and the sheet offers the way back.
+   */
+  static migrateData (source) {
+    const armor = source?.armor
+    if (armor && typeof armor === 'object' && !('override' in armor) && Number(armor.value) > 0) armor.override = Math.trunc(Number(armor.value))
+    return super.migrateData(source)
+  }
+
+  /** Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs armorFrom). */
+  prepareDerivedData () {
+    super.prepareDerivedData()
+    const armor = armorFrom(this.parent?.items?.contents ?? [], this.armor.override)
+    this.armor.value = armor.value
+    this.armor.worn = armor.worn
+    this.armor.overridden = armor.overridden
   }
 }
 
@@ -77,6 +102,9 @@ export class GearData extends foundry.abstract.TypeDataModel {
       quantity: int(1),
       weight: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 0 }),
       cost: str(),
+      // The Armor it gives while equipped (worn, or a shield properly wielded), and whether it is.
+      armor: int(0),
+      equipped: bool(),
       // Kept from the first system's data, so an item of its worlds imports whole; no sheet shows them yet.
       relicDice: ticks(RELIC_DICE),
       roll: roll()

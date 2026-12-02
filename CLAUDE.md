@@ -50,6 +50,20 @@ structure that would break on Foundry 15; the module repository is discontinued.
   `npc` model has no `virtues`; the sheet's SAVE is a test as a Virtue is (`saveTest` in
   `rolls.mjs`, the Virtue test's card). A monster's weapon makes core's own hotbar macro, not the
   attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to test.
+- **A Princess's Armor is worked out from what she has equipped, Air Bladder's way** (the
+  maintainer's ask, 2026-12-02, choosing a worn tick over counting all she carries). A thing has an
+  `armor` value and an `equipped` tick (item sheet; the Purse row's hand, Air Bladder's, faded until
+  equipped, on anything giving Armor); her Armor is the sum of the equipped (`armorFrom` in
+  `system-fields.mjs`, set in `CharacterData.prepareDerivedData`; the stored `armor.value` is not
+  read), with no cap, since the book sets none for a Princess. The values are the book's (Armor &
+  Shields): light 1, heavy 2, a shield 1 while properly wielded (`ARMOR_VALUES`). Typing in the shield
+  sets `armor.override`, which wins; the shield goes dashed and a circular arrow (`fa-rotate-left`)
+  gives it back, as an empty box does. Creation deals its armor and shield equipped with their
+  values and clears an override; the market's armor carries its class, unequipped; a thing given or
+  moved arrives unequipped. A Princess from before keeps her Armor as an override
+  (`CharacterData.migrateData`), so nothing changes until the arrow is pressed. The change log tells a
+  typed Armor ("Armor set by hand") and a thing equipped or unequipped. NPCs keep a plain Armor
+  number: the book gives monsters Armor as a stat. The shield sits right of the word Armor.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
   Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
@@ -230,8 +244,12 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   `scripts/sheet/ailment-view.mjs` into the sentence that names each Ailment (by the system's key)
   and the text after the last of them, which says how they end; the two are the Ailment's tip
   (`data-pc-tip-text`). Unbuilt, each Ailment's tip is the module's own, pointing at the book and
-  the import, and the GM sees a line under the Ailments with the import's button. The import lists
-  the two tables the sheet reads (`group: 'sheet'` in the catalogue) in a group of their own, "For
+  the import, and the GM sees a line under the Ailments with the import's button. **Heart Points are
+  the third** (the user's ask, 2026-12-02: the bar's tip need not explain current and most, but say
+  what they are for, from the book): the GM's own "Heart Points" table, the passage under that heading
+  on the Virtues' page to its foot, read as one block (`sheet/hp-view.mjs`), is the bar's tip; unbuilt,
+  the system's tip points at the book and the import. The import lists
+  the tables the sheet reads (`group: 'sheet'` in the catalogue) in a group of their own, "For
   the Princess sheet", after character creation (2026-12-01: filed among the creation tables, the
   user took the Ailments table for missing).
 - **A Princess's things are in Air Bladder's order** (user, 2026-11-30, "Air Bladder's way
@@ -248,7 +266,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   order wins after creation; Princesses made before it keep their order (the user's call).
 - **A row's picture is its kind's icon** (user, 2026-11-30: Foundry's white default bag could not
   be read on the sheet): where an item's picture is one of Foundry's own (`icons/svg/…`), the Purse
-  shows the icon of its kind (`itemKind` in `order.mjs`: weapon, armor, light, food, coins, other)
+  shows the icon of its kind (`itemKind` in `order.mjs`: weapon, armor, light, food, coins, other;
+  a ranged weapon, by `isRanged`'s plain words, is a bow, `fa-bow-arrow`, the user's ask, 2026-12-02)
   and the Special page a star, in the ink of the row's other icons; a picture someone chose still
   shows. The icons are Font Awesome glyphs from the set Foundry ships (the Pro set: `fa-sword`,
   `fa-helmet-battle`, `fa-candle-holder` for a light, since it has no lantern or torch,
@@ -302,7 +321,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   name, stacked `drop-shadow` on the d20; the user asked for both larger and glowing,
   2026-12-01), an 88px circle with its 54px number and the GM's examples as the 14px italic
   hint beneath; then, under a rule, Air Bladder's widgets: the 56px Heart Points bar with ±
-  steps (`hpStep`, 32px: an ink sign floating on a paper-coloured Font Awesome heart, the user's ask, 2026-12-02; at the label's two edges) and a fill, its words spelled out at 24px,
+  steps (`hpStep`, 40px: an ink sign floating on a paper-coloured 38px Font Awesome heart, stacked in one grid cell so the sign is centred, the user's asks, 2026-12-02; at the label's two edges) and a fill, its words spelled out at 24px,
   weight 700, and stacked, centred on each other between the steps
   (`width: min-content`; the user's asks, 2026-12-01; the slots line it had beside it went the
   same day: the Purse sums the slots), beside the Armor shield 52×58, level with the bar (not the heading above it; the user's ask, 2026-12-01); then **one line across of
@@ -624,7 +643,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - `scripts/rulebook/catalogue.mjs`: the books (`SOURCES`) and where the eighteen character-creation
   tables are (structure only, see Content policy), plus `ALL_SPECS`, which adds the Gifts' own
   tables from `gifts.mjs` (the eleven spreads, the two shared tables and the three per-Gift
-  families, the Gear Prices and the Virtue Examples: 55 tables in all); `scripts/rulebook/tables.mjs`: pure functions that read them out of
+  families, the Gear Prices, the Virtue Examples, the Ailments and the Heart Points: 57 tables in all); `scripts/rulebook/tables.mjs`: pure functions that read them out of
   pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
   in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
   `world-tables.mjs`: the build into world roll tables and the never-overwrite rule;

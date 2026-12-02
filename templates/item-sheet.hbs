@@ -18,6 +18,14 @@
       <span>{{localize "PUMPKINCOACH.Item.Cost"}}</span>
       <input type="text" name="system.cost" value="{{source.cost}}">
     </label>
+    <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.ArmorTip'}}">
+      <span>{{localize "PUMPKINCOACH.Item.Armor"}}</span>
+      <input type="number" name="system.armor" value="{{source.armor}}" min="0" step="1">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Item.Equipped"}}</span>
+      <input type="checkbox" name="system.equipped" {{checked source.equipped}}>
+    </label>
     {{/if}}
     <fieldset class="pc-doc-roll">
       <legend>{{localize "PUMPKINCOACH.Item.Die"}}</legend>

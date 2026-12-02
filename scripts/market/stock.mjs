@@ -91,6 +91,8 @@ export const boughtItem = (stock, { cost }) => ({
   quantity: 1,
   slots: stock.slots ?? 0,
   damage: stock.damage ?? null,
+  // A bought armor or shield carries its class, so it gives its Armor once she equips it.
+  armor: stock.armor ?? null,
   source: 'market',
   cost
 })

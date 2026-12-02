@@ -41,6 +41,8 @@ export const PATHS = {
   hp: 'hp.value',
   hpMax: 'hp.max',
   armor: 'armor.value',
+  // A Princess's Armor is worked out from what she has equipped (armorFrom); this is a value typed over it, or null.
+  armorOverride: 'armor.override',
   virtue: v => `virtues.${v}.value`,
   heartDie: d => `heartDice.${d}`,
   giftDie: d => `giftDice.${d}`,
@@ -51,10 +53,28 @@ export const PATHS = {
 
 /** Every path the sheet writes, flattened, for the shape test. */
 export const ALL_PATHS = [
-  PATHS.level, PATHS.pronouns, PATHS.theme, PATHS.gift, PATHS.hp, PATHS.hpMax, PATHS.armor,
+  PATHS.level, PATHS.pronouns, PATHS.theme, PATHS.gift, PATHS.hp, PATHS.hpMax, PATHS.armor, PATHS.armorOverride,
   ...VIRTUES.map(PATHS.virtue), ...HEART_DICE.map(PATHS.heartDie), ...GIFT_DICE.map(PATHS.giftDie),
   ...AILMENTS.map(PATHS.ailment), ...TRAUMA.map(PATHS.trauma), ...PROSE_FIELDS.map(PATHS.prose)
 ]
+
+/**
+ * The Armor a class of armor gives, the core book's: light 1, heavy 2, and a shield adds 1 while it
+ * is properly wielded (the Armor & Shields page). Code, not text: the numbers are the rule.
+ */
+export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
+
+/**
+ * A Princess's Armor, Air Bladder's way (the maintainer's ask, 2026-12-02): the sum of the Armor of
+ * the things she has equipped, unless a value was typed over it (`override`, a number), which wins.
+ * The book sets no cap for a Princess. Pure: `items` are item data or Item documents.
+ */
+export const armorFrom = (items, override = null) => {
+  const set = override !== null && override !== undefined && override !== '' && Number.isFinite(Number(override))
+  const worn = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped)
+    .reduce((n, i) => n + Math.max(0, Math.trunc(Number(i.system.armor)) || 0), 0)
+  return { value: set ? Math.max(0, Math.trunc(Number(override))) : worn, worn, overridden: set }
+}
 
 /** The system's item types: the purse holds `item`s, the Special page `feature`s. */
 export const ITEM_TYPES = { gear: 'item', feature: 'feature' }
