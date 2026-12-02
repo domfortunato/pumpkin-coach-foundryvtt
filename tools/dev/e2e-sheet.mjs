@@ -731,6 +731,9 @@ try {
     await game.settings.set('pumpkin-coach', 'track-dice', true)
     const a = game.actors.get(id)
     await a.update({ ...off, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
+    // Her kit's own food would be eaten first (her list's order): only the probe's food is left to eat.
+    const kitFood = a.items.filter(i => /\b(rations?|food|meals?|provisions?|snacks?)\b/i.test(i.name)).map(i => i.id)
+    if (kitFood.length) await a.deleteEmbeddedDocuments('Item', kitFood)
     await a.createEmbeddedDocuments('Item', [{ name: 'Jam toast meals', type: 'item', system: { quantity: 1 }, flags: { 'pumpkin-coach': { uses: { value: 3, max: 3 } } } }])
   }, { id, off: DICE_OFF })
   const ticks = (row) => page.evaluate(({ id, row }) => Object.values(game.actors.get(id).system[row] ?? {}).filter(Boolean).length, { id, row })
