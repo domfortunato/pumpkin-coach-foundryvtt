@@ -28,8 +28,10 @@ export const renderSheetFrom = (doc, from) => doc?.sheet?.render({ force: true, 
 /**
  * Open an application from `from` as its child (core's renderChild): in the same browser window,
  * moving with it when it is detached or re-attached. An application already open in another
- * browser window is moved there, and core moves without drawing it again, so it is then drawn
- * afresh (it may be opened for another Princess). With no open `from`, a plain render.
+ * browser window is moved there (back to the game window too, core's attach), and core moves
+ * without drawing it again, so it is then drawn afresh (it may be opened for another Princess).
+ * With no open `from`, a plain render. A file picker browses before its first render, as core's
+ * own input does: until it has, its render ignores the options and the window would be lost.
  * @param {ApplicationV2} app
  * @param {ApplicationV2|null} from
  * @param {object} [options]  render options
@@ -37,9 +39,12 @@ export const renderSheetFrom = (doc, from) => doc?.sheet?.render({ force: true, 
 export const openFrom = async (app, from, options = {}) => {
   const parent = from instanceof foundry.applications.api.ApplicationV2 && from.rendered ? from : null
   const target = windowIdOf(parent)
-  const moves = Boolean(app.rendered && target && target !== (app.window?.windowId ?? null))
-  if (parent) await parent.renderChild(app, options)
-  else await app.render({ force: true, ...options })
+  const current = (app.rendered && app.window?.windowId) || null
+  const moves = Boolean(app.rendered && target !== current)
+  if (app instanceof foundry.applications.apps.FilePicker && !app.rendered) await app.browse(undefined, { render: false })
+  const home = !target && current ? { window: { ...(options.window ?? {}), detached: false } } : {}
+  if (parent) await parent.renderChild(app, { ...options, ...home })
+  else await app.render({ force: true, ...options, ...home })
   if (moves) await app.render()
   return app
 }

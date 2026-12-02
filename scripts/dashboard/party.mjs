@@ -10,9 +10,11 @@
  * Heart Dice and Gift Dice given back. Marking and restoring ask once, naming those they change;
  * clearing does not ask, as the sheet's own boxes do not.
  */
-import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { itemKind, usesOf } from '../chargen/order.mjs'
 import { coinsOf } from '../market/market.mjs'
+import { arrivalData, refuseCoins } from '../give/offer.mjs'
+import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
 import { heartDiceAvailable } from '../sheet/rolls.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
@@ -85,7 +87,7 @@ export const rowFor = (actor, index, gifts = giftRows()) => {
     heart: diceLeft(sys.heartDice, HEART_DICE, heartDiceAvailable(actor) ?? Math.min(4, level)),
     giftDice: diceLeft(sys.giftDice, GIFT_DICE, Math.min(4, level)),
     light: lights.length
-      ? { uses: lightUses, tone: lights.some(usesOf) && !lightUses ? 'alert' : '', tip: F('PUMPKINCOACH.Dashboard.Party.LightTip', { n: lightUses }) }
+      ? { uses: lightUses, tone: lights.some(usesOf) && !lightUses ? 'alert' : '', tip: plural('PUMPKINCOACH.Dashboard.Party.LightTip', lightUses) }
       : null,
     meals: { n: meals, tone: meals ? '' : 'alert' },
     ailments: AILMENTS.filter(a => sys.ailments?.[a]).map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`) })),
@@ -113,7 +115,7 @@ export const partyContext = (picks, ailment) => {
     rows,
     folder: folder?.name ?? null,
     offerFolder: unfiled.length > 0,
-    offerLabel: F(folder ? 'PUMPKINCOACH.Dashboard.Party.FillFolder' : 'PUMPKINCOACH.Dashboard.Party.MakeFolder', { n: unfiled.length }),
+    offerLabel: folder ? plural('PUMPKINCOACH.Dashboard.Party.FillFolder', unfiled.length) : plural('PUMPKINCOACH.Dashboard.Party.MakeFolder', unfiled.length),
     virtueHeads: VIRTUES.map(v => L(`PUMPKINCOACH.Sheet.Virtue.${v}`)),
     noteMax: NOTE_MAX,
     allPicked: rows.length > 0 && rows.every(r => r.picked),
@@ -166,7 +168,8 @@ export class PartyPage {
     new DragDrop({
       dragSelector: 'tr[data-actor-id]',
       dropSelector: 'tr[data-actor-id]',
-      permissions: { dragstart: () => game.user.isGM, drop: () => game.user.isGM },
+      // A row moves only for a GM who may write the marching order, a world setting; any GM may drop an item.
+      permissions: { dragstart: () => mayWriteWorld(), drop: () => game.user.isGM },
       callbacks: {
         dragstart: event => this.#onDragStart(event),
         dragover: event => this.#markDropTarget(event),
@@ -330,7 +333,7 @@ export class PartyPage {
     this.#clearDrag()
     if (!to || !game.user.isGM) return
     if (data?.type === 'Item') return this.giveItem(game.actors.get(to), data)
-    await this.move(from, to)
+    if (mayWriteWorld()) await this.move(from, to)
   }
 
   /** Move a Princess in the marching order: onto a later row she goes after it, onto an earlier one before it. */
@@ -345,8 +348,9 @@ export class PartyPage {
     if (!actor || !game.user.isGM || actor.type !== 'character') return null
     const item = await foundry.documents.Item.implementation.fromDropData(data)
     if (!item || item.parent?.uuid === actor.uuid) return null
-    const source = item.toObject()
-    delete source._id
+    // As a drop on her sheet: no creation step's, at the bottom of her list, never coins (give/offer.mjs).
+    const source = arrivalData(item)
+    if (!source) return refuseCoins()
     const [created] = await actor.createEmbeddedDocuments('Item', [source])
     if (created) ui.notifications.info('PUMPKINCOACH.Dashboard.Party.Given', { format: { item: created.name, name: actor.name } })
     return created ?? null

@@ -102,7 +102,8 @@ test('the whole Princess as actor data: the merge of every field\'s patch, with 
   const items = itemData(record.items, STRINGS)
   expect(items.map(i => i.name)).toEqual(['Trusty ladle', 'Tin of biscuits', 'Copper buttons', '4 candles', 'A blanket', 'Heavy armor', 'Shield', 'Tin cup', 'Blue thread', 'Lucky pebble', 'Red thread', 'Ladle'])
   expect(items.at(-1)).toMatchObject({ type: 'item', system: { quantity: 1, weight: 1, cost: '', description: '<p>Long reach.</p>', roll: { diceNum: 1, diceSize: 'd4', diceBonus: '' } }, flags: { 'pumpkin-coach': { source: 'weapon' } } })
-  expect(items[2].system).toMatchObject({ quantity: 6, weight: 0, roll: { diceNum: 0, diceSize: '', diceBonus: '' } })
+  expect(items[2].system).toMatchObject({ quantity: 6, weight: 0 })
+  expect(items[2].system.roll).toBeUndefined()
   // The kit's dice line is the coins, flagged so the marketplace finds them; nothing else is
   expect(items[2].flags['pumpkin-coach']).toEqual({ source: 'kit', coins: true })
   expect(items.filter(i => i.flags['pumpkin-coach'].coins).length).toBe(1)

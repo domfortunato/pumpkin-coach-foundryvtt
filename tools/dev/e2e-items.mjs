@@ -4,8 +4,10 @@
 // a Virtue typed is kept, a Virtue's button asks how to roll and posts the test's card, a thing is
 // added from the sheet and opens in the item sheet. The item sheet keeps a quantity, gives the
 // thing a die and rolls it; its description is cleaned by the server (a script tag never comes
-// back). A new item has no die. No deprecation warning names the system. Invented names only.
-import { PROBE_TAG, probe, scaled, sweep, systemWarnings, until } from './lib.mjs'
+// back). A new item has no die. An emptied number box keeps what it held; a die the list does not
+// offer survives another edit; the editors are the toggled kind (never raw text for a viewer); the
+// character's rows can be dragged. Invented names only.
+import { PROBE_TAG, probe, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:items', { watchdogMs: 240000 })
 try {
@@ -71,8 +73,31 @@ try {
   const row = await until(page, (id) => document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-item`)?.innerText.replace(/\s+/g, ' ').trim() ?? null, made.npc, { timeout: scaled(10000) })
   p.check(/4/.test(String(row)) && /1d6/.test(String(row)), "the character's sheet shows the thing with its quantity and die", row)
 
-  const deprecated = systemWarnings(p.warnings ?? [])
-  p.check(deprecated.length === 0, 'no deprecation warning names the system', deprecated)
+  // Review #3: an emptied number box keeps what it held, not the field's first value.
+  await item.locator('input[name="system.quantity"]').fill('')
+  await item.locator('input[name="system.quantity"]').press('Tab')
+  await page.waitForTimeout(scaled(1500))
+  const quantity = await page.evaluate(({ npc, id }) => game.actors.get(npc).items.get(id)?.system.quantity, { npc: made.npc, id: thing?.id })
+  p.check(quantity === 4, 'an emptied number box keeps what it held', quantity)
+
+  // A die the list does not offer (a d3 from a table) is kept through another edit of the sheet.
+  await page.evaluate(({ npc, id }) => game.actors.get(npc).items.get(id).update({ 'system.roll.diceSize': 'd3' }), { npc: made.npc, id: thing?.id })
+  await until(page, (id) => document.querySelector(`.pc-item-sheet[id*="${id}"] select[name="system.roll.diceSize"]`)?.value === 'd3', thing?.id, { timeout: scaled(10000) })
+  await item.locator('input[name="system.quantity"]').fill('5')
+  await item.locator('input[name="system.quantity"]').press('Tab')
+  const kept3 = await until(page, ({ npc, id }) => {
+    const s = game.actors.get(npc).items.get(id)?.system
+    return s?.quantity === 5 ? s.roll.diceSize : null
+  }, { npc: made.npc, id: thing?.id }, { timeout: scaled(10000) })
+  p.check(kept3 === 'd3', 'a die the list does not offer survives another edit', kept3)
+
+  const looks = await page.evaluate(({ npc, id }) => ({
+    npcEditor: document.querySelector(`.pc-npc-sheet[id*="${npc}"] prose-mirror`)?.hasAttribute('toggled') ?? null,
+    itemEditor: document.querySelector(`.pc-item-sheet[id*="${id}"] prose-mirror`)?.hasAttribute('toggled') ?? null,
+    draggable: document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-npc-item`)?.classList.contains('draggable') ?? null
+  }), { npc: made.npc, id: thing?.id })
+  p.check(looks.npcEditor && looks.itemEditor, 'the notes and description editors are the toggled kind, for every viewer', looks)
+  p.check(looks.draggable, "the character's rows can be dragged", looks)
 } catch (err) {
   await p.threw(err)
 }

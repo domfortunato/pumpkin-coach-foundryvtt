@@ -12,7 +12,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { pickRow } from '../sheet/pick-dialog.mjs'
-import { accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from './offer-state.mjs'
+import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from './offer-state.mjs'
 import { usesOf } from '../chargen/order.mjs'
 import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
@@ -30,7 +30,13 @@ export const giveEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.g
 const stackable = item => stackableSource(item?.getFlag?.(FLAG_SCOPE, 'source'))
 
 /** An item a user may give: one of this user's Princess's things, never her coins. */
-export const canGive = item => giveEnabled() && item?.type === ITEM_TYPES.gear && Boolean(item.actor?.isOwner) && !item.getFlag(FLAG_SCOPE, 'coins')
+export const canGive = item => giveEnabled() && item?.type === ITEM_TYPES.gear && Boolean(item.actor?.isOwner) && !item.getFlag(FLAG_SCOPE, 'coins') &&
+  (Number(item.system?.quantity) || 0) >= 1
+
+/** Draw the offer cards in the log again, so their buttons follow the giving switch. */
+export const redrawOfferCards = () => {
+  for (const message of game.messages ?? []) if (message.getFlag(FLAG_SCOPE, FLAG)) ui.chat?.updateMessage(message)
+}
 
 /** A Princess that can be given to: a character in the world, not the giver herself. */
 export const canReceive = (actor, giver = null) => Boolean(actor) && actor.type === 'character' && !actor.isToken && !actor.pack && actor.uuid !== giver?.uuid
@@ -124,21 +130,23 @@ export const offerFromDrop = async (target, item, { from = null } = {}) => {
 }
 
 /**
- * An item moved between two Princesses the user owns: created on the one, then taken from the other.
- * Never her coins, which are paid, not handed over (canGive), and a second coin item would split her
- * purse. It goes to the bottom of the other's list (main.mjs preCreateItem), not to its old place.
+ * An item as it arrives whole on another Princess (moved, or copied by a drop): no id, at the bottom
+ * of her list (main.mjs preCreateItem), and no creation step's, so a re-roll there cannot take it
+ * away. Null for coins, which are paid, not handed over: a second coin item would split her purse.
  */
+export const arrivalData = item => (item ? arrivalOf(item.toObject(), { scope: FLAG_SCOPE }) : null)
+
+/** The notice for coins that were dropped: they are paid, never handed over. */
+export const refuseCoins = () => {
+  ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
+  return null
+}
+
+/** An item moved between two Princesses the user owns: created on the one, then taken from the other. */
 export const moveItem = async (item, target) => {
   if (!item?.actor?.isOwner || !target?.isOwner || item.type !== ITEM_TYPES.gear) return null
-  if (item.getFlag(FLAG_SCOPE, 'coins')) {
-    ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
-    return null
-  }
-  const data = item.toObject()
-  delete data._id
-  data.sort = 0
-  // On the other Princess it is no creation step's: a re-roll there must not take it away.
-  data.flags = { ...(data.flags ?? {}), [FLAG_SCOPE]: { ...(data.flags?.[FLAG_SCOPE] ?? {}), source: 'given' } }
+  const data = arrivalData(item)
+  if (!data) return refuseCoins()
   const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
   if (created) await item.delete(SILENT())
   return created ?? null
@@ -203,7 +211,7 @@ const onAccept = async message => {
   if (!(game.user.isGM || target.testUserPermission(game.user, 'OWNER'))) return refuse('notYours', offer)
   if (!authorOwnsGiver(message, offer)) return refuse('notYours', offer)
   if (game.user.isGM || (message.isAuthor && target.isOwner)) return runLocal(message)
-  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { localize: true })
+  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { format: { permission: game.i18n.localize('PERMISSION.QueryUser') } })
   const author = message.author
   if (!author?.active) return ui.notifications.warn('PUMPKINCOACH.Offer.GiverOffline', { format: names(offer) })
   if (pending.has(message.id)) return
@@ -223,8 +231,10 @@ const onAccept = async message => {
     } catch (err) {
       console.error('Pumpkin Coach | the giver did not confirm the hand-over', err)
     }
-    // Unless the giver's client settled it, the receiver's one goes again: no item is ever doubled.
-    if (!done?.ok && offerOf(message)?.state !== 'settled') {
+    // Unless the giver's client settled it with this user's acceptance, the receiver's one goes again:
+    // a GM's Accept racing this one settles it too, but without this user, and the item is never doubled.
+    const settledForMe = offerOf(message)?.state === 'settled' && offerOf(message)?.acceptorId === game.user.id
+    if (!done?.ok && !settledForMe) {
       if (delivered) await undoDelivery(delivered)
       ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
     }
@@ -244,7 +254,7 @@ const onDecline = async message => {
     if (!inFlight.has(message.id)) await setOffer(message, declined(offer))
     return
   }
-  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { localize: true })
+  if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { format: { permission: game.i18n.localize('PERMISSION.QueryUser') } })
   if (!message.author?.active) return ui.notifications.warn('PUMPKINCOACH.Offer.GiverOffline', { format: names(offer) })
   try {
     const answer = await queryUser(message.author, QUERIES.decline, { messageId: message.id })
@@ -277,18 +287,17 @@ const deliver = async (target, raw) => {
   // A consumable (uses, not a quantity) arrives as a thing of its own, its uses with it.
   const stack = usesOf(data) ? null : target.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img && !i.getFlag(FLAG_SCOPE, 'coins') && stackable(i) && !usesOf(i))
   if (stack) {
-    await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 1) + 1 }, SILENT())
+    await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + 1 }, SILENT())
     return { item: stack, stacked: true }
   }
   const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
   return created ? { item: created, stacked: false } : null
 }
 
-/** A delivery taken back: one fewer of the stack, or the new item gone. */
+/** A delivery taken back: one fewer of the stack (a stack of none stays), or the new item gone. */
 const undoDelivery = async ({ item, stacked }) => {
   if (!item?.parent?.items.get(item.id)) return
-  const left = (Number(item.system.quantity) || 1) - 1
-  if (stacked && left > 0) await item.update({ 'system.quantity': left }, SILENT())
+  if (stacked) await item.update({ 'system.quantity': Math.max(0, (Number(item.system.quantity) || 0) - 1) }, SILENT())
   else await item.delete(SILENT())
 }
 
@@ -296,7 +305,7 @@ const undoDelivery = async ({ item, stacked }) => {
 const removeGiverHalf = async (giver, itemId) => {
   const item = giver?.items.get(itemId)
   if (!item) return
-  const left = (Number(item.system.quantity) || 1) - 1
+  const left = (Number(item.system.quantity) || 0) - 1
   if (left > 0) await item.update({ 'system.quantity': left }, SILENT())
   else await item.delete(SILENT())
 }
@@ -312,7 +321,8 @@ const runLocal = async message => {
     const giver = docOf(offer.giverUuid)
     const target = docOf(offer.targetUuid)
     const item = giver?.items.get(offer.itemId)
-    if (!item) return setOffer(message, lapsed(offer))
+    // None of it left (a quantity of 0) is as gone: one cannot be handed over.
+    if (!item || (Number(item.system.quantity) || 0) < 1) return setOffer(message, lapsed(offer))
     await setOffer(message, accepted(offer, game.user.id))
     let delivered = null
     try {
@@ -350,7 +360,7 @@ const answer = async ({ messageId }, { user }, kind) => {
     senderIsGM: user.isGM,
     senderOwnsTarget: Boolean(target?.testUserPermission(user, 'OWNER')),
     inFlightBy: inFlight.get(message.id) ?? null,
-    itemExists: Boolean(item)
+    itemExists: Boolean(item) && (Number(item.system.quantity) || 0) >= 1
   })
   if (verdict.refusal === 'lapsed') await setOffer(message, lapsed(offer))
   if (verdict.refusal) return { refusal: verdict.refusal }

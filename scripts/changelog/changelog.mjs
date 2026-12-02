@@ -1,4 +1,4 @@
-/* global ChatMessage, HTMLElement, Hooks, document, foundry, game */
+/* global CONFIG, HTMLElement, Hooks, document, foundry, game */
 /**
  * The change log (Air Bladder's, ported at the user's ask, 2026-11-30): a change a user makes to a
  * Princess (audit.mjs says which) is told in a chat card whispered to everyone who may see her.
@@ -75,6 +75,7 @@ const flush = async id => {
   const whisper = whisperTo(game.users.filter(u => actor.testUserPermission(u, 'OBSERVER')).map(u => u.id))
   const data = { user: game.user.id, userName: game.user.name, entries: job.entries }
   try {
+    const ChatMessage = CONFIG.ChatMessage.documentClass
     await ChatMessage.create({
       speaker: actor.token ? ChatMessage.getSpeaker({ token: actor.token }) : ChatMessage.getSpeaker({ actor }),
       content: bodyOf(game.user.name, job.entries),

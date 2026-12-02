@@ -389,7 +389,9 @@ export const itemData = (items, strings) => items.map(i => ({
     weight: i.slots ?? 0,
     cost: i.cost ?? '',
     description: para(i.description),
-    roll: i.damage ? { diceNum: 1, diceSize: i.damage, diceBonus: '' } : { diceNum: 0, diceSize: '', diceBonus: '' }
+    // A thing with no damage has no roll written: the model's own (one die, no size) applies, so a
+    // die chosen later on its sheet rolls at once (review #3; the old 0 dice dated from the host's d4).
+    ...(i.damage ? { roll: { diceNum: 1, diceSize: i.damage, diceBonus: '' } } : {})
   },
   flags: { [FLAG_SCOPE]: { source: i.source, ...(i.coins ? { coins: true } : {}) } }
 }))

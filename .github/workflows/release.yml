@@ -24,10 +24,21 @@ jobs:
       - name: Build system.zip
         run: git archive --format=zip --output=system.zip "$GITHUB_REF_NAME"
       - name: No book and no working notes in the zip
+        # Each refusal is an explicit exit: bash -e ignores a failing command negated with `!`, so a
+        # bare `! grep` here would let the step pass (review #3).
         run: |
-          unzip -l system.zip | awk '{print $4}' > files.txt
-          ! grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^CLAUDE\.md$' files.txt
-          grep -q '^system.json$' files.txt && grep -q '^LICENSE.txt$' files.txt && grep -q '^art/lydia-comer/license.txt$' files.txt
+          unzip -Z1 system.zip > files.txt
+          if grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^node_modules/|^\.github/|^CLAUDE\.md$|^package(-lock)?\.json$|^vitest\.config' files.txt; then
+            echo "a file that must never ship is in system.zip (listed above)"; exit 1
+          fi
+          for f in system.json LICENSE.txt art/lydia-comer/license.txt; do
+            grep -qx "$f" files.txt || { echo "system.zip lacks $f"; exit 1; }
+          done
+      - name: The README no longer says there is no release
+        run: |
+          if grep -n -i -E 'not released yet|nothing has had a release' README.md; then
+            echo "README.md still says it is unreleased (lines above): reword it before tagging"; exit 1
+          fi
       - uses: ncipollo/release-action@v1
         with:
           artifacts: "system.json,system.zip"

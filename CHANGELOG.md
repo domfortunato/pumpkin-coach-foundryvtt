@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- 2026-12-01: fixes from Foundry review #3:
+  - A player who can see but not edit a character or a thing no longer sees the Game Master's
+    secret notes, or raw text, in its notes and description.
+  - A thing whose die is not d4 to d20 (a d3 from a table) keeps it when its sheet is edited.
+  - Emptying a number box (Heart Points, a Virtue, a quantity) leaves what it held instead of
+    setting a starting value.
+  - A thing dropped on a dashboard row, or onto a sheet from anywhere else, arrives as a given thing
+    at the bottom of her list; coins are refused, never doubled.
+  - The Game Master and a player both accepting one gift at once can no longer double it; a thing
+    with none left cannot be given; turning giving off or on redraws the cards already posted.
+  - Two fast presses of the Heart Points buttons move her by two.
+  - The file picker opened from a popped-out sheet opens beside it, and a window opened from the
+    game window comes back to it.
+  - A Build cut off part way is finished by the next Build; the Import entry in the settings no
+    longer replaces an open import window.
+  - An Assistant Game Master whose role may not change settings sees the books' paths read-only and
+    cannot drag the marching order, instead of being refused.
+  - A generated thing without damage rolls as soon as a die is chosen for it.
+  - Characters' rows on their sheet can be dragged; the light and dark choice is no longer offered
+    for sheets that wear the Princess's theme.
+  - Posted item cards keep no secret text in the message.
+  - Wording: singular forms on the dashboard, skipped creation steps as sentences, core permission
+    names as core writes them, the Gift select's place, per-Gift table names translatable.
 - 2026-12-01: the print page gives the Gift more room: its column is wider and taller, and its
   introduction, items, abilities and Mishaps take as many lines as fit, so a short Gift prints whole.
   The purse prints in two lists side by side, and the features sit under the Story. A Mishap cut

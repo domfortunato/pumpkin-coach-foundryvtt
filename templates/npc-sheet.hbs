@@ -44,7 +44,7 @@
       {{#if @root.editable}}<button type="button" class="pc-npc-add" data-action="itemCreate" data-type="{{type}}"><i class="fa-solid fa-plus" inert></i> {{localize add}}</button>{{/if}}
     </div>
     {{#each rows}}
-    <div class="pc-npc-item" data-item-id="{{id}}">
+    <div class="pc-npc-item draggable" data-item-id="{{id}}">
       {{#if @root.editable}}<button type="button" class="pc-npc-name" data-action="itemPost" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{name}}</button>{{else}}<span class="pc-npc-name">{{name}}</span>{{/if}}
       <span class="pc-npc-num">{{#if ../counted}}{{quantity}}{{/if}}</span>
       <span class="pc-npc-num">{{#if formula}}{{#if @root.editable}}<button type="button" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}">{{formula}}</button>{{else}}{{formula}}{{/if}}{{/if}}</span>
@@ -58,7 +58,7 @@
   {{/each}}
   <div class="pc-doc-prose">
     <span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.Notes"}}</span>
-    <prose-mirror name="system.notes" value="{{notes.value}}" {{#if editable}}toggled{{/if}} data-document-uuid="{{actor.uuid}}">{{{notes.enriched}}}</prose-mirror>
+    <prose-mirror name="system.notes" value="{{notes.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{notes.enriched}}}</prose-mirror>
   </div>
   {{/unless}}
 </section>

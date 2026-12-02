@@ -74,7 +74,8 @@ export const tableStatus = t => {
   const table = worldTableFor(t)
   if (!table) return 'new'
   const flag = table.getFlag(FLAG_SCOPE, 'rulebook')
-  if (!flag?.hash) return 'keep'
+  // Built from the book but never sealed with its digest: a Build that was cut off, so built again.
+  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
   return flag.hash === digest(table) ? 'replace' : 'keep'
 }
 
@@ -130,6 +131,8 @@ export const writeTables = async tables => {
     }
     let table = worldTableFor(t)
     if (table) {
+      // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
+      await table.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
       // The new rows first, then the old ones go: a failure in between leaves rows, never an empty table.
       const old = table.results.map(r => r.id)
       await table.createEmbeddedDocuments('TableResult', results)

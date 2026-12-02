@@ -81,6 +81,21 @@ export const orderTargets = targets => [...(targets ?? [])].sort((a, b) =>
  */
 export const stackableSource = source => !source || source === 'market' || source === 'given'
 
+/**
+ * An item as it arrives whole on another Princess (moved, or copied by a drop): no id, no place in
+ * a list, flagged as given (no creation step's), never the coins flag. Null for coins themselves.
+ */
+export const arrivalData = (data, { scope }) => {
+  if (!data || typeof data !== 'object' || data.flags?.[scope]?.coins) return null
+  const out = JSON.parse(JSON.stringify(data))
+  delete out._id
+  out.sort = 0
+  const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
+  delete own.coins
+  out.flags = { ...(out.flags ?? {}), [scope]: own }
+  return out
+}
+
 /** The item as it is handed over: one of it, no id, no place in a list, flagged as given, never the coins. */
 export const giftData = (data, { scope, type }) => {
   if (!data || typeof data !== 'object' || data.type !== type) return null

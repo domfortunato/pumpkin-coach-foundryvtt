@@ -9,7 +9,7 @@
  * version; the guide and the settings bring it back.
  */
 import { ART_URL } from '../portraits/gallery.mjs'
-import { SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { TABLES } from '../chargen/rules.mjs'
 import { SOURCES } from '../rulebook/catalogue.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
@@ -62,7 +62,7 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** On ready: the Game Master sees the welcome once per version of the system. */
   static openIfNew () {
     // Only a GM who may write the world's settings, or closing could never mark the version seen.
-    if (!game.user.isGM || !game.user.hasPermission('SETTINGS_MODIFY')) return null
+    if (!mayWriteWorld()) return null
     if (game.settings.get(SYSTEM_ID, SETTINGS.welcomed) === version()) return null
     return WelcomeApp.open()
   }
@@ -82,7 +82,7 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Closing marks this version as seen, for the Game Master. */
   async close (options) {
-    if (game.user.isGM && game.settings.get(SYSTEM_ID, SETTINGS.welcomed) !== version()) {
+    if (mayWriteWorld() && game.settings.get(SYSTEM_ID, SETTINGS.welcomed) !== version()) {
       try {
         await game.settings.set(SYSTEM_ID, SETTINGS.welcomed, version())
       } catch (err) {

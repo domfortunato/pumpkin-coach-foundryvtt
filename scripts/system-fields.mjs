@@ -77,3 +77,17 @@ export const rollFormula = roll => {
 
 /** What an item weighs in slots: its quantity times its weight, as the system's sheet shows it. */
 export const slotsOf = system => (Number(system?.quantity) || 0) * (Number(system?.weight) || 0)
+
+/** The dice a thing may roll, as `roll.diceSize` stores them; none is the empty string. */
+export const DIE_SIZES = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20']
+
+/**
+ * The item sheet's die options: none, the usual dice, and the stored die when it is another (a d3
+ * from a GM's table): the form submits whole, so a die missing from the list would be wiped by any
+ * edit (review #3).
+ */
+export const dieOptions = (stored, noneLabel) => {
+  const current = String(stored ?? '').toLowerCase()
+  const sizes = current && !DIE_SIZES.includes(current) ? [...DIE_SIZES, current] : DIE_SIZES
+  return [{ value: '', label: noneLabel }, ...sizes.map(d => ({ value: d, label: d }))].map(d => ({ ...d, selected: d.value === current }))
+}

@@ -20,12 +20,13 @@ import { DEFAULT_RAIL_SIDE, RAIL, placeEveryRail } from './sheet/tab-rail.mjs'
 import { buildPrintPage, printPrincess } from './sheet/print.mjs'
 import { bindChatCard } from './sheet/rolls.mjs'
 import { syncTooltips } from './sheet/tooltips.mjs'
-import { bindOfferCard, offerItem, onCanvasDrop, registerOfferQueries } from './give/offer.mjs'
+import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOfferQueries } from './give/offer.mjs'
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
+import { launcher } from './menu-launcher.mjs'
 import { WelcomeApp } from './welcome/welcome-app.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
@@ -55,6 +56,12 @@ const footerButton = (html, className, icon, label, onClick) => {
   footer.appendChild(button)
 }
 
+// The giving switch's hint names core's permission in the user's language, once the languages are loaded.
+Hooks.once('i18nInit', () => {
+  const give = game.settings.settings.get(`${SYSTEM_ID}.${SETTINGS.give}`)
+  if (give) give.hint = game.i18n.format(give.hint, { permission: game.i18n.localize('PERMISSION.QueryUser') })
+})
+
 Hooks.once('init', () => {
   // The system's documents and their data (documents.mjs, data/models.mjs).
   CONFIG.Actor.documentClass = PumpkinActor
@@ -70,8 +77,9 @@ Hooks.once('init', () => {
   // The sheets. Core has no sheet of its own for these documents to unregister.
   const { Actors, Items } = foundry.documents.collections
   Actors.registerSheet(SYSTEM_ID, PrincessSheet, { types: ['character'], makeDefault: true, label: 'PUMPKINCOACH.Sheet.Label' })
-  Actors.registerSheet(SYSTEM_ID, NpcSheet, { types: ['npc'], makeDefault: true, label: 'PUMPKINCOACH.Npc.Label' })
-  Items.registerSheet(SYSTEM_ID, PumpkinItemSheet, { makeDefault: true, label: 'PUMPKINCOACH.Item.Label' })
+  // The NPC and item sheets wear the theme of the Princess or the first one (sheet/theme.mjs), not core's light or dark.
+  Actors.registerSheet(SYSTEM_ID, NpcSheet, { types: ['npc'], makeDefault: true, label: 'PUMPKINCOACH.Npc.Label', themes: null })
+  Items.registerSheet(SYSTEM_ID, PumpkinItemSheet, { makeDefault: true, label: 'PUMPKINCOACH.Item.Label', themes: null })
   // The roll cards' templates, so each client can draw a card again in its own language (sheet/roll-cards.mjs).
   loadRollCards()
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
@@ -165,7 +173,7 @@ Hooks.once('init', () => {
     label: 'PUMPKINCOACH.Import.MenuLabel',
     hint: 'PUMPKINCOACH.Import.MenuHint',
     icon: 'fa-solid fa-table-list',
-    type: ImportApp,
+    type: launcher(ImportApp),
     restricted: true
   })
   // The marketplace (market/market.mjs): its switch, whether players may shop, and the GM's prices by item.
@@ -202,7 +210,9 @@ Hooks.once('init', () => {
     scope: 'world',
     config: true,
     type: Boolean,
-    default: true
+    default: true,
+    // Cards already posted show or lose their Accept and Decline on every client.
+    onChange: () => redrawOfferCards()
   })
   registerOfferQueries()
   // The change log (changelog/): its switch, and the hooks that tell a user's changes to a Princess.
@@ -241,7 +251,7 @@ Hooks.once('init', () => {
     label: 'PUMPKINCOACH.Guide.MenuLabel',
     hint: 'PUMPKINCOACH.Guide.MenuHint',
     icon: 'fa-solid fa-book-open',
-    type: GuideApp,
+    type: launcher(GuideApp),
     restricted: false
   })
   game.settings.register(SYSTEM_ID, SETTINGS.welcomed, {

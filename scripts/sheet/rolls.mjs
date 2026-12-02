@@ -143,8 +143,10 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
   return roll
 }
 
+// A card is stored for everyone who can see the message, so it never holds a secret block: core only
+// hides one on screen, and the message's source would still carry it (review #3).
 const enrich = (html, doc) => foundry.applications.ux.TextEditor.implementation.enrichHTML(html ?? '', {
-  secrets: doc.isOwner, relativeTo: doc, rollData: doc.getRollData?.() ?? {}
+  secrets: false, relativeTo: doc, rollData: doc.getRollData?.() ?? {}
 })
 
 /** An item's card in the chat: its picture, name, description and, when it has a die, a roll button. */

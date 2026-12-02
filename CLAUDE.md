@@ -36,16 +36,37 @@ structure that would break on Foundry 15; the module repository is discontinued.
   (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
   Princess (Virtues to test, Heart Points, armor, a save, level, Ailments, things, features, notes);
   `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row). The two
-  plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme.
+  plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme, so they are
+  registered with `themes: null` (core's light/dark choice would do nothing on them). Their notes and
+  description are `<prose-mirror toggled>` for every viewer: an untoggled editor opens on the raw
+  stored text, secret blocks included (review #3). An NPC's rows are `draggable` (core's DragDrop),
+  so they can be re-sorted or dropped onto a Princess. The item sheet's die select offers d4 to d20
+  and, besides, the stored die when it is another (a d3 from a table): the form submits whole, so a
+  die missing from the list would be wiped by any edit (`dieOptions` in `system-fields.mjs`).
+- **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
+  sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
+  Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data, an item's with its
   owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
   the books' own order of play is not automated.
 - **The API is `game.pumpkinCoach`** (it was the module's `api`); a weapon's hotbar macro calls
   `game.pumpkinCoach.attack(...)`. Any other item dropped on the hotbar is core's own macro.
+- **A posted item card never stores a secret block** (review #3; `sheet/rolls.mjs`): its text is
+  enriched with `secrets: false`, since core only hides a secret on screen and the message's source
+  would still carry it to every reader.
+- **A generated thing with no damage has no `roll` written** (review #3; `chargen/fields.mjs`): the
+  model's own (one die, no size) applies, so a die chosen later on its sheet rolls at once. The old
+  `diceNum: 0` dated from the module's host, which gave every item a d4.
+- **Plural strings pick among the language's own forms** (review #3; `i18n.mjs plural`): when a
+  translation gives a key, only its forms count, so English's `one` cannot win over a translation
+  that gives only `other`. Strings that name a core permission take it from core's own key
+  (`PERMISSION.FilesUpload`, `PERMISSION.QueryUser`; the giving switch's hint is filled at
+  `i18nInit`), and per-Gift table names take the family's words from `Import.Family.*`.
 - **Foundry 15 readiness.** The shipped client is the authority: its `logCompatibilityWarning`
   calls carry `{since, until}`. No ApplicationV1, no jQuery, no global aliases (`foundry.*`
   namespaces only), `messageMode` not `rollMode`, `renderChatMessageHTML`, `render({ force: true })`.
-  A probe run must log no deprecation warning naming this system (`lib.mjs systemWarnings`).
+  A probe run must log no deprecation warning naming this system: `lib.mjs finish()` checks
+  `systemWarnings` for every probe and every page (review #3; it had been one probe's check).
 - **The look is the system's own.** `--pc-*` variables only; two bundled faces under the SIL Open
   Font License (`fonts/`, with their licences and a `CREDITS.md`: Roboto Flex for text, and for
   headings Grenze Gotisch, the maintainer's pick, 2026-12-01), declared as "PC Body" and
@@ -416,7 +437,9 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - **The windows the sheet opens are its children** (Foundry review #2, 2026-12-01; `openFrom` in
   `host-window.mjs`): the market, the import window, the welcome, the portrait picker, and the file
   picker the portrait picker opens are rendered through core's `renderChild`, so they open in the
-  sheet's browser window and move with it. Core moves an already open window between browser
+  sheet's browser window and move with it. A file picker browses before its first render, as core's
+  own input does (until it has, its render drops the window option); a window open in a popped-out
+  sheet comes back to the game window when it is opened from there (core's attach) (review #3). Core moves an already open window between browser
   windows without drawing it again (`#move` skips `_prepareContext`), so `openFrom` draws a moved
   window afresh: the market may have been opened for another Princess. The welcome and the guide
   open each other, and the import window, as plain windows, never as children: a pair of windows
@@ -465,10 +488,17 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
   the rows. Probe `dev:dashboard`.
-- **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry review #2,
-  2026-12-01): the portrait scan (its list is a world setting) and the market's prices check
-  `isGM && can('SETTINGS_MODIFY')`, so an Assistant GM whose role may not write settings sees no
-  Refresh or price boxes rather than a refusal.
+- **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,
+  2026-12-01; one check, `mayWriteWorld` in `constants.mjs`): the portrait scan (its list is a
+  world setting), the market's prices, the dashboard's marching order (rows drag only for such a
+  GM; any GM may still drop an item on a row), the import window's book paths and offsets (shown
+  read-only, with a line saying why; tables can still be read and built) and the welcome's memory
+  of the version seen. An Assistant GM whose role may not write settings sees no control that would
+  be refused.
+- **The settings menus open their windows through `open()`** (review #3; `menu-launcher.mjs`):
+  core's settings window builds `new type()` for a menu, which for a window with a fixed id would
+  replace an open import (its tables read, not built) with a blank one. The menus' type is a
+  launcher that is never drawn and calls the window's own `open()`.
 - **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): one fixed
   186 × 261 mm page, the A4 and US Letter intersection, written into a window opened synchronously
   in the click (a popup blocker allows `window.open` only inside the gesture) from the sheet's own
@@ -729,7 +759,10 @@ flags, so when two tables carry a key the oldest is used and the console says so
 creates the new rows before deleting the old, so a failure never leaves an empty table, and a
 table with no catalogue formula gets one die over its highest row. A rebuild replaces only a
 table whose digest still matches; a hand-made or edited table shows "yours: kept", unticked and
-locked, and is reported by name. A row stores a short `name` and, for gifts, named rows and
+locked, and is reported by name. The digest is cleared first on a replace and written last, and a
+table built from the book (`rulebook.built`) with no digest is built again: a Build cut off part way
+(a reload, a dropped connection) is finished by the next one instead of reading as the GM's own
+(review #3). A row stores a short `name` and, for gifts, named rows and
 weapons, the full text as `description`, so the generator can parse slots and damage from it.
 Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its
@@ -906,10 +939,16 @@ beyond the hook's own checks.
 comes (the author's tab closed, a query timed out, a handler failed), the author's elected tab
 reopens the offer a minute after accepting it, and the author or the GM can take back an offer
 stuck in "accepted" at any time. The receiver's client, unless `offerDone` answered ok or it sees
-the offer settled, takes its delivered one away again (one fewer of a stack, or the new item
-deleted), so an item is never doubled; a late `offerDone` is refused once the offer has moved
-on. With the `give` switch off, posted cards show no Accept or Decline and every answer is
-refused; Take it back still works, so a card can always be cleared.
+the offer settled with its own acceptance (`acceptorId`: a GM's Accept racing it settles the offer
+without it, review #3), takes its delivered one away again (one fewer of a stack, a stack of none
+left at none, or the new item deleted), so an item is never doubled; a late `offerDone` is refused
+once the offer has moved on. A thing with a quantity of 0 cannot be given (none of it is there to
+hand over). With the `give` switch off, posted cards show no Accept or Decline and every answer is
+refused, and the switch redraws the cards already posted on every client; Take it back still
+works, so a card can always be cleared. An item that arrives whole on another Princess (moved
+between two of the user's, dropped on a dashboard row, or copied by any other drop onto her sheet)
+is built by `arrivalData`: no creation step's source, no place in her list, never coins, which
+are refused (review #3: the dashboard and core's own drop had copied them).
 
 ## Releasing
 
@@ -918,4 +957,10 @@ installer can fetch them from the manifest URL in `system.json` (`.github/workfl
 builds both from the tag with `git archive`). Nothing of the book goes into a
 release (see Content policy). The zip carries what Foundry loads and the README, CHANGELOG and
 LICENSE: `.gitattributes` marks the working notes, tests and tooling `export-ignore`, so a
-`git archive` leaves them out; a workflow that zips by hand must leave out the same.
+`git archive` leaves them out; a workflow that zips by hand must leave out the same. The workflow
+then refuses the tag when the zip holds a PDF, `reference/`, `tests/`, `tools/`, `node_modules/`,
+`.github/`, `CLAUDE.md`, `package*.json` or the vitest config, or lacks `system.json`, `LICENSE.txt`
+or the artist's licence. Each refusal is an explicit `exit 1` inside an `if`: bash `-e` ignores a
+failing command negated with `!`, so a bare `! grep` let the step pass (review #3). It also refuses
+while the README still says the system is unreleased: reword "Status" and "Install" before the
+first tag.

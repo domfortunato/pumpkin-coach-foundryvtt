@@ -16,7 +16,7 @@ import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.
 import { worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
-import { canGive, giveEnabled, moveItem, offerFromDrop, offerItem } from '../give/offer.mjs'
+import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
@@ -32,6 +32,8 @@ import { HEART_DICE_COUNT, heartDiceAvailable, postItem, rollD20, rollGiftDice, 
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { askCount } from './count-dialog.mjs'
+import { keepClearedNumbers } from './form-numbers.mjs'
+import { serial } from '../serial.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
@@ -376,6 +378,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * it, once the form's own update has gone through. A Heart Dice count (the GM's free option) is
    * held to 1 to 5.
    */
+  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  _processFormData (event, form, formData) {
+    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
+  }
+
   async _processSubmitData (event, form, submitData, options) {
     const countPath = `flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`
     const count = foundry.utils.getProperty(submitData, countPath)
@@ -471,13 +478,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /**
    * An item from another Princess: offered when this one is not the user's, moved when both are
-   * the user's; anything else as core has it (a copy from elsewhere, a re-sort of her own).
+   * the user's; her own is re-sorted as core does; anything else is copied as it arrives on her
+   * (give/offer.mjs arrivalData), not as core copies it with its creation step and place kept.
    */
   async _onDropItem (event, item) {
     const from = item.actor
     if (!this.actor.isOwner) return canGive(item) ? offerFromDrop(this.actor, item, { from: this }) : null
     if (from && from !== this.actor && from.isOwner && giveEnabled() && item.type === ITEM_TYPES.gear) return moveItem(item, this.actor)
-    return super._onDropItem(event, item)
+    if (from === this.actor) return super._onDropItem(event, item)
+    const data = arrivalData(item)
+    if (!data) return refuseCoins()
+    const [created] = await this.actor.createEmbeddedDocuments('Item', [data])
+    return created ?? null
   }
 
   /* -------------------------------------------- */
@@ -510,12 +522,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return rollHeartDice(this.actor, { from: this })
   }
 
-  /** The Heart Points bar's steps: one up or down, never below 0 nor above her maximum when she has one. */
+  /**
+   * The Heart Points bar's steps: one up or down, never below 0 nor above her maximum when she has
+   * one. Queued per Princess and read inside the job, so two quick presses move her by two.
+   */
   static #onHpStep (_event, target) {
     const step = Number(target.dataset.step) || 0
-    const max = Number(this.actor.system.hp?.max) || 0
-    const next = (Number(this.actor.system.hp?.value) || 0) + step
-    return this.actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
+    const actor = this.actor
+    return serial(`hp:${actor.uuid}`, () => {
+      const max = Number(actor.system.hp?.max) || 0
+      const next = (Number(actor.system.hp?.value) || 0) + step
+      return actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
+    })
   }
 
   static async #onItemCreate (_event, target) {

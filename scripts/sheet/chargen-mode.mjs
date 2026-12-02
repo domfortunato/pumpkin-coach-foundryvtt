@@ -18,7 +18,6 @@ import { serial } from '../serial.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
-const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 
 /** Who may use the mode on a Princess: the GM; a player who owns her, when the GM lets players create. */
 export const canUseMode = actor => chargenEnabled() && Boolean(actor?.isOwner) && (game.user.isGM || playersMayCreate())
@@ -76,7 +75,7 @@ const stepLabel = key => L(`PUMPKINCOACH.Chargen.Step.${key}`)
 
 /** What a roll gave: the card, whispered, and a warning for the steps a missing table skipped. */
 const report = async (actor, steps, notes) => {
-  if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: listOf(notes.map(noteText)) } })
+  if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
   // The step is written by now: a card the server refuses must not read as the step failing.
   if (steps.length) await postCard(actor, { notes }, steps, { mode: true }).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
 }

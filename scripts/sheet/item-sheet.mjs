@@ -6,15 +6,13 @@
  * its row on her Purse (count-dialog.mjs), not here.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
-import { ITEM_TYPES, rollFormula } from '../system-fields.mjs'
+import { ITEM_TYPES, dieOptions, rollFormula } from '../system-fields.mjs'
+import { keepClearedNumbers } from './form-numbers.mjs'
 import { rollItem } from './rolls.mjs'
 import { dressElement } from './theme.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ItemSheetV2 } = foundry.applications.sheets
-
-/** The dice a thing may roll, as `roll.diceSize` stores them; none is the empty string. */
-export const DIE_SIZES = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20']
 
 export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static DEFAULT_OPTIONS = {
@@ -41,8 +39,7 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       editable: this.isEditable,
       gear: item.type === ITEM_TYPES.gear,
       formula: rollFormula(system.roll),
-      dice: [{ value: '', label: game.i18n.localize('PUMPKINCOACH.Item.NoDie') }, ...DIE_SIZES.map(d => ({ value: d, label: d }))]
-        .map(d => ({ ...d, selected: d.value === String(system._source.roll?.diceSize ?? '').toLowerCase() })),
+      dice: dieOptions(system._source.roll?.diceSize, game.i18n.localize('PUMPKINCOACH.Item.NoDie')),
       description: {
         value: description,
         enriched: await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, {
@@ -50,6 +47,11 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         })
       }
     }
+  }
+
+  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  _processFormData (event, form, formData) {
+    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
   }
 
   async _onRender (context, options) {

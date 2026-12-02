@@ -7,6 +7,7 @@
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, ITEM_TYPES, VIRTUES, rollFormula } from '../system-fields.mjs'
+import { keepClearedNumbers } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { postItem, rollD20, rollItem, virtueTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -39,6 +40,11 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static PARTS = {
     body: { template: `${SYSTEM_PATH}/templates/npc-sheet.hbs`, scrollable: [''] }
+  }
+
+  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  _processFormData (event, form, formData) {
+    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
   }
 
   async _prepareContext (options) {

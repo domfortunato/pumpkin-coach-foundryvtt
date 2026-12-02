@@ -17,7 +17,6 @@ import { i18nHere, noteLine, postedCard } from '../sheet/roll-cards.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
-const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const version = () => game.system?.version ?? null
 
 /** The feature's own switch. */
@@ -168,7 +167,7 @@ export const createPrincess = async (options = {}) => {
     actor = await CONFIG.Actor.documentClass.create({ ...data, items })
     // She is made: a card the server refuses is said in the console, not as a failure to create her.
     await postCard(actor, record, steps).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
-    if (record.notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: listOf(record.notes.map(noteText)) } })
+    if (record.notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: record.notes.map(noteText).join(' ') } })
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })

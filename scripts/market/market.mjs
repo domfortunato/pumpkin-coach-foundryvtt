@@ -6,7 +6,7 @@
  * Princess in creation mode, when her user may use it: she is still packing. Nothing is written for
  * a Princess the user does not own; the server enforces that too.
  */
-import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { itemData } from '../chargen/fields.mjs'
 import { plainText, strings, worldServices } from '../chargen/create.mjs'
 import { TABLES, kitLine } from '../chargen/rules.mjs'
@@ -41,7 +41,7 @@ export const mayTakeFree = actor => game.user.isGM || (inMode(actor) && canUseMo
 export const priceOverrides = () => foundry.utils.deepClone(game.settings.get(SYSTEM_ID, SETTINGS.marketPrices) ?? {})
 
 /** Who sets prices: a GM whose role may write the world's settings (core's SETTINGS_MODIFY), where they are kept. */
-export const maySetPrices = () => Boolean(game.user.isGM && game.user.can('SETTINGS_MODIFY'))
+export const maySetPrices = () => mayWriteWorld()
 
 /** The GM sets, or with a blank price forgets, the price of an item by its name. */
 export const setPrice = async (name, price) => {

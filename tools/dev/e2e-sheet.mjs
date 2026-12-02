@@ -24,7 +24,7 @@ try {
   if (!id) throw new Error('the generator made no Princess to open')
   await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 2 }), { id, user: viewer.id })
 
-  await page.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), id)
   const sheet = page.locator('.pc-sheet').first()
   await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
   p.check(true, "the Princess's sheet opens as the system's sheet")
@@ -530,7 +530,7 @@ try {
   // Closed on another page, the sheet opens on Virtues again.
   await page.evaluate((id) => game.actors.get(id).sheet.close(), id)
   await until(page, () => !document.querySelector('.pc-sheet'), null, { timeout: 8000 })
-  await page.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), id)
   await page.locator('.pc-sheet').first().waitFor({ state: 'visible', timeout: scaled(15000) })
   const reopened = await page.evaluate(() => document.querySelector('.pc-sheet .pc-tab.active')?.dataset.tab ?? null)
   p.check(reopened === 'virtues', 'closed on the Gifts page, the sheet opens on Virtues again', reopened)
@@ -715,7 +715,7 @@ try {
 
   // An Observer: the sheet, without the owner's dice and tests.
   const other = await p.pageAs(viewer.name)
-  await other.evaluate((id) => game.actors.get(id).sheet.render(true), id)
+  await other.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), id)
   await other.locator('.pc-sheet').first().waitFor({ state: 'visible', timeout: scaled(15000) })
   const watched = await other.evaluate(() => ({
     tests: document.querySelectorAll('.pc-sheet button[data-action="rollVirtue"]').length,

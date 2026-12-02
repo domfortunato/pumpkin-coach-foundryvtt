@@ -5,14 +5,17 @@
  * is for and by Gift, with its rows in an editable box, for review before Build writes them into
  * the world (world-tables.mjs). A table from a book that has no path is shown as not read.
  */
-import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR } from '../constants.mjs'
-import { TABLES, giftKeyFor } from '../chargen/rules.mjs'
+import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constants.mjs'
+import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
 import { SOURCES, SOURCE_IDS, specKey } from './catalogue.mjs'
 import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
 import { listLike, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
-import { numberList } from '../i18n.mjs'
+import { numberList, plural } from '../i18n.mjs'
+
+/** A Gift family's words in the user's language, by its fixed name (chargen/rules.mjs GIFT_FAMILIES). */
+const FAMILY_KEYS = Object.fromEntries(Object.entries(GIFT_FAMILIES).map(([key, name]) => [name, `PUMPKINCOACH.Import.Family.${key}`]))
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
@@ -87,7 +90,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** A per-Gift table's name: its family and the Gift's name, "Mishaps: <name>". */
   #giftTableName (t, names) {
-    return F('PUMPKINCOACH.Import.GiftTable', { family: t.family, gift: names[t.gift] ?? F('PUMPKINCOACH.Import.GiftN', { n: t.gift }) })
+    const family = FAMILY_KEYS[t.family] ? L(FAMILY_KEYS[t.family]) : t.family
+    return F('PUMPKINCOACH.Import.GiftTable', { family, gift: names[t.gift] ?? F('PUMPKINCOACH.Import.GiftN', { n: t.gift }) })
   }
 
   #tableView (t, index, names) {
@@ -107,7 +111,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       complete,
       missing: numberList(t.missing),
       doubled: numberList(t.duplicates),
-      unread: t.unread.length && !unset ? F('PUMPKINCOACH.Import.UnreadLine', { rows: numberList(t.unread), books: listOf(unreadBooks) }) : '',
+      unread: t.unread.length && !unset ? plural('PUMPKINCOACH.Import.UnreadLine', unreadBooks.length, { rows: numberList(t.unread), books: listOf(unreadBooks) }) : '',
       unsetBooks: unset ? listOf(unreadBooks) : '',
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
@@ -161,6 +165,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       sources,
       canUpload: game.user.can('FILES_UPLOAD'),
+      // The books' paths and offsets are world settings: a GM whose role may not write them sees them, read-only.
+      canSetBooks: mayWriteWorld(),
+      canUploadBooks: mayWriteWorld() && game.user.can('FILES_UPLOAD'),
       groups: this.#tables ? this.#groups(views, names) : null,
       summary: this.#tables ? F('PUMPKINCOACH.Import.Summary', { n: readable.length, complete: readable.filter(v => v.complete).length }) : ''
     }
@@ -180,6 +187,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** The paths and offsets as typed in the window, saved to the world. */
   async #saveSources () {
+    if (!mayWriteWorld()) return
     const form = this.element
     for (const id of SOURCE_IDS) {
       const s = SOURCES[id]
@@ -191,6 +199,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #setPath (id, path) {
+    if (!mayWriteWorld()) return
     await game.settings.set(SYSTEM_ID, SOURCES[id].settings.pdf, path)
     this.#tables = null
     this.#sources = null
@@ -208,7 +217,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** This computer's own file dialog, then an upload into RULEBOOK_DIR on the server. */
   static #onUpload (_event, target) {
     const id = target.dataset.source ?? 'core'
-    if (!game.user.can('FILES_UPLOAD')) return ui.notifications.warn('PUMPKINCOACH.Import.NoUpload', { localize: true })
+    if (!game.user.can('FILES_UPLOAD')) return ui.notifications.warn('PUMPKINCOACH.Import.NoUpload', { format: { permission: L('PERMISSION.FilesUpload') } })
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'application/pdf,.pdf'

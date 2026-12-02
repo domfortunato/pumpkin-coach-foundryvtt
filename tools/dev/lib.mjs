@@ -155,6 +155,13 @@ export function probe (label, { watchdogMs = 300000 } = {}) {
         for (const e of errors.slice(0, 10)) console.log(`  ${e}`)
       }
       check(errors.length === 0, 'no console errors, page errors or missing system files', `${errors.length}, listed above`)
+      // Every probe and every page: a deprecated call on any path would first show as a break in a later Foundry.
+      const deprecated = systemWarnings(warnings)
+      if (deprecated.length) {
+        console.log('\ndeprecation warnings naming the system:')
+        for (const w of deprecated.slice(0, 10)) console.log(`  ${w.split('\n')[0]}`)
+      }
+      check(deprecated.length === 0, 'no deprecation warning names the system', `${deprecated.length}, listed above`)
       await browser?.close().catch(() => {})
       process.exit(summary() ? 0 : 1)
     }

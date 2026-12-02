@@ -38,7 +38,7 @@
       "PlayerMarket": "Players may shop",
       "PlayerMarketHint": "Lets players open the marketplace for the Princesses they own. Off, only the Game Master shops, for any Princess.",
       "Give": "Giving items",
-      "GiveHint": "A Princess can give one of her things to another: an offer card in the chat that the other's owner accepts or declines, with no Game Master needed, and drops of an item onto another Princess's sheet or token. Players need core's \"Query Users\" permission to answer an offer they did not post themselves; without it, the Game Master can accept for them.",
+      "GiveHint": "A Princess can give one of her things to another: an offer card in the chat that the other's owner accepts or declines, with no Game Master needed, and drops of an item onto another Princess's sheet or token. Players need core's \"{permission}\" permission to answer an offer they did not post themselves; without it, the Game Master can accept for them.",
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "HeartDiceFree": "Players set their Heart Dice",
@@ -62,7 +62,8 @@
       "ReadFailed": "The tables could not be read. See the browser console.",
       "NotSet": "Choose at least one book's PDF first.",
       "NotPdf": "That is not a PDF.",
-      "NoUpload": "Your user may not upload files to this server (core permission: Upload New Files).",
+      "NoUpload": "Your user may not upload files to this server (core permission: {permission}).",
+      "NoSettings": "Your role may not change the world's settings, so the books' PDFs and offsets are shown, not changed here. Tables can still be read and built.",
       "Uploading": "Uploading {name} to the server…",
       "Uploaded": "{name} is now on the server.",
       "Exposure": "A PDF on the server can be fetched by every user of this world: its path is a world setting every client receives. Put your books only on a server whose users you trust with them.",
@@ -75,7 +76,10 @@
       "PageN": "p. {n}",
       "MissingLine": "Not read: {rows}",
       "DoubledLine": "Read twice: {rows}",
-      "UnreadLine": "Rows {rows} come from {books}, which has no PDF set, so they were not read.",
+      "UnreadLine": {
+        "one": "{books} has no PDF set, so these rows were not read: {rows}.",
+        "other": "{books} have no PDF set, so these rows were not read: {rows}."
+      },
       "UnsetLine": "{books}: no PDF set",
       "Group": {
         "Creation": "Character creation, and gear prices",
@@ -85,6 +89,11 @@
       "GiftN": "Gift {n}",
       "GiftTitle": "Gift {n}: {gift}",
       "GiftTable": "{family}: {gift}",
+      "Family": {
+        "innate": "Innate Abilities",
+        "special": "Special Abilities",
+        "mishaps": "Mishaps"
+      },
       "GiftsFolder": "Gifts",
       "Build": "Build the ticked tables",
       "NoneChosen": "No table is ticked.",
@@ -133,7 +142,7 @@
         "off": "Giving items is turned off in this world."
       },
       "GiverOffline": "{giver}'s player is not online, so their client cannot hand it over. The Game Master can accept it for you.",
-      "NoQuery": "Your user may not ask another player's client to do things (core permission: Query Users). The Game Master can accept the offer for you.",
+      "NoQuery": "Your user may not ask another player's client to do things (core permission: {permission}). The Game Master can accept the offer for you.",
       "NoAnswer": "{giver}'s client did not answer. Try again, or ask the Game Master to accept it.",
       "Failed": "The item could not be handed over. The offer stands.",
       "DropTitle": "Give {item}?",
@@ -250,14 +259,14 @@
       "Chose": "{offers} (took {chosen})",
       "Dice": "{formula}: {dice}",
       "Rolled": "{table}, rolled {roll}",
-      "Skipped": "Skipped: {list}",
+      "Skipped": "Some steps were skipped. {list}",
       "Failed": "The Princess could not be created. See the browser console.",
       "NotAllowed": "Only the Game Master may create Princesses here. A setting of Pumpkin Coach lets players do it too.",
       "Off": "Create a Princess is turned off in Pumpkin Coach's settings.",
       "Blank": "A blank Princess",
       "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
       "ModeButton": "Creation mode: roll or pick each step of her creation on a page of its own",
-      "ModeIntro": "Every step of the rulebook's character creation, with what it gave her. Roll one again, pick a row of its table yourself, or take it away. Her Gift can also be changed in the head of the sheet; its items follow. Leave the mode when she is done.",
+      "ModeIntro": "Every step of the rulebook's character creation, with what it gave her. Roll one again, pick a row of its table yourself, or take it away. Her Gift can also be changed at the top of the Gifts page; its items follow. Leave the mode when she is done.",
       "ModeCardTitle": "{name}: rolled again",
       "RollRest": "Roll the rest",
       "Left": "Steps still to roll: {n}",
@@ -585,8 +594,14 @@
         "NoFolderHint": "No Party folder yet.",
         "EmptyFolder": "The {folder} folder has no Princesses in it. Drag a Princess into it in the Actors sidebar.",
         "FolderHint": "Princesses with a player are outside the {folder} folder.",
-        "MakeFolder": "Make the Party folder, with the {n} Princesses who have a player",
-        "FillFolder": "Put the {n} Princesses with a player in it",
+        "MakeFolder": {
+          "one": "Make the Party folder, with the Princess who has a player",
+          "other": "Make the Party folder, with the {n} Princesses who have a player"
+        },
+        "FillFolder": {
+          "one": "Put the Princess with a player in it",
+          "other": "Put the {n} Princesses with a player in it"
+        },
         "MakeConfirm": "Make the {folder} folder in the Actors sidebar and move {names} into it?",
         "FillConfirm": "Move {names} into the {folder} folder?",
         "BulkLabel": "For the ticked Princesses:",
@@ -612,7 +627,10 @@
         "HeartTip": "Heart Dice left of those she has",
         "GiftDiceTip": "Gift Dice left of those she has",
         "LightHead": "Uses of light left: candles, torches, lamp oil",
-        "LightTip": "{n} uses of light left",
+        "LightTip": {
+          "one": "{n} use of light left",
+          "other": "{n} uses of light left"
+        },
         "MealsTip": "Meals of food left",
         "Notes": "Notes",
         "NotesTip": "Your note on her. Hidden from her sheet, but not secret: it is kept on the actor."

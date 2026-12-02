@@ -5,16 +5,19 @@
 <div class="pc-body">
   <section class="pc-source">
     <p class="hint">{{localize "PUMPKINCOACH.Import.Intro"}}</p>
+    {{#unless canSetBooks}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.NoSettings"}}</p>{{/unless}}
     {{#each sources}}
     <div class="form-group pc-book">
       <label>{{this.label}}</label>
       <div class="form-fields">
-        <input type="text" name="{{this.pdfSetting}}" value="{{this.path}}" placeholder="{{localize 'PUMPKINCOACH.Import.PathPlaceholder'}}">
+        <input type="text" name="{{this.pdfSetting}}" value="{{this.path}}" placeholder="{{localize 'PUMPKINCOACH.Import.PathPlaceholder'}}" {{#unless ../canSetBooks}}disabled{{/unless}}>
+        {{#if ../canSetBooks}}
         <button type="button" data-action="browse" data-source="{{this.id}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Import.Browse'}}" aria-label="{{localize 'PUMPKINCOACH.Import.Browse'}}"><i class="fa-solid fa-folder-open" inert></i></button>
-        {{#if ../canUpload}}
+        {{/if}}
+        {{#if ../canUploadBooks}}
         <button type="button" data-action="upload" data-source="{{this.id}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Import.FromComputer'}}" aria-label="{{localize 'PUMPKINCOACH.Import.FromComputer'}}"><i class="fa-solid fa-file-arrow-up" inert></i></button>
         {{/if}}
-        <input type="number" class="pc-offset" name="{{this.offsetSetting}}" value="{{this.offset}}" min="0" max="20" step="1" data-tooltip-text="{{localize 'PUMPKINCOACH.Settings.OffsetHint'}}" aria-label="{{localize 'PUMPKINCOACH.Settings.Offset'}}">
+        <input type="number" class="pc-offset" name="{{this.offsetSetting}}" value="{{this.offset}}" min="0" max="20" step="1" {{#unless ../canSetBooks}}disabled{{/unless}} data-tooltip-text="{{localize 'PUMPKINCOACH.Settings.OffsetHint'}}" aria-label="{{localize 'PUMPKINCOACH.Settings.Offset'}}">
       </div>
       <p class="hint">{{this.hint}}</p>
       {{#if this.otherEdition}}<p class="pc-warning">{{this.otherEdition}}</p>{{/if}}

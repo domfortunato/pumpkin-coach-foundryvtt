@@ -2,7 +2,7 @@
   "name": "pumpkin-coach",
   "private": true,
   "type": "module",
-  "description": "Foundry VTT module: Pumpkin Coach, random Princess creation for the Perils & Princesses system",
+  "description": "Pumpkin Coach: a Foundry VTT game system for playing with the Perils & Princesses books",
   "scripts": {
     "lint": "standard",
     "test": "vitest run",

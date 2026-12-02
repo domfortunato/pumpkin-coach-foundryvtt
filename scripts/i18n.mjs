@@ -16,7 +16,11 @@ export const pluralKey = (key, category, has) => (has(`${key}.${category}`) ? `$
 /** A plural string, formatted with `data` (and `n`). */
 export const plural = (key, n, data = {}) => {
   const i18n = game.i18n
-  return i18n.format(pluralKey(key, i18n.pluralRules.select(Number(n) || 0), k => i18n.has(k)), { n, ...data })
+  // A translated string picks among the translation's own forms: English's `one` must not win over
+  // a translation that gives only `other`. An untranslated one falls back to English's forms.
+  const own = k => i18n.has(k, false)
+  const has = own(`${key}.other`) ? own : k => i18n.has(k)
+  return i18n.format(pluralKey(key, i18n.pluralRules.select(Number(n) || 0), has), { n, ...data })
 }
 
 /** Numbers as a list: "1, 2, 3" in English, the language's own separators elsewhere. */

@@ -1,3 +1,4 @@
+/* global game */
 export const SYSTEM_ID = 'pumpkin-coach'
 export const SYSTEM_PATH = `systems/${SYSTEM_ID}`
 /** The scope of the system's document flags. */
@@ -34,3 +35,9 @@ export const SETTINGS = {
   dashboard: 'dashboard',
   marchingOrder: 'party-marching-order'
 }
+
+/**
+ * Who may write the world's settings: a GM whose role has core's SETTINGS_MODIFY, which the server
+ * asks of every world setting written; an Assistant's role may lack it (review #2, #3).
+ */
+export const mayWriteWorld = () => Boolean(game.user?.isGM && game.user.can('SETTINGS_MODIFY'))
