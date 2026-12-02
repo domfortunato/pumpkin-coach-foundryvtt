@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: the Market gold theme is gone (a Princess who wore it shows Perils pink), and the
+  sheet's tick boxes and number fields lose the grey squares Foundry's light scheme drew in them.
 - 2026-12-02: the sheet, the market, the sheet's dialogs, the dashboard and the chat cards are on
   Foundry's parchment, as the welcome is, in place of the plain pale paper.
 - 2026-12-02: every weapon, armor and shield has the equip hand on its Purse row, and an equipped

@@ -865,8 +865,9 @@ The module writes the field the template names; if upstream fixes the labels the
 
 `PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×800, resizable, `submitOnChange`.
 The head, shown with the Virtues page, holds the portrait (core's `editImage`), name, level and
-pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, market, candy, dragon, as a
-`data-theme` on the sheet with one accent variable each) and a pumpkin in its accent; the
+pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, candy, dragon, as a
+`data-theme` on the sheet with one accent variable each; Market gold was dropped, the user's call,
+2026-12-02, and a stored `market` reads as the first theme) and a pumpkin in its accent; the
 Gift (a select of the GM's Gifts rows that match a system key, under the GM's names; a stored key
 not among them is offered as itself) is on the Gifts page; the d20/d6/d4 buttons are the
 dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (the boxes

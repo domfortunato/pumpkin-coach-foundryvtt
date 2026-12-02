@@ -8,7 +8,7 @@ import { VIRTUES } from './chargen/rules.mjs'
 export { VIRTUES }
 
 /** The sheet's colour themes, as `princessTheme.value` stores them; an empty value means the first. */
-export const THEMES = ['default', 'market', 'candy', 'dragon']
+export const THEMES = ['default', 'candy', 'dragon']
 
 export const HEART_DICE = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 export const GIFT_DICE = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']

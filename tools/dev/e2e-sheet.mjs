@@ -572,7 +572,7 @@ try {
   // The dialog wears her theme, as everything the sheet makes does.
   const want = await page.evaluate((id) => {
     const v = game.actors.get(id).system.princessTheme?.value
-    return ['default', 'market', 'candy', 'dragon'].includes(v) ? v : 'default'
+    return ['default', 'candy', 'dragon'].includes(v) ? v : 'default'
   }, id)
   const themedDialog = await page.evaluate((want) => Boolean(document.querySelector(`.application.pc-dialog.pc-themed.pc-theme-${want}.theme-light button[data-action="normal"]`)), want)
   await normal.click()

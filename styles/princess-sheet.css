@@ -39,7 +39,6 @@
   --pc-wash: var(--pc-soft);
   --pc-hp-fill: var(--pc-accent);
 }
-.pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #cec58e; }
 .pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #b3a7d7; }
 .pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #b7d4c2; }
 /* The border ink of a card or window: the accent deepened toward the ink, so a pastel still shows on paper. */
@@ -117,6 +116,12 @@
   border-radius: 3px;
   cursor: pointer;
 }
+/* Core draws its own box inside every checkbox (a Font Awesome square on ::before, grey in the light
+   scheme, dark in the dark) and an inset shadow in every light field: both showed as squares on the
+   paper (the user's report, 2026-12-02). The sheet draws its own box and tick, so neither is wanted. */
+/* Core sets the shadow's variable on each field itself, so it is cleared there, not on the sheet. */
+.pc-sheet input, .pc-sheet select, .pc-sheet textarea { --input-box-shadow: none; }
+.pc-sheet input[type="checkbox"]::before { content: none; }
 .pc-sheet input[type="checkbox"]:checked { background: var(--pc-accent); }
 .pc-sheet input[type="checkbox"]:checked::after {
   content: "";
