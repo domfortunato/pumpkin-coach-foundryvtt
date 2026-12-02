@@ -64,6 +64,32 @@
     </li>
     {{/each}}
     {{/each}}
+    {{#if characters}}
+    {{!-- The books' stat blocks, one fold per adventure, built as characters in Other Characters. --}}
+    <li class="pc-group"><h3>{{characters.title}}</h3><p class="hint">{{localize "PUMPKINCOACH.Import.CharactersIntro"}}</p></li>
+    {{#each characters.adventures}}
+    <li class="pc-table pc-characters pc-{{this.status}}">
+      <details data-sync="table-{{this.index}}">
+        <summary>
+          <input type="checkbox" name="build-{{this.index}}" {{checked this.checked}} {{disabled this.disabled}}>
+          <span class="pc-name">{{this.name}}</span>
+          {{#if this.page}}<span class="pc-page">{{localize "PUMPKINCOACH.Import.PageN" n=this.page}}</span>{{/if}}
+          {{#if this.unsetBooks}}
+          <span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>
+          {{else}}
+          <span class="pc-count {{#unless this.complete}}pc-short{{/unless}}">{{this.count}} / {{this.expected}}</span>
+          <span class="pc-status">{{this.statusLabel}}</span>
+          {{/if}}
+        </summary>
+        {{#if this.short}}<p class="pc-warning">{{this.short}}</p>{{/if}}
+        {{#unless this.unsetBooks}}
+        <p class="hint">{{localize "PUMPKINCOACH.Import.CharactersHint"}}</p>
+        <textarea data-index="{{this.index}}" rows="{{this.lines}}" spellcheck="false">{{this.text}}</textarea>
+        {{/unless}}
+      </details>
+    </li>
+    {{/each}}
+    {{/if}}
   </ol>
   <footer class="pc-foot">
     <button type="submit"><i class="fa-solid fa-hammer" inert></i> {{localize "PUMPKINCOACH.Import.Build"}}</button>

@@ -22,6 +22,9 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 - **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty character
   portraits with their tokens, the portrait picker's default gallery. Lydia made them with her own brain.
+  The characters the import builds from the books' stat blocks wear icons from
+  [game-icons.net](https://game-icons.net), human-made, under
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## The books you need
 
@@ -47,8 +50,9 @@ The Game Master sees a welcome window when they log in to a world created with P
 |---|---|---|
 | Rulebook tables | **Tables from your rulebook** - If at any point you want to rebuild your tables, use the button at the bottom of the Rollable Tables sidebar: point it at your PDFs, on the server or uploaded from your computer. It reads the character-creation tables and every Gift's own pages, shows every table for review, and builds the ones you select in your "From your rulebook" folder. A rebuild replaces a table it built only while nobody has edited it: a table you have made or edited is kept, even under a new name. Delete one to have the rebuild make it fresh from the book. | your PDFs |
 | Create a Princess | **Create a Princess**, at the foot of the Actors sidebar, randomly generates a new Princess - any character features relying on a table you have not built or imported yet are skipped and left blank. Players can roll up their own Princess, or make a blank one and build her on her sheet in **creation mode**, where they can select specific table entries or randomly generate results in specific fields. | the tables |
-| Princess sheet | Five tabs on a thumb rail for content and dice on a second rail: Virtue tests, Heart Dice and Gift Dice (with the Mishap read off her Gift's table on doubles), her Gift's text from your tables, her things in order with their dice, weapon attacks (and hotbar macros of them), uses for consumables, three colour themes, tooltips, a pop-out into a browser window of its own, and a print page. Her portrait opens a picker: Lydia Comer's gallery, or a folder of your own artwork. | the tables, for the Gift |
+| Princess sheet | Five tabs on a thumb rail for content and dice on a second rail: Virtue tests, Heart Dice and Gift Dice (with the Mishap read off her Gift's table on doubles), her Gift's text from your tables, her things in order with their dice, weapon attacks (and hotbar macros of them), uses for consumables, four colour themes, tooltips, a pop-out into a browser window of its own, and a print page. Her portrait opens a picker: Lydia Comer's gallery, or a folder of your own artwork. | the tables, for the Gift |
 | NPC sheets | A sheet for everyone who is not a Princess (a Save, Heart Points, armor, notes, things) and one for items and features. | nothing |
+| Other Characters | The import also reads the monsters and other characters the books give stats for and, after your review, builds each as a character in an **Other Characters** folder, a subfolder for each adventure: Heart Points, Save, Armor, notes, its attacks with their dice, and an icon. A character you have edited is never overwritten. | your books |
 | Marketplace | **A shop** stocked from your tables and from any roll table you name "Market: …", priced by the rulebook's tiers, with your own price for any item a click away. A Princess pays in the coins her kit gave her. | the tables |
 | Giving | **Give an item** to another Princess: an offer card in the chat that her owner accepts or declines, with no Game Master needed. | nothing |
 | Change log | **Changes to a Princess are logged in the chat**, in a card whispered to everyone who can see her. | nothing |
@@ -66,8 +70,8 @@ Not released yet. Once it is, install it in Foundry with the manifest URL
 
 ## AI disclosure
 
-- **No AI art.** The portraits are human-made, by Lydia Comer; the icons are Font Awesome's, which
-  Foundry ships. This system does not use AI art and will never use AI artwork.
+- **No AI art.** The portraits are human-made, by Lydia Comer; the sheet's icons are Font Awesome's,
+  which Foundry ships, and the characters' icons are game-icons.net's, made by their artists. This system does not use AI art and will never use AI artwork.
 - **No AI game text.** The system holds no game text at all: it comes from your books.
 - **The code is written with the help of an AI coding assistant.**
 
@@ -87,6 +91,9 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   from them carries the same licence.
 - **The portraits in this README:** [Lydia Comer](https://linktr.ee/lydiadidmyink),
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- **Character icons:** icons made by Lorc, Delapouite, Skoll and Cathelineau, from
+  [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/),
+  recoloured; each one's artist and source in `art/game-icons/CREDITS.md`.
 - **Fonts:** SIL Open Font License 1.1, each with its licence in `fonts/`.
 - **The Perils & Princesses Compatible logo:** © Outrider Creative LLC, used unaltered under the
   Perils & Princesses 3rd party license; not covered by any licence above.

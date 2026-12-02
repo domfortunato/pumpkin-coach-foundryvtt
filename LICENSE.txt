@@ -9,6 +9,7 @@ THIS DISTRIBUTION IS NOT UNDER A SINGLE LICENCE. What ships under which:
   4. The compatibility     (c) Outrider Creative LLC, used under   (section D)
      logos                 the Perils & Princesses 3rd party
                            license; NOT under any licence above
+  5. The icons             CC BY 3.0, game-icons.net artists        (section E)
 
 THE NAME. "Pumpkin Coach" is a trademark of Dominic Bosco. None of the licences here grants any
 right to the name: a fork or a derived work may say what it is derived from, but must carry a
@@ -19,7 +20,7 @@ Coach: no rules text, no tables, no pictures, no PDF. The one exception is the p
 "Perils & Princesses Compatible" logo (section D). Game Masters must provide their own purchased
 PDFs of the books to make the system work: it reads them in the Game Master's own browser and
 writes what it reads only into the Game Master's own world. The only art included is Lydia
-Comer's (section B).
+Comer's (section B) and the game-icons.net icons the books' characters are given (section E).
 
 Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider
 Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.
@@ -28,7 +29,7 @@ Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.
 A. The software - MIT
 ---------------------
 
-Everything in this repository that is not named in sections B, C and D.
+Everything in this repository that is not named in sections B, C, D and E.
 
 Code heritage. Pumpkin Coach began as a module for helloshyann's Perils & Princesses system for
 Foundry VTT (https://github.com/helloshyann/perilsandprincesses), which is built on Asacolips'
@@ -100,3 +101,15 @@ Perils & Princesses 3rd party license provides (the publisher's Creation Guide,
 https://perilsandprincesses.notion.site/). They are not covered by any licence above and may not
 be reused apart from Pumpkin Coach except as that license allows. The Perils & Princesses logo
 itself is not used.
+
+
+E. The icons - CC BY 3.0, game-icons.net
+----------------------------------------
+
+    art/game-icons/
+
+Icons made by Lorc, Delapouite, Skoll and Cathelineau, from game-icons.net
+(https://game-icons.net), under the Creative Commons Attribution 3.0 licence
+(https://creativecommons.org/licenses/by/3.0/). Each file's artist and source, and what was done
+to the files (the black ground taken out, the figure recoloured): art/game-icons/CREDITS.md. The
+project's own licence file: art/game-icons/LICENSE.txt.

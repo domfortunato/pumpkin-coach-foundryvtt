@@ -9,8 +9,9 @@ import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constant
 import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
 import { SOURCES, SOURCE_IDS, specKey } from './catalogue.mjs'
 import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
-import { listLike, parseRows, rowsToText, shapeRow } from './tables.mjs'
+import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
+import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { numberList, plural } from '../i18n.mjs'
 
@@ -46,17 +47,21 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `${SYSTEM_PATH}/templates/import.hbs`, scrollable: ['.pc-list'] }
   }
 
-  /** The tables as last read, or null before a read; and the books read, each with its page count. */
+  /** The tables as last read, or null before a read; each adventure's stat blocks; and the books read, each with its page count. */
   #tables = null
+  #characters = null
   #sources = null
-  /** The boxes as the GM left them at the last Build, by table index: ticked or not, and an unbuilt box's text. */
+  /**
+   * The boxes as the GM left them at the last Build, by table index ("c<n>" for an adventure's
+   * characters): ticked or not, and an unbuilt box's text.
+   */
   #ticks = new Map()
   #drafts = new Map()
 
   /** Keep what the GM did in the form, so a render after Build does not undo it. */
   #keepForm () {
-    for (const box of this.element.querySelectorAll('input[name^="build-"]')) this.#ticks.set(Number(box.name.slice(6)), box.checked)
-    for (const area of this.element.querySelectorAll('textarea[data-index]')) this.#drafts.set(Number(area.dataset.index), area.value)
+    for (const box of this.element.querySelectorAll('input[name^="build-"]')) this.#ticks.set(box.name.slice(6), box.checked)
+    for (const area of this.element.querySelectorAll('textarea[data-index]')) this.#drafts.set(area.dataset.index, area.value)
   }
 
   /** A fresh read, or another book: what was typed or ticked belonged to the old tables. */
@@ -115,10 +120,47 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       unsetBooks: unset ? listOf(unreadBooks) : '',
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
-      checked: !(unset || status === 'keep' || !t.rows.length) && (this.#ticks.get(index) ?? true),
+      checked: !(unset || status === 'keep' || !t.rows.length) && (this.#ticks.get(String(index)) ?? true),
       disabled: unset || status === 'keep' || !t.rows.length,
-      text: this.#drafts.get(index) ?? rowsToText(t.rows),
+      text: this.#drafts.get(String(index)) ?? rowsToText(t.rows),
       lines: Math.min(12, Math.max(4, t.rows.length))
+    }
+  }
+
+  /**
+   * An adventure's folder name: its title as read from the GM's PDF, else its book's name (an
+   * adventure that is a whole book), else the system's own label, else the book and its number.
+   */
+  #adventureTitle (c) {
+    if (c.title) return c.title
+    if (c.titleBook) return bookName(c.titleBook)
+    if (c.label) return L(c.label)
+    return F('PUMPKINCOACH.Import.AdventureN', { book: bookName(c.source), n: c.adventure ?? 1 })
+  }
+
+  /** An adventure's stat blocks for review: one line each, and what a Build would do to them. */
+  #characterView (c, i) {
+    const index = `c${i}`
+    const unset = !c.rows.length && c.unread.length > 0
+    const loaded = this.#loaded
+    const counts = { new: 0, replace: 0, keep: 0 }
+    for (const key of characterKeys(c.key, c.rows)) counts[characterStatus(key)]++
+    const allKept = c.rows.length > 0 && counts.keep === c.rows.length
+    return {
+      index,
+      name: this.#adventureTitle(c),
+      page: c.refs[0]?.page ?? null,
+      count: c.rows.length,
+      expected: c.count ?? c.rows.length,
+      complete: !unset && !c.missing.length,
+      short: c.missing.length ? F('PUMPKINCOACH.Import.CharactersShort', { n: c.rows.length, expected: c.count }) : '',
+      unsetBooks: unset ? listOf([...new Set(c.refs.filter(r => !loaded.has(r.source)).map(r => bookName(r.source)))]) : '',
+      status: unset ? 'unset' : allKept ? 'keep' : counts.replace || counts.keep ? 'replace' : 'new',
+      statusLabel: F('PUMPKINCOACH.Import.CharactersStatus', counts),
+      checked: !(unset || allKept || !c.rows.length) && (this.#ticks.get(index) ?? true),
+      disabled: unset || allKept || !c.rows.length,
+      text: this.#drafts.get(index) ?? monstersToText(c.rows),
+      lines: Math.min(12, Math.max(4, c.rows.length))
     }
   }
 
@@ -169,6 +211,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canSetBooks: mayWriteWorld(),
       canUploadBooks: mayWriteWorld() && game.user.can('FILES_UPLOAD'),
       groups: this.#tables ? this.#groups(views, names) : null,
+      characters: this.#characters?.length ? { title: L('PUMPKINCOACH.Import.Group.Characters'), adventures: this.#characters.map((c, i) => this.#characterView(c, i)) } : null,
       summary: this.#tables ? F('PUMPKINCOACH.Import.Summary', { n: readable.length, complete: readable.filter(v => v.complete).length }) : ''
     }
   }
@@ -202,6 +245,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!mayWriteWorld()) return
     await game.settings.set(SYSTEM_ID, SOURCES[id].settings.pdf, path)
     this.#tables = null
+    this.#characters = null
     this.#sources = null
     this.#forgetForm()
     await this.render()
@@ -239,8 +283,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const note = ui.notifications.info('PUMPKINCOACH.Import.Reading', { localize: true, permanent: true })
     target.disabled = true
     try {
-      const { tables, sources } = await readRulebookTables()
+      const { tables, characters, sources } = await readRulebookTables()
       this.#tables = tables
+      this.#characters = characters
       this.#sources = sources
       this.#forgetForm()
     } catch (err) {
@@ -271,7 +316,17 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       edited[index] = parseRows(area?.value ?? rowsToText(t.rows))
     }
     const chosenIndexes = Object.keys(edited).map(Number)
-    if (!chosenIndexes.length) return ui.notifications.warn('PUMPKINCOACH.Import.NoneChosen', { localize: true })
+    // Each adventure's characters, as edited in its box.
+    const adventures = []
+    for (const [i, c] of (this.#characters ?? []).entries()) {
+      if (!form.querySelector(`input[name="build-c${i}"]`)?.checked) continue
+      const area = form.querySelector(`textarea[data-index="c${i}"]`)
+      const rows = area ? parseMonsterRows(area.value) : c.rows
+      // A row's page stays with it while its name does; a row typed in has none.
+      const pages = new Map(c.rows.map(r => [r.name, r.page]))
+      adventures.push({ i, key: c.key, title: this.#adventureTitle(c), source: c.source, rows: rows.map(r => ({ ...r, page: pages.get(r.name) ?? null })) })
+    }
+    if (!chosenIndexes.length && !adventures.length) return ui.notifications.warn('PUMPKINCOACH.Import.NoneChosen', { localize: true })
     // The Gifts' names, from the Gifts rows as edited when ticked, else as read, else the world's.
     const giftsIndex = this.#tables.findIndex(t => t.name === TABLES.gift)
     const names = this.#giftNames(giftsIndex >= 0 ? (edited[giftsIndex] ?? this.#tables[giftsIndex].rows) : null)
@@ -282,8 +337,10 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const button = form.querySelector('button[type="submit"]')
     if (button) button.disabled = true
     let report
+    let people
     try {
       report = await writeTables(chosen)
+      people = await writeCharacters(adventures)
     } catch (err) {
       console.error('Pumpkin Coach | building the books\' tables failed', err)
       ui.notifications.error('PUMPKINCOACH.Import.BuildFailed', { localize: true })
@@ -291,19 +348,31 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } finally {
       if (button) button.disabled = false
     }
-    ui.notifications.info('PUMPKINCOACH.Import.Done', {
-      format: { created: report.created.length, replaced: report.replaced.length, kept: report.kept.length }
-    })
-    if (report.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.KeptList', { format: { names: listOf(report.kept) } })
+    if (chosen.length) {
+      ui.notifications.info('PUMPKINCOACH.Import.Done', {
+        format: { created: report.created.length, replaced: report.replaced.length, kept: report.kept.length }
+      })
+      if (report.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.KeptList', { format: { names: listOf(report.kept) } })
+    }
+    if (adventures.length) {
+      ui.notifications.info('PUMPKINCOACH.Import.CharactersDone', {
+        format: { created: people.created.length, replaced: people.replaced.length, kept: people.kept.length }
+      })
+      if (people.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.CharactersKept', { format: { names: listOf(people.kept) } })
+    }
     // The rows as built stay in the window: a correction made in a box is what the next Build writes too.
     // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build.
     this.#keepForm()
     for (const index of chosenIndexes) {
       this.#tables[index] = { ...this.#tables[index], rows: edited[index] }
-      this.#drafts.delete(index)
+      this.#drafts.delete(String(index))
+    }
+    for (const a of adventures) {
+      this.#characters[a.i] = { ...this.#characters[a.i], rows: a.rows }
+      this.#drafts.delete(`c${a.i}`)
     }
     await this.render()
-    return report
+    return { ...report, characters: people }
   }
 }
 

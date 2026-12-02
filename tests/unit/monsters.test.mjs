@@ -1,0 +1,149 @@
+// Stat blocks over invented pages laid out the way the books lay out theirs: kitchen creatures, no book text.
+import fs from 'node:fs'
+import { expect, test } from 'vitest'
+import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
+import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
+import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
+import { actorDigest, characterData, characterKeys } from '../../scripts/rulebook/world-actors.mjs'
+
+const WIDTH = 400
+/** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
+const it = (str, x, y, size = 9, w = str.length * 4.5) => ({ str, x, y, w, size })
+/** A block: its name set large, the stat line, the attack, then text lines 12 points apart. */
+const block = (x, y, name, stats, attack, lines, nameSize = 22) => [
+  it(name, x, y, nameSize, name.length * 11),
+  it(stats, x, y + 12),
+  ...(attack ? [it(attack, x, y + 24)] : []),
+  ...lines.map((l, i) => it(l, x, y + (attack ? 44 : 32) + i * 12))
+]
+
+test('two columns of blocks: each keeps its own lines, the description wraps and the page number goes', () => {
+  const items = [
+    it('A heading over the page', 40, 30, 28, 200),
+    ...block(30, 70, 'Teapot Golem', 'HP 3 SAVE 7 Armor 1', 'Spout (d4)', ['Pours itself into', 'any cup it meets.']),
+    ...block(210, 70, 'Spoon Swarm', 'HP 2 SAVE 9 Armor 0', 'Attacks twice: Scoop (d4) and Clang (d6)', ['A rattle of cutlery.']),
+    ...block(30, 200, 'Kettle Wyrm', 'HP 13 SAVE 3 Armor 2', 'Steam (d10, ignores Armor)', ['Whistles when angry.']),
+    it('42', 30, 590)
+  ]
+  const rows = monsterBlocks(items, { pageWidth: WIDTH })
+  expect(rows.map(r => r.name)).toEqual(['Teapot Golem', 'Spoon Swarm', 'Kettle Wyrm'])
+  expect(rows[0]).toMatchObject({ hp: 3, save: 7, armor: 1, attack: 'Spout (d4)', description: 'Pours itself into any cup it meets.' })
+  expect(rows[1]).toMatchObject({ attack: 'Attacks twice: Scoop (d4) and Clang (d6)', description: 'A rattle of cutlery.' })
+  expect(rows[2]).toMatchObject({ hp: 13, save: 3, armor: 2, description: 'Whistles when angry.' })
+})
+
+test('a block with no attack line, paragraphs, a wrapped attack and a heading that ends the text', () => {
+  const items = [
+    ...block(40, 60, 'Bread Ghost', 'HP 2 SAVE 19 Armor 1', null, ['Drifts through ovens.']),
+    it('Leaves crumbs behind.', 40, 112),
+    it('Pot Knight', 40, 200, 11, 50),
+    it('HP 7 SAVE 11 Armor 2', 40, 212),
+    it('Lunges thrice:', 40, 224),
+    it('Ladle (d6) and Lid (d4)', 40, 236),
+    it('Polishes its helm.', 40, 256),
+    it('A New Section', 40, 300, 18, 120),
+    it('Story text that is not the knight.', 40, 320)
+  ]
+  const [ghost, knight] = monsterBlocks(items, { pageWidth: WIDTH })
+  expect(ghost).toMatchObject({ name: 'Bread Ghost', attack: '', description: 'Drifts through ovens.\nLeaves crumbs behind.' })
+  expect(knight).toMatchObject({ name: 'Pot Knight', attack: 'Lunges thrice: Ladle (d6) and Lid (d4)', description: 'Polishes its helm.' })
+})
+
+test('the attacks an attack line names, with their dice, flat amounts and notes', () => {
+  expect(attackParts('Spout (d4)')).toEqual([{ name: 'Spout', die: 'd4', note: '' }])
+  expect(attackParts('Attacks twice: Scoop (d4) and Clang (d6)').map(a => [a.name, a.die])).toEqual([['Scoop', 'd4'], ['Clang', 'd6']])
+  expect(attackParts('Lunges twice Whisk (d8) Fork (d4)').map(a => a.name)).toEqual(['Lunges twice Whisk', 'Fork'])
+  expect(attackParts('Attacks twice Whisk (d8)').map(a => a.name)).toEqual(['Whisk'])
+  expect(attackParts('Ladle (d4, or d8 when hot)')).toEqual([{ name: 'Ladle', die: 'd4', note: 'or d8 when hot' }])
+  expect(attackParts('Nudge (1)')).toEqual([{ name: 'Nudge', die: '1', note: '' }])
+  expect(attackParts('Rolling Pin (1d6) or Grater (d4)').map(a => [a.name, a.die])).toEqual([['Rolling Pin', 'd6'], ['Grater', 'd4']])
+  expect(attackParts('')).toEqual([])
+})
+
+test('the review line round-trips, and a line without a name is dropped', () => {
+  const rows = [{ name: 'Teapot Golem', hp: 3, save: 7, armor: 1, attack: 'Spout (d4)', description: 'Pours | itself.\nSecond paragraph.' }]
+  const text = monstersToText(rows)
+  expect(text).toBe('Teapot Golem | 3 | 7 | 1 | Spout (d4) | Pours / itself. // Second paragraph.')
+  expect(parseMonsterRows(`${text}\n | 2 | 2 | 2\nMug | x | 4`)).toEqual([
+    { name: 'Teapot Golem', hp: 3, save: 7, armor: 1, attack: 'Spout (d4)', description: 'Pours / itself.\nSecond paragraph.' },
+    { name: 'Mug', hp: 0, save: 4, armor: 0, attack: '', description: '' }
+  ])
+})
+
+test('a page title is its largest text', () => {
+  const items = [it('The Grand', 60, 50, 28, 120), it('Pantry Raid', 60, 80, 28, 140), it('An introduction', 60, 110, 18, 90), it('body', 30, 200)]
+  expect(parseTitle(items, { pageWidth: WIDTH })).toBe('The Grand Pantry Raid')
+  expect(parseTitle([], { pageWidth: WIDTH })).toBe(null)
+})
+
+test('parseTable reads a monsters spec page by page, counts against the catalogue and reads the title', () => {
+  const spec = { kind: 'monsters', count: 3, refs: [{ source: 'core', pdfIndex: 5, page: 3, region: 'full' }, { source: 'core', pdfIndex: 6, page: 4, region: 'full' }], titleRef: { source: 'core', pdfIndex: 2, region: 'full' } }
+  const pages = {
+    'core:5': { items: block(30, 70, 'Teapot Golem', 'HP 3 SAVE 7 Armor 1', 'Spout (d4)', ['Pours.']), width: WIDTH },
+    'core:6': { items: block(30, 70, 'Mug', 'HP 1 SAVE 5 Armor 0', 'Slosh (d4)', []), width: WIDTH },
+    'core:2': { items: [it('Breakfast Peril', 50, 50, 28, 150)], width: WIDTH }
+  }
+  const read = parseTable(spec, pages, { loaded: new Set(['core']) })
+  expect(read.rows.map(r => [r.name, r.page])).toEqual([['Teapot Golem', 3], ['Mug', 4]])
+  expect(read.missing).toEqual([3])
+  expect(read.title).toBe('Breakfast Peril')
+  expect(parseTable(spec, pages, { loaded: new Set(['dragon']) })).toMatchObject({ rows: [], unread: [1] })
+})
+
+test('the catalogue: every monsters spec resolves, with its title page, and has a key of its own', () => {
+  const keys = MONSTER_SPECS.map(s => s.key)
+  expect(new Set(keys).size).toBe(keys.length)
+  for (const raw of MONSTER_SPECS) {
+    const spec = resolveSpec(raw, { core: 2, dragon: 2 })
+    expect(spec.kind).toBe('monsters')
+    expect(spec.refs.every(r => r.pdfIndex === r.page + 2)).toBe(true)
+    if (raw.titleRef) expect(spec.titleRef.pdfIndex).toBe(raw.titleRef.page + 2)
+    expect(raw.titleRef || raw.titleBook || raw.label).toBeTruthy()
+  }
+})
+
+const icons = JSON.parse(fs.readFileSync(new URL('../../art/game-icons/icons.json', import.meta.url), 'utf8'))
+
+test('icons: every listed file is there, credited, and drawn in ink with no ground or script', () => {
+  const credits = fs.readFileSync(new URL('../../art/game-icons/CREDITS.md', import.meta.url), 'utf8')
+  for (const icon of icons.icons) {
+    const svg = fs.readFileSync(new URL(`../../art/game-icons/${icon.file}`, import.meta.url), 'utf8')
+    expect(svg).toContain('fill="#332828"')
+    expect(svg).not.toMatch(/M0 0h512v512H0z|<script|href=|<image/i)
+    expect(credits).toContain(`\`${icon.file}\``)
+  }
+  expect(icons.icons.some(i => i.file === icons.fallback)).toBe(true)
+})
+
+test('icons are matched by the name from its last word, then the description, else the fallback', () => {
+  expect(iconFor({ name: 'Grumpy Bear' }, icons)).toBe('bear-head.svg')
+  expect(iconFor({ name: 'Marzipan Dragon' }, icons)).toBe('dragon-head.svg')
+  expect(iconFor({ name: 'Dragon Golem' }, icons)).toBe('rock-golem.svg')
+  expect(iconFor({ name: 'Palace Guards' }, icons)).toBe('guards.svg')
+  expect(iconFor({ name: 'Bartholomew', description: 'A wizard of the larder.' }, icons)).toBe('wizard-face.svg')
+  expect(iconFor({ name: 'Teapot Golem' }, icons)).toBe('rock-golem.svg')
+  expect(iconFor({ name: 'Crumb' }, icons)).toBe(icons.fallback)
+})
+
+const words = { attack: 'Attack', unnamed: 'Attack', damage: n => `Damage ${n}` }
+
+test('a stat block as an NPC: stats, notes, one weapon per attack, an unlinked token', () => {
+  const row = { name: 'Teapot Golem', hp: 3, save: 7, armor: 1, attack: 'Attacks twice: Spout (d4) and Nudge (1)', description: 'Pours <hot> tea.\nChips easily.' }
+  const data = characterData(row, { img: 'systems/pumpkin-coach/art/game-icons/rock-golem.svg', words })
+  expect(data).toMatchObject({ name: 'Teapot Golem', type: 'npc', system: { hp: { value: 3, max: 3 }, save: { value: 7 }, armor: { value: 1 } }, prototypeToken: { actorLink: false } })
+  expect(data.system.notes).toBe('<p><strong>Attack:</strong> Attacks twice: Spout (d4) and Nudge (1)</p><p>Pours &lt;hot&gt; tea.</p><p>Chips easily.</p>')
+  expect(data.items.map(i => [i.name, i.system.roll.diceSize, i.system.description])).toEqual([['Spout', 'd4', ''], ['Nudge', '', '<p>Damage 1</p>']])
+  expect(characterData({ ...row, attack: '' }, { img: '', words }).items).toEqual([])
+})
+
+test('character keys: the adventure and the name, a second of the same name numbered', () => {
+  expect(characterKeys('book-a', [{ name: 'Mug' }, { name: 'Teapot Golem' }, { name: 'Mug' }])).toEqual(['book-a:mug', 'book-a:teapot-golem', 'book-a:mug-2'])
+})
+
+test('the digest notices an edit and ignores key order and flags', () => {
+  const a = { name: 'Mug', img: 'x.svg', system: { hp: { value: 1, max: 1 }, notes: '' }, items: [{ name: 'Slosh', type: 'item', system: { roll: { diceSize: 'd4' } } }], flags: { a: 1 } }
+  const reordered = { flags: { b: 2 }, items: a.items, system: { notes: '', hp: { max: 1, value: 1 } }, img: 'x.svg', name: 'Mug' }
+  expect(actorDigest(reordered)).toBe(actorDigest(a))
+  expect(actorDigest({ ...a, system: { ...a.system, hp: { value: 2, max: 1 } } })).not.toBe(actorDigest(a))
+  expect(actorDigest({ ...a, items: [] })).not.toBe(actorDigest(a))
+})

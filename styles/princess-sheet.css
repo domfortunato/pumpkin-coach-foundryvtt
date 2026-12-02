@@ -45,6 +45,8 @@
 }
 .pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #9d8fcc; }
 .pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #9cc2ab; }
+/* Gold, back and a step deeper than the first one (#cec58e), which read washed out on the parchment. */
+.pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #c09a4a; }
 /* The border ink of a card or window: the accent deepened toward the ink, so a pastel still shows on paper. */
 .pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
 

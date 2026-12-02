@@ -16,7 +16,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ALL_SPECS, SOURCES, SOURCE_IDS, resolveSpec, specKey } from '../../scripts/rulebook/catalogue.mjs'
+import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec, specKey } from '../../scripts/rulebook/catalogue.mjs'
 import { listLike, pageItems, pageKey, parseTable, shapeRow } from '../../scripts/rulebook/tables.mjs'
 
 const args = process.argv.slice(2)
@@ -102,6 +102,28 @@ for (const raw of ALL_SPECS) {
       const range = r.range[0] === r.range[1] ? String(r.range[0]) : `${r.range[0]}-${r.range[1]}`
       console.log(`      ${range.padStart(5)} ${s.name}${s.description ? `  [+${s.description.length} chars]` : ''}`)
     }
+  }
+}
+// The stat blocks, one spec per adventure: how many read of how many expected, and whether the title
+// page gave a title. Names and stats print only under --show with the spec's key (or all).
+for (const raw of MONSTER_SPECS) {
+  const spec = resolveSpec(raw, offsets)
+  const pages = {}
+  for (const ref of [...spec.refs, ...(spec.titleRef ? [spec.titleRef] : [])]) {
+    const p = await page(ref)
+    if (p) pages[pageKey(ref)] = p
+  }
+  const { rows, missing, unread, title } = parseTable(spec, pages, { loaded })
+  const unset = !rows.length && unread.length > 0
+  const ok = unset || !missing.length
+  if (!ok) bad++
+  const where = `${spec.refs[0]?.source ?? '?'} p${spec.refs[0]?.page}-${spec.refs.at(-1)?.page}`
+  const noAttack = rows.filter(r => !r.attack).length
+  console.log(`${unset ? 'unset' : ok ? 'ok   ' : 'SHORT'} ${`characters ${spec.key}`.padEnd(28)} ${where.padEnd(14)} ${String(rows.length).padStart(3)}/${spec.count} blocks` +
+    (spec.titleRef ? (title ? '  title read' : '  NO TITLE') : '') + (noAttack ? `  ${noAttack} without an attack` : ''))
+  if (show && (show === 'all' || show === spec.key)) {
+    for (const r of rows) console.log(`      p${r.page} ${r.name} | HP ${r.hp} SAVE ${r.save} Armor ${r.armor} | ${r.attack}  [+${r.description.length} chars]`)
+    if (title) console.log(`      title: ${title}`)
   }
 }
 console.log(bad ? `\n${bad} table(s) short or doubled.` : '\nevery table read is complete.')

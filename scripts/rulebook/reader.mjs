@@ -7,7 +7,7 @@
  * here: the import window shows what was read, and writes only on Build.
  */
 import { SYSTEM_ID } from '../constants.mjs'
-import { ALL_SPECS, SOURCES, SOURCE_IDS, resolveSpec } from './catalogue.mjs'
+import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec } from './catalogue.mjs'
 import { pageItems, pageKey, parseTable } from './tables.mjs'
 
 let pdfjs = null
@@ -42,8 +42,9 @@ export const sourceSettings = () => Object.fromEntries(SOURCE_IDS.map(id => [id,
  * data folder (or an absolute URL); the offset is added to printed page numbers.
  * @param {object} [options]
  * @param {Object<string, {path: string, offset: number}>} [options.sources]  by book id; the world's settings by default
- * @returns {Promise<{tables: object[], sources: Object<string, {pages: number}>}>}
- *   each table its resolved spec plus rows, missing, duplicates, unread; and each book read, its page count
+ * @returns {Promise<{tables: object[], characters: object[], sources: Object<string, {pages: number}>}>}
+ *   each table its resolved spec plus rows, missing, duplicates, unread; each adventure's stat blocks
+ *   (MONSTER_SPECS) the same, with the title read; and each book read, its page count
  */
 export const readRulebookTables = async ({ sources = sourceSettings() } = {}) => {
   const lib = await loadPdfjs()
@@ -73,17 +74,20 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
       }
       return cache[key]
     }
-    const tables = []
-    for (const raw of ALL_SPECS) {
-      const spec = resolveSpec(raw, offsets)
-      const pages = {}
-      for (const ref of [...spec.refs, ...spec.append.map(a => a.ref)]) {
-        const p = await page(ref)
-        if (p) pages[pageKey(ref)] = p
+    const readAll = async specs => {
+      const out = []
+      for (const raw of specs) {
+        const spec = resolveSpec(raw, offsets)
+        const pages = {}
+        for (const ref of [...spec.refs, ...spec.append.map(a => a.ref), ...(spec.titleRef ? [spec.titleRef] : [])]) {
+          const p = await page(ref)
+          if (p) pages[pageKey(ref)] = p
+        }
+        out.push({ ...spec, ...parseTable(spec, pages, { loaded }) })
       }
-      tables.push({ ...spec, ...parseTable(spec, pages, { loaded }) })
+      return out
     }
-    return { tables, sources: read }
+    return { tables: await readAll(ALL_SPECS), characters: await readAll(MONSTER_SPECS), sources: read }
   } finally {
     for (const task of Object.values(tasks)) await task.destroy()
   }

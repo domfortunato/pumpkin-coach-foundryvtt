@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- 2026-12-02: the import reads the books' stat blocks (the core book's monsters, its adventure's, and
+  The Princess and the Dragon's) and, after review, builds each as a character in an Other
+  Characters folder, a subfolder for each adventure, with its Heart Points, Save, Armor, notes, its
+  attacks as weapons with their dice, and an icon from game-icons.net. An edited character is never
+  overwritten by a rebuild.
+- 2026-12-02: the colour themes are named Pink, Purple and Green, and Gold is back, a deeper gold
+  than before (a Princess who wore Market gold wears it again).
+
 - 2026-12-02: a sheet page with more below fades at its foot and shows a bouncing down-arrow that scrolls on; the sheet opens 860 tall, so the Virtues page fits whole with the session's Heart Dice row.
 - 2026-12-02: the extra Heart Die and Gift Die are hers only when granted (a toggle on the die, or
   her Gift's own ability); a roll offers no more dice than she has left, and none left rolls

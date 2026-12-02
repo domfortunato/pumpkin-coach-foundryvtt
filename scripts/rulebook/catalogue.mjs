@@ -88,6 +88,22 @@ export const TABLES = [
   { name: 'Gear Prices', pages: [82], region: 'full', below: 'Gear Prices', kind: 'amounts', count: 6, formula: null }
 ]
 
+/**
+ * Where the books' stat blocks are, for the characters the import builds (the Actors folder Other
+ * Characters, one subfolder per adventure): one spec per adventure, its pages and how many blocks it
+ * holds. The core book's monster pages are one; the adventure printed in the core book is another;
+ * The Princess and the Dragon, an adventure as a whole book, a third. A folder's name is the
+ * adventure's title read from `titleRef` (the largest text on that page) in the GM's own copy, else
+ * the book's name (`titleBook`), else the system's own label (`label`, a language key) or the
+ * book's name and the adventure's number. Structure only: no title or name of the books is here.
+ */
+const pagesOf = (source, list) => list.map(page => ({ source, page }))
+export const MONSTER_SPECS = [
+  { key: 'core-monsters', kind: 'monsters', group: 'characters', source: 'core', label: 'PUMPKINCOACH.Import.Bestiary', pages: pagesOf('core', [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77]), count: 24 },
+  { key: 'core-adventure-1', kind: 'monsters', group: 'characters', source: 'core', adventure: 1, titleRef: { source: 'core', page: 88 }, pages: pagesOf('core', [100]), count: 6 },
+  { key: 'dragon-adventure', kind: 'monsters', group: 'characters', source: 'dragon', adventure: 1, titleBook: 'dragon', pages: pagesOf('dragon', [6, 12, 13, 15, 16, 17, 18, 20, 22, 29, 30, 37, 54, 56]), count: 17 }
+]
+
 /** Every table the import reads: the core's, then the Gifts' own (gifts.mjs). */
 export const ALL_SPECS = [...TABLES, ...giftSpecs()]
 
@@ -105,7 +121,12 @@ export const specKey = spec => spec.key ?? keyOf(spec.name)
  */
 export const resolveSpec = (spec, offsets) => {
   const resolve = ref => ({ ...ref, pdfIndex: ref.page + (offsets[ref.source] ?? 0) })
-  return { ...spec, refs: refsOf(spec).map(resolve), append: (spec.append ?? []).map(a => ({ ...a, ref: resolve(a.ref) })) }
+  return {
+    ...spec,
+    refs: refsOf(spec).map(resolve),
+    append: (spec.append ?? []).map(a => ({ ...a, ref: resolve(a.ref) })),
+    ...(spec.titleRef ? { titleRef: resolve({ region: 'full', ...spec.titleRef }) } : {})
+  }
 }
 
 /** A table's spec by name, or undefined. Per-Gift tables have no fixed name: find those by key. */

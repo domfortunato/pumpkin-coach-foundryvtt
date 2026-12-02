@@ -31,7 +31,7 @@ jobs:
           if grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^node_modules/|^\.github/|^CLAUDE\.md$|^package(-lock)?\.json$|^vitest\.config' files.txt; then
             echo "a file that must never ship is in system.zip (listed above)"; exit 1
           fi
-          for f in system.json LICENSE.txt art/lydia-comer/license.txt; do
+          for f in system.json LICENSE.txt art/lydia-comer/license.txt art/game-icons/LICENSE.txt; do
             grep -qx "$f" files.txt || { echo "system.zip lacks $f"; exit 1; }
           done
       - name: The README no longer says there is no release

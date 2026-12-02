@@ -5,6 +5,9 @@
 // nothing doubled); a Build over the built world replaces each table in place (no new table, the same
 // documents, digests that match their rows); and a table the GM has edited is shown kept, locked and
 // unticked, and is left as the GM made it by the next Build. The edited row is put back afterwards.
+// The books' stat blocks: Read finds every adventure complete, with a fold each; Build makes them
+// characters in Other Characters, a subfolder per adventure, each with its stats, an attack that rolls
+// and a picture; a rebuild replaces them in place and keeps one the GM has edited.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
@@ -14,12 +17,17 @@ try {
   const page = await p.gmPage()
   const cat = systemScript('rulebook/catalogue.mjs')
   const wt = systemScript('rulebook/world-tables.mjs')
+  const wa = systemScript('rulebook/world-actors.mjs')
 
   // The read itself, through the API: every table complete.
   const read = await page.evaluate(async () => {
-    const { tables, sources } = await game.pumpkinCoach.readRulebookTables()
+    const { tables, characters, sources } = await game.pumpkinCoach.readRulebookTables()
     return {
       sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.pages])),
+      adventures: characters.length,
+      blocks: characters.reduce((n, c) => n + c.rows.length, 0),
+      short: characters.filter(c => c.missing.length || c.unread.length).length,
+      titled: characters.filter(c => c.titleRef).every(c => c.title),
       tables: tables.length,
       empty: tables.filter(t => !t.rows.length).map(t => t.key ?? t.name?.length),
       missing: tables.filter(t => t.missing?.length).length,
@@ -31,6 +39,9 @@ try {
   p.check(read.sources.core === 115 && read.sources.dragon === 68 && read.sources.bog === 1, 'each book has the page count the catalogue expects', read.sources)
   p.check(read.tables >= 50 && read.empty.length === 0, `every catalogued table has rows (${read.tables})`, { empty: read.empty.length })
   p.check(read.missing === 0 && read.unread === 0 && read.duplicates === 0, 'no table is missing a row, unread or doubled', { missing: read.missing, unread: read.unread, duplicates: read.duplicates })
+  p.check(read.adventures >= 3 && read.short === 0 && read.blocks >= 40, `every adventure's stat blocks are read complete (${read.blocks} in ${read.adventures})`, { short: read.short })
+  p.check(read.titled, 'each adventure whose title the catalogue reads has one', read.titled)
+  const charsBefore = await page.evaluate(() => game.pumpkinCoach.worldCharacters().length ? game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook')).map(a => a.id).sort() : [])
 
   // A GM's edit: one row of a small built table changed by hand.
   const edited = await page.evaluate(async ({ cat, tag }) => {
@@ -59,14 +70,17 @@ try {
   await app.locator('button[data-action="read"]').click()
   const shown = await until(page, () => {
     const root = document.getElementById('pumpkin-coach-import')
-    const boxes = root ? [...root.querySelectorAll('input[name^="build-"]')] : []
+    const all = root ? [...root.querySelectorAll('input[name^="build-"]')] : []
+    const boxes = all.filter(b => !b.name.startsWith('build-c'))
+    const people = all.filter(b => b.name.startsWith('build-c'))
     return boxes.length && !root.querySelector('button[data-action="read"]')?.disabled
-      ? { boxes: boxes.length, locked: boxes.filter(b => b.disabled).length, ticked: boxes.filter(b => b.checked).length }
+      ? { boxes: boxes.length, locked: boxes.filter(b => b.disabled).length, ticked: boxes.filter(b => b.checked).length, adventures: people.length, peopleTicked: people.filter(b => b.checked).length }
       : null
   }, null, { timeout: READ_MS, every: 500 })
   p.check(shown?.boxes === read.tables, `Read shows every table for review (${shown?.boxes})`, shown)
   p.check(shown?.locked === 1, "exactly the GM's edited table is locked as kept", shown?.locked)
   p.check(shown?.ticked === read.tables - 1, 'every other table is ticked to build', shown?.ticked)
+  p.check(shown?.adventures === read.adventures && shown.peopleTicked === read.adventures, 'Other Characters shows a fold for each adventure, ticked to build', { adventures: shown?.adventures, ticked: shown?.peopleTicked })
 
   await app.locator('button[type="submit"]').click()
   const done = await until(page, async ({ wt, id }) => {
@@ -91,6 +105,51 @@ try {
   p.check(after.stale === 0, "every rebuilt table's digest matches its rows", after.stale)
   p.check(after.kept && done?.status === 'keep', "the GM's edited row survived the Build, and the table still reads as the GM's", { kept: after.kept, status: done?.status })
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
+
+  // The characters: in Other Characters, a subfolder per adventure, each with its stats, a picture
+  // and (nearly all) an attack with a die; built in place over a world that had them.
+  const people = await until(page, (want) => {
+    const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
+    return built.length >= want ? built.length : null
+  }, read.blocks, { timeout: scaled(30000) })
+  const cast = await page.evaluate(async (wa) => {
+    const { actorDigest } = await import(wa)
+    const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
+    const roots = new Set(built.map(a => a.folder?.folder?.getFlag('pumpkin-coach', 'charactersFolder') ? a.folder.folder.id : null))
+    return {
+      ids: built.map(a => a.id).sort(),
+      npc: built.every(a => a.type === 'npc'),
+      roots: [...roots],
+      folders: new Set(built.map(a => a.folder?.id)).size,
+      stats: built.filter(a => a.system.hp.max > 0 && Number.isInteger(a.system.save.value)).length,
+      pictures: built.filter(a => a.img.startsWith('systems/pumpkin-coach/art/game-icons/') && a.prototypeToken.texture.src === a.img).length,
+      unlinked: built.every(a => a.prototypeToken.actorLink === false),
+      attacks: built.filter(a => a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize))).length,
+      sealed: built.filter(a => a.getFlag('pumpkin-coach', 'rulebook')?.hash === actorDigest(a.toObject())).length
+    }
+  }, wa)
+  p.check(people === read.blocks && cast.npc, `Build makes every stat block a character (${people})`, { people, blocks: read.blocks })
+  p.check(cast.roots.length === 1 && cast.roots[0] && cast.folders === read.adventures, 'they stand in Other Characters, one subfolder per adventure', { roots: cast.roots.length, folders: cast.folders })
+  p.check(cast.stats === people && cast.pictures === people && cast.unlinked, 'each has HP and a SAVE, an icon for portrait and token, and an unlinked token', cast)
+  p.check(cast.attacks >= people - 4, 'nearly every character has an attack with a die', { attacks: cast.attacks, people })
+  p.check(cast.sealed === people, "every character's digest matches what was written", cast.sealed)
+  if (charsBefore.length) p.check(cast.ids.join() === charsBefore.join(), 'a rebuild replaced the characters in place, creating none', { before: charsBefore.length, after: cast.ids.length })
+
+  // A GM's edit to one character survives a rebuild; with the edit undone, it is the book's again.
+  const kept = await page.evaluate(async (wa) => {
+    const api = await import(wa)
+    const actor = game.actors.find(a => a.getFlag('pumpkin-coach', 'rulebook'))
+    const was = actor.system.hp.max
+    await actor.update({ 'system.hp.max': was + 7 })
+    const { characters } = await game.pumpkinCoach.readRulebookTables()
+    const adventure = characters.find(c => c.key === actor.getFlag('pumpkin-coach', 'adventure'))
+    const report = await api.writeCharacters([{ key: adventure.key, title: 'unused', source: adventure.source, rows: adventure.rows }])
+    const after = game.actors.get(actor.id).system.hp.max
+    await game.actors.get(actor.id).update({ 'system.hp.max': was })
+    return { kept: report.kept.length, replaced: report.replaced.length, created: report.created.length, edit: after === was + 7, status: api.characterStatus(actor.getFlag('pumpkin-coach', 'key')) }
+  }, wa)
+  p.check(kept.kept === 1 && kept.edit && kept.created === 0, 'a character the GM edited is kept by a rebuild, the others replaced', kept)
+  p.check(kept.status === 'replace', 'with the edit undone, the character is the book\'s again', kept.status)
 
   // Put the row back: the table reads as the book's again.
   await page.evaluate(({ id, row, was }) => game.tables.get(id).results.get(row).update(was), edited)

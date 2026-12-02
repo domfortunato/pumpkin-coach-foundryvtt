@@ -9,6 +9,7 @@ import { SOURCES } from './rulebook/catalogue.mjs'
 import { ImportApp } from './rulebook/import-app.mjs'
 import { readRulebookTables } from './rulebook/reader.mjs'
 import { worldTable, worldTableByKey } from './rulebook/world-tables.mjs'
+import { worldCharacters } from './rulebook/world-actors.mjs'
 import { applyField, changeGift, pickField, recordOf, rollRest, setMode } from './sheet/chargen-mode.mjs'
 import { POPOUT } from './sheet/popout.mjs'
 import { PrincessSheet } from './sheet/princess-sheet.mjs'
@@ -314,6 +315,8 @@ Hooks.once('ready', () => {
     readRulebookTables,
     worldTable,
     worldTableByKey,
+    /** The characters built from the books' stat blocks (rulebook/world-actors.mjs): api.worldCharacters() */
+    worldCharacters,
     /** The Create a Princess window: api.openGenerator() */
     openGenerator: () => GeneratorApp.open(),
     /** Roll and create a Princess without the window: await api.createPrincess({ name, honorific, pronouns, gift, sheet }) */

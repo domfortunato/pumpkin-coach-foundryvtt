@@ -86,7 +86,8 @@
       "Group": {
         "Creation": "Character creation, and gear prices",
         "Sheet": "For the Princess sheet: what each Virtue is tested for, and the Ailments",
-        "Gifts": "The Gifts, one row per Gift"
+        "Gifts": "The Gifts, one row per Gift",
+        "Characters": "Other Characters, one fold per adventure"
       },
       "GiftN": "Gift {n}",
       "GiftTitle": "Gift {n}: {gift}",
@@ -101,6 +102,17 @@
       "NoneChosen": "No table is ticked.",
       "Done": "Rulebook tables: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "KeptList": "Kept, because you made or edited them: {names}. Delete or rename one to rebuild it from the book.",
+      "CharactersIntro": "The monsters and other characters the books give stats for, each built as a character in the Actors folder Other Characters, with a folder for each adventure.",
+      "CharactersHint": "One character a line: Name | HP | SAVE | Armor | attack | description, with \" // \" between paragraphs. Each attack with its die in brackets, such as Spout (d4), becomes a weapon the character's sheet rolls.",
+      "CharactersStatus": "{new} new, {replace} to rebuild, {keep} kept",
+      "CharactersShort": "Read {n} of the {expected} expected: check the box against the book.",
+      "CharactersDone": "Other Characters: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
+      "CharactersKept": "Kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
+      "CharactersFolder": "Other Characters",
+      "Bestiary": "Monsters",
+      "AdventureN": "{book}: adventure {n}",
+      "Attack": "Attack",
+      "Damage": "Damage {n}",
       "BuildFailed": "Building the tables stopped partway. Tables already written stay; see the browser console.",
       "Folder": "From your rulebook",
       "Status": {
@@ -347,9 +359,10 @@
       "Gift": "Gift",
       "NoGift": "No Gift chosen",
       "Themes": {
-        "default": "Perils pink",
-        "candy": "Sweet purple",
-        "dragon": "Dragon green"
+        "default": "Pink",
+        "candy": "Purple",
+        "dragon": "Green",
+        "market": "Gold"
       },
       "Virtue": {
         "resolve": "Resolve",

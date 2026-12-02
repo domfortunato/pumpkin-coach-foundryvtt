@@ -340,6 +340,19 @@ export const parseBlock = (items, { pageWidth, region = 'full', below = null, ab
   return text || null
 }
 
+/**
+ * A page's title: its largest text (everything set within TITLE_SIZE of the largest), in reading
+ * order, as one line. Null when the region holds no text.
+ * @returns {string|null}
+ */
+export const parseTitle = (items, { pageWidth, region = 'full' }) => {
+  const segs = segments(items, { pageWidth, region }).filter(s => !BARE.test(s.text))
+  const max = Math.max(0, ...segs.map(s => s.size))
+  if (!max) return null
+  const text = segs.filter(s => s.size >= max * TITLE_SIZE).sort(byPosition).map(s => s.text).join(' ')
+  return tidy(text) || null
+}
+
 /** What a parser's pages are keyed by: a ref's source and PDF index, "core:16". */
 export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
 
@@ -363,6 +376,24 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   const isLoaded = ref => !loaded || loaded.has(ref.source)
   const pageOf = ref => pages[pageKey(ref)] ?? null
   const unread = []
+  if (spec.kind === 'monsters') {
+    // Stat blocks, read page by page in order; `count` is how many the catalogue expects.
+    if (refs.length && refs.every(r => !isLoaded(r))) return { rows: [], missing: [], duplicates: [], unread: [1], title: null }
+    const rows = []
+    for (const ref of refs) {
+      const page = pageOf(ref)
+      if (!page) continue
+      for (const b of monsterBlocks(page.items, { pageWidth: page.width, region: ref.region, below: ref.below, above: ref.above })) {
+        const { y, ...row } = b
+        rows.push({ ...row, page: ref.page ?? null })
+      }
+    }
+    const missing = []
+    for (let n = rows.length + 1; n <= (spec.count ?? 0); n++) missing.push(n)
+    const titlePage = spec.titleRef ? pageOf(spec.titleRef) : null
+    const title = titlePage ? parseTitle(titlePage.items, { pageWidth: titlePage.width, region: spec.titleRef.region }) : null
+    return { rows, missing, duplicates: [], unread, title }
+  }
   if (spec.kind === 'paragraphs' || spec.kind === 'blocks') {
     const rows = []
     const missing = []
@@ -600,3 +631,158 @@ export const parseRows = raw => {
   }
   return rows
 }
+
+/* -------------------------------------------- */
+/*  Stat blocks                                  */
+/* -------------------------------------------- */
+
+/** A stat line: "HP 3 SAVE 7 Armor 1", with or without colons and commas. */
+const STAT_LINE = /^HP:?\s*(\d{1,3})\s*,?\s*SAVE:?\s*(\d{1,2})\s*,?\s*Armor:?\s*(\d{1,2})\b\s*(.*)$/i
+/** An attack line holds a die or a flat amount in brackets: "Spout (d4)", "Kick (1)". */
+const ATTACK_MARK = /\(\s*(?:\d*d\d+|\d+)\b/i
+/** A name sits at most this far above its stat line, and is set at least this much larger. */
+const NAME_REACH = 30
+const NAME_SCALE = 1.08
+/** The attack line follows its stat line within this; a block's text ends at a gap wider than this. */
+const NEXT_LINE = 15
+const BLOCK_GAP = 40
+/** A gap wider than this many body sizes between two lines starts a new paragraph. */
+const PARAGRAPH = 1.8
+/** How much two segments must overlap, as a share of the narrower, to stand in one column. */
+const OVERLAP = 0.3
+
+const span = s => [s.x, s.x + s.w]
+const overlapShare = ([a0, a1], [b0, b1]) => {
+  const inter = Math.min(a1, b1) - Math.max(a0, b0)
+  const narrow = Math.max(1, Math.min(a1 - a0, b1 - b0))
+  return inter / narrow
+}
+
+/**
+ * The stat blocks on one page: under a name set larger than its text, the line "HP n SAVE n Armor
+ * n", then an attack line, then a description down the block's column. A block's column is where
+ * its name, stats and attack stand; a line of text belongs to the nearest block above it whose
+ * column it shares, so blocks side by side, centred or full width each keep their own lines. The
+ * description ends at the next block, a heading set larger than the block's name, a wide gap, or
+ * the region's foot. Paragraphs are kept apart, as "\n" in `description`.
+ * @returns {{name:string, hp:number, save:number, armor:number, attack:string, description:string, y:number}[]}
+ */
+export const monsterBlocks = (items, { pageWidth, region = 'full', below = null, above = null }) => {
+  const bound = bounds(items, { pageWidth, below, above })
+  if (!bound) return []
+  const segs = segments(items, { pageWidth, region, ...bound }).sort(byPosition)
+  const used = new Set()
+  const blocks = []
+  for (const stat of segs) {
+    const m = stat.text.match(STAT_LINE)
+    if (!m) continue
+    used.add(stat)
+    const body = stat.size || 9
+    // The name: the nearest larger text just above, in the stat line's column, and a line above it
+    // when the name wraps.
+    const names = []
+    let top = stat
+    for (;;) {
+      const reach = names.length ? top.size * 1.6 : NAME_REACH
+      const cand = segs.filter(s => !used.has(s) && s.y < top.y - LINE_TOLERANCE && top.y - s.y <= reach &&
+        s.size > body * NAME_SCALE && overlapShare(span(s), span(stat)) > 0).sort((a, b) => b.y - a.y)[0]
+      if (!cand || (names.length && Math.abs(cand.size - names[0].size) > 0.5)) break
+      names.unshift(cand)
+      used.add(cand)
+      top = cand
+    }
+    // The attack: the line under the stats when it holds a die (or opens one that does, "Lunges
+    // twice:" over its attacks), and the next when it runs on.
+    const attack = []
+    let last = stat
+    const extra = m[4].trim()
+    const lineUnder = from => segs.find(s => !used.has(s) && s.y > from.y + LINE_TOLERANCE && s.y - from.y <= NEXT_LINE &&
+      overlapShare(span(s), span(stat)) > 0 && Math.abs(s.size - body) < 0.6)
+    for (;;) {
+      const next = lineUnder(last)
+      if (!next) break
+      const sofar = attack.map(a => a.text).join(' ')
+      const runsOn = attack.length && (/\b(and|or|with)$|[,(:]$/i.test(sofar) || (sofar.split('(').length > sofar.split(')').length))
+      const opener = !attack.length && /:$/.test(next.text) && ATTACK_MARK.test(lineUnder(next)?.text ?? '')
+      if (attack.length ? !runsOn : !(ATTACK_MARK.test(next.text) || opener)) break
+      attack.push(next)
+      used.add(next)
+      last = next
+    }
+    const heads = [...names, stat, ...attack]
+    blocks.push({
+      name: names.map(s => s.text).join(' '),
+      nameSize: names[0]?.size ?? body * 1.5,
+      body,
+      hp: Number(m[1]),
+      save: Number(m[2]),
+      armor: Number(m[3]),
+      attack: [extra, ...attack.map(s => s.text)].filter(Boolean).reduce(joinLines, ''),
+      top: heads[0].y,
+      foot: last.y,
+      x: [Math.min(...heads.map(s => s.x)), Math.max(...heads.map(s => s.x + s.w))],
+      lines: []
+    })
+  }
+  if (!blocks.length) return []
+  // Every other line goes to the nearest block above it in its column.
+  for (const s of segs) {
+    if (used.has(s) || BARE.test(s.text)) continue
+    const owner = blocks.filter(b => b.foot < s.y - LINE_TOLERANCE && overlapShare(span(s), b.x) >= OVERLAP)
+      .sort((a, b) => b.top - a.top)[0]
+    if (owner) owner.lines.push(s)
+  }
+  return blocks.map(b => {
+    // A later block in the same column ends this one, as does a heading or a wide gap.
+    const nextTop = Math.min(...blocks.filter(o => o !== b && o.top > b.top && overlapShare(o.x, b.x) >= OVERLAP).map(o => o.top))
+    const paragraphs = []
+    let prev = b.foot
+    for (const s of b.lines.sort(byPosition)) {
+      if (s.y >= nextTop - LINE_TOLERANCE || s.size > b.nameSize + 0.5 || s.y - prev > BLOCK_GAP) break
+      if (!paragraphs.length || s.y - prev > b.body * PARAGRAPH) paragraphs.push(s.text)
+      else paragraphs[paragraphs.length - 1] = joinLines(paragraphs.at(-1), s.text)
+      prev = s.y
+    }
+    return { name: tidy(b.name), hp: b.hp, save: b.save, armor: b.armor, attack: tidy(b.attack), description: paragraphs.map(tidy).join('\n'), y: b.top }
+  })
+}
+
+/**
+ * The attacks an attack line names, each a name and its die (or a flat amount): "Spout (d4)",
+ * "Lunges twice: Spout (d4) and Lid (d6)", "Ladle (d4, or d8 when hot)" -> [{ name, die, note }].
+ * `die` is "d4" or a flat number as a string; `note` is the rest of the brackets. An attack with
+ * no bracket at all gives no attacks.
+ * @returns {{name:string, die:string, note:string}[]}
+ */
+export const attackParts = text => {
+  const out = []
+  const re = /([^()]*?)\(\s*(\d*d\d+|\d+)\b\s*,?\s*([^)]*)\)/gi
+  for (const m of String(text ?? '').matchAll(re)) {
+    // The words just before the bracket: after a colon, a joining word, or an opening count of attacks.
+    const name = m[1].split(/[:;]/).at(-1).trim()
+      .replace(/^(?:,|and|or|then)\s+/i, '')
+      .replace(/^attacks?\s+(?:once|twice|thrice|\w+\s+times)(?:\s+or\s+\w+)?\s+/i, '')
+      .trim()
+    out.push({ name: name || '', die: m[2].toLowerCase().replace(/^1d/, 'd'), note: m[3].trim() })
+  }
+  return out
+}
+
+/** Stat blocks as the review shows them: one per line, "Name | HP | SAVE | Armor | attack | description", paragraphs split by " // ". */
+export const monstersToText = rows => rows
+  .map(r => [r.name, r.hp, r.save, r.armor, r.attack, String(r.description ?? '').split('\n').join(' // ')].map(v => String(v ?? '').replace(/\|/g, '/').trim()).join(' | '))
+  .join('\n')
+
+/**
+ * Stat blocks back from the review's text: one per line, the fields split by "|". A number that
+ * cannot be read is 0, and a line with no name is dropped.
+ * @returns {{name:string, hp:number, save:number, armor:number, attack:string, description:string}[]}
+ */
+export const parseMonsterRows = raw => String(raw ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+  const [name = '', hp, save, armor, attack = '', ...rest] = line.split('|').map(s => s.trim())
+  const num = v => {
+    const n = Number.parseInt(v, 10)
+    return Number.isFinite(n) && n >= 0 ? n : 0
+  }
+  return { name, hp: num(hp), save: num(save), armor: num(armor), attack, description: rest.join(' / ').split(/\s*\/\/\s*/).filter(Boolean).join('\n') }
+}).filter(r => r.name)

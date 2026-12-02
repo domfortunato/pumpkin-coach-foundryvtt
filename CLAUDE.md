@@ -114,7 +114,16 @@ structure that would break on Foundry 15; the module repository is discontinued.
   deeper (pink `#bf7e8b`, purple `#9d8fcc`, green `#9cc2ab`): the plain paper's ink and pastels read
   washed out on it (the user, 2026-12-02); the chat cards take the ink from the variables, not literals. Type sizes recorded below were tuned for the old heading face; check them against
   the new one.
-- **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01): thirty characters, each
+- **The game-icons.net icons are the one other art** (the maintainer's ruling with Part 2's plan,
+  2026-12-02): the pictures of the characters built from the books' stat blocks, in
+  `art/game-icons/` (CC BY 3.0, human-made, credited per file in its `CREDITS.md`, the project's
+  licence file beside it, `LICENSE.txt` section E and the README), each recoloured to the ink on a
+  transparent ground. They are matched by plain words (`icons.json`). **Words on the maintainer's
+  private-names list may not appear**: four creature words are host names there, so the icons
+  named after them were left out (2026-12-02); a creature they would have matched gets its
+  description's match or the fallback. A first cut used such silhouettes for the Purse's kinds and
+  was rejected (below); these are only the characters' portraits.
+- **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
   `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above
   the GM's own folder with her name and the licence; a gallery portrait sets its paired token, and
@@ -586,6 +595,28 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
   the rows. Probe `dev:dashboard`.
+- **The books' stat blocks are built as characters, in Other Characters** (the maintainer's ask,
+  2026-12-02; Part 2 of that day's plan). The catalogue's `MONSTER_SPECS` holds one spec per
+  adventure (structure only: printed pages and an expected count): the core book's monster pages, the
+  adventure printed in the core book (its title read from its first page, the largest text there),
+  and The Princess and the Dragon, a book that is one adventure (named by the book). `monsterBlocks`
+  (`tables.mjs`, pure) finds each `HP n SAVE n Armor n` line, the name set larger just above it, the
+  attack line under it (a die or a flat amount in brackets, or a line ending in a colon over one, and
+  a line that runs on), and gives every other line to the nearest block above whose column it
+  shares (overlapping the block's name, stats and attack), so blocks side by side, centred or full
+  width keep their own text; a description ends at the next block in its column, a heading larger
+  than the block's name, a gap over 40 points or the page's foot, and keeps its paragraphs. The
+  import shows an **Other Characters** group, one fold per adventure, each block one line
+  (`Name | HP | SAVE | Armor | attack | description`, " // " between paragraphs; `monstersToText`,
+  `parseMonsterRows`), built with the tables. `world-actors.mjs` mirrors `world-tables.mjs`: the
+  Actors folder Other Characters (flag `charactersFolder`), a subfolder per adventure (flag
+  `adventure`, named the title read; a renamed folder keeps its name), one `npc` each (HP value and
+  most, SAVE, Armor, notes of the attack line and the description), each attack a weapon item with
+  its die (`attackParts`; a flat amount has no die and says its damage), equipped; the key
+  `<adventure>:<slug>` (a second of the same name `-2`), `rulebook.hash` (`actorDigest` over name,
+  picture, system and items, keys in a stable order) and the never-overwrite rule; an unlinked
+  prototype token, its texture the picture; placed tokens never touched. `game.pumpkinCoach
+  .worldCharacters()` lists them. Settle builds them, so a probe box's pristine holds them.
 - **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,
   2026-12-01; one check, `mayWriteWorld` in `constants.mjs`): the portrait scan (its list is a
   world setting), the market's prices, the dashboard's marching order (rows drag only for such a
@@ -923,9 +954,10 @@ The module writes the field the template names; if upstream fixes the labels the
 
 `PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×860, resizable, `submitOnChange`.
 The head, shown with the Virtues page, holds the portrait (core's `editImage`), name, level and
-pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, candy, dragon, as a
-`data-theme` on the sheet with one accent variable each; Market gold was dropped, the user's call,
-2026-12-02, and a stored `market` reads as the first theme) and a pumpkin in its accent; the
+pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, candy, dragon, market, as a
+`data-theme` on the sheet with one accent variable each, labelled Pink, Purple, Green and Gold, the
+user's words, 2026-12-02: no adjectives; Market gold was dropped the same day and brought back,
+darker, `#c09a4a` in place of the washed-out `#cec58e`) and a pumpkin in its accent; the
 Gift (a select of the GM's Gifts rows that match a system key, under the GM's names; a stored key
 not among them is offered as itself) is on the Gifts page; the d20/d6/d4 buttons are the
 dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (the boxes

@@ -3,8 +3,8 @@
 // Settle a probe world before its snapshot is taken, so every probe starts from a world set up as a
 // Game Master would have it: join as the Gamemaster, check the world runs this system,
 // point each book's setting at the GM's PDF in the `pumpkin-coach` folder of the
-// user data, build the tables through the import window (Read, every table ticked, Build) when any
-// is missing, then wait until the world stops changing (its documents and world settings read the
+// user data, build the tables and the books' characters through the import window (Read, every box
+// ticked, Build) when any is missing, then wait until the world stops changing (its documents and world settings read the
 // same for five seconds running).
 //
 //   FOUNDRY_URL=http://<host>:<port> node tools/dev/settle-world.mjs
@@ -20,12 +20,17 @@ const BUILD_MS = 240000
 const LIMIT = scaled(SETTLE_MS + BUILD_MS + 180000)
 const timer = setTimeout(() => { console.error(`  FAIL  settle-world exceeded ${LIMIT}ms: treating as a hang`); process.exit(1) }, LIMIT)
 
-/** Every catalogued table, and which of them the world has no built table for. */
+/**
+ * Every catalogued table, and which of them the world has no built table for; and every adventure of
+ * stat blocks, and which of them has no character built (rulebook/world-actors.mjs).
+ */
 const tableState = (page) => page.evaluate(async (cat) => {
-  const { ALL_SPECS, specKey } = await import(cat)
+  const { ALL_SPECS, MONSTER_SPECS, specKey } = await import(cat)
   const api = game.pumpkinCoach
   const missing = ALL_SPECS.filter(s => !api.worldTableByKey(specKey(s)))
-  return { specs: ALL_SPECS.length, missing: missing.length }
+  const built = new Set(api.worldCharacters().map(c => c.adventure))
+  const adventures = MONSTER_SPECS.filter(s => !built.has(s.key))
+  return { specs: ALL_SPECS.length, missing: missing.length, adventures: MONSTER_SPECS.length, unbuilt: adventures.length, characters: api.worldCharacters().length }
 }, systemScript('rulebook/catalogue.mjs'))
 
 const browser = await chromium.launch()
@@ -66,8 +71,8 @@ try {
   if (!books.set.includes('core')) throw new Error('no core rulebook PDF in the pumpkin-coach data folder: the probes need the GM\'s books (the staged copy\'s Data/pumpkin-coach)')
 
   let tables = await tableState(page)
-  if (tables.missing) {
-    console.log(`  note  ${tables.missing} of ${tables.specs} tables not built: reading and building them through the import window`)
+  if (tables.missing || tables.unbuilt) {
+    console.log(`  note  ${tables.missing} of ${tables.specs} tables and ${tables.unbuilt} of ${tables.adventures} adventures' characters not built: reading and building them through the import window`)
     // The welcome opens on ready and can land after the join's sweep of windows, over the import's
     // buttons: clear the windows again, then bring the import forward.
     await page.waitForTimeout(scaled(1500))
@@ -105,15 +110,17 @@ try {
     await click('Select all', app.locator('button[data-action="selectAll"]'))
     await click('Build', app.locator('button[type="submit"]'))
     await until(page, async (cat) => {
-      const { ALL_SPECS, specKey } = await import(cat)
+      const { ALL_SPECS, MONSTER_SPECS, specKey } = await import(cat)
       const api = game.pumpkinCoach
-      return ALL_SPECS.every(s => api.worldTableByKey(specKey(s)))
+      const built = new Set(api.worldCharacters().map(c => c.adventure))
+      return ALL_SPECS.every(s => api.worldTableByKey(specKey(s))) && MONSTER_SPECS.every(s => built.has(s.key))
     }, systemScript('rulebook/catalogue.mjs'), { timeout: BUILD_MS / 2, every: 1000 })
     await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
     tables = await tableState(page)
   }
-  console.log(`  note  ${tables.specs - tables.missing} of ${tables.specs} tables built`)
+  console.log(`  note  ${tables.specs - tables.missing} of ${tables.specs} tables built; ${tables.characters} characters in ${tables.adventures - tables.unbuilt} of ${tables.adventures} adventures`)
   if (tables.missing) throw new Error(`${tables.missing} of ${tables.specs} catalogued tables are still not built`)
+  if (tables.unbuilt) throw new Error(`${tables.unbuilt} of ${tables.adventures} adventures still have no characters built`)
 
   // The world's state, cheaply: how many of each document, and every world setting's value.
   const state = () => page.evaluate(() => JSON.stringify({

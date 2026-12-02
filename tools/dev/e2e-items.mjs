@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, foundry */
+/* global game, document, foundry, ChatMessage */
 // dev:items: the two plain sheets. A character who is no Princess opens in the system's own sheet:
 // a Virtue typed is kept, a Virtue's button asks how to roll and posts the test's card, a thing is
 // added from the sheet and opens in the item sheet. The item sheet keeps a quantity, gives the
@@ -101,6 +101,40 @@ try {
   }), { npc: made.npc, id: thing?.id })
   p.check(looks.npcEditor && looks.itemEditor, 'the notes and description editors are the toggled kind, for every viewer', looks)
   p.check(looks.draggable, "the character's rows can be dragged", looks)
+
+  // A character built from a book's stat block (the import's Other Characters): its sheet rolls its
+  // attack's die from the row and tests its SAVE. Rolls only: the cards it posts are deleted after.
+  const built = await page.evaluate(async () => {
+    const actor = game.actors.find(a => a.getFlag('pumpkin-coach', 'rulebook') && a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize)))
+    if (!actor) return null
+    const weapon = actor.items.find(i => /^d\d+$/.test(i.system.roll.diceSize))
+    await actor.sheet.render({ force: true })
+    return { id: actor.id, item: weapon.id, die: weapon.system.roll.diceSize, save: actor.system.save.value, since: Date.now() }
+  })
+  p.check(Boolean(built), 'the world has a character built from the books with an attack', built)
+  if (built) {
+    p.cleanup(() => page.evaluate(({ id, since }) => {
+      const ids = game.messages.filter(m => m.timestamp >= since && m.speaker.actor === id).map(m => m.id)
+      return ids.length ? ChatMessage.deleteDocuments(ids) : null
+    }, built))
+    const sheet = page.locator(`.pc-npc-sheet[id*="${built.id}"]`)
+    await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+    await sheet.locator(`[data-item-id="${built.item}"] button[data-action="itemRoll"]`).click()
+    const attack = await until(page, ({ id, since }) => {
+      const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.rolls.length)
+      return m ? m.rolls[0].formula : null
+    }, built, { timeout: scaled(15000) })
+    p.check(String(attack).startsWith(`1${built.die}`), "the built character's attack rolls its die from the row", { attack, die: built.die })
+    const saveAt = await page.evaluate(() => Date.now())
+    await sheet.locator('button[data-action="rollSave"]').click()
+    await page.locator('.application.pc-dialog button[data-action="normal"]').last().click()
+    const save = await until(page, ({ id, since }) => {
+      const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'save')
+      return m ? m.getFlag('pumpkin-coach', 'roll').value : null
+    }, { id: built.id, since: saveAt }, { timeout: scaled(15000) })
+    p.check(save === built.save, "the built character's SAVE is tested against its own", { save, want: built.save })
+    await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), built.id)
+  }
 } catch (err) {
   await p.threw(err)
 }
