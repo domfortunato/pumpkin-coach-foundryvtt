@@ -722,10 +722,13 @@
 .pc-sheet .pc-uses { display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 9px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
 .pc-sheet .pc-uses i { margin: 0; }
 /* The quantity or uses as a button that opens the count dialog (count-dialog.mjs): the number as it was, a dotted underline on hover. */
+/* Centred in its cell, as a plain number is: core's buttons are block-level flex boxes as wide as
+   their content, so without auto margins the count sat at the cell's left (the user's report, 2026-12-02). */
 .pc-sheet .pc-count-btn {
   width: auto;
   height: 26px;
   min-height: 0;
+  margin: 0 auto;
   padding: 0 4px;
   border: none;
   border-radius: 4px;

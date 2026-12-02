@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: the Purse's quantities and uses stand centred under their heading on every row, as the weapons', armor's and coins' numbers do.
+
 - 2026-12-02: the Rest and Picnic buttons are larger, and Rest shows a bed. A folder of characters from a book that is one adventure is named by the book's plain title.
 
 - 2026-12-02: the import reads the books' stat blocks (the core book's monsters, its adventure's, and
