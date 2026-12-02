@@ -13,16 +13,18 @@ const NUMBERED = 4
 
 /**
  * The boxes she has, in the order they are spent: the numbered ones up to her level, then the extra
- * one (a Gift may give it); under the GM's free option (`available`, the count her player set), the
- * first that many of all five. The sheet dims the rest (print-layout.mjs diceBoxes).
+ * one when she has it (system-fields.mjs hasExtra: her Gift, or a grant); under the GM's free option
+ * (`available`, the count her player set), the first that many of all five. The sheet dims the rest
+ * (print-layout.mjs diceBoxes), and the roll's default count, the dashboard and the ticks read this.
  * @param {string[]} keys  the box keys in order, the numbered ones first
  * @param {number} level
  * @param {number} [available]
+ * @param {boolean} [extra]  whether she has the extra die
  */
-export const usableKeys = (keys, level, available) => {
+export const usableKeys = (keys, level, available, extra = false) => {
   if (available !== undefined) return keys.slice(0, Math.max(1, Math.min(keys.length, Math.round(Number(available) || 1))))
   const numbered = keys.slice(0, NUMBERED).slice(0, Math.max(1, Math.min(NUMBERED, Math.round(Number(level) || 1))))
-  return [...numbered, ...keys.slice(NUMBERED)]
+  return extra ? [...numbered, ...keys.slice(NUMBERED)] : numbered
 }
 
 /** How many of `keys` are not ticked. */

@@ -320,7 +320,12 @@
         "giftTalents": "The table \"{table}\" is not built, so the Gift's own talents are not on the card.",
         "bonusColumn": "The bonus item's row (\"{table}\") names no purse column, so pick the bonus item yourself.",
         "bonusItem": "Nothing could be drawn from \"{table}\" for the bonus item."
-      }
+      },
+      "HowTitle": "A new Princess",
+      "HowAsk": "How would you like to make her? Roll her up from your rulebook's tables, build her by hand step by step, or leave her as she is.",
+      "HowRoll": "Roll her up",
+      "HowHand": "Build her by hand",
+      "HowLeave": "Leave her as she is"
     },
     "Sheet": {
       "Label": "Princess sheet",
@@ -464,10 +469,8 @@
         "PoolTitle": "Roll {die}s",
         "PoolAsk": "How many {die} to roll?",
         "HeartDiceTitle": "Roll Heart Dice",
-        "HeartDiceAsk": "How many Heart Dice (d4) to roll?",
         "HeartDiceN": "Heart Dice: {n}d4",
         "GiftDiceTitle": "Roll Gift Dice",
-        "GiftDiceAsk": "How many Gift Dice (d6) to roll?",
         "GiftDiceN": "Gift Dice: {n}d6",
         "Roll": "Roll",
         "Rolling": "Rolling {formula}",
@@ -490,7 +493,11 @@
         "Damage": "Damage {total} ({formula})",
         "HeartSpent": "Spent until a Rest: {spent}.",
         "GiftSpent": "Used up until a Rest (4 to 6): {spent}. Kept (1 to 3): {kept}.",
-        "Short": "She had {short} fewer left than she rolled."
+        "Short": "She had {short} fewer left than she rolled.",
+        "HeartDiceAskLeft": "How many Heart Dice (d4) to roll? She has {left} left.",
+        "GiftDiceAskLeft": "How many Gift Dice (d6) to roll? She has {left} left.",
+        "NoHeartDice": "{name} has no Heart Dice left. A Rest gives them back.",
+        "NoGiftDice": "{name} has no Gift Dice left. A Rest gives them back."
       },
       "LockedFold": {
         "one": "{n} more at a higher level",
@@ -499,7 +506,8 @@
       "VirtueTestsUnbuilt": "Build the Virtue Examples table in the import window to show what each Virtue is tested for, beside it and as its tooltip.",
       "Rail": "Pages",
       "DiceRail": "Dice",
-      "DragHint": "Drag a row to change its place in the list."
+      "DragHint": "Drag a row to change its place in the list.",
+      "ArmorFromGift": "Her Gift gives this while she wears no armor. Type a number to set it by hand."
     },
     "Tip": {
       "level": "Her level, 1 to 4. It decides how many Heart Dice and Gift Dice she has, and which of her Special Abilities are hers yet.",
@@ -531,7 +539,10 @@
       "armor": "Taken off the damage you take from physical harm.",
       "heartDiceCountLocked": "Set for this session. The GM's New session lets you set it again.",
       "rest": "Rest: Heart Points full and every spent die back, for a meal from her Purse.",
-      "picnic": "Picnic: spend Heart Dice and heal what they roll, for a meal from her Purse."
+      "picnic": "Picnic: spend Heart Dice and heal what they roll, for a meal from her Purse.",
+      "extraGive": "Give her the extra die (a magic item, or the GM's word).",
+      "extraTake": "Take the extra die away.",
+      "extraFromGift": "Her Gift gives her this extra die."
     },
     "Print": {
       "Button": "Print the sheet",
@@ -570,7 +581,11 @@
       "Extra": "(extra)",
       "ArmorSet": "Armor set by hand",
       "Equipped": "Equipped: {name}",
-      "Unequipped": "Unequipped: {name}"
+      "Unequipped": "Unequipped: {name}",
+      "ExtraHeart": "Heart Dice: the extra one",
+      "ExtraGift": "Gift Dice: the extra one",
+      "Granted": "{label} given",
+      "Ungranted": "{label} taken away"
     },
     "Dashboard": {
       "Title": "Game Master's Dashboard",

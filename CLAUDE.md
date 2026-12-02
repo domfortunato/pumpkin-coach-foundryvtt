@@ -399,7 +399,30 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
   The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
   `pcSilent`: the cards (`rest`, `picnic`, in each reader's language) tell all of it. Rest's
-  once-a-day limit is not kept: nothing here knows the time of day.
+  once-a-day limit is not kept: nothing here knows the time of day. **A roll offers no more dice
+  than she has left** (the maintainer's ask, 2026-12-02): the count dialog's most is her unspent
+  dice among the boxes she has, and with none left nothing is asked or rolled, and she is told.
+- **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
+  2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
+  level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die
+  by a magic item; so `extraDice.{heart,gift}` (a grant, ticked by the round toggle on the box's
+  corner, owner or GM) or her Gift by system key (`EXTRA_HEART_GIFTS`, locked on) make it hers
+  (`hasExtra` in `system-fields.mjs`). Until then the box is dimmed and never offered, counted or
+  spent: `usableKeys`, `diceBoxes`, `defaultDiceCount` and the dashboard read the same rule. Under
+  the free Heart Dice option the count governs all five boxes, as before. The change log tells a
+  grant given or taken away.
+- **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
+  Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
+  level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a
+  shield (a shield, by the plain word, is no armor worn; it counts toward the Gift's value, not on
+  top). The shield's tooltip says the Gift gives it; a typed value still wins.
+- **Core's Create Actor asks how to make a Princess** (the maintainer's ask, 2026-12-02;
+  `chargen/core-create.mjs`): on the creating client, for a Princess with no creation record, while
+  the creation feature is on and the user may use it, a dialog offers Roll her up (`rollRest`: every
+  step), Build her by hand (the mode on, `handBuilt`) or Leave her as she is. **A default name is no
+  name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the
+  system's "New Princess" do not become her first name; she gets the honorific and a name to roll.
+  It was "Princess" kept as her first name, so Roll the rest skipped the name.
 - **A weapon attacks from its row** (user, 2026-12-01): a weapon in the Purse (a gear item with a
   damage die) wears the system's d20 beside its die. It opens a dialog to pick the Virtue the
   attack tests, RESOLVE at hand and GRACE ranged, the weapon's own checked: ranged when its name or

@@ -56,7 +56,7 @@ export const carryOf = (slots, resolve) => {
  * Dice left of those she has: the first `n` boxes (her level's, or the count she set under the GM's
  * free Heart Dice option), a ticked box being a spent die, as the sheet's roll counts them.
  */
-export const diceLeft = (boxes, keys, n) => {
+export const diceLeft = (boxes, keys, n = keys.length) => {
   const counted = keys.slice(0, Math.max(0, Math.min(keys.length, n)))
   const left = counted.filter(k => !boxes?.[k]).length
   return { left, of: counted.length, tone: counted.length && !left ? 'alert' : '' }

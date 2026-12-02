@@ -34,6 +34,17 @@ const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personali
 const BONUS_TRIES = 5
 
 /** A record with nothing rolled yet. */
+/**
+ * Whether a name is only a default one: core names a new actor after its type ("Princess", or
+ * "Princess (2)" when one exists) and the system calls an unnamed one "New Princess". Such a name is
+ * no first name, so creation rolls her one (the maintainer's report, 2026-12-02). `defaults` are the
+ * plain names in the reader's language.
+ */
+export const isDefaultName = (name, defaults) => {
+  const plain = String(name ?? '').trim().replace(/\s*\(\d+\)$/, '').toLowerCase()
+  return !plain || defaults.some(d => String(d ?? '').trim().toLowerCase() === plain)
+}
+
 export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}) => ({
   honorific,
   pronouns,

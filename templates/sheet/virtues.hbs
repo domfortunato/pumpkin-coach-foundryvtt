@@ -46,7 +46,7 @@
       <div class="pc-armor-row" data-pc-tip="armor">
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
         <span class="pc-shield{{#if armor.overridden}} pc-armor-overridden{{/if}}">
-          <input type="number" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
+          <input type="number" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else if armor.fromGift}}{{localize 'PUMPKINCOACH.Sheet.ArmorFromGift'}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
           {{#if armor.overridden}}{{#if editable}}<button type="button" class="pc-armor-reset" data-action="armorReset" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}"><i class="fa-solid fa-rotate-left" inert></i></button>{{/if}}{{/if}}
         </span>
         {{!-- Rest and Picnic, while spent dice are kept track of (sheet/rest.mjs). --}}

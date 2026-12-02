@@ -6,10 +6,10 @@
  * and damage roll. The cards are the system's own templates and classes (CLAUDE.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { GIFT_DICE, HEART_DICE, levelOf, rollFormula } from '../system-fields.mjs'
+import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
-import { giftSpent, spendPatch, usableKeys } from './dice-track.mjs'
+import { giftSpent, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -47,10 +47,11 @@ export const askD20 = ({ title, content, from } = {}) => foundry.applications.ap
   buttons: modeButtons()
 })
 
-/** Asks how many dice to roll (1 to 12); the count, or null when dismissed. */
-export const askCount = async ({ title, label, value, from } = {}) => {
+/** Asks how many dice to roll (1 to `max`, 12 at most); the count, or null when dismissed. */
+export const askCount = async ({ title, label, value, from, max = 12 } = {}) => {
+  const top = Math.max(1, Math.min(12, Math.round(Number(max) || 12)))
   const content = `<div class="form-group"><label>${foundry.utils.escapeHTML(label)}</label>` +
-    `<div class="form-fields"><input type="number" name="count" value="${Number(value) || 1}" min="1" max="12" step="1" autofocus></div></div>`
+    `<div class="form-fields"><input type="number" name="count" value="${Math.min(top, Number(value) || 1)}" min="1" max="${top}" step="1" autofocus></div></div>`
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(title, from),
     classes: dialogClasses(from?.actor),
@@ -59,7 +60,7 @@ export const askCount = async ({ title, label, value, from } = {}) => {
     ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
   })
   if (!result) return null
-  return Math.max(1, Math.min(12, Math.round(Number(result.count) || 1)))
+  return Math.max(1, Math.min(top, Math.round(Number(result.count) || 1)))
 }
 
 /** The actor flag that holds a Princess's Heart Dice count under the GM's free option. */
@@ -97,8 +98,8 @@ export const heartDiceAvailable = actor => heartDiceFree()
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
 
 /** The boxes of one row of dice she has, in the order they are spent (dice-track.mjs usableKeys). */
-export const heartKeys = actor => usableKeys(HEART_DICE, levelOf(actor.system), heartDiceAvailable(actor))
-export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system))
+export const heartKeys = actor => usableKeys(HEART_DICE, levelOf(actor.system), heartDiceAvailable(actor), hasExtra(actor.system, 'heart'))
+export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), undefined, hasExtra(actor.system, 'gift'))
 
 /** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
@@ -161,10 +162,18 @@ export const rollPool = async (actor, die, { count = 1, from } = {}) => {
   return roll
 }
 
-/** The Heart Dice: d4s, as many as asked (by default the ones she has not spent). */
+/**
+ * The Heart Dice: d4s, as many as asked (by default the ones she has not spent), never more than she
+ * has left (the maintainer's ask, 2026-12-02); with none left, nothing is rolled and she is told.
+ */
 export const rollHeartDice = async (actor, { count, from } = {}) => {
-  const value = count ?? defaultDiceCount(actor.system.heartDice, levelOf(actor.system), HEART_DICE, heartDiceAvailable(actor))
-  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: L('PUMPKINCOACH.Sheet.Roll.HeartDiceAsk'), value, from })
+  const left = unspentOf(actor.system.heartDice, heartKeys(actor))
+  if (!left) {
+    ui.notifications.warn(F('PUMPKINCOACH.Sheet.Roll.NoHeartDice', { name: actor.name }))
+    return null
+  }
+  const value = Math.min(left, count ?? defaultDiceCount(actor.system.heartDice, levelOf(actor.system), HEART_DICE, heartDiceAvailable(actor), hasExtra(actor.system, 'heart')))
+  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.HeartDiceAskLeft', { left }), value, max: left, from })
   if (!n) return null
   const roll = await new Roll(`${n}d4`).evaluate()
   // Kept track of: the dice rolled are spent until a Rest; the card says so, and the change log keeps quiet.
@@ -181,8 +190,14 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
  * the GM has built it; otherwise the card says to look it up.
  */
 export const rollGiftDice = async (actor, { count, from } = {}) => {
-  const value = count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE)
-  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), label: L('PUMPKINCOACH.Sheet.Roll.GiftDiceAsk'), value, from })
+  // Never more than she has left (the maintainer's ask, 2026-12-02); with none left, she is told.
+  const left = unspentOf(actor.system.giftDice, giftKeys(actor))
+  if (!left) {
+    ui.notifications.warn(F('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { name: actor.name }))
+    return null
+  }
+  const value = Math.min(left, count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE, undefined, hasExtra(actor.system, 'gift')))
+  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left }), value, max: left, from })
   if (!n) return null
   const roll = await new Roll(`${n}d6`).evaluate()
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))

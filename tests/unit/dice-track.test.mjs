@@ -5,10 +5,12 @@ import { giftSpent, healed, mealOf, restPatch, spendPatch, unspentOf, usableKeys
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
 
-test('the boxes she has: her level of numbered ones then the extra, or the free count', () => {
-  expect(usableKeys(KEYS, 2)).toEqual(['heart1', 'heart2', 'extraHeart'])
-  expect(usableKeys(KEYS, 9)).toEqual(KEYS)
-  expect(usableKeys(KEYS, 0)).toEqual(['heart1', 'extraHeart'])
+test('the boxes she has: her level of numbered ones, the extra only when she has it, or the free count', () => {
+  expect(usableKeys(KEYS, 2)).toEqual(['heart1', 'heart2'])
+  expect(usableKeys(KEYS, 2, undefined, true)).toEqual(['heart1', 'heart2', 'extraHeart'])
+  expect(usableKeys(KEYS, 9, undefined, true)).toEqual(KEYS)
+  expect(usableKeys(KEYS, 9)).toEqual(KEYS.slice(0, 4))
+  expect(usableKeys(KEYS, 0)).toEqual(['heart1'])
   expect(usableKeys(KEYS, 1, 5)).toEqual(KEYS)
   expect(usableKeys(KEYS, 4, 2)).toEqual(['heart1', 'heart2'])
 })

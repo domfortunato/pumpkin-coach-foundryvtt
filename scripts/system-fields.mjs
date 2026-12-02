@@ -13,6 +13,20 @@ export const THEMES = ['default', 'candy', 'dragon']
 export const HEART_DICE = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 export const GIFT_DICE = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']
 export const AILMENTS = ['weary', 'woozy', 'befuddled']
+
+/**
+ * The extra die (the fifth box of each row) is hers only when something grants it (the maintainer's
+ * ruling, 2026-12-02): the core book gives an extra Heart Die by one Gift's Innate Ability, and an
+ * extra Gift Die by a magic item. `extraDice.<row>` is the grant ticked on her sheet; the Gifts whose
+ * own ability grants the heart one are named here by their system keys.
+ */
+export const EXTRA_HEART_GIFTS = ['healtouch']
+
+/** Whether her Gift itself grants the extra die of a row ('heart' or 'gift'). */
+export const extraFromGift = (system, row) => row === 'heart' && EXTRA_HEART_GIFTS.includes(system?.giftChoice?.value ?? '')
+
+/** Whether she has the extra die of a row: her Gift grants it, or it was granted on her sheet. */
+export const hasExtra = (system, row) => extraFromGift(system, row) || Boolean(system?.extraDice?.[row])
 export const TRAUMA = ['box1', 'box2', 'box3']
 
 /**
@@ -69,12 +83,27 @@ export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
  * the things she has equipped, unless a value was typed over it (`override`, a number), which wins.
  * The book sets no cap for a Princess. Pure: `items` are item data or Item documents.
  */
-export const armorFrom = (items, override = null) => {
+export const armorFrom = (items, override = null, { gift = '', level = 1 } = {}) => {
   const set = override !== null && override !== undefined && override !== '' && Number.isFinite(Number(override))
-  const worn = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped)
-    .reduce((n, i) => n + Math.max(0, Math.trunc(Number(i.system.armor)) || 0), 0)
-  return { value: set ? Math.max(0, Math.trunc(Number(override))) : worn, worn, overridden: set }
+  const equipped = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped && (Number(i.system.armor) || 0) > 0)
+  const total = equipped.reduce((n, i) => n + Math.max(0, Math.trunc(Number(i.system.armor)) || 0), 0)
+  // A Gift's own Armor while she wears no armor (a shield is no armor on): GIFT_ARMOR.
+  const unarmored = !equipped.some(i => !SHIELD_RE.test(String(i.name ?? '')))
+  const fromGift = unarmored ? giftArmor(gift, level) : 0
+  const worn = Math.max(total, fromGift)
+  return { value: set ? Math.max(0, Math.trunc(Number(override))) : worn, worn, overridden: set, fromGift: fromGift > total }
 }
+
+/** A shield, by the plain word in its name: carried, it is no armor worn. */
+export const SHIELD_RE = /\bshield\b/i
+
+/**
+ * The Armor a Gift's own ability gives while she wears no armor, by the Gift's system key and her
+ * level (the core book: the agile Gift's Innate Ability, Armor 1, and 2 from level 4; the maintainer's
+ * report, 2026-12-02, of a Princess whose Armor showed 0). Her shield counts toward it, not on top.
+ */
+export const GIFT_ARMOR = { spriteag: level => (level >= 4 ? 2 : 1) }
+export const giftArmor = (gift, level) => GIFT_ARMOR[gift]?.(Math.max(1, Math.round(Number(level) || 1))) ?? 0
 
 /** The system's item types: the purse holds `item`s, the Special page `feature`s. */
 export const ITEM_TYPES = { gear: 'item', feature: 'feature' }

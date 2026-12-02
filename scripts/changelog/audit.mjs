@@ -20,7 +20,9 @@ export const TRACKED = [
   ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),
   ...TRAUMA.map(t => ({ path: `system.${PATHS.trauma(t)}`, id: `trauma.${t}`, tick: true })),
   ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
-  ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true }))
+  ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true })),
+  // The extra die of each row, granted on her sheet (system-fields.mjs hasExtra).
+  ...['heart', 'gift'].map(row => ({ path: `system.extraDice.${row}`, id: `extra.${row}`, tick: true, grant: true }))
 ]
 
 /** An item's tracked fields. */
@@ -54,7 +56,7 @@ export const actorEntries = (before, source) => {
     if (!before || !(t.path in before)) continue
     const now = get(source, t.path) ?? null
     if (t.tick) {
-      if (Boolean(before[t.path]) !== Boolean(now)) entries.push({ k: 'tick', id: t.id, on: Boolean(now) })
+      if (Boolean(before[t.path]) !== Boolean(now)) entries.push({ k: t.grant ? 'grant' : 'tick', id: t.id, on: Boolean(now) })
     } else if (!same(before[t.path], now)) entries.push({ k: 'field', id: t.id, from: before[t.path], to: now })
   }
   return entries
@@ -93,6 +95,7 @@ export const lineOf = (entry, { format, label }) => {
   switch (entry?.k) {
     case 'field': return format(`${k}Field`, { label: label(entry.id), from: shown(entry.from), to: shown(entry.to) })
     case 'tick': return format(entry.on ? `${k}Marked` : `${k}Cleared`, { label: label(entry.id) })
+    case 'grant': return format(entry.on ? `${k}Granted` : `${k}Ungranted`, { label: label(entry.id) })
     case 'item': return format(entry.added ? `${k}ItemAdded` : `${k}ItemRemoved`, { name: shown(entry.name) })
     case 'qty': return format(`${k}Quantity`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })

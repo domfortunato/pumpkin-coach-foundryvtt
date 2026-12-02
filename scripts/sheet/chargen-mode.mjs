@@ -1,4 +1,4 @@
-/* global CONST, foundry, game, ui */
+/* global CONFIG, CONST, foundry, game, ui */
 /**
  * The sheet's creation mode: a Princess whose `flags.pumpkin-coach.chargen.mode` is on shows a
  * Creation page with every step of the rulebook's character creation (chargen/fields.mjs), to roll
@@ -10,7 +10,7 @@
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { chargenEnabled, noteText, playersMayCreate, postCard, strings, worldServices } from '../chargen/create.mjs'
-import { FIELDS, ORDER, blankRecord, context, itemData, itemsOf, merge } from '../chargen/fields.mjs'
+import { FIELDS, ORDER, blankRecord, context, isDefaultName, itemData, itemsOf, merge } from '../chargen/fields.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
@@ -28,13 +28,25 @@ export const inMode = actor => Boolean(actor?.getFlag(FLAG_SCOPE, 'chargen')?.mo
 /** Turn the mode on or off. The record stays with her either way. */
 export const setMode = (actor, on) => actor.setFlag(FLAG_SCOPE, 'chargen.mode', Boolean(on))
 
+/** The names core and the system give a Princess who has none, in this reader's language. */
+export const defaultNames = () => {
+  const type = game.i18n.localize(CONFIG.Actor.typeLabels?.character ?? 'TYPES.Actor.character')
+  return [type, game.i18n.format('DOCUMENT.New', { type }), game.i18n.localize('PUMPKINCOACH.Chargen.Unnamed'), game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')]
+}
+
 /**
  * The record the Princess carries, whole: the stored one filled out to the blank record's shape,
- * or, for a Princess made before the mode or by hand, a blank one that keeps her name as it is.
+ * or, for a Princess made before the mode or by hand, a blank one that keeps her name as it is. A
+ * default name (core's "Princess" from Create Actor) is no name: she is a Princess with a name to roll.
  */
 export const recordOf = actor => {
   const stored = actor.getFlag(FLAG_SCOPE, 'chargen')?.record
-  if (!stored) return blankRecord({ first: actor.name?.trim() || null })
+  if (!stored) {
+    const name = actor.name?.trim() ?? ''
+    return isDefaultName(name, defaultNames())
+      ? blankRecord({ honorific: game.i18n.localize('PUMPKINCOACH.Chargen.Honorific') })
+      : blankRecord({ first: name || null })
+  }
   const record = merge(blankRecord(), foundry.utils.deepClone(stored))
   if (!Array.isArray(record.items)) record.items = []
   if (!Array.isArray(record.notes)) record.notes = []

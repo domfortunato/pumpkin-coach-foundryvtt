@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, foundry */
+/* global CONFIG, game, foundry */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
 // sidebar for the GM and opens its window; Princesses rolled through the API land with every step
 // filled (no table skipped), Virtues and Heart Points in the book's dice ranges, a Gift the system
@@ -150,6 +150,23 @@ try {
   }, `${PROBE_TAG} pick`)
   if (picked) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), picked.id))
   p.check(picked?.dialog && picked.result === null && picked.same && picked.items === 0, "the picker's Cancel takes nothing: the step stays as it was", picked)
+  // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and "Roll her
+  // up" rolls every step, her name included (a default name is no name).
+  const coreMade = await page.evaluate(async () => {
+    const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
+    const end = Date.now() + 8000
+    let roll = null
+    while (Date.now() < end && !(roll = document.querySelector('.application.pc-dialog button[data-action="roll"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+    roll?.click()
+    return { id: a.id, asked: Boolean(roll) }
+  })
+  if (coreMade?.id) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), coreMade.id))
+  const coreRolled = await until(page, (id) => {
+    const a = game.actors.get(id)
+    if (!a || a.name === 'Princess' || a.items.size === 0) return null
+    return { name: a.name, items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
+  }, coreMade?.id, { timeout: scaled(20000) })
+  p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Roll her up gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
 } catch (err) {
   await p.threw(err)
 }

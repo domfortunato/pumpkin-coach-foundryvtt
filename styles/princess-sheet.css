@@ -489,6 +489,12 @@
 .pc-sheet .pc-face-die { gap: 2px; }
 .pc-sheet .pc-face-die .pc-box-label { font-size: 12px; line-height: 12px; }
 .pc-sheet .pc-face-die.pc-beyond { opacity: 0.35; }
+/* The extra die and its grant (the maintainer's ruling, 2026-12-02): hers only when granted; a small
+   round toggle on its corner gives or takes it, a lock when her Gift gives it. */
+.pc-sheet .pc-extra-die { position: relative; display: inline-flex; }
+.pc-sheet .pc-extra-grant { position: absolute; top: -6px; right: -8px; width: 18px; height: 18px; min-height: 18px; padding: 0; display: grid; place-items: center; border: 1px solid var(--pc-accent); border-radius: 50%; background: var(--pc-paper-color); color: var(--pc-ink); font-size: 9px; line-height: 1; box-shadow: none; cursor: pointer; z-index: 1; }
+.pc-sheet .pc-extra-grant:hover { background: var(--pc-accent); box-shadow: none; }
+.pc-sheet .pc-extra-grant.pc-extra-locked { cursor: default; color: var(--pc-ink-soft); }
 .pc-sheet .pc-heart-count { display: flex; align-items: center; gap: 6px; }
 /* The Heart Dice in the head on one line (the user's ask, 2026-12-01): title, dice, Roll; the GM's
    free option's count wraps to a line of its own beneath. */

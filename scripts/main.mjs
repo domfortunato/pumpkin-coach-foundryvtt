@@ -24,6 +24,7 @@ import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOffer
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
+import { registerCoreCreate } from './chargen/core-create.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
@@ -253,6 +254,8 @@ Hooks.once('init', () => {
     default: true
   })
   registerChangeLog()
+  // Core's Create Actor asks how to make a Princess (chargen/core-create.mjs).
+  registerCoreCreate()
   // The Game Master's dashboard (dashboard/): its switch, the party's marching order, and the query
   // that shows a table on a player's screen.
   game.settings.register(SYSTEM_ID, SETTINGS.dashboard, {

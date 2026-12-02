@@ -63,6 +63,8 @@ test('the default dice count follows the count a player set, the extra die inclu
   expect(defaultDiceCount({ heart1: true, heart2: true }, 4, keys, 2)).toBe(1)
   expect(defaultDiceCount({ heart3: true }, 1, keys, 5)).toBe(4)
   expect(defaultDiceCount({}, 3, keys, undefined)).toBe(3)
+  // The extra die counts when she has it.
+  expect(defaultDiceCount({}, 3, keys, undefined, true)).toBe(4)
 })
 
 test('the free Heart Dice count is held to 1 to 5, and is her level while unset', () => {

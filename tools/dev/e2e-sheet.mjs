@@ -849,6 +849,63 @@ try {
   p.check(noButtons && offTicks === 0, 'with the setting off, a roll ticks nothing and Rest and Picnic are gone', { noButtons, offTicks })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'track-dice', true))
 
+  // The extra die is hers only when granted: dimmed until the toggle on its corner gives it; her Gift's own
+  // is locked on. The roll offers no more dice than she has left, and none left rolls nothing.
+  const giftWas = await page.evaluate((id) => game.actors.get(id).system.giftChoice?.value ?? '', id)
+  p.cleanup(() => page.evaluate(({ id, gift }) => game.actors.get(id)?.update({ 'system.giftChoice.value': gift, 'system.extraDice.heart': false, 'system.extraDice.gift': false }), { id, gift: giftWas }))
+  await page.evaluate(({ id, off }) => game.actors.get(id).update({ ...off, 'system.level.value': 2, 'system.giftChoice.value': 'kitchmag', 'system.extraDice.heart': false }), { id, off: DICE_OFF })
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  const extraDim = await until(page, () => {
+    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
+    return box ? box.classList.contains('pc-beyond') : null
+  }, null, { timeout: 8000 })
+  await sheet.locator('.pc-heart-dice button[data-action="extraToggle"]').first().click()
+  const extraGiven = await until(page, (id) => {
+    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
+    return game.actors.get(id).system.extraDice?.heart === true && box && !box.classList.contains('pc-beyond')
+  }, id, { timeout: 8000 })
+  p.check(extraDim === true && extraGiven, 'the extra Heart Die is dimmed until its toggle gives it to her', { extraDim, extraGiven })
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.extraDice.heart': false, 'system.giftChoice.value': 'healtouch' }), id)
+  const fromGift = await until(page, () => {
+    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
+    return box && !box.classList.contains('pc-beyond') && Boolean(document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-locked'))
+  }, null, { timeout: 8000 })
+  p.check(fromGift, 'a Gift whose own ability grants the extra Heart Die has it, locked on', fromGift)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'kitchmag', 'system.heartDice.heart1': true }), id)
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  const capField = page.locator('dialog input[name="count"], .application.pc-dialog input[name="count"]').first()
+  await capField.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const cap = await capField.getAttribute('max')
+  await page.evaluate(async () => {
+    for (const app of [...foundry.applications.instances.values()]) if (app instanceof foundry.applications.api.DialogV2) await app.close()
+  })
+  p.check(cap === '1', 'the Heart Dice roll offers no more dice than she has left', { cap })
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.heartDice.heart2': true }), id)
+  const noneBefore = await page.evaluate(() => game.messages.contents.length)
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  await page.waitForTimeout(scaled(1500))
+  const none = await page.evaluate((n) => ({
+    dialog: Boolean(document.querySelector('.application.pc-dialog input[name="count"]')),
+    posted: game.messages.contents.length - n
+  }), noneBefore)
+  p.check(!none.dialog && none.posted === 0, 'with no Heart Dice left, the roll asks nothing and rolls nothing', none)
+
+  // A Gift's own Armor while she wears no armor: 1, and 2 from level 4 (the agile Gift's ability).
+  const unarmored = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const worn = a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => ({ _id: i.id, 'system.equipped': false }))
+    if (worn.length) await a.updateEmbeddedDocuments('Item', worn)
+    await a.update({ 'system.giftChoice.value': 'spriteag', 'system.level.value': 2, 'system.armor.override': null })
+    const low = a.system.armor.value
+    await a.update({ 'system.level.value': 4 })
+    const high = a.system.armor.value
+    await a.update({ 'system.level.value': 2 })
+    if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(w => ({ _id: w._id, 'system.equipped': true })))
+    return { low, high }
+  }, id)
+  p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she wears no armor: 1, then 2 from level 4", unarmored)
+  await page.evaluate(({ id, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift }), { id, gift: giftWas, off: DICE_OFF })
+
   // The creation-mode wand.
   const wand = page.locator('.pc-sheet button[data-action="toggleChargen"]').first()
   await wand.click()

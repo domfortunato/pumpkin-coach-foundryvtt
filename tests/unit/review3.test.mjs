@@ -57,13 +57,20 @@ test("a translation's own plural forms win over English's", () => {
 })
 
 describe('armorFrom: her Armor from what she has equipped, or a value typed over it', () => {
-  const gear = (armor, equipped, type = 'item') => ({ type, system: { armor, equipped } })
+  const gear = (armor, equipped, type = 'item', name = 'Pot coat') => ({ type, name, system: { armor, equipped } })
   test('the sum of the equipped things, with no cap the book does not set', () => {
-    expect(armorFrom([gear(2, true), gear(1, true), gear(1, false), gear(3, true, 'feature')], null)).toEqual({ value: 3, worn: 3, overridden: false })
+    expect(armorFrom([gear(2, true), gear(1, true), gear(1, false), gear(3, true, 'feature')], null)).toEqual({ value: 3, worn: 3, overridden: false, fromGift: false })
   })
   test('a value typed over it wins, and an empty one does not count', () => {
-    expect(armorFrom([gear(2, true)], 0)).toEqual({ value: 0, worn: 2, overridden: true })
-    expect(armorFrom([gear(2, true)], '')).toEqual({ value: 2, worn: 2, overridden: false })
+    expect(armorFrom([gear(2, true)], 0)).toEqual({ value: 0, worn: 2, overridden: true, fromGift: false })
+    expect(armorFrom([gear(2, true)], '')).toEqual({ value: 2, worn: 2, overridden: false, fromGift: false })
+  })
+  test("a Gift's own Armor while she wears no armor: 1, then 2 from level 4; a shield counts toward it", () => {
+    expect(armorFrom([], null, { gift: 'spriteag', level: 1 })).toEqual({ value: 1, worn: 1, overridden: false, fromGift: true })
+    expect(armorFrom([], null, { gift: 'spriteag', level: 4 }).value).toBe(2)
+    expect(armorFrom([gear(1, true, 'item', 'Shield')], null, { gift: 'spriteag', level: 4 })).toEqual({ value: 2, worn: 2, overridden: false, fromGift: true })
+    expect(armorFrom([gear(1, true)], null, { gift: 'spriteag', level: 4 })).toEqual({ value: 1, worn: 1, overridden: false, fromGift: false })
+    expect(armorFrom([], null, { gift: 'kitchmag', level: 4 }).value).toBe(0)
   })
 })
 

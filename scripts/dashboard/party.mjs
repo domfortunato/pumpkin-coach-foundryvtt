@@ -16,7 +16,7 @@ import { coinsOf } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { currentSession, heartDiceAvailable, heartDiceFree } from '../sheet/rolls.mjs'
+import { currentSession, giftKeys, heartDiceFree, heartKeys } from '../sheet/rolls.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
@@ -85,8 +85,8 @@ export const rowFor = (actor, index, gifts = giftRows()) => {
     armor: Number(sys.armor?.value) || 0,
     coins: coins ?? '',
     carry: carryOf(gear.reduce((s, i) => s + slotsOf(i.system), 0), resolve),
-    heart: diceLeft(sys.heartDice, HEART_DICE, heartDiceAvailable(actor) ?? Math.min(4, level)),
-    giftDice: diceLeft(sys.giftDice, GIFT_DICE, Math.min(4, level)),
+    heart: diceLeft(sys.heartDice, heartKeys(actor)),
+    giftDice: diceLeft(sys.giftDice, giftKeys(actor)),
     light: lights.length
       ? { uses: lightUses, tone: lights.some(usesOf) && !lightUses ? 'alert' : '', tip: plural('PUMPKINCOACH.Dashboard.Party.LightTip', lightUses) }
       : null,

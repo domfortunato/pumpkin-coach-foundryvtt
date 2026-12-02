@@ -15,7 +15,7 @@
  */
 import { bySortThenName, usesOf } from '../chargen/order.mjs'
 import { SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { giftView } from './gift-view.mjs'
 import { FEATURE_ROWS, GIFT_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, portraitOf, splitColumns } from './print-layout.mjs'
 import { heartDiceAvailable } from './rolls.mjs'
@@ -122,8 +122,8 @@ export const printContext = async actor => {
     virtues: VIRTUES.map(key => ({ label: L(`PUMPKINCOACH.Sheet.Virtue.${key}`), value: Number(system.virtues?.[key]?.value) || 0 })),
     hp: { value: Number(system.hp?.value) || 0, max: Number(system.hp?.max) || 0 },
     armor: Number(system.armor?.value) || 0,
-    heartDice: diceBoxes(HEART_DICE, system.heartDice, level, { available: heartDiceAvailable(actor) }),
-    giftDice: diceBoxes(GIFT_DICE, system.giftDice, level),
+    heartDice: diceBoxes(HEART_DICE, system.heartDice, level, { available: heartDiceAvailable(actor), extra: hasExtra(system, 'heart') }),
+    giftDice: diceBoxes(GIFT_DICE, system.giftDice, level, { extra: hasExtra(system, 'gift') }),
     ailments: AILMENTS.map(key => ({ label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: Boolean(system.ailments?.[key]) })),
     trauma: TRAUMA.map((key, i) => ({ label: TRAUMA_LABELS[i] ?? '', checked: Boolean(system.trauma?.[key]) })),
     story,

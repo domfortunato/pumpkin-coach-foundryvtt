@@ -55,11 +55,14 @@
         {{/if}}
         <div class="pc-boxes pc-face-boxes">
         {{#each heartDice}}
+        {{#if isExtra}}<span class="pc-extra-die">{{/if}}
         <label class="pc-box pc-face-die pc-heart-die{{#if beyond}} pc-beyond{{/if}}">
           <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}}>
           <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
           <span class="pc-box-label">{{label}}</span>
         </label>
+        {{#if isExtra}}{{#if @root.editable}}{{#if @root.extra.heart.fromGift}}<span class="pc-extra-grant pc-extra-locked" data-pc-tip="extraFromGift"><i class="fa-solid fa-lock" inert></i></span>{{else}}{{#if @root.extra.heart.has}}<button type="button" class="pc-extra-grant pc-extra-on" data-action="extraToggle" data-row="heart" data-pc-tip="extraTake" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{else}}<button type="button" class="pc-extra-grant" data-action="extraToggle" data-row="heart" data-pc-tip="extraGive" aria-pressed="false"><i class="fa-solid fa-plus" inert></i></button>{{/if}}{{/if}}{{/if}}{{/if}}
+        {{#if isExtra}}</span>{{/if}}
         {{/each}}
         </div>
         {{#if editable}}

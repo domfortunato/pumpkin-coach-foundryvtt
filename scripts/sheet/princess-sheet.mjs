@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
 import { worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
@@ -88,6 +88,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       rest: editable(PrincessSheet.#onRest),
+      extraToggle: editable(PrincessSheet.#onExtraToggle),
       picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
@@ -239,8 +240,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // What Heart Points are, from the GM's Heart Points table (hp-view.mjs), as the bar's tip.
       hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
       // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
-      armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden) },
-      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice }),
+      armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
+      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice, extra: hasExtra(source, 'heart') }),
+      // The extra die of each row: hers by her Gift (locked) or by a grant (the toggle on the box).
+      extra: Object.fromEntries(['heart', 'gift'].map(row => [row, { has: hasExtra(source, row), fromGift: extraFromGift(source, row) }])),
       // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
       heartDiceFree: freeDice !== undefined,
       heartDiceCount: freeDice,
@@ -248,7 +251,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       heartCountLocked: freeDice !== undefined && heartCountLocked(actor),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
-      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, dice),
+      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(source, 'gift') }),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
       ailmentsBuilt: Object.keys(ills).length > 0,
@@ -555,6 +558,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static #onRollHeartDice () {
     return rollHeartDice(this.actor, { from: this })
+  }
+
+  /** The toggle on an extra die: granted (a magic item, the GM's word) or taken away. Her Gift's own is locked. */
+  static #onExtraToggle (_event, target) {
+    const row = target.dataset.row
+    if (!['heart', 'gift'].includes(row) || extraFromGift(this.actor.system, row)) return
+    return this.actor.update({ [`system.extraDice.${row}`]: !this.actor.system.extraDice?.[row] })
   }
 
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */

@@ -38,15 +38,16 @@ export const fillTokens = (text, { sum, dice }) => String(text ?? '')
  * How many dice to offer by default: the Princess's level's worth of dice (one per level, at most
  * the four numbered boxes) less the ones ticked as spent, and never fewer than one. With `available`
  * (the GM's free Heart Dice option: the count her player set), the first that many of all the boxes,
- * the extra one included, less the spent ones.
+ * the extra one included, less the spent ones. The extra die counts when she has it (`extra`).
  * @param {Record<string, boolean>} boxes  the dice checkboxes as stored
  * @param {number} level
  * @param {string[]} keys  the box keys in order, the numbered ones first
  * @param {number} [available]
+ * @param {boolean} [extra]
  */
-export const defaultDiceCount = (boxes, level, keys, available) => {
+export const defaultDiceCount = (boxes, level, keys, available, extra = false) => {
   const counted = available === undefined
-    ? keys.slice(0, 4).slice(0, Math.max(1, Math.min(4, level)))
+    ? [...keys.slice(0, 4).slice(0, Math.max(1, Math.min(4, level))), ...(extra ? keys.slice(4) : [])]
     : keys.slice(0, Math.max(1, Math.min(keys.length, available)))
   return Math.max(1, counted.filter(k => !boxes?.[k]).length)
 }

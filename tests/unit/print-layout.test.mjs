@@ -85,11 +85,11 @@ test('enriched HTML flattens to one run of text', () => {
 
 test('the dice boxes carry their labels and dim past the level', () => {
   const keys = ['one', 'two', 'three', 'four', 'extra']
-  const boxes = diceBoxes(keys, { two: true, extra: true }, 2)
+  const boxes = diceBoxes(keys, { two: true, extra: true }, 2, { extra: true })
   expect(boxes.map(b => b.label)).toEqual(['I', 'II', 'III', 'IV', '+'])
   expect(boxes.map(b => b.checked)).toEqual([false, true, false, false, true])
   expect(boxes.map(b => b.beyond)).toEqual([false, false, true, true, false])
-  const own = diceBoxes(keys, null, 4, { numerals: ['1', '2', '3', '4'], extraLabel: 'Extra' })
+  const own = diceBoxes(keys, null, 4, { numerals: ['1', '2', '3', '4'], extraLabel: 'Extra', extra: true })
   expect(own.map(b => b.label)).toEqual(['1', '2', '3', '4', 'Extra'])
   expect(own.every(b => !b.beyond && !b.checked)).toBe(true)
 })
@@ -98,5 +98,8 @@ test('dice boxes past a set count are beyond, the extra one included', () => {
   const keys = ['one', 'two', 'three', 'four', 'extra']
   expect(diceBoxes(keys, null, 1, { available: 2 }).map(b => b.beyond)).toEqual([false, false, true, true, true])
   expect(diceBoxes(keys, null, 1, { available: 5 }).map(b => b.beyond)).toEqual([false, false, false, false, false])
-  expect(diceBoxes(keys, null, 2).map(b => b.beyond)).toEqual([false, false, true, true, false])
+  // The extra box is hers only when she has it (her Gift, or a grant).
+  expect(diceBoxes(keys, null, 2).map(b => b.beyond)).toEqual([false, false, true, true, true])
+  expect(diceBoxes(keys, null, 2, { extra: true }).map(b => b.beyond)).toEqual([false, false, true, true, false])
+  expect(diceBoxes(keys, null, 2).map(b => b.isExtra)).toEqual([false, false, false, false, true])
 })

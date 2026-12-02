@@ -1,7 +1,7 @@
 // The fields of character creation: one at a time, as the sheet's creation mode uses them, and all
 // together, as the generator does. Invented tables in the book's shape; no book text here.
 import { expect, test } from 'vitest'
-import { FIELDS, ORDER, actorData, blankRecord, context, itemData, itemsOf, merge, nameOf } from '../../scripts/chargen/fields.mjs'
+import { FIELDS, ORDER, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
 import { TABLES, VIRTUES } from '../../scripts/chargen/rules.mjs'
 
@@ -255,4 +255,14 @@ test('merge joins plain objects and replaces arrays', () => {
   const a = { x: { y: 1 } }
   merge(a, { x: { z: 2 } })
   expect(a).toEqual({ x: { y: 1 } })
+})
+
+test('a default name is no name: core\'s type name, with or without its number, and the unnamed label', () => {
+  const defaults = ['Princess', 'New Princess']
+  expect(isDefaultName('Princess', defaults)).toBe(true)
+  expect(isDefaultName('Princess (2)', defaults)).toBe(true)
+  expect(isDefaultName('  new princess ', defaults)).toBe(true)
+  expect(isDefaultName('', defaults)).toBe(true)
+  expect(isDefaultName('Princess Marmalade', defaults)).toBe(false)
+  expect(isDefaultName('Clementine', defaults)).toBe(false)
 })

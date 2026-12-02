@@ -58,6 +58,8 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       giftChoice: boxed(str()),
       heartDice: ticks(HEART_DICE),
       giftDice: ticks(GIFT_DICE),
+      // The extra die of each row, granted (system-fields.mjs hasExtra): a magic item, a GM's word.
+      extraDice: new fields.SchemaField({ heart: bool(), gift: bool() }),
       ...Object.fromEntries(STORY.map(s => [s.key, html()])),
       otherTalents: html(),
       appearance: html()
@@ -77,10 +79,11 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
   /** Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs armorFrom). */
   prepareDerivedData () {
     super.prepareDerivedData()
-    const armor = armorFrom(this.parent?.items?.contents ?? [], this.armor.override)
+    const armor = armorFrom(this.parent?.items?.contents ?? [], this.armor.override, { gift: this.giftChoice?.value ?? '', level: this.level?.value })
     this.armor.value = armor.value
     this.armor.worn = armor.worn
     this.armor.overridden = armor.overridden
+    this.armor.fromGift = armor.fromGift
   }
 }
 
