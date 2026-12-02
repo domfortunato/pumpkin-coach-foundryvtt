@@ -28,7 +28,8 @@ import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { diceBoxes } from './print-layout.mjs'
 import { availableDice } from './gift-lookup.mjs'
 import { printPrincess } from './print.mjs'
-import { HEART_DICE_COUNT, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, virtueTest, weaponAttack } from './rolls.mjs'
+import { HEART_DICE_COUNT, HEART_DICE_SESSION, currentSession, heartCountLocked, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { picnicPrincess, restPrincess } from './rest.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { askCount } from './count-dialog.mjs'
@@ -86,6 +87,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollPool: editable(PrincessSheet.#onRollPool),
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
+      rest: editable(PrincessSheet.#onRest),
+      picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
       itemEquip: editable(PrincessSheet.#onItemEquip),
@@ -241,6 +244,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
       heartDiceFree: freeDice !== undefined,
       heartDiceCount: freeDice,
+      // Set at the start of a session, then locked for a player until the GM's next New session.
+      heartCountLocked: freeDice !== undefined && heartCountLocked(actor),
+      // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
+      trackDice: !limited && trackDice(),
       giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, dice),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
@@ -403,7 +410,14 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   async _processSubmitData (event, form, submitData, options) {
     const countPath = `flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`
     const count = foundry.utils.getProperty(submitData, countPath)
-    if (count !== undefined) foundry.utils.setProperty(submitData, countPath, availableDice(count, levelOf(this.actor._source.system)))
+    if (count !== undefined) {
+      // Locked for this session (a crafted form included): the count is left as it is.
+      if (heartCountLocked(this.actor)) foundry.utils.deleteProperty(submitData, countPath)
+      else {
+        foundry.utils.setProperty(submitData, countPath, availableDice(count, levelOf(this.actor._source.system)))
+        foundry.utils.setProperty(submitData, `flags.${FLAG_SCOPE}.${HEART_DICE_SESSION}`, currentSession())
+      }
+    }
     const before = this.actor._source.system.giftChoice?.value ?? ''
     const result = await super._processSubmitData(event, form, submitData, options)
     const after = foundry.utils.getProperty(submitData, 'system.giftChoice.value')
@@ -541,6 +555,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static #onRollHeartDice () {
     return rollHeartDice(this.actor, { from: this })
+  }
+
+  /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */
+  static #onRest () {
+    return restPrincess(this.actor, { from: this })
+  }
+
+  static #onPicnic () {
+    return picnicPrincess(this.actor, { from: this })
   }
 
   /**

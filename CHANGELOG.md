@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- 2026-12-02: spent dice are kept track of (a new game setting, on at first): a Gift Dice roll
+  marks the dice that showed 4 to 6 as used up and a Heart Dice roll the dice rolled, and the sheet
+  gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating
+  a meal from her Purse. When players set their Heart Dice, the box reads "Heart Dice at start of
+  session", is set once a session and locked until the Game Master's New session on the dashboard,
+  and a Rest gives Heart Dice back only up to her level.
 - 2026-12-02: darker text and slightly deeper theme colours, so the sheet reads crisply on the parchment.
 - 2026-12-02: the Market gold theme is gone (a Princess who wore it shows Perils pink), and the
   sheet's tick boxes and number fields lose the grey squares Foundry's light scheme drew in them.

@@ -66,9 +66,11 @@
         <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-roll-die" inert></i><i class="fa-solid fa-heart pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
         {{/if}}
         {{#if heartDiceFree}}
-        <label class="pc-heart-count" data-pc-tip="heartDiceCount">
+        {{!-- Set at the start of a session at the GM's word, then locked for a player until the GM's next New session. --}}
+        <label class="pc-heart-count{{#if heartCountLocked}} pc-locked{{/if}}" data-pc-tip="heartDiceCount">
           <span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HeartDiceCount"}}</span>
-          <input type="number" name="flags.pumpkin-coach.heartDiceCount" value="{{heartDiceCount}}" min="1" max="5" step="1">
+          <input type="number" name="flags.pumpkin-coach.heartDiceCount" value="{{heartDiceCount}}" min="1" max="5" step="1"{{#if heartCountLocked}} readonly{{/if}}>
+          {{#if heartCountLocked}}<span class="pc-count-lock" data-pc-tip="heartDiceCountLocked"><i class="fa-solid fa-lock" inert></i></span>{{/if}}
         </label>
         {{/if}}
       </div>

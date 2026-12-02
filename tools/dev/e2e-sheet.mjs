@@ -711,6 +711,141 @@ try {
     document.querySelector('.pc-sheet .pc-heart-dice .pc-dice-title')?.dataset.pcTip === 'heartDice', null, { timeout: 8000 })
   p.check(freeOff, "the option off, the count input goes and the title's tip is the level one again", freeOff)
 
+  // Spent dice kept track of (the track-dice setting, on by default): a Gift Dice roll ticks a box for each
+  // face of 4 to 6, a Heart Dice roll one for each die; Picnic heals by its roll, ticks those dice and eats a
+  // meal; Rest fills her Heart Points, gives every die back and eats a meal; under the free option a Rest
+  // gives Heart Dice back only up to her level; a count set this session is locked for a player.
+  const DICE_OFF = {
+    'system.heartDice.heart1': false,
+    'system.heartDice.heart2': false,
+    'system.heartDice.heart3': false,
+    'system.heartDice.heart4': false,
+    'system.heartDice.extraHeart': false,
+    'system.giftDice.gift1': false,
+    'system.giftDice.gift2': false,
+    'system.giftDice.gift3': false,
+    'system.giftDice.gift4': false,
+    'system.giftDice.extraGift': false
+  }
+  await page.evaluate(async ({ id, off }) => {
+    await game.settings.set('pumpkin-coach', 'track-dice', true)
+    const a = game.actors.get(id)
+    await a.update({ ...off, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
+    await a.createEmbeddedDocuments('Item', [{ name: 'Jam toast meals', type: 'item', system: { quantity: 1 }, flags: { 'pumpkin-coach': { uses: { value: 3, max: 3 } } } }])
+  }, { id, off: DICE_OFF })
+  const ticks = (row) => page.evaluate(({ id, row }) => Object.values(game.actors.get(id).system[row] ?? {}).filter(Boolean).length, { id, row })
+  const okButton = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
+
+  // A Gift Dice roll: one tick for each face of 4 to 6, and a line on its card.
+  await sheet.locator('nav [data-tab="gifts"]').first().click()
+  const giftBefore = await page.evaluate(() => game.messages.contents.length)
+  await sheet.locator('[data-action="rollGiftDice"]').first().click()
+  await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await okButton.click()
+  const gRoll = await until(page, (n) => {
+    const m = game.messages.contents.slice(n).find(x => `${x.flavor}${x.content}`.includes('pc-chat-gift-dice'))
+    if (!m) return null
+    const faces = (m.rolls ?? []).flatMap(r => r.dice.flatMap(d => d.results.map(x => x.result)))
+    return { faces, spentLine: `${m.flavor}${m.content}`.includes('pc-chat-spent') }
+  }, giftBefore, { timeout: 10000 })
+  const gHigh = gRoll ? gRoll.faces.filter(f => f >= 4).length : -1
+  const gTicked = await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === want, { id, want: gHigh }, { timeout: 8000 })
+  p.check(Boolean(gRoll?.spentLine) && gTicked, 'a Gift Dice roll ticks a box for each die showing 4 to 6, and its card says so', { gRoll, gHigh, ticked: await ticks('giftDice') })
+
+  // A Heart Dice roll: one tick for each die rolled.
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  const heartBefore = await page.evaluate(() => game.messages.contents.length)
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await okButton.click()
+  const hRolled = await until(page, (n) => {
+    const m = game.messages.contents.slice(n).find(x => `${x.flavor}${x.content}`.includes('pc-chat-heart-dice'))
+    return m?.rolls?.[0]?.dice?.[0]?.results?.length ?? null
+  }, heartBefore, { timeout: 10000 })
+  const hTicked = await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.heartDice).filter(Boolean).length === want, { id, want: hRolled }, { timeout: 8000 })
+  p.check(hRolled > 0 && hTicked, 'a Heart Dice roll ticks a box for each die rolled', { hRolled, ticked: await ticks('heartDice') })
+
+  // Picnic: one Heart Die spent and rolled, healed by its roll, a meal eaten.
+  await page.evaluate(({ id, off }) => game.actors.get(id).update({ ...off, 'system.hp.value': 4 }), { id, off: DICE_OFF })
+  const picnicButton = await until(page, () => Boolean(document.querySelector('.pc-sheet .pc-rest-buttons button[data-action="picnic"]')), null, { timeout: 8000 })
+  await sheet.locator('.pc-rest-buttons button[data-action="picnic"]').first().click()
+  const diceField = page.locator('dialog input[name="dice"], .application.pc-dialog input[name="dice"]').first()
+  await diceField.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await diceField.fill('1')
+  await okButton.click()
+  const picnic = await until(page, (id) => {
+    const a = game.actors.get(id)
+    const m = game.messages.contents.slice(-3).reverse().find(x => `${x.flavor}${x.content}`.includes('pc-chat-picnic'))
+    const meal = a.items.find(i => i.name === 'Jam toast meals')?.getFlag('pumpkin-coach', 'uses')?.value
+    if (!m || meal !== 2) return null
+    return { hp: a.system.hp.value, roll: m.rolls?.[0]?.total ?? null, ticked: Object.values(a.system.heartDice).filter(Boolean).length, meal }
+  }, id, { timeout: 10000 })
+  p.check(Boolean(picnicButton && picnic) && picnic.hp === Math.min(9, 4 + picnic.roll) && picnic.ticked === 1, 'Picnic heals by its roll, ticks the die spent and eats a meal', picnic)
+
+  // Rest: Heart Points full, every die back, another meal eaten.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDice.gift1': true, 'system.heartDice.heart2': true }), id)
+  await sheet.locator('.pc-rest-buttons button[data-action="rest"]').first().click()
+  await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await okButton.click()
+  const rest = await until(page, (id) => {
+    const a = game.actors.get(id)
+    const meal = a.items.find(i => i.name === 'Jam toast meals')?.getFlag('pumpkin-coach', 'uses')?.value
+    const card = game.messages.contents.slice(-3).some(x => `${x.flavor}${x.content}`.includes('pc-chat-rest'))
+    if (!card || meal !== 1) return null
+    return { hp: a.system.hp.value, spent: [...Object.values(a.system.heartDice), ...Object.values(a.system.giftDice)].filter(Boolean).length, meal }
+  }, id, { timeout: 10000 })
+  p.check(Boolean(rest) && rest.hp === 9 && rest.spent === 0, 'Rest fills her Heart Points, gives every die back and eats a meal', rest)
+
+  // The free option: level 2, five dice set for the session, all spent; a Rest gives back two. The box reads
+  // as set at the start of the session, and is locked for a player until the GM's New session.
+  await page.evaluate(async (id) => {
+    await game.settings.set('pumpkin-coach', 'heart-dice-free', true)
+    await game.actors.get(id).update({
+      'flags.pumpkin-coach.heartDiceCount': 5,
+      'system.heartDice.heart1': true,
+      'system.heartDice.heart2': true,
+      'system.heartDice.heart3': true,
+      'system.heartDice.heart4': true,
+      'system.heartDice.extraHeart': true
+    })
+  }, id)
+  const sessionLabel = await until(page, () => document.querySelector('.pc-sheet .pc-heart-count .pc-colhead')?.textContent.trim() || null, null, { timeout: 8000 })
+  const wantLabel = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Sheet.HeartDiceCount'))
+  p.check(sessionLabel === wantLabel && /session/i.test(sessionLabel ?? ''), 'the free count reads as the Heart Dice at the start of the session', sessionLabel)
+  await sheet.locator('.pc-rest-buttons button[data-action="rest"]').first().click()
+  await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await okButton.click()
+  const toLevel = await until(page, (id) => {
+    const h = game.actors.get(id).system.heartDice
+    const left = Object.values(h).filter(v => !v).length
+    return left === 2 ? { left, first: !h.heart1 && !h.heart2 } : null
+  }, id, { timeout: 10000 })
+  p.check(Boolean(toLevel?.first), 'under the free option a Rest gives Heart Dice back only up to her level', toLevel)
+  const lock = await page.evaluate(async ({ id, rolls }) => {
+    const { heartCountLocked, currentSession } = await import(rolls)
+    const a = game.actors.get(id)
+    const player = { isGM: false }
+    await a.setFlag('pumpkin-coach', 'heartDiceSession', currentSession())
+    const locked = heartCountLocked(a, player)
+    const gmFree = !heartCountLocked(a, game.user)
+    await game.settings.set('pumpkin-coach', 'heart-session', currentSession() + 1)
+    return { locked, gmFree, reopened: !heartCountLocked(a, player) }
+  }, { id, rolls: systemScript('sheet/rolls.mjs') })
+  p.check(lock.locked && lock.gmFree && lock.reopened, 'a count set this session is locked for a player, never for the GM, and a New session opens it', lock)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false))
+
+  // Off: no ticks and no buttons.
+  await page.evaluate(({ id, off }) => Promise.all([game.settings.set('pumpkin-coach', 'track-dice', false), game.actors.get(id).update(off)]), { id, off: DICE_OFF })
+  const noButtons = await until(page, () => !document.querySelector('.pc-sheet .pc-rest-buttons'), null, { timeout: 8000 })
+  const offBefore = await page.evaluate(() => game.messages.contents.length)
+  await sheet.locator('[data-action="rollHeartDice"]').first().click()
+  await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await okButton.click()
+  await until(page, (n) => game.messages.contents.slice(n).some(x => `${x.flavor}${x.content}`.includes('pc-chat-heart-dice')), offBefore, { timeout: 10000 })
+  const offTicks = await ticks('heartDice')
+  p.check(noButtons && offTicks === 0, 'with the setting off, a roll ticks nothing and Rest and Picnic are gone', { noButtons, offTicks })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'track-dice', true))
+
   // The creation-mode wand.
   const wand = page.locator('.pc-sheet button[data-action="toggleChargen"]').first()
   await wand.click()

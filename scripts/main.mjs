@@ -167,6 +167,33 @@ Hooks.once('init', () => {
     default: false,
     onChange: () => {
       for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      // The dashboard's New session shows only under the option.
+      refreshParty()
+    }
+  })
+  // The session the GM last started (the dashboard's New session): under the free option a player's
+  // Heart Dice count is set once per session and locked until the next (sheet/princess-sheet.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.heartSession, {
+    scope: 'world',
+    config: false,
+    type: Number,
+    default: 0,
+    onChange: () => {
+      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+    }
+  })
+  // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that
+  // showed 4 to 6, a Heart Dice roll the dice rolled, and the sheet gains Rest and Picnic.
+  game.settings.register(SYSTEM_ID, SETTINGS.trackDice, {
+    name: 'PUMPKINCOACH.Settings.TrackDice',
+    hint: 'PUMPKINCOACH.Settings.TrackDiceHint',
+    scope: 'world',
+    config: true,
+    restricted: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
     }
   })
   game.settings.registerMenu(SYSTEM_ID, 'import', {

@@ -496,6 +496,9 @@
 .pc-sheet .pc-heart-dice .pc-dice-row { column-gap: 8px; }
 .pc-sheet .pc-heart-dice .pc-heart-count { flex: 1 0 100%; }
 .pc-sheet .pc-heart-count input[type="number"] { width: 48px; text-align: center; }
+/* Set for this session (a player's, until the GM's New session): read-only, with a lock. */
+.pc-sheet .pc-heart-count.pc-locked input[type="number"] { border-style: dashed; cursor: default; }
+.pc-sheet .pc-heart-count .pc-count-lock { font-size: 13px; color: var(--pc-ink-soft); }
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
 .pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
 
@@ -505,6 +508,10 @@
 .pc-sheet .pc-armor-row > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
 /* Armor level with the Heart Points bar, not with the heading above it (the user's ask, 2026-12-01). */
 .pc-sheet .pc-under-col:has(> .pc-armor-row) { justify-content: flex-end; }
+/* Rest and Picnic, stacked at the row's end while spent dice are kept track of (sheet/rest.mjs). */
+.pc-sheet .pc-armor-row { align-self: stretch; }
+.pc-sheet .pc-rest-buttons { display: flex; flex-direction: column; gap: 4px; margin-left: auto; }
+.pc-sheet .pc-rest-buttons .pc-button { justify-content: flex-start; }
 .pc-sheet .pc-shield {
   position: relative;
   display: inline-flex;
@@ -860,7 +867,7 @@
 .pc-dashboard-button i { margin: 0; }
 
 /* The Party page: the folder's offer, the bulk bar, then the table, which scrolls both ways. */
-.pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
+.pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-session, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
 .pc-dashboard .pc-party-bulk select { width: auto; }
 .pc-dashboard .pc-party-bulk .pc-button { height: 28px; padding: 0 10px; font-size: 14px; }
 .pc-dashboard .pc-party-bulk .pc-button:disabled { opacity: 0.45; cursor: default; }

@@ -77,6 +77,24 @@ try {
   }), ids, { timeout: scaled(10000) })
   p.check(restored, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die')
 
+  // New session, under the free Heart Dice option: asked once, it moves the world's session on and tells the table.
+  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false)))
+  const sessionWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'heart-session'))
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', true))
+  await win.locator('#pc-party-new-session').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const sessionBefore = await page.evaluate(() => game.messages.contents.length)
+  await win.locator('#pc-party-new-session').click()
+  await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
+  const session = await until(page, ({ was, n }) => {
+    const now = game.settings.get('pumpkin-coach', 'heart-session')
+    const card = game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-new-session'))
+    return now === was + 1 && card ? now : null
+  }, { was: sessionWas, n: sessionBefore }, { timeout: scaled(10000) })
+  p.check(session === sessionWas + 1, 'New session, asked once, moves the session on and posts its card', { sessionWas, session })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false))
+  const sessionGone = await until(page, () => !document.querySelector('#pc-party-new-session'), null, { timeout: scaled(10000) })
+  p.check(sessionGone, 'New session goes with the free Heart Dice option')
+
   // The marching order, and a note.
   const moved = await page.evaluate(async ({ app, ids }) => {
     const { currentDashboard } = await import(app)

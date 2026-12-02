@@ -11,6 +11,12 @@
     <button type="button" id="pc-party-file" class="pc-button" data-action="fileParty"><i class="fa-solid fa-folder-plus" inert></i> {{offerLabel}}</button>
   </div>
   {{/if}}
+  {{#if canStartSession}}
+  <div class="pc-party-session">
+    <button type="button" id="pc-party-new-session" class="pc-button" data-action="newSession" data-tooltip-text="{{localize 'PUMPKINCOACH.Session.Tip'}}"><i class="fa-solid fa-flag" inert></i> {{localize "PUMPKINCOACH.Session.Button"}}</button>
+    <span class="pc-hint">{{localize "PUMPKINCOACH.Session.Tip"}}</span>
+  </div>
+  {{/if}}
   {{#if rows.length}}
   <div class="pc-party-bulk" role="toolbar" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.BulkLabel'}}">
     <span class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Party.BulkLabel"}}</span>

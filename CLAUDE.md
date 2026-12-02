@@ -372,7 +372,33 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   over all five boxes, the extra one included), the roll offers the unspent among them
   (`defaultDiceCount`'s `available`), the title's tooltip becomes the user's words for the option, and the
   print page dims the same boxes. The print page keeps plain tick boxes for the dice. The change
-  log does not track the count.
+  log does not track the count. **The count is set once a session** (the maintainer's ask,
+  2026-12-02: players set it at the start of a session at the GM's word, then leave it): the box
+  reads "Heart Dice at start of session"; setting it writes the flag `heartDiceSession` with the
+  world's session (`heart-session`, an internal world setting), and a player's box is then read-only,
+  with a lock, until the GM's **New session** (the dashboard's Party page, a GM who may write
+  settings, shown only under the option; it asks, moves the session on and posts a public card; it
+  gives back no dice). A GM may always change it; `_processSubmitData` drops a locked change, so a
+  crafted form cannot get round it.
+- **Spent dice are kept track of** (the maintainer's ask, 2026-12-02; `track-dice`, a restricted
+  world setting, on by default; `sheet/dice-track.mjs` pure, `sheet/rest.mjs`). The rules are the
+  core book's (Heart Dice and Recovering Heart Points, pages 29 and 30): Gift Dice that show 4 to 6
+  are used up until a Rest and those showing 1 to 3 stay; a spent Heart Die is gone until a Rest;
+  Heart Dice are spent at a Picnic and heal their sum, up to her most; a Rest fills her Heart Points
+  and gives back every spent Gift Die and Heart Die; each eats a meal. So a Gift Dice roll ticks
+  as many boxes as faces of 4 to 6 and a Heart Dice roll the dice rolled, in box order among the
+  boxes she has (`usableKeys`: her level's numbered boxes then the extra, or the free count), and
+  the card says how many (and how many she lacked). Two buttons closing the Armor row, Rest
+  (`fa-campground`, Air Bladder's) and Picnic (`fa-sandwich`), ask in her theme, then write once.
+  The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
+  warns when she has none**, going ahead anyway (her first food in list order: a use, else one of
+  its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and under
+  the free Heart Dice option **a Rest gives Heart Dice back only up to her level** (in box order
+  within her count, never past it, never taking a die away: `restPatch`). The book leaves the
+  Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
+  The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
+  `pcSilent`: the cards (`rest`, `picnic`, in each reader's language) tell all of it. Rest's
+  once-a-day limit is not kept: nothing here knows the time of day.
 - **A weapon attacks from its row** (user, 2026-12-01): a weapon in the Purse (a gear item with a
   damage die) wears the system's d20 beside its die. It opens a dialog to pick the Virtue the
   attack tests, RESOLVE at hand and GRACE ranged, the weapon's own checked: ranged when its name or

@@ -30,6 +30,10 @@ export const SETTINGS = {
   changeLog: 'change-log',
   /** The GM's option: each player sets her Heart Dice, 1 to 5, whatever her level (sheet/rolls.mjs). */
   heartDiceFree: 'heart-dice-free',
+  /** Under that option, the session the GM last started (dashboard's New session): a count set in it is locked. */
+  heartSession: 'heart-session',
+  /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */
+  trackDice: 'track-dice',
   /** The GM's portrait folder and the cached list of its pictures (portraits/folder.mjs). */
   portraitFolder: 'portrait-folder',
   portraitList: 'portrait-list',

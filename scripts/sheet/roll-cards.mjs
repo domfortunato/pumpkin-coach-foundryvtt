@@ -10,7 +10,7 @@
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -46,6 +46,17 @@ const stepLine = (s, { L, F, list }) => {
   return { label: L(`PUMPKINCOACH.Chargen.Step.${s.key}`), text, dice }
 }
 
+/** What a meal line says: the food eaten, or that she had none. */
+const mealLine = (meal, { F, L }) => meal ? F('PUMPKINCOACH.Rest.Ate', { food: meal }) : L('PUMPKINCOACH.Rest.NoFood')
+
+/** A kept-track roll's line: what it spent until a Rest, and any it could not tick. */
+const spentLines = (data, { F }, key) => {
+  if (data.spent === undefined || data.spent === null) return []
+  const lines = [F(key, { spent: data.spent, kept: data.kept ?? 0 })]
+  if (data.short > 0) lines.push(F('PUMPKINCOACH.Sheet.Roll.Short', { short: data.short }))
+  return lines
+}
+
 /**
  * A card's facts as what it shows, in the language `i18n` speaks: `L(key)`, `F(key, data)`,
  * `has(key)`, and `list(numbers)` joining numbers the language's way.
@@ -60,11 +71,32 @@ export const cardView = (name, data, i18n) => {
     case 'virtue-test': return { virtue, value: data.value, success: data.success, ...modeView }
     case 'd20': return { ...modeView }
     case 'attack': return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+    case 'heart-dice': return { n: data.n, lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
-      return { n: data.n, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap) }
+      return { n: data.n, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.GiftSpent') }
     }
+    // A Rest and a Picnic (sheet/rest.mjs): her Heart Points, the dice, the meal, the Ailments.
+    case 'rest': return {
+      title: F('PUMPKINCOACH.Rest.CardTitle', { name: data.name ?? '' }),
+      lines: [
+        F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
+        F(data.toLevel ? 'PUMPKINCOACH.Rest.DiceToLevel' : 'PUMPKINCOACH.Rest.Dice', { heart: data.heart ?? 0, gift: data.gift ?? 0 }),
+        mealLine(data.meal, i18n),
+        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
+      ]
+    }
+    case 'picnic': return {
+      title: F('PUMPKINCOACH.Picnic.CardTitle', { name: data.name ?? '' }),
+      lines: [
+        data.dice > 0 ? F('PUMPKINCOACH.Picnic.Spent', { dice: data.dice }) : L('PUMPKINCOACH.Picnic.NoDice'),
+        F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
+        mealLine(data.meal, i18n),
+        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
+      ]
+    }
+    case 'new-session': return { title: L('PUMPKINCOACH.Session.CardTitle'), text: L('PUMPKINCOACH.Session.CardText') }
     case 'chargen-card': return {
       title: F(data.title === 'mode' ? 'PUMPKINCOACH.Chargen.ModeCardTitle' : 'PUMPKINCOACH.Chargen.CardTitle', { name: data.name ?? '' }),
       steps: (Array.isArray(data.steps) ? data.steps : []).map(s => stepLine(s, i18n)),

@@ -34,8 +34,29 @@ describe('cardView', () => {
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
-    expect(view).toEqual({ n: 4, doubled: '3 & 5', mishaps, unread: true })
+    expect(view).toEqual({ n: 4, doubled: '3 & 5', mishaps, unread: true, lines: [] })
     expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
+  })
+
+  test('a kept-track roll says what it spent, and what it could not tick', () => {
+    expect(cardView('gift-dice', { n: 3, doubled: [], mishaps: [], spent: 2, kept: 1, short: 0 }, i18n).lines)
+      .toEqual(['«GiftSpent»{"spent":2,"kept":1}'])
+    expect(cardView('heart-dice', { n: 3, spent: 2, short: 1 }, i18n).lines)
+      .toEqual(['«HeartSpent»{"spent":2,"kept":0}', '«Short»{"short":1}'])
+    expect(cardView('heart-dice', { n: 2 }, i18n).lines).toEqual([])
+  })
+
+  test('a Rest and a Picnic tell her Heart Points, the dice, the meal and the Ailments', () => {
+    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 3, heart: 2, gift: 1, toLevel: true, meal: 'Jam toast', ailments: true }, i18n)
+    expect(rest.title).toBe('«CardTitle»{"name":"Clementine"}')
+    expect(rest.lines).toEqual([
+      '«Hp»{"hp":7,"max":7,"healed":3}',
+      '«DiceToLevel»{"heart":2,"gift":1}',
+      '«Ate»{"food":"Jam toast"}',
+      '«AilmentsEnded»'
+    ])
+    const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, ailments: false }, i18n)
+    expect(picnic.lines).toEqual(['«NoDice»', '«Hp»{"hp":4,"max":7,"healed":0}', '«NoFood»'])
   })
 
   test("the creation card titles itself in the reader's words and keeps the tables' own", () => {

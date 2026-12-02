@@ -9,6 +9,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
+import { giftSpent, spendPatch, usableKeys } from './dice-track.mjs'
 import { mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -64,6 +65,23 @@ export const askCount = async ({ title, label, value, from } = {}) => {
 /** The actor flag that holds a Princess's Heart Dice count under the GM's free option. */
 export const HEART_DICE_COUNT = 'heartDiceCount'
 
+/** The actor flag that holds the session the count was set in (the GM's New session: dashboard/party.mjs). */
+export const HEART_DICE_SESSION = 'heartDiceSession'
+
+/** The session the GM last started (the `heart-session` world record; 0 before the first). */
+export const currentSession = () => Number(game.settings.get(SYSTEM_ID, SETTINGS.heartSession)) || 0
+
+/**
+ * Whether her Heart Dice count is locked for this user: under the free option, set in the session the
+ * GM last started (the maintainer's ask, 2026-12-02: set at the start of a session, then left alone
+ * until the next). A GM may always change it.
+ */
+export const heartCountLocked = (actor, user = game.user) => {
+  if (user?.isGM || !heartDiceFree()) return false
+  const set = actor?.getFlag?.(FLAG_SCOPE, HEART_DICE_SESSION)
+  return set !== undefined && set !== null && Number(set) === currentSession()
+}
+
 /** Whether the GM lets players set their Heart Dice (the `heart-dice-free` world setting). */
 export const heartDiceFree = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.heartDiceFree))
 
@@ -74,6 +92,16 @@ export const heartDiceFree = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS
 export const heartDiceAvailable = actor => heartDiceFree()
   ? availableDice(actor.getFlag(FLAG_SCOPE, HEART_DICE_COUNT), levelOf(actor.system))
   : undefined
+
+/** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
+export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
+
+/** The boxes of one row of dice she has, in the order they are spent (dice-track.mjs usableKeys). */
+export const heartKeys = actor => usableKeys(HEART_DICE, levelOf(actor.system), heartDiceAvailable(actor))
+export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system))
+
+/** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
+export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
 
 /** A Virtue test: the d20 at or under the Virtue's value succeeds. */
 export const virtueTest = async (actor, virtue, { from } = {}) => {
@@ -139,8 +167,11 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
   const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: L('PUMPKINCOACH.Sheet.Roll.HeartDiceAsk'), value, from })
   if (!n) return null
   const roll = await new Roll(`${n}d4`).evaluate()
-  const { flavor, flag } = await rollCard('heart-dice', { n })
+  // Kept track of: the dice rolled are spent until a Rest; the card says so, and the change log keeps quiet.
+  const spend = trackDice() ? spendPatch(actor.system.heartDice, heartKeys(actor), n) : null
+  const { flavor, flag } = await rollCard('heart-dice', { n, ...(spend ? { spent: spend.spent, short: spend.short } : {}) })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartDice', dice: n } } } })
+  if (spend?.spent) await actor.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
   return roll
 }
 
@@ -157,9 +188,13 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: mishapFor(actor, face, { sum: roll.total, dice: n }) }))
+  // Kept track of: the dice showing 4 to 6 are used up until a Rest, those showing 1 to 3 stay.
+  const used = giftSpent(faces)
+  const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
-  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps })
+  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled } } } })
+  if (spend?.spent) await actor.update(diceUpdate('giftDice', spend.patch), { pcSilent: true })
   return roll
 }
 

@@ -1,4 +1,5 @@
-{{!-- The Heart Dice's flavor: how many d4. --}}
+{{!-- The Heart Dice's flavor: how many d4, and when spent dice are kept track of, how many were spent. --}}
 <div class="pc-chat pc-chat-heart-dice">
   <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.HeartDiceN" n=n}}</h3>
+  {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
 </div>

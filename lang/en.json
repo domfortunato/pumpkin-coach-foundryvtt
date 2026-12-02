@@ -42,11 +42,13 @@
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "HeartDiceFree": "Players set their Heart Dice",
-      "HeartDiceFreeHint": "Each player sets how many Heart Dice their Princess has, 1 to 5, whatever her level; resting restores dice equal to her level.",
+      "HeartDiceFreeHint": "Each player sets how many Heart Dice their Princess has, 1 to 5, whatever her level, at the start of a session, when you press New session on your dashboard; it stays set until the next. With spent dice kept track of, a Rest gives back Heart Dice only up to her level.",
       "PortraitFolder": "Portrait folder",
       "PortraitFolderHint": "A folder of your own portraits, at the root of your user data (never inside the system, which an update replaces). The sheet's portrait picker shows its pictures beside the gallery that comes with Pumpkin Coach, a tile for each subfolder, and the die on the portrait rolls one. It is created if it is not there, and scanned when you log in or press Refresh in the picker.",
       "Dashboard": "Game Master's dashboard",
-      "DashboardHint": "A button at the top of the left column opens the Game Master's dashboard: the party's table, and every roll table to roll or show."
+      "DashboardHint": "A button at the top of the left column opens the Game Master's dashboard: the party's table, and every roll table to roll or show.",
+      "TrackDice": "Keep track of spent dice",
+      "TrackDiceHint": "A Gift Dice roll ticks the dice that showed 4 to 6 as used up, and a Heart Dice roll ticks the dice rolled. The Princess sheet gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating a meal from her Purse."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -357,7 +359,7 @@
       "HeartDice": "Heart Dice",
       "RollHeartDice": "Roll Heart Dice",
       "RollShort": "Roll",
-      "HeartDiceCount": "Dice this session",
+      "HeartDiceCount": "Heart Dice at start of session",
       "Notice": "Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.",
       "AboutModule": "About Pumpkin Coach",
       "GiftChipTip": "Her Gift: open the Gifts page",
@@ -390,7 +392,7 @@
       "GiftItems": "The Gift's items",
       "GiftDice": "Gift Dice",
       "RollGiftDice": "Roll Gift Dice",
-      "GiftDiceHint": "A d6 for each level. Roll as many as you like for a Special Ability; tick a die that is spent until you Rest. Doubles bring a Mishap.",
+      "GiftDiceHint": "A d6 for each level. Roll as many as you like for a Special Ability; a die that shows 4 to 6 is spent until a Rest. Doubles bring a Mishap.",
       "Innate": "Innate Abilities",
       "SpecialAbilities": "Special Abilities",
       "Special": {
@@ -485,7 +487,10 @@
         "Hit": "Hit",
         "Miss": "Miss",
         "CriticalHit": "A natural 1: two damage dice",
-        "Damage": "Damage {total} ({formula})"
+        "Damage": "Damage {total} ({formula})",
+        "HeartSpent": "Spent until a Rest: {spent}.",
+        "GiftSpent": "Used up until a Rest (4 to 6): {spent}. Kept (1 to 3): {kept}.",
+        "Short": "She had {short} fewer left than she rolled."
       },
       "LockedFold": {
         "one": "{n} more at a higher level",
@@ -519,11 +524,14 @@
       "market": "The marketplace: buy her things with the coins in her purse.",
       "leaveMode": "Leaves creation mode. Her record stays with her, so the wand in the title bar can turn the mode on again.",
       "virtueAbout": "What {virtue} is tested for, from your Game Master's tables.",
-      "heartDice": "One d4 per level; tick a die when it is spent. They come back after a Rest.",
-      "heartDiceCount": "How many Heart Dice she has this session, 1 to 5.",
-      "heartDiceFree": "You set the number of Heart Dice at the start of the session. Tick a die that is spent. Resting restores dice equal to your level.",
+      "heartDice": "One d4 per level; a spent die is ticked until a Rest gives it back.",
+      "heartDiceCount": "How many Heart Dice she starts this session with, 1 to 5, set when the GM starts a session. It stays set until the next.",
+      "heartDiceFree": "You set the number of Heart Dice at the start of each session. A spent die is ticked; a Rest gives back dice up to your level.",
       "rollHeartDice": "Roll some of her Heart Dice, d4 each. It offers the ones she has not spent.",
-      "armor": "Taken off the damage you take from physical harm."
+      "armor": "Taken off the damage you take from physical harm.",
+      "heartDiceCountLocked": "Set for this session. The GM's New session lets you set it again.",
+      "rest": "Rest: Heart Points full and every spent die back, for a meal from her Purse.",
+      "picnic": "Picnic: spend Heart Dice and heal what they roll, for a meal from her Purse."
     },
     "Print": {
       "Button": "Print the sheet",
@@ -669,6 +677,37 @@
       "Things": "Things",
       "AddThing": "Add a thing",
       "Features": "Features"
+    },
+    "Rest": {
+      "Button": "Rest",
+      "Title": "Rest: {name}",
+      "Ask": "A good night's sleep, warm and fed: her Heart Points fill up, her spent dice come back, and she eats a meal.",
+      "EndAilments": "End her Ailments too",
+      "CardTitle": "{name} rests",
+      "Hp": "Heart Points {hp} of {max} (+{healed}).",
+      "Dice": "Back: {heart} Heart Dice, {gift} Gift Dice.",
+      "DiceToLevel": "Back: {heart} Heart Dice (up to her level), {gift} Gift Dice.",
+      "Ate": "Ate one meal: {food}.",
+      "NoFood": "No food to eat.",
+      "NoFoodWarn": "{name} has no food left to eat.",
+      "AilmentsEnded": "Her Ailments are over."
+    },
+    "Picnic": {
+      "Button": "Picnic",
+      "Title": "Picnic: {name}",
+      "Ask": "A short break with a bite to eat: spend Heart Dice to heal what they roll. She eats a meal.",
+      "HowMany": "Heart Dice to spend (she has {unspent})",
+      "NoDiceAsk": "She has no Heart Dice left to spend, but may still eat.",
+      "CardTitle": "{name} has a picnic",
+      "Spent": "Heart Dice spent: {dice}.",
+      "NoDice": "No Heart Dice spent."
+    },
+    "Session": {
+      "Button": "New session",
+      "Tip": "Start a new session: each player sets their Princess's Heart Dice for it, and it stays set until the next.",
+      "Confirm": "Start a new session? Players set their Princesses' Heart Dice again, and each count stays set until your next New session. Spent dice are not given back.",
+      "CardTitle": "A new session",
+      "CardText": "Set your Princess's Heart Dice at the start of session, on her sheet."
     }
   },
   "TYPES": {

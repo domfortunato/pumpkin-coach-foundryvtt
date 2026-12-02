@@ -60,7 +60,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       openTable: Dashboard.#onOpenTable,
       openSheet: Dashboard.#onOpenSheet,
       partyBulk: Dashboard.#onPartyBulk,
-      fileParty: Dashboard.#onFileParty
+      fileParty: Dashboard.#onFileParty,
+      newSession: Dashboard.#onNewSession
     }
   }
 
@@ -214,6 +215,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   static async #onFileParty (_event, target) {
     await this.#whileDisabled(target, () => this.party.fileParty())
+  }
+
+  static async #onNewSession (_event, target) {
+    await this.#whileDisabled(target, () => this.party.newSession())
   }
 
   _getFrameButtons (options) {

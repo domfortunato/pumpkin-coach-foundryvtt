@@ -16,7 +16,8 @@ import { coinsOf } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { heartDiceAvailable } from '../sheet/rolls.mjs'
+import { currentSession, heartDiceAvailable, heartDiceFree } from '../sheet/rolls.mjs'
+import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
 
@@ -121,7 +122,9 @@ export const partyContext = (picks, ailment) => {
     allPicked: rows.length > 0 && rows.every(r => r.picked),
     nonePicked: !rows.some(r => r.picked),
     ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
-    bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) }))
+    bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
+    // Under the free Heart Dice option, the GM starts each session (newSession), for a GM who may write settings.
+    canStartSession: heartDiceFree() && mayWriteWorld()
   }
 }
 
@@ -275,6 +278,22 @@ export class PartyPage {
       } else await a.update({ [`system.ailments.${ailment}`]: id === 'markAilment' })
     }
     return targets.length
+  }
+
+  /**
+   * A new session (the maintainer's ask, 2026-12-02): under the free Heart Dice option, each player
+   * sets her Heart Dice at the start of a session and it stays locked until the next. Asks, moves the
+   * world's session on, and tells the table in a public card. Spent dice are left as they are: the
+   * bulk "Give back spent dice" does that. The new session's number, or 0 when nothing happened.
+   */
+  async newSession ({ confirmed = false } = {}) {
+    if (!game.user.isGM || !mayWriteWorld() || !heartDiceFree()) return 0
+    if (!confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.Session.Button'), L('PUMPKINCOACH.Session.Confirm'))) return 0
+    const next = currentSession() + 1
+    await game.settings.set(SYSTEM_ID, SETTINGS.heartSession, next)
+    const { html, flag } = await postedCard('new-session', {})
+    await foundry.utils.getDocumentClass('ChatMessage').create({ author: game.user.id, content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
+    return next
   }
 
   /** Put the Princesses with a player into the Party folder, making it first if there is none; asks once, naming them. */
