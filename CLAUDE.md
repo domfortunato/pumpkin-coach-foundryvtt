@@ -110,7 +110,9 @@ structure that would break on Foundry 15; the module repository is discontinued.
   licence. The parchment is `--pc-paper`, on the sheet's panels and rails, the themed windows' content,
   the dashboard's sticky head and the chat cards; fields, boxes and buttons on it wear `--pc-field`, a
   white wash it shows through; the light marks that must stay opaque (the HP hearts, the roll badge,
-  the armor reset, native options) keep `--pc-paper-color`. Type sizes recorded below were tuned for the old heading face; check them against
+  the armor reset, native options) keep `--pc-paper-color`. On the parchment the ink is `#332828` (soft `#463c39`) and the accents a step
+  deeper (pink `#bf7e8b`, purple `#9d8fcc`, green `#9cc2ab`): the plain paper's ink and pastels read
+  washed out on it (the user, 2026-12-02); the chat cards take the ink from the variables, not literals. Type sizes recorded below were tuned for the old heading face; check them against
   the new one.
 - **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01): thirty characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a

@@ -17,9 +17,13 @@
 /* The theme's colours: on the sheet, and on everything it makes (sheet/theme.mjs: its dialogs, the
    market window, the chat cards), each by its theme's class. */
 .pc-sheet, .pc-themed, .pc-chat, .pc-card {
-  --pc-accent: #c9919c;
-  --pc-ink: #4e3f3f;
-  --pc-ink-soft: #5a504c;
+  /* On the parchment (--pc-paper, darker and warmer than the plain paper they were picked for), the
+     ink is deepened to keep its contrast, 9.9:1 on the parchment's average (the soft ink 7.4:1), and
+     each theme's accent a step deeper so frames, bars and panels still show (the user's ask, 2026-12-02:
+     "washed out"; was ink #4e3f3f, soft #5a504c, accents #c9919c, #b3a7d7, #b7d4c2). */
+  --pc-accent: #bf7e8b;
+  --pc-ink: #332828;
+  --pc-ink-soft: #463c39;
   --pc-paper-color: #f8f6f8;
   /* The paper: Foundry's own parchment, the one core's light windows wear (the welcome, the guide), so
      the sheet and everything it makes look of a piece with them (the user's ask, 2026-12-02). Core's
@@ -34,13 +38,13 @@
   --pc-body: "PC Body", "Segoe UI", sans-serif;
   --pc-success: #4a5d4e;
   --pc-failure: #8e444a;
-  --pc-rule: rgba(78, 63, 63, 0.22);
+  --pc-rule: rgba(51, 40, 40, 0.22);
   --pc-rule-strong: var(--pc-accent);
   --pc-wash: var(--pc-soft);
   --pc-hp-fill: var(--pc-accent);
 }
-.pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #b3a7d7; }
-.pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #b7d4c2; }
+.pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #9d8fcc; }
+.pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #9cc2ab; }
 /* The border ink of a card or window: the accent deepened toward the ink, so a pastel still shows on paper. */
 .pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
 
@@ -771,7 +775,7 @@
   border: 4px double var(--pc-edge);
   border-radius: 8px;
   background: var(--pc-paper);
-  color: #4e3f3f;
+  color: var(--pc-ink);
 }
 .pc-chat .pc-chat-title {
   margin: 0 0 4px;
@@ -779,7 +783,7 @@
   font-family: var(--pc-display);
   font-size: var(--font-size-18, 18px);
   font-weight: 600;
-  color: #4e3f3f;
+  color: var(--pc-ink);
 }
 .pc-chat .pc-chat-line { margin: 0; font-size: var(--font-size-12, 12px); }
 .pc-chat .pc-chat-result {
@@ -796,7 +800,7 @@
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }
-.pc-chat .pc-hint { color: #5a504c; }
+.pc-chat .pc-hint { color: var(--pc-ink-soft); }
 .pc-chat .pc-chat-item-head { display: flex; align-items: center; gap: 8px; }
 .pc-chat .pc-chat-item-head .pc-chat-title { flex: 1; }
 .pc-chat .pc-chat-item-img { width: 36px; height: 36px; border: none; border-radius: 4px; object-fit: cover; }
@@ -809,16 +813,16 @@
   border: 2px solid var(--pc-edge);
   border-radius: 6px;
   background: var(--pc-accent);
-  color: #4e3f3f;
+  color: var(--pc-ink);
   font-weight: 700;
   cursor: pointer;
 }
-.pc-chat .pc-chat-roll:hover { background: var(--pc-field); color: #4e3f3f; box-shadow: 0 0 4px var(--pc-accent); }
-.pc-chat.pc-offer .pc-offer-button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: #4e3f3f; }
+.pc-chat .pc-chat-roll:hover { background: var(--pc-field); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
+.pc-chat.pc-offer .pc-offer-button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: var(--pc-ink); }
 .pc-chat.pc-offer .pc-offer-button:hover { background: var(--pc-accent); }
 /* The creation card (chargen/create.mjs) in the same dress. */
-.pc-card { padding: 8px 10px; border: 4px double var(--pc-edge); border-radius: 8px; background: var(--pc-paper); color: #4e3f3f; }
-.pc-card .pc-card-title h3 { border-bottom: 2px solid var(--pc-accent); font-family: var(--pc-display); color: #4e3f3f; }
+.pc-card { padding: 8px 10px; border: 4px double var(--pc-edge); border-radius: 8px; background: var(--pc-paper); color: var(--pc-ink); }
+.pc-card .pc-card-title h3 { border-bottom: 2px solid var(--pc-accent); font-family: var(--pc-display); color: var(--pc-ink); }
 
 /* The Creation page (scripts/sheet/chargen-mode.mjs, templates/sheet/chargen.hbs) */
 .pc-sheet .pc-chargen-tools .pc-row { flex-wrap: wrap; gap: 8px; }
