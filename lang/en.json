@@ -207,7 +207,8 @@
       "Guide": "Read the guide",
       "Import": "Tables from your rulebook",
       "Close": "Got it",
-      "Again": "This window shows once for each version of Pumpkin Coach. The guide, in the system's settings, brings it back."
+      "Again": "The pumpkin at the foot of a Princess's sheet brings this window back.",
+      "ShowOnStart": "Show each time a Game Master loads the world"
     },
     "Guide": {
       "MenuName": "The guide",

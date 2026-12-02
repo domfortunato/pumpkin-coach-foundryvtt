@@ -16,8 +16,8 @@ export const SETTINGS = {
   sheetPopout: 'sheet-popout',
   /** Which side of the sheet its thumb rail of pages stands on (sheet/tab-rail.mjs), each user's own. */
   sheetRail: 'sheet-rail',
-  /** The version of the system the Game Master last saw the welcome for (welcome/welcome-app.mjs). */
-  welcomed: 'welcomed-version',
+  /** Whether the welcome opens at each Game Master's login (welcome/welcome-app.mjs; its box is its one switch). */
+  welcomeOnStart: 'welcome-on-start',
   /** The marketplace (market/): its switch, whether players may shop, and the GM's prices by item name. */
   market: 'market',
   playerMarket: 'player-market',

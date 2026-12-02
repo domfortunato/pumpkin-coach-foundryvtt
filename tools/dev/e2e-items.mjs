@@ -33,19 +33,22 @@ try {
 
   const win = page.locator(`.pc-npc-sheet[id*="${made.npc}"]`)
   await win.waitFor({ state: 'visible', timeout: scaled(15000) })
-  await win.locator('input[name="system.virtues.grace.value"]').fill('13')
-  await win.locator('input[name="system.virtues.grace.value"]').press('Tab')
-  const kept = await until(page, (id) => game.actors.get(id).system.virtues.grace.value === 13, made.npc, { timeout: scaled(10000) })
-  p.check(kept, 'a Virtue typed on the sheet is kept, as a number')
+  // The core book's monsters have one SAVE and no Virtues.
+  const shape = await page.evaluate((id) => ({ virtues: 'virtues' in game.actors.get(id).system, boxes: document.querySelectorAll(`.pc-npc-sheet[id*="${id}"] input[name^="system.virtues"]`).length }), made.npc)
+  p.check(!shape.virtues && shape.boxes === 0, 'a character who is no Princess has no Virtues, on the sheet or in the data', shape)
+  await win.locator('input[name="system.save.value"]').fill('13')
+  await win.locator('input[name="system.save.value"]').press('Tab')
+  const kept = await until(page, (id) => game.actors.get(id).system.save.value === 13, made.npc, { timeout: scaled(10000) })
+  p.check(kept, 'the SAVE typed on the sheet is kept, as a number')
 
   const before = await page.evaluate(() => Date.now())
-  await win.locator('button[data-action="rollVirtue"][data-virtue="grace"]').click()
+  await win.locator('button[data-action="rollSave"]').click()
   await page.locator('.application.pc-dialog button[data-action="normal"]').last().click()
   const tested = await until(page, (since) => {
-    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'roll')?.kind === 'virtue')
-    return m ? { rolls: m.rolls.length, speaker: m.speaker.actor } : null
+    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'roll')?.kind === 'save')
+    return m ? { rolls: m.rolls.length, speaker: m.speaker.actor, value: m.getFlag('pumpkin-coach', 'roll').value } : null
   }, before, { timeout: scaled(15000) })
-  p.check(tested?.rolls === 1 && tested.speaker === made.npc, "a Virtue's button asks how to roll and posts the test's card", tested)
+  p.check(tested?.rolls === 1 && tested.speaker === made.npc && tested.value === 13, "the SAVE's button asks how to roll and posts the test's card against it", tested)
 
   await win.locator('button[data-action="itemCreate"][data-type="item"]').click()
   const thing = await until(page, (id) => {

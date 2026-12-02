@@ -27,7 +27,7 @@ import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
-import { WelcomeApp } from './welcome/welcome-app.mjs'
+import { WelcomeApp, welcomeDue } from './welcome/welcome-app.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
 import { themeChatCard } from './sheet/theme.mjs'
@@ -245,7 +245,7 @@ Hooks.once('init', () => {
   })
   registerShowQuery()
   registerDashboard()
-  // The guide (welcome/guide-app.mjs), for anyone; and the welcome's memory of the version the GM last saw.
+  // The guide (welcome/guide-app.mjs), for anyone; and whether the welcome opens at each GM's login.
   game.settings.registerMenu(SYSTEM_ID, 'guide', {
     name: 'PUMPKINCOACH.Guide.MenuName',
     label: 'PUMPKINCOACH.Guide.MenuLabel',
@@ -254,11 +254,13 @@ Hooks.once('init', () => {
     type: launcher(GuideApp),
     restricted: false
   })
-  game.settings.register(SYSTEM_ID, SETTINGS.welcomed, {
+  // Air Bladder's way (the maintainer's ask, 2026-12-01): on by default; its one switch is the box
+  // in the welcome's own foot, so it sits in no settings group.
+  game.settings.register(SYSTEM_ID, SETTINGS.welcomeOnStart, {
     scope: 'world',
     config: false,
-    type: String,
-    default: ''
+    type: Boolean,
+    default: true
   })
 })
 
@@ -285,9 +287,10 @@ Hooks.once('ready', () => {
     /** Print a Princess (sheet/print.mjs): api.printPrincess(actor); buildPrintPage(win, actor) fills a window without printing. */
     printPrincess,
     buildPrintPage,
-    /** The guide and the welcome (welcome/): api.openGuide(), api.openWelcome() */
+    /** The guide and the welcome (welcome/): api.openGuide(), api.openWelcome(), api.welcomeDue() */
     openGuide: () => GuideApp.open(),
     openWelcome: () => WelcomeApp.open(),
+    welcomeDue,
     /** A weapon's attack, as its d20 on the Purse makes it (the hotbar macro's call; sheet/attack-macro.mjs). */
     attack: (uuid, options) => attackFromMacro(uuid, options),
     /** The marketplace (market/): api.openMarket(actor?) */
@@ -298,8 +301,8 @@ Hooks.once('ready', () => {
     openDashboard: options => dashboardEnabled() ? openDashboard(options) : null
   }
   console.log(`${mod.title} | ${mod.version} ready`)
-  // The Game Master sees the welcome once per version of the system.
-  WelcomeApp.openIfNew()
+  // The welcome at each Game Master's login, unless the box in its foot was unticked.
+  WelcomeApp.openIfDue()
 })
 
 // The chat: the roll button on the sheet's item cards (sheet/rolls.mjs), and the offer cards' buttons (give/offer.mjs).

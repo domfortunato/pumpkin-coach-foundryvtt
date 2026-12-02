@@ -903,10 +903,10 @@
 .pc-doc .pc-doc-rollbtn { flex: 0 0 auto; width: auto; height: 28px; padding: 0 10px; }
 .pc-doc .pc-doc-prose { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 120px; }
 .pc-doc .pc-doc-prose prose-mirror { flex: 1 1 auto; min-height: 100px; }
-.pc-npc .pc-npc-virtues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pc-npc .pc-npc-virtue { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 2px solid var(--pc-accent); border-radius: 8px; }
+.pc-npc .pc-npc-saves { display: grid; grid-template-columns: minmax(0, 220px); justify-content: center; }
+.pc-npc .pc-npc-save { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 2px solid var(--pc-accent); border-radius: 8px; }
 .pc-npc .pc-npc-test { width: 100%; height: 30px; font-family: var(--pc-display); font-size: 20px; }
-.pc-npc .pc-npc-virtue input { width: 72px; height: 44px; text-align: center; font-size: 28px; font-weight: 700; background: var(--pc-paper-color); color: var(--pc-ink); border: 1px solid var(--pc-rule); }
+.pc-npc .pc-npc-save input { width: 72px; height: 44px; text-align: center; font-size: 28px; font-weight: 700; background: var(--pc-paper-color); color: var(--pc-ink); border: 1px solid var(--pc-rule); }
 .pc-npc .pc-npc-pair { display: flex; align-items: center; gap: 4px; font-variant: normal; }
 .pc-npc .pc-npc-pair input { width: 56px; }
 .pc-npc .pc-npc-ailments { display: flex; flex-wrap: wrap; gap: 6px 18px; }

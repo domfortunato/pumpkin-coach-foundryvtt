@@ -108,6 +108,8 @@
 .pc-welcome .pc-tools button { flex: 1; }
 .pc-welcome .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .pc-welcome .pc-foot .hint { flex: 1; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-11); }
+.pc-welcome .pc-foot .pc-welcome-onstart { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; }
+.pc-welcome .pc-foot .pc-welcome-onstart input { flex: 0 0 auto; margin: 0; }
 .pc-welcome .pc-foot button { flex: 0 0 auto; width: auto; }
 
 /* ---- The guide (scripts/welcome/guide-app.mjs) ---- */

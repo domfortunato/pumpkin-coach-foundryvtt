@@ -16,6 +16,11 @@ describe('cardView', () => {
       .toEqual({ virtue: '«grace»', value: 11, success: true, mode: 'advantage', modeLabel: '«advantage»', plain: false })
   })
 
+  test("a monster's SAVE test names the SAVE, not a Virtue", () => {
+    const i18nKeys = { ...i18n, L: k => k }
+    expect(cardView('virtue-test', { virtue: 'save', value: 10, success: false, mode: 'normal' }, i18nKeys).virtue).toBe('PUMPKINCOACH.Npc.Save')
+  })
+
   test('a plain roll is plain, and a card made before the mode was kept counts as plain', () => {
     expect(cardView('d20', { mode: 'normal' }, i18n).plain).toBe(true)
     expect(cardView('d20', {}, i18n).plain).toBe(true)

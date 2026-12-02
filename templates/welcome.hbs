@@ -42,7 +42,11 @@
     {{#if isGM}}<button type="button" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Welcome.Import"}}</button>{{/if}}
   </div>
   <footer class="pc-foot">
+    {{#if canSetOnStart}}
+    <label class="pc-welcome-onstart"><input type="checkbox" name="welcome-on-start" {{checked showOnStart}}> {{localize "PUMPKINCOACH.Welcome.ShowOnStart"}}</label>
+    {{else}}
     <span class="hint">{{localize "PUMPKINCOACH.Welcome.Again"}}</span>
+    {{/if}}
     <button type="button" data-action="dismiss"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Welcome.Close"}}</button>
   </footer>
 </div>

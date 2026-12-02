@@ -1,12 +1,13 @@
 /* global foundry, game */
 /**
- * The welcome: a window the Game Master sees once per version of the system, on ready, and anyone
- * opens from the pumpkin in the sheet's foot. The publisher's Perils & Princesses Compatible logo
+ * The welcome: a window the Game Master sees at each login, on ready, while the box in its foot
+ * ("Show each time a Game Master loads the world", `welcome-on-start`, on by default; Air Bladder's
+ * way) stays ticked, and anyone opens from the pumpkin in the sheet's foot. The publisher's Perils & Princesses Compatible logo
  * heads it, large, over the system's notice; then that the books must be the user's own, bought,
  * with where to buy them; what Pumpkin Coach does, and the
  * three things to do first, each with where it stands in this world; it opens the guide and the
- * import. Closing it records the version in a world setting, so it stays away until the next
- * version; the guide and the settings bring it back.
+ * import. Closing it writes nothing. The probes ask `welcomeDue()` and close it, so a window nobody
+ * asked for never sits over what a probe clicks.
  */
 import { ART_URL } from '../portraits/gallery.mjs'
 import { SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
@@ -35,6 +36,12 @@ export const BOOKS = [
 
 const version = () => game.system?.version ?? ''
 
+/**
+ * Whether this login opens the welcome by itself (the probes ask too): only for a GM who may write
+ * world settings, since only such a GM could untick the box.
+ */
+export const welcomeDue = () => mayWriteWorld() && game.settings.get(SYSTEM_ID, SETTINGS.welcomeOnStart) === true
+
 export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     id: WELCOME_ID,
@@ -59,11 +66,9 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return openFrom(foundry.applications.instances.get(WELCOME_ID) ?? new WelcomeApp(), from)
   }
 
-  /** On ready: the Game Master sees the welcome once per version of the system. */
-  static openIfNew () {
-    // Only a GM who may write the world's settings, or closing could never mark the version seen.
-    if (!mayWriteWorld()) return null
-    if (game.settings.get(SYSTEM_ID, SETTINGS.welcomed) === version()) return null
+  /** On ready: at each Game Master's login, unless the box was unticked. */
+  static openIfDue () {
+    if (!welcomeDue()) return null
     return WelcomeApp.open()
   }
 
@@ -75,21 +80,21 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
       logo: `${SYSTEM_PATH}/assets/compatible/pp-compatible-full-light.svg`,
       artUrl: ART_URL,
       isGM: game.user.isGM,
+      // The box writes a world setting, so only a GM who may write one sees it.
+      canSetOnStart: mayWriteWorld(),
+      showOnStart: game.settings.get(SYSTEM_ID, SETTINGS.welcomeOnStart),
       pdfSet: Boolean(corePath),
       tablesBuilt: Boolean(worldTable(TABLES.gift))
     }
   }
 
-  /** Closing marks this version as seen, for the Game Master. */
-  async close (options) {
-    if (mayWriteWorld() && game.settings.get(SYSTEM_ID, SETTINGS.welcomed) !== version()) {
-      try {
-        await game.settings.set(SYSTEM_ID, SETTINGS.welcomed, version())
-      } catch (err) {
-        console.warn('Pumpkin Coach | the welcome could not mark this version as seen', err)
-      }
-    }
-    return super.close(options)
+  _onRender (context, options) {
+    super._onRender(context, options)
+    this.element.querySelector('input[name="welcome-on-start"]')?.addEventListener('change', event => {
+      if (!mayWriteWorld()) return
+      game.settings.set(SYSTEM_ID, SETTINGS.welcomeOnStart, event.currentTarget.checked)
+        .catch(err => console.warn('Pumpkin Coach | the welcome could not keep the box', err))
+    })
   }
 
   static #onOpenGuide () {

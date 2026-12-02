@@ -1,15 +1,16 @@
 /* global foundry, game */
 /**
- * The sheet of anyone who is not a Princess (`npc`): one page of the Virtues (each tested as a
- * Princess's are), Heart Points, armor, a save, level, the Ailments, notes, and what they carry
- * and can do. Its rolls and cards are the Princess sheet's (rolls.mjs).
+ * The sheet of anyone who is not a Princess (`npc`): one page of the SAVE (tested as a Princess's
+ * Virtues are; the core book gives monsters this one stat and no Virtues), Heart Points, armor,
+ * level, the Ailments, notes, and what they carry and can do. Its rolls and cards are the Princess
+ * sheet's (rolls.mjs).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
-import { AILMENTS, ITEM_TYPES, VIRTUES, rollFormula } from '../system-fields.mjs'
+import { AILMENTS, ITEM_TYPES, rollFormula } from '../system-fields.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
-import { postItem, rollD20, rollItem, virtueTest } from './rolls.mjs'
+import { postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
@@ -28,7 +29,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     window: { resizable: true },
     form: { submitOnChange: true },
     actions: {
-      rollVirtue: editable(NpcSheet.#onRollVirtue),
+      rollSave: editable(NpcSheet.#onRollSave),
       rollD20: editable(NpcSheet.#onRollD20),
       itemCreate: editable(NpcSheet.#onItemCreate),
       itemEdit: NpcSheet.#onItemEdit,
@@ -60,7 +61,6 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       source,
       editable: this.isEditable,
       limited: !actor.testUserPermission(game.user, 'OBSERVER'),
-      virtues: VIRTUES.map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Virtue.${key}`), value: source.virtues[key].value })),
       ailments: AILMENTS.map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: Boolean(source.ailments[key]) })),
       lists: [
         { type: ITEM_TYPES.gear, counted: true, label: 'PUMPKINCOACH.Npc.Things', add: 'PUMPKINCOACH.Npc.AddThing', rows: rows(ITEM_TYPES.gear) },
@@ -85,8 +85,8 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId)
   }
 
-  static #onRollVirtue (_event, target) {
-    return virtueTest(this.actor, target.dataset.virtue, { from: this })
+  static #onRollSave () {
+    return saveTest(this.actor, { from: this })
   }
 
   static #onRollD20 () {

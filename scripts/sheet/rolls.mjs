@@ -92,6 +92,26 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   return roll
 }
 
+/**
+ * A monster's or other character's SAVE, tested as a Virtue is: a d20 at or under it succeeds. The
+ * core book gives them this one stat in place of the three Virtues.
+ */
+export const saveTest = async (actor, { from } = {}) => {
+  const value = Number(actor.system.save?.value) || 0
+  const label = L('PUMPKINCOACH.Npc.Save')
+  const mode = await askD20({
+    title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
+    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>`,
+    from
+  })
+  if (!mode) return null
+  const roll = await new Roll(D20[mode]).evaluate()
+  const success = roll.total <= value
+  const { flavor, flag } = await rollCard('virtue-test', { virtue: 'save', value, success, mode })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'save', value, success } } } })
+  return roll
+}
+
 /** A d20 on its own, rolled one of the three ways. */
 export const rollD20 = async (actor, { from } = {}) => {
   const mode = await askD20({ title: L('PUMPKINCOACH.Sheet.Roll.D20Title'), content: `<p>${L('PUMPKINCOACH.Sheet.Roll.D20Ask')}</p>`, from })

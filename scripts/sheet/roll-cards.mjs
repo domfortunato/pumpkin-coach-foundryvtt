@@ -54,7 +54,8 @@ export const cardView = (name, data, i18n) => {
   const { L, F, list } = i18n
   const mode = data.mode ?? 'normal'
   const modeView = { mode, modeLabel: L(`PUMPKINCOACH.Sheet.Roll.${mode}`), plain: mode === 'normal' }
-  const virtue = data.virtue ? L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`) : ''
+  // A monster's one SAVE is tested as a Virtue is (rolls.mjs saveTest).
+  const virtue = data.virtue === 'save' ? L('PUMPKINCOACH.Npc.Save') : data.virtue ? L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`) : ''
   switch (name) {
     case 'virtue-test': return { virtue, value: data.value, success: data.success, ...modeView }
     case 'd20': return { ...modeView }

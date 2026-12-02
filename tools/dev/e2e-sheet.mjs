@@ -635,12 +635,17 @@ try {
       notice: w.element.querySelector('.pc-welcome-notice')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Notice'),
       buy: [...w.element.querySelectorAll('.pc-required a.pc-buy')].filter(a => a.href.startsWith('https://')).length,
       ownLinks: new Set([...w.element.querySelectorAll('.pc-required a.pc-buy')].map(a => a.href)).size,
-      scrolls: getComputedStyle(w.element.querySelector('.pc-body')).overflowY === 'auto' && w.element.getBoundingClientRect().height <= window.innerHeight * 0.88 + 1
+      scrolls: getComputedStyle(w.element.querySelector('.pc-body')).overflowY === 'auto' && w.element.getBoundingClientRect().height <= window.innerHeight * 0.88 + 1,
+      // At each GM's login while its box is ticked (the default): the box is in its foot, ticked.
+      onStart: w.element.querySelector('.pc-foot input[name="welcome-on-start"]')?.checked === true,
+      due: game.pumpkinCoach.welcomeDue() === true
     }
   }, null, { timeout: 8000 })
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-welcome')?.close())
   p.check(Boolean(welcomed) && welcomed.logoWidth >= 200 && welcomed.notice && welcomed.buy === 3 && welcomed.ownLinks === 3 && welcomed.scrolls,
     "a click on the foot's pumpkin opens the welcome: the Compatible logo large at its head, the notice, each book's own buy link, and a body that scrolls", welcomed)
+  p.check(Boolean(welcomed) && welcomed.onStart && welcomed.due,
+    "the welcome opens at each GM's login by default: its foot has the box, ticked, for the GM", welcomed)
 
   // The GM's free Heart Dice option: the count input shows, a count of 2 dims dice III, IV and Extra and
   // turns the hint, and the roll offers her unspent dice among those two. Then the option goes off.

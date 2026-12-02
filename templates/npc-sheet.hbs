@@ -6,13 +6,12 @@
     {{#if editable}}<button type="button" class="pc-doc-d20" data-action="rollD20" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
   </header>
   {{#unless limited}}
-  <div class="pc-npc-virtues">
-    {{#each virtues}}
-    <div class="pc-npc-virtue">
-      {{#if @root.editable}}<button type="button" class="pc-npc-test" data-action="rollVirtue" data-virtue="{{key}}"><i class="fa-solid fa-dice-d20" inert></i> {{label}}</button>{{else}}<span class="pc-doc-label">{{label}}</span>{{/if}}
-      <input type="number" name="system.virtues.{{key}}.value" value="{{value}}" min="0" step="1" aria-label="{{label}}">
+  {{!-- One SAVE, no Virtues: the core book's monsters. --}}
+  <div class="pc-npc-saves">
+    <div class="pc-npc-save">
+      {{#if editable}}<button type="button" class="pc-npc-test" data-action="rollSave"><i class="fa-solid fa-dice-d20" inert></i> {{localize "PUMPKINCOACH.Npc.Save"}}</button>{{else}}<span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.Save"}}</span>{{/if}}
+      <input type="number" name="system.save.value" value="{{source.save.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Npc.Save'}}">
     </div>
-    {{/each}}
   </div>
   <div class="pc-doc-fields">
     <label class="pc-doc-field">
@@ -22,10 +21,6 @@
     <label class="pc-doc-field">
       <span>{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
       <input type="number" name="system.armor.value" value="{{source.armor.value}}" min="0" step="1">
-    </label>
-    <label class="pc-doc-field">
-      <span>{{localize "PUMPKINCOACH.Npc.Save"}}</span>
-      <input type="number" name="system.save.value" value="{{source.save.value}}" min="0" step="1">
     </label>
     <label class="pc-doc-field">
       <span>{{localize "PUMPKINCOACH.Sheet.Level"}}</span>

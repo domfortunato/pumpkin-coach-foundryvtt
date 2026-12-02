@@ -54,11 +54,15 @@ const assign = async (item, slot) => {
   if (macro) await game.user.assignHotbarMacro(macro, slot)
 }
 
-/** The `hotbarDrop` hook: a weapon of an actor's is the system's (false stops core's own); anything else is core's. */
+/**
+ * The `hotbarDrop` hook: a weapon of a Princess's is the system's (false stops core's own); anything
+ * else is core's. A monster's weapon is core's too: monsters do not roll to attack (the book has the
+ * Princess test GRACE instead), and they have no Virtue to test.
+ */
 export const onHotbarDrop = (_bar, data, slot) => {
   if (data?.type !== 'Item' || !data.uuid) return
   const item = foundry.utils.fromUuidSync(data.uuid, { strict: false })
-  if (!isWeapon(item) || !item.actor) return
+  if (!isWeapon(item) || item.actor?.type !== 'character') return
   if (!game.user.can('MACRO_SCRIPT')) {
     ui.notifications.warn('PUMPKINCOACH.Macro.NoScript', { format: { permission: L('PERMISSION.MacroScript') } })
     return false
@@ -70,7 +74,7 @@ export const onHotbarDrop = (_bar, data, slot) => {
 /** The macro's call: the weapon's attack testing the macro's Virtue (still changeable in its dialog), for one who owns its Princess. */
 export const attackFromMacro = async (uuid, { virtue } = {}) => {
   const item = await foundry.utils.fromUuid(uuid)
-  if (!isWeapon(item) || !item.actor) return ui.notifications.warn('PUMPKINCOACH.Macro.Gone', { localize: true })
+  if (!isWeapon(item) || item.actor?.type !== 'character') return ui.notifications.warn('PUMPKINCOACH.Macro.Gone', { localize: true })
   if (!item.actor.isOwner) return ui.notifications.warn('PUMPKINCOACH.Macro.NotYours', { localize: true })
   return weaponAttack(item.actor, item, { virtue: VIRTUES.includes(virtue) ? virtue : undefined })
 }

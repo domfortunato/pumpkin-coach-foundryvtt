@@ -23,9 +23,11 @@ const bool = () => new fields.BooleanField({ required: true, initial: false })
 const boxed = field => new fields.SchemaField({ value: field })
 const ticks = keys => new fields.SchemaField(Object.fromEntries(keys.map(k => [k, bool()])))
 
-/** What a Princess and anyone she meets share: the Virtues, Heart Points, armor, level, Ailments, Trauma. */
+/**
+ * What a Princess and anyone she meets share: Heart Points, armor, level, Ailments, Trauma. The
+ * Virtues are a Princess's alone: the core book gives a monster one SAVE in their place.
+ */
 const vitals = () => ({
-  virtues: new fields.SchemaField(Object.fromEntries(VIRTUES.map(v => [v, boxed(int(8))]))),
   hp: new fields.SchemaField({ value: int(5), max: int(5) }),
   armor: boxed(int(0)),
   level: boxed(int(1, 1)),
@@ -43,6 +45,7 @@ const roll = () => new fields.SchemaField({
 export class CharacterData extends foundry.abstract.TypeDataModel {
   static defineSchema () {
     return {
+      virtues: new fields.SchemaField(Object.fromEntries(VIRTUES.map(v => [v, boxed(int(8))]))),
       ...vitals(),
       pronouns: boxed(str()),
       princessTheme: boxed(str()),

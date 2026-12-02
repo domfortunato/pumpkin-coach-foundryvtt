@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 2026-12-01: characters who are not Princesses have one SAVE, tested from their sheet, and no
+  Virtues, as the core book's monsters do. Their weapons no longer make attack macros.
+- 2026-12-01: the welcome opens each time a Game Master loads the world, until its "Show each time"
+  box is unticked (it was once per version).
 - 2026-12-01: fixes from Foundry review #3:
   - A player who can see but not edit a character or a thing no longer sees the Game Master's
     secret notes, or raw text, in its notes and description.

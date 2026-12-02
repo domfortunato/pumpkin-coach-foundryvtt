@@ -268,6 +268,16 @@ export async function reload (page) {
 
 /** Tours, notifications and framed windows (the system's welcome) cover the page; clear them. */
 export async function dismissChrome (page) {
+  // The welcome opens by itself at each GM's login (a moment after ready): wait for it while it is
+  // due, then close it; closing it leaves the world setting alone. Air Bladder's way.
+  await page.evaluate(async () => {
+    try {
+      if (!globalThis.game?.pumpkinCoach?.welcomeDue?.()) return
+      const get = () => foundry.applications.instances.get('pumpkin-coach-welcome')
+      for (let i = 0; i < 80 && !get(); i++) await new Promise(resolve => setTimeout(resolve, 100))
+      await get()?.close({ animate: false })
+    } catch { /* the setup page has no game */ }
+  }).catch(() => {})
   await page.evaluate(async () => {
     try { for (const t of globalThis.game?.tours?.contents ?? []) if (t.status === 'in-progress') t.exit() } catch { /* no tours */ }
     document.querySelectorAll('.tour-overlay, .tour.active').forEach(e => e.remove())

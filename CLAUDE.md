@@ -35,7 +35,7 @@ structure that would break on Foundry 15; the module repository is discontinued.
   `foundry.documents.collections.Actors/Items.registerSheet` as each type's default. Core has no v14
   sheet to unregister, and naming the old ones would break when they are removed. The Princess sheet
   (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
-  Princess (Virtues to test, Heart Points, armor, a save, level, Ailments, things, features, notes);
+  Princess (the SAVE to test, Heart Points, armor, level, Ailments, things, features, notes);
   `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row). The two
   plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme, so they are
   registered with `themes: null` (core's light/dark choice would do nothing on them). Their notes and
@@ -44,6 +44,12 @@ structure that would break on Foundry 15; the module repository is discontinued.
   so they can be re-sorted or dropped onto a Princess. The item sheet's die select offers d4 to d20
   and, besides, the stored die when it is another (a d3 from a table): the form submits whole, so a
   die missing from the list would be wiped by any edit (`dieOptions` in `system-fields.mjs`).
+- **A character who is no Princess has one SAVE and no Virtues** (the maintainer's ruling,
+  2026-12-01, checked against the core book's Monsters page: monsters are pared down to Heart
+  Points, a SAVE, Armor and an attack, and test the SAVE to resist spells and Gift abilities). The
+  `npc` model has no `virtues`; the sheet's SAVE is a test as a Virtue is (`saveTest` in
+  `rolls.mjs`, the Virtue test's card). A monster's weapon makes core's own hotbar macro, not the
+  attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to test.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
   Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
@@ -523,8 +529,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   Create Actor permission still cannot create Princesses, blank or rolled: the module relays no
   creation through the GM, which would grant a permission the GM did not configure.
 - **A welcome and a guide, in the module's own words** (user, 2026-11-30; `scripts/welcome/`): the Game
-  Master sees a welcome window once per version of the module (the version is kept in the
-  `welcomed-version` world setting when the window closes), and anyone opens from the sheet's
+  Master sees a welcome window at each login while the box in its foot, "Show each time a Game
+  Master loads the world", stays ticked (the `welcome-on-start` world setting, on by default; Air
+  Bladder's way, the maintainer's ask, 2026-12-01; it replaced once per version). Only a GM who may
+  write settings gets the box and the window by itself; the probes ask `welcomeDue()` and close it.
+  Anyone opens it from the sheet's
   pumpkin. Since 2026-12-01 (the user's asks) it is headed by the publisher's full-colour
   Compatible logo, large (the window is always `theme-light`, the file being the one for light
   grounds), with the module's notice (`Sheet.Notice`, the foot's) under it; then a box saying the
@@ -667,7 +676,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - `scripts/chargen/order.mjs` (pure): the bands of a Princess's things and the lists' order.
 - `scripts/changelog/`: `audit.mjs` (pure: the tracked fields, the entries, their lines) and
   `changelog.mjs` (the hooks, the card, its rebuild for each reader).
-- `scripts/welcome/`: `welcome-app.mjs` (the welcome, `openIfNew` on ready, the shop links;
+- `scripts/welcome/`: `welcome-app.mjs` (the welcome, `openIfDue` on ready, `welcomeDue`, the shop links;
   `templates/welcome.hbs`) and `guide-app.mjs` (the guide, a settings menu entry for anyone;
   `templates/guide.hbs`, its prose in English, with a contents list that scrolls the window).
 - `lang/en.json`, `styles/pumpkin-coach.css`, `templates/`
