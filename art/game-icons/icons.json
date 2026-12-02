@@ -3,6 +3,7 @@
   "icons": [
     { "file": "hanging-spider.svg", "author": "lorc", "words": ["spider", "arachnid", "web"] },
     { "file": "shambling-zombie.svg", "author": "delapouite", "words": ["zombie", "ghoul", "corpse", "shambling"] },
+    { "file": "goblin.svg", "author": "caro-asercion", "words": ["goblin", "gremlin"] },
     { "file": "bat.svg", "author": "delapouite", "words": ["bat", "bats"] },
     { "file": "ghost.svg", "author": "lorc", "words": ["ghost", "spirit", "wisp", "phantom", "spectre", "specter", "ethereal"] },
     { "file": "hound.svg", "author": "lorc", "words": ["hound", "dog", "dogs", "mastiff"] },
@@ -11,6 +12,7 @@
     { "file": "wolf-head.svg", "author": "lorc", "words": ["wolf", "wolves", "werewolf"] },
     { "file": "unicorn.svg", "author": "delapouite", "words": ["unicorn", "horse"] },
     { "file": "fairy.svg", "author": "delapouite", "words": ["fairy", "faerie", "pixie", "sprite"] },
+    { "file": "troll.svg", "author": "skoll", "words": ["troll", "giant"] },
     { "file": "dragon-head.svg", "author": "lorc", "words": ["dragon", "drake", "wyrm", "wyvern"] },
     { "file": "brute.svg", "author": "delapouite", "words": ["brute", "henchman", "henchmen", "thug", "goon", "ruffian"] },
     { "file": "witch-face.svg", "author": "cathelineau", "words": ["witch", "hag", "crone"] },

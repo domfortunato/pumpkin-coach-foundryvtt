@@ -1,0 +1,4 @@
+# Matches the private check may let through, each a hash of a match, never its text
+# (tools/dev/private-check.py key()). Add to this list only with the maintainer's say-so.
+d767a989042370af  # a creature word in art/game-icons, the maintainer's say-so, 2026-12-02
+4bd473ab7d9edc15  # a creature word in art/game-icons, the maintainer's say-so, 2026-12-02

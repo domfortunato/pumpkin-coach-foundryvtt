@@ -119,9 +119,9 @@ structure that would break on Foundry 15; the module repository is discontinued.
   `art/game-icons/` (CC BY 3.0, human-made, credited per file in its `CREDITS.md`, the project's
   licence file beside it, `LICENSE.txt` section E and the README), each recoloured to the ink on a
   transparent ground. They are matched by plain words (`icons.json`). **Words on the maintainer's
-  private-names list may not appear**: four creature words are host names there, so the icons
-  named after them were left out (2026-12-02); a creature they would have matched gets its
-  description's match or the fallback. A first cut used such silhouettes for the Purse's kinds and
+  private-names list may not appear** unless allowed: four creature words are host names there; two
+  of them were allowed by the maintainer (2026-12-02, by hash in `tools/dev/private-check.allow`) so
+  their icons came back, and the other two stay out of the word lists. A first cut used such silhouettes for the Purse's kinds and
   was rejected (below); these are only the characters' portraits.
 - **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a

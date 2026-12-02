@@ -122,6 +122,7 @@ test('icons are matched by the name from its last word, then the description, el
   expect(iconFor({ name: 'Palace Guards' }, icons)).toBe('guards.svg')
   expect(iconFor({ name: 'Bartholomew', description: 'A wizard of the larder.' }, icons)).toBe('wizard-face.svg')
   expect(iconFor({ name: 'Teapot Golem' }, icons)).toBe('rock-golem.svg')
+  expect(iconFor({ name: 'Pantry Goblin' }, icons)).toBe('goblin.svg')
   expect(iconFor({ name: 'Crumb' }, icons)).toBe(icons.fallback)
 })
 

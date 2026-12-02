@@ -23,6 +23,7 @@ description; anything unmatched gets the fallback. The Game Master can change an
 |---|---|---|
 | `hanging-spider.svg` | Lorc | <https://game-icons.net/1x1/lorc/hanging-spider.html> |
 | `shambling-zombie.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/shambling-zombie.html> |
+| `goblin.svg` | Caro Asercion | <https://game-icons.net/1x1/caro-asercion/goblin.html> |
 | `bat.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/bat.html> |
 | `ghost.svg` | Lorc | <https://game-icons.net/1x1/lorc/ghost.html> |
 | `hound.svg` | Lorc | <https://game-icons.net/1x1/lorc/hound.html> |
@@ -31,6 +32,7 @@ description; anything unmatched gets the fallback. The Game Master can change an
 | `wolf-head.svg` | Lorc | <https://game-icons.net/1x1/lorc/wolf-head.html> |
 | `unicorn.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/unicorn.html> |
 | `fairy.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/fairy.html> |
+| `troll.svg` | Skoll | <https://game-icons.net/1x1/skoll/troll.html> |
 | `dragon-head.svg` | Lorc | <https://game-icons.net/1x1/lorc/dragon-head.html> |
 | `brute.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/brute.html> |
 | `witch-face.svg` | Cathelineau | <https://game-icons.net/1x1/cathelineau/witch-face.html> |

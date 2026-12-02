@@ -91,7 +91,7 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   from them carries the same licence.
 - **The portraits in this README:** [Lydia Comer](https://linktr.ee/lydiadidmyink),
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-- **Character icons:** icons made by Lorc, Delapouite, Skoll and Cathelineau, from
+- **Character icons:** icons made by Lorc, Delapouite, Caro Asercion, Skoll and Cathelineau, from
   [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/),
   recoloured; each one's artist and source in `art/game-icons/CREDITS.md`.
 - **Fonts:** SIL Open Font License 1.1, each with its licence in `fonts/`.
