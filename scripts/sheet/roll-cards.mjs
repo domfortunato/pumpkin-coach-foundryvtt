@@ -11,7 +11,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -45,6 +45,26 @@ const stepLine = (s, { L, F, list }) => {
   if (s.formula) dice = F('PUMPKINCOACH.Chargen.Dice', { formula: s.formula, dice: list(s.dice ?? []) })
   else if (s.roll != null) dice = F('PUMPKINCOACH.Chargen.Rolled', { roll: s.roll, table: s.table })
   return { label: L(`PUMPKINCOACH.Chargen.Step.${s.key}`), text, dice }
+}
+
+/** The level-up card: the raise, or the steps of a level done (the ability's words are the GM's own). */
+const levelUpView = (data, { L, F, list }) => {
+  if (data.kind === 'raise') {
+    return {
+      title: F('PUMPKINCOACH.Level.RaiseTitle', { name: data.name ?? '', level: data.to }),
+      lines: [F('PUMPKINCOACH.Level.RaiseText', { name: data.name ?? '', from: data.from, to: data.to })],
+      actorId: data.actorId ?? null,
+      openLabel: L('PUMPKINCOACH.Level.OpenSheet')
+    }
+  }
+  const lines = []
+  if (data.hp) lines.push(F('PUMPKINCOACH.Level.CardHp', { roll: data.hp.roll, max: data.hp.max, dice: list(data.hp.dice ?? []) }))
+  for (const v of Array.isArray(data.virtues) ? data.virtues : []) {
+    lines.push(F(v.up ? 'PUMPKINCOACH.Level.VirtueUp' : 'PUMPKINCOACH.Level.VirtueSame', { virtue: L(`PUMPKINCOACH.Sheet.Virtue.${v.key}`), roll: v.roll ?? '', value: v.value }))
+  }
+  if (data.ability) lines.push(data.ability.gift ? F('PUMPKINCOACH.Level.AbilityOther', data.ability) : F('PUMPKINCOACH.Level.AbilityOwn', data.ability))
+  lines.push(L('PUMPKINCOACH.Level.DiceValue'))
+  return { title: F('PUMPKINCOACH.Level.DoneTitle', { name: data.name ?? '', level: data.level }), lines, actorId: null }
 }
 
 /** What a meal line says: the food eaten, or that she had none. */
@@ -140,6 +160,8 @@ export const cardView = (name, data, i18n) => {
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
       ]
     }
+    // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
+    case 'level-up': return levelUpView(data, i18n)
     case 'new-session': return { title: L('PUMPKINCOACH.Session.CardTitle'), text: L('PUMPKINCOACH.Session.CardText') }
     case 'chargen-card': return {
       title: F(data.title === 'mode' ? 'PUMPKINCOACH.Chargen.ModeCardTitle' : 'PUMPKINCOACH.Chargen.CardTitle', { name: data.name ?? '' }),

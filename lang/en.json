@@ -41,6 +41,8 @@
       "GiveHint": "A Princess can give one of her things to another: an offer card in the chat that the other's owner accepts or declines, with no Game Master needed, and drops of an item onto another Princess's sheet or token. Players need core's \"{permission}\" permission to answer an offer they did not post themselves; without it, the Game Master can accept for them.",
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
+      "AbundantGifts": "Abilities from other Gifts",
+      "AbundantGiftsHint": "The Core Rulebook's optional rule on page 45: when a Princess levels up, she may take the next ability of another Gift instead of her own, starting at its first. Her Innate Abilities stay her own Gift's.",
       "HeartDiceFree": "Players set their Heart Dice",
       "HeartDiceFreeHint": "Each player sets how many Heart Dice their Princess has, 1 to 5, whatever her level, at the start of a session, when you press New session on your dashboard; it stays set until the next. With spent dice kept track of, a Rest gives back Heart Dice only up to her level.",
       "PortraitFolder": "Portrait folder",
@@ -366,7 +368,8 @@
         "virtues": "Virtues",
         "gifts": "Gifts",
         "purse": "Purse",
-        "special": "Special"
+        "special": "Special",
+        "levelup": "New level"
       },
       "Portrait": "Change the portrait",
       "Name": "Name",
@@ -785,6 +788,36 @@
       "NoScroll": "{spell} is a scroll: it is cast once and used up, never written in.",
       "AlreadyWritten": "{spell} is already in {item}.",
       "NoGrimoire": "{name} carries no grimoire."
+    },
+    "Level": {
+      "GMOnly": "Only a Game Master can change a Princess's level.",
+      "Pending": "Level {level} to work through",
+      "Intro": "Level {level}: roll each step once, then press Done. Only a Game Master can clear a step to roll it again.",
+      "Ready": "Every step is done.",
+      "NotReady": "Roll every step, then press Done.",
+      "More": "Then {n} more.",
+      "Done": "Done",
+      "Clear": "Clear this step",
+      "Step": {
+        "hp": "Heart Points",
+        "virtues": "Virtues",
+        "ability": "New ability",
+        "dice": "Dice"
+      },
+      "HpValue": "Rolled {roll}: her most Heart Points up by {gain}",
+      "VirtueUp": "{virtue} rolled {roll}: up to {value}",
+      "VirtueSame": "{virtue} rolled {roll}: stays {value}",
+      "AbilityOwn": "{name}, her Gift's ability {n}",
+      "AbilityOther": "{name}, ability {n} of {gift}",
+      "DiceValue": "One more Gift Die and one more Heart Die, with her level.",
+      "ChooseAbility": "Choose her new ability",
+      "TakeAbility": "Take her Gift's next ability",
+      "NoAbility": "No ability is left to take: the Gift's table has no next row.",
+      "RaiseTitle": "{name} reaches level {level}",
+      "RaiseText": "Level {from} to {to}: her level-up steps are waiting on her sheet.",
+      "OpenSheet": "Open her sheet",
+      "CardHp": "Heart Points: rolled {roll} ({dice}), her most is now {max}",
+      "DoneTitle": "{name}: level {level} done"
     },
     "Npc": {
       "Label": "Sheet for other characters",

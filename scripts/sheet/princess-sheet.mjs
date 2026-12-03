@@ -21,6 +21,8 @@ import { MarketApp } from '../market/market-app.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
 import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rollRest, setMode } from './chargen-mode.mjs'
+import { canLevel, clearLevelStep, finishLevel, levelView, pendingText, rollLevelStep } from './level-up.mjs'
+import { MAX_LEVEL } from '../chargen/level-fields.mjs'
 import { giftRows, giftView } from './gift-view.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { popOutOnOpen } from './popout.mjs'
@@ -81,6 +83,7 @@ const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
+  levelup: 'fa-solid fa-arrow-up',
   story: 'fa-solid fa-book-heart',
   virtues: 'fa-solid fa-heart',
   gifts: 'fa-solid fa-gift',
@@ -139,7 +142,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       chargenRoll: PrincessSheet.#onChargenRoll,
       chargenPick: PrincessSheet.#onChargenPick,
       chargenClear: PrincessSheet.#onChargenClear,
-      chargenRest: PrincessSheet.#onChargenRest
+      chargenRest: PrincessSheet.#onChargenRest,
+      levelRoll: PrincessSheet.#onLevelRoll,
+      levelClear: PrincessSheet.#onLevelClear,
+      levelDone: PrincessSheet.#onLevelDone
     }
   }
 
@@ -150,6 +156,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     rail: { template: `${T}/tab-rail.hbs` },
     header: { template: `${T}/header.hbs` },
     chargen: { template: `${T}/chargen.hbs`, scrollable: [''] },
+    levelup: { template: `${T}/levelup.hbs`, scrollable: [''] },
     story: { template: `${T}/story.hbs`, scrollable: [''] },
     virtues: { template: `${T}/virtues.hbs`, scrollable: [''] },
     gifts: { template: `${T}/gifts.hbs`, scrollable: [''] },
@@ -175,6 +182,14 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** Whether the last render showed the Creation page, so the page is opened as the mode comes on. */
   #wasCreating = false
 
+  /** Whether this user sees the Level up page: a level is pending and the user owns her (level-up.mjs). */
+  get #leveling () {
+    return canLevel(this.actor)
+  }
+
+  /** Whether the last render showed the Level up page, so the page opens as a level comes pending. */
+  #wasLeveling = false
+
   /** The parts this render has, as _configureRenderParts left them. */
   #partIds = new Set()
 
@@ -191,6 +206,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const parts = super._configureRenderParts(options)
     if (this.document.limited) for (const id of OWNER_TABS) delete parts[id]
     if (!this.#creating) delete parts.chargen
+    if (!this.#leveling) delete parts.levelup
     this.#partIds = new Set(Object.keys(parts))
     return parts
   }
@@ -210,9 +226,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const base = super._getTabsConfig(group)
     if (group !== 'primary' || !base) return base
     if (this.document.limited) return { ...base, tabs: base.tabs.filter(t => !OWNER_TABS.includes(t.id)), initial: 'story' }
-    if (this.#creating) return { ...base, tabs: [{ id: 'chargen' }, ...base.tabs] }
-    if (this.tabGroups.primary === 'chargen') this.tabGroups.primary = base.initial
-    return base
+    const extra = [...(this.#creating ? [{ id: 'chargen' }] : []), ...(this.#leveling ? [{ id: 'levelup' }] : [])]
+    if (!this.#creating && this.tabGroups.primary === 'chargen') this.tabGroups.primary = base.initial
+    if (!this.#leveling && this.tabGroups.primary === 'levelup') this.tabGroups.primary = base.initial
+    return extra.length ? { ...base, tabs: [...extra, ...base.tabs] } : base
   }
 
   async _prepareContext (options) {
@@ -224,7 +241,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (limited) this.tabGroups.primary = 'story'
     // The Creation page opens as the mode comes on, however it was turned on, and when the sheet opens in it.
     else if (creating && !this.#wasCreating) this.tabGroups.primary = 'chargen'
+    // The Level up page opens as a level comes pending, and when the sheet opens with one.
+    const leveling = !limited && this.#leveling
+    if (leveling && !this.#wasLeveling && !creating) this.tabGroups.primary = 'levelup'
     this.#wasCreating = creating
+    this.#wasLeveling = leveling
     const level = levelOf(source)
     const theme = THEMES.includes(source.princessTheme?.value) ? source.princessTheme.value : THEMES[0]
     const prose = {}
@@ -244,6 +265,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       isGM: game.user.isGM,
       limited,
       chargen: this.#creating ? chargenView(actor) : null,
+      levelup: leveling ? levelView(actor) : null,
+      // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
+      levelOptions: Object.fromEntries([...Array(Math.max(MAX_LEVEL, level)).keys()].map(i => i + 1).filter(n => n <= MAX_LEVEL || n === level).map(n => [n, String(n)])),
+      levelPending: limited ? '' : pendingText(actor),
       // The Gift is chosen in creation mode only (the user's ask, 2026-12-01): the Gifts page's select.
       creating: this.#creating,
       canCreate: canUseMode(actor),
@@ -367,6 +392,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.#more?.disconnect()
     this.#more = null
     this.#wasCreating = false
+    this.#wasLeveling = false
   }
 
   /** A page turn draws nothing: the "more below" cue looks at the new page. */
@@ -837,5 +863,21 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static #onChargenRest () {
     return rollRest(this.actor)
+  }
+
+  /* -------------------------------------------- */
+  /*  Level up (level-up.mjs)                     */
+  /* -------------------------------------------- */
+
+  static #onLevelRoll (_event, target) {
+    return rollLevelStep(this.actor, target.dataset.field, { from: this })
+  }
+
+  static #onLevelClear (_event, target) {
+    return clearLevelStep(this.actor, target.dataset.field)
+  }
+
+  static #onLevelDone () {
+    return finishLevel(this.actor)
   }
 }

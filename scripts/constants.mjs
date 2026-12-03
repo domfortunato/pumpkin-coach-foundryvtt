@@ -28,6 +28,8 @@ export const SETTINGS = {
   give: 'give',
   /** The change log (changelog/): a user's changes to a Princess told in a whispered card. */
   changeLog: 'change-log',
+  /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
+  abundantGifts: 'abundant-gifts',
   /** The GM's option: each player sets her Heart Dice, 1 to 5, whatever her level (sheet/rolls.mjs). */
   heartDiceFree: 'heart-dice-free',
   /** Under that option, the session the GM last started (dashboard's New session): a count set in it is locked. */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: levelling up. Only a Game Master changes a Princess's level (1 to 4); a raise whispers her owners a card with a button to her sheet, which opens a New level page: roll her Heart Points and her Virtues once each, take her Gift's next ability, and press Done to post the level's card. A Game Master can clear a step to roll it again. The optional rule on core page 45 is a new setting, Abilities from other Gifts: with it on, the new ability may be the next of another Gift, shown on the Gifts page and the print page with that Gift's name. The Party page marks a Princess with a level to work through.
+
 - 2026-12-02: the import builds the books' magic things as items: each spell (and a scroll of it), the wondrous items, relics (with their spells as pages and their recharge), potions, herbs and mushrooms, enchanted weapons and the dragon's hoard, in a subfolder for each table under the Items folder "From your rulebook". The tables they come from link each row to its item, so a roll gives the item. An item you have changed is never overwritten by a rebuild.
 
 - 2026-12-02: magic. A new Spell item, which may be a scroll; a thing can be a grimoire, have Gift Dice of its own with a way to recharge, give an extra Gift Die (robes and hats, while no armor is worn), and hold spells as pages. The Purse shows the pages under their thing and casts from a grimoire, a relic, a scroll or a spell she knows: pick the page and the Gift Dice, and the card shows the range, the save, the spell with its numbers filled in, what was spent and any Magic Mishap from your Magic Mishaps table. A scroll is used up when cast, a relic's own dice come back with its Recharge button, and "Into the grimoire" (or a drop onto the grimoire) writes a spell in.

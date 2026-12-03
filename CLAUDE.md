@@ -501,6 +501,30 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   stays a weapon. The Purse's controls column is 136px for the extra controls. A spell is not given
   (giving is for things); the change log tells a thing's own dice spent or back, a page written in or
   taken out, and a scroll's use; the print page lists each page as a purse row under its thing.
+- **Levelling up, driven by the Game Master** (the maintainer's ask, 2026-12-02; core page 45;
+  pure `chargen/level-fields.mjs`, the page `sheet/level-up.mjs`). Only a GM changes her level: the
+  head's Level is a 1 to 4 select for a GM and plain text for anyone else, and
+  `CharacterData._preUpdate` refuses anyone else's change on the writing client, caps a raise at 4
+  (the maintainer's ruling: past 4 the book gives magic and training; a Princess already above it
+  keeps her number; the model keeps `min 1`, no max), and keeps the levels gained in
+  `flags.pumpkin-coach.levelUp.pending` (a lowering drops those above; nothing rolled is undone).
+  The raising client posts a whispered card with a button to her sheet (`options.pcLevelRaise`,
+  main.mjs `updateActor`). While a level is pending, her owners and the GM see a **New level** page
+  (its own part and tab, opening as a level comes pending, beside creation mode rather than inside
+  it: it is the book's advancement, not creation, whatever the creation settings say) with the
+  lowest pending level's steps: Heart Points (d4 added to her most only), Virtues (d20 each in the
+  book's order, over the Virtue raises it by one, each roll against the Virtue as it then stands),
+  the new ability, and the dice (shown done: her dice follow her level already). A step is rolled
+  once; only a GM clears one, which takes away exactly what it added (each step keeps its gain), so
+  it can be rolled again. Done takes the level off `pending`, posts the steps' card and opens the
+  next. Writes pass `pcSilent`: the cards tell them. The ability taken is
+  `flags.pumpkin-coach.abilities[level] = { key, row, n }` (a level with none is her own Gift's
+  ability of that number); the Gifts page and the print page show each level's ability from it,
+  one of another Gift with that Gift's name above it. The book's optional rule on page 45 is the
+  world setting `abundant-gifts`, shown as "Abilities from other Gifts" (off by default): with it,
+  the ability step is a pick of her own Gift's next or another Gift's next (starting at its first);
+  her Innate Abilities stay her own Gift's. The dashboard's Party page shows a pending level as a
+  badge in the level cell.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
   `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its

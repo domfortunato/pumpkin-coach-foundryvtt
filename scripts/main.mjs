@@ -25,6 +25,7 @@ import { syncTooltips } from './sheet/tooltips.mjs'
 import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOfferQueries } from './give/offer.mjs'
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
+import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
 import { mayShop } from './market/market.mjs'
@@ -160,6 +161,19 @@ Hooks.once('init', () => {
   // count is the actor's flag (sheet/rolls.mjs heartDiceAvailable); open sheets redraw.
   // The GM's portrait folder for the sheet's portrait picker (portraits/; Air Bladder's, ported).
   registerPortraitSettings()
+  // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
+  game.settings.register(SYSTEM_ID, SETTINGS.abundantGifts, {
+    name: 'PUMPKINCOACH.Settings.AbundantGifts',
+    hint: 'PUMPKINCOACH.Settings.AbundantGiftsHint',
+    scope: 'world',
+    config: true,
+    restricted: true,
+    type: Boolean,
+    default: false,
+    onChange: () => {
+      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+    }
+  })
   game.settings.register(SYSTEM_ID, SETTINGS.heartDiceFree, {
     name: 'PUMPKINCOACH.Settings.HeartDiceFree',
     hint: 'PUMPKINCOACH.Settings.HeartDiceFreeHint',
@@ -328,6 +342,8 @@ Hooks.once('ready', () => {
     createBlankPrincess,
     /** The sheet's creation mode (sheet/chargen-mode.mjs): setMode(actor, on), applyField(actor, key, { value, offer, clear }), pickField, rollRest, changeGift, recordOf. */
     chargen: { setMode, applyField, pickField, rollRest, changeGift, recordOf },
+    /** The sheet's Level up page (sheet/level-up.mjs): levelState, pendingLevel, levelView, abilityOptions, rollLevelStep(actor, key), clearLevelStep, finishLevel. */
+    level: levelApi,
     /** The Princess sheet class (sheet/princess-sheet.mjs). */
     PrincessSheet,
     /** Print a Princess (sheet/print.mjs): api.printPrincess(actor); buildPrintPage(win, actor) fills a window without printing. */
@@ -362,6 +378,15 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindChangeLog(message, html)
   // A dashboard draw's flavor line in this reader's language (dashboard/tables.mjs).
   bindDrawCard(message, html)
+  // A level raise's button to her sheet (sheet/level-up.mjs).
+  bindRaiseButton(html)
+})
+
+// A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):
+// the card to her owners, posted once, by the client that raised her.
+Hooks.on('updateActor', (actor, _changed, options, userId) => {
+  const raise = options?.pcLevelRaise
+  if (raise && userId === game.user.id) postRaise(actor, raise.from, raise.to)
 })
 
 // A thing added to a Princess goes to the bottom of her list, as Air Bladder's do (chargen/order.mjs):

@@ -1,0 +1,24 @@
+{{!-- The Level up page, shown to her owners and the Game Master while a level is pending
+      (scripts/sheet/level-up.mjs): the lowest pending level's steps, each rolled once, then Done. --}}
+<section class="tab pc-tab pc-tab-levelup {{tab.cssClass}}" data-group="primary" data-tab="levelup">
+  <div class="pc-block pc-chargen-tools">
+    <p class="pc-hint">{{localize "PUMPKINCOACH.Level.Intro" level=levelup.level}}</p>
+    <div class="pc-row">
+      <span class="pc-tiny pc-hint">{{#if levelup.ready}}{{localize "PUMPKINCOACH.Level.Ready"}}{{else}}{{localize "PUMPKINCOACH.Level.NotReady"}}{{/if}}{{#if levelup.more}} {{localize "PUMPKINCOACH.Level.More" n=levelup.more}}{{/if}}</span>
+      <span class="pc-spacer"></span>
+      <button type="button" class="pc-button" data-action="levelDone" {{disabled levelup.blocked}}><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Level.Done"}}</button>
+    </div>
+  </div>
+  <div class="pc-block pc-items pc-steps">
+    {{#each levelup.rows}}
+    <div class="pc-item pc-step{{#unless has}} pc-step-empty{{/unless}}" data-field="{{key}}">
+      <span class="pc-step-label">{{label}}</span>
+      <span class="pc-step-value">{{#if has}}{{value}}{{else}}<span class="pc-hint">{{localize "PUMPKINCOACH.Chargen.NotYet"}}</span>{{/if}}</span>
+      <span class="pc-controls">
+        {{#if roll}}<button type="button" class="pc-icon" data-action="levelRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>{{/if}}
+        {{#if clear}}<button type="button" class="pc-icon" data-action="levelClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Level.Clear'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Level.Clear'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+      </span>
+    </div>
+    {{/each}}
+  </div>
+</section>

@@ -11,6 +11,7 @@ import { GIFT_FAMILIES, TABLES, giftKeyFor, giftTalents } from '../chargen/rules
 import { plainText } from '../chargen/create.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { levelOf } from '../system-fields.mjs'
+import { sameGift } from '../chargen/level-fields.mjs'
 import { fillTokens, giftTablesFor, introOf } from './gift-lookup.mjs'
 
 const flagsOf = t => t.flags?.[FLAG_SCOPE] ?? {}
@@ -47,6 +48,19 @@ export const giftOf = actor => ({
 export const giftTables = ({ key, n }) => giftTablesFor((game.tables ?? []).map(t => ({ ...flagsOf(t), table: t })), { key, n })
 
 /**
+ * A Gift's Special Ability of number `n`, as { n, name, text }, or null when its table is not built
+ * or has no such row. `gift` is { key, row }: its system key and its number in the Gifts table.
+ */
+export const specialAbility = (gift, n) => {
+  const table = giftTables({ key: gift?.key ?? null, n: gift?.row ?? null })[GIFT_FAMILIES.special]?.table
+  const row = realRows(table).find(r => r.range[0] <= n && n <= r.range[1])
+  return row ? rowView(row) : null
+}
+
+/** The Gifts of the GM's Gifts table, as level-fields.mjs takes them: [{ key, row, name }]. */
+export const giftList = () => giftRows().map(r => ({ key: r.key, row: r.n, name: r.name }))
+
+/**
  * Everything the Gifts page shows, or null when the Princess has no Gift yet.
  * @returns {{key, n, name, intro, items, talents, innate, special, mishaps, built, missing}|null}
  */
@@ -60,7 +74,18 @@ export const giftView = actor => {
   const family = f => realRows(tables[GIFT_FAMILIES[f]]?.table).map(rowView)
   const level = levelOf(actor.system)
   const missing = Object.values(GIFT_FAMILIES).filter(f => !tables[f])
-  const special = family('special').map(s => ({ ...s, level: s.n, unlocked: s.n <= level }))
+  // Each level's ability: the one she took at that level (sheet/level-up.mjs), else her own Gift's of
+  // that number. One of another Gift (Abundant Gifts) carries that Gift's name.
+  const taken = actor.getFlag(FLAG_SCOPE, 'abilities') ?? {}
+  const ownRows = family('special')
+  const special = ownRows.map(s => {
+    const at = { level: s.n, unlocked: s.n <= level, from: '' }
+    const t = taken[s.n]
+    if (!t) return { ...s, ...at }
+    if (sameGift(t, { key, row: n })) return { ...(ownRows.find(r => r.n === t.n) ?? s), ...at }
+    const other = specialAbility(t, t.n)
+    return { n: t.n, name: other?.name ?? '', text: other?.text ?? '', ...at, from: giftRows().find(g => sameGift({ key: g.key, row: g.n }, t))?.name ?? '' }
+  })
   return {
     key,
     n,

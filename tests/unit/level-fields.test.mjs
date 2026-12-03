@@ -1,0 +1,122 @@
+// Levelling up, pure (chargen/level-fields.mjs), and its card (sheet/roll-cards.mjs). Invented Gifts.
+import { describe, expect, test } from 'vitest'
+import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
+import { cardView } from '../../scripts/sheet/roll-cards.mjs'
+
+/** Dice that give these totals in turn. */
+const dice = (...totals) => async () => {
+  const total = totals.shift()
+  return { total, dice: [total] }
+}
+
+describe('who changes her level, and what it leaves pending', () => {
+  test('only a Game Master', () => {
+    expect(levelChange({ from: 1, to: 2, isGM: false })).toEqual({ allowed: false })
+  })
+
+  test('a raise adds the levels gained to those pending', () => {
+    expect(levelChange({ from: 1, to: 3, isGM: true })).toEqual({ allowed: true, value: 3, pending: [2, 3] })
+    expect(levelChange({ from: 2, to: 3, isGM: true, pending: [2] })).toEqual({ allowed: true, value: 3, pending: [2, 3] })
+  })
+
+  test('a raise goes no higher than level 4, nor lowers one who stands above it', () => {
+    expect(MAX_LEVEL).toBe(4)
+    expect(levelChange({ from: 3, to: 9, isGM: true })).toEqual({ allowed: true, value: 4, pending: [4] })
+    expect(levelChange({ from: 6, to: 7, isGM: true })).toEqual({ allowed: true, value: 6, pending: [] })
+  })
+
+  test('a lowering drops the pending levels above it', () => {
+    expect(levelChange({ from: 4, to: 2, isGM: true, pending: [3, 4] })).toEqual({ allowed: true, value: 2, pending: [] })
+    expect(levelChange({ from: 3, to: 2, isGM: true, pending: [2, 3] })).toEqual({ allowed: true, value: 2, pending: [2] })
+  })
+
+  test('the level worked on is the lowest pending; done, it goes', () => {
+    expect(currentLevel({ pending: [3, 2] })).toBe(2)
+    expect(currentLevel({})).toBeNull()
+    expect(withoutLevel([2, 3], 2)).toEqual([3])
+  })
+})
+
+describe('each step of a new level', () => {
+  test('Heart Points: a d4, added to her most only', async () => {
+    const hp = await rollHp(dice(3))
+    expect(hp).toEqual({ roll: 3, dice: [3], gain: 3 })
+    expect(stepPatch('hp', hp, { hp: { value: 4, max: 6 } })).toEqual({ 'system.hp.max': 9 })
+    expect(stepPatch('hp', hp, { hp: { value: 4, max: 9 } }, -1)).toEqual({ 'system.hp.max': 6 })
+  })
+
+  test('Virtues: a d20 each in order; over the Virtue raises it by one', async () => {
+    const v = await rollVirtues(dice(12, 9, 9), { resolve: 10, grace: 9, wits: 8 })
+    expect(v).toEqual({ resolve: { roll: 12, before: 10, gain: 1 }, grace: { roll: 9, before: 9, gain: 0 }, wits: { roll: 9, before: 8, gain: 1 } })
+    expect(stepPatch('virtues', v, { virtues: { resolve: { value: 10 }, grace: { value: 9 }, wits: { value: 8 } } })).toEqual({ 'system.virtues.resolve.value': 11, 'system.virtues.wits.value': 9 })
+  })
+
+  test('a level is ready when Heart Points, Virtues and the ability have their results; the dice need none', () => {
+    const steps = stepsOf({ steps: { 2: { hp: { gain: 1 }, virtues: {} } } }, 2)
+    expect(hasStep(steps, 'dice')).toBe(true)
+    expect(levelReady(steps)).toBe(false)
+    expect(levelReady({ ...steps, ability: { n: 2 } })).toBe(true)
+  })
+})
+
+describe('which ability comes next', () => {
+  const own = { key: 'kettle', row: 3 }
+  const gifts = [{ key: 'kettle', row: 3, name: 'Kettle Song' }, { key: null, row: 5, name: 'Spoon Choir' }]
+
+  test('a Gift is the same by key when both have one, else by its Gifts row', () => {
+    expect(sameGift({ key: 'kettle', row: 1 }, { key: 'kettle', row: 9 })).toBe(true)
+    expect(sameGift({ key: null, row: 5 }, { key: null, row: 5 })).toBe(true)
+    expect(sameGift({ key: null, row: 5 }, { key: 'kettle', row: 3 })).toBe(false)
+  })
+
+  test('a level with none taken holds her own Gift\'s ability of its number', () => {
+    expect(abilitiesBelow({}, own, 3)).toEqual([{ key: 'kettle', row: 3, n: 1 }, { key: 'kettle', row: 3, n: 2 }])
+  })
+
+  test('her own Gift\'s next, and nothing past the fourth', () => {
+    expect(nextAbility({}, own, own, 2)).toEqual({ key: 'kettle', row: 3, n: 2 })
+    expect(nextAbility({ 2: { ...own, n: 2 }, 3: { ...own, n: 3 }, 4: { ...own, n: 4 } }, own, own, 5)).toBeNull()
+  })
+
+  test('without the option, only her own Gift\'s next', () => {
+    expect(abilityChoices({ abilities: {}, own, gifts, level: 2, abundant: false })).toEqual([{ key: 'kettle', row: 3, n: 2, own: true }])
+  })
+
+  test('with it, another Gift starts at its first; then each Gift goes on from where she is', () => {
+    expect(abilityChoices({ abilities: {}, own, gifts, level: 2, abundant: true })).toEqual([
+      { key: 'kettle', row: 3, n: 2, own: true },
+      { key: null, row: 5, n: 1, own: false, name: 'Spoon Choir' }
+    ])
+    const took = { 2: { key: null, row: 5, n: 1 } }
+    expect(abilityChoices({ abilities: took, own, gifts, level: 3, abundant: true }).map(c => [c.row, c.n])).toEqual([[3, 2], [5, 2]])
+  })
+})
+
+describe('the level-up card', () => {
+  const i18n = { L: k => k, F: (k, d) => `${k} ${JSON.stringify(d)}`, has: () => true, list: n => n.join(', ') }
+
+  test('a raise says the levels and carries the button to her sheet', () => {
+    const view = cardView('level-up', { kind: 'raise', name: 'Pip', actorId: 'abc', from: 1, to: 2 }, i18n)
+    expect(view.actorId).toBe('abc')
+    expect(view.title).toBe('PUMPKINCOACH.Level.RaiseTitle {"name":"Pip","level":2}')
+  })
+
+  test('a level done tells each step in the reader\'s words, the ability in the GM\'s', () => {
+    const view = cardView('level-up', {
+      kind: 'done',
+      name: 'Pip',
+      level: 2,
+      hp: { roll: 3, dice: [3], max: 9 },
+      virtues: [{ key: 'resolve', roll: 12, value: 11, up: true }, { key: 'grace', roll: 4, value: 9, up: false }],
+      ability: { n: 1, name: 'Spoon Hum', gift: 'Spoon Choir' }
+    }, i18n)
+    expect(view.actorId).toBeNull()
+    expect(view.lines).toEqual([
+      'PUMPKINCOACH.Level.CardHp {"roll":3,"max":9,"dice":"3"}',
+      'PUMPKINCOACH.Level.VirtueUp {"virtue":"PUMPKINCOACH.Sheet.Virtue.resolve","roll":12,"value":11}',
+      'PUMPKINCOACH.Level.VirtueSame {"virtue":"PUMPKINCOACH.Sheet.Virtue.grace","roll":4,"value":9}',
+      'PUMPKINCOACH.Level.AbilityOther {"n":1,"name":"Spoon Hum","gift":"Spoon Choir"}',
+      'PUMPKINCOACH.Level.DiceValue'
+    ])
+  })
+})

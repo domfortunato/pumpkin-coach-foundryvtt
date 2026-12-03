@@ -68,6 +68,7 @@
     <div class="pc-label" data-pc-tip="special">{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</div>
     {{#each gift.special}}{{#if unlocked}}
     <div class="pc-ability">
+      {{#if from}}<div class="pc-ability-from">{{from}}</div>{{/if}}
       <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
       <div class="pc-ability-text">{{text}}</div>
     </div>

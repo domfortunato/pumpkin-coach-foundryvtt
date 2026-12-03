@@ -245,6 +245,10 @@
 .pc-sheet .pc-pronouns-field input[type="text"] { flex: 1 1 auto; width: 0; }
 .pc-sheet .pc-level-field { flex: 0 0 auto; }
 .pc-sheet .pc-level-field input[type="number"] { width: 56px; text-align: center; }
+.pc-sheet .pc-level-field select { width: 56px; }
+.pc-sheet .pc-ability-from { font-size: var(--font-size-11); font-variant: small-caps; color: var(--pc-ink-soft); }
+.pc-sheet .pc-level-field .pc-level-text { display: inline-block; min-width: 2em; text-align: center; font-weight: bold; }
+.pc-sheet .pc-level-pending { margin-left: 4px; color: var(--pc-accent, currentColor); }
 /* The Theme (in the foot) and the Gift (on the Gifts page): each select as wide as its longest
    choice, so none is cut short (the user's ask, 2026-11-30), and never the page's width (2026-12-01). */
 .pc-sheet .pc-select-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -938,6 +942,7 @@
 .pc-dashboard .pc-party-table tr.pc-dragging td { opacity: 0.5; }
 .pc-dashboard .pc-party-table tr.pc-drop-target td { box-shadow: inset 0 2px 0 var(--pc-accent); background: var(--pc-soft); }
 .pc-dashboard .pc-party-num { text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pc-dashboard .pc-level-badge { margin-left: 2px; font-size: 0.8em; color: var(--color-level-warning, #c89632); }
 .pc-dashboard .pc-party-pick { width: 24px; text-align: center; }
 .pc-dashboard .pc-party-order { width: 40px; white-space: nowrap; color: var(--pc-ink-soft); }
 /* The name in the body face, bold, so it reads at the 15px of the cells around it. */

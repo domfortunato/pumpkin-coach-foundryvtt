@@ -1,0 +1,6 @@
+{{!-- A level-up (sheet/level-up.mjs): a raise, with a button to her sheet, or a level's steps done. --}}
+<div class="pc-chat pc-chat-level-up">
+  <h3 class="pc-chat-title"><i class="fa-solid fa-arrow-up" inert></i> {{title}}</h3>
+  {{#each lines}}<p class="pc-chat-line">{{this}}</p>{{/each}}
+  {{#if actorId}}<button type="button" class="pc-chat-open" data-pc-open-sheet="{{actorId}}"><i class="fa-solid fa-user" inert></i> {{openLabel}}</button>{{/if}}
+</div>

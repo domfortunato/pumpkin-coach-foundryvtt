@@ -1,4 +1,4 @@
-/* global foundry */
+/* global foundry, game, ui */
 /**
  * The system's data: one TypeDataModel per Actor and Item type. A schema is strict, so a field not
  * declared here is dropped on write, and every HTML field must also be listed in system.json's
@@ -11,6 +11,8 @@
  * is stored.
  */
 import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
+import { FLAG_SCOPE } from '../constants.mjs'
+import { levelChange } from '../chargen/level-fields.mjs'
 
 const fields = foundry.data.fields
 
@@ -73,6 +75,31 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     const armor = source?.armor
     if (armor && typeof armor === 'object' && !('override' in armor) && Number(armor.value) > 0) armor.override = Math.trunc(Number(armor.value))
     return super.migrateData(source)
+  }
+
+  /**
+   * A change of her level, on the writing client (core page 45; chargen/level-fields.mjs): only a
+   * Game Master's is written, a raise goes no higher than level 4, and her pending level-ups follow
+   * (a raise adds the levels gained, a lowering drops those above it).
+   */
+  async _preUpdate (changes, options, user) {
+    if ((await super._preUpdate(changes, options, user)) === false) return false
+    const to = foundry.utils.getProperty(changes, 'system.level.value')
+    if (to === undefined) return undefined
+    const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
+    const state = this.parent?.getFlag?.(FLAG_SCOPE, 'levelUp') ?? {}
+    const change = levelChange({ from: this.level?.value, to, isGM, pending: state.pending })
+    if (!change.allowed) {
+      delete changes.system.level
+      if (user?.id === game.user?.id) ui.notifications?.warn('PUMPKINCOACH.Level.GMOnly', { localize: true })
+      return undefined
+    }
+    foundry.utils.setProperty(changes, 'system.level.value', change.value)
+    foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.levelUp.pending`, change.pending)
+    // The raise's card is posted once the update lands, by this client (main.mjs, updateActor).
+    const from = Math.max(1, Math.floor(Number(this.level?.value) || 1))
+    if (change.value > from) options.pcLevelRaise = { from, to: change.value }
+    return undefined
   }
 
   /**

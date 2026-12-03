@@ -37,7 +37,13 @@
       </label>
       <label class="pc-id-field pc-level-field" data-pc-tip="level">
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Level"}}</span>
-        <input type="number" name="system.level.value" value="{{level}}" min="1" step="1">
+        {{!-- Only a Game Master sets her level (core page 45): 1 to 4, and a level she already stands at above that. --}}
+        {{#if isGM}}
+        <select name="system.level.value" data-dtype="Number">{{selectOptions levelOptions selected=level}}</select>
+        {{else}}
+        <span class="pc-level-text">{{level}}</span>
+        {{/if}}
+        {{#if levelPending}}<i class="fa-solid fa-arrow-up pc-level-pending" data-tooltip-text="{{levelPending}}" aria-label="{{levelPending}}"></i>{{/if}}
       </label>
     </div>
     {{#unless limited}}

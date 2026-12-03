@@ -20,6 +20,7 @@ import { currentSession, giftKeys, heartDiceFree, heartKeys } from '../sheet/rol
 import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
+import { currentLevel } from '../chargen/level-fields.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -80,6 +81,8 @@ export const rowFor = (actor, index, gifts = giftRows()) => {
     pronouns: sys.pronouns?.value ?? '',
     gift: gift?.name ?? key ?? '',
     level,
+    // A level the GM raised her to that she has still to work through (sheet/level-up.mjs).
+    levelPending: currentLevel(actor.getFlag?.(FLAG_SCOPE, 'levelUp')),
     hp: { ...hp, tone: hpTone(hp.value, hp.max) },
     virtues,
     armor: Number(sys.armor?.value) || 0,
