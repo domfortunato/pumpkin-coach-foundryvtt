@@ -116,6 +116,13 @@
       "CharactersHint": "One character a line: Name | HP | SAVE | Armor | attack | description, with \" // \" between paragraphs. Each attack with its die in brackets, such as Spout (d4), becomes a weapon the character's sheet rolls.",
       "CharactersStatus": "{new} new, {replace} to rebuild, {keep} kept",
       "CharactersShort": "Read {n} of the {expected} expected: check the box against the book.",
+      "ItemsDone": "Rulebook items: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
+      "ItemsKept": "Items kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
+      "BuildsItems": {
+        "one": "builds {n} item",
+        "other": "builds {n} items"
+      },
+      "ScrollsFolder": "Scrolls",
       "CharactersDone": "Other Characters: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "CharactersKept": "Kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
       "CharactersFolder": "Other Characters",

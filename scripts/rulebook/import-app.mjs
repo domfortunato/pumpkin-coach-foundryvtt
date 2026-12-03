@@ -12,6 +12,7 @@ import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
 import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
+import { itemCount, writeItems } from './world-items.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { numberList, plural } from '../i18n.mjs'
 
@@ -111,6 +112,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const status = unset ? 'unset' : tableStatus({ key: specKey(t), name })
     const complete = !unset && !t.missing.length && !t.duplicates.length
     const loaded = this.#loaded
+    // The books' magic things a Build makes from these rows (world-items.mjs), as read.
+    const things = unset ? 0 : itemCount(specKey(t), t.rows)
     const unreadBooks = [...new Set([...t.refs, ...t.append.map(a => a.ref)].filter(r => !loaded.has(r.source)).map(r => bookName(r.source)))]
     return {
       index,
@@ -125,6 +128,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       unsetBooks: unset ? listOf(unreadBooks) : '',
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
+      items: things ? plural('PUMPKINCOACH.Import.BuildsItems', things) : '',
       checked: !(unset || status === 'keep' || !t.rows.length) && (this.#ticks.get(String(index)) ?? true),
       disabled: unset || status === 'keep' || !t.rows.length,
       text: this.#drafts.get(String(index)) ?? rowsToText(t.rows),
@@ -365,10 +369,16 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     })
     const button = form.querySelector('button[type="submit"]')
     if (button) button.disabled = true
+    // The relics' pages are matched against the Spells rows: as edited when ticked, else as read.
+    const spellsIndex = this.#tables.findIndex(t => specKey(t) === 'spells')
+    const spells = spellsIndex >= 0 ? (edited[spellsIndex] ?? this.#tables[spellsIndex].rows) : []
     let report
     let people
+    let things
     try {
-      report = await writeTables(chosen)
+      // The items first, so the tables built after them link their rows to them.
+      things = await writeItems(chosen.map(t => ({ ...t, key: specKey(t) })), { spells })
+      report = await writeTables(chosen, { links: things.links })
       people = await writeCharacters(adventures)
     } catch (err) {
       console.error('Pumpkin Coach | building the books\' tables failed', err)
@@ -382,6 +392,12 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
         format: { created: report.created.length, replaced: report.replaced.length, kept: report.kept.length }
       })
       if (report.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.KeptList', { format: { names: listOf(report.kept) } })
+    }
+    if (things.created.length + things.replaced.length + things.kept.length) {
+      ui.notifications.info('PUMPKINCOACH.Import.ItemsDone', {
+        format: { created: things.created.length, replaced: things.replaced.length, kept: things.kept.length }
+      })
+      if (things.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.ItemsKept', { format: { names: listOf(things.kept) } })
     }
     if (adventures.length) {
       ui.notifications.info('PUMPKINCOACH.Import.CharactersDone', {
@@ -401,7 +417,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#drafts.delete(`c${a.i}`)
     }
     await this.render()
-    return { ...report, characters: people }
+    return { ...report, characters: people, items: things }
   }
 }
 

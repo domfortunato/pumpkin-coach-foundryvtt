@@ -1,0 +1,217 @@
+/* global CONFIG, foundry, game */
+/**
+ * The books' magic things as world Items (the maintainer's ask, 2026-12-02; Part 4 of that day's
+ * plan): built from the rows of the tables they stand in, as the GM reviewed them, so a box corrected
+ * in the import corrects both the table and its items. In the Items folder "From your rulebook", one
+ * subfolder per table (named the table's name; the scrolls in one of their own), each found again by
+ * its flag, so a folder the GM renamed keeps its name.
+ *
+ * What each table's rows become (ITEM_TABLES, by the table's key; no name of the book's is here):
+ *   spells        a `spell` each, and a scroll of it ("Scroll — " and its name), one use
+ *   wondrous, hoard  a thing with its slots, text, and any die or Gift Dice its row gives; a shield
+ *                 by the plain word gives the book's Armor for a shield
+ *   relics        a thing with its own Gift Dice, pages of the spells its text names (matched
+ *                 against the Spells rows), and its recharge sentence
+ *   potions, herbs   a thing of one use (the uses flag 1 of 1)
+ *   weapons       a weapon with its die, slots and Gift Dice of its own
+ *
+ * The promises are the tables' (world-tables.mjs): a rebuild replaces an item only while its digest
+ * (flags.pumpkin-coach.rulebook.hash) still matches; one the GM changed, or made by hand with the
+ * key, is kept and reported. The tables built after the items link each row to its item, so a roll
+ * gives the item (writeTables' `links`).
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
+import { pageKey } from '../sheet/magic-rules.mjs'
+import { itemParts, keyOf, magicWeaponParts, spellParts } from './tables.mjs'
+
+const L = k => game.i18n.localize(k)
+
+/** The tables whose rows become items, by key, and what each row builds. */
+export const ITEM_TABLES = {
+  spells: 'spell',
+  'wondrous-items': 'gear',
+  hoard: 'gear',
+  relics: 'relic',
+  potions: 'consumable',
+  'herbs-mushrooms': 'consumable',
+  'enchanted-weapons': 'weapon'
+}
+
+/** The folder flag of the scrolls made from the Spells rows. */
+const SCROLLS = 'spells-scrolls'
+
+const escape = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const para = text => (String(text ?? '').trim() ? `<p>${escape(String(text).trim())}</p>` : '')
+const reEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The Spells rows as spells: { name, range, save, text }, those that read. */
+export const spellsOf = rows => (rows ?? []).map(r => spellParts(r.text)).filter(Boolean)
+
+/**
+ * The spells a relic's text names, longest name first so one name inside another is not taken for
+ * it, as pages: { key, name, range, save, text }.
+ */
+export const pagesNamed = (text, spells) => {
+  const pages = []
+  let rest = ` ${String(text ?? '')} `
+  for (const s of [...(spells ?? [])].sort((a, b) => b.name.length - a.name.length)) {
+    const re = new RegExp(`(^|[^\\p{L}])${reEscape(s.name)}(?=[^\\p{L}]|$)`, 'iu')
+    if (!re.test(rest)) continue
+    rest = rest.replace(re, '$1 ')
+    pages.push({ key: pageKey(s.name, pages), name: s.name, range: s.range ?? '', save: s.save ?? '', text: s.text ?? '' })
+  }
+  // In the order the text names them.
+  const at = name => String(text ?? '').toLowerCase().indexOf(name.toLowerCase())
+  return pages.sort((a, b) => at(a.name) - at(b.name))
+}
+
+/** A relic's recharge, as its text gives it: the sentence that opens with the word. */
+export const rechargeOf = text => String(text ?? '').match(/\bRecharge\b[^.]*\.?/i)?.[0].trim() ?? ''
+
+const dice = n => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(n) || 0)))
+
+/**
+ * What one table's rows build, Foundry-free: [{ key, n, data }], `n` the row number the item is
+ * linked from (none for a scroll), `data` the Item data. `words.scroll(name)` names a scroll.
+ * @param {string} tableKey  a key of ITEM_TABLES
+ * @param {{range:number[], text:string}[]} rows
+ * @param {{ spells?: object[], words: { scroll: (name:string) => string } }} options
+ */
+export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
+  const build = ITEM_TABLES[tableKey]
+  const out = []
+  const seen = new Map()
+  const keyFor = (prefix, name) => {
+    const slug = keyOf(name) || 'item'
+    const id = `${prefix}:${slug}`
+    const n = (seen.get(id) ?? 0) + 1
+    seen.set(id, n)
+    return n > 1 ? `${id}-${n}` : id
+  }
+  for (const row of rows ?? []) {
+    const n = row.range?.[0] ?? null
+    if (build === 'spell') {
+      const s = spellParts(row.text)
+      if (!s) continue
+      const system = { description: para(s.text), range: s.range ?? '', save: s.save ?? '' }
+      out.push({ key: keyFor(tableKey, s.name), n, data: { name: s.name, type: ITEM_TYPES.spell, system: { ...system, scroll: false } } })
+      out.push({ key: keyFor(SCROLLS, s.name), n: null, folder: SCROLLS, data: { name: words.scroll(s.name), type: ITEM_TYPES.spell, system: { ...system, scroll: true, uses: { value: 1, max: 1 } } } })
+      continue
+    }
+    const p = build === 'weapon' ? magicWeaponParts(row.text) : itemParts(row.text)
+    if (!p?.name) continue
+    const die = /^d\d+$/.test(p.die ?? '') ? p.die : ''
+    const system = {
+      description: para(p.text),
+      weight: p.slots ?? 0,
+      roll: { diceNum: 1, diceSize: die, diceBonus: '' },
+      magic: { dice: dice(p.gd), recharge: '' },
+      armor: SHIELD_RE.test(p.name) ? ARMOR_VALUES.shield : 0
+    }
+    const flags = {}
+    if (build === 'relic') {
+      system.spells = pagesNamed(p.text, spells)
+      system.magic.recharge = rechargeOf(p.text)
+    }
+    if (build === 'consumable') flags[FLAG_SCOPE] = { uses: { value: 1, max: 1 } }
+    out.push({ key: keyFor(tableKey, p.name), n, data: { name: p.name, type: ITEM_TYPES.gear, system, flags } })
+  }
+  return out
+}
+
+const hashText = text => {
+  let h = 5381
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+const stable = value => {
+  if (Array.isArray(value)) return value.map(stable)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]))
+  return value
+}
+
+/**
+ * A digest of an item, to tell whether the GM has changed it since it was built: its name, type,
+ * picture, system data and uses. The stored data, not the prepared.
+ */
+export const itemDigest = source => hashText(JSON.stringify(stable([source.name, source.type, source.img ?? '', source.system ?? {}, source.flags?.[FLAG_SCOPE]?.uses ?? null])))
+
+/** The world item built for this key, or null (the oldest, should a copy carry it too). */
+export const worldItem = key => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'key') === key)
+  .sort((a, b) => (a._stats?.createdTime ?? 0) - (b._stats?.createdTime ?? 0))[0] ?? null
+
+/** What a build would do to the item of this key: new, replace (built and unchanged, or cut off) or keep. */
+export const itemStatus = key => {
+  const item = worldItem(key)
+  if (!item) return 'new'
+  const flag = item.getFlag(FLAG_SCOPE, 'rulebook')
+  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
+  return flag.hash === itemDigest(item.toObject()) ? 'replace' : 'keep'
+}
+
+/** Every item built from the books, for probes: { name, key, type, table, folder }. */
+export const worldItems = () => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'rulebook'))
+  .map(i => ({ name: i.name, key: i.getFlag(FLAG_SCOPE, 'key'), type: i.type, table: i.getFlag(FLAG_SCOPE, 'rulebook')?.table ?? null, folder: i.folder?.name ?? null }))
+
+const itemFolder = async (flags, name, parent = null) => {
+  const [flag, value] = Object.entries(flags)[0]
+  const existing = game.folders.find(f => f.type === 'Item' && f.getFlag(FLAG_SCOPE, flag) === value)
+  if (existing) return existing
+  return CONFIG.Folder.documentClass.create({ name, type: 'Item', folder: parent?.id ?? null, flags: { [FLAG_SCOPE]: flags } })
+}
+
+/** How many items a table's rows build: the import window's "builds N items". */
+export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n } }).length : 0)
+
+/**
+ * Build the items of the tables given (each { key, name, rows, source? }) into the world, honouring
+ * itemStatus. `spells` are the Spells rows the relics' pages are matched against.
+ * @returns {Promise<{created:string[], replaced:string[], kept:string[], links:Record<string, Record<number, string>>}>}
+ */
+export const writeItems = async (tables, { spells = [] } = {}) => {
+  const report = { created: [], replaced: [], kept: [], links: {} }
+  const words = { scroll: name => `${L('PUMPKINCOACH.Magic.ScrollPrefix')}${name}` }
+  const spellList = spellsOf(spells)
+  let root = null
+  for (const t of tables) {
+    const tableKey = t.key ?? keyOf(t.name)
+    if (!ITEM_TABLES[tableKey] || !t.rows?.length) continue
+    const built = itemsFromRows(tableKey, t.rows, { spells: spellList, words })
+    if (!built.length) continue
+    root ??= await itemFolder({ rulebookItemsFolder: true }, L('PUMPKINCOACH.Import.Folder'))
+    const folders = {}
+    const folderOf = async flag => {
+      folders[flag] ??= await itemFolder({ rulebookItems: flag }, flag === SCROLLS ? L('PUMPKINCOACH.Import.ScrollsFolder') : t.name, root)
+      return folders[flag]
+    }
+    const links = report.links[tableKey] = {}
+    for (const b of built) {
+      if (itemStatus(b.key) === 'keep') {
+        const kept = worldItem(b.key)
+        if (kept && b.n !== null) links[b.n] = kept.uuid
+        report.kept.push(b.data.name)
+        continue
+      }
+      const ref = t.refs?.[0] ?? null
+      const flags = foundry.utils.mergeObject(b.data.flags ?? {}, {
+        [FLAG_SCOPE]: { key: b.key, rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, table: tableKey, built: game.system?.version ?? null } }
+      }, { inplace: false })
+      let item = worldItem(b.key)
+      if (item) {
+        // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
+        await item.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
+        await item.update({ name: b.data.name, system: b.data.system, flags }, { diff: false, recursive: false })
+        report.replaced.push(b.data.name)
+      } else {
+        const folder = await folderOf(b.folder ?? tableKey)
+        item = await CONFIG.Item.documentClass.create({ ...b.data, folder: folder.id, flags })
+        report.created.push(b.data.name)
+      }
+      await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject()))
+      if (b.n !== null) links[b.n] = item.uuid
+    }
+  }
+  return report
+}

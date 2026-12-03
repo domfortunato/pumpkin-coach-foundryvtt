@@ -21,7 +21,7 @@
 .pc-import .pc-table summary { display: flex; align-items: center; gap: 8px; padding: 3px 2px; cursor: pointer; }
 .pc-import .pc-table summary input { flex: 0 0 auto; margin: 0; }
 .pc-import .pc-name { flex: 1; font-weight: bold; }
-.pc-import .pc-page, .pc-import .pc-status { color: var(--color-text-secondary); font-size: var(--font-size-12); }
+.pc-import .pc-page, .pc-import .pc-status, .pc-import .pc-items { color: var(--color-text-secondary); font-size: var(--font-size-12); }
 .pc-import .pc-count { font-size: var(--font-size-12); font-variant-numeric: tabular-nums; }
 .pc-import .pc-count.pc-short { color: var(--color-level-error); font-weight: bold; }
 .pc-import .pc-keep .pc-status { color: var(--color-level-warning); }

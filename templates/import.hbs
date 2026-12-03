@@ -52,6 +52,7 @@
           {{else}}
           <span class="pc-count {{#unless this.complete}}pc-short{{/unless}}">{{this.count}} / {{this.expected}}</span>
           <span class="pc-status">{{this.statusLabel}}</span>
+          {{#if this.items}}<span class="pc-items">{{this.items}}</span>{{/if}}
           {{/if}}
         </summary>
         {{#if this.missing}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.MissingLine" rows=this.missing}}</p>{{/if}}

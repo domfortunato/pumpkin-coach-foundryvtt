@@ -625,21 +625,33 @@ const GD_COUNT = /(\d+)\s*GD\b/i
 
 /**
  * A magic thing's row: "Name (1): (2 GD) text" or "Name: text" ->
- * { name: "Name", slots: 1, gd: 2, text: "text" }; the slots and Gift Dice null when not given.
- * The text keeps any bracket after the colon that is not the Gift Dice.
+ * { name: "Name", slots: 1, gd: 2, die: null, text: "text" }; the slots, Gift Dice and die null when
+ * not given. Brackets right after the colon are read when every one of them is slots (a lone
+ * number), a Gift Dice count, or a damage die with or without a Gift Dice count after a comma, a
+ * colon after them dropped; otherwise the text keeps them all.
  */
 export const itemParts = text => {
   const { name, rest } = colonParts(text)
   if (!name) return null
   const slot = name.match(/\s*\((\d)\)$/)
-  const lead = rest.match(/^\(([^)]*)\)\s*/)
-  const gd = lead ? lead[1].match(GD_COUNT) : null
-  return {
-    name: slot ? name.slice(0, slot.index).trim() : name,
-    slots: slot ? Number(slot[1]) : null,
-    gd: gd ? Number(gd[1]) : null,
-    text: gd && lead[1].trim() === gd[0].trim() ? rest.slice(lead[0].length).trim() : rest
+  const parts = { name: slot ? name.slice(0, slot.index).trim() : name, slots: slot ? Number(slot[1]) : null, gd: null, die: null, text: rest }
+  const found = { slots: parts.slots, gd: null, die: null }
+  let body = rest
+  let read = false
+  for (let lead = body.match(/^\(([^)]*)\)\s*:?\s*/); lead; lead = body.match(/^\(([^)]*)\)\s*:?\s*/)) {
+    const inner = lead[1].trim()
+    const gd = inner.match(GD_COUNT)
+    const die = inner.match(/^(\d*d\d+)\s+damage\b/i)
+    if (/^\d$/.test(inner) && found.slots === null) found.slots = Number(inner)
+    else if (die) {
+      found.die = die[1].toLowerCase().replace(/^1d/, 'd')
+      if (gd) found.gd = Number(gd[1])
+    } else if (gd && inner === gd[0].trim()) found.gd = Number(gd[1])
+    else return parts
+    body = body.slice(lead[0].length)
+    read = true
   }
+  return read ? { ...parts, ...found, text: body.trim() } : parts
 }
 
 /**

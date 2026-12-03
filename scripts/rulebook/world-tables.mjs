@@ -80,11 +80,17 @@ export const tableStatus = t => {
   return flag.hash === digest(table) ? 'replace' : 'keep'
 }
 
-/** Rows, shaped for their kind, as TableResult data. */
-export const resultData = (kind, rows) => rows.map(r => {
+/**
+ * Rows, shaped for their kind, as TableResult data. A row with a link in `links` (its first number:
+ * the uuid of the item built from it, world-items.mjs) is a DOCUMENT result, so a roll gives the item;
+ * it keeps its name and text, so the table reads the same.
+ */
+export const resultData = (kind, rows, links = {}) => rows.map(r => {
   const s = shapeRow(kind, r)
+  const uuid = links?.[r.range[0]] ?? null
   return {
-    type: CONST.TABLE_RESULT_TYPES.TEXT,
+    type: uuid ? CONST.TABLE_RESULT_TYPES.DOCUMENT : CONST.TABLE_RESULT_TYPES.TEXT,
+    ...(uuid ? { documentUuid: uuid } : {}),
     name: s.name,
     description: s.description ? `<p>${foundry.utils.escapeHTML(s.description)}</p>` : '',
     range: [r.range[0], r.range[1]],
@@ -137,11 +143,12 @@ const sectionFor = t => t.section ?? sectionOf(specByKey(keyFor(t)) ?? t)
  * replaced, everything else kept. A per-Gift table (`gift` set) goes in the Gifts subfolder, any
  * other in its section's folder (`sectionTitle` names an adventure's). A table, built or kept, that
  * still stands in the root folder while its section has a subfolder moves there; one the GM moved
- * elsewhere stays.
+ * elsewhere stays. `links` (by table key, then row number: an item's uuid) make linked rows
+ * DOCUMENT results.
  * @param {{name:string, key?:string, kind?:string, formula?:string|null, gift?:number, family?:string, giftKey?:string, section?:string, sectionTitle?:string, refs?:object[], pages?:any[], rows:{range:number[], text:string}[]}[]} tables
  * @returns {Promise<{created:string[], replaced:string[], kept:string[]}>}
  */
-export const writeTables = async tables => {
+export const writeTables = async (tables, { links = {} } = {}) => {
   const report = { created: [], replaced: [], kept: [] }
   const folder = await tableFolder()
   let gifts = null
@@ -157,7 +164,7 @@ export const writeTables = async tables => {
       report.kept.push(t.name)
       continue
     }
-    const results = resultData(t.kind, t.rows)
+    const results = resultData(t.kind, t.rows, links[keyFor(t)])
     const formula = t.formula ?? `1d${Math.max(...t.rows.map(r => r.range[1]))}`
     const ref = t.refs?.[0] ?? refsOf(t)[0] ?? null
     const flags = {

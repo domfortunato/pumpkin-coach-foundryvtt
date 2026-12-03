@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, foundry */
+/* global CONST, fromUuidSync, game, document, foundry */
 // dev:import: the import window on the GM's three books, from the button at the foot of the Rollable
 // Tables sidebar. Read finds every catalogued table complete (nothing missing, nothing unread,
 // nothing doubled); a Build over the built world replaces each table in place (no new table, the same
@@ -9,6 +9,7 @@
 // The books' stat blocks: Read finds every adventure complete, with a fold each; Build makes them
 // characters in Other Characters, a subfolder per adventure, each with its stats, an attack that rolls
 // and a picture; a rebuild replaces them in place and keeps one the GM has edited.
+// The books' magic things: Build makes them items, filed by table, each row of their tables linked.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
@@ -19,6 +20,7 @@ try {
   const cat = systemScript('rulebook/catalogue.mjs')
   const wt = systemScript('rulebook/world-tables.mjs')
   const wa = systemScript('rulebook/world-actors.mjs')
+  const wi = systemScript('rulebook/world-items.mjs')
 
   // The read itself, through the API: every table complete.
   const read = await page.evaluate(async () => {
@@ -179,6 +181,37 @@ try {
   }, wa)
   p.check(kept.kept === 1 && kept.edit && kept.created === 0, 'a character the GM edited is kept by a rebuild, the others replaced', kept)
   p.check(kept.status === 'replace', 'with the edit undone, the character is the book\'s again', kept.status)
+
+  // The books' magic things, built before their tables: each table that holds things has its rows
+  // linked to them, the items sealed, in the Items folder's subfolders; spells come with scrolls.
+  const things = await page.evaluate(async (wi) => {
+    const { ITEM_TABLES, itemDigest } = await import(wi)
+    const api = game.pumpkinCoach
+    const built = game.items.filter(i => i.getFlag('pumpkin-coach', 'rulebook'))
+    const tables = Object.keys(ITEM_TABLES).map(k => api.worldTableByKey(k)).filter(Boolean)
+    const rows = tables.flatMap(t => [...t.results])
+    const linked = rows.filter(r => r.type === CONST.TABLE_RESULT_TYPES.DOCUMENT)
+    const dead = linked.filter(r => !fromUuidSync(r.documentUuid)).length
+    const root = game.folders.find(f => f.type === 'Item' && f.getFlag('pumpkin-coach', 'rulebookItemsFolder'))
+    return {
+      items: built.length,
+      tables: tables.length,
+      rows: rows.length,
+      linked: linked.length,
+      dead,
+      spells: built.filter(i => i.type === 'spell' && !i.system.scroll).length,
+      scrolls: built.filter(i => i.type === 'spell' && i.system.scroll).length,
+      relicPages: built.filter(i => i.system.magic?.dice > 0 && i.system.spells?.length).length,
+      filed: Boolean(root) && built.every(i => i.folder?.folder?.id === root.id),
+      sealed: built.filter(i => i.getFlag('pumpkin-coach', 'rulebook')?.hash === itemDigest(i.toObject())).length,
+      api: api.worldItems().length
+    }
+  }, wi)
+  p.check(things.tables === 7 && things.items > 0, `Build makes the books' magic things items (${things.items} from ${things.tables} tables)`, things)
+  p.check(things.linked >= things.rows - 2 && things.dead === 0, 'nearly every row of those tables links its item, and every link opens one', { rows: things.rows, linked: things.linked, dead: things.dead })
+  p.check(things.spells > 0 && things.scrolls === things.spells, 'each spell comes with a scroll of it', { spells: things.spells, scrolls: things.scrolls })
+  p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)
+  p.check(things.filed && things.sealed === things.items && things.api === things.items, "they stand in the Items folder's subfolders, every digest matching", things)
 
   // Put the row back: the table reads as the book's again.
   await page.evaluate(({ id, row, was }) => game.tables.get(id).results.get(row).update(was), edited)

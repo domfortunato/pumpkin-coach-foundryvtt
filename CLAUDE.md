@@ -979,6 +979,25 @@ Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept 
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its
 browser proof is pending.
 
+**The books' magic things are built as items** (the maintainer's ask, 2026-12-02;
+`rulebook/world-items.mjs`). A Build makes items from the rows of the ticked tables that hold
+things (`ITEM_TABLES`: the Spells, Wondrous Items, the adventure's Hoard, Relics, Potions, Herbs &
+Mushrooms, Enchanted Weapons), **before** the tables, and then builds those tables with each such
+row a `DOCUMENT` result linking its item (the row keeps its name and text), so a roll gives the
+item. A spell row makes a `spell` and a scroll of it ("Scroll — " and the name, one use; the
+scroll is linked from no row). A thing gets its slots, text and the die and Gift Dice of its own
+read from the brackets after its colon (`itemParts`, all brackets or none); a potion or herb one
+use (the uses flag 1 of 1); a thing named a shield the book's shield Armor; a relic its pages,
+the Spells rows its text names (longest name first, matched as whole words, against the Spells
+rows as edited when that table is ticked, else as read), and its recharge sentence. Items land in
+the Items folder "From your rulebook", a subfolder per table named by the table (the scrolls in
+"Scrolls"), each folder found again by its flag. The promises are the tables': key
+`<table key>:<slug>` (scrolls `spells-scrolls:<slug>`), `rulebook.hash` a digest of the stored
+name, type, picture, system and uses, replaced in place only while it matches, a kept item still
+linked from its row and reported by name, the digest cleared first and written last. The import
+shows "builds N items" on each such table; `game.pumpkinCoach.worldItems()` lists them; the settle
+script builds when none exist.
+
 ## The generator (2026-11-29)
 
 **Create a Princess**, at the foot of the Actors sidebar for the GM (and for players when the

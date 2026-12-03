@@ -317,9 +317,12 @@ test('a spell keeps its first line apart from its text', () => {
 })
 
 test('a magic thing\'s row: its name, slots and Gift Dice', () => {
-  expect(itemParts('Kettle (1): (2 GD) Whistles a tune.')).toEqual({ name: 'Kettle', slots: 1, gd: 2, text: 'Whistles a tune.' })
-  expect(itemParts('Tea Cosy: Keeps it warm.')).toEqual({ name: 'Tea Cosy', slots: null, gd: null, text: 'Keeps it warm.' })
-  expect(itemParts('Spoon: (2) (d6 stirring) Stirs.')).toEqual({ name: 'Spoon', slots: null, gd: null, text: '(2) (d6 stirring) Stirs.' })
+  expect(itemParts('Kettle (1): (2 GD) Whistles a tune.')).toEqual({ name: 'Kettle', slots: 1, gd: 2, die: null, text: 'Whistles a tune.' })
+  expect(itemParts('Tea Cosy: Keeps it warm.')).toEqual({ name: 'Tea Cosy', slots: null, gd: null, die: null, text: 'Keeps it warm.' })
+  expect(itemParts('Spoon: (2) (d6 stirring) Stirs.')).toEqual({ name: 'Spoon', slots: null, gd: null, die: null, text: '(2) (d6 stirring) Stirs.' })
+  // Slots and a damage die after the colon, then a colon of their own.
+  expect(itemParts('Ladle: (2) (d8 damage): Clangs on pots.')).toEqual({ name: 'Ladle', slots: 2, gd: null, die: 'd8', text: 'Clangs on pots.' })
+  expect(itemParts('Fork: (d4 damage, 1 GD) Prongs.')).toEqual({ name: 'Fork', slots: null, gd: 1, die: 'd4', text: 'Prongs.' })
   expect(itemParts('no name at all')).toBeNull()
   expect(colonParts('Big Kettle (1): text').name).toBe('Big Kettle (1)')
   expect(shapeRow('item', { range: [1, 1], text: 'Kettle (1): (2 GD) Whistles.' })).toEqual({ range: [1, 1], name: 'Kettle', description: 'Kettle (1): (2 GD) Whistles.' })
