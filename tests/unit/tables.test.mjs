@@ -1,6 +1,6 @@
 // The parser over invented pages laid out the way the books lay out their tables. No book text here.
 import { expect, test } from 'vitest'
-import { choices, colonParts, giftName, keyOf, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseTable, rowsToText, shapeRow, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
+import { HEAD_SEPARATOR, choices, colonParts, giftName, itemParts, keyOf, magicWeaponParts, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseTable, rowsToText, shapeRow, spellParts, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 5 points per character, unless a width is given; 9-point text. */
@@ -249,4 +249,84 @@ test('blocks: three blocks of text side by side under one row of headings, each 
   expect(out.missing).toEqual([])
   // A block whose book is not read is unread, not missing.
   expect(parseTable(spec, {}, { loaded: new Set(['dragon']) }).unread).toEqual([1, 2, 3])
+})
+
+test('a number set with no space after its period, or split in two by the PDF, still starts its entry', () => {
+  const items = [it('1. Teapot', 20, 60), it('2.Kettle', 20, 75), it('1 3. Saucer', 20, 90), it('1.5 cups of flour', 20, 105)]
+  const rows = parseRegion(items, { pageWidth: WIDTH, first: 1, last: 13 })
+  expect(rows.map(e => [e.n, e.text])).toEqual([[1, 'Teapot'], [2, 'Kettle'], [13, 'Saucer 1.5 cups of flour']])
+})
+
+test('two entries on one line, where three or more numbers line up, are two segments', () => {
+  const items = [it('1. Fork', 20, 60), it('4. Ladle', 70, 60), it('2. Knife', 20, 75), it('5. Whisk', 70, 75), it('3. Grater and', 20, 90, 49), it('6. Sieve', 70, 90)]
+  const rows = parseRegion(items, { pageWidth: WIDTH, first: 1, last: 6 })
+  expect(rows.map(e => e.n).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6])
+  expect(rows.find(e => e.n === 3).text).toBe('Grater and')
+})
+
+test('a list set on a slant is read as one column', () => {
+  // Each entry starts further right than the last, so far that the third reads as a column of its own.
+  const items = [it('1. Jam: on toast', 100, 60), it('every morning.', 110, 72), it('2. Honey: in tea', 115, 84), it('when it rains.', 125, 96), it('3. Butter: soft', 130, 108), it('and salted.', 120, 120)]
+  expect(parseRegion(items, { pageWidth: WIDTH, first: 1, last: 3 }).map(e => e.text).at(-1)).toBe('Butter: soft')
+  expect(parseRegion(items, { pageWidth: WIDTH, first: 1, last: 3, columns: 1 }).map(e => e.text)).toEqual(['Jam: on toast every morning.', 'Honey: in tea when it rains.', 'Butter: soft and salted.'])
+})
+
+test('a short list nested in an entry stays in it, and read alone it is fenced off from its neighbours', () => {
+  // Two columns; the right one's second entry holds a d3 set in the same column, as the book sets it.
+  const items = [
+    ...['Mixing Bowl', 'Rolling Pin', 'Sugar Bowl', 'Tea Towel'].map((name, i) => it(`${i + 1}. ${name}: kitchen.`, 20, 60 + i * 15)),
+    it('5. Cake Stand: tall.', 200, 60), it('it wobbles.', 200, 72),
+    it('6. Biscuit Tin: roll a d3:', 200, 87), it('1. Ginger', 200, 99), it('2. Oat', 200, 111), it('3. Shortbread', 200, 123),
+    it('7. Egg Timer: rings.', 200, 138), it('it rings loudly.', 200, 150)
+  ]
+  const parent = parseRegion(items, { pageWidth: WIDTH, first: 1, last: 7, nested: true, named: true })
+  expect(parent.map(e => e.n)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  expect(parent[5].text).toBe('Biscuit Tin: roll a d3: 1. Ginger 2. Oat 3. Shortbread')
+  expect(parent[6].text).toBe('Egg Timer: rings. it rings loudly.')
+  // Read alone, the right column's own numbers fence the short list in.
+  const inner = parseRegion(items, { pageWidth: WIDTH, region: { x: [0.45, 1] }, first: 1, last: 3, fence: true })
+  expect(inner.map(e => e.text)).toEqual(['Ginger', 'Oat', 'Shortbread'])
+  expect(parseRegion(items, { pageWidth: WIDTH, region: { x: [0.45, 1] }, first: 1, last: 3 }).at(-1).text).toBe('Shortbread 7. Egg Timer: rings. it rings loudly.')
+})
+
+test('a gap the book\'s own table leaves is not missing', () => {
+  const items = [it('2. Fog', 20, 60), it('3-10. Drizzle', 20, 75), it('12. Snow', 20, 90)]
+  const spec = { refs: [ref(1)], first: 2, last: 12 }
+  expect(parseTable(spec, book({ 1: items })).missing).toEqual([11])
+  expect(parseTable({ ...spec, gaps: [11] }, book({ 1: items })).missing).toEqual([])
+})
+
+test('paragraphs with a label of their own on each page ref', () => {
+  const items = [it('first Tea goes cold.', 20, 60, 100, 9), it('It stays cold.', 20, 72), it('second Milk goes off.', 20, 90), it('third The pot cracks.', 20, 110)]
+  const refs = [['first', 'second'], ['second', 'third'], ['third', null]].map(([label, until]) => ({ ...ref(1), label, until }))
+  const { rows, missing } = parseTable({ kind: 'paragraphs', refs }, book({ 1: items }))
+  expect(missing).toEqual([])
+  expect(rows.map(r => r.text)).toEqual(['Tea goes cold. It stays cold.', 'Milk goes off.', 'The pot cracks.'])
+})
+
+test('a spell keeps its first line apart from its text', () => {
+  const items = [it('1. Soup Storm Range: Nearby, Save: WITS', 20, 60), it('A cloud of soup', 20, 72), it('falls on [DICE] foes.', 20, 84), it('2. Toast Range: [DICE]', 20, 100), it('Toast appears.', 20, 112)]
+  const { rows } = parseTable({ kind: 'spell', refs: [ref(1)], first: 1, last: 2 }, book({ 1: items }))
+  expect(rows[0].text).toBe(`Soup Storm Range: Nearby, Save: WITS${HEAD_SEPARATOR}A cloud of soup falls on [DICE] foes.`)
+  expect(spellParts(rows[0].text)).toEqual({ name: 'Soup Storm', range: 'Nearby', save: 'WITS', text: 'A cloud of soup falls on [DICE] foes.' })
+  expect(spellParts(rows[1].text)).toEqual({ name: 'Toast', range: '[DICE]', save: null, text: 'Toast appears.' })
+  // Typed without the separator, the range is its first word.
+  expect(spellParts('Toast Range: Self Toast appears.')).toEqual({ name: 'Toast', range: 'Self', save: null, text: 'Toast appears.' })
+  expect(spellParts('No range here')).toBeNull()
+  expect(shapeRow('spell', { range: [1, 1], text: rows[0].text })).toEqual({ range: [1, 1], name: 'Soup Storm', description: rows[0].text })
+})
+
+test('a magic thing\'s row: its name, slots and Gift Dice', () => {
+  expect(itemParts('Kettle (1): (2 GD) Whistles a tune.')).toEqual({ name: 'Kettle', slots: 1, gd: 2, text: 'Whistles a tune.' })
+  expect(itemParts('Tea Cosy: Keeps it warm.')).toEqual({ name: 'Tea Cosy', slots: null, gd: null, text: 'Keeps it warm.' })
+  expect(itemParts('Spoon: (2) (d6 stirring) Stirs.')).toEqual({ name: 'Spoon', slots: null, gd: null, text: '(2) (d6 stirring) Stirs.' })
+  expect(itemParts('no name at all')).toBeNull()
+  expect(colonParts('Big Kettle (1): text').name).toBe('Big Kettle (1)')
+  expect(shapeRow('item', { range: [1, 1], text: 'Kettle (1): (2 GD) Whistles.' })).toEqual({ range: [1, 1], name: 'Kettle', description: 'Kettle (1): (2 GD) Whistles.' })
+})
+
+test('an enchanted weapon\'s row: its name, slots, damage die and Gift Dice', () => {
+  expect(magicWeaponParts('LADLE OF DOOM (2) : (d12 damage, 3 GD) Stirs the soup.')).toEqual({ name: 'Ladle of Doom', slots: 2, die: 'd12', gd: 3, text: 'Stirs the soup.' })
+  expect(magicWeaponParts('BUTTER KNIFE (1) : (d6 damage) Spreads.')).toEqual({ name: 'Butter Knife', slots: 1, die: 'd6', gd: null, text: 'Spreads.' })
+  expect(magicWeaponParts('A spoon with no die')).toBeNull()
 })

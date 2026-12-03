@@ -1,8 +1,8 @@
 // The catalogue's own consistency: structure, not the books.
 import { expect, test } from 'vitest'
-import { ALL_SPECS, RULEBOOK, SOURCES, TABLES, cataloguePage, refsOf, resolveSpec, specKey, tableSpec } from '../../scripts/rulebook/catalogue.mjs'
+import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, RULEBOOK, SECTION_KEYS, SOURCES, TABLES, cataloguePage, refsOf, resolveSpec, sectionInRoot, sectionOf, sectionOrder, sectionParent, specKey, tableSpec } from '../../scripts/rulebook/catalogue.mjs'
 
-const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks'])
+const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell'])
 const listLike = t => t.kind === 'list' || t.kind === 'headed' || t.kind === 'amounts'
 
 test('every spec has a unique key and pages inside its book', () => {
@@ -33,12 +33,18 @@ test('dice match the numbers, lists have a count, kinds are known', () => {
       expect(t.count, id).toBeGreaterThan(0)
       continue
     }
+    // 2d6 tables run 2 to 12; every other table from 1.
+    if (t.formula === '2d6') {
+      expect([t.first, t.last], id).toEqual([2, 12])
+      continue
+    }
     expect(t.first, id).toBe(1)
     // A null formula follows the rows built (the Gifts and their shared tables, which grow with the supplements).
     if (t.formula !== null) expect(t.formula, id).toBe(`1d${t.last}`)
     if (t.kind === 'paragraphs') {
       expect(refsOf(t).length, id).toBe(t.last)
-      expect(t.label, id).toBeTruthy()
+      // One label for every page, or each page its own.
+      expect(Boolean(t.label) || refsOf(t).every(r => r.label), id).toBe(true)
     }
     if (t.kind === 'blocks') {
       expect(refsOf(t).length, id).toBe(t.last)
@@ -108,5 +114,35 @@ test('lookups', () => {
 
 test("the tables the sheet reads are grouped as the sheet's", () => {
   const sheet = ALL_SPECS.filter(t => t.group === 'sheet').map(t => t.name).sort()
-  expect(sheet).toEqual(['Ailments', 'Heart Points', 'Virtue Examples'])
+  expect(sheet).toEqual(['Ailments', 'Heart Points', 'Trauma', 'Virtue Examples'])
+})
+
+test('every table has a section the import, the folders and the dashboard know', () => {
+  const adventures = new Set(MONSTER_SPECS.map(m => `adventure:${m.key}`))
+  for (const t of ALL_SPECS) {
+    const s = sectionOf(t)
+    expect(SECTION_KEYS.includes(s) || adventures.has(s) || s === 'gifts' || s === 'gift', `${specKey(t)}: ${s}`).toBe(true)
+  }
+  // The book's other tables each name theirs, and none is a creation table.
+  for (const t of BOOK_TABLES) expect(t.section && !['creation', 'sheet'].includes(t.section), t.name).toBe(true)
+  expect(sectionOf(tableSpec('Gear Prices'))).toBe('treasure')
+  expect(sectionOf(tableSpec('First Names'))).toBe('creation')
+  expect(sectionOf(tableSpec('Gift Items'))).toBe('gifts')
+  expect(sectionOf(ALL_SPECS.find(t => t.gift === 3))).toBe('gift')
+})
+
+test('sections in order: the fixed ones, then each adventure, then the Gifts', () => {
+  expect(sectionOrder('creation')).toBeLessThan(sectionOrder('wrinkles'))
+  expect(sectionOrder('treasure')).toBeLessThan(sectionOrder('adventure:core-adventure-1'))
+  expect(sectionOrder('adventure:core-adventure-1')).toBeLessThan(sectionOrder('adventure:dragon-adventure'))
+  expect(sectionOrder('adventure:dragon-adventure')).toBeLessThan(sectionOrder('gifts'))
+  expect(sectionParent('monster-maker')).toBe('monsters')
+  expect(sectionParent('magic')).toBeNull()
+  expect(['creation', 'sheet', 'gifts', 'gift'].every(sectionInRoot)).toBe(true)
+  expect(sectionInRoot('wrinkles')).toBe(false)
+})
+
+test('the catalogue reads 103 tables: 58 for creation, the sheet and the Gifts, and 45 of the book\'s others', () => {
+  expect(BOOK_TABLES.length).toBe(45)
+  expect(ALL_SPECS.length).toBe(103)
 })

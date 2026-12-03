@@ -39,6 +39,7 @@ import { serial } from '../serial.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
+import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
 import { isRanged } from './attack.mjs'
 import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
 import { plural } from '../i18n.mjs'
@@ -212,6 +213,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const gear = this.#items(ITEM_TYPES.gear)
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
     const ills = limited ? {} : ailmentTexts(worldServices().rows(AILMENT_TABLE))
+    const steps = limited ? {} : traumaTexts(worldServices().rows(TRAUMA_TABLE))
     const freeDice = limited ? undefined : heartDiceAvailable(actor)
     const hp = Number(source.hp?.value) || 0
     const hpMax = Number(source.hp?.max) || 0
@@ -260,7 +262,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
       ailmentsBuilt: Object.keys(ills).length > 0,
-      trauma: TRAUMA.map((key, i) => ({ key, checked: Boolean(source.trauma?.[key]), label: ROMAN[i] })),
+      // What each step of Trauma means, from the GM's Trauma table (trauma-view.mjs), as its box's tip.
+      trauma: TRAUMA.map((key, i) => ({ key, checked: Boolean(source.trauma?.[key]), label: ROMAN[i], step: i + 1, tip: steps[i + 1] ?? '' })),
+      traumaBuilt: Object.keys(steps).length > 0,
       story: STORY.map(s => ({ key: s.key, label: L(`PUMPKINCOACH.Sheet.Story.${s.label}`), ...prose[s.key] })),
       talents: prose.otherTalents,
       appearance: prose.appearance,

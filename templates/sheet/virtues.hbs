@@ -5,7 +5,7 @@
       slot beneath; then, under a rule, the Heart Points bar with its steps and fill (the words stacked)
       beside Armor in a shield; then one line across of the Ailments, each with what it does and how it
       ends as its tooltip from the GM's table (unbuilt, the GM is pointed at the import), and the Trauma
-      after them. --}}
+      after them, each step with what it means as its tooltip from the GM's Trauma table. --}}
 <section class="tab pc-tab pc-tab-virtues {{tab.cssClass}}" data-group="primary" data-tab="virtues">
   <div class="pc-virtues">
     {{#each virtues}}
@@ -75,7 +75,7 @@
       <span class="pc-label" data-pc-tip="trauma">{{localize "PUMPKINCOACH.Sheet.Trauma"}}</span>
       <div class="pc-boxes">
         {{#each trauma}}
-        <label class="pc-box pc-state-box">
+        <label class="pc-box pc-state-box" data-pc-tip="traumaStep" data-pc-arg-step="{{step}}"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
           <input type="checkbox" name="system.trauma.{{key}}" {{checked checked}}>
           <span class="pc-box-label">{{label}}</span>
         </label>
@@ -85,6 +85,11 @@
   </div>
   {{#unless ailmentsBuilt}}{{#if isGM}}
   <p class="pc-hint pc-ailments-unbuilt">{{localize "PUMPKINCOACH.Sheet.AilmentsUnbuilt"}}
+    <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
+  </p>
+  {{/if}}{{/unless}}
+  {{#unless traumaBuilt}}{{#if isGM}}
+  <p class="pc-hint pc-trauma-unbuilt">{{localize "PUMPKINCOACH.Sheet.TraumaUnbuilt"}}
     <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
   </p>
   {{/if}}{{/unless}}

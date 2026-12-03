@@ -3,7 +3,7 @@
  * its cells carry, and the Tables page's tabs and groups. Air Bladder's Warden's Dashboard and Party
  * sheet are the model (the user's ask, 2026-12-01); the rules are Perils & Princesses' own.
  */
-import { TABLES, specByKey } from '../rulebook/catalogue.mjs'
+import { ALL_SPECS, sectionOf, sectionOrder, specByKey } from '../rulebook/catalogue.mjs'
 
 /* -------------------------------------------- */
 /*  The Party page                              */
@@ -70,29 +70,32 @@ export const usesTotal = uses => uses.reduce((n, u) => n + (u ? u.value : 0), 0)
 /* -------------------------------------------- */
 
 /** The Tables page's tabs, in order. */
-export const TABLE_TABS = ['creation', 'gifts', 'market', 'yours']
+export const TABLE_TABS = ['creation', 'gifts', 'book', 'market', 'yours']
 
 /**
  * The world's tables on the Tables page's tabs: those built from the books on Creation (the
- * character-creation tables, then those the Princess sheet reads) and Gifts (the shared tables,
- * then each Gift's own, under its name), the GM's "Market: …" tables on Market, and every other
- * table on Yours. A book's table is known by the import's flag, never by its name; within a group
- * the catalogue's order, on Market and Yours by name.
+ * character-creation tables, then those the Princess sheet reads), Gifts (the shared tables, then
+ * each Gift's own, under its name) and the Book tab (the book's other tables, the GM's rollers,
+ * under each section's name in the catalogue's order: Wrinkles, Wounds, Magic, … each adventure),
+ * the GM's "Market: …" tables on Market, and every other table on Yours. A book's table is known by
+ * the import's flag, never by its name; within a group the catalogue's order, on Market and Yours
+ * by name.
  * @param {{id: string, name: string, flags?: object}[]} tables
- * @param {{giftName?: (n: number) => string, prefix?: string, lang?: string}} [options]
+ * @param {{giftName?: (n: number) => string, sectionName?: (section: string) => string, prefix?: string, lang?: string}} [options]
  * @returns {Record<string, {head: string|null, gift?: number, tables: object[]}[]>}
  */
-export const tableGroups = (tables, { giftName = n => `Gift ${n}`, prefix = 'Market:', lang } = {}) => {
+export const tableGroups = (tables, { giftName = n => `Gift ${n}`, sectionName = s => s, prefix = 'Market:', lang } = {}) => {
   const creation = []
   const sheet = []
   const shared = []
   const perGift = new Map()
+  const bySection = new Map()
   const market = []
   const yours = []
   const at = t => {
     const spec = specByKey(t.flags?.['pumpkin-coach']?.key)
-    const i = spec ? TABLES.indexOf(spec) : -1
-    return i < 0 ? 999 : i
+    const i = spec ? ALL_SPECS.indexOf(spec) : -1
+    return i < 0 ? 9999 : i
   }
   for (const t of tables) {
     const f = t.flags?.['pumpkin-coach'] ?? {}
@@ -103,8 +106,15 @@ export const tableGroups = (tables, { giftName = n => `Gift ${n}`, prefix = 'Mar
         continue
       }
       const spec = specByKey(f.key)
-      if (spec && TABLES.includes(spec)) (spec.group === 'sheet' ? sheet : creation).push(t)
-      else shared.push(t)
+      // The catalogue's section wins; a table it no longer knows keeps the section it was built in.
+      const section = spec ? sectionOf(spec) : f.rulebook.section ?? 'gifts'
+      if (section === 'creation') creation.push(t)
+      else if (section === 'sheet') sheet.push(t)
+      else if (section === 'gifts' || section === 'gift') shared.push(t)
+      else {
+        if (!bySection.has(section)) bySection.set(section, [])
+        bySection.get(section).push(t)
+      }
     } else if (String(t.name).startsWith(prefix)) market.push(t)
     else yours.push(t)
   }
@@ -115,6 +125,8 @@ export const tableGroups = (tables, { giftName = n => `Gift ${n}`, prefix = 'Mar
     creation: groups([{ head: 'creation', tables: byCatalogue(creation) }, { head: 'sheet', tables: byCatalogue(sheet) }]),
     gifts: groups([{ head: 'shared', tables: byName(shared) },
       ...[...perGift.keys()].sort((a, b) => a - b).map(n => ({ head: giftName(n), gift: n, tables: byName(perGift.get(n)) }))]),
+    book: groups([...bySection.keys()].sort((a, b) => sectionOrder(a) - sectionOrder(b))
+      .map(section => ({ head: sectionName(section), section, tables: byCatalogue(bySection.get(section)) }))),
     market: groups([{ head: null, tables: byName(market) }]),
     yours: groups([{ head: null, tables: byName(yours) }])
   }

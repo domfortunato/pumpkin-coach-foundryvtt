@@ -5,7 +5,7 @@
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
-// books' tables on Creation and Gifts; a roll posts core's card at the chosen visibility; the eye opens
+// books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
 // the table's window and posts a public card. Counts and keys only: no row of a table is printed.
 import { systemScript, probe, rolledPrincess, scaled, sweep, until } from './lib.mjs'
 
@@ -118,12 +118,15 @@ try {
       tabs: t.querySelectorAll('.pc-tables-tabs [data-tab]').length,
       creation: pairs('creation'),
       gifts: pairs('gifts'),
+      book: pairs('book'),
+      bookHeads: t.querySelectorAll('.pc-tables-body > .tab[data-tab="book"] .pc-tables-head').length,
       giftHeads: t.querySelectorAll('.pc-tables-body > .tab[data-tab="gifts"] .pc-tables-head').length,
       mode: t.querySelector('[name=messageMode]')?.value,
       width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
     }
   }, null, { timeout: scaled(10000) })
-  p.check(tables?.tabs === 4 && tables.width < 900, 'the Tables page has its four tabs, at its own size', tables)
+  p.check(tables?.tabs === 5 && tables.width < 900, 'the Tables page has its five tabs, at its own size', tables)
+  p.check(tables?.book >= 45 && tables.bookHeads >= 10, "the book's other tables are on the Rollers tab, under each section's name", { book: tables?.book, heads: tables?.bookHeads })
   p.check(tables?.creation >= 10 && tables.gifts >= 30 && tables.giftHeads >= 12, "the books' tables are on Creation, and the Gifts' under each Gift's name", tables)
 
   const before = await page.evaluate(() => Date.now())

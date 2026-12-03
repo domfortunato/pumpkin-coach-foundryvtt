@@ -34,8 +34,11 @@ const MARKER_GAP = 12
 /** Text set at least this fraction of the largest size above a Gift's items is its name. */
 const TITLE_SIZE = 0.9
 
-/** "17 Something", "17. Something", "3-5: Something" (a hyphen or an en dash). */
-const ENTRY = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*[.:]?\s+(\S.*)$/
+/**
+ * "17 Something", "17. Something", "3-5: Something" (a hyphen or an en dash), and "17.Something",
+ * set with no space after the period (never "1.5", a number).
+ */
+const ENTRY = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?(?:\s*[.:](?!\d)\s*|\s+)(\S.*)$/
 /** A number or a range standing alone: "17", "17.", "3–5:". */
 const BARE = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*[.:]?$/
 /** Doubles: "3s–Something", "3s - Something"; and "3s–" standing alone. */
@@ -64,6 +67,11 @@ const inRegion = (it, region, pageWidth) => {
 }
 
 const bareText = s => BARE.test(s.trim())
+/** An item that opens an entry, "6. Something": where three or more line up, each starts a segment. */
+const OPENS_ENTRY = /^\d{1,3}\.\s/
+const numberLike = s => bareText(s) || OPENS_ENTRY.test(s.trim())
+/** A two-digit number the PDF sets apart, "1 4. Something", read as 14. */
+const SPLIT_NUMBER = /^(\d) (\d)\.(?!\d)/
 
 /** Lines of one entry joined: a hyphen at a line's end carries the word over. */
 const joinLines = (acc, text) => (!text ? acc : !acc ? text : acc.endsWith('-') ? acc + text : `${acc} ${text}`)
@@ -95,12 +103,13 @@ const attachMarkers = segs => {
 const segments = (items, { pageWidth, region = 'full', belowY = -Infinity, aboveY = Infinity }) => {
   const kept = items.filter(it => inRegion(it, region, pageWidth) &&
     it.y > belowY + LINE_TOLERANCE && it.y < aboveY - LINE_TOLERANCE)
-  // Where the entry numbers stand: x positions at which three or more bare numbers line up. A bare
-  // number there always starts a new segment, however close the end of a long entry before it.
+  // Where the entry numbers stand: x positions at which three or more numbers (bare, or opening
+  // their text, "6. Something") line up. A number there always starts a new segment, however close
+  // the end of the entry before it on the same line.
   const counts = new Map()
-  for (const it of kept) if (bareText(it.str)) counts.set(Math.round(it.x), (counts.get(Math.round(it.x)) ?? 0) + 1)
+  for (const it of kept) if (numberLike(it.str)) counts.set(Math.round(it.x), (counts.get(Math.round(it.x)) ?? 0) + 1)
   const numberXs = [...counts].filter(([, n]) => n >= 3).map(([x]) => x)
-  const atNumberColumn = it => bareText(it.str) && numberXs.some(x => Math.abs(x - it.x) <= 1.5)
+  const atNumberColumn = it => numberLike(it.str) && numberXs.some(x => Math.abs(x - it.x) <= 1.5)
   const lines = []
   for (const it of [...kept].sort(byPosition)) {
     const line = lines.find(l => Math.abs(l.y - it.y) < LINE_TOLERANCE)
@@ -166,9 +175,14 @@ const bounds = (items, { pageWidth, below, above }) => {
  * line joins the entry in its sub-column whose number stands at most OWN_TOLERANCE below it and
  * nearest above otherwise. A line before any entry in its sub-column is dropped, unless `wraps`
  * says entries run on across sub-columns, when it continues the last entry of the sub-column before.
+ * `columns: 1` reads one sub-column however the entries drift (a list set on a slant). `nested`
+ * makes a number no higher than the one above it in its sub-column body text (a short list inside
+ * an entry). `fence` lets a numbered line outside first..last end the entry above it (a table that
+ * shares its column with another's entries). `headSeparator` keeps an entry's first line apart
+ * from the lines under it (a spell's name, range and save over its text).
  * @returns {{n:number, to:number, text:string}[]}
  */
-export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false }) => {
+export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false, columns = 0, nested = false, fence = false, headSeparator = null }) => {
   const span = bounds(items, { pageWidth, below, above })
   if (!span) return []
   const segs = segments(items, { pageWidth, region, ...span })
@@ -176,6 +190,8 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
   const doubles = entry === 'doubles'
 
   const startOf = s => {
+    const split = doubles ? null : s.text.match(SPLIT_NUMBER)
+    if (split && inRange(Number(split[1] + split[2]), Number(split[1] + split[2]))) s.text = s.text.replace(SPLIT_NUMBER, '$1$2.')
     const m = s.text.match(doubles ? DOUBLES_ENTRY : ENTRY)
     if (m) {
       const n = Number(m[1])
@@ -192,15 +208,24 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
     const to = doubles ? n : (b[2] ? Number(b[2]) : n)
     return inRange(n, to) ? { n, to, text: '', bare: true } : null
   }
+  // A numbered line outside the range, which ends the entry above when the table is fenced.
+  const fenceOf = s => {
+    if (doubles) return null
+    const m = s.text.match(ENTRY)
+    if (!m || /^\d{1,3}$/.test(m[3].trim())) return null
+    const n = Number(m[1])
+    const to = m[2] ? Number(m[2]) : n
+    return inRange(n, to) ? null : { n, to, text: '', bare: false, fence: true }
+  }
   const parsed = new Map()
   for (const s of segs) {
-    const p = startOf(s)
+    const p = startOf(s) ?? (fence ? fenceOf(s) : null)
     if (p) parsed.set(s, p)
   }
   // Entry starts: "N text", and a bare N where other entries' numbers stand, or everywhere when the
   // table is set as bare numbers over their lines (a range table).
   const withText = segs.filter(s => parsed.get(s)?.bare === false)
-  const numberXs = withText.map(s => s.x)
+  const numberXs = withText.filter(s => !parsed.get(s).fence).map(s => s.x)
   const bareStarts = segs.filter(s => parsed.get(s)?.bare === true &&
     (!withText.length || numberXs.some(x => Math.abs(x - s.x) <= 6)))
   const starts = [...withText, ...bareStarts]
@@ -211,19 +236,33 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
   const cols = []
   for (const x of xs) if (!cols.length || x - cols.at(-1) > COLUMN_GAP) cols.push(x)
   const colOf = s => {
+    if (columns === 1) return 0
     let c = 0
     for (let i = 0; i < cols.length; i++) if (s.x >= cols[i] - COLUMN_GAP / 2) c = i
     return c
   }
 
-  const entries = starts.map(s => {
-    const { n, to, text } = parsed.get(s)
-    return { n, to, col: colOf(s), y: s.y, head: text, parts: [] }
-  }).sort((a, b) => a.col - b.col || a.y - b.y)
+  // A nested list: a number no higher than the last kept in its sub-column is a line of that entry.
+  const kept = [...starts].sort((a, b) => colOf(a) - colOf(b) || a.y - b.y)
+  const startSet = new Set(kept)
+  if (nested) {
+    const top = new Map()
+    for (const s of kept) {
+      const p = parsed.get(s)
+      if (p.fence) continue
+      const c = colOf(s)
+      if (top.has(c) && p.n <= top.get(c)) startSet.delete(s)
+      else top.set(c, p.to)
+    }
+  }
 
-  const startSet = new Set(starts)
+  const entries = kept.filter(s => startSet.has(s)).map(s => {
+    const { n, to, text, fence: fenced } = parsed.get(s)
+    return { n, to, col: colOf(s), y: s.y, head: text, parts: [], fence: Boolean(fenced) }
+  })
+
   for (const s of segs) {
-    if (startSet.has(s) || BARE.test(s.text)) continue
+    if (startSet.has(s) || (BARE.test(s.text) && !(nested && parsed.has(s)))) continue
     const col = colOf(s)
     let owner = null
     for (const e of entries) if (e.col === col && e.y <= s.y + OWN_TOLERANCE) owner = e
@@ -232,11 +271,13 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
   }
 
   return entries
+    .filter(e => !e.fence)
     .map(e => {
       const body = e.parts.sort((a, b) => a.y - b.y).reduce((acc, p) => joinLines(acc, p.text), '')
       // A named entry set as a short line over its text ("1. Stargazer", then the text below) is
       // given the colon the other layouts set, so every such row reads "Name: text".
-      const text = named && body && e.head && !e.head.includes(':') ? `${e.head}: ${body}` : joinLines(e.head, body)
+      let text = named && body && e.head && !e.head.includes(':') ? `${e.head}: ${body}` : joinLines(e.head, body)
+      if (headSeparator && body && e.head) text = `${e.head}${headSeparator}${body}`
       return { n: e.n, to: e.to, text }
     })
     .filter(e => e.text)
@@ -353,6 +394,12 @@ export const parseTitle = (items, { pageWidth, region = 'full' }) => {
   return tidy(text) || null
 }
 
+/** The kinds whose entries open with a name: "Name: text", or a short name over its text. */
+const NAMED_KINDS = new Set(['colon', 'item'])
+
+/** What keeps a spell's first line (name, range, save) apart from its text in a row. */
+export const HEAD_SEPARATOR = ' — '
+
 /** What a parser's pages are keyed by: a ref's source and PDF index, "core:16". */
 export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
 
@@ -401,9 +448,10 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
       const n = i + 1
       if (!isLoaded(ref)) return unread.push(n)
       const page = pageOf(ref)
+      // A ref may name its own headings or label, for blocks that each stand under their own.
       const read = spec.kind === 'blocks'
-        ? p => parseBlock(p.items, { pageWidth: p.width, region: ref.region, below: spec.below, above: spec.above })
-        : p => parseParagraph(p.items, { pageWidth: p.width, region: ref.region, label: spec.label, until: spec.until })
+        ? p => parseBlock(p.items, { pageWidth: p.width, region: ref.region, below: ref.below ?? spec.below, above: ref.above ?? spec.above })
+        : p => parseParagraph(p.items, { pageWidth: p.width, region: ref.region, label: ref.label ?? spec.label, until: ref.until ?? spec.until })
       const text = page ? read(page) : null
       if (text) rows.push({ range: [n, n], text: tidy(text) })
       else missing.push(n)
@@ -430,7 +478,11 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
       last,
       wraps: spec.wraps,
       entry: spec.kind === 'amounts' ? 'amount' : spec.entry,
-      named: spec.kind === 'colon'
+      named: NAMED_KINDS.has(spec.kind),
+      columns: spec.columns,
+      nested: spec.nested,
+      fence: spec.fence,
+      headSeparator: spec.kind === 'spell' ? HEAD_SEPARATOR : null
     }))
   })
   if (listLike(spec)) {
@@ -458,7 +510,8 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   const rows = [...byN.values()].sort((a, b) => a.n - b.n).map(e => ({ range: [e.n, e.to], text: tidy(e.text) }))
   const missing = []
   for (let n = first; n <= last; n++) {
-    if (unread.includes(n)) continue
+    // A number the book's own table skips (`gaps`) is not missing: no row is invented for it.
+    if (unread.includes(n) || spec.gaps?.includes(n)) continue
     if (!rows.some(r => n >= r.range[0] && n <= r.range[1])) missing.push(n)
   }
   return { rows, missing, duplicates, unread }
@@ -528,6 +581,8 @@ export const namedParts = text => {
 /** Whether a run of words reads as a paragraph's name: short, each word capitalised or a small word. */
 const isEntryName = name => {
   const words = name.trim().split(/\s+/).filter(Boolean)
+  // A thing's slots may follow its name: "Kettle (1)".
+  if (words.length > 1 && SLOTS.test(words.at(-1))) words.pop()
   if (!words.length || words.length > NAME_WORDS || !/^[A-Z]/.test(words[0])) return false
   return words.every((w, i) => /^[A-Z]/.test(w) || (i > 0 && NAME_GLUE.has(w.toLowerCase())))
 }
@@ -565,6 +620,57 @@ export const weaponParts = text => {
   return { name: m[1].trim(), slots: m[2] ? Number(m[2]) : null, damage: `d${m[3]}`, description: m[4].trim() }
 }
 
+/** A Gift Die count in brackets: "(3 GD)", "(d12 damage, 3 GD)". */
+const GD_COUNT = /(\d+)\s*GD\b/i
+
+/**
+ * A magic thing's row: "Name (1): (2 GD) text" or "Name: text" ->
+ * { name: "Name", slots: 1, gd: 2, text: "text" }; the slots and Gift Dice null when not given.
+ * The text keeps any bracket after the colon that is not the Gift Dice.
+ */
+export const itemParts = text => {
+  const { name, rest } = colonParts(text)
+  if (!name) return null
+  const slot = name.match(/\s*\((\d)\)$/)
+  const lead = rest.match(/^\(([^)]*)\)\s*/)
+  const gd = lead ? lead[1].match(GD_COUNT) : null
+  return {
+    name: slot ? name.slice(0, slot.index).trim() : name,
+    slots: slot ? Number(slot[1]) : null,
+    gd: gd ? Number(gd[1]) : null,
+    text: gd && lead[1].trim() === gd[0].trim() ? rest.slice(lead[0].length).trim() : rest
+  }
+}
+
+/**
+ * An enchanted weapon's row: "LADLE OF DOOM (2) : (d12 damage, 3 GD) text" ->
+ * { name: "Ladle of Doom", slots: 2, die: "d12", gd: 3, text: "text" }; null without a damage die.
+ */
+export const magicWeaponParts = text => {
+  const m = String(text ?? '').match(/^(.+?)\s*(?:\((\d)\))?\s*:\s*\(\s*(\d*d\d+)\s+damage\s*(?:,\s*([^)]*))?\)\s*(.*)$/is)
+  if (!m) return null
+  const gd = (m[4] ?? '').match(GD_COUNT)
+  return { name: titleCase(m[1].trim()), slots: m[2] ? Number(m[2]) : null, die: m[3].toLowerCase().replace(/^1d/, 'd'), gd: gd ? Number(gd[1]) : null, text: m[5].trim() }
+}
+
+/**
+ * A spell's row: its first line, then HEAD_SEPARATOR, then its text:
+ * "Soup Storm Range: Nearby, Save: WITS — A cloud of soup …" ->
+ * { name: "Soup Storm", range: "Nearby", save: "WITS", text: "A cloud of soup …" }; null when the
+ * row has no "Range:". A row typed without the separator reads its range as the first word.
+ */
+export const spellParts = text => {
+  const t = String(text ?? '')
+  const cut = t.indexOf(HEAD_SEPARATOR.trim())
+  const head = cut >= 0 ? t.slice(0, cut).trim() : t
+  const body = cut >= 0 ? t.slice(cut + 1).trim() : ''
+  const m = head.match(/^(.+?)\s+Range\s*:\s*(.+?)(?:\s*,\s*Save\s*:\s*([A-Za-z]+))?\s*$/)
+  if (cut >= 0 && m) return { name: m[1].trim(), range: m[2].trim(), save: m[3] ? m[3].toUpperCase() : null, text: body }
+  const loose = t.match(/^(.+?)\s+Range\s*:\s*(\S+)(?:\s*,\s*Save\s*:\s*([A-Za-z]+))?\s*(.*)$/)
+  if (!loose) return null
+  return { name: loose[1].trim(), range: loose[2].replace(/,$/, ''), save: loose[3] ? loose[3].toUpperCase() : null, text: loose[4].trim() }
+}
+
 /**
  * Shape a parsed row for its table's kind, into what the roll table stores: a short `name` (what a
  * roll shows) and, for the kinds that carry more, the full text as `description`.
@@ -573,6 +679,9 @@ export const weaponParts = text => {
  *   colon, headed   the name before the colon; what follows it
  *   amounts         the amount before the colon ("5sp"); what follows it
  *   weapon          the weapon's name; the whole row, so its slots and damage stay readable
+ *   item            the thing's name without its slots; the whole row (slots, Gift Dice, text)
+ *   magic-weapon    the weapon's name; the whole row
+ *   spell           the spell's name; the whole row (range, save, text)
  *   else            the text as the name, no description
  */
 export const shapeRow = (kind, row) => {
@@ -592,6 +701,10 @@ export const shapeRow = (kind, row) => {
   if (kind === 'weapon') {
     const w = weaponParts(row.text)
     return w ? { ...base, name: w.name, description: row.text } : { ...base, name: row.text, description: '' }
+  }
+  if (kind === 'item' || kind === 'magic-weapon' || kind === 'spell') {
+    const parts = kind === 'item' ? itemParts(row.text) : kind === 'spell' ? spellParts(row.text) : magicWeaponParts(row.text)
+    return parts ? { ...base, name: parts.name, description: row.text } : { ...base, name: row.text, description: '' }
   }
   return { ...base, name: row.text, description: '' }
 }

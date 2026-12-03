@@ -595,9 +595,12 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   back (asks). The GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
   secret. The part redraws on actor, item, folder and user changes, debounced, and waits for a focused
   note to blur. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
-  every world roll table on four tabs (the user's pick): Creation (the books' character-creation
-  tables, then the two the sheet reads), Gifts (the shared tables, then each Gift's three under its
-  name), Market (`Market: …` tables) and Your tables; a book's table is known by the import's
+  every world roll table on five tabs (the user's pick, the fifth added with the book's other
+  tables, 2026-12-02): Creation (the books' character-creation tables, then those the sheet reads),
+  Gifts (the shared tables, then each Gift's three under its name), **Rollers** (the book's other
+  tables, a head per section in the catalogue's order: Wrinkles, Wounds, Magic, Monsters, Monster
+  Maker, Curses, Strangers, Treasure, then each adventure under its title), Market (`Market: …`
+  tables) and Your tables; a book's table is known by the import's
   `rulebook` flag, never its name. Each is a roll button, an eye and an open link. A roll posts core's
   own card (`draw` without chat, then `toMessage`, the table as speaker, never a selected token) at the
   visibility chosen above the tabs (kept across the part's redraw), and its flavor line is rewritten in
@@ -752,7 +755,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - `scripts/rulebook/catalogue.mjs`: the books (`SOURCES`) and where the eighteen character-creation
   tables are (structure only, see Content policy), plus `ALL_SPECS`, which adds the Gifts' own
   tables from `gifts.mjs` (the eleven spreads, the two shared tables and the three per-Gift
-  families, the Gear Prices, the Virtue Examples, the Ailments and the Heart Points: 57 tables in all); `scripts/rulebook/tables.mjs`: pure functions that read them out of
+  families, the Gear Prices, the Virtue Examples, the Ailments, the Heart Points and Trauma), and
+  `BOOK_TABLES`, the book's other tables (45: Wrinkles, Wounds, magic, monsters, Monster Maker,
+  curses, strangers, treasure, and each adventure's): 103 tables in all, each with a section
+  (`SECTIONS`, `sectionOf`); `scripts/rulebook/tables.mjs`: pure functions that read them out of
   pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
   in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
   `world-tables.mjs`: the build into world roll tables and the never-overwrite rule;
@@ -879,12 +885,39 @@ Base Knavery's parser, ported and extended; the catalogue was proved complete ag
 - pdf.js 6 under Node 24 needs a `Uint8Array.prototype.toHex` polyfill (the check tool has it; the
   browser does not need it).
 
+**The book's other tables, in sections** (the maintainer's ask, 2026-12-02: the tables were all in one
+folder, and many were missing). `BOOK_TABLES` in the catalogue reads 45 more: the four Wrinkles,
+Wounded, the Magic Mishaps, the Spells, the magic things (Wondrous Items and the short d6 inside its
+eighth entry, the example Relics, their looks and recharges, Herbs & Mushrooms, Potions, Enchanted
+Weapons), the random monsters and the seven Monster Maker lists, Curses, the strangers' names,
+nicknames and reactions, the fairy folk and their names, supper, the weather, treasure and junk;
+four tables of the adventure in the core book and eight of The Princess and the Dragon (its repeated
+Scorchwoods table read once). Trauma, three paragraphs each under its step's word, joins the sheet's
+tables: each step is its box's tooltip (`sheet/trauma-view.mjs`). Each table's `section` is its group
+in the import, its subfolder under "From your rulebook" (flag `rulebookSection`, named in the user's
+language or, for an adventure, the title read for its characters, so both folders share it; a
+renamed folder keeps its name; Monster Maker inside Monsters; creation's, the sheet's and the Gifts'
+shared tables stay in the root) and its head on the dashboard's Rollers tab. A table built or kept
+that still stands in the root folder moves to its section's folder on the next Build; one the GM
+moved elsewhere stays. Gear Prices is filed with the treasure, on whose page it stands. What the
+parser learned: a number set "2.Name" with no space, or split "1 4." by the PDF; two entries on one
+line where three numbers line up ("3. … 6. …"); `columns: 1` for a list set on a slant; `nested`
+(a short list inside an entry, set in the same column) and `fence` (another table's numbers end an
+entry) for the d6 inside the Wondrous Items; `gaps` for a number the book's own table skips (the
+weather has no 11: no row is invented); a ref's own label or headings, for paragraphs that each
+stand under their own; and the kinds 'item' ("Name (1): (2 GD) text"), 'magic-weapon' and 'spell'
+(its first line kept apart from its text by " — " in the row, so range and save read back:
+`itemParts`, `magicWeaponParts`, `spellParts`). The check tool reads all 103 complete with the
+pdf.js builds of 14.365 and 14.371.
+
 ## The import (2026-11-29)
 
 One window (`import-app.mjs`, ApplicationV2): each book's path on the server (core's file picker,
 or an upload from this computer into the `pumpkin-coach` folder at the data root) with its page
-offset, Read, then every table, grouped (character creation; the tables the Princess sheet reads;
-the Gifts' shared tables; then each Gift's three tables under "Gift N: <name>"), with its rows in an editable box (one per line,
+offset, Read, then every table, grouped by section (character creation; the tables the Princess
+sheet reads; Wrinkles, Wounds, Magic, Monsters, Monster Maker, Curses, Strangers, Treasure; each
+adventure under its title; the Gifts' shared tables; then each Gift's three tables under "Gift N:
+<name>"), with its rows in an editable box (one per line,
 "N text" or "N-M text"; `parseRows` reads them back), and Build. Read saves whatever paths are
 typed first, so the button is never disabled; Enter in a path or offset field reads too, and
 never submits the form (which is Build). A row corrected in a box is what the window keeps after

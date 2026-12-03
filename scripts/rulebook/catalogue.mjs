@@ -24,6 +24,14 @@
  * adds rows read elsewhere, each off its own page (gifts.mjs). A `formula` of null follows the
  * rows built. `group: 'sheet'` marks a table the Princess sheet reads rather than creation (the
  * Virtue Examples, the Ailments): the import lists those in a group of their own.
+ *
+ * More kinds, for the book's other tables (BOOK_TABLES): 'item' (a magic thing, "Name (1): (2 GD)
+ * text", its slots and Gift Dice optional), 'magic-weapon' ("NAME (n) : (dN damage, n GD) text") and
+ * 'spell' (a first line "Name Range: …, Save: …" over the spell's text). `columns: 1` reads a list
+ * set on a slant as one column; `nested` keeps a short numbered list inside an entry; `fence` lets
+ * another table's numbers end an entry; `gaps` lists numbers the book's own table skips. Every
+ * table has a `section` (sectionOf), which is its group in the import, its subfolder in the world
+ * and its heading on the dashboard; SECTIONS gives their order.
  */
 import { CORE_GIFTS, GIFT_COUNT, giftHeads, giftSpecs } from './gifts.mjs'
 import { keyOf } from './tables.mjs'
@@ -84,8 +92,105 @@ export const TABLES = [
   // Twelve entries scattered over two pages, each a name with its slots, then "dN damage." and notes.
   { name: 'Weapons', pages: [38, 39], region: 'full', first: 1, last: 12, formula: '1d12', kind: 'weapon' },
   // Not a roll: the book's six price tiers for gear, in two columns under the heading, each an
-  // amount and a line of what sells at it. The marketplace shows them as its legend.
-  { name: 'Gear Prices', pages: [82], region: 'full', below: 'Gear Prices', kind: 'amounts', count: 6, formula: null }
+  // amount and a line of what sells at it. The marketplace shows them as its legend. It stands on the
+  // treasure page, so it is filed with the treasure.
+  { name: 'Gear Prices', pages: [82], region: 'full', below: 'Gear Prices', kind: 'amounts', count: 6, formula: null, section: 'treasure' },
+  // Not a roll: the three steps of Trauma, each a paragraph that opens with its step's word set
+  // large. The sheet shows each step as its Trauma box's tooltip (sheet/trauma-view.mjs).
+  { name: 'Trauma', pages: [['one', 'two'], ['two', 'three'], ['three', null]].map(([label, until]) => ({ source: 'core', page: 53, region: 'full', label, until })), kind: 'paragraphs', first: 1, last: 3, formula: null, group: 'sheet' }
+]
+
+/**
+ * The sections, in the order the import, the world's folders and the dashboard show them. A
+ * section with a `parent` is a subfolder of its parent's. 'creation' and 'sheet' stay in the root
+ * folder, as the Gifts' shared tables do; every other section is a subfolder of its own. An
+ * adventure's section is 'adventure:<key>', the key of its MONSTER_SPECS entry, so its folder is
+ * named from the same title read.
+ */
+export const SECTIONS = [
+  { key: 'creation', root: true },
+  { key: 'sheet', root: true },
+  { key: 'wrinkles' },
+  { key: 'wounds' },
+  { key: 'magic' },
+  { key: 'monsters' },
+  { key: 'monster-maker', parent: 'monsters' },
+  { key: 'curses' },
+  { key: 'strangers' },
+  { key: 'treasure' }
+]
+export const SECTION_KEYS = SECTIONS.map(s => s.key)
+
+const d4 = (name, extra) => ({ name, first: 1, last: 4, formula: '1d4', ...extra })
+const d8 = (name, extra) => ({ name, first: 1, last: 8, formula: '1d8', ...extra })
+const d12 = (name, extra) => ({ name, first: 1, last: 12, formula: '1d12', ...extra })
+const twoD6 = (name, extra) => ({ name, first: 2, last: 12, formula: '2d6', ...extra })
+const span = (from, to) => ({ x: [from, to] })
+const ref = (source, page, region = 'full') => ({ source, page, region })
+const CORE_ADVENTURE = 'adventure:core-adventure-1'
+const DRAGON_ADVENTURE = 'adventure:dragon-adventure'
+
+/**
+ * The book's other tables: the GM's rollers and the magic things (the maintainer's asks,
+ * 2026-12-02). Named in the system's words; the headings they are read under are the book's.
+ */
+export const BOOK_TABLES = [
+  // Four d6 stacked in the right of the page, each under its "d6 …" heading.
+  d6('Dungeon Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 DUNGEON', above: 'd6 TRAVEL', section: 'wrinkles' }),
+  d6('Travel Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 TRAVEL', above: 'd6 OVERNIGHT', section: 'wrinkles' }),
+  d6('Overnight Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 OVERNIGHT', above: 'd6 TOWN', section: 'wrinkles' }),
+  d6('Town Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 TOWN', section: 'wrinkles' }),
+  d8('Wounded', { pages: [52], region: 'full', below: 'wounded table', kind: 'colon', section: 'wounds' }),
+  // Magic: the Mishaps by the doubled face, the spells, then the magic things.
+  d6('Magic Mishaps', { pages: [54], region: 'full', below: 'MAGIC MISHAPS', kind: 'colon', entry: 'doubles', section: 'magic' }),
+  d20('Spells', { pages: [56, 57], region: 'full', kind: 'spell', section: 'magic' }),
+  // Two columns; the eighth entry holds a short d6 of its own, read as the next table.
+  { name: 'Wondrous Items', pages: [58], region: 'full', first: 1, last: 10, formula: '1d10', kind: 'item', nested: true, section: 'magic' },
+  d6('Wondrous Item 8', { pages: [58], region: span(0.45, 1), fence: true, section: 'magic' }),
+  // Four example relics in a grid, then what a relic looks like (d20) beside how it recharges (d6).
+  d4('Relics', { pages: [59], region: 'full', above: 'You can devise', kind: 'item', section: 'magic' }),
+  d20('Relic Looks', { pages: [59], region: span(0, 0.55), below: 'This relic is', section: 'magic' }),
+  d6('Relic Recharges', { pages: [59], region: span(0.55, 1), below: 'and recharges', section: 'magic' }),
+  d6('Herbs & Mushrooms', { pages: [60], region: 'full', kind: 'item', section: 'magic' }),
+  // Set on a slant: one column however far the numbers drift.
+  d6('Potions', { pages: [61], region: 'full', kind: 'item', columns: 1, section: 'magic' }),
+  d6('Enchanted Weapons', { pages: [62], region: 'full', kind: 'magic-weapon', section: 'magic' }),
+  d8('Random Monsters', { pages: [64], region: 'full', below: 'd8 Random Monsters', section: 'monsters' }),
+  // Seven small lists that make a monster: two pairs side by side under their headings, then three.
+  d12('Monster Maker 1', { pages: [78], region: span(0, 0.25), below: 'beware of the', above: 'Look out for their', section: 'monster-maker' }),
+  d12('Monster Maker 2', { pages: [78], region: span(0.25, 0.45), below: 'beware of the', above: 'Look out for their', section: 'monster-maker' }),
+  d6('Monster Maker 3', { pages: [78], region: span(0.45, 0.66), below: 'who haunts the', above: 'They are', section: 'monster-maker' }),
+  d6('Monster Maker 4', { pages: [78], region: span(0.66, 1), below: 'who haunts the', above: 'They are', section: 'monster-maker' }),
+  d6('Monster Maker 5', { pages: [78], region: span(0.5, 1), below: 'They are', above: 'hp:', section: 'monster-maker' }),
+  d6('Monster Maker 6', { pages: [78], region: span(0, 0.5), below: 'Look out for their', above: 'Legend has it', section: 'monster-maker' }),
+  d6('Monster Maker 7', { pages: [78], region: span(0, 0.6), below: 'Legend has it', section: 'monster-maker' }),
+  d12('Curses', { pages: [79], region: 'full', kind: 'colon', section: 'curses' }),
+  // Strangers: a name (d20) or a nickname (d12) side by side, and how they react (2d6, ranges).
+  d20('Stranger Names', { pages: [80], region: span(0, 0.31), section: 'strangers' }),
+  d12('Stranger Nicknames', { pages: [80], region: span(0.31, 0.55), section: 'strangers' }),
+  twoD6('Reactions', { pages: [80], region: span(0.55, 1), below: 'Reactions', section: 'strangers' }),
+  // The fairy folk (d8) and their names (d20, two columns on a slant), supper (d12) and the weather (2d6).
+  d8('Fairy Folk', { pages: [81], region: span(0.3, 0.52), above: "What's for Supper", section: 'strangers' }),
+  d20('Fairy Folk Names', { pages: [81], region: span(0.52, 1), above: "What's for Supper", section: 'strangers' }),
+  d12('Supper', { pages: [81], region: 'full', below: "What's for Supper", above: "How's the", section: 'strangers' }),
+  // The book's weather table has no 11: the gap is the book's, and no row is made up for it.
+  twoD6('Weather', { pages: [81], region: 'full', below: "How's the", gaps: [11], section: 'strangers' }),
+  d20('Treasure', { pages: [82], region: 'full', below: 'Look what I found', above: 'Gear Prices', section: 'treasure' }),
+  d20('Junk', { pages: [83], region: 'full', section: 'treasure' }),
+  // The adventure printed in the core book.
+  d4('River Crossing', { pages: [103], region: 'full', below: 'Crossing the River', above: 'Location Landmarks', section: CORE_ADVENTURE }),
+  { name: 'Landmarks', pages: [103], region: 'full', below: 'Location Landmarks', first: 1, last: 14, formula: '1d14', section: CORE_ADVENTURE },
+  d6('Rumors', { pages: [105], region: 'full', below: 'Rumors', above: 'Random Encounters', section: CORE_ADVENTURE }),
+  d6('Random Encounters', { pages: [105], region: 'full', below: 'Random Encounters', section: CORE_ADVENTURE }),
+  // The Princess and the Dragon, one adventure. Its second Scorchwoods table repeats the first: read once.
+  d6('Scorchwoods Wrinkles', { pages: [ref('dragon', 25)], below: 'Scorchwoods Wrinkles', section: DRAGON_ADVENTURE }),
+  d6('Hoard', { pages: [ref('dragon', 27)], below: 'Magic Items in the Hoard', kind: 'item', section: DRAGON_ADVENTURE }),
+  d6('Gnome Names', { pages: [ref('dragon', 33)], below: 'Gnome Names', above: 'A Note on Gnomes', section: DRAGON_ADVENTURE }),
+  d6('Faire Wrinkles', { pages: [ref('dragon', 49)], below: 'Faire Wrinkles', section: DRAGON_ADVENTURE }),
+  d20('Faire Names', { pages: [ref('dragon', 50)], below: 'Drakenfall Name Bank', above: 'This faire goer', section: DRAGON_ADVENTURE }),
+  d6('Faire-goers', { pages: [ref('dragon', 50)], below: 'This faire goer', above: 'This booth operator', section: DRAGON_ADVENTURE }),
+  d6('Booth Operators', { pages: [ref('dragon', 50)], below: 'This booth operator', section: DRAGON_ADVENTURE }),
+  d4('Knight Hunting Parties', { pages: [ref('dragon', 64)], below: 'Knight Hunting Parties', above: 'Scorchwoods Wrinkles', section: DRAGON_ADVENTURE })
 ]
 
 /**
@@ -104,8 +209,31 @@ export const MONSTER_SPECS = [
   { key: 'dragon-adventure', kind: 'monsters', group: 'characters', source: 'dragon', adventure: 1, titleBook: 'dragon', pages: pagesOf('dragon', [6, 12, 13, 15, 16, 17, 18, 20, 22, 29, 30, 37, 54, 56]), count: 17 }
 ]
 
-/** Every table the import reads: the core's, then the Gifts' own (gifts.mjs). */
-export const ALL_SPECS = [...TABLES, ...giftSpecs()]
+/** Every table the import reads: the core's creation and sheet tables, the book's others, then the Gifts' own (gifts.mjs). */
+export const ALL_SPECS = [...TABLES, ...BOOK_TABLES, ...giftSpecs()]
+
+/**
+ * A table's section: its own, else 'sheet' for a table the sheet reads, 'gift' for a per-Gift
+ * table, 'gifts' for the Gifts' shared tables, and 'creation' for the rest.
+ */
+export const sectionOf = spec => spec?.section ?? (spec?.group === 'sheet' ? 'sheet' : spec?.gift ? 'gift' : spec?.family || spec?.key ? 'gifts' : 'creation')
+
+/** A section's place in SECTIONS, adventures after them in MONSTER_SPECS' order; the Gifts last. */
+export const sectionOrder = section => {
+  const i = SECTION_KEYS.indexOf(section)
+  if (i >= 0) return i
+  if (String(section).startsWith('adventure:')) {
+    const a = MONSTER_SPECS.findIndex(m => m.key === section.slice('adventure:'.length))
+    return SECTION_KEYS.length + (a < 0 ? MONSTER_SPECS.length : a)
+  }
+  return SECTION_KEYS.length + MONSTER_SPECS.length + 1
+}
+
+/** A section's parent section, or null (Monster Maker sits in Monsters). */
+export const sectionParent = section => SECTIONS.find(s => s.key === section)?.parent ?? null
+
+/** Whether a section's tables stay in the root folder rather than a subfolder of their own. */
+export const sectionInRoot = section => section === 'gifts' || section === 'gift' || Boolean(SECTIONS.find(s => s.key === section)?.root)
 
 /** A spec's pages as refs { source, page, region }. */
 export const refsOf = spec => (spec.pages ?? []).map(p => (typeof p === 'number'

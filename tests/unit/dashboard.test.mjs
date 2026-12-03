@@ -49,6 +49,21 @@ describe('the Tables page', () => {
     expect(groups.yours[0].tables.map(t => t.id)).toEqual(['y'])
   })
 
+  test("the book's other tables are on their own tab, under each section in the catalogue's order", () => {
+    const groups = tableGroups([
+      book('t', 'treasure'),
+      book('w', 'town-wrinkles'),
+      book('d', 'dungeon-wrinkles'),
+      book('r', 'rumors'),
+      book('p', 'gear-prices'),
+      book('gone', 'no-longer-catalogued', { rulebook: { section: 'curses' } })
+    ], { sectionName: s => `«${s}»` })
+    expect(groups.book.map(g => [g.head, g.tables.map(t => t.id)])).toEqual([
+      ['«wrinkles»', ['d', 'w']], ['«curses»', ['gone']], ['«treasure»', ['p', 't']], ['«adventure:core-adventure-1»', ['r']]
+    ])
+    expect(groups.creation).toEqual([])
+  })
+
   test('a tab with nothing on it has no groups', () => {
     const groups = tableGroups([{ id: 'y', name: 'Spoons', flags: {} }])
     expect(groups.creation).toEqual([])

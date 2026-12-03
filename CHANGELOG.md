@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: the import reads 45 more of the books' tables: Wrinkles, Wounded, the Magic Mishaps, Spells, the magic items (wondrous items, relics, herbs and mushrooms, potions, enchanted weapons), random monsters and the Monster Maker, curses, strangers, fairy folk, supper, the weather, treasure and junk, and the adventures' own tables. They are built into a subfolder for each section under "From your rulebook" (one for each adventure), and the dashboard's Tables page has a Rollers tab for them. Trauma is read too, and each Trauma box shows what that step means as its tooltip. Tables left in the main folder by an earlier build move to their section's folder at the next build.
+
 - 2026-12-02: a natural 1 or 20 on a d20 shows as a Critical success or Critical failure chip on its chat card. A natural 1 always succeeds and a natural 20 always fails on a Virtue test and on a Save; an attack on a natural 20 always misses. A natural 20 on a Grace test reminds that a blow taken while defending ignores her Armor, and a natural 1 on a Wits test that at initiative she takes two Actions on her first turn.
 
 - 2026-12-02: the Purse's quantities and uses stand centred under their heading on every row, as the weapons', armor's and coins' numbers do.

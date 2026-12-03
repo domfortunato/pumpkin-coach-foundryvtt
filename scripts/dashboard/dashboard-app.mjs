@@ -19,6 +19,7 @@ import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
 import { PartyPage, partyContext } from './party.mjs'
 import { TABLE_TABS, tableGroups } from './rows.mjs'
+import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -28,7 +29,7 @@ const F = (k, d) => game.i18n.format(k, d)
 const DEFAULT_MODE = 'gm'
 
 /** Each Tables tab's icon, worn by its buttons too. */
-const TAB_ICONS = { creation: 'fa-wand-magic-sparkles', gifts: 'fa-gift', market: 'fa-store', yours: 'fa-table-list' }
+const TAB_ICONS = { creation: 'fa-wand-magic-sparkles', gifts: 'fa-gift', book: 'fa-book-open', market: 'fa-store', yours: 'fa-table-list' }
 
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
 export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 } }
@@ -95,7 +96,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     const tableTabs = this._prepareTabs('tables')
     const names = Object.fromEntries(giftRows().map(r => [r.n, r.name]))
     const giftName = n => names[n] ? F('PUMPKINCOACH.Import.GiftTitle', { n, gift: names[n] }) : F('PUMPKINCOACH.Import.GiftN', { n })
-    const groups = tableGroups(game.tables.contents, { giftName, prefix: MARKET_PREFIX, lang: game.i18n.lang })
+    const groups = tableGroups(game.tables.contents, { giftName, sectionName: section => sectionLabel(section), prefix: MARKET_PREFIX, lang: game.i18n.lang })
     const HEADS = { creation: 'PUMPKINCOACH.Dashboard.Group.creation', sheet: 'PUMPKINCOACH.Dashboard.Group.sheet', shared: 'PUMPKINCOACH.Dashboard.Group.shared' }
     context.tablePanels = TABLE_TABS.map(id => ({
       ...tableTabs[id],

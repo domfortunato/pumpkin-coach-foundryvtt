@@ -84,10 +84,20 @@
       },
       "UnsetLine": "{books}: no PDF set",
       "Group": {
-        "Creation": "Character creation, and gear prices",
-        "Sheet": "For the Princess sheet: what each Virtue is tested for, and the Ailments",
+        "Creation": "Making a Princess",
+        "Sheet": "For the Princess sheet: what each Virtue is tested for, the Ailments, Heart Points and Trauma",
         "Gifts": "The Gifts, one row per Gift",
         "Characters": "Other Characters, one fold per adventure"
+      },
+      "Section": {
+        "wrinkles": "Wrinkles",
+        "wounds": "Wounds",
+        "magic": "Magic",
+        "monsters": "Monsters",
+        "monster-maker": "Monster Maker",
+        "curses": "Curses",
+        "strangers": "Strangers and the wilds",
+        "treasure": "Treasure"
       },
       "GiftN": "Gift {n}",
       "GiftTitle": "Gift {n}: {gift}",
@@ -382,6 +392,7 @@
       "AboutModule": "About Pumpkin Coach",
       "GiftChipTip": "Her Gift: open the Gifts page",
       "AilmentsUnbuilt": "Build the Ailments table in the import window to show what each Ailment does and how it ends, as its tooltip.",
+      "TraumaUnbuilt": "Build the Trauma table in the import window to show what each step of Trauma means, as its box's tooltip.",
       "Armor": "Armor",
       "ArmorAuto": "What she has equipped gives this. Type a number to set it by hand.",
       "ArmorOverridden": "Set by hand. What she has equipped gives {worn}.",
@@ -536,6 +547,7 @@
       "ailments": "Tick the Ailments she is under. What each one does to her is in the rulebook.",
       "ailment": "{ailment}: what it does and how it ends are in the rulebook. Build the Ailments table in the import window to show them here.",
       "trauma": "A box for each trauma she carries.",
+      "traumaStep": "Trauma, step {step}: what it means is in the rulebook. Build the Trauma table in the import window to show it here.",
       "talents": "Her Gift's talents, from the table built from the rulebook. Her other talents are written below them.",
       "giftItems": "What her Gift starts her with, from the table built from the rulebook.",
       "rollGiftDice": "Roll some of her Gift Dice, d6 each. Doubles bring a Mishap, read from her Gift's Mishaps table.",
@@ -617,6 +629,7 @@
       "Tab": {
         "creation": "Creation",
         "gifts": "Gifts",
+        "book": "Rollers",
         "market": "Market",
         "yours": "Your tables"
       },
@@ -628,6 +641,7 @@
       "Empty": {
         "creation": "No tables are built from the books yet. The import window builds them.",
         "gifts": "No Gift tables are built yet. The import window builds them.",
+        "book": "None of the book's other tables (Wrinkles, Wounds, Magic, Strangers and the rest) are built yet. The import window builds them.",
         "market": "No Market tables yet. A roll table whose name begins with \"Market:\" joins the marketplace and shows here.",
         "yours": "None of your own tables yet."
       },

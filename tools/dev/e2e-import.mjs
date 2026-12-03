@@ -5,6 +5,7 @@
 // nothing doubled); a Build over the built world replaces each table in place (no new table, the same
 // documents, digests that match their rows); and a table the GM has edited is shown kept, locked and
 // unticked, and is left as the GM made it by the next Build. The edited row is put back afterwards.
+// The book's other tables stand in a subfolder per section (Wrinkles, Magic, … each adventure).
 // The books' stat blocks: Read finds every adventure complete, with a fold each; Build makes them
 // characters in Other Characters, a subfolder per adventure, each with its stats, an attack that rolls
 // and a picture; a rebuild replaces them in place and keeps one the GM has edited.
@@ -104,6 +105,34 @@ try {
   p.check(after.size === before.size && after.ids.join() === before.ids.join(), 'Build over a built world replaced the tables in place, creating none', { before: before.size, after: after.size })
   p.check(after.stale === 0, "every rebuilt table's digest matches its rows", after.stale)
   p.check(after.kept && done?.status === 'keep', "the GM's edited row survived the Build, and the table still reads as the GM's", { kept: after.kept, status: done?.status })
+  // The book's other tables stand in a subfolder per section (Monster Maker inside Monsters, one per
+  // adventure), under the root folder; creation's, the sheet's and the Gifts' shared tables in the root.
+  const filed = await page.evaluate(async ({ cat }) => {
+    const { ALL_SPECS, sectionInRoot, sectionOf, sectionParent, specKey } = await import(cat)
+    const api = game.pumpkinCoach
+    const root = game.folders.find(f => f.type === 'RollTable' && f.getFlag('pumpkin-coach', 'rulebookFolder'))
+    const out = { sections: 0, misfiled: [], nested: true, root: Boolean(root) }
+    const seen = new Set()
+    for (const s of ALL_SPECS) {
+      if (s.gift) continue
+      const t = api.worldTableByKey(specKey(s))
+      if (!t) continue
+      const section = sectionOf(s)
+      const folder = t.folder
+      const ok = sectionInRoot(section) ? folder?.id === root?.id : folder?.getFlag('pumpkin-coach', 'rulebookSection') === section
+      if (!ok) out.misfiled.push(specKey(s))
+      else if (!sectionInRoot(section) && !seen.has(section)) {
+        seen.add(section)
+        const parent = sectionParent(section)
+        const above = folder.folder
+        if (parent ? above?.getFlag('pumpkin-coach', 'rulebookSection') !== parent : above?.id !== root?.id) out.nested = false
+      }
+    }
+    out.sections = seen.size
+    return out
+  }, { cat })
+  p.check(filed.root && filed.misfiled.length === 0 && filed.sections >= 10 && filed.nested,
+    "each of the book's other tables stands in its section's subfolder, Monster Maker inside Monsters", filed)
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
 
   // The characters: in Other Characters, a subfolder per adventure, each with its stats, a picture

@@ -1,7 +1,8 @@
 /* global CONFIG, CONST, foundry, game */
 /**
- * The books' tables as world roll tables, in one folder (the Gifts' own tables in a subfolder),
- * under the names the generator and the sheet look up.
+ * The books' tables as world roll tables, in one folder (the Gifts' own tables in a subfolder, the
+ * book's other tables in a subfolder per section: Wrinkles, Magic, each adventure; catalogue.mjs
+ * SECTIONS), under the names the generator and the sheet look up.
  *
  * Two promises to the GM:
  *   - A rebuild never overwrites their work. Each table built here carries flags.pumpkin-coach
@@ -16,7 +17,7 @@
  * its name matched one), so the sheet finds a Gift's tables by flags, never by name.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { refsOf } from './catalogue.mjs'
+import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
 import { keyOf, shapeRow } from './tables.mjs'
 
 export { keyOf }
@@ -101,10 +102,43 @@ const flaggedFolder = async (flag, name, parent = null) => {
 const tableFolder = () => flaggedFolder('rulebookFolder', L('PUMPKINCOACH.Import.Folder'))
 const giftsFolder = parent => flaggedFolder('rulebookGiftsFolder', L('PUMPKINCOACH.Import.GiftsFolder'), parent)
 
+/** The roll-table folder of a section, found by its flag (`rulebookSection`), or null. */
+export const sectionFolderOf = section => game.folders.find(f => f.type === 'RollTable' && f.getFlag(FLAG_SCOPE, 'rulebookSection') === section) ?? null
+
+/** A section's name in the user's language: an adventure's is the title given, else its key. */
+export const sectionLabel = (section, title = null) => {
+  if (String(section).startsWith('adventure:')) return title ?? sectionFolderOf(section)?.name ?? section.slice('adventure:'.length)
+  const key = `PUMPKINCOACH.Import.Section.${section}`
+  return game.i18n.has(key) ? L(key) : section
+}
+
+/**
+ * The folder a section's tables go in: the root for creation, the sheet and the Gifts' shared tables;
+ * else its own subfolder, made on the first build, under its parent section's (Monster Maker in
+ * Monsters) or the root. Named in the user's language, an adventure's by its title read; found again
+ * by its flag, so a folder the GM renamed keeps its name.
+ */
+const sectionFolder = async (section, root, title = null) => {
+  if (sectionInRoot(section)) return root
+  const existing = sectionFolderOf(section)
+  if (existing) return existing
+  const parentKey = sectionParent(section)
+  const parent = parentKey ? await sectionFolder(parentKey, root) : root
+  return CONFIG.Folder.documentClass.create({
+    name: sectionLabel(section, title), type: 'RollTable', folder: parent.id, flags: { [FLAG_SCOPE]: { rulebookSection: section } }
+  })
+}
+
+/** A spec's section, or the section of the catalogue spec with its key. */
+const sectionFor = t => t.section ?? sectionOf(specByKey(keyFor(t)) ?? t)
+
 /**
  * Write tables into the world, honouring tableStatus: new ones created, unchanged book tables
- * replaced, everything else kept. A per-Gift table (`gift` set) goes in the Gifts subfolder.
- * @param {{name:string, key?:string, kind?:string, formula?:string|null, gift?:number, family?:string, giftKey?:string, refs?:object[], pages?:any[], rows:{range:number[], text:string}[]}[]} tables
+ * replaced, everything else kept. A per-Gift table (`gift` set) goes in the Gifts subfolder, any
+ * other in its section's folder (`sectionTitle` names an adventure's). A table, built or kept, that
+ * still stands in the root folder while its section has a subfolder moves there; one the GM moved
+ * elsewhere stays.
+ * @param {{name:string, key?:string, kind?:string, formula?:string|null, gift?:number, family?:string, giftKey?:string, section?:string, sectionTitle?:string, refs?:object[], pages?:any[], rows:{range:number[], text:string}[]}[]} tables
  * @returns {Promise<{created:string[], replaced:string[], kept:string[]}>}
  */
 export const writeTables = async tables => {
@@ -113,7 +147,13 @@ export const writeTables = async tables => {
   let gifts = null
   for (const t of tables) {
     if (!t.rows.length) continue
+    const section = sectionFor(t)
+    const home = t.gift ? null : await sectionFolder(section, folder, t.sectionTitle ?? null)
+    // Left in the root by an older build, or never filed: its section's folder. A GM's own folder stays.
+    const homeFor = table => (!home || (table.folder && table.folder.id !== folder.id) ? table.folder?.id ?? folder.id : home.id)
     if (tableStatus(t) === 'keep') {
+      const kept = worldTableFor(t)
+      if (kept && home && homeFor(kept) !== (kept.folder?.id ?? null)) await kept.update({ folder: homeFor(kept) })
       report.kept.push(t.name)
       continue
     }
@@ -126,7 +166,7 @@ export const writeTables = async tables => {
         family: t.family ?? null,
         gift: t.gift ?? null,
         giftKey: t.giftKey ?? null,
-        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, built: game.system?.version ?? null }
+        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null }
       }
     }
     let table = worldTableFor(t)
@@ -137,12 +177,12 @@ export const writeTables = async tables => {
       const old = table.results.map(r => r.id)
       await table.createEmbeddedDocuments('TableResult', results)
       await table.deleteEmbeddedDocuments('TableResult', old)
-      await table.update({ name: t.name, formula, replacement: true, folder: table.folder?.id ?? folder.id, flags })
+      await table.update({ name: t.name, formula, replacement: true, folder: t.gift ? table.folder?.id ?? folder.id : homeFor(table), flags })
       report.replaced.push(t.name)
     } else {
       if (t.gift && !gifts) gifts = await giftsFolder(folder)
       table = await CONFIG.RollTable.documentClass.create({
-        name: t.name, formula, replacement: true, displayRoll: true, folder: (t.gift ? gifts : folder).id, results, flags
+        name: t.name, formula, replacement: true, displayRoll: true, folder: (t.gift ? gifts : home).id, results, flags
       })
       report.created.push(t.name)
     }

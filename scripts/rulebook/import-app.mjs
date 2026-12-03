@@ -7,7 +7,7 @@
  */
 import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constants.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
-import { SOURCES, SOURCE_IDS, specKey } from './catalogue.mjs'
+import { MONSTER_SPECS, SOURCES, SOURCE_IDS, sectionOf, sectionOrder, specKey } from './catalogue.mjs'
 import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
 import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
@@ -169,12 +169,31 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  /** The tables in groups: the core's character creation, the Gifts' shared tables, then each Gift. */
+  /**
+   * An adventure section's title ('adventure:<key>'): the adventure's title as its characters were
+   * read, so its tables' folder and its characters' share a name.
+   */
+  #sectionAdventureTitle (section) {
+    const key = section.slice('adventure:'.length)
+    const read = this.#characters?.find(c => c.key === key)
+    const spec = read ?? MONSTER_SPECS.find(m => m.key === key)
+    return spec ? this.#adventureTitle(spec) : key
+  }
+
+  /** A section's heading in the window. */
+  #sectionTitle (section) {
+    if (section.startsWith('adventure:')) return this.#sectionAdventureTitle(section)
+    const fixed = { creation: 'PUMPKINCOACH.Import.Group.Creation', sheet: 'PUMPKINCOACH.Import.Group.Sheet', gifts: 'PUMPKINCOACH.Import.Group.Gifts' }
+    return L(fixed[section] ?? `PUMPKINCOACH.Import.Section.${section}`)
+  }
+
+  /**
+   * The tables in groups, by section in the catalogue's order (creation, the sheet's, Wrinkles,
+   * Wounds, Magic, Monsters, Monster Maker, Curses, Strangers, Treasure, each adventure, the Gifts'
+   * shared tables), then each Gift's own.
+   */
   #groups (views, names) {
-    const creation = { title: L('PUMPKINCOACH.Import.Group.Creation'), tables: [] }
-    // The tables the Princess sheet reads (the Virtue Examples, the Ailments), so they are found.
-    const sheet = { title: L('PUMPKINCOACH.Import.Group.Sheet'), tables: [] }
-    const gifts = { title: L('PUMPKINCOACH.Import.Group.Gifts'), tables: [] }
+    const bySection = new Map()
     const perGift = new Map()
     views.forEach((v, i) => {
       const t = this.#tables[i]
@@ -184,11 +203,14 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
           perGift.set(t.gift, { title, tables: [] })
         }
         perGift.get(t.gift).tables.push(v)
-      } else if (t.group === 'sheet') sheet.tables.push(v)
-      else if (t.key) gifts.tables.push(v)
-      else creation.tables.push(v)
+        return
+      }
+      const section = sectionOf(t)
+      if (!bySection.has(section)) bySection.set(section, { title: this.#sectionTitle(section), tables: [] })
+      bySection.get(section).tables.push(v)
     })
-    return [creation, sheet, gifts, ...[...perGift.keys()].sort((a, b) => a - b).map(n => perGift.get(n))].filter(g => g.tables.length)
+    const sections = [...bySection.keys()].sort((a, b) => sectionOrder(a) - sectionOrder(b)).map(k => bySection.get(k))
+    return [...sections, ...[...perGift.keys()].sort((a, b) => a - b).map(n => perGift.get(n))].filter(g => g.tables.length)
   }
 
   async _prepareContext () {
@@ -337,7 +359,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const names = this.#giftNames(giftsIndex >= 0 ? (edited[giftsIndex] ?? this.#tables[giftsIndex].rows) : null)
     const chosen = chosenIndexes.map(index => {
       const t = this.#tables[index]
-      return { ...t, name: t.name ?? this.#giftTableName(t, names), giftKey: t.gift ? giftKeyFor(names[t.gift]) : null, rows: edited[index] }
+      const section = sectionOf(t)
+      const sectionTitle = section.startsWith('adventure:') ? this.#sectionAdventureTitle(section) : null
+      return { ...t, name: t.name ?? this.#giftTableName(t, names), giftKey: t.gift ? giftKeyFor(names[t.gift]) : null, section, sectionTitle, rows: edited[index] }
     })
     const button = form.querySelector('button[type="submit"]')
     if (button) button.disabled = true
