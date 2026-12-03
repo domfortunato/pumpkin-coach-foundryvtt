@@ -816,8 +816,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   tables are (structure only, see Content policy), plus `ALL_SPECS`, which adds the Gifts' own
   tables from `gifts.mjs` (the eleven spreads, the two shared tables and the three per-Gift
   families, the Gear Prices, the Virtue Examples, the Ailments, the Heart Points and Trauma), and
-  `BOOK_TABLES`, the book's other tables (45: Wrinkles, Wounds, magic, monsters, Monster Maker,
-  curses, strangers, treasure, and each adventure's): 103 tables in all, each with a section
+  `BOOK_TABLES`, the book's other tables (48: Wrinkles, Wounds, magic, monsters, Monster Maker,
+  curses, strangers, treasure, and each adventure's): 106 tables in all, each with a section
   (`SECTIONS`, `sectionOf`); `scripts/rulebook/tables.mjs`: pure functions that read them out of
   pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
   in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
@@ -967,7 +967,15 @@ entry) for the d6 inside the Wondrous Items; `gaps` for a number the book's own 
 weather has no 11: no row is invented); a ref's own label or headings, for paragraphs that each
 stand under their own; and the kinds 'item' ("Name (1): (2 GD) text"), 'magic-weapon' and 'spell'
 (its first line kept apart from its text by " — " in the row, so range and save read back:
-`itemParts`, `magicWeaponParts`, `spellParts`). The check tool reads all 103 complete with the
+`itemParts`, `magicWeaponParts`, `spellParts`). Three more, read only to build things (not rolls,
+like the sheet's tables): the Magic Gear, the first two of the magic page's four paragraphs each under
+a name set large (`kind: 'titled'`, `parseTitled`: a line belongs to the nearest name above it whose
+left edge or centre it shares, so zigzagged and centred paragraphs keep their own; `count` keeps the
+first ones top to bottom); the Potions of Healing, the two paragraphs after the potions page's
+introduction and above its list (`kind: 'run'`, `parseRun`: paragraphs kept apart by gaps, `skip`
+the introduction, each named by the words before its first "are" or "is", `subjectName`); and the
+Adventure Treasure, the five things of the core book's adventure, titled in two columns. Names
+read "Name: text" so the 'item' shape splits them; a name may hold an ampersand. The check tool reads all 106 complete with the
 pdf.js builds of 14.365 and 14.371.
 
 ## The import (2026-11-29)
@@ -1021,7 +1029,16 @@ the Items folder "From your rulebook", a subfolder per table named by the table 
 name, type, picture, system and uses, replaced in place only while it matches, a kept item still
 linked from its row and reported by name, the digest cleared first and written last. The import
 shows "builds N items" on each such table; `game.pumpkinCoach.worldItems()` lists them; the settle
-script builds when none exist.
+script builds when none exist. **The Phase 4 extras** (the maintainer's ask, 2026-12-02): the Magic
+Gear builds a grimoire (no pages) and a thing that gives a Gift Die, marked by their place on the
+page (`ROW_MARKS`, structure, never a name); the Potions of Healing build things of one use whose roll
+is the dice their text heals by (`healRoll`: dice before HP or Heart Points), so the row's die heals;
+the Adventure Treasure builds by each thing's own words (build `thing`): a potion, elixir, draught
+or tonic by name, or a thing its text has eaten, drunk or consumed, is one use and heals by its dice
+(`isConsumed`); otherwise a die of damage in its text makes it a weapon (`damageRoll`); Gift Dice of
+its own ("has" or "with" N Gift Dice or GD, `textDice`) bring its recharge and the spells it names as
+pages. **A thing of uses is no weapon for its die** (`itemKind`): a potion's die is its healing, so
+it keeps its uses and gets no attack; with its uses turned off it is a weapon again.
 
 ## The generator (2026-11-29)
 

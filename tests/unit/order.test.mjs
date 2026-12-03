@@ -32,6 +32,14 @@ test('a light, its fuel and food are read from the name; the source and the die 
   expect(itemKind(item('A tin whistle', 'kit'))).toBe('other')
 })
 
+test('a thing of uses is no weapon for its die (a potion heals by it); with its uses off, it is', () => {
+  const tonic = uses => ({ name: 'Ginger tonic', system: { roll: { diceNum: 2, diceSize: 'd4' } }, flags: { 'pumpkin-coach': { uses } } })
+  expect(itemKind(tonic({ value: 1, max: 1 }))).toBe('other')
+  expect(usesOf(tonic({ value: 1, max: 1 }))).toMatchObject({ value: 1, max: 1 })
+  expect(itemKind(tonic({ value: 1, max: 1, off: true }))).toBe('weapon')
+  expect(itemKind(tonic(undefined))).toBe('weapon')
+})
+
 test('lights come after the rest and food last; each oil goes under the lamp it feeds', () => {
   const made = [item('Rations of cheese', 'kit'), item('A flask of oil', 'kit'), item('3 kitchen candles', 'kit'), item('Tin cup', 'kit'), item('A glass lantern', 'gift'), item('Rolling pin', 'weapon'), item('Apron', 'armor')]
   expect(orderItems(made, 1).map(o => o.item.name)).toEqual(['Rolling pin', 'Apron', 'Tin cup', '3 kitchen candles', 'A glass lantern', 'A flask of oil', 'Rations of cheese'])

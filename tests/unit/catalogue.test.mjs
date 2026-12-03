@@ -1,9 +1,9 @@
 // The catalogue's own consistency: structure, not the books.
 import { expect, test } from 'vitest'
+import { listLike } from '../../scripts/rulebook/tables.mjs'
 import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, RULEBOOK, SECTION_KEYS, SOURCES, TABLES, cataloguePage, refsOf, resolveSpec, sectionInRoot, sectionOf, sectionOrder, sectionParent, specKey, tableSpec } from '../../scripts/rulebook/catalogue.mjs'
 
-const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell'])
-const listLike = t => t.kind === 'list' || t.kind === 'headed' || t.kind === 'amounts'
+const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell', 'titled', 'run'])
 
 test('every spec has a unique key and pages inside its book', () => {
   const keys = ALL_SPECS.map(specKey)
@@ -142,7 +142,7 @@ test('sections in order: the fixed ones, then each adventure, then the Gifts', (
   expect(sectionInRoot('wrinkles')).toBe(false)
 })
 
-test('the catalogue reads 103 tables: 58 for creation, the sheet and the Gifts, and 45 of the book\'s others', () => {
-  expect(BOOK_TABLES.length).toBe(45)
-  expect(ALL_SPECS.length).toBe(103)
+test('the catalogue reads 106 tables: 58 for creation, the sheet and the Gifts, and 48 of the book\'s others', () => {
+  expect(BOOK_TABLES.length).toBe(48)
+  expect(ALL_SPECS.length).toBe(106)
 })

@@ -30,7 +30,8 @@ const fuelOf = name => FUEL.find(f => f.re.test(name)) ?? null
 
 /**
  * What a thing is, for its band and its icon: `weapon` (the generator's weapon step, or anything
- * with a damage die: a weapon bought or given keeps its die), `armor` (the armor step's armor and
+ * with a damage die: a weapon bought or given keeps its die; not a thing that has uses, whose die
+ * is what it does when used, a potion's healing), `armor` (the armor step's armor and
  * shields, or anything giving Armor: a bought one), `coins`, `light` (a light or its fuel), `food`, or `other`.
  * Magic (sheet/magic-rules.mjs): a `spell` item is a `scroll` or a `spell`; a thing is a `grimoire`, or
  * `magic` with Gift Dice of its own, pages or an extra Gift Die to give; an enchanted weapon stays a
@@ -39,7 +40,9 @@ const fuelOf = name => FUEL.find(f => f.re.test(name)) ?? null
 export const itemKind = item => {
   if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'spell'
   const flags = item?.flags?.['pumpkin-coach'] ?? {}
-  if (flags.source === 'weapon' || rollFormula(item?.system?.roll)) return 'weapon'
+  // A thing of uses (a potion that heals by its die) is no weapon for its die alone.
+  const used = Number(flags.uses?.max) > 0 && !flags.uses?.off
+  if (flags.source === 'weapon' || (rollFormula(item?.system?.roll) && !used)) return 'weapon'
   if (flags.source === 'armor' || (Number(item?.system?.armor) || 0) > 0) return 'armor'
   if (item?.system?.grimoire) return 'grimoire'
   if ((Number(item?.system?.magic?.dice) || 0) > 0 || item?.system?.giftDie || (item?.system?.spells?.length ?? 0) > 0) return 'magic'

@@ -1,7 +1,7 @@
 // The books' magic things as items (rulebook/world-items.mjs), Foundry-free: what each table's rows
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
-import { ITEM_TABLES, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, ROW_MARKS, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -12,8 +12,9 @@ const spellRows = [
 ]
 
 describe('the tables that build items', () => {
-  test('seven, by key', () => {
-    expect(Object.keys(ITEM_TABLES).sort()).toEqual(['enchanted-weapons', 'herbs-mushrooms', 'hoard', 'potions', 'relics', 'spells', 'wondrous-items'])
+  test('ten, by key', () => {
+    expect(Object.keys(ITEM_TABLES).sort()).toEqual(['adventure-treasure', 'enchanted-weapons', 'herbs-mushrooms', 'hoard', 'magic-gear', 'potions', 'potions-of-healing', 'relics', 'spells', 'wondrous-items'])
+    expect(Object.keys(ROW_MARKS).every(k => ITEM_TABLES[k])).toBe(true)
   })
 })
 
@@ -109,5 +110,52 @@ describe('the digest', () => {
 
   test('its own flags (its key, where it came from) are no change', () => {
     expect(itemDigest(source)).toBe(itemDigest({ ...source, flags: { 'pumpkin-coach': { key: 'other', rulebook: { hash: 'x' } } } }))
+  })
+})
+
+describe('magic gear, healing and treasure', () => {
+  test('the magic gear is marked by its place: the first a grimoire, the second gives a Gift Die', () => {
+    const [book, apron] = itemsFromRows('magic-gear', [row(1, 'Recipe Books: Hold recipes.'), row(2, 'Aprons & Caps: Worn to cook.')], { words })
+    expect(book.data).toMatchObject({ name: 'Recipe Books', system: { grimoire: true } })
+    expect(book.data.system.giftDie).toBeUndefined()
+    expect(apron.data).toMatchObject({ name: 'Aprons & Caps', system: { giftDie: true } })
+  })
+
+  test('a potion heals by the dice its text gives, and has one use', () => {
+    const [tea, broth] = itemsFromRows('potions-of-healing', [row(1, 'Mint Tea: Mint teas are calm and mend 2d4 HP.'), row(2, 'Strong Broth: It restores 1d6+3 Heart Points.')], { words })
+    expect(tea.data.system.roll).toEqual({ diceNum: 2, diceSize: 'd4', diceBonus: '' })
+    expect(broth.data.system.roll).toEqual({ diceNum: 1, diceSize: 'd6', diceBonus: '3' })
+    expect(tea.data.flags).toEqual({ 'pumpkin-coach': { uses: { value: 1, max: 1 } } })
+    expect(healRoll('Lasts d6 rounds.')).toBeNull()
+  })
+
+  test("treasure is told by its own words: a potion or a thing eaten is one use, a die of damage a weapon, its own dice a relic's", () => {
+    const spells = spellsOf(spellRows)
+    const built = itemsFromRows('adventure-treasure', [
+      row(1, 'Soup Potion: Warm. Mends 1d4 HP.'),
+      row(2, 'Bread Knife: d6 damage. Cuts loaves.'),
+      row(3, 'Sugar Lump: Eat it for a smile.'),
+      row(4, 'The Golden Whisk: A thing with 2 GD that casts Toast. Recharge by whisking cream.'),
+      row(5, 'Napkin: Folded.')
+    ], { spells, words })
+    const [soup, knife, sugar, whisk, napkin] = built
+    expect(soup.data.system.roll.diceSize).toBe('d4')
+    expect(soup.data.flags['pumpkin-coach'].uses).toEqual({ value: 1, max: 1 })
+    expect(knife.data.system.roll).toEqual({ diceNum: 1, diceSize: 'd6', diceBonus: '' })
+    expect(knife.data.flags).toEqual({})
+    expect(sugar.data.flags['pumpkin-coach'].uses.max).toBe(1)
+    expect(sugar.data.system.roll.diceSize).toBe('')
+    expect(whisk.data.system.magic).toEqual({ dice: 2, recharge: 'Recharge by whisking cream.' })
+    expect(whisk.data.system.spells.map(p => p.name)).toEqual(['Toast'])
+    expect(napkin.data.system).toMatchObject({ roll: { diceSize: '' }, magic: { dice: 0 } })
+    expect(napkin.data.system.spells).toBeUndefined()
+  })
+
+  test('the words read', () => {
+    expect(textDice('A spoon with 3 GD.')).toBe(3)
+    expect(damageRoll('Hits for 2d6 damage.')).toEqual({ diceNum: 2, diceSize: 'd6', diceBonus: '' })
+    expect(isConsumed('Fizzy Elixir', '')).toBe(true)
+    expect(isConsumed('Cake', 'Best when drunk with tea.')).toBe(true)
+    expect(isConsumed('Cake Tin', 'Holds cake.')).toBe(false)
   })
 })

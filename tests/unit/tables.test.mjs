@@ -1,6 +1,6 @@
 // The parser over invented pages laid out the way the books lay out their tables. No book text here.
 import { expect, test } from 'vitest'
-import { HEAD_SEPARATOR, choices, colonParts, giftName, itemParts, keyOf, magicWeaponParts, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseTable, rowsToText, shapeRow, spellParts, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
+import { HEAD_SEPARATOR, choices, colonParts, giftName, itemParts, keyOf, magicWeaponParts, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 5 points per character, unless a width is given; 9-point text. */
@@ -332,4 +332,48 @@ test('an enchanted weapon\'s row: its name, slots, damage die and Gift Dice', ()
   expect(magicWeaponParts('LADLE OF DOOM (2) : (d12 damage, 3 GD) Stirs the soup.')).toEqual({ name: 'Ladle of Doom', slots: 2, die: 'd12', gd: 3, text: 'Stirs the soup.' })
   expect(magicWeaponParts('BUTTER KNIFE (1) : (d6 damage) Spreads.')).toEqual({ name: 'Butter Knife', slots: 1, die: 'd6', gd: null, text: 'Spreads.' })
   expect(magicWeaponParts('A spoon with no die')).toBeNull()
+})
+
+test('titled entries: each under a name set large, in columns, zigzagged or centred, read top to bottom', () => {
+  const head = (str, x, y) => it(str, x, y, str.length * 11, 22)
+  const items = [
+    it('Kitchen Things', 120, 30, 160, 28), // a running head, with nothing under it
+    head('Teapot', 40, 70), it('Holds a great deal', 40, 82), it('of tea for four.', 40, 94),
+    head('Butter Dish', 220, 70), it('Keeps butter soft', 220, 82), it('in winter.', 220, 94),
+    head('Toast Rack:', 220, 150), it('Holds six slices.', 341, 150), it('Never burns them.', 220, 162),
+    // Centred: each line's middle under the name's.
+    head('Egg Cup:', 60, 220), it('Fits any egg', 150, 220), it('the hen lays, large or small', 65, 232), it('alike.', 120, 244),
+    it('12', 360, 590)
+  ]
+  expect(parseTitled(items, { pageWidth: WIDTH })).toEqual([
+    { n: 1, to: 1, text: 'Teapot: Holds a great deal of tea for four.' },
+    { n: 2, to: 2, text: 'Butter Dish: Keeps butter soft in winter.' },
+    { n: 3, to: 3, text: 'Toast Rack: Holds six slices. Never burns them.' },
+    { n: 4, to: 4, text: 'Egg Cup: Fits any egg the hen lays, large or small alike.' }
+  ])
+  expect(parseTitled(items, { pageWidth: WIDTH, skip: 1, count: 2 }).map(e => e.text.split(':')[0])).toEqual(['Butter Dish', 'Toast Rack'])
+  expect(shapeRow('titled', { range: [3, 3], text: 'Toast Rack: Holds six slices.' }).name).toBe('Toast Rack')
+})
+
+test('a run of paragraphs: kept apart by gaps, the introduction skipped, each named by its subject', () => {
+  const items = [
+    it('Jams', 40, 40, 80, 36),
+    it('Jams are kept in the pantry', 40, 60), it('for winter.', 40, 71),
+    it('Plain strawberry jams are sweet and', 40, 93), it('mend 1d4 HP.', 40, 104),
+    it('Best gooseberry jam is sharp. It mends 2d4+2 HP.', 40, 126),
+    it('1. Marmalade: Bitter.', 40, 180)
+  ]
+  const rows = parseRun(items, { pageWidth: WIDTH, below: 'Jams', above: '1.', skip: 1, count: 2 })
+  expect(rows).toEqual([
+    { n: 1, to: 1, text: 'Plain Strawberry Jam: Plain strawberry jams are sweet and mend 1d4 HP.' },
+    { n: 2, to: 2, text: 'Best Gooseberry Jam: Best gooseberry jam is sharp. It mends 2d4+2 HP.' }
+  ])
+  expect(subjectName('Spoons are shiny.')).toBe('Spoon')
+  expect(subjectName('Tiny berries are red.')).toBe('Tiny Berry')
+  expect(subjectName('Glass is clear.')).toBe('Glass')
+  expect(subjectName('A silver spoon sat by the old kettle, which is warm.')).toBe('')
+})
+
+test('a name may hold an ampersand', () => {
+  expect(colonParts('Pots & Pans: Clang.')).toEqual({ name: 'Pots & Pans', rest: 'Clang.' })
 })

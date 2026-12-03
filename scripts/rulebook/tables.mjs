@@ -394,6 +394,107 @@ export const parseTitle = (items, { pageWidth, region = 'full' }) => {
   return tidy(text) || null
 }
 
+/** Text set at least this many times the body's size is a name over the text under it. */
+const HEAD_SCALE = 1.5
+
+/** The size most of the segments are set in: the body text's. */
+const bodySize = segs => {
+  const counts = new Map()
+  for (const s of segs) {
+    const k = Math.round(s.size * 2) / 2
+    counts.set(k, (counts.get(k) ?? 0) + s.text.length)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
+}
+
+/** Whether a line stands in a name's column: their left edges align, or their centres do (centred text). */
+const inColumnOf = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP ||
+  Math.abs((s.x + s.w / 2) - (head.x + head.w / 2)) <= COLUMN_GAP
+
+/**
+ * Parse entries that each stand under a name set larger than their text ("Teapot" over a paragraph,
+ * or "Teapot:" opening its first line), between the headings: a line of text belongs to the
+ * nearest name above it in its column (left edges or centres aligned), so entries side by side,
+ * zigzagged or centred keep their own lines. A name with no text under it (a running head) is no
+ * entry. Entries in reading order, top to bottom; `skip` drops the first ones and `count` keeps at
+ * most that many. Each reads "Name: text", so the 'item' shape splits it.
+ * @returns {{n:number, to:number, text:string}[]}
+ */
+export const parseTitled = (items, { pageWidth, region = 'full', below = null, above = null, skip = 0, count = Infinity }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return []
+  const segs = segments(items, { pageWidth, region, ...span }).filter(s => !BARE.test(s.text)).sort(byPosition)
+  const body = bodySize(segs)
+  if (!body) return []
+  const heads = []
+  for (const s of segs) {
+    if (s.size < body * HEAD_SCALE) continue
+    // A name over two lines: the line straight under a name, in its size and column, joins it.
+    const prev = heads.at(-1)
+    if (prev && !prev.lines.length && Math.abs(prev.size - s.size) < 0.5 && s.y - prev.y <= s.size * 1.4 && inColumnOf(s, prev)) {
+      prev.name = `${prev.name} ${s.text}`
+      prev.y = s.y
+      continue
+    }
+    heads.push({ x: s.x, w: s.w, y: s.y, top: s.y, size: s.size, name: s.text, lines: [] })
+  }
+  for (const s of segs) {
+    if (s.size >= body * HEAD_SCALE) continue
+    const owner = heads.filter(h => h.y < s.y - LINE_TOLERANCE && inColumnOf(s, h)).sort((a, b) => b.y - a.y)[0]
+    if (owner) owner.lines.push(s.text)
+  }
+  return heads
+    .map(h => {
+      // A name that opens its first line ("Teapot: Holds …") carries the start of its text.
+      const cut = h.name.indexOf(':')
+      const name = (cut >= 0 ? h.name.slice(0, cut) : h.name).trim()
+      const text = [cut >= 0 ? h.name.slice(cut + 1).trim() : '', ...h.lines].reduce(joinLines, '')
+      return { top: h.top, x: h.x, name, text }
+    })
+    .filter(e => e.name && e.text)
+    .sort((a, b) => a.top - b.top || a.x - b.x)
+    .slice(skip, skip + count)
+    .map((e, i) => ({ n: i + 1, to: i + 1, text: `${e.name}: ${e.text}` }))
+}
+
+/**
+ * The name a paragraph gives its subject in its first words: the words before its first "are" or
+ * "is", within six, in title case, the last made singular ("Fizzy lemonades are …" -> "Fizzy
+ * Lemonade"); '' when it opens otherwise.
+ */
+export const subjectName = text => {
+  const words = String(text ?? '').trim().split(/\s+/)
+  const verb = words.slice(0, 7).findIndex((w, i) => i > 0 && /^(are|is)$/i.test(w))
+  if (verb < 1) return ''
+  const name = titleCase(words.slice(0, verb).join(' ').replace(/[,;:]$/, ''))
+  return name.replace(/ies$/, 'y').replace(/([^s])s$/, '$1')
+}
+
+/**
+ * Parse unnumbered paragraphs between the headings, kept apart by the gaps between them (wider
+ * than PARAGRAPH body sizes); text set larger than the body (a heading) is left out. `skip` drops
+ * the first ones (an introduction) and `count` keeps at most that many. A paragraph that names its
+ * subject in its first words reads "Name: paragraph" (subjectName), so the 'item' shape splits it.
+ * @returns {{n:number, to:number, text:string}[]}
+ */
+export const parseRun = (items, { pageWidth, region = 'full', below = null, above = null, skip = 0, count = Infinity }) => {
+  const span = bounds(items, { pageWidth, below, above })
+  if (!span) return []
+  const all = segments(items, { pageWidth, region, ...span }).filter(s => !BARE.test(s.text))
+  const body = bodySize(all)
+  const paragraphs = []
+  let prev = null
+  for (const s of all.filter(s => s.size < body * NAME_SCALE).sort(byPosition)) {
+    if (!paragraphs.length || s.y - prev > body * PARAGRAPH) paragraphs.push(s.text)
+    else paragraphs[paragraphs.length - 1] = joinLines(paragraphs.at(-1), s.text)
+    prev = s.y
+  }
+  return paragraphs.slice(skip, skip + count).map((p, i) => {
+    const name = subjectName(p)
+    return { n: i + 1, to: i + 1, text: name ? `${name}: ${p}` : p }
+  })
+}
+
 /** The kinds whose entries open with a name: "Name: text", or a short name over its text. */
 const NAMED_KINDS = new Set(['colon', 'item'])
 
@@ -405,10 +506,12 @@ export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
 
 /**
  * The kinds that are a list of `count` entries rather than numbered rows: a 'list', the 'headed'
- * paragraphs, and 'amounts', a 'headed' table whose entries open with an amount ("5sp: …").
+ * paragraphs, 'amounts', a 'headed' table whose entries open with an amount ("5sp: …"), the
+ * 'titled' entries under names set large, and a 'run' of paragraphs.
  */
-export const listLike = spec => spec.kind === 'list' || spec.kind === 'headed' || spec.kind === 'amounts'
-const parserFor = spec => (spec.kind === 'list' ? parseList : spec.kind === 'headed' || spec.kind === 'amounts' ? parseHeaded : parseRegion)
+export const listLike = spec => ['list', 'headed', 'amounts', 'titled', 'run'].includes(spec.kind)
+const PARSERS = { list: parseList, headed: parseHeaded, amounts: parseHeaded, titled: parseTitled, run: parseRun }
+const parserFor = spec => PARSERS[spec.kind] ?? parseRegion
 
 /**
  * Parse a resolved table spec (catalogue.mjs resolveSpec: `refs`, and `append` with refs) over its
@@ -482,6 +585,8 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
       columns: spec.columns,
       nested: spec.nested,
       fence: spec.fence,
+      skip: spec.skip,
+      count: spec.count,
       headSeparator: spec.kind === 'spell' ? HEAD_SEPARATOR : null
     }))
   })
@@ -534,7 +639,7 @@ export const keyOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-�
 
 const GLUE = new Set(['and', 'a', 'an', 'of', 'the', 'or'])
 /** Small words a paragraph's name may hold inside it ("Song of the Sea", "Light in the Dark"). */
-const NAME_GLUE = new Set([...GLUE, 'is', 'in', 'on', 'to', 'for', 'with', 'at', 'by', 'from', 'up'])
+const NAME_GLUE = new Set([...GLUE, '&', 'is', 'in', 'on', 'to', 'for', 'with', 'at', 'by', 'from', 'up'])
 const CAPS_WORD = /^[A-Z][A-Z'’-]*[,.]?$/
 const SLOTS = /^\(\d\)$/
 /** "Name: text", the name at most this many words. */
@@ -691,7 +796,7 @@ export const spellParts = text => {
  *   colon, headed   the name before the colon; what follows it
  *   amounts         the amount before the colon ("5sp"); what follows it
  *   weapon          the weapon's name; the whole row, so its slots and damage stay readable
- *   item            the thing's name without its slots; the whole row (slots, Gift Dice, text)
+ *   item, titled, run  the thing's name without its slots; the whole row (slots, Gift Dice, text)
  *   magic-weapon    the weapon's name; the whole row
  *   spell           the spell's name; the whole row (range, save, text)
  *   else            the text as the name, no description
@@ -714,8 +819,8 @@ export const shapeRow = (kind, row) => {
     const w = weaponParts(row.text)
     return w ? { ...base, name: w.name, description: row.text } : { ...base, name: row.text, description: '' }
   }
-  if (kind === 'item' || kind === 'magic-weapon' || kind === 'spell') {
-    const parts = kind === 'item' ? itemParts(row.text) : kind === 'spell' ? spellParts(row.text) : magicWeaponParts(row.text)
+  if (kind === 'item' || kind === 'titled' || kind === 'run' || kind === 'magic-weapon' || kind === 'spell') {
+    const parts = kind === 'item' || kind === 'titled' || kind === 'run' ? itemParts(row.text) : kind === 'spell' ? spellParts(row.text) : magicWeaponParts(row.text)
     return parts ? { ...base, name: parts.name, description: row.text } : { ...base, name: row.text, description: '' }
   }
   return { ...base, name: row.text, description: '' }

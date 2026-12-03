@@ -14,8 +14,14 @@
  *   relics        a thing with its own Gift Dice and pages of the spells its text names (matched
  *                 against the Spells rows)
  * Any thing with dice of its own gets its recharge sentence.
- *   potions, herbs   a thing of one use (the uses flag 1 of 1)
+ *   potions, herbs   a thing of one use (the uses flag 1 of 1); dice it heals by (Heart Points or
+ *                 HP) are its roll, so the row's die heals
  *   weapons       a weapon with its die, slots and Gift Dice of its own
+ *   magic gear    a thing each, marked by its place on the page (ROW_MARKS): the first a grimoire,
+ *                 the second gives a Gift Die
+ *   treasure      an adventure's things of every kind, each told by its own words: a potion, or a
+ *                 thing eaten, drunk or consumed, is one use and heals by its dice; a die of damage
+ *                 makes a weapon; Gift Dice of its own bring its recharge and the spells it names
  *
  * The promises are the tables' (world-tables.mjs): a rebuild replaces an item only while its digest
  * (flags.pumpkin-coach.rulebook.hash) still matches; one the GM changed, or made by hand with the
@@ -37,7 +43,18 @@ export const ITEM_TABLES = {
   relics: 'relic',
   potions: 'consumable',
   'herbs-mushrooms': 'consumable',
-  'enchanted-weapons': 'weapon'
+  'enchanted-weapons': 'weapon',
+  'magic-gear': 'gear',
+  'potions-of-healing': 'consumable',
+  'adventure-treasure': 'thing'
+}
+
+/**
+ * What a row's place marks its thing as, by table key and row number: structure, not words (the
+ * book's page sets the spellbook first and the garments second).
+ */
+export const ROW_MARKS = {
+  'magic-gear': { 1: { grimoire: true }, 2: { giftDie: true } }
 }
 
 /** The folder flag of the scrolls made from the Spells rows. */
@@ -75,12 +92,31 @@ const dice = n => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(n) || 0))
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
-/** Gift Dice of its own its text tells in words (the verb, a digit or a number word, the dice); else null. */
+/** Gift Dice of its own its text tells in words ("has" or "with", a digit or a number word, the dice or GD); else null. */
 export const textDice = text => {
-  const m = String(text ?? '').match(/\bhas\s+(\d|one|two|three|four)\s+Gift\s+Di(?:ce|e)\b/i)
+  const m = String(text ?? '').match(/\b(?:has|with)\s+(\d|one|two|three|four)\s+(?:Gift\s+Di(?:ce|e)|GD)\b/i)
   if (!m) return null
   return NUMBER_WORDS[m[1].toLowerCase()] ?? Number(m[1])
 }
+
+/** A roll of the dice its text heals by ("restores 2d4+1 HP", "d6 Heart Points"), or null. */
+export const healRoll = text => {
+  const m = String(text ?? '').match(/\b(\d*)d(\d+)(?:\s*\+\s*(\d+))?\s+(?:HP|Heart\s+Points)\b/i)
+  return m ? { diceNum: Number(m[1] || 1), diceSize: `d${m[2]}`, diceBonus: m[3] ?? '' } : null
+}
+
+/** The die of damage its text gives (dice, then the word damage), as a roll, or null. */
+export const damageRoll = text => {
+  const m = String(text ?? '').match(/\b(\d*)d(\d+)\s+damage\b/i)
+  return m ? { diceNum: Number(m[1] || 1), diceSize: `d${m[2]}`, diceBonus: '' } : null
+}
+
+/**
+ * Whether a thing is used up once taken: a potion, elixir, draught or tonic by name, or a thing
+ * its text has eaten, drunk or consumed.
+ */
+export const isConsumed = (name, text) => /\b(?:potion|elixir|draught|tonic)s?\b/i.test(name ?? '') ||
+  /\b(?:eat|eaten|drink|drunk|drank|consumed)\b/i.test(text ?? '')
 
 /**
  * What one table's rows build, Foundry-free: [{ key, n, data }], `n` the row number the item is
@@ -113,18 +149,26 @@ export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
     const p = build === 'weapon' ? magicWeaponParts(row.text) : itemParts(row.text)
     if (!p?.name) continue
     const die = /^d\d+$/.test(p.die ?? '') ? p.die : ''
+    // Treasure says what it is in its own words; the other tables' kind is the table's.
+    const consumed = build === 'consumable' || (build === 'thing' && isConsumed(p.name, p.text))
+    const roll = (die && { diceNum: 1, diceSize: die, diceBonus: '' }) ||
+      (consumed && healRoll(p.text)) ||
+      (build === 'thing' && !consumed && damageRoll(p.text)) ||
+      { diceNum: 1, diceSize: '', diceBonus: '' }
     const system = {
       description: para(p.text),
       weight: p.slots ?? 0,
-      roll: { diceNum: 1, diceSize: die, diceBonus: '' },
+      roll,
       magic: { dice: dice(p.gd ?? textDice(p.text)), recharge: '' },
-      armor: SHIELD_RE.test(p.name) ? ARMOR_VALUES.shield : 0
+      armor: SHIELD_RE.test(p.name) ? ARMOR_VALUES.shield : 0,
+      ...(n !== null ? ROW_MARKS[tableKey]?.[n] : null)
     }
     const flags = {}
-    // A thing with dice of its own recharges as its text says; a relic holds the spells it names.
+    // A thing with dice of its own recharges as its text says; a relic (or treasure with dice of
+    // its own) holds the spells it names.
     if (system.magic.dice) system.magic.recharge = rechargeOf(p.text)
-    if (build === 'relic') system.spells = pagesNamed(p.text, spells)
-    if (build === 'consumable') flags[FLAG_SCOPE] = { uses: { value: 1, max: 1 } }
+    if (build === 'relic' || (build === 'thing' && system.magic.dice)) system.spells = pagesNamed(p.text, spells)
+    if (consumed) flags[FLAG_SCOPE] = { uses: { value: 1, max: 1 } }
     out.push({ key: keyFor(tableKey, p.name), n, data: { name: p.name, type: ITEM_TYPES.gear, system, flags } })
   }
   return out

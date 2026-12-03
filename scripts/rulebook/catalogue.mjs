@@ -27,7 +27,10 @@
  *
  * More kinds, for the book's other tables (BOOK_TABLES): 'item' (a magic thing, "Name (1): (2 GD)
  * text", its slots and Gift Dice optional), 'magic-weapon' ("NAME (n) : (dN damage, n GD) text") and
- * 'spell' (a first line "Name Range: …, Save: …" over the spell's text). `columns: 1` reads a list
+ * 'spell' (a first line "Name Range: …, Save: …" over the spell's text), 'titled' (entries each under a
+name set larger than their text) and 'run' (unnumbered paragraphs kept apart by gaps, each naming
+its subject in its first words), both read as "Name: text", the first `skip` dropped and at most
+`count` kept. `columns: 1` reads a list
  * set on a slant as one column; `nested` keeps a short numbered list inside an entry; `fence` lets
  * another table's numbers end an entry; `gaps` lists numbers the book's own table skips. Every
  * table has a `section` (sectionOf), which is its group in the import, its subfolder in the world
@@ -143,6 +146,9 @@ export const BOOK_TABLES = [
   d8('Wounded', { pages: [52], region: 'full', below: 'wounded table', kind: 'colon', section: 'wounds' }),
   // Magic: the Mishaps by the doubled face, the spells, then the magic things.
   d6('Magic Mishaps', { pages: [54], region: 'full', below: 'MAGIC MISHAPS', kind: 'colon', entry: 'doubles', section: 'magic' }),
+  // Not a roll: the first two of the page's four paragraphs, each under a name set large, the
+  // spellbook and the garments; world-items.mjs builds them as things (a grimoire, a Gift Die given).
+  { name: 'Magic Gear', pages: [55], region: 'full', kind: 'titled', count: 2, formula: null, section: 'magic' },
   d20('Spells', { pages: [56, 57], region: 'full', kind: 'spell', section: 'magic' }),
   // Two columns; the eighth entry holds a short d6 of its own, read as the next table.
   { name: 'Wondrous Items', pages: [58], region: 'full', first: 1, last: 10, formula: '1d10', kind: 'item', nested: true, section: 'magic' },
@@ -154,6 +160,9 @@ export const BOOK_TABLES = [
   d6('Herbs & Mushrooms', { pages: [60], region: 'full', kind: 'item', section: 'magic' }),
   // Set on a slant: one column however far the numbers drift.
   d6('Potions', { pages: [61], region: 'full', kind: 'item', columns: 1, section: 'magic' }),
+  // Not a roll: the two paragraphs after the page's introduction, above its list, each naming the
+  // potion in its first words; their dice are read into the built thing's roll, so it heals.
+  { name: 'Potions of Healing', pages: [61], region: 'full', below: 'Potions', above: '1.', kind: 'run', skip: 1, count: 2, formula: null, section: 'magic' },
   d6('Enchanted Weapons', { pages: [62], region: 'full', kind: 'magic-weapon', section: 'magic' }),
   d8('Random Monsters', { pages: [64], region: 'full', below: 'd8 Random Monsters', section: 'monsters' }),
   // Seven small lists that make a monster: two pairs side by side under their headings, then three.
@@ -177,7 +186,9 @@ export const BOOK_TABLES = [
   twoD6('Weather', { pages: [81], region: 'full', below: "How's the", gaps: [11], section: 'strangers' }),
   d20('Treasure', { pages: [82], region: 'full', below: 'Look what I found', above: 'Gear Prices', section: 'treasure' }),
   d20('Junk', { pages: [83], region: 'full', section: 'treasure' }),
-  // The adventure printed in the core book.
+  // The adventure printed in the core book. Its treasure is five things, each under a name set large,
+  // in two columns: not a roll, but things built (world-items.mjs).
+  { name: 'Adventure Treasure', pages: [101], region: 'full', kind: 'titled', count: 5, formula: null, section: CORE_ADVENTURE },
   d4('River Crossing', { pages: [103], region: 'full', below: 'Crossing the River', above: 'Location Landmarks', section: CORE_ADVENTURE }),
   { name: 'Landmarks', pages: [103], region: 'full', below: 'Location Landmarks', first: 1, last: 14, formula: '1d14', section: CORE_ADVENTURE },
   d6('Rumors', { pages: [105], region: 'full', below: 'Rumors', above: 'Random Encounters', section: CORE_ADVENTURE }),

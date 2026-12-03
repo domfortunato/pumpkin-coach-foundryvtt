@@ -202,15 +202,19 @@ try {
       spells: built.filter(i => i.type === 'spell' && !i.system.scroll).length,
       scrolls: built.filter(i => i.type === 'spell' && i.system.scroll).length,
       relicPages: built.filter(i => i.system.magic?.dice > 0 && i.system.spells?.length).length,
+      grimoires: built.filter(i => i.system.grimoire).length,
+      giveDie: built.filter(i => i.system.giftDie).length,
+      healers: built.filter(i => i.getFlag('pumpkin-coach', 'uses')?.max === 1 && i.system.roll?.diceSize).length,
       filed: Boolean(root) && built.every(i => i.folder?.folder?.id === root.id),
       sealed: built.filter(i => i.getFlag('pumpkin-coach', 'rulebook')?.hash === itemDigest(i.toObject())).length,
       api: api.worldItems().length
     }
   }, wi)
-  p.check(things.tables === 7 && things.items > 0, `Build makes the books' magic things items (${things.items} from ${things.tables} tables)`, things)
+  p.check(things.tables === 10 && things.items > 0, `Build makes the books' magic things items (${things.items} from ${things.tables} tables)`, things)
   p.check(things.linked >= things.rows - 2 && things.dead === 0, 'nearly every row of those tables links its item, and every link opens one', { rows: things.rows, linked: things.linked, dead: things.dead })
   p.check(things.spells > 0 && things.scrolls === things.spells, 'each spell comes with a scroll of it', { spells: things.spells, scrolls: things.scrolls })
   p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)
+  p.check(things.grimoires >= 1 && things.giveDie >= 1 && things.healers >= 2, 'the magic gear is a grimoire and a thing that gives a Gift Die; the healing potions heal by their dice', { grimoires: things.grimoires, giveDie: things.giveDie, healers: things.healers })
   p.check(things.filed && things.sealed === things.items && things.api === things.items, "they stand in the Items folder's subfolders, every digest matching", things)
 
   // Put the row back: the table reads as the book's again.
