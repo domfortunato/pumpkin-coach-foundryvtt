@@ -884,6 +884,8 @@
 .pc-sheet .pc-steps .pc-item { grid-template-columns: 10em minmax(0, 1fr) 84px; }
 .pc-sheet .pc-step-label { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--pc-ink-soft); }
 .pc-sheet .pc-step-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The New level page's values (three Virtues in one line) wrap rather than cut off. */
+.pc-sheet .pc-tab-levelup .pc-step-value { white-space: normal; overflow: visible; }
 .pc-sheet .pc-step-empty { border-bottom-style: dashed; }
 .pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
 
