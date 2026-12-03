@@ -66,6 +66,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Keep what the GM did in the form, so a render after Build does not undo it. */
   #keepForm () {
+    // Closed while a Build ran (it takes a while over many characters): no form is left to keep.
+    if (!this.element) return
     for (const box of this.element.querySelectorAll('input[name^="build-"]')) this.#ticks.set(box.name.slice(6), box.checked)
     for (const area of this.element.querySelectorAll('textarea[data-index]')) this.#drafts.set(area.dataset.index, area.value)
   }
