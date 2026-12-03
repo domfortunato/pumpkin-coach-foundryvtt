@@ -31,6 +31,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
+import { changedFrom, hashText, noDefaults, stable, systemDefaults } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, spellParts } from './tables.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -174,23 +175,27 @@ export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
   return out
 }
 
-const hashText = text => {
-  let h = 5381
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
-  return (h >>> 0).toString(36)
-}
-
-const stable = value => {
-  if (Array.isArray(value)) return value.map(stable)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]))
-  return value
-}
-
 /**
  * A digest of an item, to tell whether the GM has changed it since it was built: its name, type,
- * picture, system data and uses. The stored data, not the prepared.
+ * picture, system data and uses. The stored data, not the prepared, less every value still at its
+ * model's initial (`initial(documentName, type)`, digest.mjs), so a field a later version adds
+ * changes nothing.
  */
-export const itemDigest = source => hashText(JSON.stringify(stable([source.name, source.type, source.img ?? '', source.system ?? {}, source.flags?.[FLAG_SCOPE]?.uses ?? null])))
+export const itemDigest = (source, initial = noDefaults) => hashText(JSON.stringify(stable([
+  source.name, source.type, source.img ?? '', changedFrom(source.system ?? {}, initial('Item', source.type)) ?? {}, source.flags?.[FLAG_SCOPE]?.uses ?? null
+])))
+
+/**
+ * Whether a built item's digest still matches it: unchanged since its build. Items built before
+ * the digest left out initial values were sealed over the whole system data (`itemDigest` with no
+ * defaults), which still matches while no field has been added since.
+ */
+export const itemSealed = item => {
+  const hash = item.getFlag(FLAG_SCOPE, 'rulebook')?.hash
+  if (!hash) return false
+  const source = item.toObject()
+  return hash === itemDigest(source, systemDefaults) || hash === itemDigest(source)
+}
 
 /** The world item built for this key, or null (the oldest, should a copy carry it too). */
 export const worldItem = key => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'key') === key)
@@ -202,7 +207,7 @@ export const itemStatus = key => {
   if (!item) return 'new'
   const flag = item.getFlag(FLAG_SCOPE, 'rulebook')
   if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
-  return flag.hash === itemDigest(item.toObject()) ? 'replace' : 'keep'
+  return itemSealed(item) ? 'replace' : 'keep'
 }
 
 /** Every item built from the books, for probes: { name, key, type, table, folder }. */
@@ -263,7 +268,7 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
         item = await CONFIG.Item.documentClass.create({ ...b.data, folder: folder.id, flags })
         report.created.push(b.data.name)
       }
-      await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject()))
+      await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject(), systemDefaults))
       if (b.n !== null) links[b.n] = item.uuid
     }
   }

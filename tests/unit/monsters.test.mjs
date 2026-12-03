@@ -1,10 +1,10 @@
 // Stat blocks over invented pages laid out the way the books lay out theirs: kitchen creatures, no book text.
 import fs from 'node:fs'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
 import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
 import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
-import { actorDigest, characterData, characterKeys } from '../../scripts/rulebook/world-actors.mjs'
+import { actorDigest, characterData, characterKeys, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
@@ -147,4 +147,30 @@ test('the digest notices an edit and ignores key order and flags', () => {
   expect(actorDigest(reordered)).toBe(actorDigest(a))
   expect(actorDigest({ ...a, system: { ...a.system, hp: { value: 2, max: 1 } } })).not.toBe(actorDigest(a))
   expect(actorDigest({ ...a, items: [] })).not.toBe(actorDigest(a))
+})
+
+describe('the digest across versions', () => {
+  // Invented models: what core would fill in for a missing field.
+  const initial = (doc, type) => ({
+    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '' },
+    'Item.item': { roll: { diceSize: '' }, weight: 0, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] }
+  })[`${doc}.${type}`]
+  const old = { name: 'Mug', type: 'npc', img: 'x.svg', system: { hp: { value: 1, max: 1 }, notes: '' }, items: [{ name: 'Slosh', type: 'item', system: { roll: { diceSize: 'd4' }, weight: 0 } }] }
+  // The same character once core has filled in the fields added since 0.1.0.
+  const now = { ...old, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] } }] }
+
+  test('a field added at its initial value changes nothing; one set does', () => {
+    expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))
+    const set = { ...now, items: [{ ...now.items[0], system: { ...now.items[0].system, grimoire: true } }] }
+    expect(actorDigest(set, initial)).not.toBe(actorDigest(now, initial))
+    expect(actorDigest({ ...now, system: { ...now.system, notes: 'Chipped.' } }, initial)).not.toBe(actorDigest(now, initial))
+  })
+
+  test("0.1.0's seal still matches her with the new fields filled in, until one is set", () => {
+    const sealed = actorDigest(old) // 0.1.0 hashed the whole stored data
+    expect(actorDigest(now)).not.toBe(sealed)
+    expect(firstActorDigest(now, initial)).toBe(sealed)
+    const set = { ...now, items: [{ ...now.items[0], system: { ...now.items[0].system, magic: { dice: 2, recharge: '' } } }] }
+    expect(firstActorDigest(set, initial)).not.toBe(sealed)
+  })
 })

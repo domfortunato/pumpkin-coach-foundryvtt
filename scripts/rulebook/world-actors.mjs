@@ -21,6 +21,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
+import { changedFrom, hashText, noDefaults, sameData, stable, systemDefaults } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { attackParts, keyOf } from './tables.mjs'
 
@@ -82,27 +83,51 @@ export const characterData = (row, { img, words }) => {
   }
 }
 
-const hashText = text => {
-  let h = 5381
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
-  return (h >>> 0).toString(36)
-}
-
-/** Keys in a stable order, so a digest does not depend on the order a server stored them in. */
-const stable = value => {
-  if (Array.isArray(value)) return value.map(stable)
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]))
-  return value
-}
-
 /**
  * A digest of a character, to tell whether the GM has changed it since it was built: its name,
  * picture and system data, and each item's name, type, picture and system data. The stored data,
- * not the prepared.
+ * not the prepared, less every value still at its model's initial (`initial(documentName, type)`,
+ * digest.mjs), so a field a later version adds changes nothing.
  */
-export const actorDigest = source => {
+export const actorDigest = (source, initial = noDefaults) => {
+  const items = (source.items ?? []).map(i => JSON.stringify(stable([i.name, i.type, i.img ?? '', changedFrom(i.system ?? {}, initial('Item', i.type)) ?? {}]))).sort()
+  return hashText([JSON.stringify(stable([source.name, source.img ?? '', changedFrom(source.system ?? {}, initial('Actor', source.type)) ?? {}])), ...items].join('\n'))
+}
+
+/**
+ * The fields each item model has gained since version 0.1.0, whose characters were sealed with a
+ * digest of the whole system data (`firstDigest`). Every later field is left out by `actorDigest`.
+ */
+const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells'] }
+
+/** Version 0.1.0's digest: the whole system data, keys in a stable order. */
+const firstDigest = source => {
   const items = (source.items ?? []).map(i => JSON.stringify(stable([i.name, i.type, i.img ?? '', i.system ?? {}]))).sort()
   return hashText([JSON.stringify(stable([source.name, source.img ?? '', source.system ?? {}])), ...items].join('\n'))
+}
+
+/**
+ * Version 0.1.0's digest of a character as she would have been stored then: each item without the
+ * fields added since, while they are still at their initial values (one set since is a change).
+ */
+export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
+  ...source,
+  items: (source.items ?? []).map(item => {
+    const added = ADDED_SINCE_FIRST[item.type]
+    if (!added) return item
+    const start = initial('Item', item.type) ?? {}
+    const system = { ...(item.system ?? {}) }
+    for (const key of added) if (key in system && key in start && sameData(system[key], start[key])) delete system[key]
+    return { ...item, system }
+  })
+})
+
+/** Whether a built character's digest still matches her: unchanged since her build, in either form. */
+export const characterSealed = actor => {
+  const hash = actor.getFlag(FLAG_SCOPE, 'rulebook')?.hash
+  if (!hash) return false
+  const source = actor.toObject()
+  return hash === actorDigest(source, systemDefaults) || hash === firstActorDigest(source, systemDefaults)
 }
 
 /** The world character built for this key, or null (the oldest, should a copy carry it too). */
@@ -118,7 +143,7 @@ export const characterStatus = key => {
   if (!actor) return 'new'
   const flag = actor.getFlag(FLAG_SCOPE, 'rulebook')
   if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
-  return flag.hash === actorDigest(actor.toObject()) ? 'replace' : 'keep'
+  return characterSealed(actor) ? 'replace' : 'keep'
 }
 
 /** Every character built from the books, for probes: { name, key, adventure, folder }. */
@@ -173,7 +198,7 @@ export const writeCharacters = async adventures => {
         actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder.id, flags })
         report.created.push(row.name)
       }
-      await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(actor.toObject()))
+      await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(actor.toObject(), systemDefaults))
     }
   }
   return report

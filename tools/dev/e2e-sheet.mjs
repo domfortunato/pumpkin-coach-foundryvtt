@@ -166,7 +166,8 @@ try {
       noSlots: !el.querySelector('.pc-slots-line, [data-action="openPurse"]'),
       hpWord: el.querySelector('.pc-hp-word')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.HeartPoints'),
       hpWordFits: (() => { const w = el.querySelector('.pc-hp-label'); return w ? w.scrollWidth <= w.clientWidth + 1 : false })(),
-      headSelects: el.querySelectorAll('.pc-head select').length
+      headSelects: el.querySelectorAll('.pc-head select:not([name="system.level.value"])').length,
+      levelSelect: el.querySelectorAll('.pc-head select[name="system.level.value"]').length
     }
   }, id)
   p.check(layout.width === 700 && layout.circle === 88 && layout.examplesBelow === true, "the first sheet's shape at its width: 700 wide, 88px Virtue circles, the examples under the name", layout)
@@ -180,7 +181,7 @@ try {
   p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
   p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
   p.check(layout.heartOneLine, 'the Heart Dice are one line: the title, the dice right after it, then Roll', layout.heartOneLine)
-  p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0, 'the bar says Heart Points whole, the slots line is gone, and the head has no selects', layout)
+  p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0 && layout.levelSelect === 1, "the bar says Heart Points whole, the slots line is gone, and the head's one select is the GM's level", layout)
   // A long name shrinks to fit its bar, and the bar keeps its height. Typed only (an input event, never
   // a change), so nothing is written: the sheet submits on change.
   const fitted = await page.evaluate(async () => {

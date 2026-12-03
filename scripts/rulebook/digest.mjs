@@ -1,0 +1,69 @@
+/**
+ * Digests of what the import built, to tell later whether the GM has changed it (world-actors.mjs,
+ * world-items.mjs; the tables hash named row fields of their own, world-tables.mjs).
+ *
+ * A document's stored system data holds every field of its model: core fills a missing one with its
+ * initial value when the document loads. So a field the system adds in a later version appears in
+ * every built document at its default, and a digest over the whole system data would no longer match
+ * the one written at build time: every built thing would read as the GM's. A digest therefore leaves
+ * out each value still at its model's initial (`changedFrom`), and a field added later changes
+ * nothing until someone sets it.
+ */
+
+/** A short hash of a text (djb2, base 36). */
+export const hashText = text => {
+  let h = 5381
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+/** Keys in a stable order, so a digest does not depend on the order a server stored them in. */
+export const stable = value => {
+  if (Array.isArray(value)) return value.map(stable)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]))
+  return value
+}
+
+const isObject = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+
+/** Whether two values hold the same data, whatever order their keys are in. */
+export const sameData = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b))
+
+/**
+ * What of `value` differs from `initial`, the model's initial data: an object keeps only its keys
+ * that differ (undefined when none does), any other value is kept whole unless it equals its
+ * initial. With no initial (an unknown model), the value is kept whole.
+ */
+export const changedFrom = (value, initial) => {
+  if (initial === undefined) return value
+  if (isObject(value) && isObject(initial)) {
+    const out = {}
+    for (const key of Object.keys(value)) {
+      const kept = key in initial ? changedFrom(value[key], initial[key]) : value[key]
+      if (kept !== undefined) out[key] = kept
+    }
+    return Object.keys(out).length ? out : undefined
+  }
+  return sameData(value, initial) ? undefined : value
+}
+
+const defaults = new Map()
+
+/**
+ * The initial system data of a document type, as core fills a missing field (the model's
+ * `cleanData` of nothing), or undefined for a type with no model. Models do not change while a
+ * world runs, so each is worked out once.
+ * @param {'Actor'|'Item'} documentName
+ * @param {string} type
+ */
+export const systemDefaults = (documentName, type) => {
+  const id = `${documentName}.${type}`
+  if (!defaults.has(id)) {
+    const model = globalThis.CONFIG?.[documentName]?.dataModels?.[type]
+    defaults.set(id, model ? model.cleanData({}) : undefined)
+  }
+  return defaults.get(id)
+}
+
+/** No defaults known: every value counts (pure callers, tests). */
+export const noDefaults = () => undefined

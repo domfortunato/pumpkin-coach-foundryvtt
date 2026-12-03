@@ -687,7 +687,13 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   most, SAVE, Armor, notes of the attack line and the description), each attack a weapon item with
   its die (`attackParts`; a flat amount has no die and says its damage), equipped; the key
   `<adventure>:<slug>` (a second of the same name `-2`), `rulebook.hash` (`actorDigest` over name,
-  picture, system and items, keys in a stable order) and the never-overwrite rule; an unlinked
+  picture, system and items, keys in a stable order) and the never-overwrite rule;
+  **a digest leaves out every value still at its model's initial** (`rulebook/digest.mjs`, found by
+  the first fleet run after magic, 2026-12-02: core fills a field a later version adds into every
+  stored document, so a digest over the whole system data stopped matching and every built
+  character read as the GM's); characters sealed by 0.1.0 still match by its own digest less the
+  fields added since (`firstActorDigest`, `ADDED_SINCE_FIRST`: add nothing there, later fields need
+  no entry), and items by the whole-data form; an unlinked
   prototype token, its texture the picture; placed tokens never touched. `game.pumpkinCoach
   .worldCharacters()` lists them. Settle builds them, so a probe box's pristine holds them.
 - **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,

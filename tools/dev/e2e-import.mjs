@@ -144,7 +144,7 @@ try {
     return built.length >= want ? built.length : null
   }, read.blocks, { timeout: scaled(30000) })
   const cast = await page.evaluate(async (wa) => {
-    const { actorDigest } = await import(wa)
+    const { characterSealed } = await import(wa)
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
     const roots = new Set(built.map(a => a.folder?.folder?.getFlag('pumpkin-coach', 'charactersFolder') ? a.folder.folder.id : null))
     return {
@@ -156,7 +156,7 @@ try {
       pictures: built.filter(a => a.img.startsWith('systems/pumpkin-coach/art/game-icons/') && a.prototypeToken.texture.src === a.img).length,
       unlinked: built.every(a => a.prototypeToken.actorLink === false),
       attacks: built.filter(a => a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize))).length,
-      sealed: built.filter(a => a.getFlag('pumpkin-coach', 'rulebook')?.hash === actorDigest(a.toObject())).length
+      sealed: built.filter(characterSealed).length
     }
   }, wa)
   p.check(people === read.blocks && cast.npc, `Build makes every stat block a character (${people})`, { people, blocks: read.blocks })
@@ -185,7 +185,7 @@ try {
   // The books' magic things, built before their tables: each table that holds things has its rows
   // linked to them, the items sealed, in the Items folder's subfolders; spells come with scrolls.
   const things = await page.evaluate(async (wi) => {
-    const { ITEM_TABLES, itemDigest } = await import(wi)
+    const { ITEM_TABLES, itemSealed } = await import(wi)
     const api = game.pumpkinCoach
     const built = game.items.filter(i => i.getFlag('pumpkin-coach', 'rulebook'))
     const tables = Object.keys(ITEM_TABLES).map(k => api.worldTableByKey(k)).filter(Boolean)
@@ -206,7 +206,7 @@ try {
       giveDie: built.filter(i => i.system.giftDie).length,
       healers: built.filter(i => i.getFlag('pumpkin-coach', 'uses')?.max === 1 && i.system.roll?.diceSize).length,
       filed: Boolean(root) && built.every(i => i.folder?.folder?.id === root.id),
-      sealed: built.filter(i => i.getFlag('pumpkin-coach', 'rulebook')?.hash === itemDigest(i.toObject())).length,
+      sealed: built.filter(itemSealed).length,
       api: api.worldItems().length
     }
   }, wi)

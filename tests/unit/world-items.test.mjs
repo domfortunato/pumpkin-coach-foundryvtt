@@ -108,6 +108,12 @@ describe('the digest', () => {
     expect(itemDigest(source)).not.toBe(itemDigest({ ...source, name: 'Big Ladle' }))
   })
 
+  test('a field a later version adds, at its initial value, is no change', () => {
+    const initial = () => ({ weight: 0, grimoire: false })
+    expect(itemDigest({ ...source, system: { weight: 2, grimoire: false } }, initial)).toBe(itemDigest(source, initial))
+    expect(itemDigest({ ...source, system: { weight: 2, grimoire: true } }, initial)).not.toBe(itemDigest(source, initial))
+  })
+
   test('its own flags (its key, where it came from) are no change', () => {
     expect(itemDigest(source)).toBe(itemDigest({ ...source, flags: { 'pumpkin-coach': { key: 'other', rulebook: { hash: 'x' } } } }))
   })
