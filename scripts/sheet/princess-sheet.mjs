@@ -41,6 +41,8 @@ import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
 import { isRanged } from './attack.mjs'
+import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
+import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
 import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
 import { plural } from '../i18n.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -58,7 +60,22 @@ const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
 const ROMAN = ['I', 'II', 'III', 'IV']
 /** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */
-const KIND_ICONS = { weapon: 'fa-sword', ranged: 'fa-bow-arrow', armor: 'fa-helmet-battle', light: 'fa-candle-holder', food: 'fa-apple-whole', coins: 'fa-coins', other: 'fa-sack', feature: 'fa-star' }
+const KIND_ICONS = {
+  weapon: 'fa-sword',
+  ranged: 'fa-bow-arrow',
+  armor: 'fa-helmet-battle',
+  light: 'fa-candle-holder',
+  food: 'fa-apple-whole',
+  coins: 'fa-coins',
+  other: 'fa-sack',
+  feature: 'fa-star',
+  grimoire: 'fa-book-sparkles',
+  scroll: 'fa-scroll',
+  spell: 'fa-sparkles',
+  magic: 'fa-wand-sparkles'
+}
+/** Air Bladder's prefixes before a scroll's and a spell's name on the row (its `spellbookPrefix`), unless the name has one. */
+const PREFIX_KEYS = { scroll: 'PUMPKINCOACH.Magic.ScrollPrefix', spell: 'PUMPKINCOACH.Magic.SpellPrefix' }
 /** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
 const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
@@ -106,6 +123,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemUse: editable(PrincessSheet.#onItemUse),
       itemCount: editable(PrincessSheet.#onItemCount),
       itemGive: PrincessSheet.#onItemGive,
+      // Magic (magic.mjs): cast, a thing's recharge, a spell written into a grimoire.
+      itemCast: editable(PrincessSheet.#onItemCast),
+      itemRecharge: editable(PrincessSheet.#onItemRecharge),
+      itemInto: editable(PrincessSheet.#onItemInto),
       openImport: PrincessSheet.#onOpenImport,
       openMarket: PrincessSheet.#onOpenMarket,
       openWelcome: PrincessSheet.#onOpenWelcome,
@@ -210,7 +231,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     for (const key of [...STORY.map(s => s.key), 'otherTalents', 'appearance']) prose[key] = await this.#prose(source[key])
     const gift = limited ? null : giftView(actor)
     const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
-    const gear = this.#items(ITEM_TYPES.gear)
+    const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
     const ills = limited ? {} : ailmentTexts(worldServices().rows(AILMENT_TABLE))
     const steps = limited ? {} : traumaTexts(worldServices().rows(TRAUMA_TABLE))
@@ -249,8 +270,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
       armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
       heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice, extra: hasExtra(source, 'heart') }),
-      // The extra die of each row: hers by her Gift (locked) or by a grant (the toggle on the box).
-      extra: Object.fromEntries(['heart', 'gift'].map(row => [row, { has: hasExtra(source, row), fromGift: extraFromGift(source, row) }])),
+      // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
+      // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
+      extra: Object.fromEntries(['heart', 'gift'].map(row => [row, {
+        has: hasExtra(actor.system, row),
+        fromGift: extraFromGift(source, row),
+        fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(actor.system.extraDice?.fromItem)
+      }])),
       // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
       heartDiceFree: freeDice !== undefined,
       heartDiceCount: freeDice,
@@ -258,7 +284,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       heartCountLocked: freeDice !== undefined && heartCountLocked(actor),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
-      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(source, 'gift') }),
+      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
       ailmentsBuilt: Object.keys(ills).length > 0,
@@ -461,9 +487,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return { value: html, enriched }
   }
 
-  /** The actor's items of one type, in their stored order (then by name), as the lists show them. */
-  #items (type) {
-    return this.actor.items.filter(i => i.type === type).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, type))
+  /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
+  #items (...types) {
+    return this.actor.items.filter(i => types.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, i.type))
   }
 
   /**
@@ -475,11 +501,25 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const kind = type === ITEM_TYPES.feature ? 'feature' : itemKind(i)
     const formula = rollFormula(i.system.roll)
     const uses = type === ITEM_TYPES.gear ? usesOf(i) : null
+    const spell = type === ITEM_TYPES.spell
+    // A scroll cast is used up (core page 55): faded, Spent, and thrown away, never restored.
+    const scrollSpent = spell && i.system.scroll && !(Number(i.system.uses?.value) > 0)
+    const own = ownDiceOf(i)
+    const prefix = PREFIX_KEYS[kind] ? L(PREFIX_KEYS[kind]) : ''
     return {
       attack: kind === 'weapon' && Boolean(formula),
       uses,
       // Spent: every use gone. The row fades and offers to throw it away; + still restores one.
-      spent: Boolean(uses) && uses.value === 0,
+      spent: (Boolean(uses) && uses.value === 0) || scrollSpent,
+      scrollSpent,
+      // Magic (magic.mjs): how it casts, its own dice left of its most, and its pages under it.
+      cast: !scrollSpent && Boolean(castSource(i)),
+      ownDice: own ? { left: own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, max: own } : null,
+      recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
+      into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
+      pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],
+      prefix: prefix && !i.name.startsWith(prefix) ? prefix : '',
+      noCount: spell,
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
       // Weapons, armor and shields are equipped or not, with Air Bladder's hand (the user's ask, 2026-12-02).
@@ -541,6 +581,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   async _onDropItem (event, item) {
     const from = item.actor
     if (!this.actor.isOwner) return canGive(item) ? offerFromDrop(this.actor, item, { from: this }) : null
+    // A spell dropped onto a grimoire's or a magic thing's row is written into its pages (magic.mjs).
+    const onto = this.#itemOf(event.target)
+    if (item.type === ITEM_TYPES.spell && onto && onto.type === ITEM_TYPES.gear && ['grimoire', 'own'].includes(castSource(onto))) return writeIn(onto, item)
     if (from && from !== this.actor && from.isOwner && giveEnabled() && item.type === ITEM_TYPES.gear) return moveItem(item, this.actor)
     if (from === this.actor) return super._onDropItem(event, item)
     const data = arrivalData(item)
@@ -681,6 +724,24 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const id = item.id
     this.#useQueue = this.#useQueue.then(() => this.actor.items.get(id)?.update(patch)).catch(err => console.error(err))
     return this.#useQueue
+  }
+
+  /** Cast from a thing: a grimoire's page, a scroll, a spell she knows, a thing's own power (magic.mjs). */
+  static #onItemCast (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return castFrom(this.actor, item, { from: this })
+  }
+
+  /** A thing's own Gift Dice back, by its own recharge (core page 59), never a Rest. */
+  static #onItemRecharge (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return recharge(item)
+  }
+
+  /** A spell of hers written into her grimoire (Air Bladder's Transmute; asks which when she carries more). */
+  static #onItemInto (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return intoGrimoire(this.actor, item, { from: this })
   }
 
   /** Give the item to another Princess (give/offer.mjs). */

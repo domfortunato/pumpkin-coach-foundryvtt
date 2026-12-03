@@ -665,7 +665,7 @@
 .pc-sheet .pc-button.pc-inline { height: 26px; min-height: 26px; padding: 0 8px; font-size: 14px; }
 .pc-sheet .pc-button:disabled { opacity: 0.45; cursor: default; }
 .pc-sheet .pc-button:disabled:hover { background: var(--pc-field); box-shadow: none; }
-.pc-sheet .pc-icon {
+.pc-sheet .pc-icon, .pc-doc .pc-icon {
   width: 20px;
   height: 28px;
   min-height: 0;
@@ -679,7 +679,9 @@
   text-align: center;
   cursor: pointer;
 }
-.pc-sheet .pc-icon:hover { color: var(--pc-failure); box-shadow: none; }
+.pc-sheet .pc-icon:hover, .pc-doc .pc-icon:hover { color: var(--pc-failure); box-shadow: none; }
+/* The cast and the recharge glow in the accent, as the dice do, not the delete red. */
+.pc-sheet .pc-icon.pc-cast:hover, .pc-sheet .pc-icon.pc-recharge:hover, .pc-sheet .pc-icon.pc-into:hover { color: var(--pc-ink); filter: drop-shadow(0 0 3px var(--pc-accent)) drop-shadow(0 0 6px var(--pc-accent)); }
 .pc-sheet .pc-link {
   width: auto;
   height: 28px;
@@ -717,7 +719,7 @@
   cursor: pointer;
 }
 .pc-sheet .pc-head-link:hover { color: var(--pc-failure); box-shadow: none; }
-.pc-sheet .pc-items-head, .pc-sheet .pc-item { display: grid; grid-template-columns: minmax(0, 1fr) 56px 96px 76px 116px; align-items: center; column-gap: 4px; }
+.pc-sheet .pc-items-head, .pc-sheet .pc-item { display: grid; grid-template-columns: minmax(0, 1fr) 56px 96px 76px 136px; align-items: center; column-gap: 4px; }
 /* A consumable's uses (Air Bladder's marks): a filled circle a use left, a hollow one a use spent. */
 .pc-sheet .pc-uses { display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 9px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
 .pc-sheet .pc-uses i { margin: 0; }
@@ -769,6 +771,19 @@
 /* A thing from her Gift (the user's ask, 2026-12-01): a small chip after its name, kept whole. */
 .pc-sheet .pc-gift-tag { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; background: var(--pc-soft); color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; }
 .pc-sheet .pc-item .pc-num { text-align: center; }
+/* Magic (sheet/magic.mjs; Air Bladder's grimoire rows): a scroll's or a spell's prefix, a thing's own
+   Gift Dice as a chip, and a grimoire's or relic's pages indented under it (Air Bladder's 18px), each
+   a fold that opens its range, save and text. */
+.pc-sheet .pc-item-prefix { opacity: 0.7; }
+.pc-sheet .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
+.pc-sheet .pc-page { margin-left: 18px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
+.pc-sheet .pc-page-head { display: flex; align-items: center; gap: 6px; min-height: 28px; padding-left: 6px; cursor: pointer; list-style: none; }
+.pc-sheet .pc-page-head::-webkit-details-marker { display: none; }
+.pc-sheet .pc-page-head:hover { background: var(--pc-wash); }
+.pc-sheet .pc-page-tag, .pc-doc .pc-page-tag { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-rule); border-radius: 8px; font-size: 12px; font-variant: small-caps; line-height: 16px; }
+.pc-sheet .pc-page-range, .pc-doc .pc-page-range { font-size: 13px; font-style: italic; opacity: 0.75; }
+.pc-sheet .pc-page-body { padding: 2px 8px 8px 12px; font-size: 14px; line-height: 1.4; }
+.pc-sheet .pc-page-body p { margin: 0 0 4px; }
 .pc-sheet .pc-controls { display: flex; justify-content: flex-end; align-items: center; gap: 4px; opacity: 0.7; }
 .pc-sheet .pc-item:hover .pc-controls { opacity: 1; }
 .pc-sheet .pc-items-foot { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 2px; }
@@ -981,6 +996,15 @@
 .pc-doc .pc-doc-roll { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
 .pc-doc .pc-doc-roll legend, .pc-doc .pc-doc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
 .pc-doc .pc-doc-rollbtn { flex: 0 0 auto; width: auto; height: 28px; padding: 0 10px; }
+/* A thing's Magic block (item-sheet.mjs): as the die's box, with its pages under it, a drop target. */
+.pc-doc .pc-doc-magic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
+.pc-doc .pc-doc-magic legend { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
+.pc-doc .pc-doc-field input[type="checkbox"] { width: 20px; height: 20px; }
+.pc-doc .pc-doc-ticks { display: flex; gap: 6px; }
+.pc-doc .pc-doc-wide input[type="text"] { width: 320px; }
+.pc-doc .pc-doc-pages { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; min-height: 48px; padding: 4px; border: 1px dashed var(--pc-rule); border-radius: 6px; }
+.pc-doc .pc-doc-page { display: flex; align-items: center; gap: 6px; min-height: 26px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
+.pc-doc .pc-doc-page .pc-icon { margin-left: auto; }
 .pc-doc .pc-doc-prose { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 120px; }
 .pc-doc .pc-doc-prose prose-mirror { flex: 1 1 auto; min-height: 100px; }
 .pc-npc .pc-npc-saves { display: grid; grid-template-columns: minmax(0, 220px); justify-content: center; }

@@ -572,7 +572,8 @@
       "picnic": "Picnic: spend Heart Dice and heal what they roll, for a meal from her Purse.",
       "extraGive": "Give her the extra die (a magic item, or the GM's word).",
       "extraTake": "Take the extra die away.",
-      "extraFromGift": "Her Gift gives her this extra die."
+      "extraFromGift": "Her Gift gives her this extra die.",
+      "extraFromItem": "A thing she wears gives her this extra die while she wears no armor."
     },
     "Print": {
       "Button": "Print the sheet",
@@ -612,6 +613,10 @@
       "ArmorSet": "Armor set by hand",
       "Equipped": "Equipped: {name}",
       "Unequipped": "Unequipped: {name}",
+      "OwnSpent": "{name}: {n} of its own Gift Dice spent",
+      "OwnBack": "{name}: {n} of its own Gift Dice back",
+      "PageAdded": "{spell} written into {name}",
+      "PageRemoved": "{spell} taken out of {name}",
       "ExtraHeart": "Heart Dice: the extra one",
       "ExtraGift": "Gift Dice: the extra one",
       "Granted": "{label} given",
@@ -717,6 +722,63 @@
       "NoDie": "none",
       "Description": "Description"
     },
+    "Magic": {
+      "Block": "Magic",
+      "Cast": "Cast",
+      "CastRow": "Cast from {item}",
+      "CastTitle": "Cast: {item}",
+      "CastFrom": "Cast from {item}",
+      "FromScroll": "Read from a scroll, which is used up.",
+      "Spell": "Spell",
+      "DicePick": "Gift Dice to roll (up to {max})",
+      "DiceN": "Gift Dice: {n}d6",
+      "Doubles": "Doubles: {faces}. A Magic Mishap!",
+      "MishapNoTable": "The Magic Mishaps table is not built from the rulebook, so look the Mishap up in the book.",
+      "OwnSpent": "Its own dice used up until it recharges (4 to 6): {spent}. Kept (1 to 3): {kept}.",
+      "ScrollUsed": "The scroll's one die is spent, and the scroll with it.",
+      "RangeLine": "Range: {range}",
+      "SaveLine": "Save: {save}",
+      "Range": {
+        "Label": "Range",
+        "nearby": "Nearby",
+        "stone": "A short way off",
+        "yonder": "Far off"
+      },
+      "RangeTip": "As the spell gives it. Write [DICE] for a range the dice cast decide.",
+      "Save": "Save",
+      "SaveTip": "The Virtue a target tests to resist it.",
+      "Scroll": "Scroll",
+      "ScrollTip": "A scroll holds one Gift Die of its own: cast once, and used up.",
+      "ScrollUnused": "Not yet cast",
+      "ScrollPrefix": "Scroll — ",
+      "SpellPrefix": "Spell — ",
+      "Grimoire": "Grimoire",
+      "GrimoireTip": "Casts the spells on its pages with her own Gift Dice.",
+      "GiftDie": "Gives a Gift Die",
+      "GiftDieTip": "Equipped while she wears no armor, it gives her the extra Gift Die.",
+      "Own": "Its own Gift Dice",
+      "OwnTip": "Casts with dice of its own, not hers, given back by its recharge, never by a Rest.",
+      "OwnSpentLabel": "Spent",
+      "OwnBox": "Its Gift Die {n} spent",
+      "OwnDiceChip": "{left}/{max} GD",
+      "OwnDiceTip": "Its own Gift Dice: {left} of {max} left.",
+      "RechargeLabel": "How it recharges",
+      "RechargeTip": "In its own way, as the GM sets it: a Rest does not.",
+      "Recharge": "Recharged: every one of its own dice back",
+      "Page": "Page",
+      "Pages": "Pages",
+      "PageRemove": "Take {spell} out",
+      "NoPagesYet": "No spells written in.",
+      "DropHint": "Drop a spell here to write it in.",
+      "Into": "Into the grimoire",
+      "IntoTitle": "{spell} into which grimoire?",
+      "NoPages": "{item} has no spells in it yet.",
+      "NoOwnDice": "{item} has none of its own dice left until it recharges.",
+      "ScrollSpent": "{item} has been cast already.",
+      "NoScroll": "{spell} is a scroll: it is cast once and used up, never written in.",
+      "AlreadyWritten": "{spell} is already in {item}.",
+      "NoGrimoire": "{name} carries no grimoire."
+    },
     "Npc": {
       "Label": "Sheet for other characters",
       "Save": "Save",
@@ -764,7 +826,8 @@
     },
     "Item": {
       "item": "Item",
-      "feature": "Feature"
+      "feature": "Feature",
+      "spell": "Spell"
     }
   }
 }

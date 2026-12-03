@@ -28,7 +28,7 @@ structure that would break on Foundry 15; the module repository is discontinued.
   2026-12-01: nobody needs it). `LICENSE.txt` and the README
   credit that heritage and reproduce its notice. Never copy a file from that system.
 - **Data: TypeDataModels and `documentTypes`, no `template.json`** (deprecated; gone in v16). One
-  model per type (Actor `character`, `npc`; Item `item`, `feature`), strict schemas, nothing derived
+  model per type (Actor `character`, `npc`; Item `item`, `feature`, `spell`), strict schemas, nothing derived
   stored. Every `HTMLField` is also listed in `system.json` `htmlFields`: the server cleans only what
   the manifest names (`tests/unit/models.test.mjs` holds the two lists together).
 - **Three sheets, all `HandlebarsApplicationMixin(…SheetV2)`**, registered with
@@ -465,6 +465,42 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   in the system's words, follow the book's other natural rolls without automating them: a GRACE 20
   (a blow taken while defending ignores her Armor) and a WITS 1 (two Actions on her first turn at
   initiative), since the system cannot tell a defence or an initiative test from any other.
+- **Magic, Air Bladder's cast flow in this book's rules** (the maintainer's ask, 2026-12-02; no
+  setting gates it; `sheet/magic.mjs`, pure `sheet/magic-rules.mjs`, the `spell` card). The rules are
+  the core book's (pages 54, 55 and 59): a spell rolls [DICE] Gift Dice and fills [SUM]; 4 to 6 are
+  used up and 1 to 3 come back; doubles bring a Magic Mishap, read from the GM's own Magic Mishaps
+  table by the doubled face (unbuilt, the card says to look it up); a [DICE] range is the book's near,
+  middle or far range for one die, two, or three and more, in each reader's language. Four ways to cast (`castSource`):
+  a **grimoire** (a thing ticked Grimoire) casts its pages with her own Gift Dice; a **thing with Gift
+  Dice of its own** (a relic, an enchanted weapon: `magic.dice`, 0 to 4) casts its pages, or its own
+  power when it has none, with those dice, ticked in the first system's `relicDice` and given back by
+  its **Recharge** on the row (its own way, `magic.recharge` in words), never by a Rest; a **scroll**
+  (a `spell` item ticked Scroll, a sigil) rolls its one die, which never comes back, and is used up
+  (faded, Spent, Throw away, never restored); and a **spell she knows** (a `spell` item that is no
+  scroll) casts with her own Gift Dice, since the book lets a Princess learn spells through her Gift
+  (my reading, recorded so a review does not take it for a slip). Her Gift Dice and a thing's own are
+  ticked only while spent dice are kept track of (`track-dice`); the scroll's use always goes, being
+  its whole rule. **Robes & Hats** are a thing ticked "Gives a Gift Die": equipped while she wears no
+  armor (a shield is none), it gives her the extra Gift Die (`giftDieFromItems`, worked out in
+  `CharacterData.prepareDerivedData` as `extraDice.fromItem`, so `hasExtra` must be given the prepared
+  system, never `_source`; the extra box shows a lock with its own tip). **Pages are a list inside the
+  thing** (`GearData.spells`, the maintainer's ruling, 2026-12-02), not Air Bladder's embedded spell
+  items bound by key: a thing in the Items sidebar (a book's relic, built by the import) cannot hold
+  items, and a list travels whole through giving, the market, the dashboard drop and core's copy.
+  Each page is plain strings (name, range, save, text; no HTML field inside the list, which the
+  server would not clean). A spell is written in by the row's **Into the grimoire** (Air Bladder's
+  Transmute, `fa-book-medical`; asks which when she carries more; the loose spell is used up), by
+  dropping it onto a grimoire's or magic thing's row, or onto the item sheet's pages, where a page is
+  also taken out. Not ported, by the book: no page capacity and no one-grimoire limit (it sets
+  neither), no Transmute of a scroll (a sigil is used up), no both-hands rule, no GLoG text
+  conversion, no fatigue. Ported: the pages indented 18px under their thing with a Page chip (each a
+  fold opening its range, save and text), Air Bladder's sparkling hand for the cast and its
+  "Scroll — " and "Spell — " prefixes, its page and dice selects, and the scroll's single use spent and
+  the item kept. The kinds (`itemKind`): `grimoire` (`fa-book-sparkles`), `magic` (`fa-wand-sparkles`),
+  `scroll` (`fa-scroll`), `spell` (`fa-sparkles`), banded with the other things; an enchanted weapon
+  stays a weapon. The Purse's controls column is 136px for the extra controls. A spell is not given
+  (giving is for things); the change log tells a thing's own dice spent or back, a page written in or
+  taken out, and a scroll's use; the print page lists each page as a purse row under its thing.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
   `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its

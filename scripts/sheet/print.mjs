@@ -17,6 +17,7 @@ import { bySortThenName, usesOf } from '../chargen/order.mjs'
 import { SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { giftView } from './gift-view.mjs'
+import { pagesOf } from './magic-rules.mjs'
 import { FEATURE_ROWS, GIFT_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, portraitOf, splitColumns } from './print-layout.mjs'
 import { heartDiceAvailable } from './rolls.mjs'
 
@@ -104,9 +105,14 @@ export const printContext = async actor => {
   for (const s of STORY) story.push({ label: L(`PUMPKINCOACH.Sheet.Story.${s.label}`), text: await prose(s.key) })
   const gift = giftView(actor)
   const giftName = gift?.name ?? gift?.key ?? ''
-  const items = actor.items.filter(i => i.type === ITEM_TYPES.gear).sort(bySort).map(i => ({
-    name: i.name, slots: slotsOf(i.system), quantity: Number(i.system.quantity) || 0, uses: usesOf(i), formula: rollFormula(i.system.roll) ?? ''
-  }))
+  // Her things and spells; a grimoire's or relic's pages each a row under it (Air Bladder's print groups
+  // pages under their book), so the purse keeps its fixed rows and counts them in its "+N more".
+  const items = actor.items.filter(i => i.type === ITEM_TYPES.gear || i.type === ITEM_TYPES.spell).sort(bySort).flatMap(i => [
+    i.type === ITEM_TYPES.spell
+      ? { name: i.name, slots: slotsOf(i.system), quantity: '', uses: i.system.scroll ? { value: Number(i.system.uses?.value) || 0, max: 1 } : null, formula: '' }
+      : { name: i.name, slots: slotsOf(i.system), quantity: Number(i.system.quantity) || 0, uses: usesOf(i), formula: rollFormula(i.system.roll) ?? '' },
+    ...pagesOf(i).map(p => ({ name: p.name, page: true }))
+  ])
   const features = actor.items.filter(i => i.type === ITEM_TYPES.feature).sort(bySort).map(i => ({ name: i.name, formula: rollFormula(i.system.roll) ?? '' }))
   const purse = capRows(items, PURSE_ROWS)
   const feats = capRows(features, FEATURE_ROWS)

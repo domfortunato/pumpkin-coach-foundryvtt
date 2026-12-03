@@ -10,10 +10,9 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, STORY, TRAUMA, VIRTUES, armorFrom } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 
 const fields = foundry.data.fields
-const RELIC_DICE = ['relic1', 'relic2', 'relic3', 'relic4', 'extraRelic']
 
 const str = (initial = '') => new fields.StringField({ required: true, blank: true, initial })
 const html = () => new fields.HTMLField({ required: true, blank: true, initial: '' })
@@ -76,10 +75,15 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     return super.migrateData(source)
   }
 
-  /** Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs armorFrom). */
+  /**
+   * Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs
+   * armorFrom); and the extra Gift Die her Robes & Hats give while she wears no armor (giftDieFromItems).
+   */
   prepareDerivedData () {
     super.prepareDerivedData()
-    const armor = armorFrom(this.parent?.items?.contents ?? [], this.armor.override, { gift: this.giftChoice?.value ?? '', level: this.level?.value })
+    const items = this.parent?.items?.contents ?? []
+    this.extraDice.fromItem = giftDieFromItems(items)
+    const armor = armorFrom(items, this.armor.override, { gift: this.giftChoice?.value ?? '', level: this.level?.value })
     this.armor.value = armor.value
     this.armor.worn = armor.worn
     this.armor.overridden = armor.overridden
@@ -97,6 +101,18 @@ export class NpcData extends foundry.abstract.TypeDataModel {
   }
 }
 
+/**
+ * A spell written in a thing's pages: plain strings, escaped where they are shown, so there is no
+ * nested HTML field the server would not clean (system.json names only top-level HTML fields).
+ */
+const page = () => new fields.SchemaField({
+  key: str(),
+  name: str(),
+  range: str(),
+  save: str(),
+  text: str()
+})
+
 /** A thing carried: `weight` is its slots, `cost` free text (the market writes a price there). */
 export class GearData extends foundry.abstract.TypeDataModel {
   static defineSchema () {
@@ -108,9 +124,48 @@ export class GearData extends foundry.abstract.TypeDataModel {
       // The Armor it gives while equipped (worn, or a shield properly wielded), and whether it is.
       armor: int(0),
       equipped: bool(),
-      // Kept from the first system's data, so an item of its worlds imports whole; no sheet shows them yet.
+      // Magic (core pages 54-59). A grimoire casts its pages with her own Gift Dice; a thing with
+      // Gift Dice of its own (a relic, an enchanted weapon) casts with those, ticked in `relicDice`
+      // (the first system's field) and given back by its recharge, not by a Rest; Robes & Hats give
+      // her an extra Gift Die while she wears no armor. Pages are a list in the thing, not items of
+      // their own: a thing in the Items sidebar cannot hold items, and a list travels whole.
+      grimoire: bool(),
+      giftDie: bool(),
+      magic: new fields.SchemaField({
+        dice: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_OWN_DICE, initial: 0 }),
+        recharge: str()
+      }),
+      spells: new fields.ArrayField(page()),
       relicDice: ticks(RELIC_DICE),
       roll: roll()
+    }
+  }
+}
+
+/**
+ * A spell on its own (core page 56): what it does (with the book's [DICE] and [SUM]), its range and
+ * the Virtue a target tests against it. A scroll (a sigil, core page 55) holds one Gift Die of its
+ * own and is used up when cast: one use, never more.
+ */
+export class SpellData extends foundry.abstract.TypeDataModel {
+  static defineSchema () {
+    return {
+      description: html(),
+      range: str(),
+      save: str(),
+      scroll: bool(),
+      uses: new fields.SchemaField({ value: int(1), max: int(1, 1) }),
+      weight: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 0 }),
+      cost: str()
+    }
+  }
+
+  /** A scroll has one use: what is stored over it is read as one. */
+  prepareDerivedData () {
+    super.prepareDerivedData()
+    if (this.scroll) {
+      this.uses.max = 1
+      this.uses.value = Math.min(1, this.uses.value)
     }
   }
 }
@@ -125,7 +180,7 @@ export class FeatureData extends foundry.abstract.TypeDataModel {
 }
 
 export const ACTOR_DATA_MODELS = { character: CharacterData, npc: NpcData }
-export const ITEM_DATA_MODELS = { item: GearData, feature: FeatureData }
+export const ITEM_DATA_MODELS = { item: GearData, feature: FeatureData, spell: SpellData }
 
 /** Every HTML field of a type, as system.json must list it. */
 export const htmlFieldsOf = model => Object.entries(model.defineSchema()).filter(([, f]) => f instanceof fields.HTMLField).map(([k]) => k)

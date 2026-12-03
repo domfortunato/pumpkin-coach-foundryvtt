@@ -1,0 +1,23 @@
+{{!-- A spell cast (sheet/magic.mjs): the spell, where it came from, its range and save, its text with [DICE] and [SUM] filled in,
+      what the dice spent, and on doubles the Magic Mishap from the GM's table (or a note that it is not built). --}}
+<div class="pc-chat pc-chat-spell">
+  <h3 class="pc-chat-title"><i class="fa-solid fa-hand-sparkles" inert></i> {{spell}}</h3>
+  {{#if from}}<p class="pc-chat-line pc-hint">{{from}}</p>{{/if}}
+  <p class="pc-chat-line">{{localize "PUMPKINCOACH.Magic.DiceN" n=n}}</p>
+  {{#if range}}<p class="pc-chat-line pc-spell-range">{{range}}</p>{{/if}}
+  {{#if save}}<p class="pc-chat-line pc-spell-save">{{save}}</p>{{/if}}
+  {{#if text}}<p class="pc-chat-line pc-spell-text">{{text}}</p>{{/if}}
+  {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
+  {{#if doubled}}
+  <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Magic.Doubles" faces=doubled}}</p>
+  {{#each mishaps}}
+    {{#if mishap}}
+    <div class="pc-mishap">
+      <span class="pc-mishap-n">{{localize "PUMPKINCOACH.Sheet.Doubled" n=face}}</span>
+      <div class="pc-mishap-body"><strong>{{mishap.name}}</strong>{{#if mishap.text}}<span class="pc-mishap-text">{{mishap.text}}</span>{{/if}}</div>
+    </div>
+    {{/if}}
+  {{/each}}
+  {{#if unread}}<p class="pc-chat-line pc-hint">{{localize "PUMPKINCOACH.Magic.MishapNoTable"}}</p>{{/if}}
+  {{/if}}
+</div>

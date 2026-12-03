@@ -8,9 +8,10 @@
  * was posted, in the poster's language, stay for a client without the system.
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
+import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -99,6 +100,26 @@ export const cardView = (name, data, i18n) => {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
       return { n: data.n, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.GiftSpent') }
+    }
+    // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
+    // range is the reader's word for how far the dice cast reach.
+    case 'spell': {
+      const doubled = Array.isArray(data.doubled) ? data.doubled : []
+      const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
+      const spentKey = data.source === 'own' ? 'PUMPKINCOACH.Magic.OwnSpent' : data.source === 'scroll' ? 'PUMPKINCOACH.Magic.ScrollUsed' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'
+      const range = isDiceRange(data.range) ? L(`PUMPKINCOACH.Magic.Range.${diceRangeKey(data.n)}`) : String(data.range ?? '')
+      return {
+        spell: data.spell ?? '',
+        from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : '',
+        n: data.n,
+        range: range ? F('PUMPKINCOACH.Magic.RangeLine', { range }) : '',
+        save: data.save ? F('PUMPKINCOACH.Magic.SaveLine', { save: data.save }) : '',
+        text: data.text ?? '',
+        doubled: doubled.length ? list(doubled) : null,
+        mishaps,
+        unread: mishaps.some(m => !m.mishap),
+        lines: spentLines(data, i18n, spentKey)
+      }
     }
     // A Rest and a Picnic (sheet/rest.mjs): her Heart Points, the dice, the meal, the Ailments.
     case 'rest': return {

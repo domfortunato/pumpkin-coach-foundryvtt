@@ -1,13 +1,18 @@
 /* global foundry, game */
 /**
- * The sheet of a thing (`item`) or a feature: its picture, name, what it is in words, and for a
- * thing its quantity, slots and cost; both may have a die. It wears the theme of the Princess who
+ * The sheet of a thing (`item`), a feature or a spell: its picture, name, what it is in words, and
+ * for a thing its quantity, slots and cost; a thing or a feature may have a die. A thing's Magic
+ * block (sheet/magic.mjs): a grimoire, its own Gift Dice (their ticks and its recharge), whether it
+ * gives an extra Gift Die (Robes & Hats), and its pages, a spell dropped onto them written in. A
+ * spell's range, save, and whether it is a scroll (one use). It wears the theme of the Princess who
  * carries it (sheet/theme.mjs), the first theme when no one does. A consumable's uses are set from
  * its row on her Purse (count-dialog.mjs), not here.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
-import { ITEM_TYPES, dieOptions, rollFormula } from '../system-fields.mjs'
+import { ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
+import { removePage, writeIn } from './magic.mjs'
+import { ownKeys, pagesOf } from './magic-rules.mjs'
 import { rollItem } from './rolls.mjs'
 import { dressElement } from './theme.mjs'
 
@@ -20,7 +25,7 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     position: { width: 520, height: 520 },
     window: { resizable: true },
     form: { submitOnChange: true },
-    actions: { rollItem: PumpkinItemSheet.#onRoll }
+    actions: { rollItem: PumpkinItemSheet.#onRoll, pageRemove: PumpkinItemSheet.#onPageRemove }
   }
 
   static PARTS = {
@@ -38,6 +43,10 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       source: system._source,
       editable: this.isEditable,
       gear: item.type === ITEM_TYPES.gear,
+      spell: item.type === ITEM_TYPES.spell,
+      // A spell has no die of its own: its dice are Gift Dice, cast from the Purse.
+      rolls: item.type !== ITEM_TYPES.spell,
+      magic: item.type === ITEM_TYPES.gear ? this.#magicView() : null,
       formula: rollFormula(system.roll),
       dice: dieOptions(system._source.roll?.diceSize, game.i18n.localize('PUMPKINCOACH.Item.NoDie')),
       description: {
@@ -49,6 +58,17 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
   }
 
+  /** A thing's Magic block: its own dice (0 to 4) and their ticks, and its pages. */
+  #magicView () {
+    const item = this.item
+    const source = item.system._source
+    return {
+      dice: Array.from({ length: MAX_OWN_DICE + 1 }, (_, n) => ({ value: n, selected: n === (Number(source.magic?.dice) || 0) })),
+      boxes: ownKeys(item).map((key, i) => ({ key, n: i + 1, checked: Boolean(source.relicDice?.[key]) })),
+      pages: pagesOf(item).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save }))
+    }
+  }
+
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {
     return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
@@ -57,6 +77,26 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   async _onRender (context, options) {
     await super._onRender(context, options)
     dressElement(this.element, this.item.actor)
+    // A spell dropped onto the pages is written in (magic.mjs writeIn), by one who may edit the thing.
+    const DragDrop = foundry.applications.ux.DragDrop.implementation
+    new DragDrop({
+      dropSelector: '.pc-doc-pages',
+      permissions: { drop: () => this.isEditable },
+      callbacks: { drop: event => this.#onDropPage(event) }
+    }).bind(this.element)
+  }
+
+  async #onDropPage (event) {
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event)
+    if (data?.type !== 'Item' || this.item.type !== ITEM_TYPES.gear) return null
+    const spell = await foundry.documents.Item.implementation.fromDropData(data)
+    return writeIn(this.item, spell)
+  }
+
+  /** A page taken out of the thing. */
+  static #onPageRemove (_event, target) {
+    if (!this.isEditable) return undefined
+    return removePage(this.item, target.closest('[data-page-key]')?.dataset.pageKey)
   }
 
   static #onRoll () {

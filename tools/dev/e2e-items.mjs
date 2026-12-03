@@ -6,7 +6,8 @@
 // thing a die and rolls it; its description is cleaned by the server (a script tag never comes
 // back). A new item has no die. An emptied number box keeps what it held; a die the list does not
 // offer survives another edit; the editors are the toggled kind (never raw text for a viewer); the
-// character's rows can be dragged. Invented names only.
+// character's rows can be dragged. Magic: a grimoire's page under it, the scroll, grimoire and relic
+// casts and what each spends, and the apron's extra Gift Die. Invented names only.
 import { PROBE_TAG, probe, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:items', { watchdogMs: 240000 })
@@ -135,6 +136,70 @@ try {
     p.check(save === built.save, "the built character's SAVE is tested against its own", { save, want: built.save })
     await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), built.id)
   }
+
+  // Magic (sheet/magic.mjs): a throwaway Princess with a grimoire holding one page, a relic with two
+  // dice of its own, a scroll and Robes & Hats. Her Purse shows the page under its book; the scroll's
+  // cast posts the spell card and uses the scroll up; the grimoire's cast asks the page and the dice;
+  // the relic's cast spends its own dice, never hers; the robe gives her the extra Gift Die. Invented
+  // kitchen spells only.
+  const mage = await page.evaluate(async (tag) => {
+    const page = { key: 'kettle-song', name: `Kettle Song ${tag}`, range: '[DICE]', save: 'WITS', text: 'The kettle sings [SUM] notes.' }
+    const actor = await foundry.documents.Actor.create({
+      name: `Baker ${tag}`,
+      type: 'character',
+      system: { level: { value: 2 } },
+      items: [
+        { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [page] } },
+        { name: `Whisk ${tag}`, type: 'item', system: { magic: { dice: 2, recharge: 'Stir a cake' }, spells: [{ ...page, key: 'stir', name: `Stir ${tag}` }] } },
+        { name: `Sugar Rain ${tag}`, type: 'spell', system: { scroll: true, range: 'Nearby', description: '<p>Sugar falls for [DICE] rounds.</p>' } },
+        { name: `Apron ${tag}`, type: 'item', system: { giftDie: true, equipped: true } }
+      ]
+    })
+    await actor.sheet.render({ force: true })
+    return { id: actor.id, extra: Boolean(actor.system.extraDice?.fromItem) }
+  }, PROBE_TAG)
+  p.check(mage.extra, 'an apron that gives a Gift Die, worn with no armor, gives her the extra Gift Die', mage)
+  const mageSheet = page.locator(`.pc-sheet[id*="${mage.id}"]`)
+  await mageSheet.locator('[data-action="tab"][data-tab="purse"]').click()
+  const rows = await until(page, (id) => {
+    const root = document.querySelector(`.pc-sheet[id*="${id}"] .pc-tab-purse`)
+    if (!root) return null
+    return { pages: root.querySelectorAll('.pc-page').length, casts: root.querySelectorAll('[data-action="itemCast"]').length, chip: root.querySelector('.pc-own-dice')?.textContent.trim() ?? null }
+  }, mage.id, { timeout: scaled(10000) })
+  p.check(rows?.pages === 2 && rows.casts === 3 && rows.chip === '2/2 GD', "her Purse shows each book's page under it and a cast on the grimoire, the relic and the scroll", rows)
+
+  const castAt = await page.evaluate(() => Date.now())
+  await mageSheet.locator('.pc-item', { hasText: 'Sugar Rain' }).locator('[data-action="itemCast"]').click()
+  const scroll = await until(page, ({ id, since }) => {
+    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
+    const item = game.actors.get(id).items.find(i => i.type === 'spell')
+    return m && item?.system.uses.value === 0 ? { dice: m.getFlag('pumpkin-coach', 'roll').dice, source: m.getFlag('pumpkin-coach', 'roll').source } : null
+  }, { id: mage.id, since: castAt }, { timeout: scaled(15000) })
+  p.check(scroll?.source === 'scroll' && scroll.dice === 1, "a scroll's cast rolls its one die, posts the spell card and uses the scroll up", scroll)
+
+  const bookAt = await page.evaluate(() => Date.now())
+  await mageSheet.locator('.pc-item', { hasText: 'Cookbook' }).locator('[data-action="itemCast"]').click()
+  await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
+  const book = await until(page, ({ id, since }) => {
+    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
+    return m ? { source: m.getFlag('pumpkin-coach', 'roll').source, spell: m.getFlag('pumpkin-coach', 'card')?.data?.spell ?? '' } : null
+  }, { id: mage.id, since: bookAt }, { timeout: scaled(15000) })
+  p.check(book?.source === 'grimoire' && /Kettle Song/.test(book.spell), "the grimoire's cast asks the page and the dice and posts that page's card", book)
+
+  const relicAt = await page.evaluate(() => Date.now())
+  const giftBefore = await page.evaluate((id) => JSON.stringify(game.actors.get(id).system.giftDice), mage.id)
+  await mageSheet.locator('.pc-item', { hasText: 'Whisk' }).locator('[data-action="itemCast"]').click()
+  await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
+  const relic = await until(page, ({ id, since }) => {
+    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
+    return m ? { source: m.getFlag('pumpkin-coach', 'roll').source, faces: m.rolls[0].dice[0].results.map(r => r.result) } : null
+  }, { id: mage.id, since: relicAt }, { timeout: scaled(15000) })
+  const spentOwn = await until(page, ({ id, want }) => {
+    const whisk = game.actors.get(id).items.find(i => i.system.magic?.dice === 2)
+    const ticked = ['relic1', 'relic2'].filter(k => whisk.system.relicDice[k]).length
+    return ticked === want ? { ticked, gift: JSON.stringify(game.actors.get(id).system.giftDice) } : null
+  }, { id: mage.id, want: (relic?.faces ?? []).filter(f => f >= 4).length }, { timeout: scaled(10000) })
+  p.check(relic?.source === 'own' && spentOwn && spentOwn.gift === giftBefore, "the relic's cast spends its own dice (4 to 6), never hers", { relic, spentOwn })
 } catch (err) {
   await p.threw(err)
 }

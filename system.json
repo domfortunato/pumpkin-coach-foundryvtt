@@ -17,7 +17,8 @@
     },
     "Item": {
       "item": { "htmlFields": ["description"] },
-      "feature": { "htmlFields": ["description"] }
+      "feature": { "htmlFields": ["description"] },
+      "spell": { "htmlFields": ["description"] }
     }
   },
   "packs": [],

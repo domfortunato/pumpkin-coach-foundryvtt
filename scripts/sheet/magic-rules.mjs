@@ -1,0 +1,91 @@
+/**
+ * Magic's rules, pure (the core book's, pages 54-59; Air Bladder's cast flow, in this book's terms):
+ * which dice a cast spends, the pages a thing holds, a page made from a spell, and the range a spell
+ * cast with [DICE] reaches. No Foundry: the items are plain objects or documents.
+ *
+ * The book's rules: a spell rolls [DICE] Gift Dice and fills [SUM]; 4 to 6 are used up and 1 to 3
+ * come back; doubles bring a Magic Mishap. A grimoire casts its spells with her own Gift Dice; a
+ * thing with Gift Dice of its own (a relic, an enchanted weapon) casts with those, given back by its
+ * recharge; a sigil (a scroll) holds one Gift Die that never comes back, and is used up.
+ */
+import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
+
+/**
+ * How a thing casts, or null when it does not:
+ *   'scroll'    a scroll: one die of its own, never back, and the scroll is used up
+ *   'known'     a spell she knows (a spell item that is no scroll): her own Gift Dice
+ *   'own'       a thing with Gift Dice of its own: those, from its pages or its own power
+ *   'grimoire'  a grimoire: its pages, with her own Gift Dice
+ */
+export const castSource = item => {
+  if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'known'
+  if (item?.type !== 'item') return null
+  if (ownDiceOf(item) > 0) return 'own'
+  if (item.system?.grimoire) return 'grimoire'
+  return null
+}
+
+/** How many Gift Dice of its own a thing has: 0 to 4. */
+export const ownDiceOf = item => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(item?.system?.magic?.dice) || 0)))
+
+/** The boxes of a thing's own dice, in the order they are spent. */
+export const ownKeys = item => RELIC_DICE.slice(0, ownDiceOf(item))
+
+/** The pages a thing holds, those with a name. */
+export const pagesOf = item => (Array.isArray(item?.system?.spells) ? item.system.spells : []).filter(p => String(p?.name ?? '').trim())
+
+/** A slug of a name, for a page's key. */
+const slug = name => String(name ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page'
+
+/** A key for a new page, not among the keys of `pages`. */
+export const pageKey = (name, pages = []) => {
+  const taken = new Set(pages.map(p => p?.key))
+  const base = slug(name)
+  let key = base
+  for (let n = 2; taken.has(key); n++) key = `${base}-${n}`
+  return key
+}
+
+/** HTML as plain text, for a page (a page holds plain strings): tags gone, the common entities read. */
+export const plainOf = html => String(html ?? '')
+  .replace(/<(br|\/p|\/div|\/li|\/h\d)\s*\/?>/gi, ' ')
+  .replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+/** A spell item (or its data) as a page of `pages`: its name, range, save and text. */
+export const pageFromSpell = (spell, pages = []) => ({
+  key: pageKey(spell?.name, pages),
+  name: String(spell?.name ?? '').trim(),
+  range: String(spell?.system?.range ?? '').trim(),
+  save: String(spell?.system?.save ?? '').trim(),
+  text: plainOf(spell?.system?.description)
+})
+
+/**
+ * The pages with a spell written in, or null when a page of that name is already there (the same
+ * spell twice in one book is a slip, not a second copy).
+ */
+export const withPage = (pages, spell) => {
+  const list = Array.isArray(pages) ? pages : []
+  const name = String(spell?.name ?? '').trim().toLowerCase()
+  if (!name || list.some(p => String(p?.name ?? '').trim().toLowerCase() === name)) return null
+  return [...list, pageFromSpell(spell, list)]
+}
+
+/** The pages without the one keyed `key`. */
+export const withoutPage = (pages, key) => (Array.isArray(pages) ? pages : []).filter(p => p?.key !== key)
+
+/** Whether a range is the book's [DICE] range, which the dice cast decide. */
+export const isDiceRange = range => /\[\s*dice\s*\]/i.test(String(range ?? ''))
+
+/** The range [DICE] reaches (core page 54): the near range for one die, the middle for two, the far for three and more. */
+export const diceRangeKey = dice => {
+  const n = Math.round(Number(dice) || 0)
+  if (n >= 3) return 'yonder'
+  return n === 2 ? 'stone' : 'nearby'
+}
+
+/** The most dice a cast may roll: what is left, and one only for a scroll. */
+export const castMax = (source, left) => (source === 'scroll' ? Math.min(1, left) : left)

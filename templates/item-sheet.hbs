@@ -1,4 +1,4 @@
-{{!-- The sheet of a thing or a feature (scripts/sheet/item-sheet.mjs). --}}
+{{!-- The sheet of a thing, a feature or a spell (scripts/sheet/item-sheet.mjs). --}}
 <section class="pc-doc">
   <header class="pc-doc-head">
     <img class="pc-doc-img" src="{{item.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
@@ -27,6 +27,69 @@
       <input type="checkbox" name="system.equipped" {{checked source.equipped}}>
     </label>
     {{/if}}
+    {{#if spell}}
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Magic.Range.Label"}}</span>
+      <input type="text" name="system.range" value="{{source.range}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.RangeTip'}}">
+    </label>
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Magic.Save"}}</span>
+      <input type="text" name="system.save" value="{{source.save}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.SaveTip'}}">
+    </label>
+    <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.ScrollTip'}}">
+      <span>{{localize "PUMPKINCOACH.Magic.Scroll"}}</span>
+      <input type="checkbox" name="system.scroll" {{checked source.scroll}}>
+    </label>
+    {{#if source.scroll}}
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Magic.ScrollUnused"}}</span>
+      <input type="checkbox" name="system.uses.value" value="1" {{checked source.uses.value}} data-dtype="Number">
+    </label>
+    {{/if}}
+    <label class="pc-doc-field">
+      <span>{{localize "PUMPKINCOACH.Item.Cost"}}</span>
+      <input type="text" name="system.cost" value="{{source.cost}}">
+    </label>
+    {{/if}}
+    {{#if magic}}
+    <fieldset class="pc-doc-magic">
+      <legend>{{localize "PUMPKINCOACH.Magic.Block"}}</legend>
+      <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.GrimoireTip'}}">
+        <span>{{localize "PUMPKINCOACH.Magic.Grimoire"}}</span>
+        <input type="checkbox" name="system.grimoire" {{checked source.grimoire}}>
+      </label>
+      <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.GiftDieTip'}}">
+        <span>{{localize "PUMPKINCOACH.Magic.GiftDie"}}</span>
+        <input type="checkbox" name="system.giftDie" {{checked source.giftDie}}>
+      </label>
+      <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.OwnTip'}}">
+        <span>{{localize "PUMPKINCOACH.Magic.Own"}}</span>
+        <select name="system.magic.dice" data-dtype="Number">
+          {{#each magic.dice}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{value}}</option>{{/each}}
+        </select>
+      </label>
+      {{#if magic.boxes.length}}
+      <div class="pc-doc-field pc-doc-boxes">
+        <span>{{localize "PUMPKINCOACH.Magic.OwnSpentLabel"}}</span>
+        <span class="pc-doc-ticks">{{#each magic.boxes}}<input type="checkbox" name="system.relicDice.{{key}}" {{checked checked}} aria-label="{{localize 'PUMPKINCOACH.Magic.OwnBox' n=n}}">{{/each}}</span>
+      </div>
+      <label class="pc-doc-field pc-doc-wide">
+        <span>{{localize "PUMPKINCOACH.Magic.RechargeLabel"}}</span>
+        <input type="text" name="system.magic.recharge" value="{{source.magic.recharge}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.RechargeTip'}}">
+      </label>
+      {{/if}}
+      <div class="pc-doc-pages">
+        <span class="pc-doc-label">{{localize "PUMPKINCOACH.Magic.Pages"}}</span>
+        {{#each magic.pages}}
+        <div class="pc-doc-page" data-page-key="{{key}}"><span class="pc-chip pc-page-tag">{{localize "PUMPKINCOACH.Magic.Page"}}</span> <span class="pc-page-name">{{name}}</span>{{#if range}} <span class="pc-page-range">{{range}}</span>{{/if}}{{#if save}} <span class="pc-page-range">{{save}}</span>{{/if}}{{#if @root.editable}}<button type="button" class="pc-icon" data-action="pageRemove" aria-label="{{localize 'PUMPKINCOACH.Magic.PageRemove' spell=name}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.PageRemove' spell=name}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}</div>
+        {{else}}
+        <p class="pc-hint">{{localize "PUMPKINCOACH.Magic.NoPagesYet"}}</p>
+        {{/each}}
+        {{#if editable}}<p class="pc-hint">{{localize "PUMPKINCOACH.Magic.DropHint"}}</p>{{/if}}
+      </div>
+    </fieldset>
+    {{/if}}
+    {{#if rolls}}
     <fieldset class="pc-doc-roll">
       <legend>{{localize "PUMPKINCOACH.Item.Die"}}</legend>
       <label class="pc-doc-field">
@@ -45,6 +108,7 @@
       </label>
       {{#if formula}}<button type="button" class="pc-doc-rollbtn" data-action="rollItem"><i class="fa-solid fa-dice" inert></i> {{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}</button>{{/if}}
     </fieldset>
+    {{/if}}
   </div>
   <div class="pc-doc-prose">
     <span class="pc-doc-label">{{localize "PUMPKINCOACH.Item.Description"}}</span>

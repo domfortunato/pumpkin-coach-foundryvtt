@@ -32,11 +32,17 @@ const fuelOf = name => FUEL.find(f => f.re.test(name)) ?? null
  * What a thing is, for its band and its icon: `weapon` (the generator's weapon step, or anything
  * with a damage die: a weapon bought or given keeps its die), `armor` (the armor step's armor and
  * shields, or anything giving Armor: a bought one), `coins`, `light` (a light or its fuel), `food`, or `other`.
+ * Magic (sheet/magic-rules.mjs): a `spell` item is a `scroll` or a `spell`; a thing is a `grimoire`, or
+ * `magic` with Gift Dice of its own, pages or an extra Gift Die to give; an enchanted weapon stays a
+ * weapon and magic armor armor. The magic kinds band with the other things.
  */
 export const itemKind = item => {
+  if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'spell'
   const flags = item?.flags?.['pumpkin-coach'] ?? {}
   if (flags.source === 'weapon' || rollFormula(item?.system?.roll)) return 'weapon'
   if (flags.source === 'armor' || (Number(item?.system?.armor) || 0) > 0) return 'armor'
+  if (item?.system?.grimoire) return 'grimoire'
+  if ((Number(item?.system?.magic?.dice) || 0) > 0 || item?.system?.giftDie || (item?.system?.spells?.length ?? 0) > 0) return 'magic'
   if (flags.coins) return 'coins'
   const name = String(item?.name ?? '')
   if (FOOD_RE.test(name)) return 'food'

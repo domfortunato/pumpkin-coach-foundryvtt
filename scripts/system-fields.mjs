@@ -25,8 +25,27 @@ export const EXTRA_HEART_GIFTS = ['healtouch']
 /** Whether her Gift itself grants the extra die of a row ('heart' or 'gift'). */
 export const extraFromGift = (system, row) => row === 'heart' && EXTRA_HEART_GIFTS.includes(system?.giftChoice?.value ?? '')
 
-/** Whether she has the extra die of a row: her Gift grants it, or it was granted on her sheet. */
-export const hasExtra = (system, row) => extraFromGift(system, row) || Boolean(system?.extraDice?.[row])
+/**
+ * Whether she has the extra die of a row: her Gift grants it, it was granted on her sheet, or (the
+ * Gift Die) she wears Robes & Hats and no armor (`extraDice.fromItem`, worked out from her things in
+ * CharacterData.prepareDerivedData, so only the prepared system carries it: giftDieFromItems).
+ */
+export const hasExtra = (system, row) => extraFromGift(system, row) || Boolean(system?.extraDice?.[row]) || (row === 'gift' && Boolean(system?.extraDice?.fromItem))
+
+/** The boxes of a thing's own Gift Dice (a relic's, an enchanted weapon's), at most four. */
+export const RELIC_DICE = ['relic1', 'relic2', 'relic3', 'relic4', 'extraRelic']
+export const MAX_OWN_DICE = 4
+
+/**
+ * Whether her things give her the extra Gift Die: an equipped thing marked as giving one (Robes &
+ * Hats, core page 55) while she wears no armor, which takes the gift away; a shield is no armor worn.
+ * Pure: `items` are item data or Item documents.
+ */
+export const giftDieFromItems = items => {
+  const on = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped)
+  if (!on.some(i => i.system?.giftDie)) return false
+  return !on.some(i => (Number(i.system?.armor) || 0) > 0 && !SHIELD_RE.test(String(i.name ?? '')))
+}
 export const TRAUMA = ['box1', 'box2', 'box3']
 
 /**
@@ -105,8 +124,8 @@ export const SHIELD_RE = /\bshield\b/i
 export const GIFT_ARMOR = { spriteag: level => (level >= 4 ? 2 : 1) }
 export const giftArmor = (gift, level) => GIFT_ARMOR[gift]?.(Math.max(1, Math.round(Number(level) || 1))) ?? 0
 
-/** The system's item types: the purse holds `item`s, the Special page `feature`s. */
-export const ITEM_TYPES = { gear: 'item', feature: 'feature' }
+/** The system's item types: the purse holds `item`s and `spell`s (a spell, or a scroll), the Special page `feature`s. */
+export const ITEM_TYPES = { gear: 'item', feature: 'feature', spell: 'spell' }
 
 /** The level as a number: the template stores it as text ("1"), and a sheet may have left it blank. */
 export const levelOf = system => Math.max(1, Math.floor(Number(system?.level?.value) || 1))

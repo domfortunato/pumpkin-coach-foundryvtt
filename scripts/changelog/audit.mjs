@@ -6,7 +6,7 @@
  * Entries are data, never text, so each reader's card is written in the reader's own language
  * (changelog.mjs). No Foundry here.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, PATHS, TRAUMA, VIRTUES } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, PATHS, RELIC_DICE, TRAUMA, VIRTUES } from '../system-fields.mjs'
 
 /** The tracked fields of a Princess: the source path, the label's id, and whether it is a tick box. */
 export const TRACKED = [
@@ -28,7 +28,14 @@ export const TRACKED = [
 /** An item's tracked fields. */
 /** A consumable's uses (sheet: the Purse's - and +), kept in the system's flag. */
 const USES = 'flags.pumpkin-coach.uses.value'
-export const ITEM_TRACKED = ['system.quantity', 'name', USES, 'system.equipped']
+/** Magic (sheet/magic.mjs): a thing's own Gift Dice ticked or given back, its pages, a scroll's one use. */
+const OWN_DICE = RELIC_DICE.map(k => `system.relicDice.${k}`)
+const PAGES = 'system.spells'
+const SCROLL_USE = 'system.uses.value'
+export const ITEM_TRACKED = ['system.quantity', 'name', USES, 'system.equipped', ...OWN_DICE, PAGES, SCROLL_USE]
+
+/** The names of a list of pages, for what an update wrote in or took out. */
+const pageNames = pages => (Array.isArray(pages) ? pages : []).map(p => String(p?.name ?? '')).filter(Boolean)
 
 /** A cap on one card's lines. */
 export const MAX_LINES = 100
@@ -73,6 +80,27 @@ export const itemEntries = (before, source) => {
     // Uses never stored before were all there: their maximum.
     entries.push({ k: 'uses', name: source.name, from: before[USES] ?? get(source, 'flags.pumpkin-coach.uses.max') ?? null, to: get(source, USES) ?? null })
   }
+  if (SCROLL_USE in before && !same(before[SCROLL_USE], get(source, SCROLL_USE))) {
+    entries.push({ k: 'uses', name: source.name, from: before[SCROLL_USE], to: get(source, SCROLL_USE) ?? null })
+  }
+  // Its own Gift Dice: how many were ticked as spent, and how many came back.
+  let spent = 0
+  let back = 0
+  for (const path of OWN_DICE) {
+    if (!(path in before)) continue
+    const was = Boolean(before[path])
+    const now = Boolean(get(source, path))
+    if (!was && now) spent++
+    if (was && !now) back++
+  }
+  if (spent) entries.push({ k: 'ownDice', name: source.name, n: spent, on: true })
+  if (back) entries.push({ k: 'ownDice', name: source.name, n: back, on: false })
+  if (PAGES in before) {
+    const had = pageNames(before[PAGES])
+    const has = pageNames(get(source, PAGES))
+    for (const spell of has.filter(n => !had.includes(n))) entries.push({ k: 'page', name: source.name, spell, added: true })
+    for (const spell of had.filter(n => !has.includes(n))) entries.push({ k: 'page', name: source.name, spell, added: false })
+  }
   if ('name' in before && !same(before.name, source.name)) entries.push({ k: 'rename', from: before.name, to: source.name })
   // Armor or a shield put on or taken off (her Armor follows).
   if ('system.equipped' in before && Boolean(before['system.equipped']) !== Boolean(get(source, 'system.equipped'))) {
@@ -101,6 +129,8 @@ export const lineOf = (entry, { format, label }) => {
     case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'rename': return format(`${k}Renamed`, { from: shown(entry.from), to: shown(entry.to) })
     case 'equip': return format(entry.on ? `${k}Equipped` : `${k}Unequipped`, { name: shown(entry.name) })
+    case 'ownDice': return format(entry.on ? `${k}OwnSpent` : `${k}OwnBack`, { name: shown(entry.name), n: Math.max(0, Math.round(Number(entry.n) || 0)) })
+    case 'page': return format(entry.added ? `${k}PageAdded` : `${k}PageRemoved`, { name: shown(entry.name), spell: shown(entry.spell) })
     default: return null
   }
 }

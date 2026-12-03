@@ -1,0 +1,244 @@
+/* global Roll, foundry, game, ui */
+/**
+ * Casting, on Foundry's dice and in the chat (Air Bladder's cast flow, `module/grimoire.js`, in this
+ * book's rules: magic-rules.mjs). One dialog picks the page (when the thing has pages) and how many
+ * dice; one card, in each reader's language (roll-cards.mjs `spell`), carries the spell's name, its
+ * range, the Virtue a target tests, its text with [DICE] and [SUM] filled in, what was spent, and on
+ * doubles the Magic Mishap read from the GM's own table by the doubled face.
+ *
+ * What is spent, when spent dice are kept track of (the `track-dice` setting): her own Gift Dice
+ * for a grimoire or a spell she knows, 4 to 6 ticked as the Gift Dice roll ticks them; a thing's own
+ * dice on the thing (`relicDice`), until its recharge; a scroll's one use, always, since a used-up
+ * sigil is the scroll's whole rule, not bookkeeping.
+ *
+ * Also here: writing a spell into a grimoire (Air Bladder's Transmute, for a spell, never a
+ * scroll), taking a page out, and a thing's recharge.
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+import { worldServices } from '../chargen/create.mjs'
+import { ITEM_TYPES } from '../system-fields.mjs'
+import { serial } from '../serial.mjs'
+import { giftSpent, spendPatch, unspentOf } from './dice-track.mjs'
+import { doubles, fillTokens } from './gift-lookup.mjs'
+import { dialogBesideOf } from './host-window.mjs'
+import { castMax, castSource, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
+import { rollCard } from './roll-cards.mjs'
+import { diceUpdate, giftKeys, trackDice } from './rolls.mjs'
+import { dialogClasses } from './theme.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
+
+/** The GM's Magic Mishaps table, by the catalogue's name (found by its key: world-tables.mjs). */
+export const MAGIC_MISHAPS_TABLE = 'Magic Mishaps'
+
+/** The Magic Mishap for a doubled face, from the GM's table, or null when it is not built or has no such row. */
+const magicMishap = (face, { sum, dice }) => {
+  const row = (worldServices().rows(MAGIC_MISHAPS_TABLE) ?? []).find(r => r.range[0] <= face && face <= r.range[1])
+  return row ? { name: row.name, text: fillTokens(row.description, { sum, dice }) } : null
+}
+
+/** How many dice a cast from `item` has left: hers, the thing's own, or the scroll's one. */
+const diceLeft = (actor, item, source) => {
+  if (source === 'own') return unspentOf(item.system.relicDice, ownKeys(item))
+  if (source === 'scroll') return Number(item.system.uses?.value) > 0 ? 1 : 0
+  return unspentOf(actor.system.giftDice, giftKeys(actor))
+}
+
+/** Why a cast cannot happen, as a warning, or null. */
+const refusal = (actor, item, source, left) => {
+  if (!source) return null
+  if (source === 'grimoire' && !pagesOf(item).length) return F('PUMPKINCOACH.Magic.NoPages', { item: item.name })
+  if (source === 'scroll' && !left) return F('PUMPKINCOACH.Magic.ScrollSpent', { item: item.name })
+  if (source === 'own' && !left) return F('PUMPKINCOACH.Magic.NoOwnDice', { item: item.name })
+  if (!left) return F('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { name: actor.name })
+  return null
+}
+
+/**
+ * Asks which page and how many dice: { page, dice }, or null when dismissed. A thing with no pages
+ * (a scroll, a spell she knows, an enchanted weapon's own power) asks the dice alone; a scroll asks
+ * nothing, having one die.
+ */
+const askCast = async (actor, item, { source, pages, max, from }) => {
+  if (source === 'scroll') return { page: null, dice: 1 }
+  const pageSelect = pages.length
+    ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="page">${pages.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select></div></div>`
+    : ''
+  const diceSelect = `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Magic.DicePick', { max }))}</label><div class="form-fields"><select name="dice">${
+    Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${i + 1 === max ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div></div>`
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: F('PUMPKINCOACH.Magic.CastTitle', { item: item.name }), icon: 'fa-solid fa-hand-sparkles' },
+    ...dialogBesideOf(from),
+    classes: dialogClasses(actor),
+    position: { width: 400 },
+    content: pageSelect + diceSelect,
+    rejectClose: false,
+    buttons: [
+      {
+        action: 'cast',
+        label: 'PUMPKINCOACH.Magic.Cast',
+        icon: 'fa-solid fa-hand-sparkles',
+        default: true,
+        callback: (_event, button) => ({ page: String(button.form?.elements?.page?.value ?? ''), dice: Number(button.form?.elements?.dice?.value) || 1 })
+      },
+      // false, never null: DialogV2 answers a null callback with the button's action (CLAUDE.md).
+      { action: 'cancel', label: 'COMMON.Cancel', icon: 'fa-solid fa-xmark', callback: () => false }
+    ]
+  })
+  return answer && typeof answer === 'object' ? answer : null
+}
+
+/** What a cast casts: the page picked, the spell item itself, or the thing's own power (its name and description). */
+const spellOf = (item, source, pageKey) => {
+  if (source === 'scroll' || source === 'known') {
+    return { name: item.name, range: item.system.range ?? '', save: item.system.save ?? '', text: item.system.description ?? '', html: true }
+  }
+  const page = pagesOf(item).find(p => p.key === pageKey)
+  if (page) return { name: page.name, range: page.range, save: page.save, text: page.text, html: false }
+  return { name: item.name, range: '', save: '', text: item.system.description ?? '', html: true }
+}
+
+/** HTML as the card's plain text: a card keeps no markup of a thing's description, and no secret block. */
+const plainCardText = html => {
+  const box = globalThis.document?.createElement?.('div')
+  if (!box) return String(html ?? '')
+  box.innerHTML = String(html ?? '')
+  for (const secret of box.querySelectorAll('section.secret')) secret.remove()
+  return box.textContent.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Cast from a thing (castSource): the dialog, the roll, the card, then the dice spent. Queued per
+ * thing, so a second press waits for the first and reads what it left. Returns the roll, or null.
+ */
+export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uuid}`, async () => {
+  const source = castSource(item)
+  if (!actor || !source) return null
+  const left = diceLeft(actor, item, source)
+  const why = refusal(actor, item, source, left)
+  if (why) {
+    ui.notifications.warn(why)
+    return null
+  }
+  const pages = source === 'grimoire' || source === 'own' ? pagesOf(item) : []
+  const answer = await askCast(actor, item, { source, pages, max: castMax(source, left), from })
+  if (!answer) return null
+  // The dialog is not modal: read the thing again, and what it has left.
+  const live = actor.items.get(item.id)
+  if (!live) return null
+  const leftNow = diceLeft(actor, live, source)
+  const whyNow = refusal(actor, live, source, leftNow)
+  if (whyNow) {
+    ui.notifications.warn(whyNow)
+    return null
+  }
+  const n = Math.max(1, Math.min(castMax(source, leftNow), Math.round(answer.dice) || 1))
+  const spell = spellOf(live, source, answer.page)
+  const roll = await new Roll(`${n}d6`).evaluate()
+  const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
+  const sum = roll.total
+  const doubled = doubles(faces)
+  const mishaps = doubled.map(face => ({ face, mishap: magicMishap(face, { sum, dice: n }) }))
+  const used = giftSpent(faces)
+  // What is spent: a scroll's die always (it never comes back); otherwise, kept track of, the 4 to 6.
+  let spend = null
+  if (source === 'scroll') spend = { spent: 1, kept: 0, short: 0 }
+  else if (trackDice()) {
+    const tick = source === 'own' ? spendPatch(live.system.relicDice, ownKeys(live), used) : spendPatch(actor.system.giftDice, giftKeys(actor), used)
+    spend = { ...tick, spent: used, kept: n - used }
+  }
+  const text = spell.html ? plainCardText(spell.text) : spell.text
+  const { flavor, flag } = await rollCard('spell', {
+    spell: spell.name,
+    item: source === 'known' || source === 'scroll' ? null : live.name,
+    source,
+    range: spell.range,
+    save: spell.save,
+    text: fillTokens(text, { sum, dice: n }),
+    n,
+    doubled,
+    mishaps,
+    ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
+  })
+  await roll.toMessage({
+    speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
+    flavor,
+    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled } } }
+  })
+  // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
+  if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })
+  else if (spend?.patch && Object.keys(spend.patch).length) {
+    if (source === 'own') await live.update(diceUpdate('relicDice', spend.patch), { pcSilent: true })
+    else await actor.update(diceUpdate('giftDice', spend.patch), { pcSilent: true })
+  }
+  return roll
+})
+
+/** A thing's recharge (core page 59: its own way, never a Rest): every one of its own dice back. */
+export const recharge = item => {
+  const back = ownKeys(item).filter(k => item.system.relicDice?.[k])
+  if (!back.length) return null
+  return item.update(Object.fromEntries(back.map(k => [`system.relicDice.${k}`, false])))
+}
+
+/** The grimoires she carries. */
+export const grimoiresOf = actor => (actor?.items ?? []).filter(i => i.type === ITEM_TYPES.gear && i.system?.grimoire)
+
+/**
+ * Write a spell into a thing's pages. A spell of hers is used up by it (Air Bladder's Transmute: the
+ * loose page becomes the book's); one from elsewhere is copied. A scroll is never written in: its
+ * sigil is used up when cast (core page 55). Returns the updated thing, or null.
+ */
+export const writeIn = async (book, spell) => {
+  if (!book || book.type !== ITEM_TYPES.gear || spell?.type !== ITEM_TYPES.spell) return null
+  if (spell.system?.scroll) {
+    ui.notifications.warn(F('PUMPKINCOACH.Magic.NoScroll', { spell: spell.name }))
+    return null
+  }
+  const pages = withPage(book.system.spells, spell)
+  if (!pages) {
+    ui.notifications.warn(F('PUMPKINCOACH.Magic.AlreadyWritten', { spell: spell.name, item: book.name }))
+    return null
+  }
+  const updated = await book.update({ 'system.spells': pages })
+  if (spell.parent && spell.parent === book.parent) await spell.delete()
+  return updated
+}
+
+/**
+ * The row's "Into the grimoire": the grimoire she carries, or the one she picks when she carries more.
+ */
+export const intoGrimoire = async (actor, spell, { from } = {}) => {
+  const books = grimoiresOf(actor)
+  if (!books.length) {
+    ui.notifications.warn(F('PUMPKINCOACH.Magic.NoGrimoire', { name: actor.name }))
+    return null
+  }
+  let book = books[0]
+  if (books.length > 1) {
+    const id = await foundry.applications.api.DialogV2.wait({
+      window: { title: F('PUMPKINCOACH.Magic.IntoTitle', { spell: spell.name }), icon: 'fa-solid fa-book-medical' },
+      ...dialogBesideOf(from),
+      classes: dialogClasses(actor),
+      content: `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Grimoire'))}</label><div class="form-fields"><select name="book">${books.map(b => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select></div></div>`,
+      rejectClose: false,
+      buttons: [
+        { action: 'write', label: 'PUMPKINCOACH.Magic.Into', icon: 'fa-solid fa-book-medical', default: true, callback: (_event, button) => String(button.form?.elements?.book?.value ?? '') },
+        { action: 'cancel', label: 'COMMON.Cancel', icon: 'fa-solid fa-xmark', callback: () => false }
+      ]
+    })
+    if (typeof id !== 'string' || id === 'write') return null
+    book = actor.items.get(id)
+    if (!book) return null
+  }
+  return writeIn(book, spell)
+}
+
+/** A page taken out of a thing. */
+export const removePage = (item, key) => {
+  const pages = withoutPage(item?.system?.spells, key)
+  if (pages.length === (item?.system?.spells?.length ?? 0)) return null
+  return item.update({ 'system.spells': pages })
+}

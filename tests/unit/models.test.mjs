@@ -11,11 +11,12 @@ class StringField extends Field {}
 class HTMLField extends StringField {}
 class NumberField extends Field {}
 class BooleanField extends Field {}
+class ArrayField extends Field { constructor (element, options) { super(options); this.element = element } }
 
 let models
 beforeAll(async () => {
   globalThis.foundry = {
-    data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField } },
+    data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField } },
     abstract: { TypeDataModel: class {} }
   }
   models = await import('../../scripts/data/models.mjs')
@@ -38,6 +39,16 @@ describe('the data models', () => {
 
   test('a new item rolls no die until it is given one', () => {
     expect(fieldAt(models.GearData.defineSchema(), 'roll.diceSize').options.initial).toBe('')
+  })
+
+  test("a thing's pages are plain strings, so no HTML field hides inside the list where the server would not clean it", () => {
+    const pages = models.GearData.defineSchema().spells
+    expect(pages).toBeInstanceOf(ArrayField)
+    for (const f of Object.values(pages.element.fields)) expect(f).not.toBeInstanceOf(HTMLField)
+  })
+
+  test('a thing has at most four Gift Dice of its own', () => {
+    expect(fieldAt(models.GearData.defineSchema(), 'magic.dice').options).toMatchObject({ min: 0, max: 4, initial: 0 })
   })
 
   test("the manifest's types and HTML fields are the models'", () => {
