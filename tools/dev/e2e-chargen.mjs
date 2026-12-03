@@ -170,22 +170,26 @@ try {
   // Leave her as she is is the default (Enter rolls nothing), and marks her: a copy made by core's
   // Duplicate is not asked about.
   const left = await page.evaluate(async () => {
-    const wait = async (ms) => {
+    // Only a dialog that was not open before counts: one left over from an earlier check is not hers.
+    const open = () => [...document.querySelectorAll('.application.pc-dialog button[data-action="leave"]')]
+    const wait = async (ms, seen) => {
       const end = Date.now() + ms
       let el = null
-      while (Date.now() < end && !(el = document.querySelector('.application.pc-dialog button[data-action="leave"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+      while (Date.now() < end && !(el = open().find(b => !seen.includes(b)))) await new Promise(resolve => setTimeout(resolve, 100))
       return el
     }
+    const before = open()
     const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
-    const leave = await wait(8000)
+    const leave = await wait(8000, before)
     const isDefault = Boolean(leave?.classList.contains('default') || leave?.autofocus)
     leave?.click()
     const end = Date.now() + 5000
     while (Date.now() < end && !game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left) await new Promise(resolve => setTimeout(resolve, 100))
     const copy = await game.actors.get(a.id).clone({ name: 'Princess (copy)' }, { save: true, addSource: true })
-    const again = await wait(2500)
+    const opened = open().length
+    const again = await wait(2500, open())
     again?.closest('.application')?.querySelector('button[data-action="leave"]')?.click()
-    return { ids: [a.id, copy?.id], asked: Boolean(leave), isDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again) }
+    return { ids: [a.id, copy?.id], asked: Boolean(leave), isDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again), before: before.length, opened }
   })
   for (const id of left?.ids ?? []) if (id) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), id))
   p.check(left?.asked && left.isDefault && left.marked && left.items === 0 && !left.copyAsked, 'Leave her as she is is the default and marks her, and her copy is not asked about', left)
