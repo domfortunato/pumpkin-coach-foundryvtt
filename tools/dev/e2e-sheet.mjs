@@ -596,7 +596,8 @@ try {
 
   // A natural 1 or 20 (the book: a 1 always succeeds, a 20 always fails) is a chip on the card, and a
   // WITS 1 or a GRACE 20 adds its hint. The dice are forced for one roll by core's random source
-  // (a face is ceil(randomUniform() * faces)), put back at once.
+  // (core's mapRandomFace: a face is ceil((1 - randomUniform()) * faces), so 0.999 is a 1 and 0.001 a 20),
+  // put back at once.
   const forcedVirtue = async (virtue, uniform) => {
     const before = await page.evaluate(() => game.messages.contents.length)
     await page.evaluate((u) => { globalThis.__pcUniform = CONFIG.Dice.randomUniform; CONFIG.Dice.randomUniform = () => u }, uniform)
@@ -623,10 +624,10 @@ try {
       await page.evaluate(() => { if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform; delete globalThis.__pcUniform })
     }
   }
-  const witsOne = await forcedVirtue('wits', 0.001)
+  const witsOne = await forcedVirtue('wits', 0.999)
   p.check(Boolean(witsOne) && witsOne.natural === 1 && witsOne.success === true && witsOne.chip?.success === true && witsOne.chip.text === witsOne.wantChip && witsOne.hint === witsOne.wantHint,
     'a natural 1 on a WITS test succeeds, wears the Critical success chip and the two-Actions hint', witsOne)
-  const graceTwenty = await forcedVirtue('grace', 0.999)
+  const graceTwenty = await forcedVirtue('grace', 0.001)
   p.check(Boolean(graceTwenty) && graceTwenty.natural === 20 && graceTwenty.success === false && graceTwenty.chip?.success === false && graceTwenty.chip.text === graceTwenty.wantChip && graceTwenty.hint === graceTwenty.wantHint,
     'a natural 20 on a GRACE test fails, wears the Critical failure chip and the Armor hint', graceTwenty)
 
