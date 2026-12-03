@@ -64,10 +64,10 @@ jobs:
         # bare `! grep` here would let the step pass (review #3).
         run: |
           unzip -Z1 system.zip > files.txt
-          if grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^node_modules/|^\.github/|^CLAUDE\.md$|^package(-lock)?\.json$|^vitest\.config' files.txt; then
+          if grep -E -i '\.pdf$|^reference/|^tests/|^tools/|^node_modules/|^\.github/|^CLAUDE\.md$|^package(-lock)?\.json$|^vitest\.config|^docs/|(^|/)__pycache__/|\.py[cod]$' files.txt; then
             echo "a file that must never ship is in system.zip (listed above)"; exit 1
           fi
-          for f in system.json LICENSE.txt art/lydia-comer/license.txt art/game-icons/LICENSE.txt; do
+          for f in system.json LICENSE.txt art/lydia-comer/license.txt art/game-icons/LICENSE.txt art/game-icons/CREDITS.md fonts/body-OFL.txt fonts/display-OFL.txt; do
             grep -qx "$f" files.txt || { echo "system.zip lacks $f"; exit 1; }
           done
       - name: The README no longer says there is no release

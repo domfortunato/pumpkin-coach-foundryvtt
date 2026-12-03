@@ -20,5 +20,5 @@ cropped closer, or set smaller in the square. Nothing is redrawn or recoloured.
 
 ## What was done to the files
 
-They are re-encoded to WebP, and the tokens are sized for the canvas. Nothing is cropped,
-recoloured or redrawn.
+The portraits and tokens are re-encoded to WebP, and the tokens are sized for the canvas. Nothing in
+`portraits/` or `tokens/` is cropped, recoloured or redrawn (for `readme/`, see above).

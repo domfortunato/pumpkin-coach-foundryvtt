@@ -48,7 +48,7 @@ const eatMeal = async actor => {
   const items = actor.items.contents.slice().sort(bySortThenName(game.i18n.lang))
   const meal = mealOf(items)
   if (!meal) {
-    ui.notifications.warn(F('PUMPKINCOACH.Rest.NoFoodWarn', { name: actor.name }))
+    ui.notifications.warn('PUMPKINCOACH.Rest.NoFoodWarn', { format: { name: actor.name } })
     return null
   }
   await meal.item.update(meal.patch, { pcSilent: true })

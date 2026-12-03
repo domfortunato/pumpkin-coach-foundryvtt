@@ -40,8 +40,8 @@ test('every literal key a script names is a string', () => {
     // and a labelPrefix names a group of keys on purpose.
     const lines = readFileSync(file, 'utf8').split('\n').filter(line => !/labelPrefix/.test(line))
     const text = lines.join('\n')
-    // A plural string (i18n.mjs plural) is an object of the language's forms, 'other' always among them.
-    const plurals = new Set([...text.matchAll(/plural\(['"](PUMPKINCOACH\.[A-Za-z0-9_.]+)['"]/g)].map(m => m[1]))
+    // A plural string (i18n.mjs plural, roll-cards.mjs P) is an object of the language's forms, 'other' always among them.
+    const plurals = new Set([...text.matchAll(/(?:plural|\bP)\(['"](PUMPKINCOACH\.[A-Za-z0-9_.]+)['"]/g)].map(m => m[1]))
     for (const key of plurals) expect(typeof lookup(key)?.other, `${key}.other in ${file}`).toBe('string')
     const keys = [...text.matchAll(/['"](PUMPKINCOACH\.[A-Za-z0-9_.]+)['"]/g)].map(m => m[1])
       .filter(k => !k.endsWith('.') && !plurals.has(k))

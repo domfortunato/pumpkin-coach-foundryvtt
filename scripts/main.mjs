@@ -383,10 +383,11 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 })
 
 // A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):
-// the card to her owners, posted once, by the client that raised her.
+// the card to her owners, posted once, by the client (the very tab) that raised her. The options are
+// shared by a batch's documents, so each raise is keyed by its actor's id.
 Hooks.on('updateActor', (actor, _changed, options, userId) => {
-  const raise = options?.pcLevelRaise
-  if (raise && userId === game.user.id) postRaise(actor, raise.from, raise.to)
+  const raise = options?.pcLevelRaise?.[actor.id]
+  if (raise && userId === game.user.id) postRaise(actor, raise)
 })
 
 // A thing added to a Princess goes to the bottom of her list, as Air Bladder's do (chargen/order.mjs):

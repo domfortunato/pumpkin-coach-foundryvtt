@@ -111,9 +111,17 @@ const giftsFolder = parent => flaggedFolder('rulebookGiftsFolder', L('PUMPKINCOA
 /** The roll-table folder of a section, found by its flag (`rulebookSection`), or null. */
 export const sectionFolderOf = section => game.folders.find(f => f.type === 'RollTable' && f.getFlag(FLAG_SCOPE, 'rulebookSection') === section) ?? null
 
-/** A section's name in the user's language: an adventure's is the title given, else its key. */
+/**
+ * A section's name in the user's language: an adventure's is the title given, else its tables'
+ * folder's name, else its characters' folder's, else a plain word (never its key).
+ */
 export const sectionLabel = (section, title = null) => {
-  if (String(section).startsWith('adventure:')) return title ?? sectionFolderOf(section)?.name ?? section.slice('adventure:'.length)
+  if (String(section).startsWith('adventure:')) {
+    const key = section.slice('adventure:'.length)
+    return title ?? sectionFolderOf(section)?.name ??
+      game.folders.find(f => f.type === 'Actor' && f.getFlag(FLAG_SCOPE, 'adventure') === key)?.name ??
+      L('PUMPKINCOACH.Import.Section.adventure')
+  }
   const key = `PUMPKINCOACH.Import.Section.${section}`
   return game.i18n.has(key) ? L(key) : section
 }

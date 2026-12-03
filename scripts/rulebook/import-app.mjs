@@ -24,11 +24,8 @@ const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const bookName = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Book`)
-/** A book's plain title, for a folder named after it: its name up to its version ("… v1.0, …"). */
-const bookTitle = id => {
-  const name = bookName(id).replace(/\s+v\d[\s\S]*$/, '').trim()
-  return name.charAt(0).toUpperCase() + name.slice(1)
-}
+/** A book's plain title, for a folder named after it: a string of its own, so a translation words it whole. */
+const bookTitle = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Title`)
 
 export const IMPORT_ID = 'pumpkin-coach-import'
 
@@ -401,11 +398,13 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })
       if (things.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.ItemsKept', { format: { names: listOf(things.kept) } })
     }
+    if (things.removed.length) ui.notifications.info('PUMPKINCOACH.Import.ItemsRemoved', { format: { names: listOf(things.removed) } })
     if (adventures.length) {
       ui.notifications.info('PUMPKINCOACH.Import.CharactersDone', {
         format: { created: people.created.length, replaced: people.replaced.length, kept: people.kept.length }
       })
       if (people.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.CharactersKept', { format: { names: listOf(people.kept) } })
+      if (people.removed.length) ui.notifications.info('PUMPKINCOACH.Import.CharactersRemoved', { format: { names: listOf(people.removed) } })
     }
     // The rows as built stay in the window: a correction made in a box is what the next Build writes too.
     // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build.

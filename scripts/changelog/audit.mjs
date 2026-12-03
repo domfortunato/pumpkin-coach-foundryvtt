@@ -123,7 +123,11 @@ export const lineOf = (entry, { format, label }) => {
   switch (entry?.k) {
     case 'field': return format(`${k}Field`, { label: label(entry.id), from: shown(entry.from), to: shown(entry.to) })
     case 'tick': return format(entry.on ? `${k}Marked` : `${k}Cleared`, { label: label(entry.id) })
-    case 'grant': return format(entry.on ? `${k}Granted` : `${k}Ungranted`, { label: label(entry.id) })
+    // Whole sentences per row and way, so a translation can make its verb agree.
+    case 'grant': {
+      const row = String(entry.id ?? '').split('.')[1]
+      return ['heart', 'gift'].includes(row) ? format(`${k}Grant.${row}.${entry.on ? 'on' : 'off'}`, {}) : null
+    }
     case 'item': return format(entry.added ? `${k}ItemAdded` : `${k}ItemRemoved`, { name: shown(entry.name) })
     case 'qty': return format(`${k}Quantity`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })

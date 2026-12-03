@@ -170,7 +170,7 @@ export const rollPool = async (actor, die, { count = 1, from } = {}) => {
 export const rollHeartDice = async (actor, { count, from } = {}) => {
   const left = unspentOf(actor.system.heartDice, heartKeys(actor))
   if (!left) {
-    ui.notifications.warn(F('PUMPKINCOACH.Sheet.Roll.NoHeartDice', { name: actor.name }))
+    ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.NoHeartDice', { format: { name: actor.name } })
     return null
   }
   const value = Math.min(left, count ?? defaultDiceCount(actor.system.heartDice, levelOf(actor.system), HEART_DICE, heartDiceAvailable(actor), hasExtra(actor.system, 'heart')))
@@ -194,7 +194,7 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
   // Never more than she has left (the maintainer's ask, 2026-12-02); with none left, she is told.
   const left = unspentOf(actor.system.giftDice, giftKeys(actor))
   if (!left) {
-    ui.notifications.warn(F('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { name: actor.name }))
+    ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { format: { name: actor.name } })
     return null
   }
   const value = Math.min(left, count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE, undefined, hasExtra(actor.system, 'gift')))

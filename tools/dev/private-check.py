@@ -19,6 +19,10 @@ Two kinds of match:
     $PUMPKIN_PRIVATE_NAMES, else ~/.config/pumpkin-coach/private-names.txt; without it only the
     patterns are checked, and the check says so.
 
+Files that are not text are checked too: a compiled or cache file (`__pycache__/`, `.pyc`) is
+refused whatever it holds, since Python writes the source's absolute path into it, and every other
+binary (pictures, fonts) has its runs of printable characters checked for the same patterns and names.
+
 Known, allowed matches are listed in tools/dev/private-check.allow by a hash, as the book check's
 are. Adding to that list needs the maintainer's say-so.
 
@@ -43,7 +47,11 @@ ALLOW = os.path.join(ROOT, 'tools', 'dev', 'private-check.allow')
 NAMES = os.environ.get('PUMPKIN_PRIVATE_NAMES') or os.path.join(os.path.expanduser('~'), '.config', 'pumpkin-coach', 'private-names.txt')
 # This file and its allow list name the patterns themselves; the lockfile is npm's.
 SKIP_PATHS = ('reference/', 'tools/dev/private-check.py', 'tools/dev/private-check.allow', 'package-lock.json')
-TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.yml', '.yaml', '.py', '.sh', '.gitignore', '.gitattributes')
+TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.svg', '.yml', '.yaml', '.py', '.sh', '.gitignore', '.gitattributes')
+# Compiled and cache files carry the absolute path of the source they were made from.
+COMPILED = re.compile(r'(?:^|/)__pycache__/|\.py[cod]$', re.I)
+# A binary's printable runs: long enough to hold a path or a name, short of noise.
+PRINTABLE = re.compile(rb'[\x20-\x7e]{6,}')
 
 OCTET = r'(?:25[0-5]|2[0-4]\d|1?\d?\d)'
 PATTERNS = [
@@ -98,6 +106,43 @@ def checked(path):
     return path and not path.startswith(SKIP_PATHS) and (path.lower().endswith(TEXT_EXT) or '.' not in os.path.basename(path))
 
 
+def files_of(paths, read):
+    """Each path's own record (its name; a compiled file is refused by it), then, for a file
+    that is not text, the printable runs of its bytes. read(path) gives the bytes, or None."""
+    for p in paths:
+        if not p or p.startswith(SKIP_PATHS):
+            continue
+        yield '(path)', 0, p
+        if checked(p):
+            continue
+        data = read(p)
+        if not data:
+            continue
+        for m in PRINTABLE.finditer(data):
+            yield p, None, m.group(0).decode('ascii')
+
+
+def disk(p):
+    try:
+        with open(os.path.join(ROOT, p), 'rb') as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def blob(rev):
+    def read(p):
+        try:
+            return git('show', f'{rev}:{p}')
+        except subprocess.CalledProcessError:
+            return None
+    return read
+
+
+def changed(*args):
+    return git('diff', '--name-only', '--no-renames', '--diff-filter=AM', *args).decode('utf-8', errors='replace').split('\n')
+
+
 def added_lines(diff):
     path, line = None, 0
     for raw in diff.decode('utf-8', errors='replace').splitlines():
@@ -136,6 +181,8 @@ def messages(revs):
 def from_commits(revs):
     for rev in revs:
         yield from added_lines(git('show', '--format=', '-U0', '--no-color', '--no-ext-diff', rev))
+        names = git('show', '--format=', '--name-only', '--no-renames', '--diff-filter=AM', rev)
+        yield from files_of(names.decode('utf-8', errors='replace').split('\n'), blob(rev))
     yield from messages(revs)
 
 
@@ -160,11 +207,13 @@ def pre_push(stdin):
 
 def lines_for(mode, arg):
     if mode == '--staged':
-        return added_lines(git('diff', '--cached', '-U0', '--no-color', '--no-ext-diff'))
+        staged = added_lines(git('diff', '--cached', '-U0', '--no-color', '--no-ext-diff'))
+        return (x for gen in (staged, files_of(changed('--cached'), blob(''))) for x in gen)
     if mode == '--worktree':
         tracked = added_lines(git('diff', 'HEAD', '-U0', '--no-color', '--no-ext-diff'))
-        untracked = whole_files(git('ls-files', '--others', '--exclude-standard').decode().split('\n'))
-        return (x for gen in (tracked, untracked) for x in gen)
+        others = git('ls-files', '--others', '--exclude-standard').decode().split('\n')
+        untracked = whole_files(others)
+        return (x for gen in (tracked, untracked, files_of(changed('HEAD') + others, disk)) for x in gen)
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
@@ -174,8 +223,9 @@ def lines_for(mode, arg):
         # A commit message file: git's own comment lines are not part of it.
         return (('(text)', i, l) for i, l in enumerate(text.splitlines(), 1) if not l.startswith('#'))
     if mode == '--all':
-        files = whole_files(git('ls-files').decode().split('\n'))
-        return (x for gen in (files, messages(git('rev-list', 'HEAD').decode().split())) for x in gen)
+        tracked = git('ls-files').decode().split('\n')
+        files = whole_files(tracked)
+        return (x for gen in (files, files_of(tracked, disk), messages(git('rev-list', 'HEAD').decode().split())) for x in gen)
     raise SystemExit(__doc__)
 
 
@@ -196,19 +246,22 @@ def main(argv):
     hits = []
     seen = set()
     for where, line, text in lines_for(mode, arg):
-        for kind, m in matches(text, names_re):
+        found = matches(text, names_re)
+        if where == '(path)' and COMPILED.search(text):
+            found.append(('compiled', text))
+        for kind, m in found:
             k = key(kind, m)
             if k in allowed or (where, line, k) in seen:
                 continue
             seen.add((where, line, k))
-            hits.append((where, line, kind, m))
+            hits.append((text if where == '(path)' else where, line, kind, m))
     if not hits:
         return 0
     print('private-check: private infrastructure found (terminal only; never copy it anywhere public):', file=sys.stderr)
     for where, line, kind, m in hits:
-        print(f'  {where}:{line}  [{kind}] {m}', file=sys.stderr)
+        print(f'  {where}' + (f':{line}' if line else '') + f'  [{kind}] {m}', file=sys.stderr)
     print('Take it out: the repository is public. Box numbers, hosts, IPs, run ids, paths and server '
-          'commands belong in the maintainer\'s private notes. If a match is not private, ask the '
+          'commands belong in the maintainer\'s private notes, and compiled files are never tracked. If a match is not private, ask the '
           'maintainer before allowing it.', file=sys.stderr)
     return 1
 

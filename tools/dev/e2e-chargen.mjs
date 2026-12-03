@@ -167,6 +167,28 @@ try {
     return { name: a.name, items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
   }, coreMade?.id, { timeout: scaled(20000) })
   p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Roll her up gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
+  // Leave her as she is is the default (Enter rolls nothing), and marks her: a copy made by core's
+  // Duplicate is not asked about.
+  const left = await page.evaluate(async () => {
+    const wait = async (ms) => {
+      const end = Date.now() + ms
+      let el = null
+      while (Date.now() < end && !(el = document.querySelector('.application.pc-dialog button[data-action="leave"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+      return el
+    }
+    const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
+    const leave = await wait(8000)
+    const isDefault = Boolean(leave?.classList.contains('default') || leave?.autofocus)
+    leave?.click()
+    const end = Date.now() + 5000
+    while (Date.now() < end && !game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left) await new Promise(resolve => setTimeout(resolve, 100))
+    const copy = await game.actors.get(a.id).clone({ name: 'Princess (copy)' }, { save: true, addSource: true })
+    const again = await wait(2500)
+    again?.closest('.application')?.querySelector('button[data-action="leave"]')?.click()
+    return { ids: [a.id, copy?.id], asked: Boolean(leave), isDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again) }
+  })
+  for (const id of left?.ids ?? []) if (id) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), id))
+  p.check(left?.asked && left.isDefault && left.marked && left.items === 0 && !left.copyAsked, 'Leave her as she is is the default and marks her, and her copy is not asked about', left)
 } catch (err) {
   await p.threw(err)
 }

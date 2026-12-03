@@ -485,10 +485,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const countPath = `flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`
     const count = foundry.utils.getProperty(submitData, countPath)
     if (count !== undefined) {
+      // The count box is in every submit of the form, so only a count that differs from the one she
+      // has is a change: anything else (an Ailment ticked, a note typed) neither sets nor locks it.
       // Locked for this session (a crafted form included): the count is left as it is.
-      if (heartCountLocked(this.actor)) foundry.utils.deleteProperty(submitData, countPath)
+      const wanted = availableDice(count, levelOf(this.actor._source.system))
+      if (heartCountLocked(this.actor) || wanted === heartDiceAvailable(this.actor)) foundry.utils.deleteProperty(submitData, countPath)
       else {
-        foundry.utils.setProperty(submitData, countPath, availableDice(count, levelOf(this.actor._source.system)))
+        foundry.utils.setProperty(submitData, countPath, wanted)
         foundry.utils.setProperty(submitData, `flags.${FLAG_SCOPE}.${HEART_DICE_SESSION}`, currentSession())
       }
     }
@@ -544,7 +547,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
       into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
       pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],
-      prefix: prefix && !i.name.startsWith(prefix) ? prefix : '',
+      // A scroll the import built carries its word in its name already, in the language of the GM who
+      // built it, which need not be this reader's: it gets no second one.
+      prefix: prefix && !i.name.startsWith(prefix) && !(kind === 'scroll' && i.getFlag(FLAG_SCOPE, 'rulebook')) ? prefix : '',
       noCount: spell,
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
@@ -623,8 +628,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /*  Actions                                     */
   /* -------------------------------------------- */
 
+  /**
+   * The item of a row, or of one of its pages (a page fold names its thing by `data-page-of`, not
+   * `data-item-id`, so core's sorting counts each thing once).
+   */
   #itemOf (target) {
-    const id = target?.closest?.('[data-item-id]')?.dataset.itemId
+    const el = target?.closest?.('[data-item-id], [data-page-of]')
+    const id = el?.dataset.itemId ?? el?.dataset.pageOf
     return id ? this.actor.items.get(id) ?? null : null
   }
 

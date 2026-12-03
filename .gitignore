@@ -16,3 +16,7 @@ node_modules/
 # redistribute. Reference copies live in reference/, and no PDF is ever tracked anywhere in the tree.
 /reference/
 *.pdf
+
+# Python bytecode: it embeds the absolute path of its source (private-check refuses it).
+__pycache__/
+*.py[cod]

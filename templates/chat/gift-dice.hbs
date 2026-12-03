@@ -1,6 +1,6 @@
 {{!-- The Gift Dice's flavor: how many, and on doubles the Mishap from the GM's table (or a note that it is not built). --}}
 <div class="pc-chat pc-chat-gift-dice">
-  <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.GiftDiceN" n=n}}</h3>
+  <h3 class="pc-chat-title">{{diceTitle}}</h3>
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
   {{#if doubled}}
   <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Sheet.Roll.Doubles" faces=doubled}}</p>

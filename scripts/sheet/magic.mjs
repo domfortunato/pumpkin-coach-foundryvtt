@@ -49,10 +49,10 @@ const diceLeft = (actor, item, source) => {
 /** Why a cast cannot happen, as a warning, or null. */
 const refusal = (actor, item, source, left) => {
   if (!source) return null
-  if (source === 'grimoire' && !pagesOf(item).length) return F('PUMPKINCOACH.Magic.NoPages', { item: item.name })
-  if (source === 'scroll' && !left) return F('PUMPKINCOACH.Magic.ScrollSpent', { item: item.name })
-  if (source === 'own' && !left) return F('PUMPKINCOACH.Magic.NoOwnDice', { item: item.name })
-  if (!left) return F('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { name: actor.name })
+  if (source === 'grimoire' && !pagesOf(item).length) return { key: 'PUMPKINCOACH.Magic.NoPages', format: { item: item.name } }
+  if (source === 'scroll' && !left) return { key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: item.name } }
+  if (source === 'own' && !left) return { key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: item.name } }
+  if (!left) return { key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: actor.name } }
   return null
 }
 
@@ -119,7 +119,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const left = diceLeft(actor, item, source)
   const why = refusal(actor, item, source, left)
   if (why) {
-    ui.notifications.warn(why)
+    ui.notifications.warn(why.key, { format: why.format })
     return null
   }
   const pages = source === 'grimoire' || source === 'own' ? pagesOf(item) : []
@@ -131,7 +131,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const leftNow = diceLeft(actor, live, source)
   const whyNow = refusal(actor, live, source, leftNow)
   if (whyNow) {
-    ui.notifications.warn(whyNow)
+    ui.notifications.warn(whyNow.key, { format: whyNow.format })
     return null
   }
   const n = Math.max(1, Math.min(castMax(source, leftNow), Math.round(answer.dice) || 1))
@@ -194,12 +194,12 @@ export const grimoiresOf = actor => (actor?.items ?? []).filter(i => i.type === 
 export const writeIn = async (book, spell) => {
   if (!book || book.type !== ITEM_TYPES.gear || spell?.type !== ITEM_TYPES.spell) return null
   if (spell.system?.scroll) {
-    ui.notifications.warn(F('PUMPKINCOACH.Magic.NoScroll', { spell: spell.name }))
+    ui.notifications.warn('PUMPKINCOACH.Magic.NoScroll', { format: { spell: spell.name } })
     return null
   }
   const pages = withPage(book.system.spells, spell)
   if (!pages) {
-    ui.notifications.warn(F('PUMPKINCOACH.Magic.AlreadyWritten', { spell: spell.name, item: book.name }))
+    ui.notifications.warn('PUMPKINCOACH.Magic.AlreadyWritten', { format: { spell: spell.name, item: book.name } })
     return null
   }
   const updated = await book.update({ 'system.spells': pages })
@@ -213,7 +213,7 @@ export const writeIn = async (book, spell) => {
 export const intoGrimoire = async (actor, spell, { from } = {}) => {
   const books = grimoiresOf(actor)
   if (!books.length) {
-    ui.notifications.warn(F('PUMPKINCOACH.Magic.NoGrimoire', { name: actor.name }))
+    ui.notifications.warn('PUMPKINCOACH.Magic.NoGrimoire', { format: { name: actor.name } })
     return null
   }
   let book = books[0]

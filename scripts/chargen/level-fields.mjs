@@ -9,10 +9,12 @@
  *   dice     one more Gift Die and Heart Die: they follow her level already (system-fields.mjs)
  *
  * The state is `flags.pumpkin-coach.levelUp`: { pending: [levels], steps: { [level]: { hp, virtues,
- * ability } } }. A step keeps what it added, so a Game Master's clear takes exactly that away. The
+ * ability } }, done: [levels] }. A step keeps what it added, so a Game Master's clear takes exactly that away. The
  * abilities taken are `flags.pumpkin-coach.abilities`: { [level]: { key, row, n } }, `key` the
  * Gift's system key (or null), `row` its number in the Gifts table, `n` the ability's number; a level
- * with none is her own Gift's ability of that number.
+ * with none is her own Gift's ability of that number. `done` holds the levels she has worked through
+ * (the maintainer's ruling, 2026-12-03): a Game Master who lowers her and raises her again does not
+ * open them again, so their Heart Points and Virtue rolls are not gained twice.
  */
 import { VIRTUES } from './rules.mjs'
 
@@ -30,21 +32,23 @@ const sorted = list => [...new Set(list.map(whole).filter(n => n > 1))].sort((a,
  * What a change of level from `from` to `to` does, as the writing client works it out: whether it is
  * allowed (a Game Master's only), the level written (a raise goes no higher than MAX_LEVEL, and never
  * lowers a Princess who already stands above it), and her pending levels after it: a raise adds the
- * levels gained, a lowering drops those above the new level. Nothing rolled is undone.
- * @returns {{allowed:boolean, value?:number, pending?:number[]}}
+ * levels gained that she has not worked through already (`done`), a lowering drops those above the
+ * new level. Nothing rolled is undone. `gained` is the levels the raise opened.
+ * @returns {{allowed:boolean, value?:number, pending?:number[], gained?:number[]}}
  */
-export const levelChange = ({ from, to, isGM, pending = [] }) => {
+export const levelChange = ({ from, to, isGM, pending = [], done = [] }) => {
   if (!isGM) return { allowed: false }
   const was = Math.max(1, whole(from))
   let value = Math.max(1, whole(to))
   if (value > was) value = Math.max(was, Math.min(value, MAX_LEVEL))
   const kept = sorted(pending ?? [])
   if (value > was) {
+    const worked = new Set(sorted(done ?? []))
     const gained = []
-    for (let l = was + 1; l <= value; l++) gained.push(l)
-    return { allowed: true, value, pending: sorted([...kept, ...gained]) }
+    for (let l = was + 1; l <= value; l++) if (!worked.has(l) && !kept.includes(l)) gained.push(l)
+    return { allowed: true, value, pending: sorted([...kept, ...gained]), gained }
   }
-  return { allowed: true, value, pending: kept.filter(l => l <= value) }
+  return { allowed: true, value, pending: kept.filter(l => l <= value), gained: [] }
 }
 
 /** The level worked on: the lowest pending, or null. */
@@ -137,3 +141,19 @@ export const abilityChoices = ({ abilities, own, gifts = [], level, abundant }) 
 
 /** Her pending levels once `level` is done. */
 export const withoutLevel = (pending, level) => sorted(pending ?? []).filter(l => l !== whole(level))
+
+/**
+ * The raises this client wrote: the writing client puts a mark in the update's options
+ * (data/models.mjs) and posts the raise's card only for a mark of its own, so another tab of the same
+ * user, which receives the same options, posts nothing. `takeRaise` is true once per mark.
+ */
+const ownRaises = new Set()
+export const markRaise = () => {
+  const mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  ownRaises.add(mark)
+  return mark
+}
+export const takeRaise = mark => ownRaises.delete(mark)
+
+/** The levels she has worked through once `level` is done. */
+export const withDone = (done, level) => sorted([...(done ?? []), level])

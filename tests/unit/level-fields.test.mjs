@@ -1,6 +1,6 @@
 // Levelling up, pure (chargen/level-fields.mjs), and its card (sheet/roll-cards.mjs). Invented Gifts.
 import { describe, expect, test } from 'vitest'
-import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
+import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelReady, markRaise, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, takeRaise, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 
 /** Dice that give these totals in turn. */
@@ -15,25 +15,39 @@ describe('who changes her level, and what it leaves pending', () => {
   })
 
   test('a raise adds the levels gained to those pending', () => {
-    expect(levelChange({ from: 1, to: 3, isGM: true })).toEqual({ allowed: true, value: 3, pending: [2, 3] })
-    expect(levelChange({ from: 2, to: 3, isGM: true, pending: [2] })).toEqual({ allowed: true, value: 3, pending: [2, 3] })
+    expect(levelChange({ from: 1, to: 3, isGM: true })).toEqual({ allowed: true, value: 3, pending: [2, 3], gained: [2, 3] })
+    expect(levelChange({ from: 2, to: 3, isGM: true, pending: [2] })).toEqual({ allowed: true, value: 3, pending: [2, 3], gained: [3] })
   })
 
   test('a raise goes no higher than level 4, nor lowers one who stands above it', () => {
     expect(MAX_LEVEL).toBe(4)
-    expect(levelChange({ from: 3, to: 9, isGM: true })).toEqual({ allowed: true, value: 4, pending: [4] })
-    expect(levelChange({ from: 6, to: 7, isGM: true })).toEqual({ allowed: true, value: 6, pending: [] })
+    expect(levelChange({ from: 3, to: 9, isGM: true })).toEqual({ allowed: true, value: 4, pending: [4], gained: [4] })
+    expect(levelChange({ from: 6, to: 7, isGM: true })).toEqual({ allowed: true, value: 6, pending: [], gained: [] })
   })
 
   test('a lowering drops the pending levels above it', () => {
-    expect(levelChange({ from: 4, to: 2, isGM: true, pending: [3, 4] })).toEqual({ allowed: true, value: 2, pending: [] })
-    expect(levelChange({ from: 3, to: 2, isGM: true, pending: [2, 3] })).toEqual({ allowed: true, value: 2, pending: [2] })
+    expect(levelChange({ from: 4, to: 2, isGM: true, pending: [3, 4] })).toEqual({ allowed: true, value: 2, pending: [], gained: [] })
+    expect(levelChange({ from: 3, to: 2, isGM: true, pending: [2, 3] })).toEqual({ allowed: true, value: 2, pending: [2], gained: [] })
   })
 
   test('the level worked on is the lowest pending; done, it goes', () => {
     expect(currentLevel({ pending: [3, 2] })).toBe(2)
     expect(currentLevel({})).toBeNull()
     expect(withoutLevel([2, 3], 2)).toEqual([3])
+    expect(withDone([3], 2)).toEqual([2, 3])
+    expect(withDone(undefined, 2)).toEqual([2])
+  })
+
+  test('a level she worked through is not opened again by lowering her and raising her back', () => {
+    expect(levelChange({ from: 2, to: 4, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 4, pending: [4], gained: [4] })
+    expect(levelChange({ from: 1, to: 3, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 3, pending: [], gained: [] })
+  })
+
+  test("a raise's mark is taken once, and only by the client that made it", () => {
+    const mark = markRaise()
+    expect(takeRaise(mark)).toBe(true)
+    expect(takeRaise(mark)).toBe(false)
+    expect(takeRaise('another-tab')).toBe(false)
   })
 })
 

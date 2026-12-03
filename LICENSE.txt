@@ -70,7 +70,7 @@ SOFTWARE.
 B. The portraits - CC BY-NC-SA 4.0, (c) Lydia Comer
 ---------------------------------------------------
 
-    art/lydia-comer/portraits/   art/lydia-comer/tokens/
+    art/lydia-comer/ (all of it: portraits/, tokens/ and readme/)
 
 Every drawing is by Lydia Comer (https://linktr.ee/lydiadidmyink), under the Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 International licence

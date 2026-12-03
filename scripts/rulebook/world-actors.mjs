@@ -157,13 +157,52 @@ const actorFolder = async (flags, name, parent = null) => {
   return CONFIG.Folder.documentClass.create({ name, type: 'Actor', folder: parent?.id ?? null, flags: { [FLAG_SCOPE]: flags } })
 }
 
+/** Core's operator that sets a field whole, without merging into what it held. */
+const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
+
 /**
- * Write adventures' characters into the world, honouring characterStatus.
+ * Her things made again in place: each built attack updates one she has (by name first, then in
+ * order), so its id, and a hotbar macro made from it, stays; only the difference is created or
+ * deleted.
+ */
+const rebuildItems = async (actor, items) => {
+  const free = [...actor.items.contents]
+  const take = name => {
+    const i = free.findIndex(it => it.name === name)
+    return i >= 0 ? free.splice(i, 1)[0] : null
+  }
+  const pairs = items.map(data => [data, take(data.name)])
+  const updates = []
+  const creates = []
+  for (const [data, item] of pairs) {
+    if (!item) continue
+    updates.push({ _id: item.id, name: data.name, system: replaceWhole(data.system) })
+  }
+  for (const [data, item] of pairs) {
+    if (item) continue
+    const spare = free.shift()
+    if (spare) updates.push({ _id: spare.id, name: data.name, system: replaceWhole(data.system) })
+    else creates.push(data)
+  }
+  if (updates.length) await actor.updateEmbeddedDocuments('Item', updates)
+  if (creates.length) await actor.createEmbeddedDocuments('Item', creates)
+  if (free.length) await actor.deleteEmbeddedDocuments('Item', free.map(it => it.id))
+}
+
+/** Whether one of her tokens stands on a scene. */
+const placed = actor => (game.scenes ?? []).some(s => s.tokens.some(t => t.actorId === actor.id))
+
+/**
+ * Write adventures' characters into the world, honouring characterStatus. A character built and
+ * unchanged whose book data is the same is left alone. Her token's name and picture follow a rebuild
+ * only while they are still the built ones (the GM's token art and name stay). A character the
+ * adventure's rows no longer make (a name corrected in the box) is deleted while she is unchanged
+ * since her build and stands on no scene, and listed in `removed`.
  * @param {{key:string, title:string, source:string, rows:{name:string, hp:number, save:number, armor:number, attack:string, description:string, page?:number}[]}[]} adventures
- * @returns {Promise<{created:string[], replaced:string[], kept:string[]}>}
+ * @returns {Promise<{created:string[], replaced:string[], kept:string[], removed:string[]}>}
  */
 export const writeCharacters = async adventures => {
-  const report = { created: [], replaced: [], kept: [] }
+  const report = { created: [], replaced: [], kept: [], removed: [] }
   const icons = await loadIcons().catch(err => {
     console.warn('Pumpkin Coach | the icon list could not be read; characters get the fallback', err)
     return { fallback: 'monster-grasp.svg', icons: [] }
@@ -187,18 +226,38 @@ export const writeCharacters = async adventures => {
       const flags = { [FLAG_SCOPE]: { key, adventure: adv.key, rulebook: { source: adv.source ?? null, page: row.page ?? null, kind: 'monsters', built: game.system?.version ?? null } } }
       let actor = worldCharacter(key)
       if (actor) {
+        // Unchanged in the book and in the world: nothing to write.
+        const { Actor: { documentClass: ActorClass }, Item: { documentClass: ItemClass } } = CONFIG
+        const fresh = {
+          ...new ActorClass({ ...data, items: [] }).toObject(),
+          items: data.items.map(i => new ItemClass(i).toObject())
+        }
+        if (characterSealed(actor) && actorDigest(fresh, systemDefaults) === actorDigest(actor.toObject(), systemDefaults)) {
+          report.replaced.push(row.name)
+          continue
+        }
         // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
         await actor.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
-        const old = actor.items.map(it => it.id)
-        await actor.createEmbeddedDocuments('Item', data.items)
-        await actor.deleteEmbeddedDocuments('Item', old)
-        await actor.update({ name: data.name, img: data.img, system: data.system, prototypeToken: data.prototypeToken, folder: actor.folder?.id ?? folder.id, flags })
+        await rebuildItems(actor, data.items)
+        const token = actor.prototypeToken
+        const tokenPatch = {}
+        if (token.name === actor.name) tokenPatch.name = data.name
+        if (token.texture?.src === actor.img) tokenPatch['texture.src'] = data.img
+        await actor.update({ name: data.name, img: data.img, system: data.system, prototypeToken: tokenPatch, folder: actor.folder?.id ?? folder.id, flags })
         report.replaced.push(row.name)
       } else {
         actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder.id, flags })
         report.created.push(row.name)
       }
       await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(actor.toObject(), systemDefaults))
+    }
+    // Who this adventure built before and its rows make no more: gone while unchanged and not placed.
+    const made = new Set(keys)
+    const stale = (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'adventure') === adv.key && a.getFlag(FLAG_SCOPE, 'rulebook') &&
+      !made.has(a.getFlag(FLAG_SCOPE, 'key')) && characterSealed(a) && !placed(a))
+    if (stale.length) {
+      await CONFIG.Actor.documentClass.deleteDocuments(stale.map(a => a.id))
+      report.removed.push(...stale.map(a => a.name))
     }
   }
   return report

@@ -5,7 +5,8 @@
  * equipped. Each armor or shield the generator dealt (source 'armor') gets its class's Armor, the
  * book's (light 1, heavy 2, a shield 1), by the class word in its name; it and the weapon she was
  * dealt (source 'weapon') are marked equipped, as she was using them. A value typed over her Armor
- * that now equals what she wears is let go. Things bought, given or made by hand are not touched.
+ * that now equals what she wears (her Gift's own Armor counted) is let go. The world's record is set
+ * once every Princess went through; one whose update failed is tried again at the next login. Things bought, given or made by hand are not touched.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { armorParts } from '../chargen/rules.mjs'
@@ -32,18 +33,22 @@ export const upgradeUpdates = items => (items ?? []).flatMap(i => {
 export const upgradeArmor = async () => {
   if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
   if (game.settings.get(SYSTEM_ID, SETTINGS.armorUpgraded)) return
+  // The record is set only once every Princess went through: one refused stays for the next login.
+  let failed = 0
   for (const actor of game.actors.filter(a => a.type === 'character')) {
     const updates = upgradeUpdates(actor.items.contents.map(i => i.toObject()))
     if (!updates.length) continue
     try {
       await actor.updateEmbeddedDocuments('Item', updates, { pcSilent: true })
       const override = actor.system.armor?.override
-      if (override !== null && override !== undefined && armorFrom(actor.items.contents).worn === Number(override)) {
+      const worn = armorFrom(actor.items.contents, null, { gift: actor.system.giftChoice?.value ?? '', level: actor.system.level?.value }).worn
+      if (override !== null && override !== undefined && worn === Number(override)) {
         await actor.update({ 'system.armor.override': null }, { pcSilent: true })
       }
     } catch (err) {
+      failed++
       console.warn(`Pumpkin Coach | could not upgrade the armor of ${actor.name}`, err)
     }
   }
-  await game.settings.set(SYSTEM_ID, SETTINGS.armorUpgraded, true)
+  if (!failed) await game.settings.set(SYSTEM_ID, SETTINGS.armorUpgraded, true)
 }

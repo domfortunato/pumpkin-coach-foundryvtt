@@ -69,9 +69,18 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
   }
 
-  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  /**
+   * An emptied number box keeps what it held (form-numbers.mjs). A scroll's Unused box is a plain
+   * checkbox that is no field (core sends null for an unticked box that has a value, which a
+   * number field may not hold): ticked, its one use; unticked, none.
+   */
   _processFormData (event, form, formData) {
-    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
+    const data = super._processFormData(event, form, formData)
+    if ('scrollUnused' in data) {
+      foundry.utils.setProperty(data, 'system.uses.value', data.scrollUnused ? 1 : 0)
+      delete data.scrollUnused
+    }
+    return keepClearedNumbers(this.document, data)
   }
 
   async _onRender (context, options) {

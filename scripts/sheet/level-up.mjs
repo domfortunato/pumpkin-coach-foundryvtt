@@ -1,4 +1,4 @@
-/* global CONFIG, game, ui */
+/* global CONFIG, foundry, game, ui */
 /**
  * The sheet's Level up page (core page 45; the rules are chargen/level-fields.mjs): while a Princess
  * has a level pending (a Game Master raised her), her owners and the Game Master see a page with the
@@ -8,7 +8,7 @@
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { foundryRoll } from '../chargen/create.mjs'
-import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withoutLevel } from '../chargen/level-fields.mjs'
+import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, takeRaise, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { serial } from '../serial.mjs'
 import { whisperTo } from '../whisper.mjs'
@@ -19,6 +19,9 @@ import { rollCard } from './roll-cards.mjs'
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const SILENT = () => ({ pcSilent: true })
+
+/** Core's operator that deletes a key in an update (the `-=key` form is deprecated from 14 until 16). */
+const DELETE = () => new foundry.data.operators.ForcedDeletion()
 
 /** Whether the Game Master's Abundant Gifts option is on (core page 45). */
 export const abundantGifts = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.abundantGifts))
@@ -129,15 +132,20 @@ export const rollLevelStep = (actor, key, { from } = {}) => {
     const level = pendingLevel(actor)
     const steps = stepsOf(levelState(actor), level)
     if (hasStep(steps, key)) return null
-    const system = actor._source.system
+    // The GM and her owner may both press Roll: after the dice, the step is looked at again (another
+    // client's may have landed meanwhile), and the patch is worked out from her data as it is then.
+    const taken = () => pendingLevel(actor) !== level || hasStep(stepsOf(levelState(actor), level), key)
     if (key === 'hp') {
       const result = await rollHp(foundryRoll)
-      await writeStep(actor, level, key, result, stepPatch('hp', result, system))
+      if (taken()) return null
+      await writeStep(actor, level, key, result, stepPatch('hp', result, actor._source.system))
       return result
     }
     if (key === 'virtues') {
-      const result = await rollVirtues(foundryRoll, Object.fromEntries(VIRTUES.map(v => [v, system.virtues?.[v]?.value])))
-      await writeStep(actor, level, key, result, stepPatch('virtues', result, system))
+      const before = actor._source.system
+      const result = await rollVirtues(foundryRoll, Object.fromEntries(VIRTUES.map(v => [v, before.virtues?.[v]?.value])))
+      if (taken()) return null
+      await writeStep(actor, level, key, result, stepPatch('virtues', result, actor._source.system))
       return result
     }
     if (key === 'ability') {
@@ -159,8 +167,8 @@ export const clearLevelStep = (actor, key) => serial(actor?.uuid, async () => {
   const level = pendingLevel(actor)
   const result = stepsOf(levelState(actor), level)[key]
   if (!result) return null
-  const patch = { ...stepPatch(key, result, actor._source.system, -1), [`flags.${FLAG_SCOPE}.levelUp.steps.${level}.-=${key}`]: null }
-  if (key === 'ability') patch[`flags.${FLAG_SCOPE}.abilities.-=${level}`] = null
+  const patch = { ...stepPatch(key, result, actor._source.system, -1), [`flags.${FLAG_SCOPE}.levelUp.steps.${level}.${key}`]: DELETE() }
+  if (key === 'ability') patch[`flags.${FLAG_SCOPE}.abilities.${level}`] = DELETE()
   await actor.update(patch, SILENT())
   return true
 })
@@ -198,7 +206,11 @@ export const finishLevel = actor => serial(actor?.uuid, async () => {
   const steps = stepsOf(state, level)
   if (!levelReady(steps)) return null
   const facts = doneFacts(actor, level, steps)
-  await actor.update({ [`flags.${FLAG_SCOPE}.levelUp.pending`]: withoutLevel(state.pending, level), [`flags.${FLAG_SCOPE}.levelUp.steps.-=${level}`]: null }, SILENT())
+  await actor.update({
+    [`flags.${FLAG_SCOPE}.levelUp.pending`]: withoutLevel(state.pending, level),
+    [`flags.${FLAG_SCOPE}.levelUp.done`]: withDone(state.done, level),
+    [`flags.${FLAG_SCOPE}.levelUp.steps.${level}`]: DELETE()
+  }, SILENT())
   await postLevelCard(actor, facts).catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
   return facts
 })
@@ -207,7 +219,7 @@ export const finishLevel = actor => serial(actor?.uuid, async () => {
  * The card a raise posts, on the client of the Game Master who raised her (main.mjs, updateActor):
  * whispered to her owners and the Game Masters, with a button that opens her sheet.
  */
-export const postRaise = (actor, from, to) => postLevelCard(actor, { kind: 'raise', name: actor.name, actorId: actor.id, from, to })
+export const postRaise = (actor, raise) => raise && takeRaise(raise.mark) && postLevelCard(actor, { kind: 'raise', name: actor.name, actorId: actor.id, from: raise.from, to: raise.to })
   .catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
 
 /** The raise card's button: her sheet, which opens on its Level up page while a level is pending. */

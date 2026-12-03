@@ -9,6 +9,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
+import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
 export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up']
@@ -104,6 +105,8 @@ const critHint = (virtue, natural, { L }) => {
  */
 export const cardView = (name, data, i18n) => {
   const { L, F, list } = i18n
+  // A count of dice in the language's plural form: one Heart Die, more Heart Dice.
+  const P = i18n.P ?? ((k, n, d = {}) => F(`${k}.other`, { n, ...d }))
   const mode = data.mode ?? 'normal'
   const modeView = { mode, modeLabel: L(`PUMPKINCOACH.Sheet.Roll.${mode}`), plain: mode === 'normal' }
   // A monster's one SAVE is tested as a Virtue is (rolls.mjs saveTest).
@@ -115,11 +118,11 @@ export const cardView = (name, data, i18n) => {
       const natural = data.critical ? 1 : data.fumble ? 20 : null
       return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
     }
-    case 'heart-dice': return { n: data.n, lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
+    case 'heart-dice': return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.HeartDiceN', data.n), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
-      return { n: data.n, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.GiftSpent') }
+      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.GiftSpent') }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
     // range is the reader's word for how far the dice cast reach.
@@ -132,6 +135,7 @@ export const cardView = (name, data, i18n) => {
         spell: data.spell ?? '',
         from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : '',
         n: data.n,
+        diceLine: P('PUMPKINCOACH.Magic.DiceN', data.n),
         range: range ? F('PUMPKINCOACH.Magic.RangeLine', { range }) : '',
         save: data.save ? F('PUMPKINCOACH.Magic.SaveLine', { save: data.save }) : '',
         text: data.text ?? '',
@@ -146,7 +150,7 @@ export const cardView = (name, data, i18n) => {
       title: F('PUMPKINCOACH.Rest.CardTitle', { name: data.name ?? '' }),
       lines: [
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
-        F(data.toLevel ? 'PUMPKINCOACH.Rest.DiceToLevel' : 'PUMPKINCOACH.Rest.Dice', { heart: data.heart ?? 0, gift: data.gift ?? 0 }),
+        F(data.toLevel ? 'PUMPKINCOACH.Rest.DiceToLevel' : 'PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
       ]
@@ -180,6 +184,7 @@ export const i18nHere = () => ({
   L: k => game.i18n.localize(k),
   F: (k, d) => game.i18n.format(k, d),
   has: k => game.i18n.has(k),
+  P: (k, n, d) => plural(k, n, d),
   list: numbers => game.i18n.getListFormatter({ type: 'unit', style: 'short' }).format([...numbers].map(String))
 })
 

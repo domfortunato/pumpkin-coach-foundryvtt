@@ -3,7 +3,7 @@
 <div class="pc-chat pc-chat-spell">
   <h3 class="pc-chat-title"><i class="fa-solid fa-hand-sparkles" inert></i> {{spell}}</h3>
   {{#if from}}<p class="pc-chat-line pc-hint">{{from}}</p>{{/if}}
-  <p class="pc-chat-line">{{localize "PUMPKINCOACH.Magic.DiceN" n=n}}</p>
+  <p class="pc-chat-line">{{diceLine}}</p>
   {{#if range}}<p class="pc-chat-line pc-spell-range">{{range}}</p>{{/if}}
   {{#if save}}<p class="pc-chat-line pc-spell-save">{{save}}</p>{{/if}}
   {{#if text}}<p class="pc-chat-line pc-spell-text">{{text}}</p>{{/if}}

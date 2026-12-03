@@ -224,14 +224,19 @@ const itemFolder = async (flags, name, parent = null) => {
 /** How many items a table's rows build: the import window's "builds N items". */
 export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n } }).length : 0)
 
+/** Core's operator that sets a field whole, without merging into what it held. */
+const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
+
 /**
  * Build the items of the tables given (each { key, name, rows, source? }) into the world, honouring
- * itemStatus. `spells` are the Spells rows the relics' pages are matched against.
- * @returns {Promise<{created:string[], replaced:string[], kept:string[], links:Record<string, Record<number, string>>}>}
+ * itemStatus. `spells` are the Spells rows the relics' pages are matched against. A built item of a
+ * table that its rows no longer make (a name corrected in the box) is deleted while it is unchanged
+ * since its build, and listed in `removed`; one the GM changed stays.
+ * @returns {Promise<{created:string[], replaced:string[], kept:string[], removed:string[], links:Record<string, Record<number, string>>}>}
  */
 export const writeItems = async (tables, { spells = [] } = {}) => {
-  const report = { created: [], replaced: [], kept: [], links: {} }
-  const words = { scroll: name => `${L('PUMPKINCOACH.Magic.ScrollPrefix')}${name}` }
+  const report = { created: [], replaced: [], kept: [], removed: [], links: {} }
+  const words = { scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }) }
   const spellList = spellsOf(spells)
   let root = null
   for (const t of tables) {
@@ -260,8 +265,10 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       let item = worldItem(b.key)
       if (item) {
         // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
+        // The system data and this system's flags are set whole (a field the row no longer gives
+        // goes); other packages' flags and core's (a sheet chosen) are left as they are.
         await item.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
-        await item.update({ name: b.data.name, system: b.data.system, flags }, { diff: false, recursive: false })
+        await item.update({ name: b.data.name, system: replaceWhole(b.data.system), flags: { [FLAG_SCOPE]: replaceWhole(flags[FLAG_SCOPE]) } })
         report.replaced.push(b.data.name)
       } else {
         const folder = await folderOf(b.folder ?? tableKey)
@@ -270,6 +277,14 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       }
       await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject(), systemDefaults))
       if (b.n !== null) links[b.n] = item.uuid
+    }
+    // What this table built before and its rows make no more: gone while unchanged since its build.
+    const keys = new Set(built.map(b => b.key))
+    const stale = (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'rulebook')?.table === tableKey &&
+      !keys.has(i.getFlag(FLAG_SCOPE, 'key')) && itemSealed(i))
+    if (stale.length) {
+      await CONFIG.Item.documentClass.deleteDocuments(stale.map(i => i.id))
+      report.removed.push(...stale.map(i => i.name))
     }
   }
   return report

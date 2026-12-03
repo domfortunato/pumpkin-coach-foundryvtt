@@ -6,6 +6,7 @@ const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
 const i18n = {
   L: k => `«${k.split('.').pop()}»`,
   F: (k, d) => `«${k.split('.').pop()}»${JSON.stringify(d)}`,
+  P: (k, n) => `${n} «${k.split('.').pop()}»`,
   has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.'),
   list: ns => ns.join(' & ')
 }
@@ -55,7 +56,7 @@ describe('cardView', () => {
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
-    expect(view).toEqual({ n: 4, doubled: '3 & 5', mishaps, unread: true, lines: [] })
+    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', doubled: '3 & 5', mishaps, unread: true, lines: [] })
     expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
   })
 
@@ -72,7 +73,7 @@ describe('cardView', () => {
     expect(rest.title).toBe('«CardTitle»{"name":"Clementine"}')
     expect(rest.lines).toEqual([
       '«Hp»{"hp":7,"max":7,"healed":3}',
-      '«DiceToLevel»{"heart":2,"gift":1}',
+      '«DiceToLevel»{"heart":"2 «HeartBack»","gift":"1 «GiftBack»"}',
       '«Ate»{"food":"Jam toast"}',
       '«AilmentsEnded»'
     ])

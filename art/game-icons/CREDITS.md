@@ -9,7 +9,9 @@ human-made by the artists named below, under the **Creative Commons Attribution 
 ## What was done to the files
 
 Each SVG is the project's own, with its black square ground taken out and its white figure
-recoloured to the sheet's ink (`#332828`), so it reads on the parchment. Nothing is redrawn.
+recoloured to the sheet's ink (`#332828`), so it reads on the parchment. Its root element was given an explicit
+width and height (512 by 512, its own view box), which Foundry's canvas needs to draw an SVG as a
+token. Nothing is redrawn.
 
 ## How a picture is chosen
 

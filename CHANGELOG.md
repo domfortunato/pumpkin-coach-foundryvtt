@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 2026-12-03: fixes from a code review. Setting her Heart Dice for the session is no longer locked by any other edit to her sheet. A scroll's Unused box can be unticked. A level a Princess has worked through is not opened again when a Game Master lowers her level and raises it back. Core's Create Actor dialog now defaults to Leave her as she is, and a duplicated Princess is not asked about. A Build keeps a built character's token art and name you set, keeps other modules' flags on built items, keeps her attack items (and their hotbar macros), and takes away built items and characters whose name you corrected, while unchanged. One die is a Heart Die or a Gift Die on the cards. Built monsters' icons draw sharply as tokens. The licence file names all of Lydia Comer's drawings.
+
+- 2026-12-02: a built character or item stays the book's across an update that adds fields (characters built by 0.1.0 still match), and closing the import window during a Build keeps no half-built form.
+
 - 2026-12-02: levelling up. Only a Game Master changes a Princess's level (1 to 4); a raise whispers her owners a card with a button to her sheet, which opens a New level page: roll her Heart Points and her Virtues once each, take her Gift's next ability, and press Done to post the level's card. A Game Master can clear a step to roll it again. The optional rule on core page 45 is a new setting, Abilities from other Gifts: with it on, the new ability may be the next of another Gift, shown on the Gifts page and the print page with that Gift's name. The Party page marks a Princess with a level to work through.
 
 - 2026-12-02: the import builds the books' magic things as items: each spell (and a scroll of it), the wondrous items, relics (with their spells as pages and their recharge), potions, herbs and mushrooms, enchanted weapons and the dragon's hoard, in a subfolder for each table under the Items folder "From your rulebook". The tables they come from link each row to its item, so a roll gives the item. An item you have changed is never overwritten by a rebuild.

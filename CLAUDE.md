@@ -83,7 +83,9 @@ structure that would break on Foundry 15; the module repository is discontinued.
 - **A generated thing with no damage has no `roll` written** (review #3; `chargen/fields.mjs`): the
   model's own (one die, no size) applies, so a die chosen later on its sheet rolls at once. The old
   `diceNum: 0` dated from the module's host, which gave every item a d4.
-- **Plural strings pick among the language's own forms** (review #3; `i18n.mjs plural`): when a
+- **Plural strings pick among the language's own forms** (review #3; `i18n.mjs plural`; a card's
+  view takes it as `P`). **One is a Heart Die, or a Gift Die** (the maintainer's ruling,
+  2026-12-03): every count of dice goes through it with a singular form: when a
   translation gives a key, only its forms count, so English's `one` cannot win over a translation
   that gives only `other`. Strings that name a core permission take it from core's own key
   (`PERMISSION.FilesUpload`, `PERMISSION.QueryUser`; the giving switch's hint is filled at
@@ -154,7 +156,10 @@ name nothing themselves (private IPv4 addresses, container and VM numbers, probe
 server paths, SSH and Proxmox commands, the maintainer's ops scripts, private host suffixes) and the
 maintainer's private names from a list kept outside the repository, not even hashed here. Exceptions
 go in `tools/dev/private-check.allow` by hash, only with the maintainer's say-so. Describe a failure
-by what failed ("a probe timed out on a click"), never by where.
+by what failed ("a probe timed out on a click"), never by where. **Compiled files are never tracked** (review #4: a `.pyc` committed in
+2026-12 carried the workstation's absolute path into the public history, which was rewritten):
+the check refuses any `__pycache__/` or `.pyc` path and reads every binary's printable runs for
+the same patterns and names; `.gitignore` ignores them.
 
 ## Content policy (non-negotiable)
 
@@ -389,7 +394,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   with a lock, until the GM's **New session** (the dashboard's Party page, a GM who may write
   settings, shown only under the option; it asks, moves the session on and posts a public card; it
   gives back no dice). A GM may always change it; `_processSubmitData` drops a locked change, so a
-  crafted form cannot get round it.
+  crafted form cannot get round it. The count box is in every submit of the sheet, so only a count that
+  differs from the one she has sets and locks it; any other edit leaves it alone (review #4).
 - **Spent dice are kept track of** (the maintainer's ask, 2026-12-02; `track-dice`, a restricted
   world setting, on by default; `sheet/dice-track.mjs` pure, `sheet/rest.mjs`). The rules are the
   core book's (Heart Dice and Recovering Heart Points, pages 29 and 30): Gift Dice that show 4 to 6
@@ -434,7 +440,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - **Core's Create Actor asks how to make a Princess** (the maintainer's ask, 2026-12-02;
   `chargen/core-create.mjs`): on the creating client, for a Princess with no creation record, while
   the creation feature is on and the user may use it, a dialog offers Roll her up (`rollRest`: every
-  step), Build her by hand (the mode on, `handBuilt`) or Leave her as she is. **A default name is no
+  step), Build her by hand (the mode on, `handBuilt`) or Leave her as she is, **the default** (review #4: Enter never rolls over a Princess). Leave marks
+  her `chargen.left`, a copy made by core's Duplicate or from a compendium (`_stats.duplicateSource`,
+  `compendiumSource`) is never asked about, and only the tab that created her asks (a mark set in
+  `preCreateActor`, kept by that tab alone). **A default name is no
   name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the
   system's "New Princess" do not become her first name; she gets the honorific and a name to roll.
   It was "Princess" kept as her first name, so Roll the rest skipped the name.
@@ -517,7 +526,14 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   the new ability, and the dice (shown done: her dice follow her level already). A step is rolled
   once; only a GM clears one, which takes away exactly what it added (each step keeps its gain), so
   it can be rolled again. Done takes the level off `pending`, posts the steps' card and opens the
-  next. Writes pass `pcSilent`: the cards tell them. The ability taken is
+  next. **A level she has worked through stays worked** (the maintainer's ruling, 2026-12-03, after
+  review #4): Done adds it to `levelUp.done`, and a GM who lowers her and raises her again opens only
+  levels not in it, so no Heart Points or Virtue rolls are gained twice; a raise that opens none
+  posts no card. The raise card is keyed by actor in the update's options (shared by a batch) and
+  posted only by the tab that wrote it (a mark kept by that tab, `markRaise`). A rolled step is
+  looked at again after its dice (the GM and the owner may both press Roll) and its patch worked
+  out from her data as it then is. Keys are deleted with core's `ForcedDeletion` operator, never
+  the `-=key` form (deprecated from 14 until 16). Writes pass `pcSilent`: the cards tell them. The ability taken is
   `flags.pumpkin-coach.abilities[level] = { key, row, n }` (a level with none is her own Gift's
   ability of that number); the Gifts page and the print page show each level's ability from it,
   one of another Gift with that Gift's name above it. The book's optional rule on page 45 is the
@@ -694,7 +710,14 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   character read as the GM's); characters sealed by 0.1.0 still match by its own digest less the
   fields added since (`firstActorDigest`, `ADDED_SINCE_FIRST`: add nothing there, later fields need
   no entry), and items by the whole-data form; an unlinked
-  prototype token, its texture the picture; placed tokens never touched. `game.pumpkinCoach
+  prototype token, its texture the picture; placed tokens never touched. **A rebuild keeps what the digest does not cover** (review #4): an
+  unchanged character whose book data is the same is not written at all; otherwise her attack items
+  are updated in place (by name, then in order), so their ids and any hotbar macro stay, and her
+  prototype token's name and picture follow only while they are still the built ones. A built item is
+  replaced with its system data and this system's flags set whole (`ForcedReplacement`), other
+  packages' flags left. A built item or character that the rows no longer make (a name corrected in
+  the box) is deleted while unchanged since its build (a character only when on no scene), and named
+  in a notice; one the GM changed stays. `game.pumpkinCoach
   .worldCharacters()` lists them. Settle builds them, so a probe box's pristine holds them.
 - **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,
   2026-12-01; one check, `mayWriteWorld` in `constants.mjs`): the portrait scan (its list is a
@@ -1239,7 +1262,8 @@ release (see Content policy). The zip carries what Foundry loads and the README,
 LICENSE: `.gitattributes` marks the working notes, tests and tooling `export-ignore`, so a
 `git archive` leaves them out; a workflow that zips by hand must leave out the same. The workflow
 then refuses the tag when the zip holds a PDF, `reference/`, `tests/`, `tools/`, `node_modules/`,
-`.github/`, `CLAUDE.md`, `package*.json` or the vitest config, or lacks `system.json`, `LICENSE.txt`
+`.github/`, `CLAUDE.md`, `package*.json` or the vitest config, or `docs/`, `__pycache__/` or a `.pyc` (review #4), or lacks `system.json`, `LICENSE.txt`,
+the game-icons credits, the fonts' licences
 or the artist's licence. Each refusal is an explicit `exit 1` inside an `if`: bash `-e` ignores a
 failing command negated with `!`, so a bare `! grep` let the step pass (review #3). It also refuses
 while the README still says the system is unreleased: reword "Status" and "Install" before the
