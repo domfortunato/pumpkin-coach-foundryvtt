@@ -1295,3 +1295,10 @@ packages). Install the first release from its manifest URL, the way a player doe
 whose system folder is not a git checkout (pressing Update on a checkout replaces it with the zip);
 publish the second; check that Setup offers it and that the update installs and the world opens on
 it. Record the result here.
+
+**Proved 2026-12-03 with 0.2.0, on 14.371:** v0.1.0 installed from its version-specific manifest
+(`releases/download/v0.1.0/system.json`) into a Foundry whose system folder came from the zip; Setup's
+update check (`checkPackage`) read the `/latest/` manifest and reported an upgrade to 0.2.0 with the
+v0.2.0 zip; the update installed, and a new world opened on 0.2.0. The system is listed on
+foundryvtt.com by then (0.2.0 was the release workflow's first API post), so the check of an
+unlisted package was not the one tried.
