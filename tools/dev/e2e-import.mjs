@@ -86,6 +86,11 @@ try {
   p.check(shown?.adventures === read.adventures && shown.peopleTicked === read.adventures, 'Other Characters shows a fold for each adventure, ticked to build', { adventures: shown?.adventures, ticked: shown?.peopleTicked })
 
   await app.locator('button[type="submit"]').click()
+  // Build disables its button while it writes the items, the tables and the characters; the
+  // characters stand in the world already, so their count cannot say the Build has ended.
+  const submit = '#pumpkin-coach-import button[type="submit"]'
+  await until(page, sel => document.querySelector(sel)?.disabled, submit, { timeout: 10000, every: 100 })
+  await until(page, sel => document.querySelector(sel)?.disabled === false, submit, { timeout: 120000, every: 250 })
   const done = await until(page, async ({ wt, id }) => {
     const { tableStatus } = await import(wt)
     const t = game.tables.get(id)
