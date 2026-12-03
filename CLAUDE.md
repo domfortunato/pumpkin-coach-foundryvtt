@@ -986,10 +986,11 @@ Mushrooms, Enchanted Weapons), **before** the tables, and then builds those tabl
 row a `DOCUMENT` result linking its item (the row keeps its name and text), so a roll gives the
 item. A spell row makes a `spell` and a scroll of it ("Scroll — " and the name, one use; the
 scroll is linked from no row). A thing gets its slots, text and the die and Gift Dice of its own
-read from the brackets after its colon (`itemParts`, all brackets or none); a potion or herb one
+read from the brackets after its colon (`itemParts`, all brackets or none), else Gift Dice told in
+words (`textDice`), and with dice of its own its recharge sentence; a potion or herb one
 use (the uses flag 1 of 1); a thing named a shield the book's shield Armor; a relic its pages,
 the Spells rows its text names (longest name first, matched as whole words, against the Spells
-rows as edited when that table is ticked, else as read), and its recharge sentence. Items land in
+rows as edited when that table is ticked, else as read). Items land in
 the Items folder "From your rulebook", a subfolder per table named by the table (the scrolls in
 "Scrolls"), each folder found again by its flag. The promises are the tables': key
 `<table key>:<slug>` (scrolls `spells-scrolls:<slug>`), `rulebook.hash` a digest of the stored

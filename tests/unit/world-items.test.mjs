@@ -1,7 +1,7 @@
 // The books' magic things as items (rulebook/world-items.mjs), Foundry-free: what each table's rows
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
-import { ITEM_TABLES, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -52,6 +52,18 @@ describe('things', () => {
   test('an enchanted weapon keeps its die and Gift Dice; its name is set in title case', () => {
     const [fork] = itemsFromRows('enchanted-weapons', [row(1, 'GRAND FORK (1) : (d6 damage, 2 GD) Spears peas.')], { words })
     expect(fork.data).toMatchObject({ name: 'Grand Fork', system: { weight: 1, roll: { diceSize: 'd6' }, magic: { dice: 2 } } })
+  })
+
+  test('Gift Dice told in words count when the brackets give none, and bring the recharge sentence', () => {
+    const [whisk] = itemsFromRows('hoard', [row(3, 'Whisk: (d4 damage) This whisk has two Gift Dice. Recharge by beating eggs at dawn.')], { words })
+    expect(whisk.data.system.magic).toEqual({ dice: 2, recharge: 'Recharge by beating eggs at dawn.' })
+    expect(textDice('It has one Gift Die.')).toBe(1)
+    expect(textDice('Gift Dice are fun.')).toBeNull()
+  })
+
+  test('a thing with no dice of its own has no recharge', () => {
+    const [cup] = itemsFromRows('wondrous-items', [row(1, 'Teacup: Recharge never.')], { words })
+    expect(cup.data.system.magic).toEqual({ dice: 0, recharge: '' })
   })
 
   test('two rows of one name keep two keys', () => {

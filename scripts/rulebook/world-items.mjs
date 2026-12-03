@@ -8,10 +8,12 @@
  *
  * What each table's rows become (ITEM_TABLES, by the table's key; no name of the book's is here):
  *   spells        a `spell` each, and a scroll of it ("Scroll — " and its name), one use
- *   wondrous, hoard  a thing with its slots, text, and any die or Gift Dice its row gives; a shield
- *                 by the plain word gives the book's Armor for a shield
- *   relics        a thing with its own Gift Dice, pages of the spells its text names (matched
- *                 against the Spells rows), and its recharge sentence
+ *   wondrous, hoard  a thing with its slots, text, and any die or Gift Dice its row gives (in its
+ *                 brackets, else in words); a shield by the plain word gives the book's Armor for a
+ *                 shield
+ *   relics        a thing with its own Gift Dice and pages of the spells its text names (matched
+ *                 against the Spells rows)
+ * Any thing with dice of its own gets its recharge sentence.
  *   potions, herbs   a thing of one use (the uses flag 1 of 1)
  *   weapons       a weapon with its die, slots and Gift Dice of its own
  *
@@ -66,10 +68,19 @@ export const pagesNamed = (text, spells) => {
   return pages.sort((a, b) => at(a.name) - at(b.name))
 }
 
-/** A relic's recharge, as its text gives it: the sentence that opens with the word. */
+/** A thing's recharge, as its text gives it: the sentence that opens with the word. */
 export const rechargeOf = text => String(text ?? '').match(/\bRecharge\b[^.]*\.?/i)?.[0].trim() ?? ''
 
 const dice = n => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(n) || 0)))
+
+const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4 }
+
+/** Gift Dice of its own its text tells in words (the verb, a digit or a number word, the dice); else null. */
+export const textDice = text => {
+  const m = String(text ?? '').match(/\bhas\s+(\d|one|two|three|four)\s+Gift\s+Di(?:ce|e)\b/i)
+  if (!m) return null
+  return NUMBER_WORDS[m[1].toLowerCase()] ?? Number(m[1])
+}
 
 /**
  * What one table's rows build, Foundry-free: [{ key, n, data }], `n` the row number the item is
@@ -106,14 +117,13 @@ export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
       description: para(p.text),
       weight: p.slots ?? 0,
       roll: { diceNum: 1, diceSize: die, diceBonus: '' },
-      magic: { dice: dice(p.gd), recharge: '' },
+      magic: { dice: dice(p.gd ?? textDice(p.text)), recharge: '' },
       armor: SHIELD_RE.test(p.name) ? ARMOR_VALUES.shield : 0
     }
     const flags = {}
-    if (build === 'relic') {
-      system.spells = pagesNamed(p.text, spells)
-      system.magic.recharge = rechargeOf(p.text)
-    }
+    // A thing with dice of its own recharges as its text says; a relic holds the spells it names.
+    if (system.magic.dice) system.magic.recharge = rechargeOf(p.text)
+    if (build === 'relic') system.spells = pagesNamed(p.text, spells)
     if (build === 'consumable') flags[FLAG_SCOPE] = { uses: { value: 1, max: 1 } }
     out.push({ key: keyFor(tableKey, p.name), n, data: { name: p.name, type: ITEM_TYPES.gear, system, flags } })
   }
