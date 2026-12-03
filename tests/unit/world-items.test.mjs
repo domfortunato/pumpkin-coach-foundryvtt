@@ -85,8 +85,9 @@ describe('relics', () => {
     expect(pagesNamed('Toasted crumbs.', spells)).toEqual([])
   })
 
-  test('its recharge is the sentence that opens with the word', () => {
+  test('its recharge is the first sentence that speaks of recharging', () => {
     expect(rechargeOf('Hums softly. Recharge: leave it on a windowsill at dawn. Smells of mint.')).toBe('Recharge: leave it on a windowsill at dawn.')
+    expect(rechargeOf('Hums. The spoon recharges when stirred thrice. Mint.')).toBe('The spoon recharges when stirred thrice.')
     expect(rechargeOf('No such sentence.')).toBe('')
   })
 

@@ -68,8 +68,8 @@ export const pagesNamed = (text, spells) => {
   return pages.sort((a, b) => at(a.name) - at(b.name))
 }
 
-/** A thing's recharge, as its text gives it: the sentence that opens with the word. */
-export const rechargeOf = text => String(text ?? '').match(/\bRecharge\b[^.]*\.?/i)?.[0].trim() ?? ''
+/** A thing's recharge, as its text gives it: the first sentence that speaks of recharging. */
+export const rechargeOf = text => String(text ?? '').split(/(?<=[.!?])\s+/).find(t => /\brecharg/i.test(t))?.trim() ?? ''
 
 const dice = n => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(n) || 0)))
 
