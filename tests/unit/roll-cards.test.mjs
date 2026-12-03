@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CARD_NAMES, cardView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+import { CARD_NAMES, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
 
 // A stand-in language: every key comes back marked, so a test sees which key was asked for.
 const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
@@ -13,7 +13,28 @@ const i18n = {
 describe('cardView', () => {
   test('a Virtue test names the Virtue and the way the d20 was rolled in the reader\'s words', () => {
     expect(cardView('virtue-test', { virtue: 'grace', value: 11, success: true, mode: 'advantage' }, i18n))
-      .toEqual({ virtue: '«grace»', value: 11, success: true, mode: 'advantage', modeLabel: '«advantage»', plain: false })
+      .toEqual({ virtue: '«grace»', value: 11, success: true, crit: null, critHint: null, mode: 'advantage', modeLabel: '«advantage»', plain: false })
+  })
+
+  test('a natural 1 or 20 is a chip, and a card from before the natural was kept has none', () => {
+    expect(critView(1, i18n)).toEqual({ success: true, label: '«CritSuccess»' })
+    expect(critView(20, i18n)).toEqual({ success: false, label: '«CritFailure»' })
+    expect(critView(undefined, i18n)).toBeNull()
+    expect(critView(7, i18n)).toBeNull()
+    expect(cardView('d20', { mode: 'normal', natural: 20 }, i18n).crit).toEqual({ success: false, label: '«CritFailure»' })
+  })
+
+  test('a GRACE 20 hints at the Armor ignored, a WITS 1 at the two Actions; nothing else hints', () => {
+    expect(cardView('virtue-test', { virtue: 'grace', value: 9, success: false, natural: 20 }, i18n).critHint).toBe('«CritDefend»')
+    expect(cardView('virtue-test', { virtue: 'wits', value: 9, success: true, natural: 1 }, i18n).critHint).toBe('«CritInitiative»')
+    expect(cardView('virtue-test', { virtue: 'resolve', value: 9, success: true, natural: 1 }, i18n).critHint).toBeNull()
+    expect(cardView('virtue-test', { virtue: 'save', value: 9, success: false, natural: 20 }, i18n)).toMatchObject({ crit: { success: false }, critHint: null })
+  })
+
+  test('an attack shows its critical 1 and its natural 20 as chips', () => {
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9, success: true, critical: true }, i18n).crit).toEqual({ success: true, label: '«CritSuccess»' })
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9, success: false, critical: false, fumble: true }, i18n).crit).toEqual({ success: false, label: '«CritFailure»' })
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9, success: false, critical: false }, i18n).crit).toBeNull()
   })
 
   test("a monster's SAVE test names the SAVE, not a Virtue", () => {

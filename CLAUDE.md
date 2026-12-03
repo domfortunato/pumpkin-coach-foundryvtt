@@ -455,6 +455,16 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   macro calling `api.attack(uuid, { virtue })`, its picture the weapon's own or one of Foundry's
   core weapon pictures picked by plain words in its name (`weaponIcon`); the macro opens the same
   attack dialog with that Virtue chosen. A user's own macro for the same weapon and way is reused.
+- **A natural 1 or 20 is a chip on the card** (the maintainer's ask, 2026-12-02; `d20Outcome` in
+  `sheet/attack.mjs`, `critView` in `roll-cards.mjs`). The book's rule (core quick start, pages
+  50-51): on a Virtue test a 1 always succeeds and a 20 always fails; **a SAVE is tested the same way**
+  (the maintainer's ruling, 2026-12-02; the book states it for Virtue tests); an attack is a Virtue
+  test, so a 1 is the critical hit and a 20 always misses. The total is the die kept, so advantage
+  and disadvantage need nothing more. Virtue, SAVE, attack and plain d20 cards keep `natural` in their
+  facts and wear "Critical success" or "Critical failure"; a card posted before has none. Two hints,
+  in the system's words, follow the book's other natural rolls without automating them: a GRACE 20
+  (a blow taken while defending ignores her Armor) and a WITS 1 (two Actions on her first turn at
+  initiative), since the system cannot tell a defence or an initiative test from any other.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
   `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its

@@ -7,7 +7,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
-import { attackOutcome, attackVirtue, critFormula } from './attack.mjs'
+import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
 import { giftSpent, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { mishapFor } from './gift-view.mjs'
@@ -104,7 +104,7 @@ export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), un
 /** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
 
-/** A Virtue test: the d20 at or under the Virtue's value succeeds. */
+/** A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20 always fails. */
 export const virtueTest = async (actor, virtue, { from } = {}) => {
   const value = Number(actor.system.virtues?.[virtue]?.value) || 0
   const label = L(`PUMPKINCOACH.Sheet.Virtue.${virtue}`)
@@ -115,9 +115,9 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
-  const success = roll.total <= value
-  const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, mode })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success } } } })
+  const { success, natural } = d20Outcome(roll.total, value)
+  const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, natural, mode })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success, natural } } } })
   return roll
 }
 
@@ -135,9 +135,9 @@ export const saveTest = async (actor, { from } = {}) => {
   })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
-  const success = roll.total <= value
-  const { flavor, flag } = await rollCard('virtue-test', { virtue: 'save', value, success, mode })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'save', value, success } } } })
+  const { success, natural } = d20Outcome(roll.total, value)
+  const { flavor, flag } = await rollCard('virtue-test', { virtue: 'save', value, success, natural, mode })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'save', value, success, natural } } } })
   return roll
 }
 
@@ -146,7 +146,8 @@ export const rollD20 = async (actor, { from } = {}) => {
   const mode = await askD20({ title: L('PUMPKINCOACH.Sheet.Roll.D20Title'), content: `<p>${L('PUMPKINCOACH.Sheet.Roll.D20Ask')}</p>`, from })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
-  const { flavor, flag } = await rollCard('d20', { mode })
+  const { natural } = d20Outcome(roll.total, 0)
+  const { flavor, flag } = await rollCard('d20', { mode, natural })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
   return roll
 }
@@ -234,7 +235,7 @@ export const postItem = async (actor, item) => {
 /**
  * A weapon's attack: the dialog picks the Virtue (RESOLVE at hand, GRACE ranged, the weapon's own by
  * default, since some weapons may test the other) and how the d20 is rolled; a hit rolls the damage
- * at once, two dice on a critical 1. One card carries both rolls, made as core's Roll#toMessage makes
+ * at once, two dice on a critical 1; a 20 always misses. One card carries both rolls, made as core's Roll#toMessage makes
  * a message, so the user's message mode applies.
  */
 export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
@@ -256,11 +257,11 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
   if (!choice) return null
   const v = virtues.find(x => x.key === choice.virtue) ?? virtues.find(x => x.key === preferred)
   const attack = await new Roll(D20[choice.mode]).evaluate()
-  const { success, critical } = attackOutcome(attack.total, v.value)
+  const { success, critical, fumble } = attackOutcome(attack.total, v.value)
   const damageFormula = success ? (critical ? critFormula(formula) : formula) : null
   const damage = damageFormula ? await new Roll(damageFormula, item.getRollData()).evaluate() : null
   const { flavor, flag } = await rollCard('attack', {
-    weapon: item.name, virtue: v.key, value: v.value, success, critical, damage: damage?.total ?? null, damageFormula, mode: choice.mode
+    weapon: item.name, virtue: v.key, value: v.value, success, critical, fumble, damage: damage?.total ?? null, damageFormula, mode: choice.mode
   })
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({
@@ -269,7 +270,7 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
     flavor,
     sound: CONFIG.sounds.dice,
     rolls: damage ? [attack, damage] : [attack],
-    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: item.uuid, virtue: v.key, success, critical, damage: damage?.total ?? null } } }
+    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: item.uuid, virtue: v.key, success, critical, fumble, damage: damage?.total ?? null } } }
   })
   msg.applyMode(game.settings.get('core', 'messageMode'))
   await Message.create(msg)

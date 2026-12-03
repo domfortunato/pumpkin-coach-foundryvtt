@@ -818,6 +818,20 @@
 .pc-chat .pc-success { color: #4a5d4e; }
 .pc-chat .pc-failure { color: #8e444a; }
 .pc-chat .pc-doubles { font-weight: 700; }
+/* A natural 1 or 20 (roll-cards.mjs critView): a chip under the result, in the outcome's colour. */
+.pc-chat .pc-chat-crit { margin: 2px 0 4px; text-align: center; }
+.pc-chat .pc-crit-chip {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: var(--font-size-12, 12px);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--pc-paper-color, #fff);
+}
+.pc-chat .pc-crit-success { background: var(--pc-success, #4a5d4e); }
+.pc-chat .pc-crit-failure { background: var(--pc-failure, #8e444a); }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }

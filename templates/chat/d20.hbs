@@ -1,5 +1,6 @@
-{{!-- A plain d20's flavor: how it was rolled. --}}
+{{!-- A plain d20's flavor: how it was rolled, and a natural 1 or 20 as a chip. --}}
 <div class="pc-chat pc-chat-d20">
   <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.D20Title"}}</h3>
   {{#unless plain}}<p class="pc-chat-line">{{modeLabel}}</p>{{/unless}}
+  {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}
 </div>

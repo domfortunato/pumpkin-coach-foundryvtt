@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { attackOutcome, attackVirtue, critFormula, isRanged, weaponIcon } from '../../scripts/sheet/attack.mjs'
+import { attackOutcome, attackVirtue, critFormula, d20Outcome, isRanged, weaponIcon } from '../../scripts/sheet/attack.mjs'
 
 test('a ranged weapon is read from its name or its range note', () => {
   expect(isRanged({ name: 'Pea shooter', description: '<p>d4 damage. Range: across the kitchen.</p>' })).toBe(true)
@@ -10,10 +10,22 @@ test('a ranged weapon is read from its name or its range note', () => {
   expect(attackVirtue({ name: 'Wooden spoon' })).toBe('resolve')
 })
 
-test('a 1 is a critical hit; otherwise at or under the Virtue hits', () => {
-  expect(attackOutcome(1, 0)).toEqual({ critical: true, success: true })
-  expect(attackOutcome(8, 8)).toEqual({ critical: false, success: true })
-  expect(attackOutcome(9, 8)).toEqual({ critical: false, success: false })
+test('a 1 is a critical hit, a 20 always misses; otherwise at or under the Virtue hits', () => {
+  expect(attackOutcome(1, 0)).toEqual({ critical: true, fumble: false, success: true })
+  expect(attackOutcome(8, 8)).toEqual({ critical: false, fumble: false, success: true })
+  expect(attackOutcome(9, 8)).toEqual({ critical: false, fumble: false, success: false })
+  expect(attackOutcome(20, 25)).toEqual({ critical: false, fumble: true, success: false })
+})
+
+test('a natural 1 always succeeds and a natural 20 always fails, whatever the value', () => {
+  expect(d20Outcome(1, 0)).toEqual({ natural: 1, success: true })
+  expect(d20Outcome(1, 12)).toEqual({ natural: 1, success: true })
+  expect(d20Outcome(20, 20)).toEqual({ natural: 20, success: false })
+  expect(d20Outcome(20, 3)).toEqual({ natural: 20, success: false })
+  expect(d20Outcome(12, 12)).toEqual({ natural: null, success: true })
+  expect(d20Outcome(13, 12)).toEqual({ natural: null, success: false })
+  // The total is the die kept by advantage or disadvantage, so a kept 1 or 20 counts the same.
+  expect(d20Outcome('1', '9').natural).toBe(1)
 })
 
 test('a critical hit rolls two of the damage dice', () => {

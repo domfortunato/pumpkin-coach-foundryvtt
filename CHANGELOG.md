@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-02: a natural 1 or 20 on a d20 shows as a Critical success or Critical failure chip on its chat card. A natural 1 always succeeds and a natural 20 always fails on a Virtue test and on a Save; an attack on a natural 20 always misses. A natural 20 on a Grace test reminds that a blow taken while defending ignores her Armor, and a natural 1 on a Wits test that at initiative she takes two Actions on her first turn.
+
 - 2026-12-02: the Purse's quantities and uses stand centred under their heading on every row, as the weapons', armor's and coins' numbers do.
 
 - 2026-12-02: the Rest and Picnic buttons are larger, and Rest shows a bed. A folder of characters from a book that is one adventure is named by the book's plain title.

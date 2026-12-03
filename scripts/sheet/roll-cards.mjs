@@ -58,6 +58,26 @@ const spentLines = (data, { F }, key) => {
 }
 
 /**
+ * A d20's natural 1 or 20 as the card's chip (the book: a 1 always succeeds, a 20 always fails), or
+ * null; a card posted before the natural was kept has none.
+ */
+export const critView = (natural, { L }) => {
+  if (Number(natural) === 1) return { success: true, label: L('PUMPKINCOACH.Sheet.Roll.CritSuccess') }
+  if (Number(natural) === 20) return { success: false, label: L('PUMPKINCOACH.Sheet.Roll.CritFailure') }
+  return null
+}
+
+/**
+ * What a natural roll means beyond the test (core page 50), as a hint line: a GRACE 20 while
+ * defending lets the blow ignore her Armor; a WITS 1 at initiative gives two Actions on her first turn.
+ */
+const critHint = (virtue, natural, { L }) => {
+  if (virtue === 'grace' && Number(natural) === 20) return L('PUMPKINCOACH.Sheet.Roll.CritDefend')
+  if (virtue === 'wits' && Number(natural) === 1) return L('PUMPKINCOACH.Sheet.Roll.CritInitiative')
+  return null
+}
+
+/**
  * A card's facts as what it shows, in the language `i18n` speaks: `L(key)`, `F(key, data)`,
  * `has(key)`, and `list(numbers)` joining numbers the language's way.
  */
@@ -68,9 +88,12 @@ export const cardView = (name, data, i18n) => {
   // A monster's one SAVE is tested as a Virtue is (rolls.mjs saveTest).
   const virtue = data.virtue === 'save' ? L('PUMPKINCOACH.Npc.Save') : data.virtue ? L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`) : ''
   switch (name) {
-    case 'virtue-test': return { virtue, value: data.value, success: data.success, ...modeView }
-    case 'd20': return { ...modeView }
-    case 'attack': return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+    case 'virtue-test': return { virtue, value: data.value, success: data.success, crit: critView(data.natural, i18n), critHint: critHint(data.virtue, data.natural, i18n), ...modeView }
+    case 'd20': return { crit: critView(data.natural, i18n), ...modeView }
+    case 'attack': {
+      const natural = data.critical ? 1 : data.fumble ? 20 : null
+      return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+    }
     case 'heart-dice': return { n: data.n, lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []

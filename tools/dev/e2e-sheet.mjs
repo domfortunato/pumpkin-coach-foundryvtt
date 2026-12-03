@@ -8,7 +8,8 @@
 // tip from the GM's Ailments table, the Ailments and Trauma one line across. The Gift select heads the Gifts page,
 // not the page's width, the Gift Dice under it as dice with gifts; the GM's free Heart Dice option sets her count.
 // Each page opens from the rail; the Gifts page shows the Gift from the GM's built tables (not the "not built" hint); a Virtue
-// test and the Gift Dice, clicked, post the system's own chat cards; the tooltips go and come back
+// test and the Gift Dice, clicked, post the system's own chat cards (a natural 1 or 20, forced, wears
+// its chip and hint); the tooltips go and come back
 // with the client setting; the theme select restyles the sheet; the creation-mode wand adds and
 // removes the Creation page; the print page fits its one sheet of paper. A player with Observer
 // permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
@@ -592,6 +593,42 @@ try {
   })
   p.check(Boolean(facts) && /^[a-z]+$/.test(facts.key) && Boolean(facts.mode) && facts.shown === facts.want,
     "a roll card keeps its facts by key, and is drawn from them in the reader's language", facts)
+
+  // A natural 1 or 20 (the book: a 1 always succeeds, a 20 always fails) is a chip on the card, and a
+  // WITS 1 or a GRACE 20 adds its hint. The dice are forced for one roll by core's random source
+  // (a face is ceil(randomUniform() * faces)), put back at once.
+  const forcedVirtue = async (virtue, uniform) => {
+    const before = await page.evaluate(() => game.messages.contents.length)
+    await page.evaluate((u) => { globalThis.__pcUniform = CONFIG.Dice.randomUniform; CONFIG.Dice.randomUniform = () => u }, uniform)
+    try {
+      await sheet.locator(`[data-action="rollVirtue"][data-virtue="${virtue}"]`).first().click()
+      const go = page.locator('dialog button[data-action="normal"], .application button[data-action="normal"]').first()
+      await go.waitFor({ state: 'visible', timeout: scaled(10000) })
+      await go.click()
+      return await until(page, (n) => {
+        const m = game.messages.contents.slice(n).find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
+        const el = m && document.querySelector(`[data-message-id="${m.id}"] .pc-chat-virtue`)
+        if (!el) return null
+        const chip = el.querySelector('.pc-crit-chip')
+        return {
+          natural: m.getFlag('pumpkin-coach', 'roll')?.natural ?? null,
+          success: m.getFlag('pumpkin-coach', 'roll')?.success ?? null,
+          chip: chip ? { text: chip.textContent.trim(), success: chip.classList.contains('pc-crit-success') } : null,
+          hint: el.querySelector('.pc-hint')?.textContent.trim() ?? null,
+          wantChip: game.i18n.localize(m.getFlag('pumpkin-coach', 'roll')?.natural === 1 ? 'PUMPKINCOACH.Sheet.Roll.CritSuccess' : 'PUMPKINCOACH.Sheet.Roll.CritFailure'),
+          wantHint: game.i18n.localize(m.getFlag('pumpkin-coach', 'roll')?.natural === 1 ? 'PUMPKINCOACH.Sheet.Roll.CritInitiative' : 'PUMPKINCOACH.Sheet.Roll.CritDefend')
+        }
+      }, before, { timeout: 10000 })
+    } finally {
+      await page.evaluate(() => { if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform; delete globalThis.__pcUniform })
+    }
+  }
+  const witsOne = await forcedVirtue('wits', 0.001)
+  p.check(Boolean(witsOne) && witsOne.natural === 1 && witsOne.success === true && witsOne.chip?.success === true && witsOne.chip.text === witsOne.wantChip && witsOne.hint === witsOne.wantHint,
+    'a natural 1 on a WITS test succeeds, wears the Critical success chip and the two-Actions hint', witsOne)
+  const graceTwenty = await forcedVirtue('grace', 0.999)
+  p.check(Boolean(graceTwenty) && graceTwenty.natural === 20 && graceTwenty.success === false && graceTwenty.chip?.success === false && graceTwenty.chip.text === graceTwenty.wantChip && graceTwenty.hint === graceTwenty.wantHint,
+    'a natural 20 on a GRACE test fails, wears the Critical failure chip and the Armor hint', graceTwenty)
 
   // The Gift Dice, clicked: the count dialog's default, then the card.
   await sheet.locator('nav [data-tab="gifts"]').first().click()

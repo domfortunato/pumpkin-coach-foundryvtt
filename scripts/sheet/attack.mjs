@@ -1,7 +1,7 @@
 /**
  * A weapon's attack (the user's ask, 2026-12-01), by the book's rule: a test of RESOLVE for an attack
- * at hand, of GRACE for a ranged one; a success rolls the weapon's damage, and a roll of 1 is a
- * critical hit, two damage dice added. Pure: rolls.mjs rolls the dice.
+ * at hand, of GRACE for a ranged one; a success rolls the weapon's damage, a roll of 1 is a
+ * critical hit, two damage dice added, and a 20 always misses. Pure: rolls.mjs rolls the dice.
  */
 import { flatText } from './print-layout.mjs'
 
@@ -14,10 +14,22 @@ export const isRanged = ({ name, description } = {}) => RANGED_RE.test(`${name ?
 /** The Virtue a weapon tests by default: GRACE when ranged, else RESOLVE. */
 export const attackVirtue = weapon => (isRanged(weapon) ? 'grace' : 'resolve')
 
-/** An attack's outcome: a 1 is a critical hit and always hits; otherwise at or under the Virtue hits. */
+/**
+ * A d20 test's outcome by the book's rule (core quick start and pages 50-51): a natural 1 always
+ * succeeds and a natural 20 always fails; otherwise at or under the value succeeds. `total` is the
+ * die kept, so advantage and disadvantage need nothing more. The maintainer's ruling (2026-12-02):
+ * a SAVE is tested the same way.
+ */
+export const d20Outcome = (total, value) => {
+  const t = Number(total)
+  const natural = t === 1 ? 1 : t === 20 ? 20 : null
+  return { natural, success: natural === 1 || (natural !== 20 && t <= Number(value)) }
+}
+
+/** An attack's outcome: a 1 is a critical hit and always hits, a 20 always misses; otherwise at or under the Virtue hits. */
 export const attackOutcome = (total, value) => {
-  const critical = Number(total) === 1
-  return { critical, success: critical || Number(total) <= Number(value) }
+  const { natural, success } = d20Outcome(total, value)
+  return { critical: natural === 1, fumble: natural === 20, success }
 }
 
 /** A critical hit's damage: two of the weapon's dice ("d6" -> "2d6"), or the formula twice, added. */
