@@ -1267,6 +1267,7 @@
    card; the dialogs' reminder of an Ailment or a Trauma; the sheet's First aid; the dashboard's Damage page. */
 .pc-chat button.pc-card-control { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
 .pc-chat .pc-card-applied { margin-top: 4px; font-style: italic; }
+.pc-chat button.pc-card-control { height: auto; min-height: 30px; white-space: normal; line-height: 1.25; padding: 4px 8px; }
 .pc-chat .pc-chat-alert { margin-top: 2px; font-weight: 600; color: var(--pc-failure); }
 .pc-dialog .pc-ailing { font-style: italic; }
 .pc-dialog .pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }

@@ -22,11 +22,30 @@ import { keyOf } from './tables.mjs'
 /** The core Gifts, by number, whose sapping Mishap counts the roll that brings it. */
 const SAPS_NOW = new Set([1, 2, 3, 4, 6, 7, 8])
 const SAPS = { face: 3 }
+/**
+ * What each Gift's Mishaps ask that the system can do for her, by Gift number and doubled face
+ * (sheet/mishap-rules.mjs; the maintainer's reading, 2026-12-04; numbers and keys only). Face 2 is
+ * the same on every Gift; face 3 is `saps`; a face not listed is a matter for the table.
+ */
+const HURT = { damage: 'd4' }
+const MISHAPS = {
+  1: { 2: HURT, 4: { ailment: 'weary' } },
+  2: { 2: HURT, 4: { ailment: 'woozy' }, 6: { ailment: 'befuddled' } },
+  3: { 2: HURT, 4: { ailment: 'weary' }, 5: { ailment: 'woozy' }, 6: { wounded: true } },
+  4: { 2: HURT, 5: { damage: 'sum', nearby: true, test: 'grace' }, 6: { wounded: true } },
+  5: { 2: { ...HURT, nearby: true }, 4: { curse: 'random' }, 5: { spell: true }, 6: { wounded: true } },
+  6: { 2: HURT, 4: { ailment: 'weary' }, 5: { heal: 'd6' }, 6: { wounded: true } },
+  7: { 2: HURT, 4: { ailment: 'weary' }, 5: { ailment: 'woozy' } },
+  8: { 2: HURT, 4: { ailment: 'befuddled' }, 5: { ailment: 'woozy' }, 6: { curse: 'random' } },
+  9: { 2: HURT, 4: { ailment: 'woozy' }, 5: { curse: 9 } },
+  10: { 2: HURT, 4: { ailment: 'weary' }, 5: { curse: 11 }, 6: { wounded: true } },
+  11: { 2: HURT, 4: { ailment: 'weary' } }
+}
 export const GIFT_SPREADS = [
-  ...[14, 16, 18, 20, 22, 24, 26, 28].map((p, i) => ({ n: i + 1, source: 'core', first: { page: p }, second: { page: p + 1 }, saps: SAPS_NOW.has(i + 1) ? { ...SAPS, now: true } : { ...SAPS } })),
-  { n: 9, source: 'dragon', first: { page: 60 }, second: { page: 61 }, saps: { ...SAPS } },
-  { n: 10, source: 'dragon', first: { page: 62 }, second: { page: 63 }, saps: { ...SAPS } },
-  { n: 11, source: 'bog', first: { page: 1, region: { x: [0, 0.5] } }, second: { page: 1, region: { x: [0.5, 1] } }, saps: { ...SAPS } }
+  ...[14, 16, 18, 20, 22, 24, 26, 28].map((p, i) => ({ n: i + 1, source: 'core', first: { page: p }, second: { page: p + 1 }, saps: SAPS_NOW.has(i + 1) ? { ...SAPS, now: true } : { ...SAPS }, mishaps: MISHAPS[i + 1] })),
+  { n: 9, source: 'dragon', first: { page: 60 }, second: { page: 61 }, saps: { ...SAPS }, mishaps: MISHAPS[9] },
+  { n: 10, source: 'dragon', first: { page: 62 }, second: { page: 63 }, saps: { ...SAPS }, mishaps: MISHAPS[10] },
+  { n: 11, source: 'bog', first: { page: 1, region: { x: [0, 0.5] } }, second: { page: 1, region: { x: [0.5, 1] } }, saps: { ...SAPS }, mishaps: MISHAPS[11] }
 ]
 export const GIFT_COUNT = GIFT_SPREADS.length
 /** How many Gifts the core book's own d8 covers. */

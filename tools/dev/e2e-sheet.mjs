@@ -1307,6 +1307,27 @@ try {
   p.check(hurt.applied.length === 1 && hurt.applied[0].taken === 2 && hurt.again === 0 && hurt.hpAfter === 4, "the dashboard's damage is applied to the Princess ticked, once", hurt)
   p.check(hurt.hint.length === 1 && hurt.hint[0] === 'grace', 'an Ailment makes disadvantage the default for its Virtue alone', hurt)
 
+  // A Mishap's follow-up (sheet/mishap-card.mjs): its button on the card does it once, then reads as done.
+  const followed = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const was = a._source.system.ailments.weary
+    await a.update({ 'system.ailments.weary': false })
+    const Message = foundry.utils.getDocumentClass('ChatMessage')
+    const m = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }] } } })
+    const li = () => document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
+    for (let i = 0; i < 40 && !li()?.querySelector('button.pc-mishap-follow'); i++) await wait(100)
+    const button = Boolean(li()?.querySelector('button.pc-mishap-follow'))
+    li()?.querySelector('button.pc-mishap-follow')?.click()
+    for (let i = 0; i < 40 && !m.getFlag('pumpkin-coach', 'followDone')?.[0]; i++) await wait(100)
+    await wait(300)
+    const out = { button, ticked: a.system.ailments.weary, done: Boolean(m.getFlag('pumpkin-coach', 'followDone')?.[0]), gone: !li()?.querySelector('button.pc-mishap-follow'), line: Boolean(li()?.querySelector('p.pc-mishap-follow')) }
+    await m.delete()
+    await a.update({ 'system.ailments.weary': was })
+    return out
+  }, id)
+  p.check(followed.button && followed.ticked && followed.done && followed.gone && followed.line, "a Mishap's follow-up button ticks her Ailment once and then reads as done", followed)
+
   // "More below": a page that can scroll further shows the down-arrow and fades its foot; at the bottom
   // both go, and a click on the arrow scrolls down.
   await sheet.locator('nav [data-tab="gifts"]').first().click()

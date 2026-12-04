@@ -58,6 +58,8 @@ export const traumaHint = actor => damageOn() && TRAUMA.some(k => actor.system.t
 /** The Princesses, by name. */
 const princesses = () => game.actors.filter(a => a.type === 'character').sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang))
 
+export const speakerFor = speakerOf
+
 /** A card with no roll, made as core's Roll#toMessage makes one, so the user's message mode applies. */
 const postCard = async (actor, name, data) => {
   const { html, flag } = await postedCard(name, data)
@@ -315,7 +317,7 @@ export const firstAid = async (actor, { from } = {}) => {
 /*  The cards' controls                          */
 /* -------------------------------------------- */
 
-const control = (className, icon, label) => {
+export const control = (className, icon, label) => {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = `pc-card-control ${className}`
@@ -326,7 +328,7 @@ const control = (className, icon, label) => {
   return button
 }
 
-const stamp = text => {
+export const stamp = text => {
   const p = document.createElement('p')
   p.className = 'pc-chat-line pc-hint pc-card-applied'
   p.textContent = text

@@ -1413,6 +1413,31 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   system does not know how long ago it was marked.
 - Not done here: an unarmed attack row, and healing from a spell's card.
 
+### Mishap follow-ups (2026-12-04)
+
+The maintainer's ask from the same audit: every Mishap but the sapping one was words on a card.
+Now the card of a Gift Dice roll or a cast carries a button for each thing its Mishap asks that
+the system can do. It goes with the `damage` setting, since it stands on its damage and Wounded roll.
+
+- **Structure in the catalogue, words in the GM's table.** `rulebook/gifts.mjs` holds `mishaps` by
+  Gift number and doubled face, and the Magic Mishaps spec its own, in keys and numbers only
+  (`sheet/mishap-rules.mjs` reads them): damage (a die, or the roll's own total; `nearby` when those
+  around her take it too; `test` when a Virtue test avoids it), healing, an Ailment, a curse (random,
+  or a row of the Curses table), the Wounded roll, a random spell. A face with no spec (a change of
+  looks, a story hook for the GM, a ban on speaking) stays words. A table the GM rewrote keeps the
+  book's follow-ups: the spec cannot see the words.
+- **Buttons, never automatic.** The table may rule otherwise, and a player should see what happens
+  to her. A button is for whoever rolled, when the Princess is theirs, or a Game Master; used, it is
+  recorded on the message (`followDone`), so a card drawn again cannot do it twice, and it reads as done.
+- **Mishap damage is not physical**: Armor does not come off it. The die is rolled to a damage card
+  and put on her at once; when it reaches those near her too, that card keeps the Game Master's
+  Apply for the others. Damage avoided by a test says so on its button: she tests first, by hand.
+- **A random spell** is drawn from the GM's Spells table by the system's own roll (a player may not
+  be able to draw from the table itself) and shown on a spell's card, the Mishap's roll filling its
+  [SUM] and [DICE].
+- A follow-up that reaches others (healing those near her, an Ailment on all who hear) is done for
+  her alone; the rest is the table's.
+
 ## The marketplace (2026-11-30)
 
 One window (`market-app.mjs`): the Princess shopping (a select of the characters this user may

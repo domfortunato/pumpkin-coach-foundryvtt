@@ -27,7 +27,8 @@ import { rollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
-import { traumaHint } from './damage.mjs'
+import { damageOn, traumaHint } from './damage.mjs'
+import { rollFollowUps } from './mishap-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -180,10 +181,12 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     sappedNow,
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
   })
+  // What the Magic Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
+  const follow = damageOn() ? rollFollowUps(ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.mishaps, mishaps, { sum, dice: n }) : []
   await roll.toMessage({
     speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
     flavor,
-    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled } } }
+    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } }
   })
   // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
   let hers = sappedNow ? { 'system.sapped': true } : {}

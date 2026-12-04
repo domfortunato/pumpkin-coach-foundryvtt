@@ -1,0 +1,135 @@
+/* global Roll, foundry, game, ui */
+/**
+ * A Mishap's follow-ups on the card of the roll that brought it (docs/design.md, Mishap
+ * follow-ups): a button for each thing the Mishap asks that the system can do (mishap-rules.mjs),
+ * kept on the message by the roll (rolls.mjs, magic.mjs). Buttons, never automatic: the table may
+ * rule otherwise. Each is used once, which the message records, so a card drawn again cannot do it
+ * twice. For whoever rolled, when the Princess is theirs, and for a Game Master.
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+import { worldServices } from '../chargen/create.mjs'
+import { AILMENTS } from '../system-fields.mjs'
+import { curseName, rollCurse, toggleCurse } from './curses.mjs'
+import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, speakerFor, stamp } from './damage.mjs'
+import { fillTokens } from './gift-lookup.mjs'
+import { postedCard, rollCard } from './roll-cards.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+
+/** The message flags: the follow-ups a roll's Mishaps ask, and which of them were used. */
+export const FOLLOW = 'follow'
+export const FOLLOW_DONE = 'followDone'
+
+/** The Spells table, by the catalogue's name. */
+const SPELLS_TABLE = 'Spells'
+
+const ICONS = { damage: 'fa-solid fa-burst', heal: 'fa-solid fa-heart-circle-plus', ailment: 'fa-solid fa-face-dizzy', curse: 'fa-solid fa-skull-crossbones', wounded: 'fa-solid fa-bandage', spell: 'fa-solid fa-hand-sparkles' }
+
+/** A follow-up's words, in this reader's language. */
+export const followLabel = f => {
+  switch (f.kind) {
+    case 'damage': return f.test
+      ? F('PUMPKINCOACH.Mishap.DamageTest', { virtue: L(`PUMPKINCOACH.Sheet.Virtue.${f.test}`), amount: f.formula })
+      : F('PUMPKINCOACH.Mishap.Damage', { amount: String(f.formula).replace(/^1d/, 'd') })
+    case 'heal': return F('PUMPKINCOACH.Mishap.Heal', { amount: String(f.formula).replace(/^1d/, 'd') })
+    case 'ailment': return F('PUMPKINCOACH.Mishap.Ailment', { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${f.ailment}`) })
+    case 'curse': return f.row ? F('PUMPKINCOACH.Mishap.CurseRow', { curse: curseName(f.row) || F('PUMPKINCOACH.Sheet.CurseN', { n: f.row }) }) : L('PUMPKINCOACH.Mishap.CurseRandom')
+    case 'wounded': return L('PUMPKINCOACH.Mishap.Wounded')
+    case 'spell': return L('PUMPKINCOACH.Mishap.Spell')
+    default: return ''
+  }
+}
+
+/** Damage or healing rolled where all can see, then put on her. Mishap damage is no physical blow: Armor does not count. */
+const rollOnto = async (actor, f) => {
+  const source = f.name || L('PUMPKINCOACH.Mishap.Source')
+  const roll = await new Roll(f.formula).evaluate()
+  if (f.kind === 'heal') {
+    const { flavor, flag } = await rollCard('item-roll', { name: source })
+    await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+    return applyHeal(actor, roll.total, { source })
+  }
+  const { flavor, flag } = await rollCard('damage', { source })
+  const message = await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
+  const landed = await applyDamage(actor, { amount: roll.total, physical: false, source })
+  // Hers alone: the card is spent. Those near her too: the Game Master's Apply stays, for the others.
+  if (landed && message && !f.nearby) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [{ id: actor.id, taken: landed.taken }] })
+  return landed
+}
+
+/** A random spell from the GM's Spells table, on a spell's card, the Mishap's roll filling its [SUM] and [DICE]. */
+const randomSpell = async (actor, f) => {
+  const hit = await worldServices().draw(SPELLS_TABLE)
+  if (!hit) {
+    ui.notifications.warn('PUMPKINCOACH.Mishap.SpellsUnbuilt', { localize: true })
+    return null
+  }
+  const { html, flag } = await postedCard('spell', { spell: hit.name ?? '', source: 'mishap', text: fillTokens(hit.description ?? '', { sum: f.sum, dice: f.dice }), n: f.dice, doubled: [], mishaps: [] })
+  const Message = foundry.utils.getDocumentClass('ChatMessage')
+  const msg = new Message({ author: game.user.id, speaker: speakerFor(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
+  msg.applyMode(game.settings.get('core', 'messageMode'))
+  return Message.create(msg)
+}
+
+const run = async (actor, f) => {
+  switch (f.kind) {
+    case 'damage':
+    case 'heal': return rollOnto(actor, f)
+    case 'ailment':
+      if (!AILMENTS.includes(f.ailment)) return null
+      if (!actor.system.ailments?.[f.ailment]) await actor.update({ [`system.ailments.${f.ailment}`]: true })
+      return true
+    case 'curse': return f.row ? (await toggleCurse(actor, f.row, true), true) : rollCurse(actor)
+    case 'wounded': return rollWounded(actor)
+    case 'spell': return randomSpell(actor, f)
+    default: return null
+  }
+}
+
+/** The follow-ups under way on this client, so a second click does nothing. */
+const running = new Set()
+
+/** Do one follow-up of a message, once. */
+export const runFollowUp = async (message, index) => {
+  const f = message.getFlag(FLAG_SCOPE, FOLLOW)?.[index]
+  const actor = game.actors.get(message.speaker?.actor)
+  const key = `${message.id}:${index}`
+  if (!f || !actor?.isOwner || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index] || running.has(key)) return null
+  running.add(key)
+  try {
+    const done = await run(actor, f)
+    if (done) await message.setFlag(FLAG_SCOPE, `${FOLLOW_DONE}.${index}`, true)
+    return done
+  } finally {
+    running.delete(key)
+  }
+}
+
+/**
+ * A rendered message (the `renderChatMessageHTML` hook, after the card is drawn again): a button
+ * for each follow-up not yet used, for its roller (her owner) or a Game Master; a line for each used.
+ */
+export const bindMishapCard = (message, html) => {
+  if (!damageOn()) return
+  const follow = message.getFlag?.(FLAG_SCOPE, FOLLOW)
+  const box = html?.querySelector?.('.pc-chat')
+  if (!Array.isArray(follow) || !follow.length || !box || box.querySelector('.pc-mishap-follow')) return
+  const actor = game.actors.get(message.speaker?.actor)
+  const done = message.getFlag(FLAG_SCOPE, FOLLOW_DONE) ?? {}
+  const may = Boolean(actor?.isOwner && (message.isAuthor || game.user.isGM))
+  const faces = new Set(follow.map(f => f.face)).size
+  follow.forEach((f, index) => {
+    const words = faces > 1 ? F('PUMPKINCOACH.Mishap.OnFace', { face: f.face, label: followLabel(f) }) : followLabel(f)
+    if (done[index]) {
+      const line = stamp(F('PUMPKINCOACH.Mishap.Done', { label: words }))
+      line.classList.add('pc-mishap-follow')
+      box.append(line)
+    } else if (may) {
+      const button = control('pc-mishap-follow', ICONS[f.kind] ?? 'fa-solid fa-bolt', words)
+      if (f.nearby) button.dataset.tooltipText = L('PUMPKINCOACH.Mishap.NearbyTip')
+      button.addEventListener('click', () => runFollowUp(message, index))
+      box.append(button)
+    }
+  })
+}

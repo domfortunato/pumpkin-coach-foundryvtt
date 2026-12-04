@@ -11,11 +11,12 @@ import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.m
 import { availableDice, doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
 import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
-import { giftSaps, giftView, mishapFor } from './gift-view.mjs'
+import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
+import { rollFollowUps } from './mishap-rules.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
-import { ailmentHint, traumaHint } from './damage.mjs'
+import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from '../chargen/order.mjs'
 import { plural } from '../i18n.mjs'
 
@@ -300,7 +301,9 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
   const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled } } } })
+  // What the Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
+  const follow = damageOn() ? rollFollowUps(giftMishaps(actor), mishaps, { sum: roll.total, dice: n }) : []
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } } })
   const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
   if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
   return roll

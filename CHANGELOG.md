@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: a Mishap's card does what the Mishap asks. On doubles, the Gift Dice card or the spell's card has a button for each thing the system can do for her: roll the damage and take it, tick the Ailment, roll a random curse or tick the one named, make the Wounded roll, heal, or roll a random spell. Each button works once, for whoever rolled or the Game Master. What only the table can settle stays words on the card. It goes with the Damage and Wounds setting.
+
 - 2026-12-04: damage and Wounds, with a setting to turn them off. The Game Master applies a damage roll from its card (Apply damage, then pick who takes it) or rolls one on the dashboard's new Damage page: Armor comes off a physical hit, Heart Points drop, and each Princess gets a card saying what landed. A Princess who falls to 0 rolls on your Wounded table at once, and the Ailment or Trauma its row brings is marked; a single hit of double her Heart Points or more marks a Trauma. A remedy's roll (a thing with uses and a die) has a Heal button on its card. At 0 Heart Points her sheet offers First aid: a friend's WITS test, or a healing kit or talent with no roll. While she has an Ailment, tests of its Virtue offer disadvantage first and say why, and the Gift Dice and casting windows remind of a marked Trauma.
 
 - 2026-12-04: every Gift's own Mishap on double 3s ticks the Sapped box, not only one Gift's; where the Mishap says the roll that brings it counts too, that roll's 3s are used up as well.

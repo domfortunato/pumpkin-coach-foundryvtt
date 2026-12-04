@@ -170,7 +170,7 @@ export const cardView = (name, data, i18n) => {
       const range = isDiceRange(data.range) ? L(`PUMPKINCOACH.Magic.Range.${diceRangeKey(data.n)}`) : String(data.range ?? '')
       return {
         spell: data.spell ?? '',
-        from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : '',
+        from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : data.source === 'mishap' ? L('PUMPKINCOACH.Mishap.FromMishap') : '',
         n: data.n,
         diceLine: P('PUMPKINCOACH.Magic.DiceN', data.n),
         range: range ? F('PUMPKINCOACH.Magic.RangeLine', { range }) : '',

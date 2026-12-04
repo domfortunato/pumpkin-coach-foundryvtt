@@ -161,6 +161,12 @@ export const giftSaps = actor => {
   return n == null ? null : GIFT_SPREADS.find(s => s.n === Number(n))?.saps ?? null
 }
 
+/** What her Gift's Mishaps ask that the system can do, by doubled face (rulebook/gifts.mjs `mishaps`), or null. */
+export const giftMishaps = actor => {
+  const n = giftNumberOf(actor)
+  return n == null ? null : GIFT_SPREADS.find(s => s.n === Number(n))?.mishaps ?? null
+}
+
 /**
  * The Mishap for a doubled face of the Gift Dice, its placeholders filled in, or null when the
  * Gift's Mishaps table is not built or has no such row.

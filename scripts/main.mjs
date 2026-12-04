@@ -30,6 +30,7 @@ import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard } from './sheet/damage.mjs'
+import { bindMishapCard } from './sheet/mishap-card.mjs'
 import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
@@ -472,6 +473,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindHeartHelp(message, html)
   // A damage card's Apply for the Game Master, a healing card's Heal (sheet/damage.mjs).
   bindDamageCard(message, html)
+  // A Mishap's follow-ups on a Gift Dice or spell card (sheet/mishap-card.mjs).
+  bindMishapCard(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
   themeChatCard(message, html)
   bindChatCard(message, html)

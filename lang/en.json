@@ -57,7 +57,7 @@
       "Encumbrance": "Encumbrance",
       "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused.",
       "Damage": "Damage and Wounds",
-      "DamageHint": "The Game Master applies a damage roll to Princesses from its card or the dashboard's Damage page: Armor comes off, Heart Points drop, and a Princess who falls to 0 rolls on your Wounded table, with the Ailment or Trauma its row brings marked. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, and an Ailment sets its Virtue's tests to disadvantage."
+      "DamageHint": "The Game Master applies a damage roll to Princesses from its card or the dashboard's Damage page: Armor comes off, Heart Points drop, and a Princess who falls to 0 rolls on your Wounded table, with the Ailment or Trauma its row brings marked. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, an Ailment sets its Virtue's tests to disadvantage, and a Mishap's card has buttons for what it asks."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -1011,6 +1011,22 @@
       "Apply": "Heal {name} by {amount}",
       "Applied": "Healing applied to {name}.",
       "CardTitle": "{name} is healed"
+    },
+    "Mishap": {
+      "Source": "Her Mishap",
+      "FromMishap": "Cast by a Mishap.",
+      "Damage": "Mishap: take {amount} damage",
+      "DamageTest": "Mishap: on a failed {virtue} test, take {amount} damage",
+      "Heal": "Mishap: heal {amount}",
+      "Ailment": "Mishap: tick {ailment}",
+      "CurseRandom": "Mishap: roll a random curse",
+      "CurseRow": "Mishap: tick the curse {curse}",
+      "Wounded": "Mishap: make the Wounded roll",
+      "Spell": "Mishap: roll a random spell",
+      "OnFace": "{label} (double {face}s)",
+      "Done": "Done. {label}",
+      "NearbyTip": "This puts it on her. The Game Master's Apply on the damage card gives it to the others it reaches.",
+      "SpellsUnbuilt": "Build the Spells table in the import window to roll a random spell."
     },
     "Curse": {
       "CardTitle": "A curse falls on {name}",
