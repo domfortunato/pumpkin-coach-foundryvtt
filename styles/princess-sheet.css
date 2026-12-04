@@ -656,15 +656,15 @@
 .pc-curses { display: flex; flex-direction: column; }
 .pc-curse { padding: 6px 0; }
 .pc-curse ~ .pc-curse { border-top: 1px solid var(--pc-rule); }
-.pc-curse-text { margin: 2px 0 0 30px; font-family: var(--pc-body); font-size: 15px; line-height: 1.4; color: var(--pc-ink); }
+.pc-sheet .pc-curse-text, .pc-npc .pc-curse-text { margin: 2px 0 0 30px; font-family: var(--pc-body); font-size: 15px; line-height: 1.4; color: var(--pc-ink); }
 .pc-sheet .pc-curse-box, .pc-npc .pc-curse-box { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; display: flex; cursor: pointer; }
 .pc-sheet .pc-curse-box input[type="checkbox"], .pc-npc .pc-curse-box input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; }
 .pc-sheet .pc-curse-box .pc-box-label { font-family: var(--pc-display); font-size: 18px; font-weight: 600; line-height: 22px; }
 .pc-curses-foot { margin-top: 8px; }
 .pc-curses-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
-.pc-curses-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
-.pc-curses-fold[open] + .pc-curses-ticked { display: none; }
-.pc-curse-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 2px 10px; border: 2px solid var(--pc-accent); border-radius: 999px; background: var(--pc-soft); color: var(--pc-ink); font-family: var(--pc-display); font-size: 16px; font-weight: 600; line-height: 22px; white-space: nowrap; }
+.pc-sheet .pc-curses-ticked, .pc-npc .pc-curses-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.pc-sheet .pc-curses-fold[open] + .pc-curses-ticked, .pc-npc .pc-curses-fold[open] + .pc-curses-ticked { display: none; }
+.pc-sheet .pc-curse-chip, .pc-npc .pc-curse-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 2px 10px; border: 2px solid var(--pc-accent); border-radius: 999px; background: var(--pc-soft); color: var(--pc-ink); font-family: var(--pc-display); font-size: 16px; font-weight: 600; line-height: 22px; white-space: nowrap; }
 .pc-curse-chip i { margin: 0; }
 /* Cursed: a chip on the Virtues page's line of states while any curse is ticked, in the theme's accent;
    a click opens the Special page. On the NPC sheet it sits in the head. */
