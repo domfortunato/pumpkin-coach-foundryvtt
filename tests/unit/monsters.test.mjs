@@ -152,12 +152,12 @@ test('the digest notices an edit and ignores key order and flags', () => {
 describe('the digest across versions', () => {
   // Invented models: what core would fill in for a missing field.
   const initial = (doc, type) => ({
-    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '' },
+    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '', curses: [] },
     'Item.item': { roll: { diceSize: '' }, weight: 0, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] }
   })[`${doc}.${type}`]
   const old = { name: 'Mug', type: 'npc', img: 'x.svg', system: { hp: { value: 1, max: 1 }, notes: '' }, items: [{ name: 'Slosh', type: 'item', system: { roll: { diceSize: 'd4' }, weight: 0 } }] }
   // The same character once core has filled in the fields added since 0.1.0.
-  const now = { ...old, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] } }] }
+  const now = { ...old, system: { ...old.system, curses: [] }, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] } }] }
 
   test('a field added at its initial value changes nothing; one set does', () => {
     expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))
@@ -172,5 +172,6 @@ describe('the digest across versions', () => {
     expect(firstActorDigest(now, initial)).toBe(sealed)
     const set = { ...now, items: [{ ...now.items[0], system: { ...now.items[0].system, magic: { dice: 2, recharge: '' } } }] }
     expect(firstActorDigest(set, initial)).not.toBe(sealed)
+    expect(firstActorDigest({ ...now, system: { ...now.system, curses: [3] } }, initial)).not.toBe(sealed)
   })
 })

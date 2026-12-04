@@ -777,8 +777,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   the first fleet run after magic, 2026-12-02: core fills a field a later version adds into every
   stored document, so a digest over the whole system data stopped matching and every built
   character read as the GM's); characters sealed by 0.1.0 still match by its own digest less the
-  fields added since (`firstActorDigest`, `ADDED_SINCE_FIRST`: add nothing there, later fields need
-  no entry), and items by the whole-data form; an unlinked
+  fields added since (`firstActorDigest`, `ADDED_SINCE_FIRST` for items and
+  `ACTOR_ADDED_SINCE_FIRST` for the character's own data: **every field added to the `npc` or gear
+  model must be named there**, since 0.1.0's seal hashed the whole data; found by the fleet,
+  2026-12-03, when `curses` made every sealed character read as the GM's), and items by the
+  whole-data form; an unlinked
   prototype token, its texture the picture; placed tokens never touched. **A rebuild keeps what the digest does not cover** (review #4): an
   unchanged character whose book data is the same is not written at all; otherwise her attack items
   are updated in place (by name, then in order), so their ids and any hotbar macro stay, and her

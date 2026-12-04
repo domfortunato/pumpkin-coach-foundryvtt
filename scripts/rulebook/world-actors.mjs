@@ -96,9 +96,19 @@ export const actorDigest = (source, initial = noDefaults) => {
 
 /**
  * The fields each item model has gained since version 0.1.0, whose characters were sealed with a
- * digest of the whole system data (`firstDigest`). Every later field is left out by `actorDigest`.
+ * digest of the whole system data (`firstDigest`). Every later field is left out by `actorDigest`,
+ * but each item or actor field added later must be named here, or 0.1.0's seals stop matching (found
+ * by the fleet, 2026-12-03, when `curses` was added).
  */
 const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells'] }
+const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses'] }
+
+/** The system data less the fields named, while each is still at its initial value. */
+const withoutAdded = (system, added, start = {}) => {
+  const out = { ...(system ?? {}) }
+  for (const key of added ?? []) if (key in out && key in start && sameData(out[key], start[key])) delete out[key]
+  return out
+}
 
 /** Version 0.1.0's digest: the whole system data, keys in a stable order. */
 const firstDigest = source => {
@@ -112,13 +122,11 @@ const firstDigest = source => {
  */
 export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
   ...source,
+  system: ACTOR_ADDED_SINCE_FIRST[source.type] ? withoutAdded(source.system, ACTOR_ADDED_SINCE_FIRST[source.type], initial('Actor', source.type) ?? {}) : source.system,
   items: (source.items ?? []).map(item => {
     const added = ADDED_SINCE_FIRST[item.type]
     if (!added) return item
-    const start = initial('Item', item.type) ?? {}
-    const system = { ...(item.system ?? {}) }
-    for (const key of added) if (key in system && key in start && sameData(system[key], start[key])) delete system[key]
-    return { ...item, system }
+    return { ...item, system: withoutAdded(item.system, added, initial('Item', item.type) ?? {}) }
   })
 })
 

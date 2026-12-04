@@ -107,7 +107,9 @@ try {
 
   // Their curses (curses.mjs): the same closed fold, under the Ailments; a tick writes the row and puts
   // the Cursed chip in the head. Counts only.
+  // The thing's sheet opened above may cover the fold: the character's sheet comes to the front first.
   const npcCurses = await page.evaluate((npc) => {
+    game.actors.get(npc).sheet.bringToFront()
     const el = document.querySelector(`.pc-npc-sheet[id*="${npc}"]`)
     const wrap = el?.querySelector('.pc-npc-curses')
     return { under: wrap?.previousElementSibling?.classList.contains('pc-npc-ailments') ?? false, closed: wrap?.querySelector('details.pc-curses-fold')?.open === false, ticks: wrap?.querySelectorAll('input.pc-curse-tick').length ?? 0, chip: Boolean(el?.querySelector('.pc-doc-head .pc-cursed-chip')) }
