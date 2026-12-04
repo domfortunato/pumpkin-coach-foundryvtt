@@ -1184,7 +1184,7 @@
 
 /* The item sheet and the sheet of a character who is no Princess (sheet/item-sheet.mjs,
    sheet/npc-sheet.mjs): themed windows (.pc-themed above) with one plain page. */
-.pc-item-sheet .pc-doc, .pc-npc-sheet .pc-doc { display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+.pc-item-sheet .pc-doc, .pc-npc-sheet .pc-doc, .pc-pile-sheet .pc-doc { display: flex; flex-direction: column; gap: 10px; padding: 4px; }
 .pc-doc .pc-doc-head { display: flex; align-items: center; gap: 10px; }
 .pc-doc .pc-doc-img { flex: 0 0 64px; width: 64px; height: 64px; border: 2px solid var(--pc-accent); border-radius: 8px; object-fit: cover; background: var(--pc-soft); }
 .pc-doc .pc-doc-img[data-action] { cursor: pointer; }
@@ -1233,9 +1233,18 @@
 .pc-npc .pc-npc-item { display: grid; grid-template-columns: 1fr 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
 /* The rows' buttons are plain text and icons: the themed window's button frame (.pc-themed above,
    more specific than a class pair) is undone here by naming the window too. */
-.pc-npc-sheet.application > .window-content .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; color: var(--pc-ink); }
-.pc-npc-sheet.application > .window-content .pc-npc-item button:hover,
-.pc-npc-sheet.application > .window-content .pc-npc-item button:focus-visible { background: var(--pc-soft); outline: none; }
+.pc-npc-sheet.application > .window-content .pc-npc-item button, .pc-pile-sheet.application > .window-content .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; color: var(--pc-ink); }
+.pc-npc-sheet.application > .window-content .pc-npc-item button:hover, .pc-pile-sheet.application > .window-content .pc-npc-item button:hover,
+.pc-npc-sheet.application > .window-content .pc-npc-item button:focus-visible, .pc-pile-sheet.application > .window-content .pc-npc-item button:focus-visible { background: var(--pc-soft); outline: none; }
+/* An Item Pile's things (sheet/pile-sheet.mjs): name, quantity, controls; on the Dropped Item Pile a
+   thing's "where" note is a chip after its name (Air Bladder's). */
+.pc-pile .pc-pile-item { grid-template-columns: minmax(0, 1fr) 48px auto; }
+.pc-pile .pc-pile-item.draggable { cursor: grab; }
+.pc-pile .pc-drop-where-tag { margin-left: 6px; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; background: var(--pc-soft); font-size: 12px; font-weight: 400; font-style: italic; line-height: 16px; }
+.pc-pile .pc-empty { margin: 4px 0; }
+/* The Drop confirm's "Where?" box. */
+.pc-drop-dialog .pc-drop-where label { display: flex; align-items: center; gap: 8px; }
+.pc-drop-dialog .pc-drop-where input { flex: 1 1 auto; }
 .pc-npc .pc-npc-item button.pc-npc-name, .pc-npc .pc-npc-item span.pc-npc-name { justify-self: start; text-align: left; font-weight: 600; }
 .pc-npc .pc-npc-num { text-align: center; }
 .pc-npc .pc-npc-controls { display: flex; justify-content: flex-end; }

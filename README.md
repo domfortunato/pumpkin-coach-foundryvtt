@@ -22,7 +22,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 - **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**, under
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty character
   portraits with their tokens, the portrait picker's default gallery. Lydia made them with her own brain.
-  The characters the import builds from the books' stat blocks wear icons from
+  The characters the import builds from the books' stat blocks, and the Item Pile, wear icons from
   [game-icons.net](https://game-icons.net), human-made, under
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 

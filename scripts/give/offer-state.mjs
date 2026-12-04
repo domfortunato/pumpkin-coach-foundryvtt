@@ -94,6 +94,8 @@ export const arrivalData = (data, { scope }) => {
   if (out.system && 'equipped' in out.system) out.system.equipped = false
   const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
   delete own.coins
+  // The Dropped Item Pile's "where" note stays behind (piles/pile-rules.mjs DROP_NOTE_FLAG).
+  delete own.droppedAt
   out.flags = { ...(out.flags ?? {}), [scope]: own }
   return out
 }
@@ -108,6 +110,8 @@ export const giftData = (data, { scope, type }) => {
   out.system = { ...(out.system ?? {}), quantity: 1, ...('equipped' in (out.system ?? {}) ? { equipped: false } : {}) }
   const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
   delete own.coins
+  // The Dropped Item Pile's "where" note stays behind (piles/pile-rules.mjs DROP_NOTE_FLAG).
+  delete own.droppedAt
   out.flags = { ...(out.flags ?? {}), [scope]: own }
   return out
 }

@@ -18,6 +18,7 @@ import { ImportApp } from '../rulebook/import-app.mjs'
 import { AILMENTS, EQUIP_TOGGLE, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
+import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
 import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rollRest, setMode } from './chargen-mode.mjs'
@@ -159,6 +160,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemUse: editable(PrincessSheet.#onItemUse),
       itemCount: editable(PrincessSheet.#onItemCount),
       itemGive: PrincessSheet.#onItemGive,
+      itemDrop: editable(PrincessSheet.#onItemDrop),
       // Magic (magic.mjs): cast, a thing's recharge, a spell written into a grimoire.
       itemCast: editable(PrincessSheet.#onItemCast),
       itemRecharge: editable(PrincessSheet.#onItemRecharge),
@@ -326,6 +328,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       canCreate: canUseMode(actor),
       canShop: canShopFor(actor),
       canGive: giveEnabled() && actor.isOwner,
+      // Drop, beside Give (piles/pile.mjs): an owner's, in the world; the tip names the pile as it stands.
+      canDrop: pilesEnabled() && actor.isOwner && !actor.pack,
+      pileName: pileName(),
       tabs: this._prepareTabs('primary'),
       theme,
       themeOptions: THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme })),
@@ -648,7 +653,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       source: i.getFlag(FLAG_SCOPE, 'source') ?? null,
       // A thing her Gift gave her wears a Gift chip (the user's ask, 2026-12-01).
       fromGift: i.getFlag(FLAG_SCOPE, 'source') === 'gift',
-      coins: Boolean(i.getFlag(FLAG_SCOPE, 'coins'))
+      coins: Boolean(i.getFlag(FLAG_SCOPE, 'coins')),
+      // Drop (piles/pile.mjs canDrop): a thing, never her coins, one at least.
+      drop: canDrop(i)
     }
   }
 
@@ -692,7 +699,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     // A spell dropped onto a grimoire's or a magic thing's row is written into its pages (magic.mjs).
     const onto = this.#itemOf(event.target)
     if (item.type === ITEM_TYPES.spell && onto && onto.type === ITEM_TYPES.gear && ['grimoire', 'own'].includes(castSource(onto))) return writeIn(onto, item)
-    if (from && from !== this.actor && from.isOwner && giveEnabled() && item.type === ITEM_TYPES.gear) return moveItem(item, this.actor)
+    // From a sheet the user may not change (an NPC an Observer sees, a pile not yet theirs): refused, not
+    // copied (Air Bladder's rule; it had made a second of the thing).
+    if (from && from !== this.actor && !from.pack && !from.isOwner) return refuseNoSource()
+    // From a pile of theirs, or another of their Princesses while giving is on: moved.
+    if (from && from !== this.actor && from.isOwner && !from.pack && item.type === ITEM_TYPES.gear && (giveEnabled() || from.type === 'pile')) return moveItem(item, this.actor)
+    // A scroll or a page from a pile of theirs: moved too (a pile holds spells as well as things).
+    if (from && from !== this.actor && from.isOwner && from.type === 'pile' && item.type === ITEM_TYPES.spell) return moveItem(item, this.actor)
     if (from === this.actor) return super._onDropItem(event, item)
     const data = arrivalData(item)
     if (!data) return refuseCoins()
@@ -914,6 +927,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onItemGive (_event, target) {
     const item = this.#itemOf(target)
     if (item) return offerItem(item, { from: this })
+  }
+
+  /** Drop the item into the party's Dropped Item Pile, for the GM to hand back (piles/pile.mjs). */
+  static #onItemDrop (_event, target) {
+    const item = this.#itemOf(target)
+    if (item) return confirmDrop(item, { from: this })
   }
 
   static #onOpenImport () {

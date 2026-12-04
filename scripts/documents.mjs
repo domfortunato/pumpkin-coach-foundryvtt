@@ -1,5 +1,7 @@
-/* global foundry */
+/* global CONST, foundry, game */
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
+import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
+import { plural } from './i18n.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
@@ -13,6 +15,24 @@ export class PumpkinActor extends foundry.documents.Actor {
     if (this.type === 'character' && data.prototypeToken?.actorLink === undefined) {
       this.updateSource({ 'prototypeToken.actorLink': true })
     }
+    // An Item Pile (piles/pile.mjs; docs/design.md, Item piles and Drop): the stack picture, and every
+    // player may see what it holds unless the maker says otherwise (Limited; the Dropped Item Pile is
+    // made Observer).
+    if (this.type === 'pile') {
+      const changes = {}
+      if (!data.img) changes.img = PILE_ICON
+      if (data.ownership?.default === undefined) changes['ownership.default'] = CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED
+      if (Object.keys(changes).length) this.updateSource(changes)
+    }
+  }
+
+  /** Deleting the Dropped Item Pile says how many things go with it (Air Bladder's warning). */
+  async deleteDialog (options = {}, operation = {}) {
+    const n = isDroppedPile(this) ? this.items.size : 0
+    if (!n) return super.deleteDialog(options, operation)
+    const content = `<p>${game.i18n.format('SIDEBAR.DeleteWarning', { type: game.i18n.localize(this.constructor.metadata.label) })}</p>` +
+      `<p><strong>${foundry.utils.escapeHTML(plural('PUMPKINCOACH.Pile.DeleteWarning', n))}</strong></p>`
+    return super.deleteDialog({ ...options, content }, operation)
   }
 
   /**

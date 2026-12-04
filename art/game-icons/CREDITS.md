@@ -1,7 +1,7 @@
 # game-icons.net icons
 
 The pictures the import gives the characters it builds from the books' stat blocks (the Actors
-folder Other Characters). Every icon here is from **[game-icons.net](https://game-icons.net)**,
+folder Other Characters), and the Item Pile's picture (`stack.svg`). Every icon here is from **[game-icons.net](https://game-icons.net)**,
 human-made by the artists named below, under the **Creative Commons Attribution 3.0** licence
 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). The project's own licence file is
 `LICENSE.txt` beside this one. Source: <https://github.com/game-icons/icons>.
@@ -54,3 +54,4 @@ description; anything unmatched gets the fallback. The Game Master can change an
 | `robber.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/robber.html> |
 | `person.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/person.html> |
 | `monster-grasp.svg` | Lorc | <https://game-icons.net/1x1/lorc/monster-grasp.html> |
+| `stack.svg` | Delapouite | <https://game-icons.net/1x1/delapouite/stack.html> |

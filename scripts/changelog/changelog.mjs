@@ -62,29 +62,36 @@ const bodyOf = (userName, entries) =>
 /*  Gathering and posting                        */
 /* -------------------------------------------- */
 
-/** The entries waiting to be posted, by actor id, flushed once the current writes are done. */
+/** The entries waiting to be posted, by actor id and asker, flushed once the current writes are done. */
 const pending = new Map()
 
-const queue = (actor, entries) => {
+/**
+ * A change the GM's client made for a player (a Drop, piles/pile.mjs) passes `{ pcBy: <user id> }`:
+ * the card names that player, not the GM whose client wrote it.
+ */
+const byOf = options => (typeof options?.pcBy === 'string' && game.users.get(options.pcBy)) || game.user
+
+const queue = (actor, entries, by = game.user) => {
   if (!entries.length) return
-  const was = pending.get(actor.id)
+  const key = `${actor.id}.${by.id}`
+  const was = pending.get(key)
   if (was) return was.entries.push(...entries)
-  pending.set(actor.id, { actor, entries: [...entries] })
-  setTimeout(() => flush(actor.id), 0)
+  pending.set(key, { actor, by, entries: [...entries] })
+  setTimeout(() => flush(key), 0)
 }
 
-const flush = async id => {
-  const job = pending.get(id)
-  pending.delete(id)
+const flush = async key => {
+  const job = pending.get(key)
+  pending.delete(key)
   if (!job?.entries.length || !changeLogEnabled()) return
   const actor = job.actor
   const whisper = whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id))
-  const data = { user: game.user.id, userName: game.user.name, entries: job.entries }
+  const data = { user: job.by.id, userName: job.by.name, entries: job.entries }
   try {
     const ChatMessage = CONFIG.ChatMessage.documentClass
     await ChatMessage.create({
       speaker: actor.token ? ChatMessage.getSpeaker({ token: actor.token }) : ChatMessage.getSpeaker({ actor }),
-      content: bodyOf(game.user.name, job.entries),
+      content: bodyOf(job.by.name, job.entries),
       whisper,
       flags: { [FLAG_SCOPE]: { changeLog: data } }
     })
@@ -131,7 +138,7 @@ export const registerChangeLog = () => {
     if (told(item.parent) && mine(options, userId)) queue(item.parent, [itemAdded(item.name, true)])
   })
   Hooks.on('deleteItem', (item, options, userId) => {
-    if (told(item.parent) && mine(options, userId)) queue(item.parent, [itemAdded(item.name, false)])
+    if (told(item.parent) && mine(options, userId)) queue(item.parent, [itemAdded(item.name, false)], byOf(options))
   })
 }
 

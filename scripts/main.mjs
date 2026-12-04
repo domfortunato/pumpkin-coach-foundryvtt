@@ -18,6 +18,9 @@ import { applyField, changeGift, pickField, recordOf, rollRest, setMode } from '
 import { POPOUT } from './sheet/popout.mjs'
 import { PrincessSheet } from './sheet/princess-sheet.mjs'
 import { NpcSheet } from './sheet/npc-sheet.mjs'
+import { PileSheet } from './sheet/pile-sheet.mjs'
+import { handlePileDrop, onCanvasDropPile, stripPlantedPileFlags } from './piles/pile.mjs'
+import { QUERIES, registerQueries } from './give/relay.mjs'
 import { PumpkinItemSheet } from './sheet/item-sheet.mjs'
 import { PumpkinActor, PumpkinItem } from './documents.mjs'
 import { ACTOR_DATA_MODELS, ITEM_DATA_MODELS } from './data/models.mjs'
@@ -73,8 +76,10 @@ const footerButton = (html, className, icon, label, onClick) => {
 
 // The giving switch's hint names core's permission in the user's language, once the languages are loaded.
 Hooks.once('i18nInit', () => {
-  const give = game.settings.settings.get(`${SYSTEM_ID}.${SETTINGS.give}`)
-  if (give) give.hint = game.i18n.format(give.hint, { permission: game.i18n.localize('PERMISSION.QueryUser') })
+  for (const key of [SETTINGS.give, SETTINGS.piles]) {
+    const setting = game.settings.settings.get(`${SYSTEM_ID}.${key}`)
+    if (setting) setting.hint = game.i18n.format(setting.hint, { permission: game.i18n.localize('PERMISSION.QueryUser') })
+  }
 })
 
 /** Open Princess sheets draw again: a switch they read has changed. */
@@ -112,6 +117,8 @@ Hooks.once('init', () => {
   Actors.registerSheet(SYSTEM_ID, PrincessSheet, { types: ['character'], makeDefault: true, label: 'PUMPKINCOACH.Sheet.Label' })
   // The NPC and item sheets wear the theme of the Princess or the first one (sheet/theme.mjs), not core's light or dark.
   Actors.registerSheet(SYSTEM_ID, NpcSheet, { types: ['npc'], makeDefault: true, label: 'PUMPKINCOACH.Npc.Label', themes: null })
+  // An Item Pile's sheet (sheet/pile-sheet.mjs), themed as the NPC sheet is.
+  Actors.registerSheet(SYSTEM_ID, PileSheet, { types: ['pile'], makeDefault: true, label: 'PUMPKINCOACH.Pile.Label', themes: null })
   Items.registerSheet(SYSTEM_ID, PumpkinItemSheet, { makeDefault: true, label: 'PUMPKINCOACH.Item.Label', themes: null })
   // The Rulebook compendium's pages open at their page (rulebook/rulebook-sheet.mjs); no default.
   registerRulebookSheet()
@@ -325,6 +332,17 @@ Hooks.once('init', () => {
     onChange: () => redrawOfferCards()
   })
   registerOfferQueries()
+  // Item Piles and Drop (piles/pile.mjs): one switch, and the drop the active GM's client does.
+  game.settings.register(SYSTEM_ID, SETTINGS.piles, {
+    name: 'PUMPKINCOACH.Settings.Piles',
+    hint: 'PUMPKINCOACH.Settings.PilesHint',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => redrawFeature()
+  })
+  registerQueries({ [QUERIES.pileDrop]: handlePileDrop })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
   registerHeartHelpQuery()
   // The change log (changelog/): its switch, and the hooks that tell a user's changes to a Princess.
@@ -509,8 +527,15 @@ Hooks.on('preCreateItem', (item, _data, options) => {
   item.updateSource({ sort: options.pcNextSort[actor.id] })
 })
 
+// An item dropped on an Item Pile's token: moved onto it, or offered to its owner (piles/pile.mjs); first,
+// so a drop it takes goes no further.
+Hooks.on('dropCanvasData', onCanvasDropPile)
 // An item dropped on a token: moved to a Princess of the user's, offered to another's (give/offer.mjs).
 Hooks.on('dropCanvasData', onCanvasDrop)
+// A Dropped Item Pile flag a player planted on an actor of their own is taken off by the active GM (piles/pile.mjs).
+Hooks.on('createActor', (actor, _options, userId) => stripPlantedPileFlags(actor, userId))
+Hooks.on('updateActor', (actor, _changes, _options, userId) => stripPlantedPileFlags(actor, userId))
+Hooks.once('ready', () => stripPlantedPileFlags())
 // A weapon dropped on the hotbar: a macro of its attack (sheet/attack-macro.mjs); any other drop is core's.
 Hooks.on('hotbarDrop', onHotbarDrop)
 

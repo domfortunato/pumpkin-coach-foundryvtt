@@ -32,6 +32,8 @@ export const SETTINGS = {
   marketPrices: 'market-prices',
   /** Giving items between Princesses (give/offer.mjs): its switch. */
   give: 'give',
+  /** Item Piles and the Drop control (piles/pile.mjs): one switch for the feature. */
+  piles: 'piles',
   /** The change log (changelog/): a user's changes to a Princess told in a whispered card. */
   changeLog: 'change-log',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */

@@ -166,6 +166,8 @@ const purchaseData = stock => {
     data.sort = 0
     data.system = { ...(data.system ?? {}), quantity: 1, cost: costText(stock.price) }
     data.flags = { ...(data.flags ?? {}), [FLAG_SCOPE]: { ...(data.flags?.[FLAG_SCOPE] ?? {}), source: 'market' } }
+    // A Dropped Item Pile's "where" note never comes with a thing bought (piles/pile-rules.mjs).
+    delete data.flags[FLAG_SCOPE].droppedAt
     return data
   }
   return itemData([boughtItem(stock, { cost: costText(stock.price) })], strings())[0]

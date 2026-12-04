@@ -15,7 +15,9 @@ export const QUERIES = {
   decline: 'pumpkin-coach.offerDecline',
   done: 'pumpkin-coach.offerDone',
   /** A Heart Die's help written onto a Virtue test's card (sheet/heart-help-card.mjs). */
-  heartHelp: 'pumpkin-coach.heartHelp'
+  heartHelp: 'pumpkin-coach.heartHelp',
+  /** A thing dropped into the Dropped Item Pile by the active GM's client (piles/pile.mjs). */
+  pileDrop: 'pumpkin-coach.pileDrop'
 }
 
 /** This tab's identity for the election. */

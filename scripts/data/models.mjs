@@ -142,6 +142,21 @@ export class NpcData extends foundry.abstract.TypeDataModel {
 }
 
 /**
+ * An Item Pile (Air Bladder's, ported at the maintainer's ask, 2026-12-04; docs/design.md, Item piles
+ * and Drop): a heap of things in a scene, with notes and nothing else. A type of its own, not an
+ * `npc` with a role as Air Bladder's is: this system's NPCs have no roles, and a field added to
+ * NpcData would have to join the legacy seals (world-actors.mjs). It has no capacity (the
+ * maintainer's ruling) and no Heart Points.
+ */
+export class PileData extends foundry.abstract.TypeDataModel {
+  static defineSchema () {
+    return {
+      notes: html()
+    }
+  }
+}
+
+/**
  * A spell written in a thing's pages: plain strings, escaped where they are shown, so there is no
  * nested HTML field the server would not clean (system.json names only top-level HTML fields).
  */
@@ -223,7 +238,7 @@ export class FeatureData extends foundry.abstract.TypeDataModel {
 
 // `randomMonster` is Create Actor's Random Monster, never stored (monsters/random-monster.mjs): an
 // `npc` is made in its place. Its model is the NPC's so core's dialog has data to validate.
-export const ACTOR_DATA_MODELS = { character: CharacterData, npc: NpcData, randomMonster: NpcData }
+export const ACTOR_DATA_MODELS = { character: CharacterData, npc: NpcData, pile: PileData, randomMonster: NpcData }
 export const ITEM_DATA_MODELS = { item: GearData, feature: FeatureData, spell: SpellData }
 
 /** Every HTML field of a type, as system.json must list it. */

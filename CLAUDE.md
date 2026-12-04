@@ -31,15 +31,16 @@ structure that would break on Foundry 15; the module repository is discontinued.
   2026-12-01: nobody needs it). `LICENSE.txt` and the README
   credit that heritage and reproduce its notice. Never copy a file from that system.
 - **Data: TypeDataModels and `documentTypes`, no `template.json`** (deprecated; gone in v16). One
-  model per type (Actor `character`, `npc`; Item `item`, `feature`, `spell`), strict schemas, nothing derived
+  model per type (Actor `character`, `npc`, `pile`; Item `item`, `feature`, `spell`), strict schemas, nothing derived
   stored. Every `HTMLField` is also listed in `system.json` `htmlFields`: the server cleans only what
   the manifest names (`tests/unit/models.test.mjs` holds the two lists together).
-- **Three sheets, all `HandlebarsApplicationMixin(…SheetV2)`**, registered with
+- **Four sheets, all `HandlebarsApplicationMixin(…SheetV2)`**, registered with
   `foundry.documents.collections.Actors/Items.registerSheet` as each type's default. Core has no v14
   sheet to unregister, and naming the old ones would break when they are removed. The Princess sheet
   (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
   Princess (the SAVE to test, Heart Points, armor, level, Ailments, things, features, notes);
-  `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row). The two
+  `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row);
+  `sheet/pile-sheet.mjs` for an Item Pile (what it holds and its notes). The
   plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme, so they are
   registered with `themes: null` (core's light/dark choice would do nothing on them). Their notes and
   description are `<prose-mirror toggled>` for every viewer: an untoggled editor opens on the raw
@@ -74,14 +75,15 @@ structure that would break on Foundry 15; the module repository is discontinued.
   washed out on it (the user, 2026-12-02); the chat cards take the ink from the variables, not literals. Type sizes recorded in `docs/design.md` were tuned for the old heading face; check them against
   the new one.
 - **The game-icons.net icons are the one other art** (the maintainer's ruling with Part 2's plan,
-  2026-12-02): the pictures of the characters built from the books' stat blocks, in
+  2026-12-02): the pictures of the characters built from the books' stat blocks, and the Item
+  Pile's `stack.svg` (allowed by the maintainer, 2026-12-04), in
   `art/game-icons/` (CC BY 3.0, human-made, credited per file in its `CREDITS.md`, the project's
   licence file beside it, `LICENSE.txt` section E and the README), each recoloured to the ink on a
   transparent ground. They are matched by plain words (`icons.json`). **Words on the maintainer's
   private-names list may not appear** unless allowed: four creature words are host names there; two
   of them were allowed by the maintainer (2026-12-02, by hash in `tools/dev/private-check.allow`) so
   their icons came back, and the other two stay out of the word lists. A first cut used such silhouettes for the Purse's kinds and
-  was rejected (`docs/design.md`); these are only the characters' portraits.
+  was rejected (`docs/design.md`); these are only the characters' portraits and the pile's picture.
 - **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
   `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above

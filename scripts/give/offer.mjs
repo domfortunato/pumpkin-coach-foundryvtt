@@ -39,8 +39,11 @@ export const redrawOfferCards = () => {
   for (const message of game.messages ?? []) if (message.getFlag(FLAG_SCOPE, FLAG)) ui.chat?.updateMessage(message)
 }
 
-/** A Princess that can be given to: a character in the world, not the giver herself. */
-export const canReceive = (actor, giver = null) => Boolean(actor) && actor.type === 'character' && !actor.isToken && !actor.pack && actor.uuid !== giver?.uuid
+/**
+ * What can be given to: a Princess in the world, not the giver herself; or an Item Pile, whose owner
+ * (the GM) is offered a thing dropped on it by one who does not own it (piles/pile.mjs).
+ */
+export const canReceive = (actor, giver = null) => Boolean(actor) && (actor.type === 'character' || actor.type === 'pile') && !actor.isToken && !actor.pack && actor.uuid !== giver?.uuid
 
 const offerOf = message => message?.getFlag(FLAG_SCOPE, FLAG) ?? null
 const setOffer = (message, offer) => message.setFlag(FLAG_SCOPE, FLAG, offer)
@@ -65,7 +68,7 @@ const refuse = (reason, offer) => ui.notifications.warn(`PUMPKINCOACH.Offer.Refu
 
 /** Where an item can go: the other Princesses, those with a player first, each with her players and whether one is online. */
 export const offerTargets = giver => orderTargets(game.actors
-  .filter(a => canReceive(a, giver) && (a.visible || a.hasPlayerOwner))
+  .filter(a => a.type === 'character' && canReceive(a, giver) && (a.visible || a.hasPlayerOwner))
   .map(a => {
     const owners = ownersOf(a)
     return { uuid: a.uuid, name: a.name, hasPlayerOwner: owners.length > 0, owners: owners.map(u => u.name), online: owners.some(u => u.active) }
@@ -143,9 +146,13 @@ export const refuseCoins = () => {
   return null
 }
 
-/** An item moved between two Princesses the user owns: created on the one, then taken from the other. */
+/**
+ * An item moved between two actors the user owns (two Princesses, or a pile and a Princess): created
+ * on the one, then taken from the other. A thing, or a spell from a pile (piles/pile.mjs).
+ */
 export const moveItem = async (item, target) => {
-  if (!item?.actor?.isOwner || !target?.isOwner || item.type !== ITEM_TYPES.gear) return null
+  const movable = item?.type === ITEM_TYPES.gear || (item?.type === ITEM_TYPES.spell && item.actor?.type === 'pile')
+  if (!item?.actor?.isOwner || !target?.isOwner || !movable) return null
   const data = arrivalData(item)
   if (!data) return refuseCoins()
   const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())

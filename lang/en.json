@@ -42,6 +42,8 @@
       "PlayerMarketHint": "Lets players open the marketplace for the Princesses they own. Off, only the Game Master shops, for any Princess.",
       "Give": "Giving items",
       "GiveHint": "A Princess can give one of her things to another: an offer card in the chat that the other's owner accepts or declines, with no Game Master needed, and drops of an item onto another Princess's sheet or token. Players need core's \"{permission}\" permission to answer an offer they did not post themselves; without it, the Game Master can accept for them.",
+      "Piles": "Item piles and Drop",
+      "PilesHint": "Adds the Item Pile, an actor that holds things: a chest, a cart, a heap by the road. Each thing on a Princess's Purse gets a Drop button that leaves it in the party's Dropped Item Pile, with an optional note of where. The Game Master's client makes the move, so a Game Master must be logged in, and players need core's \"{permission}\" permission to ask for it.",
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "AbundantGifts": "Abilities from other Gifts",
@@ -506,6 +508,7 @@
         "Post": "Show it in the chat",
         "Market": "Marketplace",
         "Give": "Give it to another Princess",
+        "Drop": "Leave it behind, in the {pile}",
         "Empty": "The purse is empty.",
         "Slots": "Slots carried: {n}",
         "Attack": "Attack with {weapon}",
@@ -905,6 +908,26 @@
       "CardHp": "Heart Points: rolled {roll} ({dice}), her most is now {max}",
       "DoneTitle": "{name}: level {level} done"
     },
+    "Pile": {
+      "Label": "Sheet for item piles",
+      "Name": "Dropped Item Pile",
+      "Things": "In the pile",
+      "Empty": "Nothing in the pile yet.",
+      "Drop": "Drop",
+      "DropTitle": "Drop {name}",
+      "ConfirmDrop": "Leave {name} in the {pile}? Her owner, or the Game Master, can take it back from there.",
+      "Where": "Where (optional)",
+      "WherePlaceholder": "by the old well",
+      "WhereTip": "Where it was left",
+      "NoGM": "A Game Master must be logged in to drop a thing.",
+      "NoQuery": "You need core's \"Query Users\" permission to drop a thing; ask your Game Master.",
+      "DropFailed": "{name} could not be dropped.",
+      "DropNoSource": "You can only move a thing from a sheet you own.",
+      "DeleteWarning": {
+        "one": "The one thing in it will be deleted with it.",
+        "other": "The {n} things in it will be deleted with it."
+      }
+    },
     "Npc": {
       "Label": "Sheet for other characters",
       "Save": "Save",
@@ -1072,6 +1095,7 @@
     "Actor": {
       "character": "Princess",
       "npc": "Character",
+      "pile": "Item Pile",
       "randomMonster": "Random Monster"
     },
     "Item": {

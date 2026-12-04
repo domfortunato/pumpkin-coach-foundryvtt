@@ -1594,6 +1594,49 @@ between two of the user's, dropped on a dashboard row, or copied by any other dr
 is built by `arrivalData`: no creation step's source, no place in her list, never coins, which
 are refused (review #3: the dashboard and core's own drop had copied them).
 
+## Item piles and Drop (2026-12-04)
+
+Air Bladder's Item Piles and Drop, ported whole at the maintainer's ask (`scripts/piles/`,
+`sheet/pile-sheet.mjs`); Air Bladder's Fatigue route (drop something or take a critical) is left
+out, as this system has no Fatigue. The reasons where it differs or chooses:
+
+- **A `pile` Actor type of its own** (`PileData`: notes only), not Air Bladder's `npc` with a
+  container role: Air Bladder's NPCs have many roles, these have none, and a role field on `NpcData`
+  would change a model every world already stores. No HP bar (`trackableAttributes` names no pile).
+- **No capacity** (the maintainer, 2026-12-04): Pumpkin Coach has no slot count for a heap to hold.
+- **Its picture**: game-icons.net's `stack.svg`, Air Bladder's, recoloured to the ink and credited
+  like the characters' icons (the maintainer allowed it, 2026-12-04, beyond the ruling that named
+  character portraits only).
+- **A hand-made pile** is Limited for everyone unless its maker says otherwise ("a stranger until
+  someone finds it": players see its head, not what it holds), its token unlinked (core's default);
+  the GM gives Owner when the party finds it, and they empty it.
+- **Taking from a sheet the user may not change is refused** (`refuseNoSource`, on the Princess
+  sheet, the pile sheet and a pile's token), never copied: before this an Observer's drag from an
+  NPC made a second of the thing. A pile's sheet lets only an owner drag out; a drop onto a pile the
+  user does not own becomes an offer to its owner (giving's card).
+- **Drop**, on a Purse row beside Give (`canDrop`: a thing, never her coins or a spell, one at
+  least, an owner's, in the world, not on a pile), asks to confirm with an optional "where" note of
+  25 characters (a few words, never a paragraph), shown only on the Dropped Item Pile's sheet and
+  stripped by every other route (`arrivalData`, `giftData`, the market).
+- **The move runs on the active GM's client** (`QUERIES.pileDrop` through the relay's election): a
+  player cannot write the pile. The asker is the query's own `user`, who must own the actor; the
+  copy is created under a claim id (a fresh id per gesture, never the thing's own, which a copy
+  already in the pile could hold), so the create is the election and a second is refused; the thing
+  leaves her only once its copy has landed, and the asker takes the claim standing in the pile as
+  the last word, so a lost answer still counts. One drop at a time (`serial`), and one per thing in
+  flight. No GM logged in, or no Query Users permission: refused, saying which.
+- **The Dropped Item Pile** is made on the first drop, by a GM's client only (nothing on load):
+  Observer for all, its token linked, in the Party folder. It is the pile carrying the flag, owned by
+  no player and last written by a GM, so a flag a player plants on an actor of their own makes no
+  pile (and the active GM's client takes it off, on create, update and ready); with two, the lowest
+  id is the pile and the other is merged into it, deleted only once all its things are in. Deleting
+  it says how many things go with it.
+- **Her change log names the player**, not the GM whose client deleted the thing: the delete
+  carries `pcBy` (Air Bladder's `abChangeLogBy`). No chat card of its own (Air Bladder posts one only
+  on its Fatigue route).
+- **One switch**, "Item piles and Drop" (one setting per feature), on by default; its hint names
+  Query Users as Giving's does.
+
 ## Releasing
 
 Versions are tags `vX.Y.Z`. A release carries `system.json` and `system.zip`, so Foundry's

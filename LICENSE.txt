@@ -20,7 +20,8 @@ Coach: no rules text, no tables, no pictures, no PDF. The one exception is the p
 "Perils & Princesses Compatible" logo (section D). Game Masters must provide their own purchased
 PDFs of the books to make the system work: it reads them in the Game Master's own browser and
 writes what it reads only into the Game Master's own world. The only art included is Lydia
-Comer's (section B) and the game-icons.net icons the books' characters are given (section E).
+Comer's (section B) and the game-icons.net icons the books' characters and the Item Pile are
+given (section E).
 
 Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider
 Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.

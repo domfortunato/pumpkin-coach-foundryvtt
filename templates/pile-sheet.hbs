@@ -1,0 +1,32 @@
+{{!-- An Item Pile's sheet (scripts/sheet/pile-sheet.mjs): the things in it and its notes. --}}
+<section class="pc-doc pc-npc pc-pile">
+  <header class="pc-doc-head">
+    <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+    <input type="text" name="name" class="pc-doc-name" value="{{actor.name}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}"{{#unless editable}} disabled{{/unless}}>
+  </header>
+  {{#unless limited}}
+  <div class="pc-npc-list">
+    <div class="pc-npc-list-top">
+      <span class="pc-doc-label">{{localize "PUMPKINCOACH.Pile.Things"}}</span>
+      {{#if editable}}<button type="button" class="pc-npc-add" data-action="itemCreate"><i class="fa-solid fa-plus" inert></i> {{localize "PUMPKINCOACH.Npc.AddThing"}}</button>{{/if}}
+    </div>
+    {{#each rows}}
+    <div class="pc-npc-item pc-pile-item{{#if @root.editable}} draggable{{/if}}" data-item-id="{{id}}">
+      <span class="pc-npc-name">{{name}}{{#if where}} <span class="pc-chip pc-drop-where-tag" data-tooltip-text="{{localize 'PUMPKINCOACH.Pile.WhereTip'}}">{{where}}</span>{{/if}}</span>
+      <span class="pc-npc-num">{{quantity}}</span>
+      <span class="pc-npc-controls">
+        {{#if (and @root.editable give)}}<button type="button" data-action="itemGive" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Give'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Give'}}"><i class="fa-solid fa-hand-holding-heart" inert></i></button>{{/if}}
+        <button type="button" data-action="itemEdit" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}"><i class="fa-solid fa-feather-pointed" inert></i></button>
+        {{#if @root.editable}}<button type="button" data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+      </span>
+    </div>
+    {{else}}
+    <p class="pc-hint pc-empty">{{localize "PUMPKINCOACH.Pile.Empty"}}</p>
+    {{/each}}
+  </div>
+  <div class="pc-doc-prose">
+    <span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.Notes"}}</span>
+    <prose-mirror name="system.notes" value="{{notes.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{notes.enriched}}}</prose-mirror>
+  </div>
+  {{/unless}}
+</section>
