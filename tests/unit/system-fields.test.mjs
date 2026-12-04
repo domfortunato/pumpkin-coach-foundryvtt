@@ -25,4 +25,7 @@ test('slots are quantity times weight', () => {
   expect(slotsOf({ quantity: 1, weight: 0 })).toBe(0)
   expect(slotsOf({ quantity: '2', weight: '2' })).toBe(4)
   expect(slotsOf(null)).toBe(0)
+  // A spell has no quantity: one thing, its weight once.
+  expect(slotsOf({ weight: 1 })).toBe(1)
+  expect(slotsOf({ quantity: 0, weight: 2 })).toBe(0)
 })

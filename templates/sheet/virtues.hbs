@@ -5,8 +5,9 @@
       slot beneath; then, under a rule, the Heart Points bar with its steps and fill (the words stacked)
       beside Armor in a shield; then one line across of the Ailments, each with what it does and how it
       ends as its tooltip from the GM's table (unbuilt, the GM is pointed at the import), and the Trauma
-      after them, each step with what it means as its tooltip from the GM's Trauma table, and a Cursed chip
-      while any curse is ticked on the Special page. --}}
+      after them, each step with what it means as its tooltip from the GM's Trauma table, a Cursed chip
+      while any curse is ticked on the Special page, and an Encumbered chip while she carries more than
+      her RESOLVE (Overloaded and red past double; encumbrance.mjs), which opens the Purse. --}}
 <section class="tab pc-tab pc-tab-virtues {{tab.cssClass}}" data-group="primary" data-tab="virtues">
   <div class="pc-virtues">
     {{#each virtues}}
@@ -86,6 +87,12 @@
     {{!-- Cursed: a chip while any curse is ticked, its tooltip naming them; a click opens the Special page. --}}
     {{#if curses.cursed}}
     <button type="button" class="pc-cursed-chip" data-action="openSpecial" data-always-live aria-label="{{curses.chipTip}}" data-tooltip-text="{{curses.chipTip}}"><i class="fa-solid fa-skull-crossbones" inert></i> {{localize "PUMPKINCOACH.Sheet.Cursed"}}</button>
+    {{/if}}
+    {{!-- Encumbered: a chip while she carries more than her RESOLVE, Overloaded past double; a click opens the Purse. --}}
+    {{#if load.overloaded}}
+    <button type="button" class="pc-cursed-chip pc-load-chip pc-overloaded" data-action="openPurse" data-always-live aria-label="{{localize 'PUMPKINCOACH.Sheet.OverloadedTip' load=load.load max=load.max}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.OverloadedTip' load=load.load max=load.max}}"><i class="fa-solid fa-weight-hanging" inert></i> {{localize "PUMPKINCOACH.Sheet.Overloaded"}}</button>
+    {{else if load.over}}
+    <button type="button" class="pc-cursed-chip pc-load-chip" data-action="openPurse" data-always-live aria-label="{{localize 'PUMPKINCOACH.Sheet.EncumberedTip' load=load.load limit=load.limit}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.EncumberedTip' load=load.load limit=load.limit}}"><i class="fa-solid fa-weight-hanging" inert></i> {{localize "PUMPKINCOACH.Sheet.Encumbered"}}</button>
     {{/if}}
   </div>
   {{#unless ailmentsBuilt}}{{#if isGM}}

@@ -17,10 +17,12 @@ describe('the Party page', () => {
     expect(movedInOrder(['a', 'b'], 'x', 'a')).toBeNull()
   })
 
-  test('the warnings: Heart Points, what she carries against double her Resolve, dice and uses', () => {
+  test('the warnings: Heart Points, what she carries against her RESOLVE and double it, dice and uses', () => {
     expect([hpTone(0, 6), hpTone(3, 6), hpTone(6, 6)]).toEqual(['alert', 'warn', ''])
     expect(carryOf(9, 4)).toEqual({ used: 9, max: 8, tone: 'alert' })
     expect(carryOf(8, 4).tone).toBe('warn')
+    expect(carryOf(5, 4).tone).toBe('warn')
+    expect(carryOf(4, 4).tone).toBe('')
     expect(carryOf(3, 4).tone).toBe('')
     expect(diceLeft({ a: true, b: false, c: true }, ['a', 'b', 'c', 'd', 'e'], 3)).toEqual({ left: 1, of: 3, tone: '' })
     expect(diceLeft({ a: true }, ['a', 'b'], 1)).toEqual({ left: 0, of: 1, tone: 'alert' })

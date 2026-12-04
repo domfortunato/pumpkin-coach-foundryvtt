@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, window, Event, foundry, Hooks, getComputedStyle */
+/* global CONFIG, game, document, window, Event, foundry, Hooks, getComputedStyle, ui */
 // dev:sheet: the system's Princess sheet on a rolled Princess. It opens on Virtues, its pages a
 // rail of icon tabs hung outside the frame, on the left unless the user's setting (or no room) moves it, her dice on a
 // second rail beneath it, the head with the Virtues page only, a foot with the Theme and the pumpkin on
@@ -14,8 +14,9 @@
 // removes the Creation page; the print page fits its one sheet of paper. A player with Observer
 // permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
 // away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
-// on the Virtues page, and the random curse ticks one and posts its card. Counts and the system's own markup only.
-import { messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
+// on the Virtues page, and the random curse ticks one and posts its card. A throwaway Princess's load ticks and
+// unticks Weary and shows the Encumbered chip, Overloaded past double. Counts and the system's own markup only.
+import { PROBE_TAG, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:sheet', { watchdogMs: 300000 })
 try {
@@ -166,7 +167,7 @@ try {
       // Only her dice are drawn: her level's, and the extra one when it is hers.
       heartWant: Math.min(4, Number(game.actors.get(id).system.level?.value) || 1) + el.querySelectorAll('.pc-head .pc-heart-dice .pc-extra-die').length,
       heartRoll: Boolean(el.querySelector('.pc-head .pc-heart-dice button[data-action="rollHeartDice"]')),
-      noSlots: !el.querySelector('.pc-slots-line, [data-action="openPurse"]'),
+      noSlots: !el.querySelector('.pc-slots-line'),
       hpWord: el.querySelector('.pc-hp-word')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.HeartPoints'),
       hpWordFits: (() => { const w = el.querySelector('.pc-hp-label'); return w ? w.scrollWidth <= w.clientWidth + 1 : false })(),
       headSelects: el.querySelectorAll('.pc-head select:not([name="system.level.value"])').length,
@@ -251,6 +252,57 @@ try {
     return { off, hand, on, typed, back, shieldRight: Boolean(label && shield) && shield.left >= label.right - 1 }
   }, id)
   p.check(Object.values(armored).every(Boolean), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
+  // Encumbrance (encumbrance.mjs) on a throwaway Princess of RESOLVE 2: three things of weight 1 put her
+  // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
+  // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
+  // hand survives a thing added and deleted. Past double (4) the chip reads Overloaded in red, the
+  // Purse's count is red and this client is warned; the chip opens the Purse. With the setting off the
+  // note and the chip are gone. Counts and classes only.
+  const loaded = await page.evaluate(async (tag) => {
+    const wait = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} load`, type: 'character', system: { virtues: { resolve: { value: 2 } } } }, { pcSilent: true })
+    const result = { id: a.id }
+    const warned = []
+    const warn = ui.notifications.warn
+    ui.notifications.warn = function (message, options) { warned.push(message); return warn.call(this, message, options) }
+    try {
+      await a.sheet.render({ force: true })
+      const el = () => a.sheet.element
+      const weary = () => Boolean(a.system.ailments.weary)
+      const flag = () => Boolean(a.getFlag('pumpkin-coach', 'wearyFromLoad'))
+      const chip = () => el()?.querySelector('.pc-tab-virtues .pc-states button.pc-load-chip[data-action="openPurse"]')
+      const foot = () => el()?.querySelector('.pc-tab-purse .pc-load-foot')
+      const spoons = n => Array.from({ length: n }, (_, i) => ({ name: `${tag} spoon ${i + 1}`, type: 'item', system: { weight: 1, quantity: 1 } }))
+      const three = await a.createEmbeddedDocuments('Item', spoons(3))
+      result.over = { weary: await wait(weary), flag: flag(), chip: await wait(chip), plain: !chip()?.classList.contains('pc-overloaded'), note: Boolean(el()?.querySelector('.pc-tab-purse .pc-load-note')), amber: Boolean(foot()?.classList.contains('pc-tone-warn')) }
+      await three[2].delete()
+      result.lighter = { weary: await wait(() => !weary()), flag: !flag(), chip: await wait(() => !chip()) }
+      await a.update({ 'system.ailments.weary': true })
+      const [extra] = await a.createEmbeddedDocuments('Item', spoons(1))
+      await new Promise(resolve => setTimeout(resolve, 500))
+      await extra.delete()
+      await new Promise(resolve => setTimeout(resolve, 500))
+      result.byHand = { weary: weary(), flag: !flag() }
+      await a.update({ 'system.ailments.weary': false })
+      await a.createEmbeddedDocuments('Item', spoons(3))
+      result.overloaded = { weary: await wait(weary), red: await wait(() => chip()?.classList.contains('pc-overloaded')), foot: Boolean(foot()?.classList.contains('pc-tone-alert')), warned: warned.filter(m => m === 'PUMPKINCOACH.Load.Overloaded').length }
+      chip()?.click()
+      result.opens = await wait(() => el()?.querySelector('.pc-tab-purse.active'))
+      await game.settings.set('pumpkin-coach', 'encumbrance', false)
+      result.off = await wait(() => el() && !el().querySelector('.pc-load-note') && !chip() && !foot() && el().querySelector('.pc-items-foot .pc-slots'))
+    } finally {
+      ui.notifications.warn = warn
+      await game.settings.set('pumpkin-coach', 'encumbrance', true)
+      await a.sheet.close()
+    }
+    return result
+  }, PROBE_TAG)
+  if (loaded?.id) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), loaded.id))
+  p.check(loaded?.over && Object.values(loaded.over).every(Boolean), 'past her RESOLVE she is Weary by the load, with the Encumbered chip on the Virtues page, the note on the Purse and its count amber', loaded?.over)
+  p.check(loaded?.lighter && Object.values(loaded.lighter).every(Boolean), 'back within her RESOLVE, the Weary the load ticked goes, and so does the chip', loaded?.lighter)
+  p.check(loaded?.byHand && Object.values(loaded.byHand).every(Boolean), 'a Weary ticked by hand stays through a thing added and taken away', loaded?.byHand)
+  p.check(loaded?.overloaded?.weary && loaded.overloaded.red && loaded.overloaded.foot && loaded.overloaded.warned === 1, 'past double her RESOLVE the chip reads Overloaded in red, the count is red, and one warning is shown', loaded?.overloaded)
+  p.check(loaded?.opens && loaded.off, 'the chip opens the Purse, and with the setting off the note, the chip and the count against her RESOLVE are gone', { opens: loaded?.opens, off: loaded?.off })
   // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
   const chip = await page.evaluate(() => {
     const c = document.querySelector('.pc-sheet .pc-portrait-col > .pc-gift-chip')

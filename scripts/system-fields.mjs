@@ -144,8 +144,14 @@ export const rollFormula = roll => {
   return `${n}${size.toLowerCase()}${bonus ? ` + ${bonus}` : ''}`
 }
 
-/** What an item weighs in slots: its quantity times its weight, as the system's sheet shows it. */
-export const slotsOf = system => (Number(system?.quantity) || 0) * (Number(system?.weight) || 0)
+/**
+ * What an item weighs in slots: its quantity times its weight, as the system's sheet shows it. A spell
+ * has no quantity: it is one thing (a scroll, a loose page), so it counts its weight once.
+ */
+export const slotsOf = system => {
+  const quantity = system?.quantity == null ? 1 : (Number(system.quantity) || 0)
+  return quantity * (Number(system?.weight) || 0)
+}
 
 /** The dice a thing may roll, as `roll.diceSize` stores them; none is the empty string. */
 export const DIE_SIZES = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20']

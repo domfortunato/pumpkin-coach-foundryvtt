@@ -3,8 +3,8 @@
  * The dashboard's Party page (Air Bladder's Party sheet, ported; the user's ask, 2026-12-01): the
  * Game Master's table of the party, one row a Princess, in marching order. The roster is the Actors
  * folder named Party (Air Bladder's way: the GM benches a Princess by moving her out), found by the
- * system's flag first, then by its name. Every cell reads what her sheet shows; the one rule here is
- * the book's carrying limit, double her Resolve, which the sheet does not show.
+ * system's flag first, then by its name. Every cell reads what her sheet shows; her load counts her
+ * things and spells as the sheet does (encumbrance.mjs), against double her RESOLVE, the most she may carry.
  *
  * Bulk buttons act on the ticked rows (the user's pick): an Ailment marked or cleared, and spent
  * Heart Dice and Gift Dice given back. Marking and restoring ask once, naming those they change;
@@ -18,7 +18,8 @@ import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
 import { currentSession, giftKeys, heartDiceFree, heartKeys } from '../sheet/rolls.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf } from '../system-fields.mjs'
+import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
@@ -117,7 +118,7 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
     virtues,
     armor: Number(sys.armor?.value) || 0,
     coins: coins ?? '',
-    carry: carryOf(gear.reduce((s, i) => s + slotsOf(i.system), 0), resolve),
+    carry: carryOf(loadOf(actor.items), resolve),
     heart: diceLeft(sys.heartDice, heartKeys(actor)),
     giftDice: diceLeft(sys.giftDice, giftKeys(actor)),
     light: lights.length

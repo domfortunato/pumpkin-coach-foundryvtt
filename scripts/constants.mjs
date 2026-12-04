@@ -38,6 +38,8 @@ export const SETTINGS = {
   heartSession: 'heart-session',
   /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */
   trackDice: 'track-dice',
+  /** Encumbrance (encumbrance.mjs): the Purse's note and count, the Encumbered chip, and Weary by her load. */
+  encumbrance: 'encumbrance',
   /** The GM's portrait folder and the cached list of its pictures (portraits/folder.mjs). */
   portraitFolder: 'portrait-folder',
   portraitList: 'portrait-list',

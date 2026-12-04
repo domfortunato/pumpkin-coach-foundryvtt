@@ -12,6 +12,7 @@
  */
 import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
+import { loadOf, loadState } from '../encumbrance.mjs'
 import { levelChange, markRaise } from '../chargen/level-fields.mjs'
 
 const fields = foundry.data.fields
@@ -114,7 +115,8 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
 
   /**
    * Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs
-   * armorFrom); and the extra Gift Die her Robes & Hats give while she wears no armor (giftDieFromItems).
+   * armorFrom); the extra Gift Die her Robes & Hats give while she wears no armor (giftDieFromItems);
+   * and her load against her RESOLVE (encumbrance.mjs), `load`, derived only.
    */
   prepareDerivedData () {
     super.prepareDerivedData()
@@ -125,6 +127,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     this.armor.worn = armor.worn
     this.armor.overridden = armor.overridden
     this.armor.fromGift = armor.fromGift
+    this.load = loadState(loadOf(items), this.virtues?.resolve?.value)
   }
 }
 

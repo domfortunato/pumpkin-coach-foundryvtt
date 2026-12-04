@@ -38,6 +38,7 @@ import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
 import { serial } from '../serial.mjs'
+import { encumbranceOn } from '../encumbrance-hooks.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
@@ -140,6 +141,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       openGifts: PrincessSheet.#onOpenGifts,
       // The Virtues page's Cursed chip opens the Special page, where her curses are (curses.mjs).
       openSpecial: PrincessSheet.#onOpenSpecial,
+      // Its Encumbered chip opens the Purse, where her things are (encumbrance.mjs).
+      openPurse: PrincessSheet.#onOpenPurse,
       curseRoll: editable(PrincessSheet.#onCurseRoll),
       // The portrait picker and its die (portraits/; Air Bladder's, ported).
       editPortrait: editable(PrincessSheet.#onEditPortrait),
@@ -350,6 +353,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       giftTalentsLine: gift?.talents.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(gift.talents) : '',
       gear,
       slots: gear.reduce((n, i) => n + i.slots, 0),
+      // Her load against her RESOLVE while the GM's encumbrance setting is on (encumbrance.mjs): the
+      // Purse's note and count, and the Virtues page's Encumbered chip.
+      load: !limited && encumbranceOn() ? (actor.system.load ?? null) : null,
       features: this.#items(ITEM_TYPES.feature),
       // Her curses (curses.mjs): the Special page's fold, and the Virtues page's Cursed chip.
       curses: limited ? null : cursesView(actor, { editable: this.isEditable })
@@ -854,6 +860,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.changeTab('special', 'primary')
     const fold = this.element.querySelector('.pc-curses-fold')
     if (fold) fold.open = true
+  }
+
+  /** The Encumbered chip opens the Purse. */
+  static #onOpenPurse () {
+    this.changeTab('purse', 'primary')
   }
 
   /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */

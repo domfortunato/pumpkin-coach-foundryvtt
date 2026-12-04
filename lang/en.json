@@ -53,7 +53,9 @@
       "Dashboard": "Game Master's dashboard",
       "DashboardHint": "A button at the top of the left column opens the Game Master's dashboard: the party's table, and every roll table to roll or show.",
       "TrackDice": "Keep track of spent dice",
-      "TrackDiceHint": "A Gift Dice roll ticks the dice that showed 4 to 6 as used up, and a Heart Dice roll ticks the dice rolled. The Princess sheet gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating a meal from her Purse."
+      "TrackDiceHint": "A Gift Dice roll ticks the dice that showed 4 to 6 as used up, and a Heart Dice roll ticks the dice rolled. The Princess sheet gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating a meal from her Purse.",
+      "Encumbrance": "Encumbrance",
+      "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -412,6 +414,10 @@
       "Curses": "Curses",
       "CursesCount": "Curses ({n})",
       "Cursed": "Cursed",
+      "Encumbered": "Encumbered",
+      "EncumberedTip": "Carrying {load}, and her RESOLVE is {limit}: Weary while she travels. Click to open the Purse.",
+      "Overloaded": "Overloaded",
+      "OverloadedTip": "Carrying {load}, more than double her RESOLVE ({max}): something has to stay behind. Click to open the Purse.",
       "CursedTip": "Cursed: {names}. Click to open the Special page.",
       "CursedTipNpc": "Cursed: {names}.",
       "CurseN": "Curse {n}",
@@ -589,7 +595,7 @@
       "weight": "Slots: the item's weight times how many she carries.",
       "quantity": "How many she carries, or for a thing with uses (a light, food, arrows), the uses left, spent and restored with the row's - and +. Click the number to change it or to give a thing uses; a weapon's or armor's quantity is changed on its sheet.",
       "roll": "The item's die, set on its sheet. Click it to roll it into the chat.",
-      "slots": "The slots all her items take together.",
+      "slots": "What all her things and spells count together: the Weight column, added up.",
       "rollRest": "Rolls every step that has nothing yet, in the book's order, and whispers a card of the rolls.",
       "market": "The marketplace: buy her things with the coins in her purse.",
       "leaveMode": "Leaves creation mode. Her record stays with her, so the wand in the title bar can turn the mode on again.",
@@ -745,7 +751,7 @@
         "Armor": "Armor",
         "Coins": "Coins",
         "Carry": "Carried",
-        "CarryTip": "Slots carried, of double her Resolve, the most the book lets her carry",
+        "CarryTip": "Slots carried, of double her RESOLVE, the most she may carry. Amber past her RESOLVE, when she is Weary while she travels; red past double.",
         "HeartTip": "Heart Dice left of those she has",
         "GiftDiceTip": "Gift Dice left of those she has",
         "LightHead": "Uses of light left: candles, torches, lamp oil",
@@ -872,6 +878,11 @@
       "Things": "Things",
       "AddThing": "Add a thing",
       "Features": "Features"
+    },
+    "Load": {
+      "Note": "Her RESOLVE ({limit}) is how many things she can hold at once. Travelling with more than that leaves her Weary, and double her RESOLVE ({max}) is the most she may ever hold. A thing counts 1 and a bulky one 2; coins and small trinkets count 0. The Weight column shows what each one counts.",
+      "Foot": "Carried {n} of {limit} (at most {max})",
+      "Overloaded": "{name} carries {load}, more than double her RESOLVE ({max}): something has to stay behind."
     },
     "Rest": {
       "Button": "Rest",

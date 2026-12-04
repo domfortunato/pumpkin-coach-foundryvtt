@@ -31,6 +31,7 @@ import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
+import { registerEncumbrance } from './encumbrance-hooks.mjs'
 import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
@@ -221,6 +222,21 @@ Hooks.once('init', () => {
       for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
     }
   })
+  // Encumbrance (the maintainer's ask, 2026-12-04; encumbrance.mjs): the Purse's note and count against
+  // her RESOLVE, the Encumbered chip, and Weary ticked and unticked by her load.
+  game.settings.register(SYSTEM_ID, SETTINGS.encumbrance, {
+    name: 'PUMPKINCOACH.Settings.Encumbrance',
+    hint: 'PUMPKINCOACH.Settings.EncumbranceHint',
+    scope: 'world',
+    config: true,
+    restricted: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+    }
+  })
+  registerEncumbrance()
   game.settings.registerMenu(SYSTEM_ID, 'import', {
     name: 'PUMPKINCOACH.Import.MenuName',
     label: 'PUMPKINCOACH.Import.MenuLabel',

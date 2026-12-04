@@ -4,6 +4,7 @@
  * sheet are the model (the user's ask, 2026-12-01); the rules are Perils & Princesses' own.
  */
 import { ALL_SPECS, sectionOf, sectionOrder, specByKey } from '../rulebook/catalogue.mjs'
+import { loadState } from '../encumbrance.mjs'
 
 /* -------------------------------------------- */
 /*  The Party page                              */
@@ -44,12 +45,12 @@ export const movedInOrder = (ids, from, to) => {
 export const hpTone = (value, max) => value <= 0 ? 'alert' : value < max ? 'warn' : ''
 
 /**
- * What she carries against what she may: the book's rule is no more items than double her Resolve.
- * Red past it, amber at it exactly.
+ * What she carries against what she may (encumbrance.mjs, as her sheet counts it): the most is double
+ * her RESOLVE. Amber past her RESOLVE (Weary while she travels), red past double.
  */
 export const carryOf = (slots, resolve) => {
-  const max = 2 * Math.max(0, Number(resolve) || 0)
-  return { used: slots, max, tone: slots > max ? 'alert' : slots === max ? 'warn' : '' }
+  const load = loadState(slots, resolve)
+  return { used: load.load, max: load.max, tone: load.tone }
 }
 
 /**

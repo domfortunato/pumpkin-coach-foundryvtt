@@ -448,6 +448,26 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a
   shield (a shield, by the plain word, is no armor worn; it counts toward the Gift's value, not on
   top). The shield's tooltip says the Gift gives it; a typed value still wins.
+- **Encumbrance** (the maintainer's ask, 2026-12-04; core printed page 34; `encumbrance.mjs` pure,
+  `encumbrance-hooks.mjs` the hooks; setting `encumbrance`, world, on by default): her RESOLVE is how
+  many things she may carry, past it she is Weary while she travels, and double it is the most. Her
+  load is `slotsOf` (quantity × weight) over her `item` and `spell` items (a spell has no quantity:
+  it counts its weight once; features count nothing), derived as `system.load` in
+  `CharacterData.prepareDerivedData` (`{ load, limit, max, over, overloaded, tone }`), never stored.
+  The Purse has a note on top in the system's own words (no book text) and its foot reads "Carried
+  n of RESOLVE (at most double)", amber past RESOLVE and red past double; the Virtues page has an
+  **Encumbered** chip after the Cursed chip (the Cursed chip's pill), **Overloaded** and red past
+  double, which opens the Purse (`openPurse`). **The maintainer's rulings:** the load ticks the
+  stored `system.ailments.weary` and marks it (`flags.pumpkin-coach.wearyFromLoad`); back within
+  RESOLVE, Weary is unticked **only when the load ticked it**, so a Weary from a Mishap or a forced
+  march stays (a hand-ticked Weary carries no mark); a mark whose Weary was cleared (by hand, by Rest
+  or by Picnic) is dropped at the next change. **Past double: warn, never block**: buying, giving,
+  drops and creation are never refused; the client that made the change is warned once per batch.
+  Only that client acts (`userId === game.user.id`), on a thing created, deleted or changed in
+  weight, quantity or type, a Princess created, or her RESOLVE changed; an Ailment change alone is
+  never answered, so a hand unticking Weary is not fought (the next load change applies the rule
+  again). **No backfill** when the setting is first turned on: each Princess follows at her next
+  load change. With it off: no note, no chip, no automatic Weary, the Purse's plain slot count.
 - **Core's Create Actor asks how to make a Princess** (the maintainer's ask, 2026-12-02;
   `chargen/core-create.mjs`): on the creating client, for a Princess with no creation record, while
   the creation feature is on and the user may use it, a dialog offers **Randomly Generate**
@@ -750,8 +770,9 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   when Princesses with a player are outside it, the page offers to make or fill it (asks once, naming
   them). Rows in the marching order (the internal world setting `party-marching-order`, ids leader
   first; a stale id is skipped), dragged to reorder; an item dropped on a row is copied to her. Every
-  cell reads what her sheet shows; the one rule computed here is the book's carrying limit, double
-  her Resolve (red past it, amber at it). Colour does the warning: red at no Heart Points, no dice
+  cell reads what her sheet shows; Carried is her load as the sheet counts it (things and spells,
+  `encumbrance.mjs`) of double her RESOLVE, amber past her RESOLVE and red past double, as the
+  sheet's Purse shows it since encumbrance (2026-12-04; it was amber only at double). Colour does the warning: red at no Heart Points, no dice
   left, no meals, no light uses, any Trauma; amber below her most Heart Points. The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and every spent Heart Die and Gift Die given
@@ -1266,7 +1287,8 @@ their roll, the Innate Abilities as cards, Special Abilities (one per level, tho
 Princess's level folded away), the Mishaps table in a closed fold, its talents and items, and the
 other-talents editor. Purse:
 the items (picture posts the card, name, slots = quantity × weight,
-quantity, the die rolls, edit, delete; rows draggable; the slots carried summed). Special: the
+quantity, the die rolls, edit, delete; rows draggable; the slots carried summed, against her RESOLVE
+while encumbrance is on). Special: the
 features the same way. A viewer with Limited permission sees the head and Story only; a page a
 render no longer has (the owner's pages once a viewer is lowered to Limited, the Creation page
 once the mode goes off) leaves the DOM, since core keeps a skipped part's old element. A viewer

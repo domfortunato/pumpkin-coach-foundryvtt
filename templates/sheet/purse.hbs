@@ -4,13 +4,16 @@
       quantity, or a consumable's uses as marks with Air Bladder's - and + among the controls, either
       a button that opens the count dialog (count-dialog.mjs); a spent consumable faded, with a Spent
       chip and Throw away in place of its -; a weapon's attack d20 beside its die; give, edit,
-      delete), and under it the drag hint and the slots carried. Magic (sheet/magic.mjs, Air Bladder's grimoire rows): a scroll's
+      delete), and under it the drag hint and the slots carried (while the GM's encumbrance setting is on, a
+      note on top that tells how much she may carry, and the count against her RESOLVE, amber past it and
+      red past double: encumbrance.mjs). Magic (sheet/magic.mjs, Air Bladder's grimoire rows): a scroll's
       and a spell's name after Air Bladder's prefix, a thing's own Gift Dice as a chip, the cast (Air Bladder's sparkling hand),
       a recharge, a spell's "Into the grimoire" (Air Bladder's Transmute), and a grimoire's or relic's pages indented under its
       row with a Page chip, each opening its range, save and text. A thing with a description glows on hover, and its
       name opens the description on the line under its row (the user's ask, 2026-12-03). --}}
 {{#*inline "pcCount"}}{{#if uses}}<span class="pc-uses">{{#if marks}}{{#each marks}}<i class="{{#if this}}fa-solid{{else}}fa-regular{{/if}} fa-circle" aria-hidden="true"></i>{{/each}}{{else}}{{uses.value}}/{{uses.max}}{{/if}}</span>{{else}}{{quantity}}{{/if}}{{/inline}}
 <section class="tab pc-tab pc-tab-purse {{tab.cssClass}}" data-group="primary" data-tab="purse">
+  {{#if load}}<p class="pc-hint pc-load-note"><i class="fa-solid fa-weight-hanging" inert></i> {{localize "PUMPKINCOACH.Load.Note" limit=load.limit max=load.max}}</p>{{/if}}
   <div class="pc-block pc-items pc-items-gear">
     <div class="pc-items-top">
       <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Purse.Item"}}</span>
@@ -59,7 +62,7 @@
     {{/each}}
     <div class="pc-items-foot">
       {{#if editable}}<span class="pc-hint pc-drag-hint"><i class="fa-solid fa-up-down" inert></i> {{localize "PUMPKINCOACH.Sheet.DragHint"}}</span>{{/if}}
-      <span class="pc-slots" data-pc-tip="slots">{{localize "PUMPKINCOACH.Sheet.Purse.Slots" n=slots}}</span>
+      {{#if load}}<span class="pc-slots pc-load-foot{{#if load.tone}} pc-tone-{{load.tone}}{{/if}}" data-pc-tip="slots">{{localize "PUMPKINCOACH.Load.Foot" n=load.load limit=load.limit max=load.max}}</span>{{else}}<span class="pc-slots" data-pc-tip="slots">{{localize "PUMPKINCOACH.Sheet.Purse.Slots" n=slots}}</span>{{/if}}
     </div>
   </div>
 </section>

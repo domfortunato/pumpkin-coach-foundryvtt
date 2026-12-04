@@ -696,6 +696,9 @@
 .pc-sheet button.pc-cursed-chip { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
 .pc-sheet button.pc-cursed-chip:hover, .pc-sheet button.pc-cursed-chip:focus-visible { outline: none; background: var(--pc-soft); transform: translateY(-1px); box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent); }
 .pc-cursed-chip i { margin: 0; }
+/* Encumbered (encumbrance.mjs): the Cursed chip's pill; Overloaded, past double her RESOLVE, in the alert red. */
+.pc-sheet .pc-cursed-chip.pc-overloaded { border-color: var(--pc-failure); color: var(--pc-failure); text-shadow: none; }
+.pc-sheet button.pc-cursed-chip.pc-overloaded:hover, .pc-sheet button.pc-cursed-chip.pc-overloaded:focus-visible { box-shadow: 0 0 6px var(--pc-failure), 0 0 14px var(--pc-failure); }
 
 /* Buttons: Air Bladder's 34px, with the theme's border. */
 .pc-sheet .pc-button {
@@ -853,6 +856,11 @@
 .pc-sheet .pc-item:hover .pc-controls { opacity: 1; }
 .pc-sheet .pc-items-foot { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 2px; }
 .pc-sheet .pc-items-foot .pc-slots { margin-left: auto; font-size: 14px; color: var(--pc-ink-soft); }
+/* Her load against her RESOLVE: amber past it, red past double (the dashboard's tones). */
+.pc-sheet .pc-items-foot .pc-slots.pc-tone-warn { color: #9a6a1c; font-weight: 700; }
+.pc-sheet .pc-items-foot .pc-slots.pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
+.pc-sheet .pc-load-note { margin: 0 0 8px; }
+.pc-sheet .pc-load-note i { margin-right: 4px; font-style: normal; }
 .pc-sheet .pc-drag-hint { display: inline-flex; align-items: center; gap: 4px; }
 .pc-sheet .pc-drag-hint i { opacity: 0.7; }
 .pc-sheet .pc-empty { padding: 4px; }
