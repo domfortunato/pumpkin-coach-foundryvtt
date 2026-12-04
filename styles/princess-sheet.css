@@ -938,30 +938,38 @@
 .pc-themed.application > .window-content button:hover, .pc-themed.application > .window-content button:focus-visible { background: var(--pc-accent); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
 .pc-themed.application > .window-content .form-footer button[autofocus], .pc-themed.application > .window-content .form-footer button.default { border-width: 2px; font-weight: 700; }
 
-/* Chat cards, in the theme of the Princess who speaks them (sheet/theme.mjs). */
+/* Chat cards, in the theme of the Princess who speaks them (sheet/theme.mjs). Their lines are in the
+   body face at 15px, so they read at a glance and never fall back to core's chat face (the maintainer's
+   pick of a live trial, 2026-12-04). */
 .pc-chat {
   padding: 8px 10px;
   border: 4px double var(--pc-edge);
   border-radius: 8px;
   background: var(--pc-paper);
   color: var(--pc-ink);
+  font-family: var(--pc-body);
+  font-size: 15px;
+  line-height: 1.45;
 }
 .pc-chat .pc-chat-title {
   margin: 0 0 4px;
   border-bottom: 2px solid var(--pc-accent);
   font-family: var(--pc-display);
-  font-size: var(--font-size-18, 18px);
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--pc-ink);
 }
-.pc-chat .pc-chat-line { margin: 0; font-size: var(--font-size-12, 12px); }
+.pc-chat .pc-chat-line { margin: 0; font-size: 15px; line-height: 1.45; }
+/* The outcome: a long one wraps onto lines that do not overlap. */
 .pc-chat .pc-chat-result {
   margin: 4px 0 0;
   text-align: center;
   font-family: var(--pc-display);
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: 1px;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
 }
 .pc-chat .pc-success { color: #4a5d4e; }
 .pc-chat .pc-failure { color: #8e444a; }
@@ -981,7 +989,9 @@
 }
 .pc-chat .pc-crit-success { background: var(--pc-success, #4a5d4e); }
 .pc-chat .pc-crit-failure { background: var(--pc-failure, #8e444a); }
-.pc-chat .pc-gift-ability { margin-top: 4px; }
+/* A Gift ability's words, set off on a panel tinted with the theme's accent (the paper is a picture, so
+   the tint is mixed with transparent). */
+.pc-chat .pc-gift-ability { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--pc-accent) 18%, transparent); }
 /* A friend's Heart Dice on a Virtue test (heart-help-card.mjs): the lines taken off, and the button. */
 .pc-chat .pc-heart-helps { margin: 4px 0; }
 .pc-chat .pc-heart-help-line i { color: var(--pc-failure); }
