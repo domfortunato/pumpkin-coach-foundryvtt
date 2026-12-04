@@ -450,9 +450,13 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   top). The shield's tooltip says the Gift gives it; a typed value still wins.
 - **Core's Create Actor asks how to make a Princess** (the maintainer's ask, 2026-12-02;
   `chargen/core-create.mjs`): on the creating client, for a Princess with no creation record, while
-  the creation feature is on and the user may use it, a dialog offers Roll her up (`rollRest`: every
-  step), Build her by hand (the mode on, `handBuilt`) or Leave her as she is, **the default** (review #4: Enter never rolls over a Princess). Leave marks
-  her `chargen.left`, a copy made by core's Duplicate or from a compendium (`_stats.duplicateSource`,
+  the creation feature is on and the user may use it, a dialog offers **Randomly Generate**
+  (`rollRest`: every step; **the default**, since she is brand new and nothing is lost) or **Choose
+  results** (the mode on, `handBuilt`). Closing it (× or Escape) leaves her blank and marks her
+  `chargen.left` (the maintainer's ask, 2026-12-04, which dropped the third button, Leave her as she
+  is, and its default). Core draws the new sheet only after the creation, so the dialog waits for
+  her sheet's first render (3 s at most: a creation that draws no sheet still asks), then opens beside
+  it (its detached window too) and in front of it. A copy made by core's Duplicate or from a compendium (`_stats.duplicateSource`,
   `compendiumSource`) is never asked about, and only the tab that created her asks (a mark set in
   `preCreateActor`, kept by that tab alone). **A default name is no
   name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the

@@ -359,10 +359,9 @@
         "bonusItem": "Nothing could be drawn from \"{table}\" for the bonus item."
       },
       "HowTitle": "A new Princess",
-      "HowAsk": "How would you like to make her? Roll her up from your rulebook's tables, build her by hand step by step, or leave her as she is.",
-      "HowRoll": "Roll her up",
-      "HowHand": "Build her by hand",
-      "HowLeave": "Leave her as she is"
+      "HowAsk": "How would you like to make her? Randomly generate her from your rulebook's tables, or choose each result yourself, step by step.",
+      "HowRoll": "Randomly Generate",
+      "HowHand": "Choose results"
     },
     "Sheet": {
       "Label": "Princess sheet",

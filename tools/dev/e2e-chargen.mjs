@@ -150,8 +150,8 @@ try {
   }, `${PROBE_TAG} pick`)
   if (picked) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), picked.id))
   p.check(picked?.dialog && picked.result === null && picked.same && picked.items === 0, "the picker's Cancel takes nothing: the step stays as it was", picked)
-  // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and "Roll her
-  // up" rolls every step, her name included (a default name is no name).
+  // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and Randomly
+  // Generate rolls every step, her name included (a default name is no name).
   const coreMade = await page.evaluate(async () => {
     const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
     const end = Date.now() + 8000
@@ -166,33 +166,42 @@ try {
     if (!a || a.name === 'Princess' || a.items.size === 0) return null
     return { name: a.name, items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
   }, coreMade?.id, { timeout: scaled(20000) })
-  p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Roll her up gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
-  // Leave her as she is is the default (Enter rolls nothing), and marks her: a copy made by core's
-  // Duplicate is not asked about.
+  p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Randomly Generate gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
+  // Made as core's Create Actor makes her (the sheet drawn after the creation): the dialog waits for her
+  // sheet and opens in front of it, with two buttons, Randomly Generate the default; closing it leaves
+  // her blank and marked, and a copy made by core's Duplicate is not asked about.
   const left = await page.evaluate(async () => {
     // Only a dialog that was not open before counts: one left over from an earlier check is not hers.
-    const open = () => [...document.querySelectorAll('.application.pc-dialog button[data-action="leave"]')]
+    const open = () => [...document.querySelectorAll('.application.pc-dialog button[data-action="roll"]')].map(b => b.closest('.application'))
     const wait = async (ms, seen) => {
       const end = Date.now() + ms
       let el = null
-      while (Date.now() < end && !(el = open().find(b => !seen.includes(b)))) await new Promise(resolve => setTimeout(resolve, 100))
+      while (Date.now() < end && !(el = open().find(d => !seen.includes(d)))) await new Promise(resolve => setTimeout(resolve, 100))
       return el
     }
     const before = open()
-    const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
-    const leave = await wait(8000, before)
-    const isDefault = Boolean(leave?.classList.contains('default') || leave?.autofocus)
-    leave?.click()
+    const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' }, { renderSheet: false })
+    a.sheet.render(true)
+    const dialog = await wait(8000, before)
+    const z = el => Number(window.getComputedStyle(el).zIndex) || 0
+    const sheetEl = a.sheet.element
+    const buttons = [...(dialog?.querySelectorAll('footer button') ?? [])]
+    const labels = buttons.map(b => b.textContent.trim())
+    const rollDefault = Boolean(dialog?.querySelector('button[data-action="roll"]')?.classList.contains('default') || dialog?.querySelector('button[data-action="roll"]')?.autofocus)
+    const inFront = Boolean(dialog && sheetEl && a.sheet.rendered && z(dialog) > z(sheetEl))
+    dialog?.querySelector('[data-action="close"]')?.click()
     const end = Date.now() + 5000
     while (Date.now() < end && !game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left) await new Promise(resolve => setTimeout(resolve, 100))
+    await a.sheet.close()
     const copy = await game.actors.get(a.id).clone({ name: 'Princess (copy)' }, { save: true, addSource: true })
-    const opened = open().length
-    const again = await wait(2500, open())
-    again?.closest('.application')?.querySelector('button[data-action="leave"]')?.click()
-    return { ids: [a.id, copy?.id], asked: Boolean(leave), isDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again), before: before.length, opened }
+    const again = await wait(4000, open())
+    again?.querySelector('[data-action="close"]')?.click()
+    return { ids: [a.id, copy?.id], asked: Boolean(dialog), inFront, labels, rollDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again) }
   })
   for (const id of left?.ids ?? []) if (id) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), id))
-  p.check(left?.asked && left.isDefault && left.marked && left.items === 0 && !left.copyAsked, 'Leave her as she is is the default and marks her, and her copy is not asked about', left)
+  const wantLabels = await page.evaluate(() => ['PUMPKINCOACH.Chargen.HowRoll', 'PUMPKINCOACH.Chargen.HowHand'].map(k => game.i18n.localize(k)))
+  p.check(left?.asked && left.inFront && left.rollDefault && JSON.stringify(left.labels) === JSON.stringify(wantLabels), 'the new-Princess dialog opens in front of her sheet, with Randomly Generate (the default) and Choose results', left)
+  p.check(left?.marked && left.items === 0 && !left.copyAsked, 'closing the dialog leaves her blank and marked, and her copy is not asked about', left)
 } catch (err) {
   await p.threw(err)
 }
