@@ -200,25 +200,23 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
 }
 
 /**
- * The abilities a Gift Dice roll may be for (the maintainer's ask, 2026-12-04): her Innate Abilities,
- * then her unlocked Special Abilities, as the Gifts page shows them (giftView: the level-up's picks
- * applied, the locked ones left out), named and worded as the GM's tables have them. [] with no Gift
- * or no tables built.
+ * The abilities a Gift Dice roll may be for (the maintainer's ask, 2026-12-04): her unlocked Special
+ * Abilities, as the Gifts page shows them (giftView: the level-up's picks applied, the locked ones
+ * left out), named and worded as the GM's tables have them. Her Innate Abilities are not offered (the
+ * maintainer's ruling, 2026-12-04): by the core book's Gift pages they need no dice, and only Special
+ * Abilities spend them. [] with no Gift or no tables built.
  */
 export const giftAbilities = actor => {
   const view = giftView(actor)
   if (!view) return []
   const row = (group, r, i) => ({ id: `${group}:${i}`, group, name: String(r.name || r.text || '').trim(), text: String(r.text ?? '') })
-  return [
-    ...view.innate.map((r, i) => row('innate', r, i)),
-    ...view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(Boolean)
-  ].filter(a => a.name)
+  return view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(a => a?.name)
 }
 
 /**
  * Asks which ability the Gift Dice are for and how many to roll: { count, ability } (ability null
- * for Other), or null when dismissed. Other comes first and is the default; then her Innate and
- * her unlocked Special Abilities, each group under its heading.
+ * for Other), or null when dismissed. Other comes first and is the default; then her unlocked
+ * Special Abilities under their heading.
  */
 const askGiftDice = async (actor, { value, max, from }) => {
   const esc = foundry.utils.escapeHTML
@@ -230,7 +228,7 @@ const askGiftDice = async (actor, { value, max, from }) => {
   }
   const content = `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbility'))}</label>` +
     `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
-    group('innate', 'PUMPKINCOACH.Sheet.Innate') + group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
+    group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
     `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }))}</label>` +
     `<div class="form-fields"><input type="number" name="count" value="${Math.min(top, Number(value) || 1)}" min="1" max="${top}" step="1" autofocus></div></div>`
   const result = await foundry.applications.api.DialogV2.input({

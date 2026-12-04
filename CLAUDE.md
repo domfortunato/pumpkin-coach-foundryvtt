@@ -465,6 +465,12 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   one card's helps one at a time (`serial`). The card then shows "Rolled n", each Heart Die taken
   off, "Now n", and the outcome as it stands (`helpedOutcome`). With no one to write it, the user is
   told; the die stays spent and its card posted.
+- **The Gift Dice dialog asks which ability the roll is for** (the maintainer's ask, 2026-12-04;
+  `giftAbilities`, `askGiftDice` in `sheet/rolls.mjs`): Other first and the default, then her
+  unlocked Special Abilities as the Gifts page shows them (the level-up's picks applied). **Never her
+  Innate Abilities** (the maintainer's ruling, the same day): by the core book's Gift pages they need
+  no dice, and only Special Abilities spend them. The ability picked heads the card, its words the
+  GM's table's with each [SUM] and [DICE] filled from the roll, bold in brackets (`tokenSegments`).
 - **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
   Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a
