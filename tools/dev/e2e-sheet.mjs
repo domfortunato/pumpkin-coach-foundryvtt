@@ -94,7 +94,7 @@ try {
   p.check(virtues.length === 3 && virtues.every(v => v.d20), 'each Virtue name has the d20 that tests it', virtues.map(v => v.d20))
   p.check(virtues.every(v => v.fromTable && v.tip > 0 && v.examples >= 2), "each Virtue's tip and examples come from the GM's Virtue Examples table", virtues.map(v => [v.tip > 0, v.examples]))
 
-  // The first sheet's shape at the original width: a 180px portrait, the three Virtues side by side (68px
+  // The first sheet's shape at the original width: a 140px portrait, the three Virtues side by side (68px
   // circles with the examples under the name), and beneath them the Heart Points bar with its fill and
   // steps, and the Ailments and Trauma as boxes.
   const layout = await page.evaluate((id) => {
@@ -150,9 +150,9 @@ try {
       noHeartHint: !el.querySelector('.pc-heart-hint'),
       heartOneLine: (() => {
         const box = q => el.querySelector(`.pc-head .pc-heart-dice ${q}`)?.getBoundingClientRect()
-        const [t, d, b] = [box('.pc-dice-title'), box('.pc-face-boxes'), box('.pc-roll-heart')]
+        const [t, b, g] = [box('.pc-heart-top .pc-dice-title'), box('.pc-heart-top .pc-roll-heart'), box('.pc-heart-groups')]
         const mid = r => r.top + r.height / 2
-        return Boolean(t && d && b) && Math.abs(mid(t) - mid(d)) <= 8 && Math.abs(mid(d) - mid(b)) <= 8 && d.left >= t.right - 1 && b.left >= d.right - 1
+        return Boolean(t && b && g) && Math.abs(mid(t) - mid(b)) <= 8 && b.left >= t.right - 1 && g.top >= Math.max(t.bottom, b.bottom) - 1
       })(),
       hearts: el.querySelectorAll('.pc-head .pc-heart-die .pc-die-face i.fa-dice-d4').length,
       heartEmblem: el.querySelectorAll('.pc-head .pc-heart-dice .pc-dice-row > i.pc-dice-emblem.fa-heart:first-child').length,
@@ -175,7 +175,7 @@ try {
     }
   }, id)
   p.check(layout.width === 700 && layout.circle === 88 && layout.examplesBelow === true, "the first sheet's shape at its width: 700 wide, 88px Virtue circles, the examples under the name", layout)
-  p.check(layout.columns === true && layout.underBelow === true && layout.portrait === 180, 'the three Virtues stand side by side with the rest beneath, and the portrait is 180px', layout)
+  p.check(layout.columns === true && layout.underBelow === true && layout.portrait === 140, 'the three Virtues stand side by side with the rest beneath, and the portrait is 140px', layout)
   p.check(layout.hp === 56 && layout.fillOk === true && layout.ailments === 3 && layout.trauma === 3, 'the Heart Points bar is 56px with its fill, and the Ailments and Trauma are boxes', layout)
   p.check(layout.statesLine === true, 'the Ailments and then the Trauma run one line across, under the bar and Armor', layout.statesLine)
   p.check(layout.ailmentTips === 3, "each Ailment's tip (what it does, how it ends) comes from the GM's Ailments table", layout.ailmentTips)
@@ -184,7 +184,7 @@ try {
   p.check(layout.heartInHead && layout.heartBoxes === layout.heartWant && layout.hearts >= layout.heartWant && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, a d4 for each die she has, and their roll', layout)
   p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
   p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
-  p.check(layout.heartOneLine, 'the Heart Dice are one line: the title, the dice right after it, then Roll', layout.heartOneLine)
+  p.check(layout.heartOneLine, 'the Heart Dice are the title and Roll on one line, over the dice in their groups', layout.heartOneLine)
   p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0 && layout.levelSelect === 1, "the bar says Heart Points whole, the slots line is gone, and the head's one select is the GM's level", layout)
   // A long name shrinks to fit its bar, and the bar keeps its height. Typed only (an input event, never
   // a change), so nothing is written: the sheet submits on change.
@@ -1077,6 +1077,8 @@ try {
   }, { id, rolls: systemScript('sheet/rolls.mjs') }, { timeout: 8000 })
   p.check(careInput && Boolean(care) && care.careDrawn === 3 && care.lastThree === 'care1,care2,care3' && care.levelLabel,
     'with the Self-Care award on, a count of 3 draws three Self-Care dice in their own group at the end of her pool', care)
+  // The dice an earlier roll spent stay spent: only the die this roll spends counts.
+  const spentBefore = await page.evaluate((id) => Object.entries(game.actors.get(id).system.heartDice).filter(([, v]) => v).map(([k]) => k), id)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
   await page.locator('.application.pc-dialog .pc-dice-picker').first().waitFor({ state: 'visible', timeout: scaled(10000) })
   const offered = await page.evaluate(() => {
@@ -1087,11 +1089,12 @@ try {
   p.check(Boolean(care) && offered.dice === care.want && offered.picked === 1 && offered.glyph, 'the Heart Dice roll draws her unspent dice of the whole pool as d4s, one picked at first', { ...offered, want: care?.want })
   await until(page, () => !document.querySelector('.application.pc-dialog .pc-dice-picker'), null, { timeout: 8000 })
   // With spent dice kept track of (on at first), the die rolled is a Self-Care one: they go first.
-  const careFirst = await until(page, (id) => {
+  const careFirst = await until(page, ({ id, was }) => {
     const h = game.actors.get(id).system.heartDice
-    return Object.values(h).filter(Boolean).length === 1 ? { care3: h.care3 } : null
-  }, id, { timeout: 8000 })
-  p.check(Boolean(careFirst?.care3), 'a Heart Dice roll spends a Self-Care die first, from the end of the row', careFirst)
+    const now = Object.keys(h).filter(k => h[k] && !was.includes(k))
+    return now.length === 1 ? { spent: now[0] } : null
+  }, { id, was: spentBefore }, { timeout: 8000 })
+  p.check(careFirst?.spent === 'care3', 'a Heart Dice roll spends a Self-Care die first, from the end of the row', careFirst)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
   const locked = await until(page, async (rolls) => {
     const { selfCareSettable } = await import(rolls)
@@ -1125,7 +1128,8 @@ try {
   await page.evaluate(async ({ id, off }) => {
     await game.settings.set('pumpkin-coach', 'track-dice', true)
     const a = game.actors.get(id)
-    await a.update({ ...off, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
+    // No Self-Care dice here (the count stays after the award goes off): a Rest gives back only Level dice, checked below.
+    await a.update({ ...off, 'system.selfCare': 0, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
     // Her kit's own food would be eaten first (her list's order): only the probe's food is left to eat.
     const kitFood = a.items.filter(i => /\b(rations?|food|meals?|provisions?|snacks?)\b/i.test(i.name)).map(i => i.id)
     if (kitFood.length) await a.deleteEmbeddedDocuments('Item', kitFood)

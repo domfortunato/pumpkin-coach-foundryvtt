@@ -111,6 +111,11 @@ try {
   await gm.evaluate((mid) => game.messages.get(mid)?.delete(), dmgId)
 
   // 4. A value written over since is left alone, and the dialog says so.
+  // The undone Rest left her Level die spent again, as it was before the Rest: give her dice back first.
+  await gm.evaluate((id) => {
+    const a = game.actors.get(id)
+    return a.update({ 'system.heartDice': Object.fromEntries(Object.keys(a._source.system.heartDice ?? {}).map(k => [k, false])) }, { pcSilent: true })
+  }, id)
   // Not awaited in the page: the count dialog waits for its OK, clicked here.
   await player.evaluate(({ id, rolls }) => { import(rolls).then(m => m.rollHeartDice(game.actors.get(id), { count: 1 })) }, { id, rolls: systemScript('sheet/rolls.mjs') })
   const pick = player.locator('.application.pc-dialog button[data-action="ok"]').first()
