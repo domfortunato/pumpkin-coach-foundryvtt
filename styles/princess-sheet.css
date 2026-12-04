@@ -425,7 +425,7 @@
 .pc-sheet .pc-box.pc-beyond { opacity: 0.45; }
 /* The Ailments and the Trauma, each in a panel washed in the theme's colour, their words as large as
    the Heart Points' (the user's ask, 2026-12-02): the heading 24px, each box's name 20px under it. */
-.pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 12px; margin-top: 8px; }
+.pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 12px; margin-top: 8px; }
 .pc-sheet .pc-state-group { display: flex; align-items: center; gap: 14px; padding: 6px 12px; border: 2px solid var(--pc-accent); border-radius: 6px; background: var(--pc-soft); }
 .pc-sheet .pc-state-group.pc-ailments { flex: 1 1 auto; }
 .pc-sheet .pc-state-group > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
@@ -724,6 +724,10 @@
 .pc-sheet button.pc-cursed-chip { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
 .pc-sheet button.pc-cursed-chip:hover, .pc-sheet button.pc-cursed-chip:focus-visible { outline: none; background: var(--pc-soft); transform: translateY(-1px); box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent); }
 .pc-cursed-chip i { margin: 0; }
+/* On the Virtues page the Cursed and Encumbered chips wrap to a line of their own, so they are small there
+   (the user's pick of a live trial, 2026-12-04): 28px tall, 16px words, 6px under the panels, so the page
+   still fits the 860 opening height with a chip shown. docs/design.md, the Cursed chip. */
+.pc-sheet .pc-states > .pc-cursed-chip { min-height: 28px; padding: 1px 10px; gap: 5px; font-size: 16px; line-height: 22px; text-shadow: 0 0 3px var(--pc-accent); }
 /* Encumbered (encumbrance.mjs): the Cursed chip's pill; Overloaded, past double her RESOLVE, in the alert red. */
 .pc-sheet .pc-cursed-chip.pc-overloaded { border-color: var(--pc-failure); color: var(--pc-failure); text-shadow: none; }
 .pc-sheet button.pc-cursed-chip.pc-overloaded:hover, .pc-sheet button.pc-cursed-chip.pc-overloaded:focus-visible { box-shadow: 0 0 6px var(--pc-failure), 0 0 14px var(--pc-failure); }

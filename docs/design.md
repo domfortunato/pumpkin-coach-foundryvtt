@@ -554,7 +554,11 @@ change and the content policy, which every note here assumes ("see Content polic
   behind same-named checkboxes in the form would be fragile. **The Cursed chip** (the user's pick of
   a chip on the Virtues page over a badge on the rail): after the Trauma panel in `.pc-states`,
   `fa-skull-crossbones`, its tooltip naming the curses, a click (`openSpecial`, `data-always-live`)
-  turning to the Special page with the fold open; on the NPC sheet a plain chip in the head. **Roll a
+  turning to the Special page with the fold open; on the NPC sheet a plain chip in the head. **Small on
+  the Virtues page** (the user's pick of a live trial, 2026-12-04, over the chip in the head or an opening
+  height of 906): the chips wrap to a line of their own under the panels, and at full size (36px, 10px
+  gap) that line made the page scroll 8px at the 860 opening height, so there they are 28px tall with
+  16px words, 6px under the panels, which leaves the page a few pixels of air. **Roll a
   random curse** (the user's reading of "a table of curses": the roll table already existed): the
   table's formula, the row found by range (`worldServices().draw` with the value, so a player needs
   no permission on the table), the row ticked with `pcSilent` (already on her, nothing written),

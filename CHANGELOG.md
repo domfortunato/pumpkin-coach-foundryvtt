@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: the Cursed and Encumbered chips on the Virtues page are smaller, so the page still fits the sheet's opening size when one shows.
+
 - 2026-12-04: goodies. When a Princess with the Kitchen Gift rolls her Gift Dice for the ability that bakes them, the dice pick the spell (her choice when several dice offer several) and a goodie appears in her Purse, holding that spell and the [SUM] and [DICE] of the roll. Its cast button eats it: the spell goes off with those numbers, no dice rolled, and the goodie is gone. A goodie can be given to another Princess, who can eat it. A Rest removes the goodies of whoever rests and says so on the Rest card. It needs the Gift's Special Abilities table and the Spells table built.
 
 - 2026-12-04: a Mishap's card does what the Mishap asks. On doubles, the Gift Dice card or the spell's card has a button for each thing the system can do for her: roll the damage and take it, tick the Ailment, roll a random curse or tick the one named, make the Wounded roll, heal, or roll a random spell. Each button works once, for whoever rolled or the Game Master. What only the table can settle stays words on the card. It goes with the Damage and Wounds setting.
