@@ -10,10 +10,11 @@
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 import { tokenSegments } from './gift-lookup.mjs'
+import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse', 'heart-help']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -119,7 +120,27 @@ export const cardView = (name, data, i18n) => {
   // A monster's one SAVE is tested as a Virtue is (rolls.mjs saveTest).
   const virtue = data.virtue === 'save' ? L('PUMPKINCOACH.Npc.Save') : data.virtue ? L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`) : ''
   switch (name) {
-    case 'virtue-test': return { virtue, value: data.value, success: data.success, crit: critView(data.natural, i18n), critHint: critHint(data.virtue, data.natural, i18n), ...modeView }
+    case 'virtue-test': {
+      const view = { virtue, value: data.value, success: data.success, crit: critView(data.natural, i18n), critHint: critHint(data.virtue, data.natural, i18n), ...modeView }
+      // Friends' Heart Dice (heart-help-card.mjs): what was rolled, each die taken off, and the roll now.
+      const helps = Array.isArray(data.helps) ? data.helps : []
+      if (!helps.length || data.total == null) return view
+      const outcome = helpedOutcome({ total: data.total, value: data.value, natural: data.natural, helps })
+      return {
+        ...view,
+        success: outcome.success,
+        help: {
+          rolled: F('PUMPKINCOACH.HeartHelp.Rolled', { total: data.total }),
+          lines: helps.map(h => F('PUMPKINCOACH.HeartHelp.Line', { name: h.name ?? '', face: Number(h.face) || 0 })),
+          now: F('PUMPKINCOACH.HeartHelp.Now', { total: outcome.lowered })
+        }
+      }
+    }
+    // A friend's Heart Die, rolled for a failed Virtue test: who helps whom, and the face taken off.
+    case 'heart-help': return {
+      title: F('PUMPKINCOACH.HeartHelp.CardTitle', { helper: data.helper ?? '' }),
+      line: F('PUMPKINCOACH.HeartHelp.CardLine', { helper: data.helper ?? '', target: data.target ?? '', face: Number(data.face) || 0 })
+    }
     case 'd20': return { crit: critView(data.natural, i18n), ...modeView }
     case 'attack': {
       const natural = data.critical ? 1 : data.fumble ? 20 : null

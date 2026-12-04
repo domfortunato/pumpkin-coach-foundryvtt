@@ -448,6 +448,23 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   drawn; a round "+" after the row's last die (`pc-extra-add`) grants it, and a granted one wears the
   "−" on its corner, a lock when her Gift or Robes & Hats give it. A box not drawn is not in the form,
   so a submit leaves its tick alone.
+- **Heart Dice help on a failed Virtue test** (the maintainer's ask, 2026-12-04; core page 29;
+  `sheet/heart-help.mjs` pure, `sheet/heart-help-card.mjs` the card): a Princess's Virtue test keeps
+  `total`, `actorId` and `helps: []` in its card flag (a SAVE and a card from before get no help).
+  While the test still fails, and was no natural 20, the card gains **Add Heart Die** (added by JS
+  after `bindRollCard` redraws the card) for a user with a Princess to help with. **The maintainer's
+  rulings:** the book's way, only on a failed test; a player spends a Heart Die of a Princess **they
+  own, other than the roller**; each Princess helps a roll once; a player with several picks one (a
+  dialog); the GM may pick any Princess; **no button on a natural 20**, which stays failed. The
+  click rolls her `1d4` as a small `heart-help` card of its own (spoken by the helper, flag
+  `roll.kind: 'heartHelp'`, `of` the test), spends the die when dice are kept track of (`pcSilent`),
+  and writes `{ actorId, name, face, messageId }` onto the test's `helps`. Only the card's author or
+  a GM may change a message, so another user's client asks the author's client (the author away,
+  the active GM's) over the relay (`QUERIES.heartHelp`); that client trusts only the query
+  context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
+  one card's helps one at a time (`serial`). The card then shows "Rolled n", each Heart Die taken
+  off, "Now n", and the outcome as it stands (`helpedOutcome`). With no one to write it, the user is
+  told; the die stays spent and its card posted.
 - **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
   Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a

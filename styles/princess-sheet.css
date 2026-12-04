@@ -948,6 +948,10 @@
 .pc-chat .pc-crit-success { background: var(--pc-success, #4a5d4e); }
 .pc-chat .pc-crit-failure { background: var(--pc-failure, #8e444a); }
 .pc-chat .pc-gift-ability { margin-top: 4px; }
+/* A friend's Heart Dice on a Virtue test (heart-help-card.mjs): the lines taken off, and the button. */
+.pc-chat .pc-heart-helps { margin: 4px 0; }
+.pc-chat .pc-heart-help-line i { color: var(--pc-failure); }
+.pc-chat button.pc-heart-help { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
 .pc-chat .pc-gift-ability .pc-gift-ability-name { margin: 0; }
 .pc-chat .pc-gift-ability .pc-gift-ability-text { margin: 2px 0 0; }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }

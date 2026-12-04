@@ -114,7 +114,11 @@ export const sessionFillUpdate = (actor, count) => ({
   ...diceUpdate('heartDice', sessionFill(actor.system.heartDice, HEART_DICE, levelOf(actor.system), count))
 })
 
-/** A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20 always fails. */
+/**
+ * A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20
+ * always fails. The card keeps the total and the Princess, so a friend's Heart Die may lower a failed
+ * one (heart-help-card.mjs); `helps` starts empty.
+ */
 export const virtueTest = async (actor, virtue, { from } = {}) => {
   const value = Number(actor.system.virtues?.[virtue]?.value) || 0
   const label = L(`PUMPKINCOACH.Sheet.Virtue.${virtue}`)
@@ -126,8 +130,8 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
   const { success, natural } = d20Outcome(roll.total, value)
-  const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, natural, mode })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success, natural } } } })
+  const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, natural, mode, total: roll.total, actorId: actor.id, helps: [] })
+  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success, natural, total: roll.total, actorId: actor.id } } } })
   return roll
 }
 

@@ -27,6 +27,7 @@ import { syncTooltips } from './sheet/tooltips.mjs'
 import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOfferQueries } from './give/offer.mjs'
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
+import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
@@ -284,6 +285,8 @@ Hooks.once('init', () => {
     onChange: () => redrawOfferCards()
   })
   registerOfferQueries()
+  // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
+  registerHeartHelpQuery()
   // The change log (changelog/): its switch, and the hooks that tell a user's changes to a Princess.
   game.settings.register(SYSTEM_ID, SETTINGS.changeLog, {
     name: 'PUMPKINCOACH.Settings.ChangeLog',
@@ -408,6 +411,8 @@ Hooks.once('ready', () => {
 Hooks.on('renderChatMessageHTML', (message, html) => {
   // A roll card in this reader's language (sheet/roll-cards.mjs), before it is themed.
   bindRollCard(message, html)
+  // A failed Virtue test's Add Heart Die, after the card is drawn again (sheet/heart-help-card.mjs).
+  bindHeartHelp(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
   themeChatCard(message, html)
   bindChatCard(message, html)

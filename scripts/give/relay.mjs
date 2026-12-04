@@ -13,7 +13,9 @@ export const QUERIES = {
   claim: 'pumpkin-coach.claim',
   accept: 'pumpkin-coach.offerAccept',
   decline: 'pumpkin-coach.offerDecline',
-  done: 'pumpkin-coach.offerDone'
+  done: 'pumpkin-coach.offerDone',
+  /** A Heart Die's help written onto a Virtue test's card (sheet/heart-help-card.mjs). */
+  heartHelp: 'pumpkin-coach.heartHelp'
 }
 
 /** This tab's identity for the election. */

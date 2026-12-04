@@ -17,6 +17,25 @@ describe('cardView', () => {
       .toEqual({ virtue: '«grace»', value: 11, success: true, crit: null, critHint: null, mode: 'advantage', modeLabel: '«advantage»', plain: false })
   })
 
+  test("a failed test with friends' Heart Dice shows the roll, each die and the roll now, and the outcome as it stands", () => {
+    const helped = cardView('virtue-test', { virtue: 'heart', value: 10, success: false, natural: null, total: 14, actorId: 'a', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 3 }, { actorId: 'c', name: 'Princess Fern', face: 2 }] }, i18n)
+    expect(helped.success).toBe(true)
+    expect(helped.help).toEqual({
+      rolled: '«Rolled»{"total":14}',
+      lines: ['«Line»{"name":"Princess Tansy","face":3}', '«Line»{"name":"Princess Fern","face":2}'],
+      now: '«Now»{"total":9}'
+    })
+    expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 1 }] }, i18n)).toMatchObject({ success: false, help: { now: '«Now»{"total":13}' } })
+    expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [] }, i18n).help).toBeUndefined()
+  })
+
+  test("a friend's Heart Die card names who helps whom and the face", () => {
+    expect(cardView('heart-help', { helper: 'Princess Tansy', target: 'Princess Fern', face: 3 }, i18n)).toEqual({
+      title: '«CardTitle»{"helper":"Princess Tansy"}',
+      line: '«CardLine»{"helper":"Princess Tansy","target":"Princess Fern","face":3}'
+    })
+  })
+
   test('a natural 1 or 20 is a chip, and a card from before the natural was kept has none', () => {
     expect(critView(1, i18n)).toEqual({ success: true, label: '«CritSuccess»' })
     expect(critView(20, i18n)).toEqual({ success: false, label: '«CritFailure»' })
