@@ -240,6 +240,10 @@ try {
   await forceThrees()
   try {
     await mageSheet.locator('.pc-item', { hasText: 'Whisk' }).locator('[data-action="itemCast"]').click()
+    // The picker starts on one die: both of the relic's, for the double.
+    const two = page.locator('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="2"]').last()
+    await two.waitFor({ state: 'visible', timeout: scaled(10000) })
+    await two.click()
     await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
     sapCast = await until(page, ({ id, since }) => {
       const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
@@ -268,6 +272,8 @@ try {
       await mageSheet.locator('[data-action="rollGiftDice"]').first().click()
       const ok = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
       await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
+      // The picker starts on one die: two, for the double.
+      await page.locator('dialog .pc-pick-die[data-n="2"], .application.pc-dialog .pc-pick-die[data-n="2"]').first().click()
       await ok.click()
       return await until(page, ({ id, n }) => {
         const m = game.messages.contents.slice(n).find(x => x.speaker.actor === id && x.getFlag('pumpkin-coach', 'roll')?.kind === 'giftDice')
@@ -366,6 +372,8 @@ try {
       sheet: Boolean(a?.sheet.rendered)
     }
   }, PROBE_TAG, { timeout: scaled(15000) })
+  // Core opens the sheet without waiting for it to draw: give it the moment.
+  if (viaDialog?.made?.id) viaDialog.sheet = Boolean(await until(page, (id) => game.actors.get(id)?.sheet.rendered || null, viaDialog.made.id, { timeout: scaled(8000) }))
   // The dialog closes once its callback is done, after a fade: wait for it to go.
   if (viaDialog) viaDialog.dialogOpen = !(await until(page, () => document.querySelector('.application select[name="type"]') ? null : true, null, { timeout: scaled(5000) }))
   await page.evaluate((tag) => game.actors.find(x => x.name === `Dialog Beast ${tag}`)?.sheet.close(), PROBE_TAG)

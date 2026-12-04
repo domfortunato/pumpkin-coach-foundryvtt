@@ -238,42 +238,57 @@ try {
     const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
     const until = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
     const hand = it => sheet()?.querySelector(`[data-item-id="${it.id}"] button.pc-equip`)
+    // A click while the sheet draws again (the load ticks Weary as things come and go) can be lost:
+    // press again, up to three times, until the state it should bring is there. `tries` says how many
+    // presses each took, or what was worn when three did nothing.
+    const tries = {}
+    const press = async (key, button, done) => {
+      for (let n = 1; n <= 3; n++) {
+        button()?.click()
+        const end = Date.now() + 2500
+        while (Date.now() < end && !done()) await new Promise(resolve => setTimeout(resolve, 100))
+        if (done()) { tries[key] = n; return true }
+      }
+      tries[key] = { failed: state() }
+      return false
+    }
+    const state = () => ({ value: Number(a.system.armor.value), worn: a.system.armor.worn, on: a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => i.name) })
     await a.update({ 'system.armor.override': null })
     const worn = a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => i.id)
     if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': false })))
-    const [it, pan, lid, tray] = await a.createEmbeddedDocuments('Item', [
+    const made = await a.createEmbeddedDocuments('Item', [
       { name: 'Pot armor', type: 'item', system: { armor: 2, equipped: false } },
       { name: 'Pan armor', type: 'item', system: { armor: 1, equipped: false } },
       { name: 'Lid shield', type: 'item', system: { armor: 1, equipped: false } },
       { name: 'Tray shield', type: 'item', system: { armor: 0, equipped: false } }
     ])
+    // Each by its name: the made things need not come back in the order asked (a fleet run once had
+    // the pan and the lid the other way round, every press then landing on the other thing).
+    const [it, pan, lid, tray] = ['Pot armor', 'Pan armor', 'Lid shield', 'Tray shield'].map(n => made.find(i => i.name === n))
     const out = {}
     try {
       out.off = !a.items.get(it.id).system.equipped
       out.hand = await until(() => hand(it))
-      hand(it).click()
-      out.on = await until(() => Number(a.system.armor.value) === 2)
+      out.on = await press('on', () => hand(it), () => Number(a.system.armor.value) === 2)
       await a.update({ 'system.armor.override': 0 })
       out.typed = await until(() => Number(a.system.armor.value) === 0 && sheet()?.querySelector('.pc-shield.pc-armor-overridden .pc-armor-reset'))
-      sheet().querySelector('.pc-armor-reset').click()
-      out.back = await until(() => a.system.armor.override === null && Number(a.system.armor.value) === 2 && !sheet()?.querySelector('.pc-armor-reset'))
+      out.back = await press('back', () => sheet()?.querySelector('.pc-armor-reset'), () => a.system.armor.override === null && Number(a.system.armor.value) === 2 && !sheet()?.querySelector('.pc-armor-reset'))
       const label = sheet()?.querySelector('.pc-armor-row > .pc-label')?.getBoundingClientRect()
       const shield = sheet()?.querySelector('.pc-armor-row > .pc-shield')?.getBoundingClientRect()
       out.shieldRight = Boolean(label && shield) && shield.left >= label.right - 1
       // A shield made with no Armor takes a shield's, and so has the hand.
       out.trayArmor = Number(a.items.get(tray.id).system.armor) === 1 && await until(() => hand(tray))
       await until(() => hand(pan))
-      hand(pan).click()
-      out.swapBody = await until(() => a.items.get(pan.id).system.equipped && !a.items.get(it.id).system.equipped && Number(a.system.armor.value) === 1)
-      hand(it).click()
-      await until(() => a.items.get(it.id).system.equipped && !a.items.get(pan.id).system.equipped)
-      hand(lid).click()
-      out.cap = await until(() => a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
-      hand(tray).click()
-      out.swapShield = await until(() => a.items.get(tray.id).system.equipped && !a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
+      out.swapBody = await press('swapBody', () => hand(pan), () => a.items.get(pan.id).system.equipped && !a.items.get(it.id).system.equipped && Number(a.system.armor.value) === 1)
+      await press('backToPot', () => hand(it), () => a.items.get(it.id).system.equipped && !a.items.get(pan.id).system.equipped)
+      out.cap = await press('cap', () => hand(lid), () => a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
+      out.swapShield = await press('swapShield', () => hand(tray), () => a.items.get(tray.id).system.equipped && !a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
       await a.update({ 'system.armor.override': 5 })
       out.stepsPast = await until(() => Number(a.system.armor.value) === 5)
       await a.update({ 'system.armor.override': null })
+      out.tries = tries
+      out.load = a.system.load ? { load: a.system.load.load, limit: a.system.load.limit } : null
+      out.end = state()
     } finally {
       await a.deleteEmbeddedDocuments('Item', [it.id, pan.id, lid.id, tray.id])
       if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': true })))
@@ -498,7 +513,7 @@ try {
   const afterTick = await until(page, (row) => {
     const el = document.querySelector('.pc-sheet')
     const box = el?.querySelector(`input.pc-curse-tick[data-row="${row}"]`)
-    return box?.checked ? { open: el.querySelector('.pc-curses-fold')?.open ?? null, chip: Boolean(el.querySelector('.pc-tab-virtues .pc-states .pc-cursed-chip')) } : null
+    return box?.checked ? { open: el.querySelector('.pc-curses-fold')?.open ?? null, chip: Boolean(el.querySelector('.pc-tab-virtues .pc-states .pc-cursed-chip:not(.pc-load-chip)')) } : null
   }, curseRow, { timeout: scaled(10000) })
   p.check(Number.isInteger(curseRow) && afterTick?.open === true && afterTick?.chip === true, 'a curse ticked by hand is written by its row, the fold stays open, and the Virtues page wears the Cursed chip', { curseRow, afterTick })
   // The chips after the fold: shown or not, how many, how many carry a tip; `shown` alone when asked for.
@@ -513,12 +528,12 @@ try {
   p.check(whileOpen?.shown === false && whileClosed?.chips === 1 && whileClosed.tips === 1, 'closed, the fold is followed by the ticked curse alone, as a chip with its tip; open, the chips are hidden', { whileOpen, whileClosed })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   const chipView = await page.evaluate((id) => {
-    const chip = document.querySelector('.pc-sheet .pc-tab-virtues .pc-cursed-chip')
+    const chip = document.querySelector('.pc-sheet .pc-tab-virtues .pc-cursed-chip:not(.pc-load-chip)')
     const row = [...game.actors.get(id).system.curses][0]
     const name = game.tables.find(x => x.name === 'Curses')?.results.find(r => r.range[0] === row)?.name ?? ''
     return { tipNames: Boolean(name) && (chip?.dataset.tooltipText ?? '').includes(name), states: chip?.parentElement?.classList.contains('pc-states') ?? false }
   }, id)
-  await sheet.locator('.pc-cursed-chip').first().click()
+  await sheet.locator('.pc-cursed-chip:not(.pc-load-chip)').first().click()
   const chipOpens = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
     return el?.querySelector('.pc-tab.active')?.dataset.tab === 'special' && el.querySelector('.pc-curses-fold')?.open ? true : null
@@ -536,9 +551,10 @@ try {
   if (curseCard) curseCard.card = Boolean(await until(page, (mid) => document.querySelector(`[data-message-id="${mid}"] .pc-chat-curse`) ? true : null, curseCard.id, { timeout: scaled(5000) }))
   p.check(curseCard?.speaker && curseCard.rolls === 1 && curseCard.ticked && curseCard.card, 'the random curse rolls on the GM table, ticks the curse it lands on and posts its card with the roll', curseCard)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), id)
+  // The load's chips (Encumbered, Overloaded) wear the same class: only the Cursed chip counts here.
   const chipGone = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
-    return el && !el.querySelector('.pc-cursed-chip') && !el.querySelector('input.pc-curse-tick:checked') ? true : null
+    return el && !el.querySelector('.pc-cursed-chip:not(.pc-load-chip)') && !el.querySelector('input.pc-curse-tick:checked') ? true : null
   }, null, { timeout: scaled(10000) })
   // What stood in the way, if it did not go.
   const chipStays = chipGone === true
@@ -546,7 +562,7 @@ try {
     : await page.evaluate((id) => {
       const a = game.actors.get(id)
       const el = document.querySelector('.pc-sheet')
-      return { curses: [...(a?._source.system.curses ?? [])], sheets: [...document.querySelectorAll('.pc-sheet')].map(e => e.id), chip: Boolean(el?.querySelector('.pc-cursed-chip')), ticked: [...(el?.querySelectorAll('input.pc-curse-tick:checked') ?? [])].map(b => b.dataset.row), cards: game.messages.filter(m => m.getFlag('pumpkin-coach', 'card')?.name === 'curse').length }
+      return { curses: [...(a?._source.system.curses ?? [])], sheets: [...document.querySelectorAll('.pc-sheet')].map(e => e.id), chip: Boolean(el?.querySelector('.pc-cursed-chip:not(.pc-load-chip)')), load: Boolean(el?.querySelector('.pc-load-chip')), ticked: [...(el?.querySelectorAll('input.pc-curse-tick:checked') ?? [])].map(b => b.dataset.row), cards: game.messages.filter(m => m.getFlag('pumpkin-coach', 'card')?.name === 'curse').length }
     }, id)
   p.check(chipGone === true, 'with every curse lifted, the Cursed chip goes', chipStays ?? chipGone)
 
@@ -774,6 +790,11 @@ try {
     return choices.length ? { choices: choices.length } : null
   }, id, { timeout: 8000 })
   p.check(Boolean(strip) && strip.choices >= 30, "in creation mode the Creation page shows a strip of portraits, the gallery's and the folder's", strip)
+  // Creation mode opens on the Creation page; the die is on the portrait in the head, on the Virtues page.
+  // A Princess made at random wears a gallery drawing, whose die rolls another drawing: she starts on
+  // one of the folder's pictures, so the die rolls the folder's.
+  await page.evaluate(({ id, img }) => game.actors.get(id).update({ img, 'prototypeToken.texture.src': img }), { id, img: pictures[0] })
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
   const portraitDie = page.locator('.pc-sheet .pc-portrait-roll').first()
   await portraitDie.waitFor({ state: 'visible', timeout: scaled(8000) })
   await portraitDie.click()
@@ -897,6 +918,8 @@ try {
   p.check(otherCard && !otherCard.flagged && !otherCard.shown, "the Gift Dice rolled for Other (the dialog's default) name no ability on their card", otherCard)
   await page.evaluate(({ id, off }) => game.actors.get(id).update(off), { id, off: { 'system.giftDice': { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false } } })
   const abilityBefore = await page.evaluate(() => game.messages.contents.length)
+  // The first dialog fades out after its roll: wait for it to go, or its hidden OK is the one found.
+  await until(page, () => document.querySelector('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]') ? null : true, null, { timeout: scaled(5000) })
   await sheet.locator('[data-action="rollGiftDice"]').first().click()
   await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
   const abilityPicker = await page.evaluate(() => {
@@ -1403,6 +1426,9 @@ try {
   const failed = await testOn(0.27)
   const fresh0 = failed ? await cardState(page, failed, ids) : null
   p.check(fresh0?.button && !fresh0.offersA && fresh0.offersB && fresh0.helps === 0 && fresh0.short === 5, "a failed Virtue test's card offers Add Heart Die, never with the roller herself, and says it is 5 points short", fresh0)
+  // The player who will own C owns her before B's help posts the card again: each client draws the
+  // card's button as it renders the card, so a Princess given later shows none on a card already there.
+  await page.evaluate(({ c, user }) => game.actors.get(c).update({ [`ownership.${user}`]: 3 }), { c: helpC, user: viewer.id })
   const byB = failed ? await helpWith(page, failed, helpB) : null
   const afterB = byB ? await cardState(page, byB, ids) : null
   const bHelp = await page.evaluate(({ testId, b }) => {
@@ -1417,7 +1443,6 @@ try {
   const reSound = byB ? await page.evaluate((id) => game.messages.get(id)?.sound ?? null, byB) : 'no card'
   p.check(reSound === null, 'the card posted again plays no sound: nothing new was rolled', { sound: reSound })
   // Another player, who owns C, still may: their Heart Die brings it to her WITS.
-  await page.evaluate(({ c, user }) => game.actors.get(c).update({ [`ownership.${user}`]: 3 }), { c: helpC, user: viewer.id })
   const seenC = byB ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, byB, { timeout: 10000 }) : null
   const byC = seenC ? await helpWith(other, byB, helpC) : null
   const afterC = byC ? await cardState(page, byC, ids) : null
