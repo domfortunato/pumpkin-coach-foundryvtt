@@ -223,6 +223,8 @@ try {
     return open(id) && open(loose) ? { built: Boolean(has(id)), loose: Boolean(has(loose)) } : null
   }, { id: weapon?.id, loose: made.loose }, { timeout: scaled(10000) })
   p.check(pages > 0 && buttons?.built && !buttons.loose, "a built thing's sheet has the book's button, a loose thing's none", { pages, buttons })
+  // The loose thing's sheet opens over the built one's: closed first, so the click lands.
+  await page.evaluate(async (loose) => game.items.get(loose)?.sheet.close({ animate: false }), made.loose)
   await page.locator(`.pc-item-sheet[id*="${weapon?.id}"] .window-header [data-action="showPage"]`).click()
   const at = await rulebookOpenAt(page, weapon?.want)
   p.check(at === weapon?.want, 'it opens the Rulebook page with the PDF at the page the thing was read from', { want: weapon?.want, at })
