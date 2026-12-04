@@ -21,6 +21,15 @@ try {
   const was = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'change-log'))
   p.cleanup(() => gm.evaluate((v) => game.settings.set('pumpkin-coach', 'change-log', v), was))
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'change-log', true))
+  // Encumbrance off while the log is watched: the rolled Princess may carry more than her RESOLVE (her
+  // Virtues are dice, her kit a table's), and then her load ticks Weary again after the hand untick below
+  // at the next thing added, or after the market's purchase, each a card of its own that these counts do
+  // not expect (the sheet probe has the load's Weary).
+  const encumbranceWas = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'encumbrance'))
+  p.cleanup(() => gm.evaluate((v) => game.settings.set('pumpkin-coach', 'encumbrance', v), encumbranceWas))
+  // Whether she was rolled past her RESOLVE, told with the things' check below.
+  const over = await gm.evaluate((id) => Boolean(game.actors.get(id).system.load?.over), id)
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'encumbrance', false))
   const player = await p.pageAs(owner.name)
   await sidebarTab(gm, 'chat')
 
@@ -55,7 +64,7 @@ try {
   await player.evaluate(({ id, itemId }) => game.actors.get(id).items.get(itemId).delete(), { id, itemId })
   await settle()
   got = await cards(t)
-  p.check(got.length === 2 && got[0].kinds.includes('item:') && got[1].kinds.includes('item:'), 'a thing added and taken away is told, once each', got.map(c => c.kinds))
+  p.check(got.length === 2 && got[0].kinds.includes('item:') && got[1].kinds.includes('item:'), 'a thing added and taken away is told, once each', { kinds: got.map(c => c.kinds), over })
 
   t = await now()
   await player.evaluate((id) => {

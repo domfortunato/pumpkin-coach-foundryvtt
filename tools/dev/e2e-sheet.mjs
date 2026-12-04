@@ -1183,15 +1183,39 @@ try {
   const sessionLabel = await until(page, () => document.querySelector('.pc-sheet .pc-heart-count .pc-colhead')?.textContent.trim() || null, null, { timeout: 8000 })
   const wantLabel = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Sheet.HeartDiceCount'))
   p.check(sessionLabel === wantLabel && /session/i.test(sessionLabel ?? ''), 'the free count reads as the Heart Dice at the start of the session', sessionLabel)
-  // With the count's row in the head, the Virtues page still fits the sheet's opening size whole.
+  // With the count's row in the head, the Virtues page still fits the sheet's opening size whole. Measured
+  // with no chip on the line of states: the rolled Princess may carry more than her RESOLVE (her Virtues are
+  // dice, her kit a table's), and the Encumbered chip that puts there is a line of its own, a case this check
+  // is not about. So the encumbrance setting is off while it measures (no Weary changes: nothing is done when
+  // it is turned on again), and the chips she wore are kept in the detail.
   const fitsWhole = await page.evaluate(async (id) => {
-    const sheet = game.actors.get(id).sheet
-    sheet.setPosition({ height: sheet.options.position.height })
-    await new Promise(resolve => setTimeout(resolve, 300))
-    const tab = sheet.element.querySelector('.pc-tab-virtues')
-    return { height: Math.round(sheet.position.height), want: sheet.options.position.height, scroll: tab.scrollHeight, client: tab.clientHeight }
+    const a = game.actors.get(id)
+    const sheet = a.sheet
+    const tab = () => sheet.element?.querySelector('.pc-tab-virtues')
+    const chips = () => [...(tab()?.querySelectorAll('.pc-states .pc-cursed-chip') ?? [])].map(c => c.classList.contains('pc-load-chip') ? 'load' : 'cursed')
+    const wore = { chips: chips(), load: a.system.load ? { load: a.system.load.load, limit: a.system.load.limit } : null }
+    const was = game.settings.get('pumpkin-coach', 'encumbrance')
+    try {
+      if (was) {
+        await game.settings.set('pumpkin-coach', 'encumbrance', false)
+        const end = Date.now() + 5000
+        while (Date.now() < end && (chips().includes('load') || !tab())) await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      sheet.setPosition({ height: sheet.options.position.height })
+      await new Promise(resolve => setTimeout(resolve, 300))
+      const el = tab()
+      return { height: Math.round(sheet.position.height), want: sheet.options.position.height, scroll: el?.scrollHeight ?? -1, client: el?.clientHeight ?? -1, chips: chips(), wore }
+    } finally {
+      if (was) {
+        await game.settings.set('pumpkin-coach', 'encumbrance', true)
+        // Its redraw done before the next click: the load chip back if she wore it.
+        const end = Date.now() + 5000
+        while (Date.now() < end && (!tab() || chips().includes('load') !== wore.chips.includes('load'))) await new Promise(resolve => setTimeout(resolve, 100))
+        await new Promise(resolve => setTimeout(resolve, 300))
+      }
+    }
   }, id)
-  p.check(fitsWhole.height < fitsWhole.want || fitsWhole.scroll <= fitsWhole.client + 1, "with the free count's row, the Virtues page fits the sheet's opening size without scrolling", fitsWhole)
+  p.check(fitsWhole.client > 0 && (fitsWhole.height < fitsWhole.want || fitsWhole.scroll <= fitsWhole.client + 1), "with the free count's row, the Virtues page fits the sheet's opening size without scrolling", fitsWhole)
   await sheet.locator('.pc-rest-buttons button[data-action="rest"]').first().click()
   await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
   await okButton.click()
