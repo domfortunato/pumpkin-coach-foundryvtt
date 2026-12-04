@@ -1082,6 +1082,13 @@
       "Had": "Already on the sheet.",
       "NoRow": "The roll of {total} found no curse in the table."
     },
+    "Undo": {
+      "Tip": "Undo: put back what this card did and delete it, as if it never happened (Game Master only).",
+      "Title": "Undo this card",
+      "Ask": "Put back what this card did, and delete it and the cards it posted? Nobody else is told.",
+      "Changed": "{n} of the values it changed have changed again since; those are left as they are now.",
+      "Done": "Undone: the card and what it did are gone."
+    },
     "SelfCare": {
       "Label": "Award Self-Care Dice",
       "TipOn": "On: players set their Princesses' Self-Care Heart Dice, 0 to 5. Turn it off to lock them.",

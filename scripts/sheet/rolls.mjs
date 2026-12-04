@@ -20,6 +20,7 @@ import { rollCard } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from '../chargen/order.mjs'
 import { plural } from '../i18n.mjs'
+import { withUndo, withUndoFor } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -121,7 +122,7 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   const roll = await new Roll(D20[mode]).evaluate()
   const { success, natural } = d20Outcome(roll.total, value)
   const { flavor, flag } = await rollCard('virtue-test', { virtue, value, success, natural, mode, total: roll.total, actorId: actor.id, helps: [] })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success, natural, total: roll.total, actorId: actor.id } } } })
+  await withUndoFor(actor, () => roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'virtue', virtue, value, success, natural, total: roll.total, actorId: actor.id } } } }))
   return roll
 }
 
@@ -152,7 +153,7 @@ export const rollD20 = async (actor, { from } = {}) => {
   const roll = await new Roll(D20[mode]).evaluate()
   const { natural } = d20Outcome(roll.total, 0)
   const { flavor, flag } = await rollCard('d20', { mode, natural })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  await withUndoFor(actor, () => roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } }))
   return roll
 }
 
@@ -163,7 +164,7 @@ export const rollPool = async (actor, die, { count = 1, from } = {}) => {
   if (!n) return null
   const roll = await new Roll(`${n}${die}`).evaluate()
   const { flavor, flag } = await rollCard('pool', { formula: roll.formula })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  await withUndoFor(actor, () => roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } }))
   return roll
 }
 
@@ -184,8 +185,11 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
   // Kept track of: the dice rolled are spent until a Rest; the card says so, and the change log keeps quiet.
   const spend = trackDice() ? spendPatch(actor.system.heartDice, heartKeys(actor), n) : null
   const { flavor, flag } = await rollCard('heart-dice', { n, ...(spend ? { spent: spend.spent, short: spend.short } : {}) })
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartDice', dice: n } } } })
-  if (spend?.spent) await actor.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
+  // Kept for the GM's Undo (chat/undo.mjs), as every one of a Princess's own cards is.
+  await withUndo(async () => {
+    await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartDice', dice: n } } } })
+    if (spend?.spent) await actor.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
+  })
   return roll
 }
 
@@ -275,10 +279,12 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), ...(baked ? { goodie: goodieName(baked.spell.name) } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
   // What the Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
   const follow = damageOn() ? rollFollowUps(giftMishaps(actor), mishaps, { sum: roll.total, dice: n }) : []
-  await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } } })
-  if (baked) await bakeGoodie(actor, { spell: baked.spell, sum: roll.total, dice: n })
-  const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
-  if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
+  await withUndo(async () => {
+    await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } } })
+    if (baked) await bakeGoodie(actor, { spell: baked.spell, sum: roll.total, dice: n })
+    const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
+    if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
+  })
   return roll
 }
 
@@ -355,7 +361,7 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
     flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: item.uuid, virtue: v.key, success, critical, fumble, damage: damage?.total ?? null } } }
   })
   msg.applyMode(game.settings.get('core', 'messageMode'))
-  await Message.create(msg)
+  await withUndoFor(actor, () => Message.create(msg))
   return { attack, damage }
 }
 
@@ -366,7 +372,7 @@ export const rollItem = async item => {
   const roll = await new Roll(formula, item.getRollData()).evaluate()
   const { flavor, flag } = await rollCard('item-roll', { name: item.name })
   // `heals`: a thing with uses and a die is a remedy, whose roll may be put on her Heart Points from the card (damage.mjs).
-  await roll.toMessage({ speaker: speakerOf(item.actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'item', item: item.uuid, heals: Boolean(usesOf(item)) } } } })
+  await withUndoFor(item.actor, () => roll.toMessage({ speaker: speakerOf(item.actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'item', item: item.uuid, heals: Boolean(usesOf(item)) } } } }))
   return roll
 }
 

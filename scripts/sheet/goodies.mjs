@@ -15,6 +15,7 @@ import { dialogBesideOf } from './host-window.mjs'
 import { pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
 import { postedCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -90,9 +91,11 @@ export const eatGoodie = async (actor, item) => {
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({ author: game.user.id, speaker: Message.getSpeaker({ actor }), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
   msg.applyMode(game.settings.get('core', 'messageMode'))
-  const posted = await Message.create(msg)
-  await item.delete({ pcSilent: true })
-  return posted
+  return withUndo(async () => {
+    const posted = await Message.create(msg)
+    await item.delete({ pcSilent: true })
+    return posted
+  })
 }
 
 /** A Rest spoils the goodies she holds: they are removed, and their names told. */

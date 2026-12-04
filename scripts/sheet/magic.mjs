@@ -30,6 +30,7 @@ import { dialogClasses } from './theme.mjs'
 import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { eatGoodie } from './goodies.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -186,19 +187,21 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   })
   // What the Magic Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
   const follow = damageOn() ? rollFollowUps(ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.mishaps, mishaps, { sum, dice: n }) : []
-  await roll.toMessage({
-    speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
-    flavor,
-    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } }
+  await withUndo(async () => {
+    await roll.toMessage({
+      speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
+      flavor,
+      flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } }
+    })
+    // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
+    let hers = sappedNow ? { 'system.sapped': true } : {}
+    if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })
+    else if (spend?.patch && Object.keys(spend.patch).length) {
+      if (source === 'own') await live.update(diceUpdate('relicDice', spend.patch), { pcSilent: true })
+      else hers = { ...diceUpdate('giftDice', spend.patch), ...hers }
+    }
+    if (Object.keys(hers).length) await actor.update(hers, { pcSilent: true })
   })
-  // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
-  let hers = sappedNow ? { 'system.sapped': true } : {}
-  if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })
-  else if (spend?.patch && Object.keys(spend.patch).length) {
-    if (source === 'own') await live.update(diceUpdate('relicDice', spend.patch), { pcSilent: true })
-    else hers = { ...diceUpdate('giftDice', spend.patch), ...hers }
-  }
-  if (Object.keys(hers).length) await actor.update(hers, { pcSilent: true })
   return roll
 })
 

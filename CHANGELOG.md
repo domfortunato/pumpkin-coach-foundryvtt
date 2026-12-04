@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: a Game Master can undo a Princess's own card: an Undo button at the foot of her rolls, Heart Dice and Gift Dice, a friend's Heart Die, Rest, Picnic, damage, Wounded, healing, first aid, spells, curses, goodies and Mishap follow-ups puts back what the card did (Heart Points, dice, ticks, a meal, a goodie) and deletes its cards, as if it never happened. Anything changed again since is left as it is, and the confirmation says so. Nothing is posted; only the Game Master is told. Cards from before this version have no Undo.
+
 - 2026-12-04: Heart Dice now come from three sources in one pool: Level dice (one a level, and the extra one a Gift grants), a Bonus Die the Game Master gives, and up to five Self-Care dice. The Game Master's "Award Self-Care Dice" toggle on the dashboard's Party page sets every Princess's Self-Care dice back to 0 and lets players set theirs, 0 to 5; turning it off locks them. A roll spends Self-Care dice first, then the Bonus Die, then the Level dice, and a Rest gives back only the Level dice. This replaces the "Players set their Heart Dice" setting and the dashboard's New session. On the Virtues page the portrait is smaller and the Heart Dice sit in three labelled groups under their title.
 
 - 2026-12-04: on the Creation page, the strip of portraits shows the one she has: a picture picked from a subfolder, by its address or by Browse comes first in the strip, selected, and a picked one far along the strip is scrolled into view.

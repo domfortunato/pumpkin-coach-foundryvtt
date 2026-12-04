@@ -13,6 +13,7 @@ import { curseName, rollCurse, toggleCurse } from './curses.mjs'
 import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, speakerFor, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { postedCard, rollCard } from './roll-cards.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -98,9 +99,12 @@ export const runFollowUp = async (message, index) => {
   if (!f || !actor?.isOwner || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index] || running.has(key)) return null
   running.add(key)
   try {
-    const done = await run(actor, f)
-    if (done) await message.setFlag(FLAG_SCOPE, `${FOLLOW_DONE}.${index}`, true)
-    return done
+    // One Undo for the follow-up and its cards; undone, its button comes back (chat/undo.mjs).
+    return await withUndo(async () => {
+      const done = await run(actor, f)
+      if (done) await message.setFlag(FLAG_SCOPE, `${FOLLOW_DONE}.${index}`, true)
+      return done
+    })
   } finally {
     running.delete(key)
   }

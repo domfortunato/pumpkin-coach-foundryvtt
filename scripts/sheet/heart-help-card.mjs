@@ -19,6 +19,7 @@ import { helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
 import { diceUpdate, heartKeys, trackDice } from './rolls.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
@@ -104,15 +105,21 @@ export const addHeartDie = async message => {
   const roll = await new Roll('1d4').evaluate()
   const face = roll.total
   const { flavor, flag } = await rollCard('heart-help', { helper: helper.name, target: roller?.name ?? message.speaker?.alias ?? '', face })
-  const help = await roll.toMessage({
-    speaker: CONFIG.ChatMessage.documentClass.getSpeaker({ actor: helper }),
-    flavor,
-    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartHelp', of: message.id, actorId: helper.id, face } } }
+  // The GM's Undo (chat/undo.mjs) gives the die back and takes the help off the test card. Putting the help
+  // onto the card is left out of the record: that card is posted again, maybe by another client.
+  const help = await withUndo(async rec => {
+    const posted = await roll.toMessage({
+      speaker: CONFIG.ChatMessage.documentClass.getSpeaker({ actor: helper }),
+      flavor,
+      flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'heartHelp', of: message.id, actorId: helper.id, face } } }
+    })
+    if (trackDice()) {
+      const spend = spendPatch(helper.system.heartDice, heartKeys(helper), 1)
+      if (spend.spent) await helper.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
+    }
+    if (posted) rec.ops.push({ type: 'help', helpId: posted.id })
+    return posted
   })
-  if (trackDice()) {
-    const spend = spendPatch(helper.system.heartDice, heartKeys(helper), 1)
-    if (spend.spent) await helper.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
-  }
   return writeHelp(message, help, writer)
 }
 

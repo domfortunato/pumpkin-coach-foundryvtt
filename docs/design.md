@@ -1269,6 +1269,56 @@ words are drawn.
   already bold and a filled placeholder are left whole.
 - Mishaps are not drawn through `textBlocks` and stay plain (the report named the abilities).
 
+### Undo on a card (2026-12-04)
+
+The maintainer asked whether a GM could undo a chat card, as Ctrl+Z would, as though it never
+happened. Core has nothing for it: deleting a card leaves what its action changed, and core's Ctrl+Z
+is the canvas's (tokens, walls, drawings). Nothing recorded what an action changed, either (the change
+log keeps display lines, and silent writes are not logged), so the system records it.
+
+- **Scope (asked)**: a Princess's own cards: her rolls (a Virtue test, a d20, a pool, an attack, a
+  thing's die), Heart Dice, Gift Dice, a friend's Heart Die help, Rest, Picnic, damage taken (with the
+  Wounded roll it brings), Wounded, healing, first aid, a spell cast, a curse rolled, a goodie eaten,
+  a Mishap's follow-ups. Not giving, the market, creation or a level raise: each has its own way back,
+  and undoing them would reach into other people's things. A monster's roll keeps no record
+  (`withUndoFor`): deleting it is enough.
+- **No trace (asked)**: the action's cards are deleted, nothing is posted, and only the GM who
+  clicked is told, by a notification.
+- **The recorder** (`chat/undo.mjs` `withUndo`): the action runs with a recording open. While it
+  is, this client's `preUpdateActor`, `preUpdateItem` and `preUpdateChatMessage` hooks keep each
+  changed path's value before and after; `createItem` (this user's) keeps what was made,
+  `preDeleteItem` the whole of what was deleted, and `createChatMessage` (this user's) the cards it
+  posted. A path new to the document is kept at its highest new part (`absentTop`), so a new flag
+  goes whole when undone, not leaving an empty object that would still read as set. When the
+  action ends, the record goes on the first card it posted (`flags.pumpkin-coach.undo`, written by
+  the client that acted, a player's as much as a GM's); writes to its own cards are left out, as
+  they are their making. An action inside another (damage bringing a Wounded roll, a whole damage
+  card applied to three Princesses) joins the outer recording: one click made it, one Undo takes it
+  back. The record is plain data: the rules on it (`undo-rules.mjs`) are pure and tested.
+- **The wrap goes after the dialogs**, round the writes and the card only, so a recording is open
+  for as short a time as can be. The risk accepted: one recording is open on a client at a time, and
+  another action started on the same client while it is open (a second click elsewhere in that
+  instant) joins it. A write a GM's client makes for a player through a query (a pile's Drop) is not
+  this client's and is not recorded; none of the actions in scope relies on one.
+- **The button** (`bindUndo`, last in the `renderChatMessageHTML` chain): a small rotate-left glyph
+  at the card's foot, right, for a GM only, on a card with a record. Its own class, not
+  `pc-card-control`, since `bindDamageCard` stops at a card that has one. Old cards have no record and
+  no button.
+- **On a click**: each field the action wrote is compared with its value now; one changed since
+  (someone wrote over it) is left as it now stands, and the confirm dialog says how many. The rest
+  is put back last op first, with `pcSilent` (the change log stays out) and `pcUndo` (nothing is
+  recorded): a field set back to its value before, one that had none deleted with core's
+  `ForcedDeletion`, a thing made deleted, a thing deleted made again with its id (`keepId`). Then
+  the action's cards go, and the one clicked: a test card a friend's Heart Die helped is posted again
+  under a new id, carrying the record it had.
+- **A friend's Heart Die help** keeps an op of its own (`{ type: 'help' }`) and only the roll and
+  the die spent: writing the help onto the test card posts that card again, perhaps from another
+  client, and recording it would delete the reposted card. Undone, the die comes back and the line
+  comes off the test card, its outcome judged again (`helpedOutcome`), in place. Undoing a test card
+  does not undo the helps on it: each help card has its own Undo.
+- **What a damage card's apply leaves**: the damage card's stamp is one of the writes, so the Undo
+  takes it off and the card's Apply comes back; a Mishap's follow-up likewise gets its button back.
+
 ## The import (2026-11-29)
 
 One window (`import-app.mjs`, ApplicationV2): each book's path on the server (core's file picker,

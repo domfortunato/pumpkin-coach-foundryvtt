@@ -22,6 +22,7 @@ import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { postedCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -88,7 +89,7 @@ export const rollWounded = async actor => {
   if (!actor?.isOwner) return null
   const rows = worldServices().rows(WOUNDED_TABLE)
   if (!rows) return postCard(actor, 'wounded', { name: actor.name, unbuilt: true })
-  return serial(`wounds:${actor.uuid}`, async () => {
+  return serial(`wounds:${actor.uuid}`, () => withUndo(async () => {
     const roll = await new Roll(formulaOf(worldTable(WOUNDED_TABLE), rows)).evaluate({ allowInteractive: false })
     const hit = await worldServices().draw(WOUNDED_TABLE, { value: roll.total })
     const row = Number(hit?.range?.[0])
@@ -104,7 +105,7 @@ export const rollWounded = async actor => {
     const { flavor, flag } = await rollCard('wounded', data)
     await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'wounded' } } } })
     return data
-  })
+  }))
 }
 
 /* -------------------------------------------- */
@@ -119,21 +120,24 @@ export const rollWounded = async actor => {
  */
 export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '' } = {}) => {
   if (!actor?.isOwner) return null
-  const landed = await serial(`hp:${actor.uuid}`, async () => {
-    const hp = Number(actor.system.hp?.value) || 0
-    const max = Number(actor.system.hp?.max) || 0
-    const hit = damageTaken({ amount, armor: Number(actor.system.armor?.value) || 0, physical, ignoreArmor })
-    const after = afterDamage({ hp, max, taken: hit.taken })
-    const traumaKey = after.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
-    const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
-    if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
-    await postCard(actor, 'damage-taken', {
-      name: actor.name, source: String(source ?? ''), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
+  // One Undo for the hit and the Wounded roll it brings (chat/undo.mjs: an action inside another joins it).
+  return withUndo(async () => {
+    const landed = await serial(`hp:${actor.uuid}`, async () => {
+      const hp = Number(actor.system.hp?.value) || 0
+      const max = Number(actor.system.hp?.max) || 0
+      const hit = damageTaken({ amount, armor: Number(actor.system.armor?.value) || 0, physical, ignoreArmor })
+      const after = afterDamage({ hp, max, taken: hit.taken })
+      const traumaKey = after.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
+      const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
+      if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
+      await postCard(actor, 'damage-taken', {
+        name: actor.name, source: String(source ?? ''), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
+      })
+      return { taken: hit.taken, ...after }
     })
-    return { taken: hit.taken, ...after }
+    if (landed?.wounded && !landed.trauma) await rollWounded(actor)
+    return landed
   })
-  if (landed?.wounded && !landed.trauma) await rollWounded(actor)
-  return landed
 }
 
 /** The damage a card may be applied for: its roll's total, read off the message, never its HTML. */
@@ -200,15 +204,18 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
     const source = String(message.getFlag(FLAG_SCOPE, 'card')?.data?.source || message.getFlag(FLAG_SCOPE, 'card')?.data?.name || '')
-    const applied = []
-    for (const id of how.ids) {
-      const actor = game.actors.get(id)
-      if (actor?.type !== 'character') continue
-      const landed = await applyDamage(actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source })
-      if (landed) applied.push({ id, taken: landed.taken })
-    }
-    if (applied.length) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
-    return applied
+    // One Undo for the whole apply: every Princess's hit, and the card's stamp, so it may be applied again.
+    return await withUndo(async () => {
+      const applied = []
+      for (const id of how.ids) {
+        const actor = game.actors.get(id)
+        if (actor?.type !== 'character') continue
+        const landed = await applyDamage(actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source })
+        if (landed) applied.push({ id, taken: landed.taken })
+      }
+      if (applied.length) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+      return applied
+    })
   } finally {
     applying.delete(message.id)
   }
@@ -243,14 +250,14 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
 /** Heal a Princess by an amount, never past her maximum, and say so on a card. */
 export const applyHeal = async (actor, amount, { source = '' } = {}) => {
   if (!actor?.isOwner) return null
-  return serial(`hp:${actor.uuid}`, async () => {
+  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
     const hp = Number(actor.system.hp?.value) || 0
     const max = Number(actor.system.hp?.max) || 0
     const now = healed(hp, max, amount)
     if (now !== hp) await actor.update({ 'system.hp.value': now }, { pcSilent: true })
     await postCard(actor, 'healed', { name: actor.name, source: String(source ?? ''), healed: now - hp, hp: now, max })
     return { healed: now - hp, hp: now }
-  })
+  }))
 }
 
 /** The healing a card may be used for: a Princess's thing with uses, rolled (rolls.mjs rollItem marks it). */
@@ -301,7 +308,7 @@ export const firstAid = async (actor, { from } = {}) => {
     roll = await new Roll(D20[answer.mode]).evaluate()
     success = d20Outcome(roll.total, value).success
   }
-  return serial(`hp:${actor.uuid}`, async () => {
+  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
     const still = canFirstAid({ hp: actor.system.hp?.value, max: actor.system.hp?.max })
     if (success && still) await actor.update({ 'system.hp.value': 1 }, { pcSilent: true })
     const data = { name: actor.name, helper: helper?.name ?? '', kit: Boolean(answer.kit), success, value, mode: answer.mode }
@@ -310,7 +317,7 @@ export const firstAid = async (actor, { from } = {}) => {
       await roll.toMessage({ speaker: speakerOf(helper), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'firstAid' } } } })
     } else await postCard(actor, 'first-aid', data)
     return data
-  })
+  }))
 }
 
 /* -------------------------------------------- */
@@ -368,8 +375,10 @@ export const bindDamageCard = (message, html) => {
       if (message.getFlag(FLAG_SCOPE, HEAL_APPLIED) || applying.has(message.id)) return
       applying.add(message.id)
       try {
-        const done = await applyHeal(heal.actor, heal.total, { source: message.getFlag(FLAG_SCOPE, 'card')?.data?.name ?? '' })
-        if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
+        await withUndo(async () => {
+          const done = await applyHeal(heal.actor, heal.total, { source: message.getFlag(FLAG_SCOPE, 'card')?.data?.name ?? '' })
+          if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
+        })
       } finally {
         applying.delete(message.id)
       }

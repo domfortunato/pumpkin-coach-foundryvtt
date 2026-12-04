@@ -19,6 +19,7 @@
     "dev:dashboard": "node tools/dev/e2e-dashboard.mjs",
     "dev:items": "node tools/dev/e2e-items.mjs",
     "dev:piles": "node tools/dev/e2e-piles.mjs",
+    "dev:undo": "node tools/dev/e2e-undo.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"
   },

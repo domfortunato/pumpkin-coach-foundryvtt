@@ -21,6 +21,7 @@ import { diceUpdate, heartKeys, heartSources, pickerField } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 import { spoilGoodies } from './goodies.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -93,7 +94,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return serial(`hp:${actor.uuid}`, async () => {
+  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
     const sys = actor.system
     const hp = Number(sys.hp?.value) || 0
     const max = Number(sys.hp?.max) || 0
@@ -115,7 +116,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     const spoiled = await spoilGoodies(actor)
     await postCard(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
-  })
+  }))
 }
 
 /**
@@ -141,7 +142,7 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return serial(`hp:${actor.uuid}`, async () => {
+  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
     const sys = actor.system
     const left = unspentOf(sys.heartDice, heartKeys(actor))
     const dice = Math.max(0, Math.min(left, Math.round(Number(answer.dice) || 0)))
@@ -163,5 +164,5 @@ export const picnicPrincess = async (actor, { from } = {}) => {
       await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'picnic', dice } } } })
     } else await postCard(actor, 'picnic', data)
     return { dice, hp: now, meal }
-  })
+  }))
 }

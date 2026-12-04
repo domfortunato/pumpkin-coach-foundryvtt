@@ -51,6 +51,7 @@ import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
 import { themeChatCard } from './sheet/theme.mjs'
 import { dashboardEnabled, openDashboard, placeDashboardButton, refreshParty, registerDashboard } from './dashboard/dashboard-app.mjs'
 import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
+import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 
 /** A button at the foot of a sidebar directory, replacing an earlier one of the same class. */
 const footerButton = (html, className, icon, label, onClick) => {
@@ -330,6 +331,8 @@ Hooks.once('init', () => {
   registerQueries({ [QUERIES.pileDrop]: handlePileDrop })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
   registerHeartHelpQuery()
+  // What a Princess's own card did, recorded on it for the Game Master's Undo (chat/undo.mjs).
+  registerUndoHooks()
   // The change log (changelog/): its switch, and the hooks that tell a user's changes to a Princess.
   game.settings.register(SYSTEM_ID, SETTINGS.changeLog, {
     name: 'PUMPKINCOACH.Settings.ChangeLog',
@@ -489,6 +492,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindDrawCard(message, html)
   // A level raise's button to her sheet (sheet/level-up.mjs).
   bindRaiseButton(html)
+  // The Game Master's Undo on a card that keeps a record, last (chat/undo.mjs).
+  bindUndo(message, html)
 })
 
 // A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):

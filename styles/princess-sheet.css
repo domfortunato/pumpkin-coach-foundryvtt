@@ -1299,6 +1299,8 @@
 .pc-chat .pc-card-applied { margin-top: 4px; font-style: italic; }
 .pc-chat button.pc-card-control { height: auto; min-height: 30px; white-space: normal; line-height: 1.25; padding: 4px 8px; }
 .pc-chat .pc-chat-alert { margin-top: 2px; font-weight: 600; color: var(--pc-failure); }
+/* The Game Master's Undo on a Princess's own card (chat/undo.mjs): a small glyph at the card's foot, right. */
+.pc-chat button.pc-undo { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-height: 0; margin: 6px 0 0 auto; padding: 0; font-size: 12px; line-height: 1; }
 .pc-dialog .pc-ailing { font-style: italic; }
 .pc-dialog .pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
 .pc-dashboard .pc-damage.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }

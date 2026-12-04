@@ -12,6 +12,7 @@ import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
 import { rollCard } from './roll-cards.mjs'
+import { withUndo } from '../chat/undo.mjs'
 
 const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
@@ -96,7 +97,7 @@ export const rollCurse = async actor => {
     ui.notifications.warn('PUMPKINCOACH.Sheet.CursesUnbuiltWarn', { localize: true })
     return null
   }
-  return serial(`curses:${actor.uuid}`, async () => {
+  return serial(`curses:${actor.uuid}`, () => withUndo(async () => {
     const roll = await new Roll(formulaOf(worldTable(CURSE_TABLE), rows)).evaluate({ allowInteractive: false })
     const hit = await worldServices().draw(CURSE_TABLE, { value: roll.total })
     const row = Number(hit?.range?.[0])
@@ -106,5 +107,5 @@ export const rollCurse = async actor => {
     const { flavor, flag } = await rollCard('curse', data)
     await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'curse' } } } })
     return data
-  })
+  }))
 }
