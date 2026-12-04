@@ -19,15 +19,30 @@ try {
   const button = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')), null, { timeout: scaled(15000) })
   p.check(button, "the Game Master's dashboard button sits at the top of the left column")
 
-  // Two Princesses in a Party folder of the probe's own.
+  // The Party folder is made by default at the GM's login, and a new Princess goes into it.
+  const madeFolder = await until(page, () => {
+    const f = game.folders.find(x => x.type === 'Actor' && x.getFlag('pumpkin-coach', 'party'))
+    return f && game.settings.get('pumpkin-coach', 'party-folder-made') ? f.id : null
+  }, null, { timeout: scaled(15000) })
+  p.check(Boolean(madeFolder), "the Party folder is there by default, made at the GM's login", madeFolder)
+  // Two Princesses in the Party folder, others made by earlier probes moved out while this one runs.
   const ids = [await rolledPrincess(p, page, 'leader'), await rolledPrincess(p, page, 'follower')]
   if (ids.some(id => !id)) throw new Error('the generator made no Princesses for the party')
-  const folderId = await page.evaluate(async (ids) => {
-    const folder = await foundry.documents.Folder.create({ name: 'Party', type: 'Actor', flags: { 'pumpkin-coach': { party: true } } })
+  const filed = await page.evaluate(({ ids, folder }) => ids.every(id => game.actors.get(id)?.folder?.id === folder), { ids, folder: madeFolder })
+  p.check(filed, 'a Princess the generator makes goes into the Party folder by herself', filed)
+  const { folderId, others } = await page.evaluate(async (ids) => {
+    let folder = game.folders.find(x => x.type === 'Actor' && x.getFlag('pumpkin-coach', 'party'))
+    const made = !folder
+    folder ??= await foundry.documents.Folder.create({ name: 'Party', type: 'Actor', flags: { 'pumpkin-coach': { party: true } } })
+    const others = folder.contents.filter(a => a.type === 'character' && !ids.includes(a.id)).map(a => a.id)
+    if (others.length) await foundry.documents.Actor.updateDocuments(others.map(id => ({ _id: id, folder: null })))
     await foundry.documents.Actor.updateDocuments(ids.map(id => ({ _id: id, folder: folder.id })))
-    return folder.id
+    return { folderId: made ? folder.id : null, others: { folder: folder.id, ids: others } }
   }, ids)
-  p.cleanup(() => page.evaluate((id) => game.folders.get(id)?.delete(), folderId))
+  p.cleanup(() => page.evaluate(({ folderId, others }) => {
+    if (others.ids.length) foundry.documents.Actor.updateDocuments(others.ids.filter(id => game.actors.get(id)).map(id => ({ _id: id, folder: others.folder })))
+    return folderId ? game.folders.get(folderId)?.delete() : null
+  }, { folderId, others }))
   const orderWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'party-marching-order'))
   p.cleanup(() => page.evaluate((v) => game.settings.set('pumpkin-coach', 'party-marching-order', v), orderWas))
   await page.evaluate((ids) => game.settings.set('pumpkin-coach', 'party-marching-order', ids), ids)
@@ -56,6 +71,17 @@ try {
   p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
   p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
   p.check(party?.bulkOff && party.width >= 900, 'the bulk buttons are off until a row is ticked, and the Party page is wide', party)
+
+  // A curse on her shows beside the Ailments, named by the GM's Curses table, what it does as its tip.
+  p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.update({ 'system.curses': [] }), ids[0]))
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [1] }), ids[0])
+  const curseChip = await until(page, (id) => {
+    const chip = document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="ailments"] .pc-party-curse[data-curse="1"]`)
+    return chip ? { named: chip.textContent.trim().length > 0, skull: Boolean(chip.querySelector('i.fa-skull-crossbones')), tip: Boolean(chip.dataset.tooltipText) } : null
+  }, ids[0], { timeout: scaled(10000) })
+  p.check(curseChip?.named && curseChip.skull && curseChip.tip, 'a curse on her shows on the Party page beside the Ailments, named, with a skull and what it does as its tip', curseChip)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), ids[0])
+  await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] .pc-party-curse`), ids[0], { timeout: scaled(10000) })
 
   // Tick both; mark Woozy (asked), clear it (not asked).
   for (const id of ids) await win.locator(`#pc-party-pick-${id}`).check()

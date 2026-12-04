@@ -383,10 +383,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   world setting, off by default): each player sets her count, 1 to 5, whatever her level, in an
   input beside the dice; it is stored as the actor's flag `flags.pumpkin-coach.heartDiceCount`
   (the system has no field for it), unset meaning her level, held to 1–5 on submit
-  (`availableDice` in `gift-lookup.mjs`); the dice past the count dim (`diceBoxes`' `available`,
-  over all five boxes, the extra one included), the roll offers the unspent among them
+  (`availableDice` in `gift-lookup.mjs`); only the dice within the count are drawn (`diceBoxes`'
+  `available`, over all five boxes, the extra one included, then the `beyond` ones left out), the roll offers the unspent among them
   (`defaultDiceCount`'s `available`), the title's tooltip becomes the user's words for the option, and the
-  print page dims the same boxes. The print page keeps plain tick boxes for the dice. The change
+  print page draws the same boxes. The print page keeps plain tick boxes for the dice. The change
   log does not track the count. **The count is set once a session** (the maintainer's ask,
   2026-12-02: players set it at the start of a session at the GM's word, then leave it): the box
   reads "Heart Dice at start of session"; setting it writes the flag `heartDiceSession` with the
@@ -395,7 +395,13 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   settings, shown only under the option; it asks, moves the session on and posts a public card; it
   gives back no dice). A GM may always change it; `_processSubmitData` drops a locked change, so a
   crafted form cannot get round it. The count box is in every submit of the sheet, so only a count that
-  differs from the one she has sets and locks it; any other edit leaves it alone (review #4).
+  differs from the one she has sets and locks it; any other edit leaves it alone (review #4). **Setting
+  it gives her the dice** (the maintainer's ruling, 2026-12-03: New session gave back nothing and the
+  same count could not be set again, so dice past her level never came back): a count set, or the
+  **Take** button beside the box (shown while it is not locked; `heartCountTake`), which sets the
+  count as it stands, writes the count and the session and unticks every Heart Die within the count
+  (`sessionFill` in `dice-track.mjs`, `sessionFillUpdate` in `rolls.mjs`). Not `pcSilent`: the change
+  log tells the dice given back.
 - **Spent dice are kept track of** (the maintainer's ask, 2026-12-02; `track-dice`, a restricted
   world setting, on by default; `sheet/dice-track.mjs` pure, `sheet/rest.mjs`). The rules are the
   core book's (Heart Dice and Recovering Heart Points, pages 29 and 30): Gift Dice that show 4 to 6
@@ -426,12 +432,17 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
   2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
   level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die
-  by a magic item; so `extraDice.{heart,gift}` (a grant, ticked by the round toggle on the box's
-  corner, owner or GM) or her Gift by system key (`EXTRA_HEART_GIFTS`, locked on) make it hers
-  (`hasExtra` in `system-fields.mjs`). Until then the box is dimmed and never offered, counted or
-  spent: `usableKeys`, `diceBoxes`, `defaultDiceCount` and the dashboard read the same rule. Under
-  the free Heart Dice option the count governs all five boxes, as before. The change log tells a
-  grant given or taken away.
+  by a magic item; so `extraDice.{heart,gift}` (a grant, owner or GM) or her Gift by system key
+  (`EXTRA_HEART_GIFTS`, locked on) make it hers (`hasExtra` in `system-fields.mjs`). Until then it is
+  never offered, counted or spent: `usableKeys`, `diceBoxes`, `defaultDiceCount` and the dashboard
+  read the same rule. Under the free Heart Dice option the count governs all five boxes, as before
+  (no grant toggle on the Heart row then). The change log tells a grant given or taken away.
+  **Only her dice are drawn** (the maintainer's ask, 2026-12-03: dice drawn dimmed that she has not
+  got were confusing; until then the boxes past her level and an ungranted extra were dimmed): the
+  sheet and the print page leave out `diceBoxes`' `beyond` boxes. An ungranted extra die is not
+  drawn; a round "+" after the row's last die (`pc-extra-add`) grants it, and a granted one wears the
+  "−" on its corner, a lock when her Gift or Robes & Hats give it. A box not drawn is not in the form,
+  so a submit leaves its tick alone.
 - **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
   Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a
@@ -580,7 +591,31 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   table's formula, the row found by range (`worldServices().draw` with the value, so a player needs
   no permission on the table), the row ticked with `pcSilent` (already on her, nothing written),
   and a `curse` roll card with the roll. A tick by hand is in the change log (`curse` entries, the
-  GM's name kept in the entry). Not on the print page or the dashboard (not asked).
+  GM's name kept in the entry). Not on the print page (not asked). **On the dashboard's Party page**
+  (the maintainer's ask, 2026-12-04): each ticked curse is a chip after her Ailments in the same cell
+  (headed "Ailments & Curses"), the skull and its name, dashed, what it does as its tooltip
+  (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
+- **The Party folder is there by default** (the maintainer's ask, 2026-12-04; `ensurePartyFolder`
+  and `fileNewPrincess` in `dashboard/party.mjs`): at `ready` the active GM who may write settings
+  makes it (the system's flagged folder) unless the world has one, and marks the world
+  (`party-folder-made`, an internal world record), so a Party folder the GM deletes is not made again
+  (the dashboard still offers to). In `preCreateActor`, a Princess with no folder chosen, not bound
+  for a compendium, is put in it: core's Create Actor, the generator and a blank Princess alike.
+- **Create Actor's Random Monster** (the maintainer's ask, 2026-12-03; `monsters/monster-maker.mjs`
+  pure, `monsters/random-monster.mjs`). A monster is another character who is no Princess (the
+  maintainer's ruling), so the type `randomMonster` (model `NpcData`, label "Random Monster", allowed
+  in the book check by hash with the maintainer's say-so) is **never stored**: its `preCreateActor`
+  returns false and an `npc` is made in its place from the core book's Monster Maker (printed page
+  78, its seven tables `Monster Maker 1` to `7`, drawn with `worldServices().draw`): the name from
+  the first two, notes of the attack and of its lair (tables 3 and 4), what it wants (5) and its lore
+  (7) under the system's own labels, an attack from table 6 as a weapon item (`characterData`, the
+  books' built monsters' path), an icon by plain words, an unlinked token, the flag
+  `randomMonster`, its sheet opened. **The page leaves the numbers blank, so the system rolls its
+  own** (the maintainer's ruling, 2026-12-03), fitted to the spread of the book's 24 monsters:
+  `MONSTER_DICE`, Heart Points 2d6, SAVE 2d6+3, Armor d4−1 (0 to 3, the book's range for a monster),
+  and a damage die by a d6 over d4, d6, d6, d8, d10, d12. The dialog's folder is kept, and a name
+  typed there (core's default name gives way to the rolled one). A table not built: the GM is told
+  which, and nothing is made.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
   `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its

@@ -31,6 +31,7 @@ import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
+import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
@@ -279,6 +280,7 @@ Hooks.once('init', () => {
   registerChangeLog()
   // Core's Create Actor asks how to make a Princess (chargen/core-create.mjs).
   registerCoreCreate()
+  registerRandomMonster()
   // The Game Master's dashboard (dashboard/): its switch, the party's marching order, and the query
   // that shows a table on a player's screen.
   game.settings.register(SYSTEM_ID, SETTINGS.dashboard, {
@@ -316,6 +318,13 @@ Hooks.once('init', () => {
     config: false,
     type: Boolean,
     default: true
+  })
+  // A record, not configuration: the Party folder was made once (dashboard/party.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.partyFolderMade, {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false
   })
   // A record, not configuration: the one-time armor upgrade has run (data/armor-upgrade.mjs).
   game.settings.register(SYSTEM_ID, SETTINGS.armorUpgraded, {

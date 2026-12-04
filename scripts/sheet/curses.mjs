@@ -54,6 +54,14 @@ export const cursesView = (actor, { editable, npc = false } = {}) => {
   }
 }
 
+/**
+ * Her curses as the dashboard's chips (the maintainer's ask, 2026-12-04): each ticked curse's name and
+ * what it does (its tooltip), in row order. `rows` the GM's table's, looked up once for the whole party.
+ */
+export const curseChips = (actor, rows = curseRows()) =>
+  curseList(rows, actor._source?.system?.curses ?? actor.system?.curses, n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n }), EFFECTS)
+    .filter(c => c.checked).map(({ row, name, tip }) => ({ row, name, tip }))
+
 /** A sheet's ticks write through here, not the form (they have no name): the box's row, ticked or not. */
 export const bindCurseTicks = (sheet) => {
   for (const box of sheet.element.querySelectorAll('input.pc-curse-tick')) {

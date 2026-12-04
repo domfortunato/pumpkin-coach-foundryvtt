@@ -13,7 +13,8 @@
       "character": {
         "htmlFields": ["fairyGodmother", "cursesWounds", "personalityQuestion1", "personalityQuestion2", "personalityQuestion3", "personalityQuestion4", "otherTalents", "appearance"]
       },
-      "npc": { "htmlFields": ["notes"] }
+      "npc": { "htmlFields": ["notes"] },
+      "randomMonster": { "htmlFields": ["notes"] }
     },
     "Item": {
       "item": { "htmlFields": ["description"] },

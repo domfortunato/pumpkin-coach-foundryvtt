@@ -21,6 +21,7 @@ import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, slotsOf } from '../system-fields.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
+import { curseChips, curseRows } from '../sheet/curses.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -35,6 +36,35 @@ const isFolderNamed = (f, name) => f.type === 'Actor' && f.name.trim().toLowerCa
 export const partyFolder = () => game.folders.find(f => f.type === 'Actor' && f.getFlag(FLAG_SCOPE, 'party')) ??
   game.folders.find(f => isFolderNamed(f, L('PUMPKINCOACH.Dashboard.Party.FolderName'))) ??
   game.folders.find(f => isFolderNamed(f, 'Party')) ?? null
+
+/** A new Party folder, the system's own (flagged). */
+const makePartyFolder = () => foundry.documents.Folder.create({
+  name: L('PUMPKINCOACH.Dashboard.Party.FolderName'), type: 'Actor', flags: { [FLAG_SCOPE]: { party: true } }
+})
+
+/**
+ * The Party folder made by default (the maintainer's ask, 2026-12-04), once per world, by the active
+ * GM who may write settings: a world that has one (the system's, or the GM's own named Party) is only
+ * marked, and a folder the GM deletes later is not made again (the dashboard still offers to).
+ */
+export const ensurePartyFolder = async () => {
+  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return null
+  if (game.settings.get(SYSTEM_ID, SETTINGS.partyFolderMade)) return partyFolder()
+  const folder = partyFolder() ?? await makePartyFolder()
+  await game.settings.set(SYSTEM_ID, SETTINGS.partyFolderMade, true)
+  return folder
+}
+
+/**
+ * A new Princess goes into the Party folder (the maintainer's ask, 2026-12-04) unless a folder was
+ * chosen for her or she is bound for a compendium. Core's Create Actor, the generator and a blank
+ * Princess all pass here, on the creating client.
+ */
+export const fileNewPrincess = (actor, data) => {
+  if (actor?.type !== 'character' || actor.pack || data?.folder) return
+  const folder = partyFolder()
+  if (folder) actor.updateSource({ folder: folder.id })
+}
 
 /** The party: every Princess in the Party folder. */
 export const partyMembers = () => partyFolder()?.contents.filter(a => a.type === 'character') ?? []
@@ -57,7 +87,7 @@ export const unfiledPrincesses = () => {
 }
 
 /** One row of the table, read off the actor. */
-export const rowFor = (actor, index, gifts = giftRows()) => {
+export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) => {
   const sys = actor.system ?? {}
   const level = levelOf(sys)
   const gear = actor.items.filter(i => i.type === ITEM_TYPES.gear)
@@ -95,6 +125,8 @@ export const rowFor = (actor, index, gifts = giftRows()) => {
       : null,
     meals: { n: meals, tone: meals ? '' : 'alert' },
     ailments: AILMENTS.filter(a => sys.ailments?.[a]).map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`) })),
+    // Her curses, named by the GM's Curses table, each chip's tooltip what it does (sheet/curses.mjs).
+    curses: curseChips(actor, curses),
     trauma: { n: trauma, of: TRAUMA.length, tone: trauma ? 'alert' : '' },
     note: String(actor.getFlag(FLAG_SCOPE, NOTE_FLAG) ?? '')
   }
@@ -112,7 +144,8 @@ const nameList = actors => game.i18n.getListFormatter({ type: 'conjunction' }).f
 /** What the Party page draws. */
 export const partyContext = (picks, ailment) => {
   const gifts = giftRows()
-  const rows = marchingOrder().map((a, i) => ({ ...rowFor(a, i, gifts), picked: picks.has(a.id) }))
+  const curses = curseRows()
+  const rows = marchingOrder().map((a, i) => ({ ...rowFor(a, i, gifts, curses), picked: picks.has(a.id) }))
   const folder = partyFolder()
   const unfiled = unfiledPrincesses()
   return {
@@ -310,9 +343,7 @@ export class PartyPage {
         { names: nameList(unfiled), folder: folder?.name ?? L('PUMPKINCOACH.Dashboard.Party.FolderName') })
       if (!await confirmIn(this.app, L('PUMPKINCOACH.Dashboard.Party.FolderTitle'), text)) return 0
     }
-    const into = folder ?? await foundry.documents.Folder.create({
-      name: L('PUMPKINCOACH.Dashboard.Party.FolderName'), type: 'Actor', flags: { [FLAG_SCOPE]: { party: true } }
-    })
+    const into = folder ?? await makePartyFolder()
     await foundry.documents.Actor.updateDocuments(unfiled.map(a => ({ _id: a.id, folder: into.id })))
     return unfiled.length
   }

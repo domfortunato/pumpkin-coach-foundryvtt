@@ -1,6 +1,6 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { giftSpent, healed, mealOf, restPatch, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { giftSpent, healed, mealOf, restPatch, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
@@ -83,4 +83,11 @@ test('healing stops at her maximum', () => {
   expect(healed(3, 7, 2)).toBe(5)
   expect(healed(6, 7, 4)).toBe(7)
   expect(healed(0, 0, 3)).toBe(3)
+})
+
+test('a session set under the free option gives back every Heart Die within the count, and only those', () => {
+  const boxes = ticked('heart1', 'heart3', 'heart4', 'extraHeart')
+  expect(sessionFill(boxes, KEYS, 2, 5)).toEqual({ heart1: false, heart3: false, heart4: false, extraHeart: false })
+  expect(sessionFill(boxes, KEYS, 2, 3)).toEqual({ heart1: false, heart3: false })
+  expect(sessionFill({}, KEYS, 2, 5)).toEqual({})
 })

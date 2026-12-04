@@ -48,7 +48,7 @@
           <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.GiftDiceTip'}}"><i class="fa-solid fa-gift" inert></i></th>
           <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.LightHead'}}"><i class="fa-solid fa-candle-holder" inert></i></th>
           <th class="pc-party-num" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.MealsTip'}}"><i class="fa-solid fa-apple-whole" inert></i></th>
-          <th>{{localize "PUMPKINCOACH.Sheet.Ailments"}}</th>
+          <th>{{localize "PUMPKINCOACH.Dashboard.Party.AilmentsCurses"}}</th>
           <th class="pc-party-num">{{localize "PUMPKINCOACH.Sheet.Trauma"}}</th>
           <th class="pc-party-notes" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Party.NotesTip'}}">{{localize "PUMPKINCOACH.Dashboard.Party.Notes"}}</th>
         </tr>
@@ -72,7 +72,7 @@
           <td class="pc-party-num pc-tone-{{row.giftDice.tone}}" data-col="giftDice" data-tone="{{row.giftDice.tone}}">{{row.giftDice.left}}/{{row.giftDice.of}}</td>
           <td class="pc-party-num{{#if row.light}} pc-tone-{{row.light.tone}}{{/if}}" data-col="light"{{#if row.light}} data-tone="{{row.light.tone}}" data-tooltip-text="{{row.light.tip}}"{{/if}}>{{#if row.light}}{{row.light.uses}}{{/if}}</td>
           <td class="pc-party-num pc-tone-{{row.meals.tone}}" data-col="meals" data-tone="{{row.meals.tone}}">{{row.meals.n}}</td>
-          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}</td>
+          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}{{#each row.curses}}<span class="pc-party-ailment pc-party-curse" data-curse="{{row}}"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}><i class="fa-solid fa-skull-crossbones" inert></i> {{name}}</span>{{/each}}</td>
           <td class="pc-party-num pc-tone-{{row.trauma.tone}}" data-col="trauma" data-tone="{{row.trauma.tone}}">{{row.trauma.n}}/{{row.trauma.of}}</td>
           <td class="pc-party-notes" data-col="notes"><input type="text" id="pc-party-note-{{row.id}}" data-note value="{{row.note}}" maxlength="{{@root.noteMax}}" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.Notes'}}"></td>
         </tr>

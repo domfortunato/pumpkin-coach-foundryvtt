@@ -216,7 +216,9 @@ export class FeatureData extends foundry.abstract.TypeDataModel {
   }
 }
 
-export const ACTOR_DATA_MODELS = { character: CharacterData, npc: NpcData }
+// `randomMonster` is Create Actor's Random Monster, never stored (monsters/random-monster.mjs): an
+// `npc` is made in its place. Its model is the NPC's so core's dialog has data to validate.
+export const ACTOR_DATA_MODELS = { character: CharacterData, npc: NpcData, randomMonster: NpcData }
 export const ITEM_DATA_MODELS = { item: GearData, feature: FeatureData, spell: SpellData }
 
 /** Every HTML field of a type, as system.json must list it. */

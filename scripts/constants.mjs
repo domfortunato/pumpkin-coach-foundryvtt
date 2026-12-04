@@ -20,6 +20,8 @@ export const SETTINGS = {
   welcomeOnStart: 'welcome-on-start',
   /** Whether the Princesses made before Armor came from equipped things have had their armor upgraded (data/armor-upgrade.mjs). */
   armorUpgraded: 'armor-upgraded',
+  /** A record: the Party folder was made for this world once (dashboard/party.mjs); one the GM deletes stays gone. */
+  partyFolderMade: 'party-folder-made',
   /** The marketplace (market/): its switch, whether players may shop, and the GM's prices by item name. */
   market: 'market',
   playerMarket: 'player-market',

@@ -30,8 +30,8 @@ try {
   }, SYSTEM_ID)
   console.log(`  note  Foundry ${r.core}, ${r.system} ${r.version}`)
   p.check(r.system === SYSTEM_ID, `the world runs the ${SYSTEM_ID} system`, r.system)
-  p.check(r.types.actor.join() === 'character,npc' && r.types.item.join() === 'feature,item,spell' && r.models.actor.join() === r.types.actor.join() && r.models.item.join() === r.types.item.join(),
-    'its types are character, npc, item, feature and spell, each with a data model', { types: r.types, models: r.models })
+  p.check(r.types.actor.join() === 'character,npc,randomMonster' && r.types.item.join() === 'feature,item,spell' && r.models.actor.join() === r.types.actor.join() && r.models.item.join() === r.types.item.join(),
+    'its types are character, npc, randomMonster (never stored), item, feature and spell, each with a data model', { types: r.types, models: r.models })
   const API = ['createBlankPrincess', 'createPrincess', 'openGenerator', 'openImport', 'openMarket', 'offerItem', 'PrincessSheet', 'printPrincess', 'readRulebookTables', 'worldTableByKey']
   p.check(API.every(k => r.api.includes(k)), 'the API is published on ready', API.filter(k => !r.api.includes(k)))
   const SETTINGS = ['rulebook-pdf', 'dragon-pdf', 'bog-pdf', 'chargen', 'player-chargen', 'sheet-tooltips', 'sheet-popout', 'sheet-rail', 'market', 'player-market', 'give', 'change-log']

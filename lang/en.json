@@ -404,6 +404,7 @@
       "RollHeartDice": "Roll Heart Dice",
       "RollShort": "Roll",
       "HeartDiceCount": "Heart Dice at start of session",
+      "HeartDiceTake": "Take them",
       "Notice": "Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.",
       "AboutModule": "About Pumpkin Coach",
       "GiftChipTip": "Her Gift: open the Gifts page",
@@ -595,7 +596,8 @@
       "leaveMode": "Leaves creation mode. Her record stays with her, so the wand in the title bar can turn the mode on again.",
       "virtueAbout": "What {virtue} is tested for, from your Game Master's tables.",
       "heartDice": "One d4 per level; a spent die is ticked until a Rest gives it back.",
-      "heartDiceCount": "How many Heart Dice she starts this session with, 1 to 5, set when the GM starts a session. It stays set until the next.",
+      "heartDiceCount": "How many Heart Dice she starts this session with, 1 to 5, set when the GM starts a session. Setting it gives back her Heart Dice up to it; it stays set until the next.",
+      "heartDiceTake": "Start this session with this many Heart Dice: every one of them comes back unspent. It stays set until the GM's next New session.",
       "heartDiceFree": "You set the number of Heart Dice at the start of each session. A spent die is ticked; a Rest gives back dice up to your level.",
       "rollHeartDice": "Roll some of her Heart Dice, d4 each. It offers the ones she has not spent.",
       "armor": "Taken off the damage you take from physical harm.",
@@ -740,6 +742,7 @@
         "Player": "Player",
         "Hp": "Heart Points",
         "HpTip": "Heart Points left of her most",
+        "AilmentsCurses": "Ailments & Curses",
         "Armor": "Armor",
         "Coins": "Coins",
         "Carry": "Carried",
@@ -909,12 +912,19 @@
       "Confirm": "Start a new session? Players set their Princesses' Heart Dice again, and each count stays set until your next New session. Spent dice are not given back.",
       "CardTitle": "A new session",
       "CardText": "Set your Princess's Heart Dice at the start of session, on her sheet."
+    },
+    "Monster": {
+      "Lair": "Lair: {text}.",
+      "Wants": "Wants: {text}.",
+      "Lore": "Lore: {text}",
+      "Missing": "A random monster needs the Monster Maker tables. Read your rulebook in the import and build them first (missing: {tables})."
     }
   },
   "TYPES": {
     "Actor": {
       "character": "Princess",
-      "npc": "Character"
+      "npc": "Character",
+      "randomMonster": "Random Monster"
     },
     "Item": {
       "item": "Item",

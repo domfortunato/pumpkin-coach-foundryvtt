@@ -163,6 +163,8 @@ try {
       })(),
       storyIcon: Boolean(document.querySelector('.pc-sheet nav.pc-tab-rail [data-tab="story"] i.fa-book-heart')),
       heartBoxes: el.querySelectorAll('.pc-head .pc-heart-die input[type="checkbox"][name^="system.heartDice."]').length,
+      // Only her dice are drawn: her level's, and the extra one when it is hers.
+      heartWant: Math.min(4, Number(game.actors.get(id).system.level?.value) || 1) + el.querySelectorAll('.pc-head .pc-heart-dice .pc-extra-die').length,
       heartRoll: Boolean(el.querySelector('.pc-head .pc-heart-dice button[data-action="rollHeartDice"]')),
       noSlots: !el.querySelector('.pc-slots-line, [data-action="openPurse"]'),
       hpWord: el.querySelector('.pc-hp-word')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.HeartPoints'),
@@ -178,7 +180,7 @@ try {
   p.check(layout.ailmentTips === 3, "each Ailment's tip (what it does, how it ends) comes from the GM's Ailments table", layout.ailmentTips)
   p.check(layout.hpTip, "the Heart Points bar's tip (what they are) comes from the GM's Heart Points table", layout.hpTip)
   p.check(layout.text === '15px' && layout.label === '20px' && layout.labelVariant === 'normal' && layout.virtueName === '34px', "the type is the system's 15px, with 20px labels (no small caps) and 34px Virtue names", layout)
-  p.check(layout.heartInHead && layout.heartBoxes === 5 && layout.hearts >= 5 && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, five d4s, and their roll', layout)
+  p.check(layout.heartInHead && layout.heartBoxes === layout.heartWant && layout.hearts >= layout.heartWant && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, a d4 for each die she has, and their roll', layout)
   p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
   p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
   p.check(layout.heartOneLine, 'the Heart Dice are one line: the title, the dice right after it, then Roll', layout.heartOneLine)
@@ -300,7 +302,7 @@ try {
   p.check(headOnSpecial === false && headOnVirtues === true, 'the head shows with the Virtues page only', { headOnSpecial, headOnVirtues })
 
   await sheet.locator('nav [data-tab="gifts"]').first().click()
-  const gifts = await page.evaluate(() => {
+  const gifts = await page.evaluate((id) => {
     const t = document.querySelector('.pc-sheet .pc-tab-gifts')
     const head = t?.querySelector(':scope > .pc-gift-head')
     const dice = t?.querySelector(':scope > .pc-gift-dice')
@@ -330,12 +332,14 @@ try {
       gifts: dice?.querySelectorAll('.pc-gift-die .pc-die-face i.fa-dice-d6').length ?? 0,
       emblem: dice?.querySelectorAll('.pc-dice-row > i.pc-dice-emblem.fa-gift:first-child').length ?? 0,
       heads: [...(t?.querySelectorAll('.pc-block > .pc-label:not(.pc-gift-title):not(.pc-dice-title)') ?? [])].map(l => getComputedStyle(l).fontSize),
-      boxes: dice?.querySelectorAll('.pc-gift-die input[type="checkbox"][name^="system.giftDice."]').length ?? 0
+      boxes: dice?.querySelectorAll('.pc-gift-die input[type="checkbox"][name^="system.giftDice."]').length ?? 0,
+      // Only her dice are drawn: her level's, and the extra one when it is hers.
+      want: Math.min(4, Number(game.actors.get(id).system.level?.value) || 1) + (dice?.querySelectorAll('.pc-extra-die').length ?? 0)
     }
-  })
+  }, id)
   p.check(gifts.title && !gifts.unbuilt, "the Gifts page shows her Gift from the GM's tables", gifts)
   p.check(gifts.noSelect && gifts.headFirst, "outside creation mode there is no Gift select, and her Gift's name heads the Gifts page", gifts)
-  p.check(gifts.diceNext && gifts.boxes === 5 && gifts.gifts >= 5 && gifts.emblem === 1, 'the Gift Dice come right under it: a gift before the title, five d6s', gifts)
+  p.check(gifts.diceNext && gifts.boxes === gifts.want && gifts.gifts >= gifts.want && gifts.emblem === 1, 'the Gift Dice come right under it: a gift before the title, a d6 for each die she has', gifts)
   p.check(gifts.cardsNext && gifts.cardsSide && gifts.cardNames.every(f => f === '28px'), 'the Innate Abilities come right under the Gift Dice, as cards side by side, their names at 28px', gifts)
   p.check(gifts.kitCards, "her Gift's talents and items follow the Mishaps as cards side by side", gifts.kitCards)
   p.check(gifts.specialNames.length >= 1 && gifts.specialNames.every(f => f === '28px'), "the Special Abilities' names are 28px, as the cards' are", gifts.specialNames)
@@ -824,8 +828,9 @@ try {
   p.check(Boolean(welcomed) && welcomed.onStart && welcomed.due,
     "the welcome opens at each GM's login by default: its foot has the box, ticked, for the GM", welcomed)
 
-  // The GM's free Heart Dice option: the count input shows, a count of 2 dims dice III, IV and Extra and
-  // turns the hint, and the roll offers her unspent dice among those two. Then the option goes off.
+  // The GM's free Heart Dice option: the count input shows, a count of 2 draws only dice I and II and
+  // turns the hint, and the roll offers her unspent dice among those two. Take gives them back for the
+  // session. Then the option goes off.
   p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false)))
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', true))
@@ -836,25 +841,36 @@ try {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
   await until(page, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'heartDiceCount') === 2 &&
-    document.querySelectorAll('.pc-sheet .pc-heart-die.pc-beyond').length === 3, id, { timeout: 8000 })
+    document.querySelectorAll('.pc-sheet .pc-heart-die').length === 2, id, { timeout: 8000 })
   const free = await page.evaluate((id) => {
     const a = game.actors.get(id)
     const dice = [...document.querySelectorAll('.pc-sheet .pc-heart-die')]
     const keys = ['heart1', 'heart2']
     return {
       flag: a.getFlag('pumpkin-coach', 'heartDiceCount'),
-      beyond: dice.map(d => d.classList.contains('pc-beyond')),
+      drawn: dice.length,
+      noAdd: !document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-add'),
       hint: document.querySelector('.pc-sheet .pc-heart-dice .pc-dice-title')?.dataset.pcTip === 'heartDiceFree',
       want: Math.max(1, keys.filter(k => !a.system.heartDice?.[k]).length)
     }
   }, id)
-  p.check(countInput && free.flag === 2 && free.beyond.join() === 'false,false,true,true,true' && free.hint, "with the free Heart Dice option, a count of 2 dims dice III, IV and Extra and turns the title's tip", free)
+  p.check(countInput && free.flag === 2 && free.drawn === 2 && free.noAdd && free.hint, "with the free Heart Dice option, a count of 2 draws only dice I and II, offers no extra die, and turns the title's tip", free)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
   const countField = page.locator('dialog input[name="count"], .application.pc-dialog input[name="count"]').first()
   await countField.waitFor({ state: 'visible', timeout: scaled(10000) })
   const offered = Number(await countField.inputValue())
   await page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first().click()
   p.check(offered === free.want, 'the Heart Dice roll offers her unspent dice among the count she set', { offered, want: free.want })
+  await until(page, () => !document.querySelector('dialog input[name="count"], .application.pc-dialog input[name="count"]'), null, { timeout: 8000 })
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.heartDice.heart2': true }), id)
+  await until(page, (id) => game.actors.get(id).system.heartDice.heart1 && game.actors.get(id).system.heartDice.heart2, id, { timeout: 8000 })
+  await sheet.locator('.pc-heart-count [data-action="heartCountTake"]').first().click()
+  const taken = await until(page, (id) => {
+    const a = game.actors.get(id)
+    return !a.system.heartDice.heart1 && !a.system.heartDice.heart2 &&
+      a.getFlag('pumpkin-coach', 'heartDiceSession') === (Number(game.settings.get('pumpkin-coach', 'heart-session')) || 0)
+  }, id, { timeout: 8000 })
+  p.check(taken, "the count's Take gives back her Heart Dice up to the count and sets it for the session", taken)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false))
   const freeOff = await until(page, () => !document.querySelector('.pc-sheet input[name="flags.pumpkin-coach.heartDiceCount"]') &&
     document.querySelector('.pc-sheet .pc-heart-dice .pc-dice-title')?.dataset.pcTip === 'heartDice', null, { timeout: 8000 })
@@ -1007,27 +1023,21 @@ try {
   p.check(noButtons && offTicks === 0, 'with the setting off, a roll ticks nothing and Rest and Picnic are gone', { noButtons, offTicks })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'track-dice', true))
 
-  // The extra die is hers only when granted: dimmed until the toggle on its corner gives it; her Gift's own
+  // The extra die is hers only when granted: not drawn until the "+" after the row gives it; her Gift's own
   // is locked on. The roll offers no more dice than she has left, and none left rolls nothing.
   const giftWas = await page.evaluate((id) => game.actors.get(id).system.giftChoice?.value ?? '', id)
   p.cleanup(() => page.evaluate(({ id, gift }) => game.actors.get(id)?.update({ 'system.giftChoice.value': gift, 'system.extraDice.heart': false, 'system.extraDice.gift': false }), { id, gift: giftWas }))
   await page.evaluate(({ id, off }) => game.actors.get(id).update({ ...off, 'system.level.value': 2, 'system.giftChoice.value': 'kitchmag', 'system.extraDice.heart': false }), { id, off: DICE_OFF })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
-  const extraDim = await until(page, () => {
-    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
-    return box ? box.classList.contains('pc-beyond') : null
-  }, null, { timeout: 8000 })
-  await sheet.locator('.pc-heart-dice button[data-action="extraToggle"]').first().click()
-  const extraGiven = await until(page, (id) => {
-    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
-    return game.actors.get(id).system.extraDice?.heart === true && box && !box.classList.contains('pc-beyond')
-  }, id, { timeout: 8000 })
-  p.check(extraDim === true && extraGiven, 'the extra Heart Die is dimmed until its toggle gives it to her', { extraDim, extraGiven })
+  const extraHidden = await until(page, () => document.querySelectorAll('.pc-sheet .pc-heart-die').length === 2 &&
+    Boolean(document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-add')), null, { timeout: 8000 })
+  await sheet.locator('.pc-heart-dice button.pc-extra-add').first().click()
+  const extraGiven = await until(page, (id) => game.actors.get(id).system.extraDice?.heart === true &&
+    document.querySelectorAll('.pc-sheet .pc-heart-die').length === 3 && !document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-add'), id, { timeout: 8000 })
+  p.check(extraHidden && extraGiven, 'at level 2 only two Heart Dice are drawn; the "+" after them gives her the extra one', { extraHidden, extraGiven })
   await page.evaluate((id) => game.actors.get(id).update({ 'system.extraDice.heart': false, 'system.giftChoice.value': 'healtouch' }), id)
-  const fromGift = await until(page, () => {
-    const box = [...document.querySelectorAll('.pc-sheet .pc-heart-die')].pop()
-    return box && !box.classList.contains('pc-beyond') && Boolean(document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-locked'))
-  }, null, { timeout: 8000 })
+  const fromGift = await until(page, () => document.querySelectorAll('.pc-sheet .pc-heart-die').length === 3 &&
+    Boolean(document.querySelector('.pc-sheet .pc-heart-dice .pc-extra-locked')), null, { timeout: 8000 })
   p.check(fromGift, 'a Gift whose own ability grants the extra Heart Die has it, locked on', fromGift)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'kitchmag', 'system.heartDice.heart1': true }), id)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()

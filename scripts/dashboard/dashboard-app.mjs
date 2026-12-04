@@ -17,7 +17,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { MARKET_PREFIX } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
-import { PartyPage, partyContext } from './party.mjs'
+import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './party.mjs'
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
@@ -368,4 +368,7 @@ export const registerDashboard = () => {
   Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })
   Hooks.on('renderSceneNavigation', placeDashboardButton)
   Hooks.once('ready', placeDashboardButton)
+  // The Party folder by default, and a new Princess filed into it (party.mjs).
+  Hooks.once('ready', () => ensurePartyFolder().catch(err => console.warn('Pumpkin Coach | the Party folder could not be made', err)))
+  Hooks.on('preCreateActor', (actor, data) => fileNewPrincess(actor, data))
 }

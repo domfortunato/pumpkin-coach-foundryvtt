@@ -9,7 +9,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
-import { giftSpent, sapsFrom, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
+import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { giftSaps, mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -103,6 +103,16 @@ export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), un
 
 /** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
+
+/**
+ * Her Heart Dice count set for this session (the free option): the count, the session it was set in,
+ * and every Heart Die within the count given back (the maintainer's ruling, 2026-12-03).
+ */
+export const sessionFillUpdate = (actor, count) => ({
+  [`flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`]: count,
+  [`flags.${FLAG_SCOPE}.${HEART_DICE_SESSION}`]: currentSession(),
+  ...diceUpdate('heartDice', sessionFill(actor.system.heartDice, HEART_DICE, levelOf(actor.system), count))
+})
 
 /** A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20 always fails. */
 export const virtueTest = async (actor, virtue, { from } = {}) => {

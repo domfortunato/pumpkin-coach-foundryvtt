@@ -30,7 +30,7 @@ import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { diceBoxes } from './print-layout.mjs'
 import { availableDice } from './gift-lookup.mjs'
 import { printPrincess } from './print.mjs'
-import { HEART_DICE_COUNT, HEART_DICE_SESSION, currentSession, heartCountLocked, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { HEART_DICE_COUNT, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
@@ -114,6 +114,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       rest: editable(PrincessSheet.#onRest),
       extraToggle: editable(PrincessSheet.#onExtraToggle),
+      heartCountTake: editable(PrincessSheet.#onHeartCountTake),
       picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
@@ -310,13 +311,17 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
       // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
       armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
-      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice, extra: hasExtra(source, 'heart') }),
+      // Only the dice that are hers are drawn (the maintainer's ask, 2026-12-03: dice she has not got
+      // were confusing): her level's, the extra one once granted, or under the free option her count.
+      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice, extra: hasExtra(source, 'heart') }).filter(b => !b.beyond),
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
       extra: Object.fromEntries(['heart', 'gift'].map(row => [row, {
         has: hasExtra(actor.system, row),
         fromGift: extraFromGift(source, row),
-        fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(actor.system.extraDice?.fromItem)
+        fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(actor.system.extraDice?.fromItem),
+        // Not drawn until granted: a "+" after the row grants it. Under the free option the count governs the Heart Dice.
+        give: !hasExtra(actor.system, row) && !(row === 'heart' && freeDice !== undefined)
       }])),
       // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
       heartDiceFree: freeDice !== undefined,
@@ -325,7 +330,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       heartCountLocked: freeDice !== undefined && heartCountLocked(actor),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
-      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }),
+      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond),
       sapped: Boolean(source.sapped),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
@@ -512,8 +517,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const wanted = availableDice(count, levelOf(this.actor._source.system))
       if (heartCountLocked(this.actor) || wanted === heartDiceAvailable(this.actor)) foundry.utils.deleteProperty(submitData, countPath)
       else {
-        foundry.utils.setProperty(submitData, countPath, wanted)
-        foundry.utils.setProperty(submitData, `flags.${FLAG_SCOPE}.${HEART_DICE_SESSION}`, currentSession())
+        // Set for the session: her Heart Dice up to the count come back (the maintainer's ruling, 2026-12-03).
+        for (const [path, value] of Object.entries(sessionFillUpdate(this.actor, wanted))) foundry.utils.setProperty(submitData, path, value)
       }
     }
     const before = this.actor._source.system.giftChoice?.value ?? ''
@@ -686,6 +691,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const row = target.dataset.row
     if (!['heart', 'gift'].includes(row) || extraFromGift(this.actor.system, row)) return
     return this.actor.update({ [`system.extraDice.${row}`]: !this.actor.system.extraDice?.[row] })
+  }
+
+  /**
+   * The free option's Take: her count set for this session as it stands, even unchanged, and her
+   * Heart Dice up to it given back (the maintainer's ruling, 2026-12-03). Not while it is locked.
+   */
+  static #onHeartCountTake () {
+    if (heartDiceAvailable(this.actor) === undefined || heartCountLocked(this.actor)) return
+    return this.actor.update(sessionFillUpdate(this.actor, heartDiceAvailable(this.actor)))
   }
 
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */

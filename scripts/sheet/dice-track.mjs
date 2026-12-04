@@ -81,6 +81,14 @@ export const restPatch = (boxes, keys, { level, available } = {}) => {
 }
 
 /**
+ * Her Heart Dice set for a session under the GM's free option: every spent box within the count comes
+ * back (the patch, box key to false). The maintainer's ruling, 2026-12-03: setting the count at the
+ * start of a session, even to the same number, gives her that many dice.
+ */
+export const sessionFill = (boxes, keys, level, count) =>
+  Object.fromEntries(usableKeys(keys, level, count).filter(k => boxes?.[k]).map(k => [k, false]))
+
+/**
  * The meal eaten when she rests or picnics: her first food with any left, and the patch that eats one, a use
  * of a food with uses, else one of its quantity (the item is never deleted); null when she has none.
  * @param {Iterable<object>} items  her things, in her list's order

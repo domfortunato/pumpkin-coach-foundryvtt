@@ -501,6 +501,9 @@
 .pc-sheet .pc-extra-grant { position: absolute; top: -6px; right: -8px; width: 18px; height: 18px; min-height: 18px; padding: 0; display: grid; place-items: center; border: 1px solid var(--pc-accent); border-radius: 50%; background: var(--pc-paper-color); color: var(--pc-ink); font-size: 9px; line-height: 1; box-shadow: none; cursor: pointer; z-index: 1; }
 .pc-sheet .pc-extra-grant:hover { background: var(--pc-accent); box-shadow: none; }
 .pc-sheet .pc-extra-grant.pc-extra-locked { cursor: default; color: var(--pc-ink-soft); }
+/* The extra die not yet hers is not drawn: its "+" sits after the row's last die instead of on a box's corner. */
+.pc-sheet .pc-extra-grant.pc-extra-add { position: static; align-self: center; margin-left: 2px; }
+.pc-sheet .pc-heart-count .pc-count-take { height: 26px; min-height: 26px; padding: 0 8px; font-size: 13px; width: auto; flex: 0 0 auto; }
 .pc-sheet .pc-heart-count { display: flex; align-items: center; gap: 6px; }
 /* The Heart Dice in the head on one line (the user's ask, 2026-12-01): title, dice, Roll; the GM's
    free option's count wraps to a line of its own beneath. */
@@ -945,6 +948,8 @@
 .pc-sheet .pc-step-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The New level page's values (three Virtues in one line) wrap rather than cut off. */
 .pc-sheet .pc-tab-levelup .pc-step-value { white-space: normal; overflow: visible; }
+/* A list row is a fixed 29px; a wrapped value grows its row instead of running into the next. */
+.pc-sheet .pc-tab-levelup .pc-steps .pc-item { height: auto; min-height: 29px; line-height: 1.35; padding: 4px 0; }
 .pc-sheet .pc-step-empty { border-bottom-style: dashed; }
 .pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
 
@@ -1015,6 +1020,8 @@
 .pc-dashboard .pc-party-notes { min-width: 180px; }
 .pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
 .pc-dashboard .pc-party-ailment { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border: 1px solid var(--pc-failure); border-radius: 8px; color: var(--pc-failure); font-size: 12px; font-weight: 700; line-height: 18px; }
+/* A curse beside the Ailments: the sheet's skull, dashed so the two read apart. */
+.pc-dashboard .pc-party-curse { border-style: dashed; cursor: help; }
 .pc-dashboard .pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
 .pc-dashboard .pc-tone-warn { color: #9a6a1c; font-weight: 700; }
 

@@ -318,6 +318,33 @@ try {
   p.check(at === weapon?.want, 'it opens the Rulebook page with the PDF at the page the thing was read from', { want: weapon?.want, at })
   await closeRulebook(page)
   await page.evaluate(({ id, loose }) => { game.items.get(id)?.sheet.close(); game.items.get(loose)?.sheet.close() }, { id: weapon?.id, loose: made.loose })
+
+  // Create Actor's Random Monster: a character rolled from the GM's Monster Maker tables, with the
+  // system's dice for its numbers; no actor of that type is ever kept. A name typed is kept.
+  await page.evaluate((tag) => foundry.documents.Actor.create({ name: `Beast ${tag}`, type: 'randomMonster' }), PROBE_TAG)
+  const monster = await until(page, (tag) => {
+    const a = game.actors.find(x => x.name === `Beast ${tag}` && x.getFlag('pumpkin-coach', 'randomMonster'))
+    if (!a) return null
+    const weapon = a.items.find(i => i.system.roll?.diceSize)
+    return {
+      type: a.type,
+      hp: a.system.hp.max,
+      save: a.system.save.value,
+      armor: a.system.armor.value,
+      die: weapon?.system.roll.diceSize ?? null,
+      paragraphs: (a.system.notes.match(/<p>/g) ?? []).length,
+      icon: a.img.includes('/art/game-icons/'),
+      unlinked: a.prototypeToken.actorLink === false,
+      kept: game.actors.filter(x => x.type === 'randomMonster').length,
+      sheet: Boolean(a.sheet.rendered)
+    }
+  }, PROBE_TAG, { timeout: scaled(15000) })
+  await page.evaluate((tag) => game.actors.find(x => x.name === `Beast ${tag}`)?.sheet.close(), PROBE_TAG)
+  p.check(monster?.type === 'npc' && monster.kept === 0 && monster.sheet, 'Random Monster in Create Actor makes a character, opens its sheet, and keeps no actor of that type', monster)
+  p.check(monster && monster.hp >= 2 && monster.hp <= 12 && monster.save >= 5 && monster.save <= 15 && monster.armor >= 0 && monster.armor <= 3,
+    "its Heart Points, SAVE and Armor are the system's dice: 2d6, 2d6+3, d4-1", monster)
+  p.check(['d4', 'd6', 'd8', 'd10', 'd12'].includes(monster?.die) && monster.paragraphs >= 4 && monster.icon && monster.unlinked,
+    'it carries a weapon with a damage die, notes of its attack, lair, wants and lore, an icon, and an unlinked token', monster)
 } catch (err) {
   await p.threw(err)
 }
