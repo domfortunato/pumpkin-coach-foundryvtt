@@ -2,7 +2,7 @@
 /**
  * The sheet of anyone who is not a Princess (`npc`): one page of the SAVE (tested as a Princess's
  * Virtues are; the core book gives monsters this one stat and no Virtues), Heart Points, armor,
- * level, the Ailments, notes, and what they carry and can do. Its rolls and cards are the Princess
+ * level, the Ailments and the curses (curses.mjs), notes, and what they carry and can do. Its rolls and cards are the Princess
  * sheet's (rolls.mjs).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
@@ -12,6 +12,9 @@ import { keepClearedNumbers } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
+import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
+import { applyTooltips } from './tooltips.mjs'
+import { ImportApp } from '../rulebook/import-app.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -35,7 +38,9 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemEdit: NpcSheet.#onItemEdit,
       itemDelete: editable(NpcSheet.#onItemDelete),
       itemPost: editable(NpcSheet.#onItemPost),
-      itemRoll: editable(NpcSheet.#onItemRoll)
+      itemRoll: editable(NpcSheet.#onItemRoll),
+      curseRoll: editable(NpcSheet.#onCurseRoll),
+      openImport: NpcSheet.#onOpenImport
     }
   }
 
@@ -62,6 +67,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editable: this.isEditable,
       limited: !actor.testUserPermission(game.user, 'OBSERVER'),
       ailments: AILMENTS.map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: Boolean(source.ailments[key]) })),
+      curses: cursesView(actor, { editable: this.isEditable, npc: true }),
       lists: [
         { type: ITEM_TYPES.gear, counted: true, label: 'PUMPKINCOACH.Npc.Things', add: 'PUMPKINCOACH.Npc.AddThing', rows: rows(ITEM_TYPES.gear) },
         { type: ITEM_TYPES.feature, counted: false, label: 'PUMPKINCOACH.Npc.Features', add: 'PUMPKINCOACH.Sheet.Special.Add', rows: rows(ITEM_TYPES.feature) }
@@ -79,6 +85,9 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     await super._onRender(context, options)
     // A viewer who cannot edit still opens an item's sheet, read-only; core disabled every button.
     if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
+    // The curses' tips (the GM's words) and ticks, as on the Princess sheet.
+    applyTooltips(this.element)
+    bindCurseTicks(this)
   }
 
   #itemOf (target) {
@@ -112,6 +121,15 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onItemPost (_event, target) {
     const item = this.#itemOf(target)
     if (item) return postItem(this.actor, item)
+  }
+
+  /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
+  static #onCurseRoll () {
+    return rollCurse(this.actor)
+  }
+
+  static #onOpenImport () {
+    ImportApp.open({ from: this })
   }
 
   static #onItemRoll (_event, target) {

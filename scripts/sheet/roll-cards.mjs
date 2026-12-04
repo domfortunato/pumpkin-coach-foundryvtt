@@ -12,7 +12,7 @@ import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -171,6 +171,13 @@ export const cardView = (name, data, i18n) => {
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
       ]
+    }
+    // A random curse (sheet/curses.mjs): the curse's name and text are the GM's table's, kept as they are.
+    case 'curse': return {
+      title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
+      curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
+      text: data.row ? (data.text ?? '') : '',
+      line: !data.row ? F('PUMPKINCOACH.Curse.NoRow', { total: data.total ?? '' }) : data.had ? L('PUMPKINCOACH.Curse.Had') : L('PUMPKINCOACH.Curse.Ticked')
     }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)

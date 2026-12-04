@@ -12,11 +12,12 @@ class HTMLField extends StringField {}
 class NumberField extends Field {}
 class BooleanField extends Field {}
 class ArrayField extends Field { constructor (element, options) { super(options); this.element = element } }
+class SetField extends ArrayField {}
 
 let models
 beforeAll(async () => {
   globalThis.foundry = {
-    data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField } },
+    data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField, SetField } },
     abstract: { TypeDataModel: class {} }
   }
   models = await import('../../scripts/data/models.mjs')
@@ -45,6 +46,15 @@ describe('the data models', () => {
     const pages = models.GearData.defineSchema().spells
     expect(pages).toBeInstanceOf(ArrayField)
     for (const f of Object.values(pages.element.fields)) expect(f).not.toBeInstanceOf(HTMLField)
+  })
+
+  test("a Princess's and anyone else's curses are a set of row numbers, never words", () => {
+    for (const model of [models.CharacterData, models.NpcData]) {
+      const curses = model.defineSchema().curses
+      expect(curses).toBeInstanceOf(SetField)
+      expect(curses.element).toBeInstanceOf(NumberField)
+      expect(curses.element.options).toMatchObject({ integer: true, min: 1, nullable: false })
+    }
   })
 
   test('a thing has at most four Gift Dice of its own', () => {

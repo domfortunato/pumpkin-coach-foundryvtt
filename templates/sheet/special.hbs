@@ -1,5 +1,9 @@
-{{!-- The Special page: the Princess's features (the system's `feature` type), Air Bladder's list as the Purse's. --}}
+{{!-- The Special page: her curses in a closed fold (curses.hbs), then the Princess's features (the system's
+      `feature` type), Air Bladder's list as the Purse's. --}}
 <section class="tab pc-tab pc-tab-special {{tab.cssClass}}" data-group="primary" data-tab="special">
+  <div class="pc-block pc-curses-block">
+    {{> "systems/pumpkin-coach/templates/sheet/curses.hbs"}}
+  </div>
   <div class="pc-block pc-items pc-items-features">
     <div class="pc-items-top">
       <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Special.Feature"}}</span>

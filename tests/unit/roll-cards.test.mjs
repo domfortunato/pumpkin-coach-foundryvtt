@@ -112,6 +112,13 @@ describe('cardView', () => {
     expect(noteLine({ key: 'oddity', table: 'Oddities' }, i18n)).toBe('«table»{"table":"Oddities","step":"«oddity»"}')
   })
 
+  test("a random curse keeps the GM's words and says whether it was ticked", () => {
+    expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: 'LOST SPOON', text: 'Nothing can be stirred.', had: false }, i18n))
+      .toEqual({ title: '«CardTitle»{"name":"Robin"}', curse: 'LOST SPOON', text: 'Nothing can be stirred.', line: '«Ticked»' })
+    expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: '', text: '', had: true }, i18n)).toMatchObject({ curse: '«CurseN»{"n":2}', line: '«Had»' })
+    expect(cardView('curse', { name: 'Robin', total: 13, row: null }, i18n)).toMatchObject({ curse: '', text: '', line: '«NoRow»{"total":13}' })
+  })
+
   test("the market note says bought or took in the reader's words", () => {
     expect(cardView('market-note', { kind: 'bought', name: 'Princess Plum', item: 'Teapot', cost: 3 }, i18n).text).toBe('«Bought»{"name":"Princess Plum","item":"Teapot","cost":3}')
     expect(cardView('market-note', { kind: 'took', name: 'Princess Plum', item: 'Teapot', cost: 0 }, i18n).text).toMatch(/^«Took»/)

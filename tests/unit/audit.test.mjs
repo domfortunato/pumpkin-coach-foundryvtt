@@ -43,6 +43,21 @@ test('a sheet submit sends every field; only real changes make entries', () => {
   expect(actorEntries(undefined, after)).toEqual([])
 })
 
+test('a curse ticked or unticked is one entry each, named by the GM table', () => {
+  const before = princess({ curses: [2, 5] })
+  const stash = stashActor(before, { 'system.curses': [5, 9] })
+  expect(stash).toEqual({ 'system.curses': [2, 5] })
+  const names = { 2: 'LOST SPOON', 9: 'BURNT KETTLE' }
+  expect(actorEntries(stash, princess({ curses: [5, 9] }), { curseName: r => names[r] ?? '' })).toEqual([
+    { k: 'curse', row: 9, name: 'BURNT KETTLE', on: true },
+    { k: 'curse', row: 2, name: 'LOST SPOON', on: false }
+  ])
+  expect(actorEntries(stashActor(before, { 'system.curses': [5, 2] }), princess({ curses: [5, 2] }))).toEqual([])
+  const opts = { format: fmt, label }
+  expect(lineOf({ k: 'curse', row: 9, name: 'BURNT KETTLE', on: true }, opts)).toBe('CurseOn|name=BURNT KETTLE')
+  expect(lineOf({ k: 'curse', row: 4, name: '', on: false }, opts)).toBe('CurseOff|name=CurseN|n=4')
+})
+
 test('an item: quantity and name, never its order or description', () => {
   const src = { name: 'Tin cup', sort: 100, system: { quantity: 2, description: '' } }
   expect(stashItem(src, { sort: 200, 'system.description': '<p>x</p>' })).toEqual({})

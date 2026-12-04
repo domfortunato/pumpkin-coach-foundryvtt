@@ -105,6 +105,22 @@ try {
   p.check(looks.npcEditor && looks.itemEditor, 'the notes and description editors are the toggled kind, for every viewer', looks)
   p.check(looks.draggable, "the character's rows can be dragged", looks)
 
+  // Their curses (curses.mjs): the same closed fold, under the Ailments; a tick writes the row and puts
+  // the Cursed chip in the head. Counts only.
+  const npcCurses = await page.evaluate((npc) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${npc}"]`)
+    const wrap = el?.querySelector('.pc-npc-curses')
+    return { under: wrap?.previousElementSibling?.classList.contains('pc-npc-ailments') ?? false, closed: wrap?.querySelector('details.pc-curses-fold')?.open === false, ticks: wrap?.querySelectorAll('input.pc-curse-tick').length ?? 0, chip: Boolean(el?.querySelector('.pc-doc-head .pc-cursed-chip')) }
+  }, made.npc)
+  await win.locator('.pc-curses-fold > summary').first().click()
+  await win.locator('.pc-curses-fold .pc-curse-box').first().click()
+  const npcCursed = await until(page, (npc) => {
+    const rows = [...(game.actors.get(npc)?.system.curses ?? [])]
+    return rows.length === 1 && document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-doc-head .pc-cursed-chip`) ? rows[0] : null
+  }, made.npc, { timeout: scaled(10000) })
+  p.check(npcCurses.under && npcCurses.closed && npcCurses.ticks >= 1 && !npcCurses.chip && Number.isInteger(npcCursed),
+    'their curses are a closed fold under the Ailments, and a tick puts the Cursed chip in the head', { npcCurses, npcCursed })
+
   // A character built from a book's stat block (the import's Other Characters): its sheet rolls its
   // attack's die from the row and tests its SAVE. Rolls only: the cards it posts are deleted after.
   const built = await page.evaluate(async () => {

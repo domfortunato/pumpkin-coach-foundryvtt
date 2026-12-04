@@ -1,0 +1,30 @@
+{{!-- A character's curses (sheet/curses.mjs, curse-view.mjs), on the Princess sheet's Special page and the
+      NPC sheet alike: a closed fold (core keeps it open over a render) of one tick per row of the GM's
+      Curses table, its text the tick's tooltip, then a random curse rolled on that table. The ticks have
+      no name: the sheets write them through their own change handler, never the form. --}}
+<details class="pc-curses-fold" data-sync="curses">
+  <summary class="pc-label" data-pc-tip="curses">{{curses.summary}}</summary>
+  {{#if curses.list.length}}
+  <div class="pc-curses">
+    {{#each curses.list}}
+    <label class="pc-box pc-curse-box" data-pc-tip="curse"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
+      <input type="checkbox" class="pc-curse-tick" data-row="{{row}}" {{checked checked}}{{#unless ../curses.editable}} disabled{{/unless}}>
+      <span class="pc-box-label">{{name}}</span>
+    </label>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#if curses.built}}
+  {{#if curses.editable}}
+  <div class="pc-curses-foot">
+    <button type="button" class="pc-button pc-inline pc-curse-roll" data-action="curseRoll" data-pc-tip="curseRoll"><i class="fa-solid fa-skull-crossbones" inert></i> {{localize "PUMPKINCOACH.Sheet.CurseRoll"}}</button>
+  </div>
+  {{/if}}
+  {{else if curses.isGM}}
+  <p class="pc-hint pc-curses-unbuilt">{{localize "PUMPKINCOACH.Sheet.CursesUnbuilt"}}
+    <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
+  </p>
+  {{else}}
+  <p class="pc-hint pc-curses-unbuilt">{{localize "PUMPKINCOACH.Sheet.CursesAskGM"}}</p>
+  {{/if}}
+</details>

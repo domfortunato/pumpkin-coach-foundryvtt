@@ -5,7 +5,8 @@
       slot beneath; then, under a rule, the Heart Points bar with its steps and fill (the words stacked)
       beside Armor in a shield; then one line across of the Ailments, each with what it does and how it
       ends as its tooltip from the GM's table (unbuilt, the GM is pointed at the import), and the Trauma
-      after them, each step with what it means as its tooltip from the GM's Trauma table. --}}
+      after them, each step with what it means as its tooltip from the GM's Trauma table, and a Cursed chip
+      while any curse is ticked on the Special page. --}}
 <section class="tab pc-tab pc-tab-virtues {{tab.cssClass}}" data-group="primary" data-tab="virtues">
   <div class="pc-virtues">
     {{#each virtues}}
@@ -82,6 +83,10 @@
         {{/each}}
       </div>
     </div>
+    {{!-- Cursed: a chip while any curse is ticked, its tooltip naming them; a click opens the Special page. --}}
+    {{#if curses.cursed}}
+    <button type="button" class="pc-cursed-chip" data-action="openSpecial" data-always-live aria-label="{{curses.chipTip}}" data-tooltip-text="{{curses.chipTip}}"><i class="fa-solid fa-skull-crossbones" inert></i> {{localize "PUMPKINCOACH.Sheet.Cursed"}}</button>
+    {{/if}}
   </div>
   {{#unless ailmentsBuilt}}{{#if isGM}}
   <p class="pc-hint pc-ailments-unbuilt">{{localize "PUMPKINCOACH.Sheet.AilmentsUnbuilt"}}

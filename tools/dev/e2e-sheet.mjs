@@ -13,7 +13,8 @@
 // with the client setting; the theme select restyles the sheet; the creation-mode wand adds and
 // removes the Creation page; the print page fits its one sheet of paper. A player with Observer
 // permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
-// away. Counts and the system's own markup only.
+// away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
+// on the Virtues page, and the random curse ticks one and posts its card. Counts and the system's own markup only.
 import { messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:sheet', { watchdogMs: 300000 })
@@ -354,6 +355,60 @@ try {
     return { open: t?.querySelectorAll('.pc-ability:not(.pc-locked)').length ?? 0, folded: d?.querySelectorAll('.pc-ability.pc-locked').length ?? 0, closed: d ? !d.open : null, outside: t?.querySelectorAll(':scope .pc-locked:not(details .pc-locked)').length ?? 0 }
   })
   p.check(fold.folded >= 1 && fold.closed === true && fold.outside === 0, 'the Special Abilities above her level are folded away, the fold closed', fold)
+
+  // Her curses (curses.mjs): a closed fold heading the Special page, one tick per row of the GM's Curses
+  // table with its text as the tip; a tick by hand writes the row and puts a Cursed chip on the Virtues
+  // page, whose click opens the Special page; the random curse ticks a row and posts its card. Counts only.
+  await sheet.locator('nav [data-tab="special"]').first().click()
+  const curseFold = await page.evaluate(() => {
+    const t = document.querySelector('.pc-sheet .pc-tab-special')
+    const d = t?.querySelector(':scope > .pc-curses-block details.pc-curses-fold')
+    const rows = game.tables.find(x => x.name === 'Curses')?.results.size ?? 0
+    const ticks = [...(d?.querySelectorAll('input.pc-curse-tick') ?? [])]
+    return { first: t?.firstElementChild?.classList.contains('pc-curses-block') ?? false, closed: d ? !d.open : null, ticks: ticks.length, rows, named: ticks.every(b => !b.name), tips: [...(d?.querySelectorAll('.pc-curse-box[data-pc-tip-text]') ?? [])].length, roll: Boolean(d?.querySelector('[data-action="curseRoll"]')) }
+  })
+  p.check(curseFold.first && curseFold.closed === true && curseFold.ticks >= 1 && curseFold.ticks === curseFold.rows && curseFold.tips === curseFold.ticks && curseFold.named && curseFold.roll,
+    "her curses head the Special page in a closed fold: a tick per row of the GM's Curses table, each with its text as the tip, and the random curse", curseFold)
+  await sheet.locator('.pc-curses-fold > summary').first().click()
+  await sheet.locator('.pc-curses-fold .pc-curse-box').first().click()
+  const curseRow = await until(page, (id) => {
+    const rows = [...(game.actors.get(id)?.system.curses ?? [])]
+    return rows.length === 1 ? rows[0] : null
+  }, id, { timeout: scaled(10000) })
+  const afterTick = await until(page, (row) => {
+    const el = document.querySelector('.pc-sheet')
+    const box = el?.querySelector(`input.pc-curse-tick[data-row="${row}"]`)
+    return box?.checked ? { open: el.querySelector('.pc-curses-fold')?.open ?? null, chip: Boolean(el.querySelector('.pc-tab-virtues .pc-states .pc-cursed-chip')) } : null
+  }, curseRow, { timeout: scaled(10000) })
+  p.check(Number.isInteger(curseRow) && afterTick?.open === true && afterTick?.chip === true, 'a curse ticked by hand is written by its row, the fold stays open, and the Virtues page wears the Cursed chip', { curseRow, afterTick })
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  const chipView = await page.evaluate((id) => {
+    const chip = document.querySelector('.pc-sheet .pc-tab-virtues .pc-cursed-chip')
+    const row = [...game.actors.get(id).system.curses][0]
+    const name = game.tables.find(x => x.name === 'Curses')?.results.find(r => r.range[0] === row)?.name ?? ''
+    return { tipNames: Boolean(name) && (chip?.dataset.tooltipText ?? '').includes(name), states: chip?.parentElement?.classList.contains('pc-states') ?? false }
+  }, id)
+  await sheet.locator('.pc-cursed-chip').first().click()
+  const chipOpens = await until(page, () => {
+    const el = document.querySelector('.pc-sheet')
+    return el?.querySelector('.pc-tab.active')?.dataset.tab === 'special' && el.querySelector('.pc-curses-fold')?.open ? true : null
+  }, null, { timeout: scaled(5000) })
+  p.check(chipView.tipNames && chipView.states && chipOpens === true, "the Cursed chip sits after the Trauma, names her curses in its tip, and opens the Special page's fold", { chipView, chipOpens })
+  const curseSince = Date.now()
+  await sheet.locator('[data-action="curseRoll"]').first().click()
+  const curseCard = await until(page, ({ id, since }) => {
+    const m = game.messages.contents.find(x => (x.timestamp ?? 0) >= since && x.getFlag('pumpkin-coach', 'card')?.name === 'curse')
+    if (!m) return null
+    const data = m.getFlag('pumpkin-coach', 'card').data
+    return { speaker: m.speaker.actor === id, rolls: m.rolls.length, ticked: data.row ? [...game.actors.get(id).system.curses].includes(data.row) : false, card: Boolean(document.querySelector(`[data-message-id="${m.id}"] .pc-chat-curse`)) }
+  }, { id, since: curseSince }, { timeout: scaled(15000) })
+  p.check(curseCard?.speaker && curseCard.rolls === 1 && curseCard.ticked && curseCard.card, 'the random curse rolls on the GM table, ticks the curse it lands on and posts its card with the roll', curseCard)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), id)
+  const chipGone = await until(page, () => {
+    const el = document.querySelector('.pc-sheet')
+    return el && !el.querySelector('.pc-cursed-chip') && !el.querySelector('input.pc-curse-tick:checked') ? true : null
+  }, null, { timeout: scaled(10000) })
+  p.check(chipGone === true, 'with every curse lifted, the Cursed chip goes', chipGone)
 
   // The Purse: each row shows its kind's icon in the sheet's ink where Foundry's white default picture
   // was (weapons and armor among them), and the owner is told a row can be dragged.

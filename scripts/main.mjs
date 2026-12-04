@@ -27,6 +27,7 @@ import { syncTooltips } from './sheet/tooltips.mjs'
 import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOfferQueries } from './give/offer.mjs'
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
+import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
@@ -91,6 +92,8 @@ Hooks.once('init', () => {
   registerRulebookSheet()
   // The roll cards' templates, so each client can draw a card again in its own language (sheet/roll-cards.mjs).
   loadRollCards()
+  // The curses fold, a partial both actor sheets draw (sheet/curses.mjs).
+  loadCursePartial()
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
   game.settings.register(SYSTEM_ID, SETTINGS.chargen, {
     name: 'PUMPKINCOACH.Settings.Chargen',

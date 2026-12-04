@@ -1,7 +1,7 @@
 /**
  * The change log's pure half (Air Bladder's change log, ported at the user's ask, 2026-11-30): what
  * is tracked on a Princess, the entries a change makes, and their lines. Numbers (Heart Points and
- * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Heart and Gift Dice) and her
+ * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Curses, Heart and Gift Dice) and her
  * things (added, removed, quantity, a consumable's uses, renamed); never story text, descriptions or the list's order.
  * Entries are data, never text, so each reader's card is written in the reader's own language
  * (changelog.mjs). No Foundry here.
@@ -20,6 +20,8 @@ export const TRACKED = [
   ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),
   ...TRAUMA.map(t => ({ path: `system.${PATHS.trauma(t)}`, id: `trauma.${t}`, tick: true })),
   { path: `system.${PATHS.sapped}`, id: 'sapped', tick: true },
+  // Her curses, a set of the GM's Curses rows (sheet/curse-view.mjs): one entry per curse ticked or unticked.
+  { path: 'system.curses', id: 'curses', rows: true },
   ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
   ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true })),
   // The extra die of each row, granted on her sheet (system-fields.mjs hasExtra).
@@ -57,13 +59,25 @@ export const stashActor = (source, changedFlat) => stashOf(source, changedFlat, 
 /** The item stash for an update. */
 export const stashItem = (source, changedFlat) => stashOf(source, changedFlat, ITEM_TRACKED)
 
-/** What an actor update changed, as entries: a number's old and new value, a tick's new state. */
-export const actorEntries = (before, source) => {
+/** A set of row numbers as plain numbers. */
+const rowsOf = v => [...new Set([...(v ?? [])].map(Number).filter(Number.isInteger))]
+
+/**
+ * What an actor update changed, as entries: a number's old and new value, a tick's new state, a
+ * curse ticked or unticked, named by `curseName(row)` (the GM's table's words, kept in the entry as
+ * cards keep them).
+ */
+export const actorEntries = (before, source, { curseName = () => '' } = {}) => {
   const entries = []
   for (const t of TRACKED) {
     if (!before || !(t.path in before)) continue
     const now = get(source, t.path) ?? null
-    if (t.tick) {
+    if (t.rows) {
+      const had = rowsOf(before[t.path])
+      const has = rowsOf(now)
+      for (const row of has.filter(r => !had.includes(r))) entries.push({ k: 'curse', row, name: curseName(row), on: true })
+      for (const row of had.filter(r => !has.includes(r))) entries.push({ k: 'curse', row, name: curseName(row), on: false })
+    } else if (t.tick) {
       if (Boolean(before[t.path]) !== Boolean(now)) entries.push({ k: t.grant ? 'grant' : 'tick', id: t.id, on: Boolean(now) })
     } else if (!same(before[t.path], now)) entries.push({ k: 'field', id: t.id, from: before[t.path], to: now })
   }
@@ -135,6 +149,10 @@ export const lineOf = (entry, { format, label }) => {
     case 'rename': return format(`${k}Renamed`, { from: shown(entry.from), to: shown(entry.to) })
     case 'equip': return format(entry.on ? `${k}Equipped` : `${k}Unequipped`, { name: shown(entry.name) })
     case 'ownDice': return format(entry.on ? `${k}OwnSpent` : `${k}OwnBack`, { name: shown(entry.name), n: Math.max(0, Math.round(Number(entry.n) || 0)) })
+    case 'curse': {
+      const name = String(entry.name ?? '').trim() || format('PUMPKINCOACH.Sheet.CurseN', { n: Math.round(Number(entry.row) || 0) })
+      return format(entry.on ? `${k}CurseOn` : `${k}CurseOff`, { name })
+    }
     case 'page': return format(entry.added ? `${k}PageAdded` : `${k}PageRemoved`, { name: shown(entry.name), spell: shown(entry.spell) })
     default: return null
   }

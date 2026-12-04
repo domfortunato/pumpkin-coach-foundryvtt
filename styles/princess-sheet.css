@@ -647,6 +647,44 @@
 .pc-sheet .pc-mishap ~ .pc-mishap { border-top: 1px solid var(--pc-rule); }
 .pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
 .pc-sheet .pc-mishap-text::before { content: ": "; }
+/* Her curses (curses.hbs; the user's ask, 2026-12-03): a fold on the Special page, its heading glowing
+   as the Mishaps fold's; the ticks in two columns, each a box and the GM's name for the curse beside
+   it; then the random curse's button. */
+.pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
+.pc-sheet .pc-curses-fold[open] > summary { margin-bottom: 6px; }
+.pc-curses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+.pc-sheet .pc-curse-box, .pc-npc .pc-curse-box { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; display: flex; cursor: pointer; }
+.pc-sheet .pc-curse-box input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; }
+.pc-sheet .pc-curse-box .pc-box-label { font-family: var(--pc-display); font-size: 18px; font-weight: 600; line-height: 22px; }
+.pc-curses-foot { margin-top: 8px; }
+.pc-curses-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+/* Cursed: a chip on the Virtues page's line of states while any curse is ticked, in the theme's accent;
+   a click opens the Special page. On the NPC sheet it sits in the head. */
+.pc-sheet .pc-cursed-chip, .pc-npc .pc-cursed-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 2px solid var(--pc-accent);
+  border-radius: 999px;
+  background: var(--pc-soft);
+  box-shadow: none;
+  color: var(--pc-ink);
+  font-family: var(--pc-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: nowrap;
+  text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent);
+}
+.pc-sheet button.pc-cursed-chip { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
+.pc-sheet button.pc-cursed-chip:hover, .pc-sheet button.pc-cursed-chip:focus-visible { outline: none; background: var(--pc-soft); transform: translateY(-1px); box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent); }
+.pc-cursed-chip i { margin: 0; }
 
 /* Buttons: Air Bladder's 34px, with the theme's border. */
 .pc-sheet .pc-button {
@@ -1035,6 +1073,9 @@
 .pc-npc .pc-npc-pair input { width: 56px; }
 .pc-npc .pc-npc-ailments { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .pc-npc .pc-npc-tick { display: flex; align-items: center; gap: 6px; }
+.pc-npc .pc-curses-fold > summary { cursor: pointer; font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
+.pc-npc .pc-curses-fold[open] > summary { margin-bottom: 4px; }
+.pc-npc .pc-cursed-chip { flex: 0 0 auto; min-height: 30px; padding: 2px 10px; font-size: 16px; }
 .pc-npc .pc-npc-list-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--pc-accent); }
 .pc-npc .pc-npc-add { width: auto; height: 26px; padding: 0 8px; font-size: 13px; }
 .pc-npc .pc-npc-item { display: grid; grid-template-columns: 1fr 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }

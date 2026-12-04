@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-03: curses. Every character's sheet has a Curses fold (on a Princess's Special page, under the Ailments on anyone else's) with a box for each curse in your Curses table, its effect and cure as its tooltip. While any is ticked, a Princess's Virtues page shows a Cursed chip naming them, which opens the Special page; on anyone else's sheet the chip is in the head. Roll a random curse rolls on your Curses table, ticks the curse it lands on and posts a card. The change log tells a curse ticked or lifted by hand.
+
 - 2026-12-03: a Sapped box beside the Gift Dice on her Gifts page. The Magic Mishap on double 3s ticks it (the cast that brought it is sapped too), as does the same Mishap of The Princess and the Dragon's Gift that works the same way, from her next roll. While it is ticked a die that shows 3 is used up too, on her own Gift Dice and on her magic things' own dice, and the roll's card says so. Only a hand unticks it.
 
 - 2026-12-03: a thing with a description glows in the Purse as you point at it, and clicking its name opens the description on the line under it. The import also builds the book's weapons and armor as items, in the Weapons and Armor subfolders of the Items folder "From your rulebook", and a roll on the Weapons table gives the item. Heavy armor dealt with a shield now carries its description too.

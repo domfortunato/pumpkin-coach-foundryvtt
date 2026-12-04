@@ -43,6 +43,7 @@ import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
 import { isRanged } from './attack.mjs'
+import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
 import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
 import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
 import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
@@ -136,6 +137,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       openMarket: PrincessSheet.#onOpenMarket,
       openWelcome: PrincessSheet.#onOpenWelcome,
       openGifts: PrincessSheet.#onOpenGifts,
+      // The Virtues page's Cursed chip opens the Special page, where her curses are (curses.mjs).
+      openSpecial: PrincessSheet.#onOpenSpecial,
+      curseRoll: editable(PrincessSheet.#onCurseRoll),
       // The portrait picker and its die (portraits/; Air Bladder's, ported).
       editPortrait: editable(PrincessSheet.#onEditPortrait),
       rollPortrait: editable(PrincessSheet.#onRollPortrait),
@@ -341,7 +345,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       giftTalentsLine: gift?.talents.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(gift.talents) : '',
       gear,
       slots: gear.reduce((n, i) => n + i.slots, 0),
-      features: this.#items(ITEM_TYPES.feature)
+      features: this.#items(ITEM_TYPES.feature),
+      // Her curses (curses.mjs): the Special page's fold, and the Virtues page's Cursed chip.
+      curses: limited ? null : cursesView(actor, { editable: this.isEditable })
     })
   }
 
@@ -383,6 +389,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const n = Math.max(0, Math.trunc(Number(raw)) || 0)
       this.actor.update({ 'system.armor.override': raw === '' ? null : n })
     })
+    // Her curses' ticks have no name: they write through their own handler, never the form.
+    bindCurseTicks(this)
     this.#nameWatch?.disconnect()
     this.#nameWatch = watchName(el.querySelector('input.pc-name'))
     this.#more?.disconnect()
@@ -825,6 +833,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** Her Gift under the portrait opens the Gifts page. */
   static #onOpenGifts () {
     this.changeTab('gifts', 'primary')
+  }
+
+  /** The Cursed chip opens the Special page, its curses' fold open. */
+  static #onOpenSpecial () {
+    this.changeTab('special', 'primary')
+    const fold = this.element.querySelector('.pc-curses-fold')
+    if (fold) fold.open = true
+  }
+
+  /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
+  static #onCurseRoll () {
+    return rollCurse(this.actor)
   }
 
   /** The portrait, or its list button, opens the picker (portraits/picker.mjs). */

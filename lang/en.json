@@ -409,6 +409,16 @@
       "GiftChipTip": "Her Gift: open the Gifts page",
       "AilmentsUnbuilt": "Build the Ailments table in the import window to show what each Ailment does and how it ends, as its tooltip.",
       "TraumaUnbuilt": "Build the Trauma table in the import window to show what each step of Trauma means, as its box's tooltip.",
+      "Curses": "Curses",
+      "CursesCount": "Curses ({n})",
+      "Cursed": "Cursed",
+      "CursedTip": "Cursed: {names}. Click to open the Special page.",
+      "CursedTipNpc": "Cursed: {names}.",
+      "CurseN": "Curse {n}",
+      "CurseRoll": "Roll a random curse",
+      "CursesUnbuilt": "Build the Curses table in the import window to list the curses here, each with what it does and how it ends as its tooltip.",
+      "CursesAskGM": "Your Game Master has not built the Curses table yet.",
+      "CursesUnbuiltWarn": "The Curses table is not built yet: build it in the import window.",
       "Armor": "Armor",
       "ArmorAuto": "What she has equipped gives this. Type a number to set it by hand.",
       "ArmorOverridden": "Set by hand. What she has equipped gives {worn}.",
@@ -594,7 +604,10 @@
       "extraGive": "Give her the extra die (a magic item, or the GM's word).",
       "extraTake": "Take the extra die away.",
       "extraFromGift": "Her Gift gives her this extra die.",
-      "extraFromItem": "A thing she wears gives her this extra die while she wears no armor."
+      "extraFromItem": "A thing she wears gives her this extra die while she wears no armor.",
+      "curses": "Tick the curses on this character. Each one's tooltip says what it does and how it ends, from your Game Master's Curses table.",
+      "curse": "What this curse does and how it ends is in the rulebook. Your Game Master's Curses table has no text for it.",
+      "curseRoll": "Roll on your Game Master's Curses table: the curse it lands on is ticked, and a card tells everyone."
     },
     "Print": {
       "Button": "Print the sheet",
@@ -638,6 +651,8 @@
       "OwnBack": "{name}: {n} of its own Gift Dice back",
       "PageAdded": "{spell} written into {name}",
       "PageRemoved": "{spell} taken out of {name}",
+      "CurseOn": "Cursed: {name}",
+      "CurseOff": "Curse lifted: {name}",
       "ExtraHeart": "Heart Dice: the extra one",
       "ExtraGift": "Gift Dice: the extra one",
       "Grant": {
@@ -880,6 +895,12 @@
       "CardTitle": "{name} has a picnic",
       "Spent": "Heart Dice spent: {dice}.",
       "NoDice": "No Heart Dice spent."
+    },
+    "Curse": {
+      "CardTitle": "A curse falls on {name}",
+      "Ticked": "Ticked on the sheet.",
+      "Had": "Already on the sheet.",
+      "NoRow": "The roll of {total} found no curse in the table."
     },
     "Session": {
       "Button": "New session",

@@ -14,6 +14,7 @@
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { MAX_LINES, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from './audit.mjs'
 import { whisperTo } from '../whisper.mjs'
+import { curseName } from '../sheet/curses.mjs'
 
 const NS = 'pumpkinCoach'
 const ROMAN = ['I', 'II', 'III', 'IV']
@@ -106,7 +107,7 @@ export const registerChangeLog = () => {
   })
   Hooks.on('updateActor', (actor, _changed, options, userId) => {
     if (!told(actor) || !mine(options, userId)) return
-    queue(actor, actorEntries(options[NS]?.[actor.id], actor._source))
+    queue(actor, actorEntries(options[NS]?.[actor.id], actor._source, { curseName }))
   })
 
   Hooks.on('preUpdateItem', (item, changed, options, userId) => {

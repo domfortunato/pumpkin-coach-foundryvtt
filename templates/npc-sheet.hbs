@@ -3,6 +3,7 @@
   <header class="pc-doc-head">
     <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
     <input type="text" name="name" class="pc-doc-name" value="{{actor.name}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}">
+    {{#if curses.cursed}}<span class="pc-cursed-chip" data-tooltip-text="{{curses.chipTip}}" aria-label="{{curses.chipTip}}"><i class="fa-solid fa-skull-crossbones" inert></i> {{localize "PUMPKINCOACH.Sheet.Cursed"}}</span>{{/if}}
     {{#if editable}}<button type="button" class="pc-doc-d20" data-action="rollD20" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
   </header>
   {{#unless limited}}
@@ -31,6 +32,9 @@
     {{#each ailments}}
     <label class="pc-npc-tick"><input type="checkbox" name="system.ailments.{{key}}"{{#if checked}} checked{{/if}}> {{label}}</label>
     {{/each}}
+  </div>
+  <div class="pc-npc-curses">
+    {{> "systems/pumpkin-coach/templates/sheet/curses.hbs"}}
   </div>
   {{#each lists}}
   <div class="pc-npc-list">

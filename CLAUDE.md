@@ -553,6 +553,25 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   the ability step is a pick of her own Gift's next or another Gift's next (starting at its first);
   her Innate Abilities stay her own Gift's. The dashboard's Party page shows a pending level as a
   badge in the level cell.
+- **Curses, on every character** (the user's asks, 2026-12-03; `sheet/curse-view.mjs` pure,
+  `sheet/curses.mjs`, the partial `templates/sheet/curses.hbs`). The core book's Curses table (the
+  d12 on printed page 79, catalogued since the Rollers) is the GM's world table, found by the
+  import's key. A character keeps **row numbers only**: `system.curses`, a `SetField` of each row's
+  first number, in `vitals()` so a Princess and an NPC share it; every word shown (a tick's label,
+  its tip, the chip's tip, the card) is the GM's row's, and a ticked number the table no longer has
+  shows as "Curse N" so it can be unticked. The fold (`details[data-sync="curses"]`, closed until
+  opened; "Curses (N)" while any is ticked) heads the **Special page**, and sits **under the Ailments
+  on the NPC sheet** (the user's pick; it has no pages). Its ticks have no `name`: a change handler
+  (`bindCurseTicks`, the armor input's pattern) stops the event and writes the set, since a set
+  behind same-named checkboxes in the form would be fragile. **The Cursed chip** (the user's pick of
+  a chip on the Virtues page over a badge on the rail): after the Trauma panel in `.pc-states`,
+  `fa-skull-crossbones`, its tooltip naming the curses, a click (`openSpecial`, `data-always-live`)
+  turning to the Special page with the fold open; on the NPC sheet a plain chip in the head. **Roll a
+  random curse** (the user's reading of "a table of curses": the roll table already existed): the
+  table's formula, the row found by range (`worldServices().draw` with the value, so a player needs
+  no permission on the table), the row ticked with `pcSilent` (already on her, nothing written),
+  and a `curse` roll card with the roll. A tick by hand is in the change log (`curse` entries, the
+  GM's name kept in the entry). Not on the print page or the dashboard (not asked).
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
   `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its
@@ -915,7 +934,9 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - `scripts/sheet/`: the Princess sheet. `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the
   rails (`tab-rail.mjs`: the pages and the dice, their side and placing), head, Virtues, Gifts,
   Purse, Story, Special, and the foot (the Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
-  GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `rolls.mjs`:
+  GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `curse-view.mjs` (pure) and
+  `curses.mjs`: the curses fold and chip, the tick and the random curse (`templates/sheet/curses.hbs`,
+  a partial both actor sheets draw); `rolls.mjs`:
   the dice and chat cards (a Virtue test at or under the Virtue, with advantage `2d20kl` and
   disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an item's card
   and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML` handler on

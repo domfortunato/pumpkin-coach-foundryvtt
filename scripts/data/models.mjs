@@ -25,7 +25,7 @@ const boxed = field => new fields.SchemaField({ value: field })
 const ticks = keys => new fields.SchemaField(Object.fromEntries(keys.map(k => [k, bool()])))
 
 /**
- * What a Princess and anyone she meets share: Heart Points, armor, level, Ailments, Trauma. The
+ * What a Princess and anyone she meets share: Heart Points, armor, level, Ailments, Trauma, Curses. The
  * Virtues are a Princess's alone: the core book gives a monster one SAVE in their place.
  */
 const vitals = () => ({
@@ -33,7 +33,10 @@ const vitals = () => ({
   armor: boxed(int(0)),
   level: boxed(int(1, 1)),
   ailments: ticks(AILMENTS),
-  trauma: ticks(TRAUMA)
+  trauma: ticks(TRAUMA),
+  // The curses on them, by the row of the GM's Curses table (its range's first number): structure,
+  // never the book's words, which the sheets read from the table (sheet/curse-view.mjs).
+  curses: new fields.SetField(new fields.NumberField({ required: true, nullable: false, integer: true, min: 1 }))
 })
 
 /** An item's die: how many, its size with its "d" ("d6", or none), and what is added. */
