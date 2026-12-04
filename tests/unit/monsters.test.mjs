@@ -153,11 +153,11 @@ describe('the digest across versions', () => {
   // Invented models: what core would fill in for a missing field.
   const initial = (doc, type) => ({
     'Actor.npc': { hp: { value: 5, max: 5 }, notes: '', curses: [] },
-    'Item.item': { roll: { diceSize: '' }, weight: 0, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] }
+    'Item.item': { roll: { diceSize: '' }, weight: 0, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [], goodie: { sum: 0, dice: 0 } }
   })[`${doc}.${type}`]
   const old = { name: 'Mug', type: 'npc', img: 'x.svg', system: { hp: { value: 1, max: 1 }, notes: '' }, items: [{ name: 'Slosh', type: 'item', system: { roll: { diceSize: 'd4' }, weight: 0 } }] }
   // The same character once core has filled in the fields added since 0.1.0.
-  const now = { ...old, system: { ...old.system, curses: [] }, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [] } }] }
+  const now = { ...old, system: { ...old.system, curses: [] }, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [], goodie: { sum: 0, dice: 0 } } }] }
 
   test('a field added at its initial value changes nothing; one set does', () => {
     expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global game, document, foundry */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
-// on two pages on the rail. Party: the Princesses of the Party folder (a folder the probe makes), one
+// on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
@@ -67,7 +67,7 @@ try {
       width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
     }
   }, ids, { timeout: scaled(15000) })
-  p.check(party?.rail === 2, 'the dashboard hangs a rail of two pages, Party and Tables', party?.rail)
+  p.check(party?.rail === 3, 'the dashboard hangs a rail of three pages: Party, Tables and Damage', party?.rail)
   p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
   p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
   p.check(party?.bulkOff && party.width >= 900, 'the bulk buttons are off until a row is ticked, and the Party page is wide', party)

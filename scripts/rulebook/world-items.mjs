@@ -36,7 +36,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
-import { changedFrom, hashText, noDefaults, stable, systemDefaults } from './digest.mjs'
+import { changedFrom, hashText, noDefaults, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './tables.mjs'
 import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
 
@@ -229,15 +229,27 @@ export const itemDigest = (source, initial = noDefaults) => hashText(JSON.string
 ])))
 
 /**
+ * The fields each item model has gained since items were last sealed over their whole system data
+ * (`wholeItemDigest`). Each field added later must be named here, or those seals stop matching and
+ * every such item reads as the GM's (found by the fleet, 2026-12-04, when `goodie` was added).
+ */
+const ADDED_SINCE_WHOLE = { [ITEM_TYPES.gear]: ['goodie'] }
+
+/** The first digest's form, over the whole system data, as the item was stored then: without the fields added since while they are at their initial values. */
+export const wholeItemDigest = (source, initial = noDefaults) => itemDigest({
+  ...source,
+  system: ADDED_SINCE_WHOLE[source.type] ? withoutAdded(source.system, ADDED_SINCE_WHOLE[source.type], initial('Item', source.type) ?? {}) : source.system
+})
+
+/**
  * Whether a built item's digest still matches it: unchanged since its build. Items built before
- * the digest left out initial values were sealed over the whole system data (`itemDigest` with no
- * defaults), which still matches while no field has been added since.
+ * the digest left out initial values were sealed over the whole system data (`wholeItemDigest`).
  */
 export const itemSealed = item => {
   const hash = item.getFlag(FLAG_SCOPE, 'rulebook')?.hash
   if (!hash) return false
   const source = item.toObject()
-  return hash === itemDigest(source, systemDefaults) || hash === itemDigest(source)
+  return hash === itemDigest(source, systemDefaults) || hash === wholeItemDigest(source, systemDefaults)
 }
 
 /** The world item built for this key, or null (the oldest, should a copy carry it too). */

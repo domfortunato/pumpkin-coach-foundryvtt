@@ -65,5 +65,15 @@ export const systemDefaults = (documentName, type) => {
   return defaults.get(id)
 }
 
+/**
+ * The system data less the fields named, while each is still at its initial value: what a document
+ * sealed over its whole system data held before those fields were added (one set since is a change).
+ */
+export const withoutAdded = (system, added, start = {}) => {
+  const out = { ...(system ?? {}) }
+  for (const key of added ?? []) if (key in out && key in start && sameData(out[key], start[key])) delete out[key]
+  return out
+}
+
 /** No defaults known: every value counts (pure callers, tests). */
 export const noDefaults = () => undefined

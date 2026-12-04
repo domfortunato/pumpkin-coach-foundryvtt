@@ -1,7 +1,7 @@
 // The books' magic things as items (rulebook/world-items.mjs), Foundry-free: what each table's rows
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
-import { ITEM_TABLES, ROW_MARKS, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, ROW_MARKS, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -125,6 +125,16 @@ describe('the digest', () => {
     expect(itemDigest(source)).toBe(itemDigest({ ...source, system: { weight: 2 } }))
     expect(itemDigest(source)).not.toBe(itemDigest({ ...source, system: { weight: 3 } }))
     expect(itemDigest(source)).not.toBe(itemDigest({ ...source, name: 'Big Ladle' }))
+  })
+
+  test('a seal over the whole system data still matches once a field is added since, until it is set', () => {
+    const initial = () => ({ weight: 0, goodie: { sum: 0, dice: 0 } })
+    const sealed = itemDigest(source) // the whole stored data, before the field was there
+    const now = { ...source, system: { ...source.system, goodie: { sum: 0, dice: 0 } } }
+    expect(itemDigest(now)).not.toBe(sealed)
+    expect(wholeItemDigest(now, initial)).toBe(sealed)
+    expect(wholeItemDigest({ ...now, system: { ...now.system, goodie: { sum: 5, dice: 1 } } }, initial)).not.toBe(sealed)
+    expect(wholeItemDigest({ ...source, type: 'spell' }, initial)).toBe(itemDigest({ ...source, type: 'spell' }))
   })
 
   test('a field a later version adds, at its initial value, is no change', () => {

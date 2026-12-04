@@ -21,7 +21,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
-import { changedFrom, hashText, noDefaults, sameData, stable, systemDefaults } from './digest.mjs'
+import { changedFrom, hashText, noDefaults, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { attackParts, keyOf } from './tables.mjs'
 
@@ -100,15 +100,8 @@ export const actorDigest = (source, initial = noDefaults) => {
  * but each item or actor field added later must be named here, or 0.1.0's seals stop matching (found
  * by the fleet, 2026-12-03, when `curses` was added).
  */
-const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells'] }
+const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells', 'goodie'] }
 const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses'] }
-
-/** The system data less the fields named, while each is still at its initial value. */
-const withoutAdded = (system, added, start = {}) => {
-  const out = { ...(system ?? {}) }
-  for (const key of added ?? []) if (key in out && key in start && sameData(out[key], start[key])) delete out[key]
-  return out
-}
 
 /** Version 0.1.0's digest: the whole system data, keys in a stable order. */
 const firstDigest = source => {
