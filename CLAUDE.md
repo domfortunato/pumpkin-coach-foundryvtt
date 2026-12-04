@@ -561,7 +561,16 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   its tip, the chip's tip, the card) is the GM's row's, and a ticked number the table no longer has
   shows as "Curse N" so it can be unticked. The fold (`details[data-sync="curses"]`, closed until
   opened; "Curses (N)" while any is ticked) heads the **Special page**, and sits **under the Ailments
-  on the NPC sheet** (the user's pick; it has no pages). Its ticks have no `name`: a change handler
+  on the NPC sheet** (the user's pick; it has no pages). **Open, one curse a row, its whole text
+  under its tick; a tick's tooltip is only what the curse does, never its cause or its cure; closed,
+  the ticked curses alone follow the fold as chips** (the user's asks, 2026-12-03; the chips are a
+  sibling after the `details`, hidden by the stylesheet while it is open, so a toggle needs no
+  render). The book marks neither cause nor cure the same way on every row, so the user chose, row by
+  row, which sentences say what each curse does: the Curses spec's `effects` in the catalogue
+  (`row: { of, keep }`, numbers only, structure like `ROW_MARKS`), applied by the pure `curseEffect`
+  while the row still has `of` sentences (`sentences`: a stop before a capital; a dash or a semicolon
+  does not split); a row the GM edited, or another printing, keeps every sentence but those opening
+  with the word Cure. Its ticks have no `name`: a change handler
   (`bindCurseTicks`, the armor input's pattern) stops the event and writes the set, since a set
   behind same-named checkboxes in the form would be fragile. **The Cursed chip** (the user's pick of
   a chip on the Virtues page over a badge on the rail): after the Trauma panel in `.pc-states`,

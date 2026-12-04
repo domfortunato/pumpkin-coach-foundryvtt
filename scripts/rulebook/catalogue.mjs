@@ -174,7 +174,29 @@ export const BOOK_TABLES = [
   d6('Monster Maker 5', { pages: [78], region: span(0.5, 1), below: 'They are', above: 'hp:', section: 'monster-maker' }),
   d6('Monster Maker 6', { pages: [78], region: span(0, 0.5), below: 'Look out for their', above: 'Legend has it', section: 'monster-maker' }),
   d6('Monster Maker 7', { pages: [78], region: span(0, 0.6), below: 'Legend has it', section: 'monster-maker' }),
-  d12('Curses', { pages: [79], region: 'full', kind: 'colon', section: 'curses' }),
+  // `effects`: which sentences of each row say what the curse does to her, the maintainer's reading
+  // (2026-12-03), numbers only: row -> { of: sentences in the row, keep: 1-based }. The sheet's tooltip
+  // shows only those (sheet/curse-view.mjs curseEffect); `of` tells an edited row, which falls back.
+  d12('Curses', {
+    pages: [79],
+    region: 'full',
+    kind: 'colon',
+    section: 'curses',
+    effects: {
+      1: { of: 4, keep: [3] },
+      2: { of: 3, keep: [2] },
+      3: { of: 4, keep: [2] },
+      4: { of: 3, keep: [2] },
+      5: { of: 3, keep: [2] },
+      6: { of: 2, keep: [1] },
+      7: { of: 3, keep: [1] },
+      8: { of: 3, keep: [2] },
+      9: { of: 2, keep: [1] },
+      10: { of: 2, keep: [1] },
+      11: { of: 3, keep: [1, 2] },
+      12: { of: 3, keep: [1, 2] }
+    }
+  }),
   // Strangers: a name (d20) or a nickname (d12) side by side, and how they react (2d6, ranges).
   d20('Stranger Names', { pages: [80], region: span(0, 0.31), section: 'strangers' }),
   d12('Stranger Nicknames', { pages: [80], region: span(0.31, 0.55), section: 'strangers' }),

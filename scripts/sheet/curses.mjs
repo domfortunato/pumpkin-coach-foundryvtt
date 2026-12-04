@@ -7,6 +7,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
+import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
@@ -20,6 +21,9 @@ export const CURSES_PARTIAL = `${SYSTEM_PATH}/templates/sheet/curses.hbs`
 /** Loaded at init, so the sheets' templates find the partial. */
 export const loadCursePartial = () => foundry.applications.handlebars.loadTemplates([CURSES_PARTIAL])
 
+/** The catalogue's reading of which sentences of each book row say what the curse does. */
+const EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}
+
 /** The GM's Curses rows, or null while the table is not built. */
 export const curseRows = () => worldServices().rows(CURSE_TABLE)
 
@@ -30,18 +34,17 @@ export const curseName = (row, rows = curseRows()) => {
 }
 
 /**
- * The fold's context for a sheet: the ticks, the summary ("Curses", with how many are on them),
+ * The fold's context for a sheet: the ticks (each with its text and what it does), the summary
+ * ("Curses", with how many are on them),
  * whether the table is built, who may tick and roll, and the chip's tooltip.
  */
 export const cursesView = (actor, { editable, npc = false } = {}) => {
   const rows = curseRows()
-  const list = curseList(rows, actor._source.system.curses, n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n }))
+  const list = curseList(rows, actor._source.system.curses, n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n }), EFFECTS)
   const names = curseNames(list)
   const joined = game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
   return {
     list,
-    // Two columns read down, as the book sets them: the rows each column holds.
-    rows: Math.max(1, Math.ceil(list.length / 2)),
     built: Boolean(rows),
     editable: Boolean(editable),
     isGM: game.user.isGM,

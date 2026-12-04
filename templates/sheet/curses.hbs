@@ -1,16 +1,21 @@
 {{!-- A character's curses (sheet/curses.mjs, curse-view.mjs), on the Princess sheet's Special page and the
       NPC sheet alike: a closed fold (core keeps it open over a render) of one tick per row of the GM's
-      Curses table, its text the tick's tooltip, then a random curse rolled on that table. The ticks have
-      no name: the sheets write them through their own change handler, never the form. --}}
+      Curses table, the row's whole text under it and what the curse does as the tick's tooltip, then a
+      random curse rolled on that table. Closed, the ticked curses show after it as chips (the stylesheet
+      hides them while the fold is open). The ticks have no name: the sheets write them through their
+      own change handler, never the form. --}}
 <details class="pc-curses-fold" data-sync="curses">
   <summary class="pc-label" data-pc-tip="curses">{{curses.summary}}</summary>
   {{#if curses.list.length}}
-  <div class="pc-curses" style="--pc-curse-rows: {{curses.rows}}">
+  <div class="pc-curses">
     {{#each curses.list}}
-    <label class="pc-box pc-curse-box" data-pc-tip="curse"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
-      <input type="checkbox" class="pc-curse-tick" data-row="{{row}}" {{checked checked}}{{#unless ../curses.editable}} disabled{{/unless}}>
-      <span class="pc-box-label">{{name}}</span>
-    </label>
+    <div class="pc-curse">
+      <label class="pc-box pc-curse-box" data-pc-tip="curse"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
+        <input type="checkbox" class="pc-curse-tick" data-row="{{row}}" {{checked checked}}{{#unless ../curses.editable}} disabled{{/unless}}>
+        <span class="pc-box-label">{{name}}</span>
+      </label>
+      {{#if text}}<p class="pc-curse-text">{{text}}</p>{{/if}}
+    </div>
     {{/each}}
   </div>
   {{/if}}
@@ -28,3 +33,10 @@
   <p class="pc-hint pc-curses-unbuilt">{{localize "PUMPKINCOACH.Sheet.CursesAskGM"}}</p>
   {{/if}}
 </details>
+{{#if curses.cursed}}
+<ul class="pc-curses-ticked" aria-label="{{localize 'PUMPKINCOACH.Sheet.CursesTicked'}}">
+  {{#each curses.list}}{{#if checked}}
+  <li class="pc-curse-chip" data-pc-tip="curse"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}><i class="fa-solid fa-square-check" inert></i> {{name}}</li>
+  {{/if}}{{/each}}
+</ul>
+{{/if}}

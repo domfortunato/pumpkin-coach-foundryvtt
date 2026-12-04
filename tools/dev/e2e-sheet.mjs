@@ -357,18 +357,26 @@ try {
   p.check(fold.folded >= 1 && fold.closed === true && fold.outside === 0, 'the Special Abilities above her level are folded away, the fold closed', fold)
 
   // Her curses (curses.mjs): a closed fold heading the Special page, one tick per row of the GM's Curses
-  // table with its text as the tip; a tick by hand writes the row and puts a Cursed chip on the Virtues
-  // page, whose click opens the Special page; the random curse ticks a row and posts its card. Counts only.
+  // table with the row's text under it and what it does as the tip; a tick by hand writes the row and puts
+  // a Cursed chip on the Virtues page, whose click opens the Special page; closed, the fold is followed by
+  // the ticked curses alone; the random curse ticks a row and posts its card. Counts only.
   await sheet.locator('nav [data-tab="special"]').first().click()
   const curseFold = await page.evaluate(() => {
     const t = document.querySelector('.pc-sheet .pc-tab-special')
     const d = t?.querySelector(':scope > .pc-curses-block details.pc-curses-fold')
     const rows = game.tables.find(x => x.name === 'Curses')?.results.size ?? 0
     const ticks = [...(d?.querySelectorAll('input.pc-curse-tick') ?? [])]
-    return { first: t?.firstElementChild?.classList.contains('pc-curses-block') ?? false, closed: d ? !d.open : null, ticks: ticks.length, rows, named: ticks.every(b => !b.name), tips: [...(d?.querySelectorAll('.pc-curse-box[data-pc-tip-text]') ?? [])].length, roll: Boolean(d?.querySelector('[data-action="curseRoll"]')) }
+    const curses = [...(d?.querySelectorAll('.pc-curse') ?? [])]
+    // The tip is part of the text, never all of it while the row has more than what it does.
+    const shorter = curses.filter(c => {
+      const tip = c.querySelector('.pc-curse-box')?.dataset.pcTipText ?? ''
+      const text = c.querySelector('.pc-curse-text')?.textContent ?? ''
+      return tip && text.length > tip.length
+    }).length
+    return { first: t?.firstElementChild?.classList.contains('pc-curses-block') ?? false, closed: d ? !d.open : null, ticks: ticks.length, rows, named: ticks.every(b => !b.name), tips: [...(d?.querySelectorAll('.pc-curse-box[data-pc-tip-text]') ?? [])].length, texts: [...(d?.querySelectorAll('.pc-curse .pc-curse-text') ?? [])].length, shorter, ticked: t?.querySelectorAll('.pc-curses-ticked').length ?? -1, roll: Boolean(d?.querySelector('[data-action="curseRoll"]')) }
   })
-  p.check(curseFold.first && curseFold.closed === true && curseFold.ticks >= 1 && curseFold.ticks === curseFold.rows && curseFold.tips === curseFold.ticks && curseFold.named && curseFold.roll,
-    "her curses head the Special page in a closed fold: a tick per row of the GM's Curses table, each with its text as the tip, and the random curse", curseFold)
+  p.check(curseFold.first && curseFold.closed === true && curseFold.ticks >= 1 && curseFold.ticks === curseFold.rows && curseFold.tips === curseFold.ticks && curseFold.texts === curseFold.ticks && curseFold.shorter >= 1 && curseFold.ticked === 0 && curseFold.named && curseFold.roll,
+    "her curses head the Special page in a closed fold: a tick per row of the GM's Curses table, each with its text under it and what it does as the tip, and the random curse; none ticked, nothing follows the fold", curseFold)
   await sheet.locator('.pc-curses-fold > summary').first().click()
   await sheet.locator('.pc-curses-fold .pc-curse-box').first().click()
   const curseRow = await until(page, (id) => {
@@ -381,6 +389,16 @@ try {
     return box?.checked ? { open: el.querySelector('.pc-curses-fold')?.open ?? null, chip: Boolean(el.querySelector('.pc-tab-virtues .pc-states .pc-cursed-chip')) } : null
   }, curseRow, { timeout: scaled(10000) })
   p.check(Number.isInteger(curseRow) && afterTick?.open === true && afterTick?.chip === true, 'a curse ticked by hand is written by its row, the fold stays open, and the Virtues page wears the Cursed chip', { curseRow, afterTick })
+  // The chips after the fold: shown or not, how many, how many carry a tip; `shown` alone when asked for.
+  const tickedList = (onlyShown) => {
+    const l = document.querySelector('.pc-sheet .pc-tab-special .pc-curses-ticked')
+    const r = l ? { shown: getComputedStyle(l).display !== 'none', chips: l.querySelectorAll('.pc-curse-chip').length, tips: l.querySelectorAll('.pc-curse-chip[data-pc-tip-text]').length } : null
+    return onlyShown && !r?.shown ? null : r
+  }
+  const whileOpen = await page.evaluate(tickedList, false)
+  await sheet.locator('.pc-curses-fold > summary').first().click()
+  const whileClosed = await until(page, tickedList, true, { timeout: scaled(5000) })
+  p.check(whileOpen?.shown === false && whileClosed?.chips === 1 && whileClosed.tips === 1, 'closed, the fold is followed by the ticked curse alone, as a chip with its tip; open, the chips are hidden', { whileOpen, whileClosed })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   const chipView = await page.evaluate((id) => {
     const chip = document.querySelector('.pc-sheet .pc-tab-virtues .pc-cursed-chip')

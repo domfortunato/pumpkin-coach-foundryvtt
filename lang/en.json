@@ -416,8 +416,9 @@
       "CursedTipNpc": "Cursed: {names}.",
       "CurseN": "Curse {n}",
       "CurseRoll": "Roll a random curse",
-      "CursesUnbuilt": "Build the Curses table in the import window to list the curses here, each with what it does and how it ends as its tooltip.",
+      "CursesUnbuilt": "Build the Curses table in the import window to list the curses here, each with its text, and what it does as its tooltip.",
       "CursesAskGM": "Your Game Master has not built the Curses table yet.",
+      "CursesTicked": "Curses on this character",
       "CursesUnbuiltWarn": "The Curses table is not built yet: build it in the import window.",
       "Armor": "Armor",
       "ArmorAuto": "What she has equipped gives this. Type a number to set it by hand.",
@@ -605,8 +606,8 @@
       "extraTake": "Take the extra die away.",
       "extraFromGift": "Her Gift gives her this extra die.",
       "extraFromItem": "A thing she wears gives her this extra die while she wears no armor.",
-      "curses": "Tick the curses on this character. Each one's tooltip says what it does and how it ends, from your Game Master's Curses table.",
-      "curse": "What this curse does and how it ends is in the rulebook. Your Game Master's Curses table has no text for it.",
+      "curses": "Tick the curses on this character. Each one shows its text from your Game Master's Curses table, and its tooltip says what it does.",
+      "curse": "What this curse does is in the rulebook. Your Game Master's Curses table has no text for it.",
       "curseRoll": "Roll on your Game Master's Curses table: the curse it lands on is ticked, and a card tells everyone."
     },
     "Print": {
