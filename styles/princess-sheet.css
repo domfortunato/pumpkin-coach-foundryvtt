@@ -143,21 +143,21 @@
 .pc-sheet input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
 .pc-sheet input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
 
-/* The head: Air Bladder's grid, the portrait beside four fixed rows, the portrait 180px (the user's
-   ask, 2026-12-01, for a much larger one) with the rows spread down its height. It is the Virtues page's (the
+/* The head: Air Bladder's grid, the portrait beside four fixed rows, the portrait 140px (180px from the
+   user's ask of 2026-12-01; made smaller in layout A', 2026-12-04, to make room for ten Heart Dice). It is the Virtues page's (the
    user's ask, 2026-12-01): a page turn is no render, so the stylesheet reads the open page and hides
    the head while another is open. A Limited viewer's sheet, Story alone, keeps it (pc-head-always). */
-.pc-sheet .pc-head { display: grid; grid-template-columns: 180px minmax(0, 1fr); column-gap: 12px; align-items: stretch; flex: 0 0 auto; }
+.pc-sheet .pc-head { display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 12px; align-items: stretch; flex: 0 0 auto; }
 .pc-sheet .window-content:has(> .pc-tab.active:not(.pc-tab-virtues)) > .pc-head:not(.pc-head-always) { display: none; }
 .pc-sheet .pc-portrait-col { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
-.pc-sheet .pc-portrait { position: relative; width: 180px; height: 180px; }
+.pc-sheet .pc-portrait { position: relative; width: 140px; height: 140px; }
 /* Air Bladder's two corner buttons on the portrait: the list (the picker) and the die. */
 .pc-sheet .pc-portrait-buttons { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
 .pc-sheet .pc-portrait-btn { --button-size: 26px; width: 26px; height: 26px; min-height: 26px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 13px; box-shadow: none; opacity: 0.85; cursor: pointer; }
 .pc-sheet .pc-portrait-btn:hover, .pc-sheet .pc-portrait-btn:focus-visible { opacity: 1; background: #000; color: #fff; outline: none; }
 /* Her Gift under the portrait, glowing in the theme's colour, brighter under the pointer; it opens the
-   Gifts page (the user's ask, 2026-12-01): the word Gift small above it, the name at 28px over two
-   lines when it needs them. */
+   Gifts page (the user's ask, 2026-12-01): the word Gift small above it, the name at 22px over two
+   lines when it needs them (28px until layout A' narrowed the portrait, 2026-12-04). */
 .pc-sheet .pc-gift-chip {
   --button-size: 40px;
   display: flex;
@@ -184,7 +184,7 @@
   transition: text-shadow 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .pc-sheet .pc-gift-chip-label { display: block; text-shadow: none; }
-.pc-sheet .pc-gift-chip-name { display: block; }
+.pc-sheet .pc-gift-chip-name { display: block; font-size: 22px; line-height: 22px; }
 .pc-sheet .pc-gift-chip:hover, .pc-sheet .pc-gift-chip:focus-visible {
   outline: none;
   background: var(--pc-field);
@@ -194,8 +194,8 @@
 }
 .pc-sheet .pc-portrait-img {
   display: block;
-  width: 180px;
-  height: 180px;
+  width: 140px;
+  height: 140px;
   border: 2px solid var(--pc-accent);
   border-radius: 5px;
   object-fit: cover;
@@ -502,17 +502,22 @@
 .pc-sheet .pc-extra-grant.pc-extra-locked { cursor: default; color: var(--pc-ink-soft); }
 /* The extra die not yet hers is not drawn: its "+" sits after the row's last die instead of on a box's corner. */
 .pc-sheet .pc-extra-grant.pc-extra-add { position: static; align-self: center; margin-left: 2px; }
-.pc-sheet .pc-heart-count .pc-count-take { height: 26px; min-height: 26px; padding: 0 8px; font-size: 13px; width: auto; flex: 0 0 auto; }
-.pc-sheet .pc-heart-count { display: flex; align-items: center; gap: 6px; }
-/* The Heart Dice in the head on one line (the user's ask, 2026-12-01): title, dice, Roll; the GM's
-   free option's count wraps to a line of its own beneath. */
-/* 8px: the bundled heading face is wider than the old one, and the row must stay one line. */
-.pc-sheet .pc-heart-dice .pc-dice-row { column-gap: 8px; }
-.pc-sheet .pc-heart-dice .pc-heart-count { flex: 1 0 100%; }
-.pc-sheet .pc-heart-count input[type="number"] { width: 48px; text-align: center; }
-/* Set for this session (a player's, until the GM's New session): read-only, with a lock. */
-.pc-sheet .pc-heart-count.pc-locked input[type="number"] { border-style: dashed; cursor: default; }
-.pc-sheet .pc-heart-count .pc-count-lock { font-size: 13px; color: var(--pc-ink-soft); }
+/* The Heart Dice in the head, layout A' (the maintainer's pick, 2026-12-04, of live trials for room
+   for ten dice): the title and the Roll on one line, then the dice in three groups, Level, Bonus and
+   Self-Care, each under a small label, a rule between them; no numbers under the dice. */
+.pc-sheet .pc-heart-dice { gap: 2px; padding: 6px 10px; }
+.pc-sheet .pc-heart-dice .pc-heart-top { column-gap: 8px; }
+.pc-sheet .pc-heart-dice .pc-heart-top .pc-roll-heart { height: 32px; }
+.pc-sheet .pc-heart-groups { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 12px; }
+.pc-sheet .pc-heart-group { display: flex; flex-direction: column; align-items: flex-start; }
+.pc-sheet .pc-heart-group + .pc-heart-group { padding-left: 10px; border-left: 1px solid var(--pc-accent); }
+.pc-sheet .pc-heart-glabel { font-size: 11px; line-height: 13px; }
+.pc-sheet .pc-heart-group .pc-face-boxes { gap: 6px; flex-wrap: nowrap; align-items: center; }
+/* Her Self-Care count after its dice: read-only with a lock while the GM's award is off. */
+.pc-sheet .pc-care-count { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
+.pc-sheet .pc-care-count input[type="number"] { width: 38px; height: 26px; text-align: center; }
+.pc-sheet .pc-care-count.pc-locked input[type="number"] { border-style: dashed; cursor: default; }
+.pc-sheet .pc-care-count .pc-count-lock { font-size: 12px; color: var(--pc-ink-soft); }
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
 .pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
 

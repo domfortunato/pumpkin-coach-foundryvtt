@@ -196,8 +196,6 @@ Hooks.once('init', () => {
     // Nothing re-renders: the open rails move to the new side (a class on the frame).
     onChange: placeEveryRail
   })
-  // The GM's option: players set their Princesses' Heart Dice, 1 to 5, whatever the level. The
-  // count is the actor's flag (sheet/rolls.mjs heartDiceAvailable); open sheets redraw.
   // The GM's portrait folder for the sheet's portrait picker (portraits/; Air Bladder's, ported).
   registerPortraitSettings()
   // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
@@ -213,29 +211,16 @@ Hooks.once('init', () => {
       redrawSheets()
     }
   })
-  game.settings.register(SYSTEM_ID, SETTINGS.heartDiceFree, {
-    name: 'PUMPKINCOACH.Settings.HeartDiceFree',
-    hint: 'PUMPKINCOACH.Settings.HeartDiceFreeHint',
+  // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): switched on the dashboard's Party
+  // page, not in the settings menu. While on, players set their Princesses' Self-Care Heart Dice.
+  game.settings.register(SYSTEM_ID, SETTINGS.selfCareAward, {
     scope: 'world',
-    config: true,
-    restricted: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: () => {
       redrawSheets()
-      // The dashboard's New session shows only under the option.
       refreshParty()
-    }
-  })
-  // The session the GM last started (the dashboard's New session): under the free option a player's
-  // Heart Dice count is set once per session and locked until the next (sheet/princess-sheet.mjs).
-  game.settings.register(SYSTEM_ID, SETTINGS.heartSession, {
-    scope: 'world',
-    config: false,
-    type: Number,
-    default: 0,
-    onChange: () => {
-      redrawSheets()
     }
   })
   // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that

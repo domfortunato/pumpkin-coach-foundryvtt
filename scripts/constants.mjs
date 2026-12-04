@@ -38,10 +38,11 @@ export const SETTINGS = {
   changeLog: 'change-log',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',
-  /** The GM's option: each player sets her Heart Dice, 1 to 5, whatever her level (sheet/rolls.mjs). */
-  heartDiceFree: 'heart-dice-free',
-  /** Under that option, the session the GM last started (dashboard's New session): a count set in it is locked. */
-  heartSession: 'heart-session',
+  /**
+   * The GM's Self-Care award (dashboard's Party page): while on, each player sets her Self-Care Heart
+   * Dice, 0 to 5; turning it on sets every Princess's back to none (sheet/rolls.mjs selfCareOpen).
+   */
+  selfCareAward: 'self-care-award',
   /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */
   trackDice: 'track-dice',
   /** Encumbrance (encumbrance.mjs): the Purse's note and count, the Encumbered chip, and Weary by her load. */

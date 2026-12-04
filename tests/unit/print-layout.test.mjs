@@ -94,10 +94,8 @@ test('the dice boxes carry their labels and dim past the level', () => {
   expect(own.every(b => !b.beyond && !b.checked)).toBe(true)
 })
 
-test('dice boxes past a set count are beyond, the extra one included', () => {
+test('the extra dice box is beyond until she has it', () => {
   const keys = ['one', 'two', 'three', 'four', 'extra']
-  expect(diceBoxes(keys, null, 1, { available: 2 }).map(b => b.beyond)).toEqual([false, false, true, true, true])
-  expect(diceBoxes(keys, null, 1, { available: 5 }).map(b => b.beyond)).toEqual([false, false, false, false, false])
   // The extra box is hers only when she has it (her Gift, or a grant).
   expect(diceBoxes(keys, null, 2).map(b => b.beyond)).toEqual([false, false, true, true, true])
   expect(diceBoxes(keys, null, 2, { extra: true }).map(b => b.beyond)).toEqual([false, false, true, true, false])

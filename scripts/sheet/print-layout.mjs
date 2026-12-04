@@ -90,15 +90,14 @@ export const flatText = html => String(html ?? '')
   .trim()
 
 /**
- * Tick boxes for the Heart or Gift Dice: the numbered boxes (one a level) and the extra one, each
- * with its label; a numbered box past the Princess's level is `beyond` (drawn dimmed), and so is the
- * extra one unless she has it (`extra`: her Gift, or a grant). With `available` (the GM's free Heart
- * Dice option), every box from that count on is `beyond`, the extra one included.
+ * Tick boxes for the Gift Dice: the numbered boxes (one a level) and the extra one, each with its
+ * label; a numbered box past the Princess's level is `beyond` (left out), and so is the extra one
+ * unless she has it (`extra`). The Heart Dice have three sources of their own (rolls.mjs heartSources).
  */
-export const diceBoxes = (keys, stored, level, { numerals = ['I', 'II', 'III', 'IV'], extraLabel = '+', available, extra = false } = {}) => keys.map((key, i) => ({
+export const diceBoxes = (keys, stored, level, { numerals = ['I', 'II', 'III', 'IV'], extraLabel = '+', extra = false } = {}) => keys.map((key, i) => ({
   key,
   checked: Boolean(stored?.[key]),
   label: i < numerals.length ? numerals[i] : extraLabel,
   isExtra: i >= numerals.length,
-  beyond: available === undefined ? (i < numerals.length ? i >= level : !extra) : i >= available
+  beyond: i < numerals.length ? i >= level : !extra
 }))

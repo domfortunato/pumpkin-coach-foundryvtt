@@ -16,9 +16,9 @@ import { coinsOf } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { currentSession, giftKeys, heartDiceFree, heartKeys } from '../sheet/rolls.mjs'
+import { giftKeys, heartKeys, selfCareOpen } from '../sheet/rolls.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf } from '../system-fields.mjs'
+import { AILMENTS, CARE_HEART, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
@@ -140,6 +140,9 @@ export const BULK = {
   restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm' }
 }
 
+/** The Heart Dice the bulk "Give back spent dice" gives back: all but the Self-Care dice. */
+const RESTORED = HEART_DICE.filter(k => !CARE_HEART.includes(k))
+
 const nameList = actors => game.i18n.getListFormatter({ type: 'conjunction' }).format(actors.map(a => a.name))
 
 /** What the Party page draws. */
@@ -160,8 +163,8 @@ export const partyContext = (picks, ailment) => {
     nonePicked: !rows.some(r => r.picked),
     ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
-    // Under the free Heart Dice option, the GM starts each session (newSession), for a GM who may write settings.
-    canStartSession: heartDiceFree() && mayWriteWorld()
+    // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings.
+    selfCare: { can: game.user.isGM && mayWriteWorld(), on: selfCareOpen() }
   }
 }
 
@@ -292,7 +295,8 @@ export class PartyPage {
     this.pruneTicks()
     const picked = marchingOrder().filter(a => this.picks.has(a.id))
     const ailment = this.ailment
-    const spent = a => [...HEART_DICE.map(k => a.system.heartDice?.[k]), ...GIFT_DICE.map(k => a.system.giftDice?.[k])].some(Boolean)
+    // Self-Care dice are left alone: only the GM's next award resets them (the maintainer's ruling, 2026-12-04).
+    const spent = a => [...RESTORED.map(k => a.system.heartDice?.[k]), ...GIFT_DICE.map(k => a.system.giftDice?.[k])].some(Boolean)
     const targets = picked.filter(a => {
       if (id === 'restoreDice') return spent(a)
       const has = Boolean(a.system.ailments?.[ailment])
@@ -309,7 +313,7 @@ export class PartyPage {
     for (const a of targets) {
       if (id === 'restoreDice') {
         await a.update(Object.fromEntries([
-          ...HEART_DICE.map(k => [`system.heartDice.${k}`, false]),
+          ...RESTORED.map(k => [`system.heartDice.${k}`, false]),
           ...GIFT_DICE.map(k => [`system.giftDice.${k}`, false])
         ]))
       } else await a.update({ [`system.ailments.${ailment}`]: id === 'markAilment' })
@@ -318,19 +322,25 @@ export class PartyPage {
   }
 
   /**
-   * A new session (the maintainer's ask, 2026-12-02): under the free Heart Dice option, each player
-   * sets her Heart Dice at the start of a session and it stays locked until the next. Asks, moves the
-   * world's session on, and tells the table in a public card. Spent dice are left as they are: the
-   * bulk "Give back spent dice" does that. The new session's number, or 0 when nothing happened.
+   * The GM's Self-Care award (the maintainer's ruling, 2026-12-04). On (it asks first): every
+   * Princess's Self-Care Heart Dice go back to 0, spent or not, then players may set up to 5. Off:
+   * they are locked. Each tells the table in a public card. The award's new state, or null when
+   * nothing happened.
    */
-  async newSession ({ confirmed = false } = {}) {
-    if (!game.user.isGM || !mayWriteWorld() || !heartDiceFree()) return 0
-    if (!confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.Session.Button'), L('PUMPKINCOACH.Session.Confirm'))) return 0
-    const next = currentSession() + 1
-    await game.settings.set(SYSTEM_ID, SETTINGS.heartSession, next)
-    const { html, flag } = await postedCard('new-session', {})
+  async toggleSelfCare ({ confirmed = false } = {}) {
+    if (!game.user.isGM || !mayWriteWorld()) return null
+    const on = !selfCareOpen()
+    if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.SelfCare.Label'), L('PUMPKINCOACH.SelfCare.Confirm'))) return null
+    if (on) {
+      // Every Princess, filed in the Party folder or not; the card tells it, so the change log keeps quiet.
+      const reset = game.actors.filter(a => a.type === 'character' && (selfCareOf(a._source.system) > 0 || CARE_HEART.some(k => a._source.system.heartDice?.[k])))
+      const updates = reset.map(a => ({ _id: a.id, 'system.selfCare': 0, ...Object.fromEntries(CARE_HEART.map(k => [`system.heartDice.${k}`, false])) }))
+      if (updates.length) await foundry.documents.Actor.updateDocuments(updates, { pcSilent: true })
+    }
+    await game.settings.set(SYSTEM_ID, SETTINGS.selfCareAward, on)
+    const { html, flag } = await postedCard('self-care', { on })
     await foundry.utils.getDocumentClass('ChatMessage').create({ author: game.user.id, content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
-    return next
+    return on
   }
 
   /** Put the Princesses with a player into the Party folder, making it first if there is none; asks once, naming them. */

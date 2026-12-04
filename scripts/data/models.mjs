@@ -10,7 +10,7 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, MAX_SELF_CARE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
 import { levelChange, markRaise } from '../chargen/level-fields.mjs'
@@ -61,9 +61,12 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       pronouns: boxed(str()),
       princessTheme: boxed(str()),
       giftChoice: boxed(str()),
+      // Her Heart Dice from three sources (system-fields.mjs LEVEL_HEART, BONUS_HEART, CARE_HEART).
       heartDice: ticks(HEART_DICE),
+      // How many Self-Care Heart Dice her player awarded her while the GM's award was on (0 to 5).
+      selfCare: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_SELF_CARE, initial: 0 }),
       giftDice: ticks(GIFT_DICE),
-      // The extra die of each row, granted (system-fields.mjs hasExtra): a magic item, a GM's word.
+      // The GM's grants: the Bonus Heart Die (heart) and the extra Gift Die (gift: a magic item, a GM's word).
       extraDice: new fields.SchemaField({ heart: bool(), gift: bool() }),
       // Sapped (core page 54; the user's ask, 2026-12-03): while ticked, a Gift Die showing 3 is used
       // up too, hers and her magic things' own alike. A Mishap that saps her ticks it; only a hand unticks it.

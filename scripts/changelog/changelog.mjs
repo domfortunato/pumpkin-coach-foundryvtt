@@ -43,7 +43,13 @@ const label = id => {
     case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
     case 'sapped': return L('PUMPKINCOACH.Sheet.Sapped')
     case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
-    case 'heart': return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(5)) - 1] ?? key })
+    // The Heart Dice's three sources (system-fields.mjs): Level I to IV and her Gift's extra, the Bonus Die, Self-Care 1 to 5.
+    case 'heart':
+      if (/^extra/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: L('PUMPKINCOACH.ChangeLog.Extra') })
+      if (/^bonus/.test(key)) return L('PUMPKINCOACH.ChangeLog.HeartBonus')
+      if (/^care/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartCare', { n: key.slice(4) })
+      return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: ROMAN[Number(key.slice(5)) - 1] ?? key })
+    case 'selfCare': return L('PUMPKINCOACH.Sheet.HeartCareCount')
     case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })
     case 'extra': return L(key === 'heart' ? 'PUMPKINCOACH.ChangeLog.ExtraHeart' : 'PUMPKINCOACH.ChangeLog.ExtraGift')
     default: return id

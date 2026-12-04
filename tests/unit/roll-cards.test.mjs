@@ -122,14 +122,17 @@ describe('cardView', () => {
   })
 
   test('a Rest and a Picnic tell her Heart Points, the dice, the meal and the Ailments', () => {
-    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 3, heart: 2, gift: 1, toLevel: true, meal: 'Jam toast', ailments: true }, i18n)
+    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 3, heart: 2, gift: 1, kept: 3, meal: 'Jam toast', ailments: true }, i18n)
     expect(rest.title).toBe('«CardTitle»{"name":"Clementine"}')
     expect(rest.lines).toEqual([
       '«Hp»{"hp":7,"max":7,"healed":3}',
-      '«DiceToLevel»{"heart":"2 «HeartBack»","gift":"1 «GiftBack»"}',
+      '«Dice»{"heart":"2 «HeartBack»","gift":"1 «GiftBack»"}',
+      // Her spent Bonus and Self-Care dice stay spent, and the card says how many.
+      '3 «HeartKept»',
       '«Ate»{"food":"Jam toast"}',
       '«AilmentsEnded»'
     ])
+    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null }, i18n).lines).not.toContain('0 «HeartKept»')
     const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, ailments: false }, i18n)
     expect(picnic.lines).toEqual(['«NoDice»', '«Hp»{"hp":4,"max":7,"healed":0}', '«NoFood»'])
   })

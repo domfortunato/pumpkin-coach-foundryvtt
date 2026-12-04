@@ -10,7 +10,19 @@ export { VIRTUES }
 /** The sheet's colour themes, as `princessTheme.value` stores them; an empty value means the first. */
 export const THEMES = ['default', 'candy', 'dragon', 'market']
 
-export const HEART_DICE = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
+/**
+ * The Heart Dice are one pool from three sources (the maintainer's ruling, 2026-12-04; docs/design.md,
+ * Heart Dice from three sources): her Level dice, one a level, with the extra one her Gift grants
+ * (`extraHeart`, a Level die: it comes back at a Rest as the book has it); the GM's Bonus Die
+ * (`bonusHeart`, granted by `extraDice.heart`); and up to five Self-Care dice her player awards her
+ * at the start of a session while the GM's award is on (`care1` to `care5`, as many as `selfCare`).
+ * Only the Level dice come back at a Rest.
+ */
+export const LEVEL_HEART = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
+export const BONUS_HEART = 'bonusHeart'
+export const CARE_HEART = ['care1', 'care2', 'care3', 'care4', 'care5']
+export const MAX_SELF_CARE = CARE_HEART.length
+export const HEART_DICE = [...LEVEL_HEART, BONUS_HEART, ...CARE_HEART]
 export const GIFT_DICE = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']
 export const AILMENTS = ['weary', 'woozy', 'befuddled']
 
@@ -28,11 +40,20 @@ export const GIFT_GOODIES = { kitchmag: { ability: 1 } }
 export const extraFromGift = (system, row) => row === 'heart' && EXTRA_HEART_GIFTS.includes(system?.giftChoice?.value ?? '')
 
 /**
- * Whether she has the extra die of a row: her Gift grants it, it was granted on her sheet, or (the
- * Gift Die) she wears Robes & Hats and no armor (`extraDice.fromItem`, worked out from her things in
- * CharacterData.prepareDerivedData, so only the prepared system carries it: giftDieFromItems).
+ * Whether she has the extra die of a row. The Gift Die's: granted on her sheet, or she wears Robes &
+ * Hats and no armor (`extraDice.fromItem`, worked out from her things in
+ * CharacterData.prepareDerivedData, so only the prepared system carries it: giftDieFromItems). The
+ * Heart Die's: only her Gift's (a Level die); the grant on her sheet is the Bonus Die (hasBonus).
  */
-export const hasExtra = (system, row) => extraFromGift(system, row) || Boolean(system?.extraDice?.[row]) || (row === 'gift' && Boolean(system?.extraDice?.fromItem))
+export const hasExtra = (system, row) => row === 'heart'
+  ? extraFromGift(system, row)
+  : Boolean(system?.extraDice?.[row]) || Boolean(system?.extraDice?.fromItem)
+
+/** Whether the GM gave her the Bonus Heart Die (`extraDice.heart`). */
+export const hasBonus = system => Boolean(system?.extraDice?.heart)
+
+/** How many Self-Care dice she has: `selfCare`, 0 to 5. */
+export const selfCareOf = system => Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(system?.selfCare) || 0)))
 
 /** The boxes of a thing's own Gift Dice (a relic's, an enchanted weapon's), at most four. */
 export const RELIC_DICE = ['relic1', 'relic2', 'relic3', 'relic4', 'extraRelic']

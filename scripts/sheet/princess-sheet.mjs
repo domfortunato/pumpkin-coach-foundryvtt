@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, EQUIP_TOGGLE, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -29,9 +29,8 @@ import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { diceBoxes } from './print-layout.mjs'
-import { availableDice } from './gift-lookup.mjs'
 import { printPrincess } from './print.mjs'
-import { HEART_DICE_COUNT, giftKeys, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { giftKeys, heartSources, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
@@ -141,7 +140,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rest: editable(PrincessSheet.#onRest),
       firstAid: editable(PrincessSheet.#onFirstAid),
       extraToggle: editable(PrincessSheet.#onExtraToggle),
-      heartCountTake: editable(PrincessSheet.#onHeartCountTake),
       picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
@@ -309,7 +307,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
     const ills = limited ? {} : ailmentTexts(worldServices().rows(AILMENT_TABLE))
     const steps = limited ? {} : traumaTexts(worldServices().rows(TRAUMA_TABLE))
-    const freeDice = limited ? undefined : heartDiceAvailable(actor)
     const hp = Number(source.hp?.value) || 0
     const hpMax = Number(source.hp?.max) || 0
     return Object.assign(context, {
@@ -356,22 +353,27 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Armor, worked out from what she wears unless a value was typed over it (armorFrom).
       armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
       // Only the dice that are hers are drawn (the maintainer's ask, 2026-12-03: dice she has not got
-      // were confusing): her level's, the extra one once granted, or under the free option her count.
-      heartDice: diceBoxes(HEART_DICE, source.heartDice, level, { ...dice, available: freeDice, extra: hasExtra(source, 'heart') }).filter(b => !b.beyond),
+      // were confusing), in three groups (the maintainer's ruling, 2026-12-04): her Level dice (her
+      // Gift's extra one locked among them), the GM's Bonus Die, her Self-Care dice.
+      heartDice: this.#heartGroups(source),
+      // The GM gives or takes the Bonus Die; a player sees it only once given.
+      bonus: { has: hasBonus(source), gm: game.user.isGM && this.isEditable },
+      // Her Self-Care dice: set by her player while the GM's award is on, then locked; a GM always.
+      selfCare: {
+        count: selfCareOf(source),
+        max: MAX_SELF_CARE,
+        locked: !selfCareSettable(),
+        show: !limited && (selfCareOf(source) > 0 || selfCareOpen() || game.user.isGM)
+      },
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
       extra: Object.fromEntries(['heart', 'gift'].map(row => [row, {
         has: hasExtra(actor.system, row),
         fromGift: extraFromGift(source, row),
         fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(actor.system.extraDice?.fromItem),
-        // Not drawn until granted: a "+" after the row grants it. Under the free option the count governs the Heart Dice.
-        give: !hasExtra(actor.system, row) && !(row === 'heart' && freeDice !== undefined)
+        // Not drawn until granted: a "+" after the row grants it. The Heart Dice's extra is her Gift's alone.
+        give: row === 'gift' && !hasExtra(actor.system, row)
       }])),
-      // The GM's free Heart Dice option: the count her player set, in an input beside the dice.
-      heartDiceFree: freeDice !== undefined,
-      heartDiceCount: freeDice,
-      // Set at the start of a session, then locked for a player until the GM's next New session.
-      heartCountLocked: freeDice !== undefined && heartCountLocked(actor),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
       giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond),
@@ -552,8 +554,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /**
    * In creation mode, a Gift chosen on the Gifts page takes the Gifts row's items and talents with
-   * it, once the form's own update has gone through. A Heart Dice count (the GM's free option) is
-   * held to 1 to 5.
+   * it, once the form's own update has gone through. Her Self-Care count is held to 0 to 5 and set
+   * only while the GM's award is on (a GM always); while it is off, a player may not give back a
+   * spent Bonus or Self-Care die by hand (the maintainer's ruling, 2026-12-04: only the award's next
+   * turn on resets them).
    */
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {
@@ -561,19 +565,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   async _processSubmitData (event, form, submitData, options) {
-    const countPath = `flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`
-    const count = foundry.utils.getProperty(submitData, countPath)
-    if (count !== undefined) {
-      // The count box is in every submit of the form, so only a count that differs from the one she
-      // has is a change: anything else (an Ailment ticked, a note typed) neither sets nor locks it.
-      // Locked for this session (a crafted form included): the count is left as it is.
-      const wanted = availableDice(count, levelOf(this.actor._source.system))
-      if (heartCountLocked(this.actor) || wanted === heartDiceAvailable(this.actor)) foundry.utils.deleteProperty(submitData, countPath)
-      else {
-        // Set for the session: her Heart Dice up to the count come back (the maintainer's ruling, 2026-12-03).
-        for (const [path, value] of Object.entries(sessionFillUpdate(this.actor, wanted))) foundry.utils.setProperty(submitData, path, value)
-      }
-    }
+    this.#guardHeartDice(submitData)
     const before = this.actor._source.system.giftChoice?.value ?? ''
     const result = await super._processSubmitData(event, form, submitData, options)
     const after = foundry.utils.getProperty(submitData, 'system.giftChoice.value')
@@ -596,6 +588,44 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
+  /**
+   * Her Heart Dice boxes in their three groups (rolls.mjs heartSources): each `{ key, checked, label }`,
+   * her Gift's extra Level die marked `fromGift` (drawn with a lock).
+   */
+  #heartGroups (source) {
+    const groups = heartSources(source)
+    const box = (key, label) => ({ key, label, checked: Boolean(source.heartDice?.[key]), fromGift: key === 'extraHeart' })
+    return {
+      level: groups.level.map((key, i) => box(key, key === 'extraHeart' ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i])),
+      bonus: groups.bonus.map(key => box(key, L('PUMPKINCOACH.Sheet.HeartBonus'))),
+      care: groups.care.map((key, i) => box(key, String(i + 1)))
+    }
+  }
+
+  /**
+   * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
+   * submit of the form, so only a count that differs from hers is a change; a player's while the GM's
+   * award is off is dropped (a crafted form included). A count lowered takes the ticks past it with
+   * it. While the award is off, a player may not untick a spent Bonus or Self-Care die.
+   */
+  #guardHeartDice (submitData) {
+    const stored = this.actor._source.system
+    const sent = foundry.utils.getProperty(submitData, 'system.selfCare')
+    if (sent !== undefined) {
+      const n = Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(sent) || 0)))
+      if (n === selfCareOf(stored) || !selfCareSettable()) foundry.utils.deleteProperty(submitData, 'system.selfCare')
+      else {
+        foundry.utils.setProperty(submitData, 'system.selfCare', n)
+        for (const k of CARE_HEART.slice(n)) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
+      }
+    }
+    if (game.user.isGM || selfCareOpen()) return
+    for (const k of [BONUS_HEART, ...CARE_HEART]) {
+      const path = `system.heartDice.${k}`
+      if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) foundry.utils.deleteProperty(submitData, path)
+    }
+  }
+
   #items (...types) {
     const keys = giftKeys(this.actor)
     const herDice = diceMarks(unspentOf(this.actor.system.giftDice, keys), keys.length, { own: false, sapped: Boolean(this.actor.system.sapped) })
@@ -755,20 +785,16 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return rollHeartDice(this.actor, { from: this })
   }
 
-  /** The toggle on an extra die: granted (a magic item, the GM's word) or taken away. Her Gift's own is locked. */
+  /**
+   * The toggle on a granted die: the extra Gift Die (a magic item, the GM's word) or the Bonus Heart
+   * Die (row "heart": the GM's alone). Given unspent; taken away, its tick goes with it.
+   */
   static #onExtraToggle (_event, target) {
     const row = target.dataset.row
-    if (!['heart', 'gift'].includes(row) || extraFromGift(this.actor.system, row)) return
-    return this.actor.update({ [`system.extraDice.${row}`]: !this.actor.system.extraDice?.[row] })
-  }
-
-  /**
-   * The free option's Take: her count set for this session as it stands, even unchanged, and her
-   * Heart Dice up to it given back (the maintainer's ruling, 2026-12-03). Not while it is locked.
-   */
-  static #onHeartCountTake () {
-    if (heartDiceAvailable(this.actor) === undefined || heartCountLocked(this.actor)) return
-    return this.actor.update(sessionFillUpdate(this.actor, heartDiceAvailable(this.actor)))
+    if (!['heart', 'gift'].includes(row)) return
+    if (row === 'heart' && !game.user.isGM) return
+    const on = !this.actor.system.extraDice?.[row]
+    return this.actor.update({ [`system.extraDice.${row}`]: on, ...(row === 'heart' ? { [`system.heartDice.${BONUS_HEART}`]: false } : {}) })
   }
 
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */

@@ -224,3 +224,6 @@ fb90fb4c17a17960  # scripts/rulebook/catalogue.mjs
 fc9bc873954ac4f6  # lang/en.json (a book title, allowed by the maintainer 2026-12-03)
 13ba648e3126e15f  # lang/en.json (the Create Actor type label, allowed by the maintainer 2026-12-04)
 096c226dccdaba8c  # lang/en.json
+1f0597276bb394db  # tests/unit/gift-lookup.test.mjs
+54dec673c4066849  # tests/unit/gift-lookup.test.mjs
+cd663a880cfd998b  # tests/unit/gift-lookup.test.mjs

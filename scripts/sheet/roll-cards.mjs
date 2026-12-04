@@ -14,7 +14,7 @@ import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -188,7 +188,9 @@ export const cardView = (name, data, i18n) => {
       title: F('PUMPKINCOACH.Rest.CardTitle', { name: data.name ?? '' }),
       lines: [
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
-        F(data.toLevel ? 'PUMPKINCOACH.Rest.DiceToLevel' : 'PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
+        F('PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
+        // Her Bonus Die and Self-Care dice that were spent stay spent (the maintainer's ruling, 2026-12-04).
+        ...(data.kept > 0 ? [P('PUMPKINCOACH.Rest.HeartKept', data.kept)] : []),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
         ...(data.spoiled > 0 ? [P('PUMPKINCOACH.Goodie.Spoiled', data.spoiled)] : [])
@@ -255,7 +257,10 @@ export const cardView = (name, data, i18n) => {
     }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)
-    case 'new-session': return { title: L('PUMPKINCOACH.Session.CardTitle'), text: L('PUMPKINCOACH.Session.CardText') }
+    // The GM's Self-Care award turned on or off (dashboard/party.mjs toggleSelfCare).
+    case 'self-care': return data.on
+      ? { title: L('PUMPKINCOACH.SelfCare.CardOnTitle'), text: L('PUMPKINCOACH.SelfCare.CardOnText') }
+      : { title: L('PUMPKINCOACH.SelfCare.CardOffTitle'), text: L('PUMPKINCOACH.SelfCare.CardOffText') }
     case 'chargen-card': return {
       title: F(data.title === 'mode' ? 'PUMPKINCOACH.Chargen.ModeCardTitle' : 'PUMPKINCOACH.Chargen.CardTitle', { name: data.name ?? '' }),
       steps: (Array.isArray(data.steps) ? data.steps : []).map(s => stepLine(s, i18n)),

@@ -95,32 +95,37 @@ try {
   p.check(cleared, 'Clear takes it off again, without asking')
 
   // A spent die each, then Give back spent dice.
-  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true }))), ids)
+  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true, 'system.selfCare': 1, 'system.heartDice.care1': true }))), ids)
   await win.locator('#pc-party-bulk-restoreDice').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
   const restored = await until(page, (ids) => ids.every(id => {
     const s = game.actors.get(id).system
     return !s.heartDice.heart1 && !s.giftDice.gift1
   }), ids, { timeout: scaled(10000) })
-  p.check(restored, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die')
+  const careKept = await page.evaluate((ids) => ids.every(id => game.actors.get(id).system.heartDice.care1), ids)
+  p.check(restored && careKept, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die but the Self-Care ones', { restored, careKept })
 
-  // New session, under the free Heart Dice option: asked once, it moves the world's session on and tells the table.
-  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false)))
-  const sessionWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'heart-session'))
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', true))
-  await win.locator('#pc-party-new-session').waitFor({ state: 'visible', timeout: scaled(10000) })
-  const sessionBefore = await page.evaluate(() => game.messages.contents.length)
-  await win.locator('#pc-party-new-session').click()
+  // The Self-Care award (the maintainer's ruling, 2026-12-04): on, asked once, sets every Princess's
+  // Self-Care Heart Dice back to 0, spent or not, and tells the table; off locks them and says so.
+  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false)))
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
+  await win.locator('#pc-party-self-care[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const awardBefore = await page.evaluate(() => game.messages.contents.length)
+  await win.locator('#pc-party-self-care').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
-  const session = await until(page, ({ was, n }) => {
-    const now = game.settings.get('pumpkin-coach', 'heart-session')
-    const card = game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-new-session'))
-    return now === was + 1 && card ? now : null
-  }, { was: sessionWas, n: sessionBefore }, { timeout: scaled(10000) })
-  p.check(session === sessionWas + 1, 'New session, asked once, moves the session on and posts its card', { sessionWas, session })
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'heart-dice-free', false))
-  const sessionGone = await until(page, () => !document.querySelector('#pc-party-new-session'), null, { timeout: scaled(10000) })
-  p.check(sessionGone, 'New session goes with the free Heart Dice option')
+  const awarded = await until(page, ({ ids, n }) => {
+    if (!game.settings.get('pumpkin-coach', 'self-care-award')) return null
+    const reset = ids.every(id => { const s = game.actors.get(id).system; return s.selfCare === 0 && !s.heartDice.care1 })
+    const card = game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care'))
+    return reset && card ? { reset, card } : null
+  }, { ids, n: awardBefore }, { timeout: scaled(10000) })
+  p.check(Boolean(awarded), "the Self-Care award on, asked once, sets every Princess's Self-Care dice back to 0 and posts its card", awarded)
+  await win.locator('#pc-party-self-care[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const offBefore = await page.evaluate(() => game.messages.contents.length)
+  await win.locator('#pc-party-self-care').click()
+  const ended = await until(page, (n) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
+    game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: scaled(10000) })
+  p.check(ended, 'the Self-Care award off, with no question, posts its card', ended)
 
   // The marching order, and a note.
   const moved = await page.evaluate(async ({ app, ids }) => {

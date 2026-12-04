@@ -6,11 +6,11 @@
  * and damage roll. The cards are the system's own templates and classes (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
+import { GIFT_DICE, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
-import { availableDice, doubles, textBlocks } from './gift-lookup.mjs'
+import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
-import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
+import { giftSpent, heartGroups, sapsFrom, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
@@ -82,56 +82,24 @@ export const askCount = async ({ title, label, value = 1, from, max = 12, die = 
   return Math.max(1, Math.min(top, Math.round(Number(result.count) || 1)))
 }
 
-/** The actor flag that holds a Princess's Heart Dice count under the GM's free option. */
-export const HEART_DICE_COUNT = 'heartDiceCount'
+/** Whether the GM's Self-Care award is on (the `self-care-award` world setting): players may set their Self-Care dice. */
+export const selfCareOpen = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.selfCareAward))
 
-/** The actor flag that holds the session the count was set in (the GM's New session: dashboard/party.mjs). */
-export const HEART_DICE_SESSION = 'heartDiceSession'
-
-/** The session the GM last started (the `heart-session` world record; 0 before the first). */
-export const currentSession = () => Number(game.settings.get(SYSTEM_ID, SETTINGS.heartSession)) || 0
-
-/**
- * Whether her Heart Dice count is locked for this user: under the free option, set in the session the
- * GM last started (the maintainer's ask, 2026-12-02: set at the start of a session, then left alone
- * until the next). A GM may always change it.
- */
-export const heartCountLocked = (actor, user = game.user) => {
-  if (user?.isGM || !heartDiceFree()) return false
-  const set = actor?.getFlag?.(FLAG_SCOPE, HEART_DICE_SESSION)
-  return set !== undefined && set !== null && Number(set) === currentSession()
-}
-
-/** Whether the GM lets players set their Heart Dice (the `heart-dice-free` world setting). */
-export const heartDiceFree = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.heartDiceFree))
-
-/**
- * How many Heart Dice she has under the GM's free option (the count her player set, 1 to 5), or
- * undefined while the option is off, when her level decides as the book has it.
- */
-export const heartDiceAvailable = actor => heartDiceFree()
-  ? availableDice(actor.getFlag(FLAG_SCOPE, HEART_DICE_COUNT), levelOf(actor.system))
-  : undefined
+/** Whether this user may set her Self-Care dice: a GM always, a player while the award is on. */
+export const selfCareSettable = (user = game.user) => Boolean(user?.isGM) || selfCareOpen()
 
 /** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
 
-/** The boxes of one row of dice she has, in the order they are spent (dice-track.mjs usableKeys). */
-export const heartKeys = actor => usableKeys(HEART_DICE, levelOf(actor.system), heartDiceAvailable(actor), hasExtra(actor.system, 'heart'))
-export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), undefined, hasExtra(actor.system, 'gift'))
+/** Her Heart Dice by source (dice-track.mjs heartGroups): Level, Bonus, Self-Care. */
+export const heartSources = system => heartGroups({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOf(system) })
+
+/** The boxes of one row of dice she has, in box order; spent from the end (dice-track.mjs). */
+export const heartKeys = actor => Object.values(heartSources(actor.system)).flat()
+export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), hasExtra(actor.system, 'gift'))
 
 /** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
-
-/**
- * Her Heart Dice count set for this session (the free option): the count, the session it was set in,
- * and every Heart Die within the count given back (the maintainer's ruling, 2026-12-03).
- */
-export const sessionFillUpdate = (actor, count) => ({
-  [`flags.${FLAG_SCOPE}.${HEART_DICE_COUNT}`]: count,
-  [`flags.${FLAG_SCOPE}.${HEART_DICE_SESSION}`]: currentSession(),
-  ...diceUpdate('heartDice', sessionFill(actor.system.heartDice, HEART_DICE, levelOf(actor.system), count))
-})
 
 /**
  * A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20

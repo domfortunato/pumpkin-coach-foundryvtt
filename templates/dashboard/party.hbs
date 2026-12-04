@@ -11,10 +11,11 @@
     <button type="button" id="pc-party-file" class="pc-button" data-action="fileParty"><i class="fa-solid fa-folder-plus" inert></i> {{offerLabel}}</button>
   </div>
   {{/if}}
-  {{#if canStartSession}}
+  {{#if selfCare.can}}
+  {{!-- The GM's Self-Care award (the maintainer's ruling, 2026-12-04): on resets every Princess's Self-Care Heart Dice to 0 and lets players set them; off locks them. --}}
   <div class="pc-party-session">
-    <button type="button" id="pc-party-new-session" class="pc-button" data-action="newSession" data-tooltip-text="{{localize 'PUMPKINCOACH.Session.Tip'}}"><i class="fa-solid fa-flag" inert></i> {{localize "PUMPKINCOACH.Session.Button"}}</button>
-    <span class="pc-hint">{{localize "PUMPKINCOACH.Session.Tip"}}</span>
+    <button type="button" id="pc-party-self-care" class="pc-button{{#if selfCare.on}} pc-on{{/if}}" data-action="selfCare" aria-pressed="{{#if selfCare.on}}true{{else}}false{{/if}}"><i class="fa-solid {{#if selfCare.on}}fa-toggle-on{{else}}fa-toggle-off{{/if}}" inert></i> {{localize "PUMPKINCOACH.SelfCare.Label"}}</button>
+    <span class="pc-hint">{{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.TipOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.TipOff"}}{{/if}}</span>
   </div>
   {{/if}}
   {{#if rows.length}}

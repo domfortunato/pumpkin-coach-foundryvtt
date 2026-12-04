@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: Heart Dice now come from three sources in one pool: Level dice (one a level, and the extra one a Gift grants), a Bonus Die the Game Master gives, and up to five Self-Care dice. The Game Master's "Award Self-Care Dice" toggle on the dashboard's Party page sets every Princess's Self-Care dice back to 0 and lets players set theirs, 0 to 5; turning it off locks them. A roll spends Self-Care dice first, then the Bonus Die, then the Level dice, and a Rest gives back only the Level dice. This replaces the "Players set their Heart Dice" setting and the dashboard's New session. On the Virtues page the portrait is smaller and the Heart Dice sit in three labelled groups under their title.
+
 - 2026-12-04: on the Creation page, the strip of portraits shows the one she has: a picture picked from a subfolder, by its address or by Browse comes first in the strip, selected, and a picked one far along the strip is scrolled into view.
 
 - 2026-12-04: Item Piles: a new kind of actor for a chest, a cart or a heap by the road, which the Game Master fills and the party empties once given Owner. Each thing on a Princess's Purse has a Drop button that leaves it in the party's Dropped Item Pile, with an optional note of where; a Game Master must be logged in for it. A thing on a sheet you may not change can no longer be dragged off it as a copy. The "Item piles and Drop" setting turns it all off.
@@ -14,7 +16,7 @@
 
 - 2026-12-04: everything a Princess carries counts as worn, so the equip hand on Purse rows, the Equipped tick on the item sheet and the bold names of equipped things are gone. Her Armor is her best armor plus her best shield of all she carries, 3 at most, so a spare armor in her bag adds nothing. Robes & Hats give their Gift Die while she carries no armor.
 
-- 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, the Ailments, Wounded and Sapped, Trauma, the Virtues' names, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
+- 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, the Ailments, Wounded and Sapped, Trauma, the Virtues' names, Spend Time, a Gift Die or Gift Dice, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
 
 - 2026-12-04: a Weary unticked while a Princess carries too much stays unticked until she picks up more weight. A weightless thing, or putting something down, no longer ticks it again.
 

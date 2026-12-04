@@ -23,8 +23,10 @@ export const TRACKED = [
   // Her curses, a set of the GM's Curses rows (sheet/curse-view.mjs): one entry per curse ticked or unticked.
   { path: 'system.curses', id: 'curses', rows: true },
   ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
+  // How many Self-Care Heart Dice her player awarded her.
+  { path: 'system.selfCare', id: 'selfCare' },
   ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true })),
-  // The extra die of each row, granted on her sheet (system-fields.mjs hasExtra).
+  // The GM's grants on her sheet: the Bonus Heart Die (heart) and the extra Gift Die (gift).
   ...['heart', 'gift'].map(row => ({ path: `system.extraDice.${row}`, id: `extra.${row}`, tick: true, grant: true }))
 ]
 

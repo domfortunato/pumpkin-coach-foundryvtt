@@ -1,18 +1,34 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { giftSpent, healed, mealOf, restPatch, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { HEART_DICE, LEVEL_HEART } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
 
-test('the boxes she has: her level of numbered ones, the extra only when she has it, or the free count', () => {
+test('the boxes she has: her level of numbered ones, the extra only when she has it', () => {
   expect(usableKeys(KEYS, 2)).toEqual(['heart1', 'heart2'])
-  expect(usableKeys(KEYS, 2, undefined, true)).toEqual(['heart1', 'heart2', 'extraHeart'])
-  expect(usableKeys(KEYS, 9, undefined, true)).toEqual(KEYS)
+  expect(usableKeys(KEYS, 2, true)).toEqual(['heart1', 'heart2', 'extraHeart'])
+  expect(usableKeys(KEYS, 9, true)).toEqual(KEYS)
   expect(usableKeys(KEYS, 9)).toEqual(KEYS.slice(0, 4))
   expect(usableKeys(KEYS, 0)).toEqual(['heart1'])
-  expect(usableKeys(KEYS, 1, 5)).toEqual(KEYS)
-  expect(usableKeys(KEYS, 4, 2)).toEqual(['heart1', 'heart2'])
+})
+
+test('the Heart Dice are one pool from three sources: Level, Bonus, Self-Care', () => {
+  expect(heartGroups({ level: 2 })).toEqual({ level: ['heart1', 'heart2'], bonus: [], care: [] })
+  expect(heartGroups({ level: 1, gift: true, bonus: true, care: 3 })).toEqual({ level: ['heart1', 'extraHeart'], bonus: ['bonusHeart'], care: ['care1', 'care2', 'care3'] })
+  expect(heartGroups({ level: 4, care: 9 }).care).toHaveLength(5)
+  expect(heartGroups({ level: 4, care: -2 }).care).toEqual([])
+  // Ten at most: four Level, the Bonus, five Self-Care (her Gift's extra makes eleven); every box is a field.
+  const all = heartPool({ level: 4, gift: true, bonus: true, care: 5 })
+  expect(all).toHaveLength(11)
+  expect(all.every(k => HEART_DICE.includes(k))).toBe(true)
+})
+
+test('spent from the end of the pool: Self-Care first, then the Bonus Die, then the Level dice', () => {
+  const pool = heartPool({ level: 2, bonus: true, care: 2 })
+  expect(spendPatch({}, pool, 2).patch).toEqual({ care1: true, care2: true })
+  expect(spendPatch(ticked('care1', 'care2'), pool, 2).patch).toEqual({ heart2: true, bonusHeart: true })
 })
 
 test('a roll ticks unticked boxes from the end of the row, and says what it could not tick', () => {
@@ -43,23 +59,17 @@ test('a Mishap saps her only on its own doubled face; `now` saps the roll that b
   expect(sapsFrom(null, [3])).toEqual({ sapped: false, now: false })
 })
 
-test('a Rest gives back every spent die', () => {
-  expect(restPatch(ticked('heart1', 'extraHeart'), KEYS)).toEqual({ patch: { heart1: false, extraHeart: false }, back: 2, toLevel: false })
+test('a Rest gives back every spent die of the keys it is given', () => {
+  expect(restPatch(ticked('heart1', 'extraHeart'), KEYS)).toEqual({ patch: { heart1: false, extraHeart: false }, back: 2 })
   expect(restPatch({}, KEYS).back).toBe(0)
 })
 
-test('under the free option a Rest gives Heart Dice back only up to her level', () => {
-  // Level 2, five set for the session, all five spent: two come back.
-  const five = ticked(...KEYS)
-  const up = restPatch(five, KEYS, { level: 2, available: 5 })
-  expect(up).toEqual({ patch: { heart1: false, heart2: false }, back: 2, toLevel: true })
-  expect(unspentOf({ ...five, ...up.patch }, KEYS)).toBe(2)
-  // Four spent from the end, one left at the start: the next one back, so she has her level's two, together.
-  expect(restPatch(ticked('heart2', 'heart3', 'heart4', 'extraHeart'), KEYS, { level: 2, available: 5 })).toEqual({ patch: { heart2: false }, back: 1, toLevel: true })
-  // Already at her level unspent: nothing comes back, nothing is taken.
-  expect(restPatch(ticked('heart1', 'heart2'), KEYS, { level: 2, available: 5 }).back).toBe(0)
-  // Never past the count she set.
-  expect(restPatch(ticked('heart1', 'heart2'), KEYS, { level: 4, available: 2 })).toEqual({ patch: { heart1: false, heart2: false }, back: 2, toLevel: true })
+test('of the Heart Dice a Rest gives back only the Level dice, her Gift’s extra among them', () => {
+  const spent = ticked('heart1', 'extraHeart', 'bonusHeart', 'care1', 'care2')
+  const back = restPatch(spent, LEVEL_HEART)
+  expect(back).toEqual({ patch: { heart1: false, extraHeart: false }, back: 2 })
+  const after = { ...spent, ...back.patch }
+  expect(unspentOf(after, ['bonusHeart', 'care1', 'care2'])).toBe(0)
 })
 
 const food = (name, extra = {}) => ({ name, type: 'item', system: { quantity: 1 }, flags: { 'pumpkin-coach': {} }, ...extra })
@@ -83,11 +93,4 @@ test('healing stops at her maximum', () => {
   expect(healed(3, 7, 2)).toBe(5)
   expect(healed(6, 7, 4)).toBe(7)
   expect(healed(0, 0, 3)).toBe(3)
-})
-
-test('a session set under the free option gives back every Heart Die within the count, and only those', () => {
-  const boxes = ticked('heart1', 'heart3', 'heart4', 'extraHeart')
-  expect(sessionFill(boxes, KEYS, 2, 5)).toEqual({ heart1: false, heart3: false, heart4: false, extraHeart: false })
-  expect(sessionFill(boxes, KEYS, 2, 3)).toEqual({ heart1: false, heart3: false })
-  expect(sessionFill({}, KEYS, 2, 5)).toEqual({})
 })

@@ -3,29 +3,45 @@
  * Princess's dice boxes a roll ticks, what a Rest gives back, and the meal eaten when she rests or picnics.
  * Pure: the boxes are the stored ticks, the items plain objects or documents. The rules are the core
  * book's (Gift Dice showing 4 to 6 are used up until a Rest; a spent Heart Die is gone until a Rest;
- * a Rest gives back every spent die; a Rest and a Picnic each eat a meal), and under the GM's free
- * Heart Dice option a Rest gives Heart Dice back only up to her level (the maintainer's ruling).
+ * a Rest gives back every spent die; a Rest and a Picnic each eat a meal), but of the Heart Dice a Rest
+ * gives back only her Level dice (the maintainer's ruling, 2026-12-04: the Bonus Die and the
+ * Self-Care dice stay spent; system-fields.mjs LEVEL_HEART).
  */
 import { itemKind, usesOf } from '../chargen/order.mjs'
+import { BONUS_HEART, CARE_HEART, LEVEL_HEART, MAX_SELF_CARE } from '../system-fields.mjs'
 
 /** The numbered boxes, before the extra one. */
 const NUMBERED = 4
 
 /**
- * The boxes she has, in the order they are spent: the numbered ones up to her level, then the extra
- * one when she has it (system-fields.mjs hasExtra: her Gift, or a grant); under the GM's free option
- * (`available`, the count her player set), the first that many of all five. The sheet dims the rest
- * (print-layout.mjs diceBoxes), and the roll's default count, the dashboard and the ticks read this.
+ * The boxes of a row of five she has: the numbered ones up to her level, then the extra one when she
+ * has it (system-fields.mjs hasExtra). The Gift Dice's row, and the Level dice of the Heart Dice.
  * @param {string[]} keys  the box keys in order, the numbered ones first
  * @param {number} level
- * @param {number} [available]
  * @param {boolean} [extra]  whether she has the extra die
  */
-export const usableKeys = (keys, level, available, extra = false) => {
-  if (available !== undefined) return keys.slice(0, Math.max(1, Math.min(keys.length, Math.round(Number(available) || 1))))
+export const usableKeys = (keys, level, extra = false) => {
   const numbered = keys.slice(0, NUMBERED).slice(0, Math.max(1, Math.min(NUMBERED, Math.round(Number(level) || 1))))
-  return extra ? [...numbered, ...keys.slice(NUMBERED)] : numbered
+  return extra ? [...numbered, ...keys.slice(NUMBERED, NUMBERED + 1)] : numbered
 }
+
+/**
+ * Her Heart Dice by source (system-fields.mjs): the Level dice (one a level, and her Gift's extra
+ * one), the Bonus Die once the GM gives it, and as many Self-Care dice as her player awarded.
+ * @param {{ level: number, gift?: boolean, bonus?: boolean, care?: number }} her
+ */
+export const heartGroups = ({ level, gift = false, bonus = false, care = 0 }) => ({
+  level: usableKeys(LEVEL_HEART, level, gift),
+  bonus: bonus ? [BONUS_HEART] : [],
+  care: CARE_HEART.slice(0, Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(care) || 0))))
+})
+
+/**
+ * Her Heart Dice as one pool, in box order: Level, Bonus, Self-Care. Spent dice come off the end of
+ * the row (spendPatch), so the Self-Care dice go first, then the Bonus Die, then the Level dice (the
+ * maintainer's ruling, 2026-12-04).
+ */
+export const heartPool = her => Object.values(heartGroups(her)).flat()
 
 /** How many of `keys` are not ticked. */
 export const unspentOf = (boxes, keys) => keys.filter(k => !boxes?.[k]).length
@@ -60,33 +76,15 @@ export const sapsFrom = (saps, doubled) => {
 }
 
 /**
- * What a Rest gives back of one row of dice: the patch (box key to false) and how many came back.
- * Every spent box, unless `available` is given (the GM's free Heart Dice option): then boxes within
- * the first `available` come back in order until she has her level's worth unspent, never more than
- * the count, and a Rest never takes a die away.
+ * What a Rest gives back of one row of dice: the patch (box key to false) and how many came back:
+ * every spent box of `keys` (the Gift Dice's whole row; of the Heart Dice, LEVEL_HEART only).
  * @param {Record<string, boolean>} boxes
- * @param {string[]} keys  all the row's box keys
- * @param {{ level?: number, available?: number }} [options]
+ * @param {string[]} keys
  */
-export const restPatch = (boxes, keys, { level, available } = {}) => {
-  if (available === undefined) {
-    const back = keys.filter(k => boxes?.[k])
-    return { patch: Object.fromEntries(back.map(k => [k, false])), back: back.length, toLevel: false }
-  }
-  const held = usableKeys(keys, level, available)
-  const target = Math.min(held.length, Math.max(1, Math.round(Number(level) || 1)))
-  const missing = Math.max(0, target - unspentOf(boxes, held))
-  const back = held.filter(k => boxes?.[k]).slice(0, missing)
-  return { patch: Object.fromEntries(back.map(k => [k, false])), back: back.length, toLevel: true }
+export const restPatch = (boxes, keys) => {
+  const back = keys.filter(k => boxes?.[k])
+  return { patch: Object.fromEntries(back.map(k => [k, false])), back: back.length }
 }
-
-/**
- * Her Heart Dice set for a session under the GM's free option: every spent box within the count comes
- * back (the patch, box key to false). The maintainer's ruling, 2026-12-03: setting the count at the
- * start of a session, even to the same number, gives her that many dice.
- */
-export const sessionFill = (boxes, keys, level, count) =>
-  Object.fromEntries(usableKeys(keys, level, count).filter(k => boxes?.[k]).map(k => [k, false]))
 
 /**
  * The meal eaten when she rests or picnics: her first food with any left, and the patch that eats one, a use

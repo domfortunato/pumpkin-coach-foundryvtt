@@ -207,23 +207,24 @@ change and the content policy, which every note here assumes ("see Content polic
   text under 20px small-caps labels: "The font is still too small. I thought I asked you to set
   it back to the default size?"). So Air Bladder's structure, read from its `css/cairn.css` and
   templates, at the sheet's original width and the system's own type: a **700px frame, 860 tall
-  by default** (800 until 2026-12-02, when the free Heart Dice option's count row made the Virtues
+  by default** (800 until 2026-12-02, when the Heart Dice count row of the time made the Virtues
   page scroll and cut off the Ailments; the Virtues page fits it with a little air, the longer pages scroll as Air
   Bladder's do); the head, **shown with the Virtues page only** (the user's ask, 2026-12-01: a
   page turn is no render, so the stylesheet hides it by the open page with `:has()`, and a Limited
-  viewer's sheet, Story alone, keeps it by `pc-head-always`), a grid of a **180px portrait**
-  (rounded square; the user asked for it much larger, 2026-12-01), **her Gift under it** (the
+  viewer's sheet, Story alone, keeps it by `pc-head-always`), a grid of a **140px portrait**
+  (rounded square; the user asked for it much larger, 2026-12-01, 180px; made 140px in layout A',
+  2026-12-04, below), **her Gift under it** (the
   user's ask, 2026-12-01: the word Gift small above the GM's name for it, in the display font at
-  28px over two lines when it needs them, always glowing in the
+  22px over two lines when it needs them (28px until layout A'), always glowing in the
   theme's colour and brighter under the pointer; a click opens the Gifts page, `openGifts`, live
   for an Observer too; not for a Limited viewer), beside two rows (52px name bar
   in the theme colour, its name at 40px (the user asked for it a little larger, 2026-12-01); a long name shrinks to fit the bar, down to 18px, the bar keeping its height (`fit-name.mjs`, measured on a canvas in the display font; the user's choice of shrinking over wrapping, 2026-12-01), then Pronouns and Level), then **her appearance** (the
   system's `appearance`, her clothes; the user moved it from the Purse page, 2026-12-01): core's
   toggled editor beside its label as Pronouns has, two lines at most at rest, a click on the text
   opening it (`open`), not for a Limited viewer; the head kept its height by moving the Heart Dice
-  hint into their title's tooltip (`heartDice`, `heartDiceFree`), and the Heart Dice are **one
-  line**: the title, the dice right after it (the user's ask, 2026-12-01), then a short Roll button
-  (its full name its accessible label), the free option's count wrapping beneath; **a foot on every page**
+  hint into their title's tooltip (`heartDice`), and the Heart Dice are the title and a short Roll
+  button (its full name its accessible label) over the dice in their three groups (Heart Dice from
+  three sources, below); **a foot on every page**
   (`footer.hbs`, a part after the pages; the user's ask, 2026-12-01) with the Theme select, **the
   module's notice** (the user's words, 11px so the foot stays one 40px row; it matches the books'
   own notice wording, so its matches are in `book-check.allow` with the user's say-so, 2026-12-01),
@@ -278,29 +279,9 @@ change and the content policy, which every note here assumes ("see Content polic
   **d4s**, the count dialog offering the unspent dice, a card of its own). **Heart Dice are d4s**:
   the core book's rule on page 43, its quick reference and its character sheet all say so; round
   7 (2026-12-01) wrongly made them d6s from the user's wish for six-sided dice with hearts, and
-  the user corrected it the same day. **The GM's free Heart Dice option** (`heart-dice-free`, a restricted
-  world setting, off by default): each player sets her count, 1 to 5, whatever her level, in an
-  input beside the dice; it is stored as the actor's flag `flags.pumpkin-coach.heartDiceCount`
-  (the system has no field for it), unset meaning her level, held to 1–5 on submit
-  (`availableDice` in `gift-lookup.mjs`); only the dice within the count are drawn (`diceBoxes`'
-  `available`, over all five boxes, the extra one included, then the `beyond` ones left out), the roll offers the unspent among them
-  (`defaultDiceCount`'s `available`), the title's tooltip becomes the user's words for the option, and the
-  print page draws the same boxes. The print page keeps plain tick boxes for the dice. The change
-  log does not track the count. **The count is set once a session** (the maintainer's ask,
-  2026-12-02: players set it at the start of a session at the GM's word, then leave it): the box
-  reads "Heart Dice at start of session"; setting it writes the flag `heartDiceSession` with the
-  world's session (`heart-session`, an internal world setting), and a player's box is then read-only,
-  with a lock, until the GM's **New session** (the dashboard's Party page, a GM who may write
-  settings, shown only under the option; it asks, moves the session on and posts a public card; it
-  gives back no dice). A GM may always change it; `_processSubmitData` drops a locked change, so a
-  crafted form cannot get round it. The count box is in every submit of the sheet, so only a count that
-  differs from the one she has sets and locks it; any other edit leaves it alone (review #4). **Setting
-  it gives her the dice** (the maintainer's ruling, 2026-12-03: New session gave back nothing and the
-  same count could not be set again, so dice past her level never came back): a count set, or the
-  **Take** button beside the box (shown while it is not locked; `heartCountTake`), which sets the
-  count as it stands, writes the count and the session and unticks every Heart Die within the count
-  (`sessionFill` in `dice-track.mjs`, `sessionFillUpdate` in `rolls.mjs`). Not `pcSilent`: the change
-  log tells the dice given back.
+  the user corrected it the same day. **The Heart Dice are one pool from three sources** since 2026-12-04 (the
+  entry Heart Dice from three sources, below), which replaced the GM's free Heart Dice option (a
+  count of 1 to 5 set once a session) and its New session.
 - **Spent dice are kept track of** (the maintainer's ask, 2026-12-02; `track-dice`, a restricted
   world setting, on by default; `sheet/dice-track.mjs` pure, `sheet/rest.mjs`). The rules are the
   core book's (Heart Dice and Recovering Heart Points, pages 29 and 30): Gift Dice that show 4 to 6
@@ -314,9 +295,8 @@ change and the content policy, which every note here assumes ("see Content polic
   (a bed, `fa-bed`, the user's ask, 2026-12-02, in place of Air Bladder's campfire) and Picnic (`fa-sandwich`), stacked at 30px and 17px (the user asked for them larger, the same day), ask in her theme, then write once.
   The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
   warns when she has none**, going ahead anyway (her first food in list order: a use, else one of
-  its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and under
-  the free Heart Dice option **a Rest gives Heart Dice back only up to her level** (in box order
-  within her count, never past it, never taking a die away: `restPatch`). The book leaves the
+  its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and
+  **a Rest gives back only her Level Heart Dice** (Heart Dice from three sources, below). The book leaves the
   Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
   The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
   `pcSilent`: the cards (`rest`, `picnic`, in each reader's language) tell all of it. Rest's
@@ -340,11 +320,11 @@ change and the content policy, which every note here assumes ("see Content polic
 - **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
   2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
   level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die
-  by a magic item; so `extraDice.{heart,gift}` (a grant, owner or GM) or her Gift by system key
-  (`EXTRA_HEART_GIFTS`, locked on) make it hers (`hasExtra` in `system-fields.mjs`). Until then it is
-  never offered, counted or spent: `usableKeys`, `diceBoxes`, `defaultDiceCount` and the dashboard
-  read the same rule. Under the free Heart Dice option the count governs all five boxes, as before
-  (no grant toggle on the Heart row then). The change log tells a grant given or taken away.
+  by a magic item; so `extraDice.gift` (a grant, owner or GM) or, for the Heart Die, her Gift by
+  system key (`EXTRA_HEART_GIFTS`, locked on) make it hers (`hasExtra` in `system-fields.mjs`).
+  Until then it is never offered, counted or spent: `usableKeys` and the dashboard read the same
+  rule. Since 2026-12-04 the Heart Die's grant on her sheet is the GM's Bonus Die, a box of its own
+  (Heart Dice from three sources, below). The change log tells a grant given or taken away.
   **Only her dice are drawn** (the maintainer's ask, 2026-12-03: dice drawn dimmed that she has not
   got were confusing; until then the boxes past her level and an ungranted extra were dimmed): the
   sheet and the print page leave out `diceBoxes`' `beyond` boxes. An ungranted extra die is not
@@ -1227,6 +1207,45 @@ stored as one `<p>`, and the sheet read it back as plain text.
   that a Build in the import window keeps the bold and the paragraphs. Nothing is read or built by
   itself: reading the PDFs is the GM's. A table the GM edited is never counted, as a Build keeps it.
 
+### Heart Dice from three sources (2026-12-04)
+
+The maintainer's ruling: the Heart Dice are one pool from three sources. The book has one Heart Die a
+level and a Rest that gives back every spent one (core page 43), and one Gift's Innate Ability that
+grants an extra Heart Die; Self-Care is the maintainer's table rule, in place of the free Heart Dice
+option (a count of 1 to 5 set once a session at the GM's New session), which is gone.
+
+- **The three** (`LEVEL_HEART`, `BONUS_HEART`, `CARE_HEART` in `system-fields.mjs`; `heartGroups` in
+  `dice-track.mjs`, `heartSources` in `rolls.mjs`): her **Level** dice, one a level, with her Gift's
+  extra die among them (asked: it is a Level die, so it comes back at a Rest as the book has it); the
+  GM's **Bonus Die** (`bonusHeart`, granted by `extraDice.heart`; only a GM's "+" gives it and its
+  "−" takes it, its tick with it); and up to five **Self-Care** dice (`care1` to `care5`, as many as
+  the new field `selfCare`, 0 to 5). All one pool: the roll, the Picnic, the help on a failed test
+  and the dashboard read `heartKeys`, the three in box order.
+- **Spent Self-Care first, then the Bonus Die, then the Level dice** (asked; the maintainer's pick
+  over spending the Level dice first). The row is drawn Level, Bonus, Self-Care, so `spendPatch`'s
+  "spent from the end of the row" is the rule unchanged.
+- **Only the Level dice come back at a Rest** (`restPatch` over `LEVEL_HEART`); the Rest card says
+  how many Bonus and Self-Care dice stay spent. The dashboard's "Give back spent dice" gives back the
+  Level dice and the Bonus Die, not the Self-Care ones.
+- **The GM's Self-Care award** (`self-care-award`, a world setting off the settings menu, switched by
+  a toggle on the dashboard's Party page, `toggleSelfCare`): turned on, it asks, then sets every
+  Princess's Self-Care dice back to 0 and unticks them (every `character` actor, filed in the Party
+  folder or not; `pcSilent`, the public card tells it), and players may set theirs, 0 to 5. Turned
+  off, a public card says so and the count is locked for a player, with a lock; a GM may always set
+  it. The only way to reset a spent Self-Care die is the award's next turn on. `_processSubmitData`
+  (`#guardHeartDice`) holds it on a crafted form too: a player's count while the award is off is
+  dropped, a count lowered takes the ticks past it, and while the award is off a player may not
+  untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before).
+- **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
+  the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
+  and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
+  label with a rule between them; the numbers under the dice are left out (each die keeps its label
+  for a screen reader). The head was 288px tall; with all ten dice it is 259px. A tighter one-row
+  layout (221px, smaller dice, an icon-only Roll) was offered and passed over. The print page draws
+  the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care).
+- Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
+  migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
+
 ### Rules terms in bold (2026-12-04)
 
 The maintainer's report, with two marked-up pictures of the Gifts page: words that should be bold
@@ -1241,7 +1260,8 @@ words are drawn.
   case, as the noun; advantage and disadvantage only before "on" (the rule, not the plain word).
   Then, at the maintainer's word the same day: an Ailment (the word, and each of the three by
   name), Trauma, and the Virtues' names in the books' capitals; then Wounded and Sapped, with
-  their capitals. Heart Points, damage, lengths of
+  their capitals; then (the maintainer's ask, the same evening) Spend Time, Spending Time too, and
+  a Gift Die or Gift Dice, each with its capitals. Heart Points, damage, lengths of
   time and tests of a Virtue as such were left unmarked in the pictures and stay plain.
 - **Done as the words are drawn, not at Build** (`boldTerms`, inside `textBlocks`): the Gifts
   page, the print page, the Gift Dice card and the ability card all take it from the one place, a

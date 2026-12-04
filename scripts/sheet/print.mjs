@@ -15,13 +15,27 @@
  */
 import { bySortThenName, usesOf } from '../chargen/order.mjs'
 import { SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { giftView } from './gift-view.mjs'
 import { pagesOf } from './magic-rules.mjs'
 import { FEATURE_ROWS, GIFT_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, portraitOf, splitColumns } from './print-layout.mjs'
-import { heartDiceAvailable } from './rolls.mjs'
+import { heartSources } from './rolls.mjs'
 
 const L = k => game.i18n.localize(k)
+
+/**
+ * Her Heart Dice as the print page's tick boxes, the three sources in order (rolls.mjs heartSources):
+ * Level I to IV and her Gift's extra (+), the Bonus Die (B), Self-Care 1 to 5.
+ */
+const heartPrintBoxes = system => {
+  const { level, bonus, care } = heartSources(system)
+  const box = (key, label) => ({ key, label, checked: Boolean(system.heartDice?.[key]) })
+  return [
+    ...level.map((k, i) => box(k, k === 'extraHeart' ? '+' : ['I', 'II', 'III', 'IV'][i])),
+    ...bonus.map(k => box(k, 'B')),
+    ...care.map((k, i) => box(k, String(i + 1)))
+  ]
+}
 const F = (k, d) => game.i18n.format(k, d)
 const TEMPLATE = `${SYSTEM_PATH}/templates/print/princess-print.hbs`
 /** The sheet's two faces (fonts/), by URL: the print page is a document of its own. */
@@ -128,7 +142,7 @@ export const printContext = async actor => {
     virtues: VIRTUES.map(key => ({ label: L(`PUMPKINCOACH.Sheet.Virtue.${key}`), value: Number(system.virtues?.[key]?.value) || 0 })),
     hp: { value: Number(system.hp?.value) || 0, max: Number(system.hp?.max) || 0 },
     armor: Number(system.armor?.value) || 0,
-    heartDice: diceBoxes(HEART_DICE, system.heartDice, level, { available: heartDiceAvailable(actor), extra: hasExtra(system, 'heart') }).filter(b => !b.beyond),
+    heartDice: heartPrintBoxes(system),
     giftDice: diceBoxes(GIFT_DICE, system.giftDice, level, { extra: hasExtra(system, 'gift') }).filter(b => !b.beyond),
     ailments: AILMENTS.map(key => ({ label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: Boolean(system.ailments?.[key]) })),
     trauma: TRAUMA.map((key, i) => ({ label: TRAUMA_LABELS[i] ?? '', checked: Boolean(system.trauma?.[key]) })),
