@@ -3,7 +3,7 @@
  * The sheet's dice, on Foundry's dice and in the chat: a Virtue test (a d20 at or under the Virtue,
  * with advantage keeping the lower of two and disadvantage the higher), a plain d20, a pool of d4s
  * or d6s, the Heart Dice (d4s, as the rulebook has them), the Gift Dice (whose doubles bring a Mishap, read from the GM's table), and an item's card
- * and damage roll. The cards are the system's own templates and classes (CLAUDE.md, Design decisions).
+ * and damage roll. The cards are the system's own templates and classes (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'

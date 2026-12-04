@@ -1,7 +1,7 @@
 /* global game */
 /**
  * What the sheet shows for a Princess's Gift, read from the Game Master's tables (rulebook/
- * world-tables.mjs) and never from the system itself (CLAUDE.md, Design decisions):
+ * world-tables.mjs) and never from the system itself (docs/design.md, Design decisions):
  * the Gift's name and introduction from the Gifts table, its items and talents from the two shared
  * tables, and its Innate Abilities, Special Abilities and Mishaps from its own three tables, found
  * by flags. A table that is not built shows as not built, never as invented text.

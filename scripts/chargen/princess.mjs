@@ -14,7 +14,7 @@
  * The steps are the fields of fields.mjs, in the book's order; each rolls itself into the record.
  * The record says what the Princess has; the steps say how each thing was rolled, in order, for the
  * chat card; the notes say what was skipped because its table is not built or a row could not be
- * read. Nothing is invented for a missing table (CLAUDE.md, Design decisions).
+ * read. Nothing is invented for a missing table (docs/design.md, Design decisions).
  */
 import { FIELDS, ORDER, blankRecord, context } from './fields.mjs'
 

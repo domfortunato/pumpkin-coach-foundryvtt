@@ -3,7 +3,7 @@
  * The generator on Foundry: the GM's world tables and Foundry's dice as the procedure's services
  * (princess.mjs), the record as a Princess actor with its items (fields.mjs), a chat card of every
  * roll whispered to the GM and the owners, and the sheet opened. Everything is written through the
- * Document API, never through a sheet (CLAUDE.md, Design decisions). A blank Princess
+ * Document API, never through a sheet (docs/design.md, Design decisions). A blank Princess
  * is the same actor with nothing rolled, opened in the sheet's creation mode.
  */
 import { orderItems } from './order.mjs'

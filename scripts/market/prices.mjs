@@ -3,7 +3,7 @@
  * (the amounts are a rule, so they are code; what sells at each is the book's text, read from the
  * GM's own copy as the "Gear Prices" table and shown as a legend). The system's own reading of the
  * tiers gives every stock item a default price by what it is; the GM's price for an item, kept by
- * the item's name, wins over it (CLAUDE.md, Design decisions).
+ * the item's name, wins over it (docs/design.md, Design decisions).
  */
 
 /** The book's price tiers, in silver pieces. */

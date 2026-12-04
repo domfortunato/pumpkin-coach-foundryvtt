@@ -72,7 +72,7 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
     ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="page">${pages.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select></div></div>`
     : ''
   // The dice picker, one die at first (the maintainer's ask, 2026-12-04), and above it, while she is
-  // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (CLAUDE.md, Magic).
+  // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (docs/design.md, Magic).
   const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L('PUMPKINCOACH.Magic.CastSapped'))}</p>` : ''
   const diceSelect = sappedLine + pickerField({ label: F('PUMPKINCOACH.Magic.DicePick', { max }), name: 'dice', max, value: 1, die: 'd6' })
   const answer = await foundry.applications.api.DialogV2.wait({
@@ -91,7 +91,7 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
         default: true,
         callback: (_event, button) => ({ page: String(button.form?.elements?.page?.value ?? ''), dice: Number(button.form?.elements?.dice?.value) || 1 })
       },
-      // false, never null: DialogV2 answers a null callback with the button's action (CLAUDE.md).
+      // false, never null: DialogV2 answers a null callback with the button's action (docs/design.md).
       { action: 'cancel', label: 'COMMON.Cancel', icon: 'fa-solid fa-xmark', callback: () => false }
     ]
   })

@@ -4,7 +4,7 @@
  * Creation page with every step of the rulebook's character creation (chargen/fields.mjs), to roll
  * again, pick a row of its table by hand (pick-dialog.mjs) or take away. The record under the same
  * flag is the source of truth while the mode is on: a step is rolled into it, its patch is written
- * on the actor, and the items of the step's source are replaced (CLAUDE.md, Design decisions).
+ * on the actor, and the items of the step's source are replaced (docs/design.md, Design decisions).
  * Outside the mode nothing here touches the actor.
  */
 import { orderItems } from '../chargen/order.mjs'

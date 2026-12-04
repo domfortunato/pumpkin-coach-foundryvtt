@@ -2,7 +2,7 @@
 /**
  * The printable sheet: one fixed 186 × 261 mm page, the A4 and US Letter intersection, written into
  * a browser window of its own and handed to the browser's print dialog, so a Princess prints on one
- * page on either paper (user decision: a browser print page; CLAUDE.md, Design decisions). The page
+ * page on either paper (user decision: a browser print page; docs/design.md, Design decisions). The page
  * is self-contained HTML (templates/print/princess-print.hbs): styles inline, every URL absolute,
  * ink on white. Every zone has a fixed height in px, so the page count never depends on the
  * machine's fonts; a zone whose text was cut is marked and the foot says so. Nothing secret prints,

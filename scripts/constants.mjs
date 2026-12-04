@@ -8,7 +8,7 @@ export const RULEBOOK_DIR = 'pumpkin-coach'
 export const SETTINGS = {
   pdf: 'rulebook-pdf',
   offset: 'rulebook-page-offset',
-  /** The generator's own switch, and whether players may use it (CLAUDE.md: one setting per feature). */
+  /** The generator's own switch, and whether players may use it (docs/design.md: one setting per feature). */
   chargen: 'chargen',
   playerChargen: 'player-chargen',
   /** The sheet's client preferences: its tooltips (sheet/tooltips.mjs) and its pop-out (sheet/popout.mjs). */

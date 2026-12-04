@@ -1,6 +1,6 @@
 /* global CONFIG, foundry, game */
 /**
- * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (CLAUDE.md,
+ * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (docs/design.md,
  * Design decisions). Five pages (Virtues, Gifts, Purse, Story, Special) on a thumb rail, the Virtues
  * page under a head with the portrait, name, level and pronouns, and every page over a foot with the
  * theme, the system's notice and a pumpkin; her dice on a rail of their own. It writes the

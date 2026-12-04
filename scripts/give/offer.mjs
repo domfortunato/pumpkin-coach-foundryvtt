@@ -6,7 +6,7 @@
  * the giver's client take its own away (offer-state.mjs has the states; relay.mjs carries the
  * questions between the two clients). The GM may answer or settle any offer; a user who owns both
  * Princesses, or the GM, hands the item over on the spot. Dropping an item onto a Princess sheet
- * or token the user does not own offers it instead (CLAUDE.md, Design decisions).
+ * or token the user does not own offers it instead (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
