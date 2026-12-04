@@ -119,6 +119,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
+      armorStep: editable(PrincessSheet.#onArmorStep),
       itemEquip: editable(PrincessSheet.#onItemEquip),
       itemCreate: editable(PrincessSheet.#onItemCreate),
       itemEdit: PrincessSheet.#onItemEdit,
@@ -728,6 +729,21 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const max = Number(actor.system.hp?.max) || 0
       const next = (Number(actor.system.hp?.value) || 0) + step
       return actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
+    })
+  }
+
+  /**
+   * The shield's steps: her Armor one up or down, never below 0, set by hand over what she has
+   * equipped; a step that lands on what she has equipped gives it back to it (no circular arrow).
+   * Queued per Princess and read inside the job, as the Heart Points steps are.
+   */
+  static #onArmorStep (_event, target) {
+    const step = Number(target.dataset.step) || 0
+    const actor = this.actor
+    return serial(`armor:${actor.uuid}`, () => {
+      const next = Math.max(0, (Number(actor.system.armor?.value) || 0) + step)
+      if (next === (Number(actor.system.armor?.value) || 0) && actor.system.armor?.override == null) return
+      return actor.update({ 'system.armor.override': next === (Number(actor.system.armor?.worn) || 0) ? null : next })
     })
   }
 

@@ -518,7 +518,8 @@
 .pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
 
 /* The rest's widgets, Air Bladder's: the shield and the Heart Points bar. */
-.pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 10px; height: 56px; }
+.pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 4px; height: 56px; }
+.pc-sheet .pc-armor-row > .pc-label { margin-right: 4px; }
 /* The word as large as the Heart Points' (the user's ask, 2026-12-02). */
 .pc-sheet .pc-armor-row > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
 /* Armor level with the Heart Points bar, not with the heading above it (the user's ask, 2026-12-01). */
@@ -545,6 +546,31 @@
 .pc-sheet .pc-shield.pc-armor-overridden { border-style: dashed; }
 .pc-sheet .pc-armor-reset { position: absolute; right: -10px; bottom: -6px; width: 22px; height: 22px; min-height: 22px; padding: 0; display: grid; place-items: center; border: 1px solid var(--pc-accent); border-radius: 50%; background: var(--pc-paper-color); color: var(--pc-ink); font-size: 11px; line-height: 1; box-shadow: none; cursor: pointer; }
 .pc-sheet .pc-armor-reset:hover { background: var(--pc-accent); box-shadow: none; }
+/* The shield's steps (the maintainer's ask, 2026-12-04), the Heart Points steps' look: a sign floating on
+   a Font Awesome shield in the paper's colour, stacked in one grid cell; 32px, so the row still fits
+   beside Rest and Picnic. */
+.pc-sheet .pc-armor-step {
+  --button-size: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pc-ink);
+  line-height: 1;
+  cursor: pointer;
+}
+.pc-sheet .pc-armor-step > i { grid-area: 1 / 1; line-height: 1; }
+.pc-sheet .pc-armor-step .pc-step-shield { font-size: 28px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
+.pc-sheet .pc-armor-step .pc-step-sign { font-size: 12px; color: var(--pc-ink); transform: translateY(-1px); }
+.pc-sheet .pc-armor-step:hover { background: transparent; box-shadow: none; }
+.pc-sheet .pc-armor-step:hover .pc-step-shield, .pc-sheet .pc-armor-step:focus-visible .pc-step-shield { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-accent)); }
 /* Air Bladder's equip hand: faded while not equipped, in ink while it is. */
 .pc-sheet .pc-icon.pc-equip { opacity: 0.4; }
 .pc-sheet .pc-icon.pc-equip.pc-equipped { opacity: 1; }

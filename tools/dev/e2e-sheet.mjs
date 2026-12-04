@@ -252,6 +252,32 @@ try {
     return { off, hand, on, typed, back, shieldRight: Boolean(label && shield) && shield.left >= label.right - 1 }
   }, id)
   p.check(Object.values(armored).every(Boolean), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
+  // The shield's steps: + sets her Armor by hand one over what she has equipped (the circular arrow
+  // shows), - back onto it gives it back (no arrow), and - at 0 stays 0.
+  const armorSteps = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    const step = n => sheet()?.querySelector(`.pc-armor-row button.pc-armor-step[data-step="${n}"]`)
+    await a.update({ 'system.armor.override': null })
+    const base = Number(a.system.armor.value) || 0
+    const result = { steps: Boolean(step(-1) && step(1)), order: Boolean(step(-1)?.nextElementSibling?.classList.contains('pc-shield') && step(1)?.previousElementSibling?.classList.contains('pc-shield')) }
+    step(1).click()
+    result.up = await until(() => Number(a.system.armor.value) === base + 1 && a.system.armor.override === base + 1 && sheet()?.querySelector('.pc-armor-reset'))
+    await until(() => step(-1))
+    step(-1).click()
+    result.back = await until(() => a.system.armor.override === null && Number(a.system.armor.value) === base && !sheet()?.querySelector('.pc-armor-reset'))
+    await a.update({ 'system.armor.override': 0 })
+    await until(() => Number(a.system.armor.value) === 0 && step(-1))
+    step(-1).click()
+    await new Promise(resolve => setTimeout(resolve, 400))
+    result.floor = Number(a.system.armor.value) === 0
+    await a.update({ 'system.armor.override': null })
+    const row = sheet()?.querySelector('.pc-armor-row')
+    result.fits = Boolean(row) && row.scrollWidth <= row.clientWidth + 1
+    return result
+  }, id)
+  p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she has equipped clears the override, never below 0, and the row still fits", armorSteps)
   // Encumbrance (encumbrance.mjs) on a throwaway Princess of RESOLVE 2: three things of weight 1 put her
   // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
   // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
@@ -1196,9 +1222,10 @@ try {
     dice: [...document.querySelectorAll('.pc-sheet button[data-action="rollPool"], .pc-sheet button[data-action="rollGiftDice"], .pc-sheet button[data-action="rollHeartDice"], .pc-sheet button[data-action="itemAttack"], .pc-sheet button[data-action="itemUse"]')].filter(b => !b.disabled).length,
     banners: document.querySelectorAll('.pc-sheet .pc-roll').length,
     welcome: document.querySelector('.pc-sheet .pc-foot button[data-action="openWelcome"]')?.disabled === false,
-    chip: document.querySelector('.pc-sheet .pc-gift-chip')?.disabled === false
+    chip: document.querySelector('.pc-sheet .pc-gift-chip')?.disabled === false,
+    armorSteps: document.querySelectorAll('.pc-sheet button.pc-armor-step').length
   }))
-  p.check(watched.banners >= 3 && watched.tests === 0 && watched.dice === 0, 'an Observer sees the Virtues but no tests or dice to roll', watched)
+  p.check(watched.banners >= 3 && watched.tests === 0 && watched.dice === 0 && watched.armorSteps === 0, 'an Observer sees the Virtues but no tests or dice to roll, and no steps on the shield', watched)
   p.check(watched.welcome && watched.chip, "an Observer can still open the welcome from the foot's pumpkin, and the Gifts page from her Gift", watched)
 } catch (err) {
   await p.threw(err)

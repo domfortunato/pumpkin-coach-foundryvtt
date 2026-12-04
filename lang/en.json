@@ -430,6 +430,8 @@
       "ArmorAuto": "What she has equipped gives this. Type a number to set it by hand.",
       "ArmorOverridden": "Set by hand. What she has equipped gives {worn}.",
       "ArmorReset": "Back to what she has equipped ({worn})",
+      "ArmorDown": "One Armor less",
+      "ArmorUp": "One Armor more",
       "Ailments": "Ailments",
       "Ailment": {
         "weary": "Weary",

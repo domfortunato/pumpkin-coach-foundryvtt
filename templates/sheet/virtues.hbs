@@ -3,7 +3,7 @@
       by side, each a column of the name with the d20 that tests it (both glowing under the pointer),
       the value in a large circle, and what the Virtue is tested for from the GM's table in the hint
       slot beneath; then, under a rule, the Heart Points bar with its steps and fill (the words stacked)
-      beside Armor in a shield; then one line across of the Ailments, each with what it does and how it
+      beside Armor in a shield between its own steps (a sign on a shield, as the bar's are on a heart); then one line across of the Ailments, each with what it does and how it
       ends as its tooltip from the GM's table (unbuilt, the GM is pointed at the import), and the Trauma
       after them, each step with what it means as its tooltip from the GM's Trauma table, a Cursed chip
       while any curse is ticked on the Special page, and an Encumbered chip while she carries more than
@@ -47,10 +47,12 @@
     <div class="pc-under-col">
       <div class="pc-armor-row" data-pc-tip="armor">
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
+        {{#if editable}}<button type="button" class="pc-armor-step" data-action="armorStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
         <span class="pc-shield{{#if armor.overridden}} pc-armor-overridden{{/if}}">
           <input type="number" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else if armor.fromGift}}{{localize 'PUMPKINCOACH.Sheet.ArmorFromGift'}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
           {{#if armor.overridden}}{{#if editable}}<button type="button" class="pc-armor-reset" data-action="armorReset" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}"><i class="fa-solid fa-rotate-left" inert></i></button>{{/if}}{{/if}}
         </span>
+        {{#if editable}}<button type="button" class="pc-armor-step" data-action="armorStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
         {{!-- Rest and Picnic, while spent dice are kept track of (sheet/rest.mjs). --}}
         {{#if trackDice}}{{#if editable}}
         <div class="pc-rest-buttons">

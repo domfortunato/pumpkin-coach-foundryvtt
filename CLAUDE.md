@@ -68,7 +68,12 @@ structure that would break on Foundry 15; the module repository is discontinued.
   found 2026-12-02: a Princess whose arrow was pressed showed Armor 0 in light armor, its item having
   no value). The change log tells a
   typed Armor ("Armor set by hand") and a thing equipped or unequipped. NPCs keep a plain Armor
-  number: the book gives monsters Armor as a stat. The shield sits right of the word Armor.
+  number: the book gives monsters Armor as a stat. The shield sits right of the word Armor, **between
+  its own − and + steps** (the maintainer's ask, 2026-12-04; `armorStep`): neither sibling steps Armor
+  (Air Bladder's is a bare input, Base Knavery steps HP and wounds), so they copy the in-house Heart
+  Points steps, a sign on a paper-coloured Font Awesome shield, 32px so the row still fits beside Rest
+  and Picnic. A step writes `armor.override` one up or down, never below 0; a step that lands on what
+  she has equipped writes null, back to automatic (the circular arrow goes). Owners only.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
   Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
