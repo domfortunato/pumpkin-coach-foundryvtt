@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: the magic gear that gives a Gift Die was missing the last line of its description: its paragraph wraps round a picture in the book. Build the Magic Gear table again; things your Princesses already carry with the text cut short are brought up to date by the same Build, even renamed. On the Purse, a magic thing's dice count and the other chips move under a long name instead of crowding it.
+
 - 2026-12-04: everything a Princess carries counts as worn, so the equip hand on Purse rows, the Equipped tick on the item sheet and the bold names of equipped things are gone. Her Armor is her best armor plus her best shield of all she carries, 3 at most, so a spare armor in her bag adds nothing. Robes & Hats give their Gift Die while she carries no armor.
 
 - 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, the Ailments, Wounded and Sapped, Trauma, the Virtues' names, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.

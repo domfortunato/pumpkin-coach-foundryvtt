@@ -645,7 +645,11 @@ change and the content policy, which every note here assumes ("see Content polic
   select keeps its whole width (it ran under the notice, which now wraps to three lines).
 - **A thing from her Gift wears a Gift chip** (user, 2026-12-01): on its Purse row, after its
   name, a small chip saying Gift, for an item whose `flags.pumpkin-coach.source` is `gift` (the
-  creation step that dealt the Gift's items). Bought, given or hand-made things wear none.
+  creation step that dealt the Gift's items). Bought, given or hand-made things wear none. **The
+  name line's chips wrap** (the maintainer's ask, 2026-12-04: a magic thing's "0 of 2" crowded its
+  name): `.pc-item-name` wraps, and the chips (a thing's Gift Dice, Spent, Gift, a goodie's sum) drop
+  to a second line only when the name needs the room; the name is ellipsized only when it alone is
+  wider than its cell, and the row grows from its 29px.
 - **A thing's description opens under its Purse row** (user, 2026-12-03): a thing whose
   `system.description` holds text has its name as a button (`itemDescribe`, open to anyone who sees
   her) that glows as the row is hovered (the Mishaps head's glow) and opens the enriched description
@@ -1133,7 +1137,11 @@ stand under their own; and the kinds 'item' ("Name (1): (2 GD) text"), 'magic-we
 `itemParts`, `magicWeaponParts`, `spellParts`). Three more, read only to build things (not rolls,
 like the sheet's tables): the Magic Gear, the first two of the magic page's four paragraphs each under
 a name set large (`kind: 'titled'`, `parseTitled`: a line belongs to the nearest name above it whose
-left edge or centre it shares, so zigzagged and centred paragraphs keep their own; `count` keeps the
+left edge or centre it shares, so zigzagged and centred paragraphs keep their own; a line in no
+name's column goes on with the entry whose last line stands one line pitch above it, within
+`WRAP_PITCH` 1.4 body sizes, and overlaps it across, which keeps a paragraph wrapped round a picture
+whole: its lines start further in or out, and the Magic Gear's second paragraph lost its last line
+until 2026-12-04, the only row of every table to change with the rule; `count` keeps the
 first ones top to bottom); the Potions of Healing, the two paragraphs after the potions page's
 introduction and above its list (`kind: 'run'`, `parseRun`: paragraphs kept apart by gaps, `skip`
 the introduction, each named by the words before its first "are" or "is", `subjectName`); and the
@@ -1286,7 +1294,11 @@ the Adventure Treasure builds by each thing's own words (build `thing`): a potio
 or tonic by name, or a thing its text has eaten, drunk or consumed, is one use and heals by its dice
 (`isConsumed`); otherwise a die of damage in its text makes it a weapon (`damageRoll`); Gift Dice of
 its own ("has" or "with" N Gift Dice or GD, `textDice`) bring its recharge and the spells it names as
-pages. **A thing of uses is no weapon for its die** (`itemKind`): a potion's die is its healing, so
+pages. **A copy cut short is brought up to date** (2026-12-04, with the wrapped-paragraph rule above):
+after a Build rebuilds its items, a thing any character carries whose plain description is a strict
+start of a rebuilt item's (of its type), stopping mid-sentence and at least 40 characters long, takes
+the rebuilt description (`cutShortOf`, `repairCutCopies`), and the import says how many. The match is
+by text, since the GM may have renamed the thing; nothing else of it changes. **A thing of uses is no weapon for its die** (`itemKind`): a potion's die is its healing, so
 it keeps its uses and gets no attack; with its uses turned off it is a weapon again.
 
 ## The generator (2026-11-29)

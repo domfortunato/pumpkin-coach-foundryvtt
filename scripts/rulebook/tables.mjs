@@ -505,6 +505,9 @@ const bodySize = segs => {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
 }
 
+/** A line at most this many body sizes under an entry's last line goes on with it (text wrapped round art). */
+const WRAP_PITCH = 1.4
+
 /** Whether a line stands in a name's column: their left edges align, or their centres do (centred text). */
 const inColumnOf = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP ||
   Math.abs((s.x + s.w / 2) - (head.x + head.w / 2)) <= COLUMN_GAP
@@ -513,7 +516,9 @@ const inColumnOf = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP ||
  * Parse entries that each stand under a name set larger than their text ("Teapot" over a paragraph,
  * or "Teapot:" opening its first line), between the headings: a line of text belongs to the
  * nearest name above it in its column (left edges or centres aligned), so entries side by side,
- * zigzagged or centred keep their own lines. A name with no text under it (a running head) is no
+ * zigzagged or centred keep their own lines. A line in no name's column goes on with the entry whose
+ * last line stands one line pitch above it (WRAP_PITCH) and overlaps it across: a paragraph wrapped
+ * round a picture starts its lines further in or out. A name with no text under it (a running head) is no
  * entry. Entries in reading order, top to bottom; `skip` drops the first ones and `count` keeps at
  * most that many. Each reads "Name: text", so the 'item' shape splits it.
  * @returns {{n:number, to:number, text:string}[]}
@@ -534,12 +539,18 @@ export const parseTitled = (items, { pageWidth, region = 'full', below = null, a
       prev.y = s.y
       continue
     }
-    heads.push({ x: s.x, w: s.w, y: s.y, top: s.y, size: s.size, name: s.text, lines: [] })
+    heads.push({ x: s.x, w: s.w, y: s.y, top: s.y, size: s.size, name: s.text, lines: [], last: null })
   }
+  // Under the line before it, overlapping it across: the next line of the same paragraph.
+  const goesOn = (s, last) => Boolean(last) && s.y - last.y > LINE_TOLERANCE && s.y - last.y <= body * WRAP_PITCH &&
+    s.x < last.x + last.w && last.x < s.x + s.w
   for (const s of segs) {
     if (s.size >= body * HEAD_SCALE) continue
-    const owner = heads.filter(h => h.y < s.y - LINE_TOLERANCE && inColumnOf(s, h)).sort((a, b) => b.y - a.y)[0]
-    if (owner) owner.lines.push(s.text)
+    const owner = heads.filter(h => h.y < s.y - LINE_TOLERANCE && inColumnOf(s, h)).sort((a, b) => b.y - a.y)[0] ??
+      heads.filter(h => goesOn(s, h.last)).sort((a, b) => b.last.y - a.last.y)[0]
+    if (!owner) continue
+    owner.lines.push(s.text)
+    owner.last = s
   }
   return heads
     .map(h => {

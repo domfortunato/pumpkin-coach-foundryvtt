@@ -355,6 +355,23 @@ test('titled entries: each under a name set large, in columns, zigzagged or cent
   expect(shapeRow('titled', { range: [3, 3], text: 'Toast Rack: Holds six slices.' }).name).toBe('Toast Rack')
 })
 
+test('titled entries: a paragraph wrapped round a picture keeps every line, and a neighbour keeps its own', () => {
+  const head = (str, x, y) => it(str, x, y, str.length * 11, 22)
+  const items = [
+    head('Oven Gloves', 40, 70),
+    // Its lines start further in as a picture beside them narrows, the last one well in from the name.
+    it('Keep hands cool at any', 40, 82), it('heat while baking the', 52, 94), it('largest pies in the land.', 80, 106),
+    // A neighbour column's entry, its lines level with the gloves', stays apart.
+    head('Sieve', 240, 70), it('Sifts flour finely.', 240, 82), it('Never clogs.', 240, 94),
+    // A line far under the last, in no column, belongs to no one.
+    it('A stray caption', 150, 200)
+  ]
+  expect(parseTitled(items, { pageWidth: WIDTH })).toEqual([
+    { n: 1, to: 1, text: 'Oven Gloves: Keep hands cool at any heat while baking the largest pies in the land.' },
+    { n: 2, to: 2, text: 'Sieve: Sifts flour finely. Never clogs.' }
+  ])
+})
+
 test('a run of paragraphs: kept apart by gaps, the introduction skipped, each named by its subject', () => {
   const items = [
     it('Jams', 40, 40, 80, 36),

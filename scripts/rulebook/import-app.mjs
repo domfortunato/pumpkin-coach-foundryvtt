@@ -12,7 +12,7 @@ import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
 import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
-import { itemCount, writeItems } from './world-items.mjs'
+import { itemCount, repairCutCopies, writeItems } from './world-items.mjs'
 import { writeRulebook } from './world-journal.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { numberList, plural } from '../i18n.mjs'
@@ -378,10 +378,13 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     let report
     let people
     let things
+    let repaired = 0
     try {
       // The items first, so the tables built after them link their rows to them.
       // A table the GM has made their own keeps its rows' links, so its items are not taken away.
       things = await writeItems(chosen.map(t => ({ ...t, key: specKey(t), tableKept: tableStatus(t) === 'keep' })), { spells })
+      // Things characters carry, copied from a row once read cut short, read in full (world-items.mjs).
+      repaired = await repairCutCopies(things.rebuilt)
       report = await writeTables(chosen, { links: things.links })
       people = await writeCharacters(adventures)
     } catch (err) {
@@ -417,6 +420,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })
       if (things.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.ItemsKept', { format: { names: listOf(things.kept) } })
     }
+    if (repaired) ui.notifications.info(plural('PUMPKINCOACH.Import.CopiesRepaired', repaired))
     if (things.removed.length) ui.notifications.info('PUMPKINCOACH.Import.ItemsRemoved', { format: { names: listOf(things.removed) } })
     if (adventures.length) {
       ui.notifications.info('PUMPKINCOACH.Import.CharactersDone', {

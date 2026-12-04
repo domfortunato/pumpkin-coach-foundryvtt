@@ -129,6 +129,10 @@
       "CharactersShort": "Read {n} of the {expected} expected: check the box against the book.",
       "ItemsDone": "Rulebook items: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "ItemsKept": "Items kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
+      "CopiesRepaired": {
+        "one": "{n} thing a character carries had its description cut short, and now reads in full.",
+        "other": "{n} things characters carry had their description cut short, and now read in full."
+      },
       "ItemsRemoved": "Items no row makes any more, taken away as they were unchanged since they were built: {names}.",
       "BuildsItems": {
         "one": "builds {n} item",

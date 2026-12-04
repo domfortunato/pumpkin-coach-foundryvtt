@@ -279,6 +279,47 @@ const itemFolder = async (flags, name, parent = null) => {
 /** How many items a table's rows build: the import window's "builds N items". */
 export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n, armorItem: d => d.kind } }).length : 0)
 
+/** A description as plain words: tags dropped, the usual entities read, spaces squeezed. Pure. */
+const plainWords = html => String(html ?? '').replace(/<[^>]*>/g, ' ')
+  .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim()
+
+/** A description shorter than this is never taken for a cut-short copy: too little to match on. */
+const CUT_MIN = 40
+
+/**
+ * Whether `owned` is a copy of `full` cut short (docs/design.md, the import's notes: a paragraph
+ * wrapped round a picture once lost its last line): its plain words are a strict start of the full
+ * description's and stop mid-sentence. Pure.
+ */
+export const cutShortOf = (owned, full) => {
+  const a = plainWords(owned)
+  const b = plainWords(full)
+  return a.length >= CUT_MIN && b.length > a.length && b.startsWith(a) && !/[.!?…]["'”’)\]]*$/.test(a)
+}
+
+/**
+ * Bring up to date the things characters carry whose description is a cut-short copy of a thing just
+ * rebuilt (`rebuilt`: [{ type, description }]). The match is by text, as the GM may have renamed the
+ * thing; only the description changes. Returns how many were brought up to date.
+ */
+export const repairCutCopies = async rebuilt => {
+  const fulls = (rebuilt ?? []).filter(r => plainWords(r.description).length > CUT_MIN)
+  if (!fulls.length) return 0
+  let n = 0
+  for (const actor of game.actors ?? []) {
+    const updates = actor.items.contents.flatMap(i => {
+      const owned = i.system?._source?.description ?? i.system?.description
+      const full = fulls.find(f => f.type === i.type && cutShortOf(owned, f.description))
+      return full ? [{ _id: i.id, 'system.description': full.description }] : []
+    })
+    if (!updates.length) continue
+    await actor.updateEmbeddedDocuments('Item', updates)
+    n += updates.length
+  }
+  return n
+}
+
 /** Core's operator that sets a field whole, without merging into what it held. */
 const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
 
@@ -287,10 +328,11 @@ const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value
  * itemStatus. `spells` are the Spells rows the relics' pages are matched against. A built item of a
  * table that its rows no longer make (a name corrected in the box) is deleted while it is unchanged
  * since its build, and listed in `removed`; one the GM changed stays.
- * @returns {Promise<{created:string[], replaced:string[], kept:string[], removed:string[], links:Record<string, Record<number, string>>}>}
+ * `rebuilt` lists each item made or replaced as { type, description }, for repairCutCopies.
+ * @returns {Promise<{created:string[], replaced:string[], kept:string[], removed:string[], rebuilt:object[], links:Record<string, Record<number, string>>}>}
  */
 export const writeItems = async (tables, { spells = [] } = {}) => {
-  const report = { created: [], replaced: [], kept: [], removed: [], links: {} }
+  const report = { created: [], replaced: [], kept: [], removed: [], rebuilt: [], links: {} }
   // The shield takes the one name every shield takes (chargen/rules.mjs shieldName): from the Gift
   // Items rows being built, else the world's table.
   // (create.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
@@ -341,6 +383,7 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
         report.created.push(b.data.name)
       }
       await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject(), systemDefaults))
+      report.rebuilt.push({ type: b.data.type, description: b.data.system.description ?? '' })
       if (b.n !== null) links[b.n] = item.uuid
     }
     // What this table built before and its rows make no more: gone while unchanged since its build. Not

@@ -189,6 +189,41 @@ try {
   }, mage.id, { timeout: scaled(10000) })
   p.check(rows?.pages === 2 && rows.casts === 3 && rows.chips.some(c => c.text === '2 of 2' && c.marks === 2), "her Purse shows each book's page under it and a cast on the grimoire, the relic and the scroll", rows)
 
+  // A chip on the name line (the whisk's "2 of 2") drops to a second line only when the name needs
+  // the room, and the name is then not cut short: the whisk's name grows a word at a time until its
+  // chip drops, and goes back to a short name, on one line again.
+  const wrap = await page.evaluate(async ({ id, tag }) => {
+    const a = game.actors.get(id)
+    const whisk = a.items.find(i => i.name.startsWith('Whisk'))
+    const measure = () => {
+      const row = document.querySelector(`.pc-sheet[id*="${id}"] [data-item-id="${whisk.id}"]`)
+      const title = row?.querySelector('.pc-item-title')
+      const chip = row?.querySelector('.pc-own-dice')
+      if (!title || !chip) return null
+      const t = title.getBoundingClientRect()
+      const c = chip.getBoundingClientRect()
+      return { dropped: c.top >= t.bottom - 4, cut: title.scrollWidth > title.clientWidth + 1, height: Math.round(row.getBoundingClientRect().height), name: title.textContent.length }
+    }
+    const rename = async name => {
+      await whisk.update({ name })
+      const end = Date.now() + 3000
+      while (Date.now() < end && !measure()?.name) await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 150))
+      return measure()
+    }
+    const short = await rename(`Whisk ${tag}`)
+    let long = short
+    let name = `Whisk ${tag}`
+    for (let n = 0; n < 12 && long && !long.dropped; n++) {
+      name += ' and ladle'
+      long = await rename(name)
+    }
+    const back = await rename(`Whisk ${tag}`)
+    return { short, long, back }
+  }, { id: mage.id, tag: PROBE_TAG })
+  p.check(wrap.short && !wrap.short.dropped && wrap.short.height <= 31 && wrap.long?.dropped && !wrap.long.cut && wrap.long.height > 31 && wrap.back && !wrap.back.dropped && wrap.back.height <= 31,
+    "a thing's Gift Dice chip sits beside a short name and drops to a second line under a long one, the name not cut short", wrap)
+
   const castAt = await page.evaluate(() => Date.now())
   await mageSheet.locator('.pc-item', { hasText: 'Sugar Rain' }).locator('[data-action="itemCast"]').click()
   const scroll = await until(page, ({ id, since }) => {

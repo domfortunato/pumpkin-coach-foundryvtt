@@ -847,10 +847,14 @@
 .pc-sheet .pc-items-features .pc-items-head, .pc-sheet .pc-items-features .pc-item { grid-template-columns: minmax(0, 1fr) 64px 48px; }
 .pc-sheet .pc-items-head { height: 20px; line-height: 20px; border-bottom: 1px solid var(--pc-rule); }
 .pc-sheet .pc-items-head .pc-num { text-align: center; }
-.pc-sheet .pc-item { height: 29px; line-height: 28px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
+/* A row is one line, 29px, unless its chips need a second (below). */
+.pc-sheet .pc-item { height: auto; min-height: 29px; line-height: 28px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
 .pc-sheet .pc-item:hover { background: var(--pc-wash); }
 .pc-sheet .pc-item.draggable { cursor: grab; }
-.pc-sheet .pc-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; }
+/* The name's chips (a thing's Gift Dice, Spent, Gift, a goodie's sum) drop to a second line only when
+   the name needs the room (the maintainer's ask, 2026-12-04: "0 of 2" crowded a magic item's name); the
+   name is cut short only when it alone is wider than the cell. */
+.pc-sheet .pc-item-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; height: auto; min-height: 28px; }
 /* The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): a row that scrolls
    sideways, the current picture ringed in the theme's colour. */
 .pc-sheet .pc-portrait-strip { display: flex; flex-direction: column; gap: 6px; }
@@ -879,7 +883,7 @@
 .pc-sheet .pc-kind-icon { font-size: 16px; line-height: 28px; opacity: 0.65; }
 .pc-sheet .pc-item-img:hover .pc-kind-icon { opacity: 1; }
 .pc-sheet .pc-item-img:hover { box-shadow: none; }
-.pc-sheet .pc-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-sheet .pc-item-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A thing with a description (the user's ask, 2026-12-03): its name glows as the row is hovered, as
    the Mishaps head does, and opens the description on the line under the row. The name is a button
    that looks like the name. */

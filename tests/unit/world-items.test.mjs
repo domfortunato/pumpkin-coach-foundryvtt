@@ -1,7 +1,7 @@
 // The books' magic things as items (rulebook/world-items.mjs), Foundry-free: what each table's rows
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
-import { ITEM_TABLES, ROW_MARKS, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, ROW_MARKS, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -192,5 +192,21 @@ describe('magic gear, healing and treasure', () => {
     expect(isConsumed('Fizzy Elixir', '')).toBe(true)
     expect(isConsumed('Cake', 'Best when drunk with tea.')).toBe(true)
     expect(isConsumed('Cake Tin', 'Holds cake.')).toBe(false)
+  })
+})
+
+describe('a copy of a thing cut short', () => {
+  const full = '<p>Keeps hands cool at any heat while baking the largest pies in the land.</p>'
+  test('a strict start of the rebuilt text that stops mid-sentence', () => {
+    expect(cutShortOf('<p>Keeps hands cool at any heat while baking the largest</p>', full)).toBe(true)
+    // Entities read as their characters on both sides.
+    expect(cutShortOf('<p>Mitts &amp; gloves keep hands cool at any heat while</p>', '<p>Mitts & gloves keep hands cool at any heat while baking.</p>')).toBe(true)
+  })
+  test('not a whole sentence, not the same text, not another text, not too little to match on', () => {
+    expect(cutShortOf('<p>Keeps hands cool at any heat while baking the largest pies.</p>', '<p>Keeps hands cool at any heat while baking the largest pies. Washable too.</p>')).toBe(false)
+    expect(cutShortOf(full, full)).toBe(false)
+    expect(cutShortOf('<p>Keeps feet warm at any heat while baking the largest</p>', full)).toBe(false)
+    expect(cutShortOf('<p>Keeps hands cool</p>', full)).toBe(false)
+    expect(cutShortOf('', full)).toBe(false)
   })
 })

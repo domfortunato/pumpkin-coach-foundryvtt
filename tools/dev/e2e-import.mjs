@@ -88,6 +88,25 @@ try {
     await pack.configure({ locked: true })
   }, { wj, ...renamed }))
 
+  // A thing a Princess carries, copied from the magic gear's Gift Die thing with its description cut
+  // mid-sentence and renamed (a paragraph wrapped round a picture once lost its last line): Build
+  // brings it up to date by its text, keeping its name. Its own words are never printed.
+  const cut = await page.evaluate(async (tag) => {
+    const src = game.items.find(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === 'magic-gear' && i.system.giftDie)
+    if (!src) return null
+    const words = src.system.description.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().split(' ')
+    let keep = words.slice(0, -3)
+    while (keep.length && /[.!?]$/.test(keep.at(-1))) keep = keep.slice(0, -1)
+    const text = keep.join(' ').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    const actor = await foundry.documents.Actor.create({
+      name: `${tag} cut copy`,
+      type: 'character',
+      items: [{ name: `${tag} Renamed Garment`, type: 'item', system: { ...src.system.toObject(), description: `<p>${text}</p>` } }]
+    })
+    return { id: actor.id, chars: text.length }
+  }, PROBE_TAG)
+  if (cut) p.cleanup(() => page.evaluate(id => game.actors.get(id)?.delete(), cut.id))
+
   // The window, from the sidebar's button: Read, then Build with everything it allows.
   await sidebarTab(page, 'tables')
   const opener = page.locator('#sidebar .pumpkin-coach-import-open').first()
@@ -262,6 +281,15 @@ try {
   p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)
   p.check(things.grimoires >= 1 && things.giveDie >= 1 && things.healers >= 2, 'the magic gear is a grimoire and a thing that gives a Gift Die; the healing potions heal by their dice', { grimoires: things.grimoires, giveDie: things.giveDie, healers: things.healers })
   p.check(things.filed && things.sealed === things.items && things.api === things.items, "they stand in the Items folder's subfolders, every digest matching", things)
+  // The magic gear's Gift Die thing reads whole: its text wraps round a picture on the page.
+  const repaired = await page.evaluate((id) => {
+    const src = game.items.find(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === 'magic-gear' && i.system.giftDie)
+    const ends = html => /[.!?]["')\]]*$/.test(String(html ?? '').replace(/<[^>]*>/g, ' ').trim())
+    const copy = game.actors.get(id)?.items.contents[0]
+    return { whole: Boolean(src) && ends(src.system.description), copied: Boolean(copy) && copy.system.description === src?.system.description, named: Boolean(copy?.name.endsWith('Renamed Garment')) }
+  }, cut?.id)
+  p.check(repaired.whole, "the magic gear's Gift Die thing, whose text wraps round a picture, ends its last sentence", repaired)
+  p.check(Boolean(cut) && cut.chars >= 40 && repaired.copied && repaired.named, 'a copy a Princess carries with that text cut short is brought up to date by Build, keeping its name', { cut, ...repaired })
 
   // The Rulebook compendium after the Build.
   const book = await page.evaluate(async ({ wj, bp, uuid, tag }) => {
