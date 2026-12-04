@@ -1398,6 +1398,37 @@ try {
     return { shown, scrolled, gone }
   }, id)
   p.check(moreCue.shown && moreCue.scrolled && moreCue.gone, 'a page with more below shows the down-arrow, which scrolls on, and both go at the bottom', moreCue)
+  // An NPC's sheet scrolls as a whole and has the same cue: with more things than fit, the cue shows,
+  // the wheel over the things list scrolls the sheet (not an inner box), and at the bottom the cue goes.
+  const npcScroll = await page.evaluate(async (tag) => {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const items = Array.from({ length: 14 }, (_, i) => ({ name: `Spoon ${i + 1}`, type: 'item' }))
+    const npc = await foundry.documents.Actor.create({ name: `${tag} npc scroll`, type: 'npc', items, system: { notes: '<p>A cook who keeps many spoons.</p>' } })
+    try {
+      await npc.sheet.render({ force: true })
+      await wait(500)
+      npc.sheet.setPosition({ height: 480 })
+      await wait(400)
+      const el = npc.sheet.element
+      const doc = el.querySelector(':scope > .window-content > .pc-doc')
+      const cue = el.querySelector(':scope > .pc-more')
+      const shown = Boolean(doc && cue && !cue.hidden && doc.classList.contains('pc-more-below') && doc.scrollHeight > doc.clientHeight)
+      const row = el.querySelector('.pc-npc-item')
+      const before = doc.scrollTop
+      // The wheel over a row scrolls the row's nearest box that can scroll: it must be the sheet's page.
+      let box = row
+      while (box && box !== el && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      const wheelScrolls = box === doc
+      doc.scrollTop = doc.scrollHeight
+      await wait(300)
+      const gone = Boolean(cue.hidden && !doc.classList.contains('pc-more-below') && doc.scrollTop > before)
+      return { shown, wheelScrolls, gone }
+    } finally {
+      await npc.sheet.close()
+      await npc.delete()
+    }
+  }, PROBE_TAG)
+  p.check(npcScroll.shown && npcScroll.wheelScrolls && npcScroll.gone, "an NPC's sheet scrolls as a whole, the wheel over its things scrolling the sheet, with the more-below cue gone at the bottom", npcScroll)
   await sheet.locator('nav [data-tab="virtues"]').first().click()
 
   // The creation-mode wand.

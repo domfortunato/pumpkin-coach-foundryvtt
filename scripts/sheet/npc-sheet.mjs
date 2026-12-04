@@ -14,6 +14,7 @@ import { postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
 import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
 import { applyTooltips } from './tooltips.mjs'
+import { watchMore } from './more-below.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
@@ -47,6 +48,9 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static PARTS = {
     body: { template: `${SYSTEM_PATH}/templates/npc-sheet.hbs`, scrollable: [''] }
   }
+
+  /** The more-below cue's watch (more-below.mjs). */
+  #more = null
 
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {
@@ -88,6 +92,15 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     // The curses' tips (the GM's words) and ticks, as on the Princess sheet.
     applyTooltips(this.element)
     bindCurseTicks(this)
+    // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
+    this.#more?.disconnect()
+    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
+  }
+
+  _onClose (options) {
+    super._onClose(options)
+    this.#more?.disconnect()
+    this.#more = null
   }
 
   #itemOf (target) {

@@ -329,6 +329,14 @@ change and the content policy, which every note here assumes ("see Content polic
   out (a mask on the page) and a round down-arrow in the theme's colour bobs over it, above the
   sheet's foot (still under `prefers-reduced-motion`); a click scrolls down most of a page; at the
   bottom both go. It is watched on render, page turn (`changeTab`), scroll, a fold opened and resize.
+  **Every one-page sheet has it too** (the maintainer's ask, 2026-12-04): `watchMore(app, { page,
+  foot })` defaults to the Princess sheet's `.pc-tab` pages and foot; the NPC, item and pile sheets
+  pass their `.pc-doc` and no foot, connect it in `_onRender` and let it go in `_onClose`. Those
+  sheets **scroll as a whole**: their window content is core's `overflow: hidden`, and the part root
+  (`.pc-doc`, `scrollable: ['']`) had no scroll of its own, so content was squeezed and only the
+  100px notes editor scrolled. The part root now scrolls, and the notes or description fill the room
+  left but grow with their text (core's toggled editor sets its content absolutely in a fixed box:
+  it is made static), so the wheel scrolls the whole sheet wherever it is.
 - **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
   2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
   level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die

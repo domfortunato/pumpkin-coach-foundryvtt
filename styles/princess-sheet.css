@@ -1207,8 +1207,15 @@
 .pc-doc .pc-doc-pages { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; min-height: 48px; padding: 4px; border: 1px dashed var(--pc-rule); border-radius: 6px; }
 .pc-doc .pc-doc-page { display: flex; align-items: center; gap: 6px; min-height: 26px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
 .pc-item-sheet .pc-doc .pc-doc-page .pc-icon { margin-left: auto; width: 20px; height: 24px; border: none; background: transparent; box-shadow: none; }
-.pc-doc .pc-doc-prose { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-height: 120px; }
-.pc-doc .pc-doc-prose prose-mirror { flex: 1 1 auto; min-height: 100px; }
+/* The one-page sheets scroll as a whole (the maintainer's report, 2026-12-04: an NPC's sheet never
+   scrolled, its content squeezed and only the 100px notes scrolling): the part root is the scroll box
+   (`scrollable: ['']` keeps its place across renders), and the notes or description fill what room is
+   left yet grow with their text, never shrinking into an inner scroller (core's toggled editor sets its
+   content absolutely inside a box of fixed height). */
+.pc-item-sheet > .window-content > .pc-doc, .pc-npc-sheet > .window-content > .pc-doc, .pc-pile-sheet > .window-content > .pc-doc { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.pc-doc .pc-doc-prose { display: flex; flex-direction: column; gap: 4px; flex: 1 0 auto; min-height: 120px; }
+.pc-doc .pc-doc-prose prose-mirror { flex: 1 0 auto; min-height: 100px; overflow: visible; }
+.pc-doc .pc-doc-prose prose-mirror .editor-content { position: relative; inset: auto; height: auto; overflow: visible; }
 .pc-npc .pc-npc-saves { display: grid; grid-template-columns: minmax(0, 220px); justify-content: center; }
 .pc-npc .pc-npc-save { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 2px solid var(--pc-accent); border-radius: 8px; }
 .pc-npc .pc-npc-test { width: 100%; height: 30px; font-family: var(--pc-display); font-size: 20px; }
@@ -1236,11 +1243,11 @@
 /* "More below" (more-below.mjs; the maintainer's ask, 2026-12-02): while the open page can scroll
    further, its foot fades out and a round down-arrow in the theme's colour sits over it, bouncing
    gently (still, for a reader who asks for less motion); a click scrolls down. */
-.pc-sheet .pc-tab.pc-more-below {
+.pc-sheet .pc-tab.pc-more-below, .pc-doc.pc-more-below {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
   mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
 }
-.pc-sheet > .pc-more {
+.pc-sheet > .pc-more, .pc-item-sheet > .pc-more, .pc-npc-sheet > .pc-more, .pc-pile-sheet > .pc-more {
   position: absolute;
   left: 50%;
   z-index: 2;
@@ -1261,14 +1268,15 @@
   transform: translateX(-50%);
   animation: pc-more-bob 1.6s ease-in-out infinite;
 }
-.pc-sheet > .pc-more[hidden] { display: none; }
-.pc-sheet > .pc-more:hover, .pc-sheet > .pc-more:focus-visible { outline: none; filter: brightness(1.06); box-shadow: 0 0 8px var(--pc-accent), 0 2px 6px rgba(0, 0, 0, 0.35); }
+.pc-sheet > .pc-more[hidden], .pc-item-sheet > .pc-more[hidden], .pc-npc-sheet > .pc-more[hidden], .pc-pile-sheet > .pc-more[hidden] { display: none; }
+.pc-sheet > .pc-more:hover, .pc-sheet > .pc-more:focus-visible, .pc-item-sheet > .pc-more:hover, .pc-item-sheet > .pc-more:focus-visible,
+.pc-npc-sheet > .pc-more:hover, .pc-npc-sheet > .pc-more:focus-visible, .pc-pile-sheet > .pc-more:hover, .pc-pile-sheet > .pc-more:focus-visible { outline: none; filter: brightness(1.06); box-shadow: 0 0 8px var(--pc-accent), 0 2px 6px rgba(0, 0, 0, 0.35); }
 @keyframes pc-more-bob {
   0%, 100% { transform: translate(-50%, 0); }
   50% { transform: translate(-50%, 5px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pc-sheet > .pc-more { animation: none; }
+  .pc-sheet > .pc-more, .pc-item-sheet > .pc-more, .pc-npc-sheet > .pc-more, .pc-pile-sheet > .pc-more { animation: none; }
 }
 
 /* Damage and Wounds (sheet/damage.mjs): a card's Apply and Heal, its spent line, the alerts on a hit's

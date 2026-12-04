@@ -18,6 +18,7 @@ import { ownKeys, pagesOf } from './magic-rules.mjs'
 import { rollItem } from './rolls.mjs'
 import { dressElement } from './theme.mjs'
 import { takeOffReplaced } from './equip.mjs'
+import { watchMore } from './more-below.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ItemSheetV2 } = foundry.applications.sheets
@@ -34,6 +35,9 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static PARTS = {
     body: { template: `${SYSTEM_PATH}/templates/item-sheet.hbs`, scrollable: [''] }
   }
+
+  /** The more-below cue's watch (more-below.mjs). */
+  #more = null
 
   async _prepareContext (options) {
     const context = await super._prepareContext(options)
@@ -106,6 +110,15 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       permissions: { drop: () => this.isEditable },
       callbacks: { drop: event => this.#onDropPage(event) }
     }).bind(this.element)
+    // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
+    this.#more?.disconnect()
+    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
+  }
+
+  _onClose (options) {
+    super._onClose(options)
+    this.#more?.disconnect()
+    this.#more = null
   }
 
   async #onDropPage (event) {
