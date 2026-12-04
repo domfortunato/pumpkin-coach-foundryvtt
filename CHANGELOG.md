@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: the dashboard no longer shows an error when its Damage page is asked for just as Damage and Wounds is turned off, and a page asked for while the window is being redrawn takes its size when it shows, not before.
+
 - 2026-12-04: a Game Master can give a monster or another character who is not a Princess the extra Gift Die by hand: a round + after their last die, and a − on that die to take it away; only the Game Master sees them, and the die comes unspent. Typing the Armor a Princess wears into her shield gives her Armor back to what she wears, as her token and the - and + do; a number that changes nothing leaves the box showing her Armor, and an emptied box no longer stays blank. Taking a Princess's extra Gift Die away clears its tick, so given again it comes unspent.
 
 - 2026-12-04: monsters and other characters who are not Princesses hold and cast magic as a Princess does. The Game Master gives them 0 to 4 Gift Dice on their sheet, and a thing they carry that gives a Gift Die adds one while they wear no armor. Their Things list shows spells and scrolls beside their things, as the Purse does: each thing's dice, the cast, the recharge, Into the grimoire, a spent scroll to throw away, and a grimoire's or relic's spells folded under it. A spell dropped on their sheet shows in the list (it used to be added where the sheet never showed it), and one dropped onto a grimoire is written in. They have no Rest, so a spent die comes back when it is unticked, and they have a Sapped box. Their spell cards keep no Undo record and carry no Mishap buttons; the Mishap is still told.

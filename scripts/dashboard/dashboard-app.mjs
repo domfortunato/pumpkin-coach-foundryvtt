@@ -158,18 +158,22 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     return context
   }
 
-  /** Turning a page hands the window that page's size; popped out, every page fills the window. */
+  /**
+   * Turning a page hands the window that page's size; popped out, every page fills the window. Core
+   * queues a turn asked during a redraw and makes it when the redraw ends: the size goes with the turn
+   * when it lands, and a turn to the Damage page that lands after Damage and Wounds went off goes
+   * nowhere, since the rail has no tab for it.
+   */
   changeTab (tab, group, options = {}) {
-    if (group !== 'page' || !this.rendered || options._deferred) return super.changeTab(tab, group, options)
+    if (group !== 'page' || !this.rendered) return super.changeTab(tab, group, options)
+    if (tab === 'damage' && !damageOn()) return
     const from = this.tabGroups.page
     if (from === tab && !options.force) return
-    if (isPrimaryDetached(this)) {
-      super.changeTab(tab, group, { ...options, updatePosition: false })
-      fitDetached(this)
-      return
-    }
-    if (from && !this.minimized) pageSizes[from] = { width: this.position.width, height: this.position.height }
+    const size = { width: this.position.width, height: this.position.height }
     super.changeTab(tab, group, { ...options, updatePosition: false })
+    if (this.tabGroups.page !== tab) return
+    if (isPrimaryDetached(this)) return fitDetached(this)
+    if (from && !this.minimized) pageSizes[from] = size
     this.setPosition(sizeOfPage(tab))
   }
 

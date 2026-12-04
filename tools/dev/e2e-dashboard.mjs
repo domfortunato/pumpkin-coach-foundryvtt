@@ -166,7 +166,10 @@ try {
   // loses the page; turned on again, the page is back on the rail.
   await forceSetting(p, page, 'damage', true)
   const railPages = () => page.evaluate(() => [...document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]')].map(b => b.dataset.tab))
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('damage', 'page'), app)
+  // Core makes a turn asked during a redraw only when the redraw ends: the page must be showing first.
+  const damageOpen = await until(page, async (app) => (await import(app)).currentDashboard()?.tabGroups.page === 'damage' || null, app, { timeout: 5000 })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
   await page.waitForTimeout(scaled(500))
   await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 2 || null, null, { timeout: 3000 })
@@ -174,8 +177,43 @@ try {
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
   await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
   const damageOn = await railPages()
-  p.check(damageOff.page === 'party' && damageOff.rail.length === 2 && !damageOff.rail.includes('damage') && damageOn.length === 3,
-    'Damage and Wounds turned off with its page open turns the dashboard to Party and takes the page off the rail; on, it is back', { damageOff, damageOn })
+  p.check(damageOpen && damageOff.page === 'party' && damageOff.rail.length === 2 && !damageOff.rail.includes('damage') && damageOn.length === 3,
+    'Damage and Wounds turned off with its page open turns the dashboard to Party and takes the page off the rail; on, it is back', { damageOpen, damageOff, damageOn })
+
+  // A turn asked during a redraw is queued by core: the window keeps its page and size until the turn
+  // lands, then takes the page's size. One to the Damage page landing after the switch went off goes
+  // nowhere and leaves the size alone.
+  const sameSize = (a, b) => a.width === b.width && a.height === b.height
+  const queuedOn = await page.evaluate(async (app) => {
+    const dashboard = (await import(app)).currentDashboard()
+    const now = () => ({ page: dashboard.tabGroups.page, width: dashboard.position.width, height: dashboard.position.height })
+    const before = now()
+    const drawn = dashboard.render({ parts: ['rail'] })
+    dashboard.changeTab('damage', 'page')
+    const waiting = now()
+    await drawn
+    await new Promise(resolve => setTimeout(resolve, 100))
+    return { before, waiting, landed: now() }
+  }, app)
+  p.check(queuedOn.before.page === 'party' && queuedOn.waiting.page === 'party' && sameSize(queuedOn.waiting, queuedOn.before) &&
+    queuedOn.landed.page === 'damage' && queuedOn.landed.width !== queuedOn.before.width,
+  'a page turn asked during a redraw keeps the page and size until it lands, then takes the page and its size', queuedOn)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 2 || null, null, { timeout: 3000 })
+  const queuedOff = await page.evaluate(async (app) => {
+    const dashboard = (await import(app)).currentDashboard()
+    const now = () => ({ page: dashboard.tabGroups.page, width: dashboard.position.width, height: dashboard.position.height })
+    const before = now()
+    // What core runs when a queued turn lands (ApplicationV2#changeTab, its _deferred option).
+    let error = null
+    try { dashboard.changeTab('damage', 'page', { _deferred: true }) } catch (err) { error = err.message }
+    await new Promise(resolve => setTimeout(resolve, 100))
+    return { before, after: now(), error }
+  }, app)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
+  p.check(queuedOff.before.page === 'party' && queuedOff.after.page === 'party' && !queuedOff.error && sameSize(queuedOff.after, queuedOff.before),
+    'a queued turn to the Damage page landing after Damage and Wounds went off goes nowhere, with no error', queuedOff)
 
   // The Damage page's ticks follow the world's Princesses while it is open: one made is added, one
   // renamed is renamed, one deleted goes, and what the GM typed and ticked stays as it was.

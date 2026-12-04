@@ -914,7 +914,12 @@ change and the content policy, which every note here assumes ("see Content polic
   closes an open dashboard as its button goes. The `damage` switch adds or removes the Damage page's
   tab on the rail (only the rail part is drawn again). If the Damage page is showing when the switch
   goes off, the window turns to Party first and takes Party's size, and `openDashboard` opens on
-  Party a window that was left on the Damage page.
+  Party a window that was left on the Damage page. **A page turn asked during a redraw** is queued by
+  core (`ApplicationV2#changeTab` defers behind its render semaphore) and lands when the redraw ends,
+  so `Dashboard#changeTab` hands the window its page's size only once `tabGroups.page` shows the turn
+  landed (it had resized at once, and left the old page in the new size when the turn failed). A
+  turn to the Damage page that lands after the switch went off goes nowhere: the rail has no tab for
+  it, and core threw "No matching tab element" (a probe run caught it, 2026-12-04).
 - **The Rulebook compendium** (the user's ask, 2026-12-03; `rulebook/world-journal.mjs`,
   `rulebook/book-pages.mjs` pure, `rulebook/rulebook-sheet.mjs`). The user's choices: core's PDF
   viewer opened at the page (not extracted text, whose layout breaks, nor page images, which would
