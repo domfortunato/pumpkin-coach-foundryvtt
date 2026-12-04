@@ -3,11 +3,13 @@
  * docs/design.md, Undo on a card). A record is plain data, kept on the card's flags:
  *   { ops: [op...], messages: [id...], by: userId }
  * where an op is one of
- *   { type: 'update', uuid, before: { path: value }, after: { path: value }, absent: [path...] }
+ *   { type: 'update', uuid, changes: [{ path, before, after, absent }...] }
  *   { type: 'create', uuid }                  a thing the action made (undone by deleting it)
  *   { type: 'delete', parent, data }          a thing it deleted (made again, with its id)
  *   { type: 'help', helpId }                  a Heart Die's help (taken off the test card)
- * `absent` lists the paths that had no value before, so undoing deletes them rather than writing null.
+ * A change's `absent` is true when its path had no value before, so undoing deletes it rather than
+ * writing null. The changes are a list, never an object keyed by path: Foundry expands dotted keys in
+ * the data it stores, so `{ 'system.hp.value': 3 }` would come back as `{ system: { hp: … } }`.
  */
 
 /** The key the record is kept under, in the system's flag scope. */
@@ -31,21 +33,21 @@ const keyOf = (uuid, path) => `${uuid}|${path}`
 /**
  * The fields changed since the action: for each document and path, the last value the action wrote
  * is compared with the value there now (`nowOf(op)` gives `{ path: value }`, or null when the
- * document is gone). A changed field is left as it stands: someone wrote over it since.
+ * document is gone; its keys are the op's changes' paths). A changed field is left as it stands: someone wrote over it since.
  * @returns {{uuid: string, path: string}[]}
  */
 export const conflictsOf = (record, nowOf) => {
   const last = new Map()
   for (const op of record?.ops ?? []) {
     if (op.type !== 'update') continue
-    for (const path of Object.keys(op.after ?? {})) last.set(keyOf(op.uuid, path), { op, path })
+    for (const change of op.changes ?? []) last.set(keyOf(op.uuid, change.path), { op, change })
   }
   const nows = new Map()
   const conflicts = []
-  for (const [key, { op, path }] of last) {
+  for (const [key, { op, change }] of last) {
     if (!nows.has(op.uuid)) nows.set(op.uuid, nowOf(op))
     const now = nows.get(op.uuid)
-    if (now && !same(now[path], op.after[path])) conflicts.push({ uuid: op.uuid, path, key })
+    if (now && !same(now[change.path], change.after)) conflicts.push({ uuid: op.uuid, path: change.path, key })
   }
   return conflicts
 }
@@ -61,13 +63,12 @@ export const inverseOf = (record, skip = new Set()) => {
   const steps = []
   for (const op of [...(record?.ops ?? [])].reverse()) {
     if (op.type === 'update') {
-      const absent = new Set(op.absent ?? [])
       const patch = {}
       const drop = []
-      for (const [path, value] of Object.entries(op.before ?? {})) {
+      for (const { path, before, absent } of op.changes ?? []) {
         if (skip.has(keyOf(op.uuid, path))) continue
-        if (absent.has(path)) drop.push(path)
-        else patch[path] = value
+        if (absent) drop.push(path)
+        else patch[path] = before ?? null
       }
       if (Object.keys(patch).length || drop.length) steps.push({ type: 'update', uuid: op.uuid, patch, drop })
     } else if (op.type === 'create') steps.push({ type: 'delete', uuid: op.uuid })

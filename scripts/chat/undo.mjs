@@ -25,36 +25,39 @@ let open = null
 const BOOKKEEPING = /^(_id|_stats|sort|ownership)(\.|$)/
 
 /**
- * The changed paths of an update and their values before (from the source) and after. Core's
+ * The changed paths of an update, each with its value before (from the source) and after. Core's
  * operators are leaves here: a deletion writes nothing (after null), a replacement its inner value.
  * A path with no value before is recorded at its highest part that had none (a new flag's whole
- * object, not its leaves) and listed in `absent`, so undoing deletes it whole again.
+ * object, not its leaves) and marked `absent`, so undoing deletes it whole again.
  */
 const pathsOf = (doc, changed) => {
   const { DataFieldOperator } = foundry.data.operators
   const flat = foundry.utils.flattenObject(changed ?? {})
   const nested = foundry.utils.expandObject(flat)
   const has = path => foundry.utils.getProperty(doc._source, path) !== undefined
-  const before = {}
-  const after = {}
-  const absent = []
+  const changes = []
+  const seen = new Set()
   for (const leaf of Object.keys(flat)) {
     if (BOOKKEEPING.test(leaf)) continue
     const path = absentTop(leaf, has) ?? leaf
-    if (path in before) continue
+    if (seen.has(path)) continue
+    seen.add(path)
     const old = foundry.utils.getProperty(doc._source, path)
-    if (old === undefined) absent.push(path)
-    before[path] = old === undefined ? null : foundry.utils.deepClone(old)
     const now = DataFieldOperator.get(foundry.utils.getProperty(nested, path))
-    after[path] = now === undefined ? null : foundry.utils.deepClone(now)
+    changes.push({
+      path,
+      before: old === undefined ? null : foundry.utils.deepClone(old),
+      after: now === undefined ? null : foundry.utils.deepClone(now),
+      absent: old === undefined
+    })
   }
-  return { before, after, absent }
+  return changes
 }
 
 const recordUpdate = (doc, changed, options) => {
   if (!open || options?.pcUndo) return
-  const { before, after, absent } = pathsOf(doc, changed)
-  if (Object.keys(before).length) open.ops.push({ type: 'update', uuid: doc.uuid, before, after, absent })
+  const changes = pathsOf(doc, changed)
+  if (changes.length) open.ops.push({ type: 'update', uuid: doc.uuid, changes })
 }
 
 /**
@@ -112,7 +115,7 @@ export const withUndoFor = (actor, fn) => actor?.type === 'character' ? withUndo
 const nowOf = op => {
   const doc = fromUuidSync(op.uuid)
   if (!doc) return null
-  return Object.fromEntries(Object.keys(op.after).map(path => [path, foundry.utils.getProperty(doc._source, path) ?? null]))
+  return Object.fromEntries((op.changes ?? []).map(({ path }) => [path, foundry.utils.getProperty(doc._source, path) ?? null]))
 }
 
 /** A help's line taken off the test card it was written onto (heart-help-card.mjs applyHelp). */

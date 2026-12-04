@@ -1292,7 +1292,9 @@ log keeps display lines, and silent writes are not logged), so the system record
   goes whole when undone, not leaving an empty object that would still read as set. When the
   action ends, the record goes on the first card it posted (`flags.pumpkin-coach.undo`, written by
   the client that acted, a player's as much as a GM's); writes to its own cards are left out, as
-  they are their making. An action inside another (damage bringing a Wounded roll, a whole damage
+  they are their making. The changes are kept as a list of `{ path, before, after }`, never an
+  object keyed by path: Foundry expands the dotted keys of the data it stores (the first build's
+  record came back nested, and every field read as changed since). An action inside another (damage bringing a Wounded roll, a whole damage
   card applied to three Princesses) joins the outer recording: one click made it, one Undo takes it
   back. The record is plain data: the rules on it (`undo-rules.mjs`) are pure and tested.
 - **The wrap goes after the dialogs**, round the writes and the card only, so a recording is open

@@ -119,7 +119,7 @@ try {
   const hcard = await until(gm, (id) => game.messages.contents.findLast(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'heart-dice' && m.getFlag('pumpkin-coach', 'undo'))?.id ?? null, id, { timeout: 10000 })
   const spentKey = await gm.evaluate((mid) => {
     const op = game.messages.get(mid)?.getFlag('pumpkin-coach', 'undo')?.ops.find(o => o.type === 'update')
-    return op ? Object.keys(op.after).find(k => k.startsWith('system.heartDice.')) : null
+    return op ? op.changes.map(c => c.path).find(k => k.startsWith('system.heartDice.')) : null
   }, hcard)
   p.check(Boolean(hcard && spentKey), 'the Heart Dice card keeps the die it spent', { hcard: Boolean(hcard), spentKey })
   if (hcard && spentKey) {

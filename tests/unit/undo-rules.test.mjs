@@ -17,8 +17,8 @@ describe('inverseOf', () => {
   it('sets every update back, last op first, and deletes what had no value before', () => {
     const record = {
       ops: [
-        { type: 'update', uuid: A, before: { 'system.hp.value': 5 }, after: { 'system.hp.value': 2 } },
-        { type: 'update', uuid: A, before: { 'flags.x.stamp': null }, after: { 'flags.x.stamp': true }, absent: ['flags.x.stamp'] }
+        { type: 'update', uuid: A, changes: [{ path: 'system.hp.value', before: 5, after: 2, absent: false }] },
+        { type: 'update', uuid: A, changes: [{ path: 'flags.x.stamp', before: null, after: true, absent: true }] }
       ]
     }
     expect(inverseOf(record)).toEqual([
@@ -38,7 +38,7 @@ describe('inverseOf', () => {
   })
 
   it('leaves the skipped paths alone and drops a step left with nothing', () => {
-    const record = { ops: [{ type: 'update', uuid: A, before: { 'system.hp.value': 5 }, after: { 'system.hp.value': 2 } }] }
+    const record = { ops: [{ type: 'update', uuid: A, changes: [{ path: 'system.hp.value', before: 5, after: 2 }] }] }
     expect(inverseOf(record, new Set([`${A}|system.hp.value`]))).toEqual([])
   })
 })
@@ -46,8 +46,8 @@ describe('inverseOf', () => {
 describe('conflictsOf', () => {
   const record = {
     ops: [
-      { type: 'update', uuid: A, before: { 'system.hp.value': 5 }, after: { 'system.hp.value': 3 } },
-      { type: 'update', uuid: A, before: { 'system.hp.value': 3, 'system.sapped': false }, after: { 'system.hp.value': 1, 'system.sapped': true } },
+      { type: 'update', uuid: A, changes: [{ path: 'system.hp.value', before: 5, after: 3 }] },
+      { type: 'update', uuid: A, changes: [{ path: 'system.hp.value', before: 3, after: 1 }, { path: 'system.sapped', before: false, after: true }] },
       { type: 'create', uuid: I }
     ]
   }
@@ -77,8 +77,8 @@ describe('conflictsOf', () => {
 describe('withoutOwnCards', () => {
   it('leaves out the writes to the cards the action posted, keeping those to older cards', () => {
     const ops = [
-      { type: 'update', uuid: 'ChatMessage.m1', before: {}, after: {} },
-      { type: 'update', uuid: 'ChatMessage.old', before: {}, after: {} },
+      { type: 'update', uuid: 'ChatMessage.m1', changes: [] },
+      { type: 'update', uuid: 'ChatMessage.old', changes: [] },
       { type: 'create', uuid: I }
     ]
     expect(withoutOwnCards(ops, ['m1']).map(o => o.uuid)).toEqual(['ChatMessage.old', I])
