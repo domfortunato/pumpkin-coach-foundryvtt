@@ -57,10 +57,10 @@ export const tokenSegments = (text, { sum, dice }) => {
 /**
  * The rules' own terms a Gift's words are drawn bold for (docs/design.md, Rules terms in bold): the
  * two placeholders, a SAVE, the ranges, Armor as the books capitalise it (the number, not the thing
- * worn), a curse, an Ailment and each of the three by name, Trauma, the Virtues' names in the books'
+ * worn), a curse, an Ailment and each of the three by name, Wounded and Sapped, Trauma, the Virtues' names in the books'
  * capitals, and advantage or disadvantage on a roll (followed by "on", so the plain word is left alone). Terms of the rules, matched in whatever the GM's table holds.
  */
-const TERMS = /\[\s*(?:SUM|DICE)\s*\]|\bSAVEs?\b|\bNearby\b|\bStone['’]s Throw\b|\bOver Yonder\b|\bArmor\b|\b[Cc]urses?\b|\bAilments?\b|\bWeary\b|\bWoozy\b|\bBefuddled\b|\bTrauma\b|\bWITS\b|\bGRACE\b|\bRESOLVE\b|\b(?:[Dd]is)?[Aa]dvantage\b(?=\s+on\b)/g
+const TERMS = /\[\s*(?:SUM|DICE)\s*\]|\bSAVEs?\b|\bNearby\b|\bStone['’]s Throw\b|\bOver Yonder\b|\bArmor\b|\b[Cc]urses?\b|\bAilments?\b|\bWeary\b|\bWoozy\b|\bBefuddled\b|\bWounded\b|\bSapped\b|\bTrauma\b|\bWITS\b|\bGRACE\b|\bRESOLVE\b|\b(?:[Dd]is)?[Aa]dvantage\b(?=\s+on\b)/g
 
 /** A plain run cut at each rules term, the terms bold; a run already bold, or a token, is left whole. */
 export const boldTerms = run => {

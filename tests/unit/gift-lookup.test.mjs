@@ -104,7 +104,7 @@ test('the rules terms in plain words are bold runs; a bold run and a filled toke
   const bold = text => textBlocks(text).flat().filter(r => r.bold).map(r => r.text)
   expect(bold('Cooks Nearby must SAVE or drop [DICE] ladles.')).toEqual(['Nearby', 'SAVE', '[DICE]'])
   expect(bold("Add 2 to the cook's SAVEs and Armor; it ends a Curse or breaks the curse.")).toEqual(['SAVEs', 'Armor', 'Curse', 'curse'])
-  expect(bold('Test WITS, GRACE or RESOLVE or be Weary, Woozy or Befuddled; it ends an Ailment or Trauma.')).toEqual(['WITS', 'GRACE', 'RESOLVE', 'Weary', 'Woozy', 'Befuddled', 'Ailment', 'Trauma'])
+  expect(bold('Test WITS, GRACE or RESOLVE or be Weary, Woozy or Befuddled; it ends an Ailment or Trauma. The cook is Wounded, then Sapped.')).toEqual(['WITS', 'GRACE', 'RESOLVE', 'Weary', 'Woozy', 'Befuddled', 'Ailment', 'Trauma', 'Wounded', 'Sapped'])
   // Advantage only as the rule (on a roll); the worn thing, a cursed spoon and a pot nearby are plain words
   expect(bold('You have advantage on whisking and disadvantage on frying.')).toEqual(['advantage', 'disadvantage'])
   expect(bold('A big pot is an advantage. Wear no armor near the cursed spoon nearby.')).toEqual([])
