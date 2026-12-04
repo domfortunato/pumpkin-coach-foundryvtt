@@ -1,6 +1,6 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { armorOverrideFor, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
+import { armorOverrideFor, armorOverrideTyped, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)
@@ -46,4 +46,22 @@ test('her Armor set to a number keeps it by hand, unless it lands on what she we
   expect(armorOverrideFor(2.7, { worn: 0, override: null })).toBe(2)
   expect(armorOverrideFor('x', { worn: 1, override: 2 })).toBe(0)
   expect(armorOverrideFor(1, {})).toBe(1)
+})
+
+test('a number typed in the shield\'s box follows the same rule, and an emptied box is what she wears', () => {
+  // The box gives its text (the maintainer's ruling, 2026-12-04: typing what she wears clears the override).
+  expect(armorOverrideTyped('1', { worn: 1, override: 2 })).toBeNull()
+  expect(armorOverrideTyped(' 1 ', { worn: 1, override: 2 })).toBeNull()
+  expect(armorOverrideTyped('2', { worn: 1, override: 2 })).toBeUndefined()
+  expect(armorOverrideTyped('1', { worn: 1, override: null })).toBeUndefined()
+  expect(armorOverrideTyped('3', { worn: 1, override: 2 })).toBe(3)
+  expect(armorOverrideTyped('0', { worn: 1, override: null })).toBe(0)
+  expect(armorOverrideTyped('1.5', { worn: 0, override: null })).toBe(1)
+  // An emptied box counts as what she wears: cleared when a value was typed over it, even one equal
+  // to it or 0, and nothing when none was (never a pinned 0 for a Princess wearing 1).
+  expect(armorOverrideTyped('', { worn: 1, override: 3 })).toBeNull()
+  expect(armorOverrideTyped('', { worn: 1, override: 1 })).toBeNull()
+  expect(armorOverrideTyped('', { worn: 1, override: 0 })).toBeNull()
+  expect(armorOverrideTyped('  ', { worn: 1, override: null })).toBeUndefined()
+  expect(armorOverrideTyped('', {})).toBeUndefined()
 })

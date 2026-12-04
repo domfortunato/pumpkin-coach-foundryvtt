@@ -1,19 +1,24 @@
 // Magic for anyone who is no Princess (the maintainer's ruling, 2026-12-04; docs/design.md, Magic for
 // anyone who is no Princess): the Gift Dice a GM gives them (dice-track.mjs giftKeysOf, system-fields.mjs
-// givenGiftOf), their model's fields and derived extra die (data/models.mjs NpcData), the rows both
-// sheets share (sheet/item-rows.mjs) and the cast card worded for them (sheet/roll-cards.mjs).
+// givenGiftOf), their model's fields, the GM's grant of the extra die and the one Robes & Hats give
+// (data/models.mjs NpcData; the grant ruled 2026-12-04) and its legacy seal (rulebook/world-actors.mjs),
+// the rows both sheets share (sheet/item-rows.mjs) and the cast card worded for them (sheet/roll-cards.mjs).
 // Invented kitchen things, never the book's.
 import { beforeAll, describe, expect, test } from 'vitest'
 import { giftKeysOf } from '../../scripts/sheet/dice-track.mjs'
 import { GIFT_DICE, MAX_GIVEN_GIFT, giftDieFromItems, givenGiftOf } from '../../scripts/system-fields.mjs'
 import { KIND_ICONS, diceMarks, isCoreIcon, kindIcon, magicRow, ownerDiceMarks, rowKind } from '../../scripts/sheet/item-rows.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
+import { actorDigest, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
 
 const robe = { type: 'item', name: 'Apron of Many Pockets', system: { giftDie: true, armor: 0 } }
 const mail = { type: 'item', name: 'Padded Oven Mitt', system: { armor: 1 } }
 const tray = { type: 'item', name: 'Baking Tray Shield', system: { armor: 1 } }
-/** An NPC's prepared system as their model leaves it: the GM's number, and Robes & Hats worked out from their things. */
-const npc = (given, items = []) => ({ giftDiceGiven: given, giftDice: {}, extraDice: { fromItem: giftDieFromItems(items) } })
+/**
+ * An NPC's prepared system as their model leaves it: the GM's number, the GM's grant of the extra die
+ * (stored), and Robes & Hats worked out from their things beside it.
+ */
+const npc = (given, items = [], gift = false) => ({ giftDiceGiven: given, giftDice: {}, extraDice: { gift, fromItem: giftDieFromItems(items) } })
 
 describe('the Gift Dice a GM gives anyone who is no Princess', () => {
   test('the first boxes, as many as given, none at 0, never by level', () => {
@@ -42,6 +47,25 @@ describe('the Gift Dice a GM gives anyone who is no Princess', () => {
     expect(giftKeysOf('npc', npc(2, [robe, mail]))).toEqual(['gift1', 'gift2'])
     expect(giftKeysOf('npc', npc(2, [robe, tray]))).toEqual(['gift1', 'gift2', 'extraGift'])
     expect(giftKeysOf('npc', npc(4, [robe]))).toEqual(GIFT_DICE)
+  })
+
+  test("the GM's grant of the extra die (the maintainer's ruling, 2026-12-04) adds the fifth box to any number given, 0 included", () => {
+    expect(giftKeysOf('npc', npc(0, [], true))).toEqual(['extraGift'])
+    expect(giftKeysOf('npc', npc(1, [], true))).toEqual(['gift1', 'extraGift'])
+    expect(giftKeysOf('npc', npc(2, [], true))).toEqual(['gift1', 'gift2', 'extraGift'])
+    expect(giftKeysOf('npc', npc(3, [], true))).toEqual(['gift1', 'gift2', 'gift3', 'extraGift'])
+    expect(giftKeysOf('npc', npc(4, [], true))).toEqual(GIFT_DICE)
+    // Taken away, the box goes with it.
+    expect(giftKeysOf('npc', npc(2, [], false))).toEqual(['gift1', 'gift2'])
+  })
+
+  test('the grant and Robes & Hats give the one extra box between them, never two; armor takes only the apron\'s', () => {
+    expect(giftKeysOf('npc', npc(2, [robe], true))).toEqual(['gift1', 'gift2', 'extraGift'])
+    expect(giftKeysOf('npc', npc(4, [robe], true))).toEqual(GIFT_DICE)
+    expect(giftKeysOf('npc', npc(0, [robe], true))).toEqual(['extraGift'])
+    // Body armor stops the apron, not the GM's word.
+    expect(giftKeysOf('npc', npc(2, [robe, mail], true))).toEqual(['gift1', 'gift2', 'extraGift'])
+    expect(giftKeysOf('npc', npc(2, [robe, mail], false))).toEqual(['gift1', 'gift2'])
   })
 
   test("a Princess's are still by her level, whatever number a stray field holds", () => {
@@ -82,18 +106,51 @@ describe('their model (NpcData)', () => {
     expect(Object.keys(schema.giftDice.fields)).toEqual(Object.keys(models.CharacterData.defineSchema().giftDice.fields))
   })
 
-  test('their Robes & Hats are worked out from their things, derived only, where hasExtra reads hers', () => {
+  test("the GM's grant of the extra die is stored, off at first; hers holds the Bonus Heart Die too, theirs only the Gift Die", () => {
+    const schema = models.NpcData.defineSchema()
+    expect(schema.extraDice).toBeInstanceOf(SchemaField)
+    expect(Object.keys(schema.extraDice.fields)).toEqual(['gift'])
+    expect(schema.extraDice.fields.gift).toBeInstanceOf(BooleanField)
+    expect(schema.extraDice.fields.gift.options).toMatchObject({ required: true, initial: false })
+    expect(Object.keys(models.CharacterData.defineSchema().extraDice.fields)).toEqual(['heart', 'gift'])
+  })
+
+  test('their Robes & Hats are worked out from their things, derived only, added beside the stored grant', () => {
+    // Core initializes the stored fields before prepareDerivedData runs: the grant is there already.
     const data = new models.NpcData()
+    data.extraDice = { gift: false }
     data.parent = { items: { contents: [robe] } }
     data.prepareDerivedData()
-    expect(data.extraDice).toEqual({ fromItem: true })
+    expect(data.extraDice).toEqual({ gift: false, fromItem: true })
     data.parent = { items: { contents: [robe, mail] } }
     data.prepareDerivedData()
-    expect(data.extraDice).toEqual({ fromItem: false })
+    expect(data.extraDice).toEqual({ gift: false, fromItem: false })
+    // The GM's grant stays readable after it: the derived value is added, never put in its place.
+    data.extraDice = { gift: true }
     data.parent = null
     data.prepareDerivedData()
-    expect(data.extraDice).toEqual({ fromItem: false })
-    expect('extraDice' in models.NpcData.defineSchema()).toBe(false)
+    expect(data.extraDice).toEqual({ gift: true, fromItem: false })
+    expect('fromItem' in models.NpcData.defineSchema().extraDice.fields).toBe(false)
+  })
+})
+
+describe("the GM's grant and the legacy seals", () => {
+  // Invented models, as monsters.test.mjs builds them: what core would fill in for a missing field.
+  const giftDice = { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false }
+  const initial = (doc, type) => ({
+    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '', curses: [], giftDiceGiven: 0, giftDice, extraDice: { gift: false }, sapped: false }
+  })[`${doc}.${type}`]
+  const old = { name: 'Saucepan Imp', type: 'npc', img: 'x.svg', system: { hp: { value: 2, max: 2 }, notes: '' }, items: [] }
+  // The same character once core has filled in every field added since 0.1.0, the grant among them.
+  const now = { ...old, system: { ...old.system, curses: [], giftDiceGiven: 0, giftDice, extraDice: { gift: false }, sapped: false } }
+
+  test('a book character built before the grant still reads as unchanged; one given it does not', () => {
+    const sealed = actorDigest(old) // 0.1.0 hashed the whole stored data
+    expect(firstActorDigest(now, initial)).toBe(sealed)
+    expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))
+    const granted = { ...now, system: { ...now.system, extraDice: { gift: true } } }
+    expect(firstActorDigest(granted, initial)).not.toBe(sealed)
+    expect(actorDigest(granted, initial)).not.toBe(actorDigest(now, initial))
   })
 })
 

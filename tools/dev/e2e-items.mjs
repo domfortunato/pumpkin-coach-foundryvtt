@@ -17,9 +17,10 @@
 // and with none left, or none given, warns in words that say which and posts nothing; a thing's own dice
 // and its Recharge, a scroll spent, Into the grimoire, a spell dropped onto their grimoire's row or page
 // written in (the fold kept open over a render); a Magic Mishap draws no follow-ups on their card, even
-// from a forged flag, and double 3s sap them; the apron gives them the extra die until body armor; a
-// goodie is eaten with no record. A player who owns them sees no number, the block only once they have
-// dice, and their crafted number is dropped. Invented names only.
+// from a forged flag, and double 3s sap them; the apron gives them the extra die until body armor; the
+// GM's "+" gives them the extra die and its "−" takes it away, its tick with it; a goodie is eaten with no
+// record. A player who owns them sees no number and no toggle, the block only once they have dice, and
+// their crafted number and grant are dropped, a forged toggle doing nothing. Invented names only.
 import { PROBE_TAG, closeRulebook, dismissChrome, ensureRulebook, forceSetting, probe, probeUser, rulebookOpenAt, scaled, sweep, systemScript, until } from './lib.mjs'
 
 // A second client and a dozen casts besides the Princess's: a long run.
@@ -761,14 +762,17 @@ try {
     "double 3s on their cast sap them: the box ticked, both 3s spent, the card says so in their words, and their ladle's chip is sapped", { threes, sappedNpc })
 
   // An apron that gives a Gift Die, carried while they wear no body armor, gives them the extra die, drawn
-  // with a lock; a lid named a shield takes nothing away, a pan of Armor 1 does.
-  await cookDice({ 'system.sapped': false, 'system.giftDiceGiven': 1 })
+  // with a lock and no toggle for the GM (the GM's "+" is for a die nothing gives them); a lid named a
+  // shield takes nothing away, a pan of Armor 1 does, and the GM's "+" is back.
+  await cookDice({ 'system.sapped': false, 'system.giftDiceGiven': 1, 'system.extraDice.gift': false })
   const apron = await page.evaluate(async ({ id, tag, rolls, ms }) => {
     const a = game.actors.get(id)
     const { giftKeys } = await import(rolls)
     const root = () => document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
     const until = async fn => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
     const extraBox = () => root()?.querySelector('.pc-npc-gift input[name="system.giftDice.extraGift"]')
+    const toggle = () => root()?.querySelector('.pc-npc-gift [data-action="extraToggle"]')
+    const plus = () => root()?.querySelector('.pc-npc-gift button.pc-extra-add[data-action="extraToggle"]')
     const rowOf = item => root()?.querySelector(`[data-item-id="${item.id}"]`)
     const made = []
     const make = async (name, system) => {
@@ -778,18 +782,59 @@ try {
     }
     try {
       const apron = await make(`Apron ${tag}`, { giftDie: true })
-      const given = await until(() => rowOf(apron) && extraBox()?.closest('label')?.querySelector('.fa-lock')) && giftKeys(a).join() === 'gift1,extraGift' && a.system.extraDice?.fromItem === true
+      const given = await until(() => rowOf(apron) && extraBox()?.closest('label')?.querySelector('.fa-lock') && !toggle()) && giftKeys(a).join() === 'gift1,extraGift' && a.system.extraDice?.fromItem === true
       const lid = await make(`Lid shield ${tag}`, { armor: 1 })
       const shield = await until(() => rowOf(lid) && extraBox()) && giftKeys(a).join() === 'gift1,extraGift'
       const pan = await make(`Pan armor ${tag}`, { armor: 1 })
-      const armored = await until(() => rowOf(pan) && !extraBox()) && giftKeys(a).join() === 'gift1' && a.system.extraDice?.fromItem === false
+      const armored = await until(() => rowOf(pan) && !extraBox() && plus()) && giftKeys(a).join() === 'gift1' && a.system.extraDice?.fromItem === false
       return { given, shield, armored }
     } finally {
       const left = made.map(i => i.id).filter(x => a.items.has(x))
       if (left.length) await a.deleteEmbeddedDocuments('Item', left)
     }
   }, { id: cook.id, tag: PROBE_TAG, rolls: systemScript('sheet/rolls.mjs'), ms: scaled(8000) })
-  p.check(apron.given && apron.shield && apron.armored, 'an apron that gives a Gift Die gives them the extra die, with a lock, while they wear no body armor: a shield keeps it, armor takes it away', apron)
+  p.check(apron.given && apron.shield && apron.armored, "an apron that gives a Gift Die gives them the extra die, with a lock and no toggle for the GM, while they wear no body armor: a shield keeps it, armor takes it away and the GM's plus returns", apron)
+
+  // The GM's grant of the extra die (the maintainer's ruling, 2026-12-04: a GM-only "+" on their row, for
+  // a fifth die by the GM's word; docs/design.md, Magic for anyone who is no Princess). The "+" after their
+  // last die gives the extra box, unspent, with no lock and one more die to cast with; ticked, it is
+  // spent like any other; the "−" on its corner takes it away and its tick with it, and the "+" is back.
+  await cookDice({ 'system.sapped': false, 'system.giftDiceGiven': 1, 'system.extraDice.gift': false })
+  /**
+   * Their Gift Dice block as the GM sees it, once it reads as `want` ('give': the "+" alone; 'on': the
+   * grant with its box and "−"; 'off': the grant gone, the "+" back), with the keys a cast would use
+   * (rolls.mjs giftKeys); null until then.
+   */
+  const extraState = (want, timeout) => until(page, async ({ id, rolls, want }) => {
+    const a = game.actors.get(id)
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift`)
+    if (!el) return null
+    const box = el.querySelector('input[name="system.giftDice.extraGift"]')
+    const s = {
+      granted: a._source.system.extraDice?.gift === true,
+      tick: a._source.system.giftDice.extraGift === true,
+      keys: (await import(rolls)).giftKeys(a).join(),
+      box: Boolean(box),
+      checked: Boolean(box?.checked),
+      lock: Boolean(box?.closest('label')?.querySelector('.fa-lock')),
+      plus: Boolean(el.querySelector('button.pc-extra-add[data-action="extraToggle"]')),
+      minus: Boolean(el.querySelector('.pc-extra-die button.pc-extra-on[data-action="extraToggle"]'))
+    }
+    const plusAlone = s.plus && !s.box && !s.minus
+    const reads = { give: plusAlone, on: s.granted && s.box && s.minus && !s.plus, off: !s.granted && plusAlone }[want]
+    return reads ? s : null
+  }, { id: cook.id, rolls: systemScript('sheet/rolls.mjs'), want }, { timeout })
+  const plusFirst = await extraState('give', 8000)
+  if (plusFirst) await cookSheet.locator('.pc-npc-gift button.pc-extra-add[data-action="extraToggle"]').click()
+  const extraOn = plusFirst && await extraState('on', 10000)
+  p.check(plusFirst?.keys === 'gift1' && Boolean(extraOn) && extraOn.keys === 'gift1,extraGift' && !extraOn.checked && !extraOn.tick && !extraOn.lock,
+    "the GM's plus after their last die gives them the extra die: its box drawn unspent with the minus on it and no lock, one more die to cast with, the plus gone", { plusFirst, extraOn })
+  if (extraOn) await cookSheet.locator('input[name="system.giftDice.extraGift"]').check()
+  const extraSpent = extraOn && await until(page, (id) => game.actors.get(id)._source.system.giftDice.extraGift === true || null, cook.id, { timeout: 8000 })
+  if (extraSpent) await cookSheet.locator('.pc-npc-gift .pc-extra-die button.pc-extra-on[data-action="extraToggle"]').click()
+  const extraOff = extraSpent && await extraState('off', 10000)
+  p.check(Boolean(extraSpent) && Boolean(extraOff) && !extraOff.tick && extraOff.keys === 'gift1',
+    "the extra die ticked is spent like any other; the GM's minus takes it away and unticks it, and the plus returns", { extraSpent, extraOff })
 
   // A goodie they carry (goodies.mjs bakeGoodie): its cast eats it, the spell's card posted with no Undo record.
   const goodieId = await page.evaluate(async ({ id, goodies }) => (await (await import(goodies)).bakeGoodie(game.actors.get(id), { spell: { name: 'Ladle Light', range: '', save: '', text: '' }, sum: 4, dice: 1 }))?.id ?? null, { id: cook.id, goodies: systemScript('sheet/goodies.mjs') })
@@ -801,7 +846,7 @@ try {
   // A player who owns them: no number to set, and no block while they have no dice and are not Sapped;
   // two boxes once the GM gives two. A number slipped into their form beside a tick is dropped, the tick kept.
   const cookOwner = await probeUser(p, page, 'npc-owner')
-  await cookDice({ [`ownership.${cookOwner.id}`]: 3, 'system.giftDiceGiven': 0, 'system.sapped': false })
+  await cookDice({ [`ownership.${cookOwner.id}`]: 3, 'system.giftDiceGiven': 0, 'system.sapped': false, 'system.extraDice.gift': false })
   const player = await p.pageAs(cookOwner.name)
   await player.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), cook.id)
   await player.locator(`.pc-npc-sheet[id*="${cook.id}"]`).waitFor({ state: 'visible', timeout: scaled(15000) })
@@ -813,10 +858,10 @@ try {
   const shownTwo = await until(player, (id) => {
     const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
     const boxes = el?.querySelectorAll('.pc-npc-gift input[name^="system.giftDice."]').length ?? 0
-    return boxes === 2 ? { boxes, number: Boolean(el.querySelector('input[name="system.giftDiceGiven"]')) } : null
+    return boxes === 2 ? { boxes, number: Boolean(el.querySelector('input[name="system.giftDiceGiven"]')), toggle: Boolean(el.querySelector('[data-action="extraToggle"]')) } : null
   }, cook.id, { timeout: 10000 })
-  p.check(unshown.editable && !unshown.block && !unshown.number && Boolean(shownTwo) && !shownTwo.number,
-    "a player who owns them sees no Gift Dice block while they have none, then two boxes once the GM gives two, and never the GM's number", { unshown, shownTwo })
+  p.check(unshown.editable && !unshown.block && !unshown.number && Boolean(shownTwo) && !shownTwo.number && !shownTwo.toggle,
+    "a player who owns them sees no Gift Dice block while they have none, then two boxes once the GM gives two, and never the GM's number or the GM's plus", { unshown, shownTwo })
   await player.evaluate((id) => {
     const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
     const tick = el?.querySelector('input[name="system.giftDice.gift1"]')
@@ -833,6 +878,44 @@ try {
     return s.giftDice.gift1 === true ? { given: s.giftDiceGiven } : null
   }, cook.id, { timeout: 10000 })
   p.check(slipped?.given === 2, "a number a player slips into the form is dropped, the GM's kept, while the tick beside it is written", slipped)
+
+  // The GM's grant of the extra die, seen by that player: a box of theirs to tick, with no toggle. The grant
+  // is a Game Master's alone (the maintainer's ruling, 2026-12-04): a toggle forged into their sheet and
+  // pressed does nothing, and a grant slipped into their form is dropped while the tick beside it is written.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.extraDice.gift': true }), cook.id)
+  const playerExtra = await until(player, (id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const box = el?.querySelector('.pc-npc-gift input[name="system.giftDice.extraGift"]')
+    if (!box) return null
+    return {
+      boxes: el.querySelectorAll('.pc-npc-gift input[name^="system.giftDice."]').length,
+      toggle: Boolean(el.querySelector('[data-action="extraToggle"]')),
+      lock: Boolean(box.closest('label')?.querySelector('.fa-lock'))
+    }
+  }, cook.id, { timeout: 10000 })
+  await player.evaluate((id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const content = el?.querySelector('.window-content')
+    const forged = document.createElement('button')
+    forged.type = 'button'
+    forged.dataset.action = 'extraToggle'
+    content?.append(forged)
+    forged.click()
+    const tick = el?.querySelector('input[name="system.giftDice.gift2"]')
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.name = 'system.extraDice.gift'
+    input.checked = false
+    content?.append(input)
+    if (tick) tick.checked = true
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, cook.id)
+  const extraHeld = await until(page, (id) => {
+    const s = game.actors.get(id)._source.system
+    return s.giftDice.gift2 === true ? { granted: s.extraDice.gift } : null
+  }, cook.id, { timeout: 10000 })
+  p.check(playerExtra?.boxes === 3 && !playerExtra.toggle && !playerExtra.lock && extraHeld?.granted === true,
+    "a player who owns them sees the GM's extra die as a box of theirs with no toggle; a toggle forged and pressed does nothing, and a grant slipped into their form is dropped while the tick beside it is written", { playerExtra, extraHeld })
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)

@@ -16,8 +16,9 @@
 // away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
 // on the Virtues page, and the random curse ticks one and posts its card. A throwaway Princess's load ticks and
 // unticks Weary and shows the Encumbered chip, Overloaded past double. An emptied Heart Points box goes back
-// to its number; her Armor set from a token is the value typed over it, and goes back to what she wears
-// when it lands there (core's hook seeing the cleared value), writing nothing when nothing changes; a page
+// to its number; her Armor set from a token or typed in the shield's box is the value typed over it, and goes
+// back to what she wears when it lands there (core's hook seeing the cleared value), writing nothing when
+// nothing changes (the box then drawn back to her number); a page
 // coming on in an open sheet (Creation, New level) sits under the head; the picker with no row shown
 // answers nothing; with Damage and Wounds off the dashboard's damage does nothing. With the GM's Self-Care
 // award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled, greyed, tipped; a click
@@ -361,6 +362,54 @@ try {
     return result
   }, id)
   p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she carries gives clears the override, never below 0, and the row still fits", armorSteps)
+  // A number typed in the shield's box (the maintainer's ruling, 2026-12-04; docs/design.md, A Princess's
+  // Armor): what she wears, typed over a value set by hand, clears it (the shield not dashed, no arrow), as
+  // the token and the steps do; any other number is kept as typed; an emptied box gives it back; and a
+  // number that changes nothing writes nothing, the box drawn back to the Armor she shows (a typed fraction
+  // does not stay in it). A weightless sauce pot of Armor 2 is carried for the check, so what she wears is 2 or 3.
+  const typedArmor = await page.evaluate(async ({ id, ms }) => {
+    const a = game.actors.get(id)
+    const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    const box = () => sheet()?.querySelector('input.pc-armor-input')
+    const dashed = () => Boolean(sheet()?.querySelector('.pc-shield.pc-armor-overridden'))
+    const arrow = () => Boolean(sheet()?.querySelector('.pc-armor-reset'))
+    const type = text => {
+      const input = box()
+      if (!input) return false
+      input.value = text
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    }
+    await a.update({ 'system.armor.override': null })
+    const [pot] = await a.createEmbeddedDocuments('Item', [{ name: 'Sauce pot armor', type: 'item', system: { armor: 2, weight: 0 } }])
+    const out = {}
+    try {
+      const worn = Number(a.system.armor.worn) || 0
+      out.worn = worn >= 2 && a.system.armor.override === null
+      // A value set by hand over it, then what she wears typed: cleared.
+      await a.update({ 'system.armor.override': worn + 1 })
+      out.pinned = await until(() => box()?.value === String(worn + 1) && dashed() && arrow())
+      out.typedWorn = type(String(worn)) && await until(() => a.system.armor.override === null && Number(a.system.armor.value) === worn && !dashed() && !arrow() && box()?.value === String(worn))
+      // Another number typed: kept as typed, the shield dashed and the arrow shown.
+      out.typedOther = type(String(worn + 2)) && await until(() => a.system.armor.override === worn + 2 && dashed() && arrow() && box()?.value === String(worn + 2))
+      // An emptied box gives it back.
+      out.emptied = type('') && await until(() => a.system.armor.override === null && !dashed() && !arrow() && box()?.value === String(worn))
+      // What she wears, typed as a fraction with nothing set by hand: no write, and the box shows her number again.
+      let writes = 0
+      const onUpdate = Hooks.on('updateActor', doc => { if (doc.id === id) writes++ })
+      const typed = type(`${worn}.5`)
+      const shown = await until(() => box()?.value === String(worn))
+      await new Promise(resolve => setTimeout(resolve, 300))
+      Hooks.off('updateActor', onUpdate)
+      out.noWrite = typed && shown && writes === 0 && a.system.armor.override === null && !dashed()
+    } finally {
+      await a.update({ 'system.armor.override': null })
+      if (a.items.has(pot.id)) await a.deleteEmbeddedDocuments('Item', [pot.id])
+    }
+    return out
+  }, { id, ms: scaled(5000) })
+  p.check(Object.values(typedArmor).every(Boolean), "her Armor typed in the shield's box: what she wears clears a value set by hand (not dashed, no arrow), another number is kept as typed, an emptied box gives it back, and a number that changes nothing writes nothing and is drawn back to hers", typedArmor)
   // Her Armor set from a token (core's HUD or a bar set to Armor, PumpkinActor modifyTokenAttribute): it
   // goes in as the value typed over it, 0 included, and a change of so many counts from the Armor she
   // shows. A number that lands on what she wears clears it instead, as the shield's steps do, and one that

@@ -41,17 +41,23 @@
   </div>
   {{#if magic}}
   {{!-- Their Gift Dice: the GM's number (a GM's alone), a box for each die, ticked spent and unticked by hand (they have no
-        Rest), and Sapped, her rule. Shown while they have dice or are Sapped, and always to a GM. --}}
+        Rest), and Sapped, her rule. Shown while they have dice or are Sapped, and always to a GM. The extra die as her sheet
+        draws hers: a GM's round "+" after the last die grants it, the "−" on the granted box's corner takes it away, a lock
+        while Robes & Hats give it with no grant (the maintainer's ruling, 2026-12-04). --}}
   <div class="pc-npc-gift">
     <div class="pc-npc-list-top"><span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.GiftDice"}}</span></div>
     <div class="pc-npc-gift-row">
       {{#if magic.gm}}<label class="pc-doc-field pc-npc-given" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.GivenTip'}}"><span>{{localize "PUMPKINCOACH.Npc.Given"}}</span><input type="number" name="system.giftDiceGiven" value="{{magic.given}}" min="0" max="{{magic.max}}" step="1"></label>{{/if}}
       <div class="pc-npc-gift-dice">
         {{#each magic.dice}}
-        <label class="pc-npc-tick pc-npc-die"{{#if extra}} data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.ExtraFromItem'}}"{{/if}}><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"> {{label}}{{#if extra}} <i class="fa-solid fa-lock" inert></i>{{/if}}</label>
+        {{#if extra}}<span class="pc-extra-die">{{/if}}
+        <label class="pc-npc-tick pc-npc-die"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"> {{label}}{{#if locked}} <i class="fa-solid fa-lock" inert></i>{{/if}}</label>
+        {{#if take}}<button type="button" class="pc-extra-grant pc-extra-on" data-action="extraToggle" aria-label="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}
+        {{#if extra}}</span>{{/if}}
         {{else}}
         <span class="pc-hint">{{localize "PUMPKINCOACH.Npc.NoneGiven"}}</span>
         {{/each}}
+        {{#if magic.give}}<button type="button" class="pc-extra-grant pc-extra-add" data-action="extraToggle" aria-label="{{localize 'PUMPKINCOACH.Npc.ExtraGive'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.ExtraGive'}}" aria-pressed="false"><i class="fa-solid fa-plus" inert></i></button>{{/if}}
       </div>
       <label class="pc-npc-tick pc-npc-sapped" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.SappedTip'}}"><input type="checkbox" name="system.sapped"{{#if magic.sapped}} checked{{/if}}> {{localize "PUMPKINCOACH.Sheet.Sapped"}}</label>
     </div>

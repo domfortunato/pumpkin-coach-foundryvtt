@@ -150,6 +150,10 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       // (rulebook/world-actors.mjs ACTOR_ADDED_SINCE_FIRST).
       giftDiceGiven: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_GIVEN_GIFT, initial: 0 }),
       giftDice: ticks(GIFT_DICE),
+      // The extra Gift Die by the GM's word, her sheet's grant (the maintainer's ruling, 2026-12-04:
+      // a GM-only "+" on their Gift Dice row; docs/design.md, Magic for anyone who is no Princess).
+      // Hers also holds the Bonus Heart Die; they have no Heart Dice, so only `gift` is here.
+      extraDice: new fields.SchemaField({ gift: bool() }),
       sapped: bool(),
       notes: html()
     }
@@ -157,11 +161,12 @@ export class NpcData extends foundry.abstract.TypeDataModel {
 
   /**
    * The extra Gift Die their Robes & Hats give while they wear no body armor, her rule
-   * (giftDieFromItems): `extraDice.fromItem`, the place hasExtra reads hers, derived only.
+   * (giftDieFromItems): `extraDice.fromItem`, derived only, added beside the GM's stored grant as
+   * CharacterData adds hers, so hasExtra reads both in one place.
    */
   prepareDerivedData () {
     super.prepareDerivedData()
-    this.extraDice = { fromItem: giftDieFromItems(this.parent?.items?.contents ?? []) }
+    this.extraDice.fromItem = giftDieFromItems(this.parent?.items?.contents ?? [])
   }
 }
 

@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -426,14 +426,25 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         if (!looks.open && !event.target.closest('a, button')) looks.open = true
       })
     }
-    // The shield's number is no form field: typing one sets it by hand (`armor.override`), and an
-    // empty box gives it back to what she wears (Air Bladder's armor input).
+    // The shield's number is no form field: typing one sets her Armor by hand (`armor.override`), and an
+    // emptied box gives it back to what she wears (Air Bladder's armor input), as typing what she wears
+    // does: the token's rule and the steps' (armorOverrideFor; the maintainer's ruling, 2026-12-04;
+    // docs/design.md, A Princess's Armor). Any other number is kept as typed. It joins the steps' queue
+    // for her and reads her inside the job, so a step and a typed number land in the order made. A number
+    // that changes nothing writes nothing; no update then draws the sheet again, so the handler puts the
+    // box back to the Armor she shows (a typed 1.5 or 01 would stay in it).
     el.querySelector('input.pc-armor-input')?.addEventListener('change', event => {
       event.stopPropagation()
       if (!this.isEditable) return
-      const raw = event.currentTarget.value.trim()
-      const n = Math.max(0, Math.trunc(Number(raw)) || 0)
-      this.actor.update({ 'system.armor.override': raw === '' ? null : n })
+      const input = event.currentTarget
+      const raw = input.value
+      const actor = this.actor
+      serial(`armor:${actor.uuid}`, () => {
+        const armor = actor.system.armor ?? {}
+        const write = armorOverrideTyped(raw, armor)
+        if (write !== undefined) return actor.update({ 'system.armor.override': write })
+        if (input.isConnected) input.value = String(Number(armor.value) || 0)
+      })
     })
     // Her curses' ticks have no name: they write through their own handler, never the form.
     bindCurseTicks(this)
@@ -776,14 +787,19 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /**
    * The toggle on a granted die: the extra Gift Die (a magic item, the GM's word) or the Bonus Heart
-   * Die (row "heart": the GM's alone). Given unspent; taken away, its tick goes with it.
+   * Die (row "heart": the GM's alone). Given unspent; taken away, its tick goes with it, unless Robes
+   * & Hats still give her the extra Gift Die's box (the NPC sheet's toggle does the same).
    */
   static #onExtraToggle (_event, target) {
     const row = target.dataset.row
     if (!['heart', 'gift'].includes(row)) return
     if (row === 'heart' && !game.user.isGM) return
-    const on = !this.actor.system.extraDice?.[row]
-    return this.actor.update({ [`system.extraDice.${row}`]: on, ...(row === 'heart' ? { [`system.heartDice.${BONUS_HEART}`]: false } : {}) })
+    const extra = this.actor.system.extraDice
+    const on = !extra?.[row]
+    const tick = row === 'heart'
+      ? { [`system.heartDice.${BONUS_HEART}`]: false }
+      : (extra?.fromItem ? {} : { [`system.giftDice.${GIFT_DICE[GIFT_DICE.length - 1]}`]: false })
+    return this.actor.update({ [`system.extraDice.${row}`]: on, ...tick })
   }
 
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */
@@ -831,8 +847,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /** The circular arrow on the shield: her Armor goes back to what she wears. */
+  /** The circular arrow: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */
   static #onArmorReset () {
-    return this.actor.update({ 'system.armor.override': null })
+    const actor = this.actor
+    return serial(`armor:${actor.uuid}`, () => actor.update({ 'system.armor.override': null }))
   }
 
   /** The hand on an armor or shield's row: equipped or not, and her Armor follows. */

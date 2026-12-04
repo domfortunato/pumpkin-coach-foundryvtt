@@ -30,8 +30,9 @@ export const usableKeys = (keys, level, extra = false) => {
  * (usableKeys). Anyone else's by the number the Game Master gave them (the maintainer's ruling,
  * 2026-12-04: "GM should be able to just assign gift dice to a character"; docs/design.md, Magic for
  * anyone who is no Princess): never by level, and none at 0. Each has the extra box while they have
- * it (system-fields.mjs hasExtra: a grant on her sheet, or Robes & Hats worn with no body armor,
- * worked out by the model's prepareDerivedData), so `system` must be the prepared data, never `_source`.
+ * it (system-fields.mjs hasExtra: a grant on her sheet or the GM's on theirs, or Robes & Hats worn
+ * with no body armor, worked out by the model's prepareDerivedData), so `system` must be the prepared
+ * data, never `_source`.
  * @param {string} type    the actor's type
  * @param {object} system  its prepared system data
  */

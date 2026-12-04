@@ -101,7 +101,7 @@ export const actorDigest = (source, initial = noDefaults) => {
  * by the fleet, 2026-12-03, when `curses` was added).
  */
 const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells', 'goodie'] }
-const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses', 'giftDiceGiven', 'giftDice', 'sapped'] }
+const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses', 'giftDiceGiven', 'giftDice', 'extraDice', 'sapped'] }
 
 /** Version 0.1.0's digest: the whole system data, keys in a stable order. */
 const firstDigest = source => {

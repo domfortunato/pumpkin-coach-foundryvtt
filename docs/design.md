@@ -34,13 +34,34 @@ change and the content policy, which every note here assumes ("see Content polic
     the cast card serve both) and `sapped`. `giftKeysOf(type, system)` (pure, `dice-track.mjs`;
     `rolls.mjs giftKeys` calls it) gives a Princess her boxes by level and anyone else the first
     `giftDiceGiven` boxes, none at 0 (her `usableKeys` never goes below one die, which a monster
-    with no magic must not get). The three fields are named in the legacy seals
-    (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as unchanged.
+    with no magic must not get). The four fields (with `extraDice`, below) are named in the legacy
+    seals (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as
+    unchanged.
   - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
     no body armor (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
     as `extraDice.fromItem`, derived only, the place `hasExtra` reads hers, so one rule serves both.
-    The GM's own grant of the extra die (her sheet's "+") is not offered: the GM's number does that
-    work. An NPC's Armor number is no body armor: only things with Armor count, as for her.
+    An NPC's Armor number is no body armor: only things with Armor count, as for her.
+  - **The GM's grant of the extra die** (the maintainer's ruling, 2026-12-04, asked whether the GM
+    may give an NPC the fifth die by hand: yes, the GM's alone, the same round toggle as hers; it
+    overrules the first build, where her "+" was not offered and the GM's number did that work).
+    `NpcData.extraDice.gift` is stored, initial false, with only `gift`: they have no Heart Dice, so
+    no Bonus Die. `prepareDerivedData` adds `fromItem` beside it rather than replacing the object,
+    so `hasExtra` and `giftKeysOf` read both as hers, and `extraDice` is named in the legacy seals.
+    Her sheet's toggle is ported (`extraToggle`; `pc-extra-add`, and `pc-extra-on` inside
+    `.pc-extra-die`, NPC-scoped rules beside hers). A Game Master who may edit them gets a round "+"
+    after the last die while they have no extra, and the "−" on the granted box's corner. Robes &
+    Hats with no grant keep the lock and get no toggle; a grant over them shows the "−", as on her
+    sheet, and taking it away leaves the item's box and its tick. The "+" shows at 0 given too: the
+    extra stands apart from the number as hers does from her level, Robes & Hats already give a lone
+    extra at 0, and the block always shows to a GM. The die comes unspent, and taken away its tick
+    goes with it unless Robes & Hats still give the box (the lowering rule: a die given again comes
+    unspent). Her own toggle had left her extra Gift Die's tick behind though its comment said
+    otherwise (found by this change's review); it now unticks it the same way. The action does
+    nothing for anyone but a GM, even from a forged button, and a submit from anyone else carrying
+    `system.extraDice` is dropped and drawn back; the model does not refuse it, as for the number. A
+    player who owns them sees the box once given, with a tip that the GM gave it, and no toggle.
+    Tips: `Npc.ExtraGive`, `Npc.ExtraTake`, `Npc.ExtraGiven`. The change log still covers only
+    Princesses.
   - **The GM's number is a GM's alone**: the input shows only to a Game Master, and the submit
     drops a crafted form's number from anyone else and holds a GM's to 0 to 4. Core's clean has
     already held a typed 9 to 4 when the guard reads the submit, so the guard compares the box's
@@ -57,7 +78,8 @@ change and the content policy, which every note here assumes ("see Content polic
     while they have Gift Dice or are Sapped (Sapped saps a relic's own dice too, so it must show with
     no Gift Dice of their own), and always to a Game Master, who sets the number. It is plain: the
     GM's number as the fields above it, the dice and Sapped as the Ailments' ticks (I to IV, and
-    "Extra" with a lock and a tip while Robes & Hats give it).
+    "Extra" with a lock and a tip while Robes & Hats give it, or the GM's "−" while the GM gave
+    it).
   - **The things list is her Purse's**, ported, not invented: things and spells together in their
     stored order, each row's kind glyph (or the GM's own picture), Air Bladder's "Scroll — " and
     "Spell — " prefixes, a thing's own dice as a chip (a grimoire's, their own Gift Dice), the cast,
@@ -83,8 +105,10 @@ change and the content policy, which every note here assumes ("see Content polic
     says their dice are used up until the GM gives them back, not until a Rest, and that they are
     Sapped now; the cast dialog's Sapped line and the warning with no dice left are theirs too, and
     one the GM has given none is told the GM sets the number, not that their dice are spent.
-  - **Not built**: no Gift Dice roll on their sheet. Hers is for her Gift's abilities and reads her
-    Gift's Mishaps table; they have no Gift, so their dice are spent by casting.
+  - **Not built, and ruled so**: no Gift Dice roll on their sheet. Hers is for her Gift's abilities
+    and reads her Gift's Mishaps table; they have no Gift, so their dice are spent by casting. Asked
+    whether a plain roll (or a GM-only one) should be added, the maintainer kept casting only
+    (2026-12-04): a GM who wants a free roll types it in the chat.
   - **Unchanged around it**: the change log tells a Princess's changes only, the dashboard lists
     Princesses only, a spell is not given and an NPC neither gives nor shops, and the load is a
     Princess's alone (`NpcData` works out no load). The item sheet writes and takes pages on any
@@ -141,15 +165,24 @@ change and the content policy, which every note here assumes ("see Content polic
   override only for a whole source (`options.partial` false). Review #6 found that a write of
   `system.armor.value` alone, as from the Token HUD, had pinned an override for any number above 0
   and lost a 0. A token bar set to Armor is deliberate instead: the system's Actor's
-  `modifyTokenAttribute` writes the number, 0 included, as `armor.override`, as the sheet's box does
+  `modifyTokenAttribute` writes the number, 0 included, as `armor.override`, as the sheet's box pins one
   (a change of so many is counted from the Armor she shows). A number that lands on what she wears
   clears the override instead (the maintainer's ruling, 2026-12-04, asked after review #6), as the
   − and + steps do: one rule for both, `armorOverrideFor` in `system-fields.mjs`, pure and tested,
   which also writes nothing when nothing would change. It honours core's `modifyTokenAttribute`
   hook as core's own method does, with the write it will make (null when it clears), and the
-  shield's arrow gives the value back. The number typed in the shield's box on the sheet is still
-  kept as typed, even one equal to what she wears: the ruling named the token, and an emptied box is
-  the sheet's own way back. NPCs keep a plain Armor number: the book gives monsters Armor as a
+  shield's arrow gives the value back. **A number typed in the shield's box follows the same rule**
+  (the maintainer's ruling, 2026-12-04, asked whether typing her worn Armor into the box should
+  clear the override: yes, as the token does; until then a typed number was kept as typed, even one
+  equal to what she wears). A number equal to what she wears clears the override, any other is kept
+  as typed, and an emptied box counts as what she wears: it clears an override, even one equal to
+  it, and writes nothing when there is none (`armorOverrideTyped`, pure and tested). The box's write,
+  the − and + steps and the arrow share one queue for her (`serial`, keyed `armor:` and her uuid)
+  and read her inside the job, so they land in the order made (the review of 2026-12-04 found the
+  arrow outside it). A number that changes nothing writes nothing; no update then draws the sheet
+  again, so the handler sets the box back to the Armor she shows (a typed fraction or a leading
+  zero would stay in it, and an emptied box with nothing set by hand had stayed blank). The change
+  log tells a typed clear as it tells the arrow's: both write null to `armor.override`. NPCs keep a plain Armor number: the book gives monsters Armor as a
   stat. The shield sits right of the word Armor, **between its own − and + steps** (the
   maintainer's ask, 2026-12-04; `armorStep`): neither sibling steps Armor (Air Bladder's is a bare
   input, Base Knavery steps HP and wounds), so they copy the in-house Heart Points steps, a sign on
@@ -1395,7 +1428,9 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   sheet). An unspent die stays as it was (a player may still spend it by hand), and a GM's boxes are
   never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
   `main.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes core
-  disables anyway, is greyed the same way: the die is held from every player.
+  disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
+  whether that look should change (a live trial of a lock on each die, or the plain spent look,
+  was offered), the maintainer kept it as built (2026-12-04).
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small

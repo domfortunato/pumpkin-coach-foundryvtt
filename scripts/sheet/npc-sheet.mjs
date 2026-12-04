@@ -10,7 +10,7 @@
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
-import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, rollFormula } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { giftKeys, postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
@@ -61,6 +61,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemRecharge: editable(NpcSheet.#onItemRecharge),
       itemInto: editable(NpcSheet.#onItemInto),
       curseRoll: editable(NpcSheet.#onCurseRoll),
+      extraToggle: editable(NpcSheet.#onExtraToggle),
       openImport: NpcSheet.#onOpenImport
     }
   }
@@ -80,12 +81,25 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * The GM's number of Gift Dice is held to 0 to 4 and written only by a Game Master (a crafted form
    * from anyone else is dropped); lowered, the ticks of the boxes past it go with it, as her Self-Care
-   * dice's do. A change dropped here or in _processFormData is drawn back when no update redraws the
-   * sheet (form-numbers.mjs submitRestoring).
+   * dice's do. The GM's grant of the extra die is a Game Master's alone too: no field of the form
+   * carries it (the toggle is an action), so one a crafted form from anyone else carries is dropped.
+   * A change dropped here or in _processFormData is drawn back when no update redraws the sheet
+   * (form-numbers.mjs submitRestoring).
    */
   _processSubmitData (event, form, submitData, options) {
-    const refused = this.#guardGiven(form, submitData)
-    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), refused)
+    const given = this.#guardGiven(form, submitData)
+    const extra = this.#guardExtra(submitData)
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), given || extra)
+  }
+
+  /**
+   * The guard on the GM's grant of the extra die (the maintainer's ruling, 2026-12-04; docs/design.md,
+   * Magic for anyone who is no Princess): whether it dropped one a user who is no Game Master sent.
+   */
+  #guardExtra (submitData) {
+    if (game.user.isGM || foundry.utils.getProperty(submitData, 'system.extraDice') === undefined) return false
+    foundry.utils.deleteProperty(submitData, 'system.extraDice')
+    return true
   }
 
   /**
@@ -158,16 +172,39 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * The Gift Dice block: shown while they have Gift Dice or are Sapped, and always to a Game Master,
    * who sets how many (docs/design.md, Magic for anyone who is no Princess); null when hidden. Each
    * box is ticked and unticked by hand: they have no Rest, so the GM gives a die back by unticking it.
+   *
+   * The extra die, as her sheet draws hers (the maintainer's ruling, 2026-12-04: a GM-only "+" on their
+   * row, for a fifth die by the GM's word): a Game Master who may edit them gets the "+" after the last
+   * die while they have no extra (at 0 given too: the extra stands apart from the number, as hers does
+   * from her level, and Robes & Hats already give a lone extra at 0), and the "−" on the granted box.
+   * Robes & Hats with no grant lock it, with no toggle; a grant over them shows the "−", as on her sheet.
+   * Anyone else sees the box only while they have it, and no toggle.
    */
   #magicView (source, keys) {
     const gm = game.user.isGM
     const sapped = Boolean(source.sapped)
     if (!gm && !keys.length && !sapped) return null
+    const grants = gm && this.isEditable
+    const granted = Boolean(source.extraDice?.gift)
+    const fromItem = !granted && Boolean(this.actor.system.extraDice?.fromItem)
+    const extraKey = GIFT_DICE[MAX_GIVEN_GIFT]
     return {
       gm,
       given: givenGiftOf(source),
       max: MAX_GIVEN_GIFT,
-      dice: keys.map((key, i) => ({ key, extra: key === GIFT_DICE[MAX_GIVEN_GIFT], label: key === GIFT_DICE[MAX_GIVEN_GIFT] ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i], checked: Boolean(source.giftDice?.[key]) })),
+      dice: keys.map((key, i) => {
+        const extra = key === extraKey
+        return {
+          key,
+          extra,
+          label: extra ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i],
+          checked: Boolean(source.giftDice?.[key]),
+          locked: extra && fromItem,
+          take: extra && granted && grants,
+          tip: extra ? L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven') : ''
+        }
+      }),
+      give: grants && !hasExtra(this.actor.system, 'gift'),
       sapped
     }
   }
@@ -265,6 +302,20 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
   static #onCurseRoll () {
     return rollCurse(this.actor)
+  }
+
+  /**
+   * The GM's grant of their extra Gift Die (the maintainer's ruling, 2026-12-04; docs/design.md, Magic
+   * for anyone who is no Princess), her sheet's extraToggle ported: a Game Master's alone, so a forged
+   * button pressed by anyone else does nothing. Given unspent; taken away, its tick goes with it, as
+   * the ticks past a lowered number do, so a die given again later comes unspent. While Robes & Hats
+   * still give the box, it stays through the change, and so does its tick.
+   */
+  static #onExtraToggle () {
+    if (!game.user.isGM) return undefined
+    const extra = this.actor.system.extraDice
+    const tick = extra?.fromItem ? {} : { [`system.giftDice.${GIFT_DICE[MAX_GIVEN_GIFT]}`]: false }
+    return this.actor.update({ 'system.extraDice.gift': !extra?.gift, ...tick })
   }
 
   static #onOpenImport () {

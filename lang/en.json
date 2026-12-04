@@ -967,6 +967,9 @@
       "NoneGiven": "None given.",
       "SappedTip": "Sapped (a Magic Mishap): while it is ticked, a Gift Die showing 3 is used up too, theirs and their magic things' own alike. Untick it when the Mishap is over.",
       "ExtraFromItem": "A thing they carry gives this extra die while they wear no armor.",
+      "ExtraGiven": "The Game Master gave them this extra die.",
+      "ExtraGive": "Give them the extra die (a magic item, or the GM's word).",
+      "ExtraTake": "Take their extra die away.",
       "GiftDiceHint": "A die that shows 4 to 6 when they cast is spent, and a 3 too while they are Sapped. They have no Rest: untick a spent die to give it back.",
       "NoGiftDice": "{name} has no Gift Dice left. The Game Master gives them back by unticking them on the sheet.",
       "NoGiftDiceGiven": "{name} has no Gift Dice. The Game Master sets how many on the sheet."

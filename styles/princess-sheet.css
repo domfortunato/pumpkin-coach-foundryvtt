@@ -1256,6 +1256,15 @@
 .pc-npc .pc-npc-given input { width: 56px; }
 .pc-npc .pc-npc-gift-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 28px; }
 .pc-npc .pc-npc-die .fa-lock { font-size: 11px; opacity: 0.65; }
+/* The GM's grant of their extra Gift Die (the maintainer's ruling, 2026-12-04): her sheet's small round
+   toggle, ported. The "+" after their last die; the "−" on the granted box's corner, in room the box
+   keeps for it so it covers no word. The window is named to undo the themed button frame, as for the
+   rows' buttons below. */
+.pc-npc .pc-extra-die { position: relative; display: inline-flex; }
+.pc-npc .pc-extra-die:has(> .pc-extra-on) { padding-right: 12px; }
+.pc-npc-sheet.application > .window-content .pc-extra-grant { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; min-height: 18px; padding: 0; display: grid; place-items: center; border: 1px solid var(--pc-accent); border-radius: 50%; background: var(--pc-paper-color); color: var(--pc-ink); font-size: 9px; line-height: 1; box-shadow: none; cursor: pointer; z-index: 1; }
+.pc-npc-sheet.application > .window-content .pc-extra-grant:hover, .pc-npc-sheet.application > .window-content .pc-extra-grant:focus-visible { background: var(--pc-accent); box-shadow: none; }
+.pc-npc-sheet.application > .window-content .pc-extra-grant.pc-extra-add { position: static; }
 .pc-npc .pc-npc-gift-hint { margin: 4px 0 0; }
 .pc-npc .pc-npc-name-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
 .pc-npc .pc-npc-name-cell .pc-npc-name { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
