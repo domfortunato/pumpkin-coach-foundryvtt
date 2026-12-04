@@ -4,8 +4,9 @@
 // opens it; its stock has the kit, the purse, weapons, armor and every Gift's items as aisles, all
 // priced, and a "Market: …" table of the GM's joins as an aisle of its own. Buy, clicked for a rolled
 // Princess, takes her coins and adds the item, flagged as bought; a second of the same stacks; the
-// GM's Take costs nothing; a price the GM sets wins (and is put back). Invented rows only, for the
-// GM's table: nothing from the books is printed.
+// GM's Take costs nothing; a price the GM sets wins (and is put back). The open shop is drawn again
+// for her coins changed elsewhere and a row added to the GM's table, but not under the search box's
+// focus. Invented rows only, for the GM's table: nothing from the books is printed.
 import { PROBE_TAG, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
 
 const p = probe('dev:market', { watchdogMs: 300000 })
@@ -100,6 +101,49 @@ try {
   p.check(api.noteFacts, "the market's note keeps its facts (took, the item), for every reader's own language", api.noteFacts)
   p.check(api.stacked, 'a second of the same bought thing stacks onto the first')
   p.check(api.price === 3 && api.restored, "a price the GM sets wins (and the GM's prices are put back)", { price: api.price, restored: api.restored })
+
+  // The open shop is drawn again for a change made elsewhere (market-app.mjs registerMarketHooks): her
+  // coins changed through the document, a row added to the GM's table. Not while the search box has the
+  // focus: what is typed there stays, and so does the focus.
+  const coinWas = await page.evaluate(async ({ id, market }) => {
+    const { coinItem } = await import(market)
+    const coin = coinItem(game.actors.get(id))
+    return coin ? { id: coin.id, quantity: coin._source.system.quantity } : null
+  }, { id, market })
+  p.check(Boolean(coinWas), 'she has a coin item to count from', Boolean(coinWas))
+  if (coinWas) {
+    p.cleanup(() => page.evaluate(({ id, coin }) => game.actors.get(id)?.items.get(coin.id)?.update({ 'system.quantity': coin.quantity }), { id, coin: coinWas }))
+    const coinsText = () => page.evaluate(() => document.querySelector('#pumpkin-coach-market .pc-market-coins')?.textContent.trim() ?? null)
+    const shown = await coinsText()
+    await page.evaluate(({ id, coin }) => game.actors.get(id).items.get(coin.id).update({ 'system.quantity': Number(coin.quantity || 0) + 5 }), { id, coin: coinWas })
+    await page.waitForTimeout(scaled(600))
+    const redrawn = await until(page, async ({ id, market }) => {
+      const { coinsOf } = await import(market)
+      const want = game.i18n.format('PUMPKINCOACH.Market.Coins', { n: coinsOf(game.actors.get(id)) })
+      return document.querySelector('#pumpkin-coach-market .pc-market-coins')?.textContent.trim() === want || null
+    }, { id, market }, { timeout: 3000 })
+    p.check(Boolean(redrawn) && shown !== await coinsText(), 'the open shop shows her coins changed through the document, not only by its own Buy', { redrawn: Boolean(redrawn) })
+  }
+
+  const rowId = await page.evaluate(async ({ tableId, tag }) => (await game.tables.get(tableId).createEmbeddedDocuments('TableResult', [{ type: 'text', name: `${tag} whisk`, range: [9, 9], weight: 1 }]))[0]?.id ?? null, { tableId, tag: PROBE_TAG })
+  if (rowId) p.cleanup(() => page.evaluate(({ tableId, rowId }) => game.tables.get(tableId)?.results.get(rowId)?.delete(), { tableId, rowId }))
+  await page.waitForTimeout(scaled(600))
+  const newRow = await until(page, () => [...document.querySelectorAll('#pumpkin-coach-market .pc-market-row')].some(r => (r.dataset.search ?? '').includes('whisk')) || null, null, { timeout: 3000 })
+  p.check(Boolean(rowId) && Boolean(newRow), "a row added to the GM's Market table shows in the open shop", { row: Boolean(rowId), shown: Boolean(newRow) })
+
+  if (coinWas) {
+    const search = win.locator('input.pc-market-search')
+    await search.fill('zz')
+    await page.evaluate(({ id, coin }) => game.actors.get(id).items.get(coin.id).update({ 'system.quantity': Number(coin.quantity || 0) + 6 }), { id, coin: coinWas })
+    await page.waitForTimeout(scaled(600))
+    const typing = await page.evaluate(() => {
+      const box = document.querySelector('#pumpkin-coach-market input.pc-market-search')
+      return { focused: Boolean(box) && document.activeElement === box, value: box?.value ?? null }
+    })
+    p.check(typing.focused && typing.value === 'zz', 'a change made elsewhere while the search box has the focus leaves the typing and the focus as they were', typing)
+    await search.fill('')
+    await page.evaluate(() => document.activeElement?.blur())
+  }
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-market')?.close())
 } catch (err) {
   await p.threw(err)

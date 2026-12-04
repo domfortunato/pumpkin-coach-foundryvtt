@@ -1,4 +1,4 @@
-/* global CONFIG, Hooks, document, foundry, fromUuid, fromUuidSync, game, ui */
+/* global CONFIG, Hooks, document, foundry, fromUuidSync, game, ui */
 /**
  * A GM's Undo on a Princess's own cards (the maintainer's ask, 2026-12-04; docs/design.md, Undo on a
  * card): what the card's action changed is put back and its cards are deleted, as though it never
@@ -8,13 +8,16 @@
  * messages are recorded (their changed paths' values before and after, the things made, what was
  * deleted), and so are the messages it posts. When it ends, the record goes on the first message it
  * posted (`flags.pumpkin-coach.undo`). The record is plain data (undo-rules.mjs builds and judges it).
- * One action at a time is recorded on a client; an action inside another joins it.
+ * One action at a time is recorded on a client; an action inside another joins it. The record is
+ * the acting client's word, a player's as much as a GM's, so the GM's client judges it against the
+ * card's author before running any of it (`judge`).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
+import { ITEM_TYPES } from '../system-fields.mjs'
 import { helpedOutcome } from '../sheet/heart-help.mjs'
 import { rollCard } from '../sheet/roll-cards.mjs'
-import { absentTop, conflictsOf, inverseOf, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
+import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 
@@ -111,19 +114,96 @@ export const withUndo = async fn => {
  */
 export const withUndoFor = (actor, fn) => actor?.type === 'character' ? withUndo(fn) : fn(null)
 
-/** The value now at each recorded path of an update op's document, for the conflict check. */
+/** A Princess: a character Actor, not a compendium's (an unlinked token's own actor is one too). */
+const isPrincess = actor => actor?.documentName === 'Actor' && actor.type === 'character' && !actor.pack && !actor.inCompendium
+
+/** What a document is to an Undo (undo-rules.mjs judgeRecord's kinds), tested on the document itself, never its uuid's shape. */
+const kindOfDoc = doc => {
+  if (!(doc instanceof foundry.abstract.Document) || doc.pack || doc.inCompendium) return 'other'
+  if (isPrincess(doc)) return 'princess'
+  if (doc.documentName === 'Item' && isPrincess(doc.parent)) return 'thing'
+  if (doc.documentName === 'ChatMessage') return 'card'
+  return 'other'
+}
+
+/**
+ * The document a record names, and its kind. A uuid read from a record is a player's word: a
+ * compendium's is 'other' (fromUuidSync would give its index entry), and one that cannot be read is
+ * 'other' too, a refusal rather than an error that leaves the button dead.
+ */
+const resolve = uuid => {
+  try {
+    const parsed = foundry.utils.parseUuid(uuid)
+    if (!parsed?.id || !parsed.collection || parsed.collection instanceof foundry.documents.collections.CompendiumCollection) return { kind: 'other', doc: null }
+    const doc = fromUuidSync(uuid, { strict: false })
+    return doc ? { kind: kindOfDoc(doc), doc } : { kind: 'gone', doc: null }
+  } catch {
+    return { kind: 'other', doc: null }
+  }
+}
+
+/** The test card a help's line is on, and the line (heart-help-card.mjs applyHelp writes `messageId` and who asked, `userId`); or null. */
+const helpLine = helpId => {
+  for (const test of game.messages) {
+    const helps = test.getFlag(FLAG_SCOPE, 'card')?.data?.helps
+    const help = Array.isArray(helps) ? helps.find(h => h?.messageId === helpId) : null
+    if (help) return { test, help }
+  }
+  return null
+}
+
+/**
+ * The facts `judgeRecord` asks, answered for the card's author: `message.author`, which the server
+ * sets and no player may change, never the record's own `by`. A GM author may do all of it; the
+ * shape rules still hold.
+ */
+const factsFor = author => {
+  const gm = Boolean(author.isGM)
+  const docOf = uuid => resolve(uuid).doc
+  return {
+    kindOf: uuid => resolve(uuid).kind,
+    mayUpdate: (uuid, patch) => gm || Boolean(docOf(uuid)?.canUserModify(author, 'update', foundry.utils.expandObject(patch))),
+    mayDelete: uuid => gm || Boolean(docOf(uuid)?.canUserModify(author, 'delete')),
+    ownsActor: uuid => gm || Boolean(docOf(uuid)?.testUserPermission(author, 'OWNER')),
+    cardByAuthor: id => {
+      const card = game.messages.get(id)
+      return card ? card.author?.id === author.id : null
+    },
+    helpByAuthor: helpId => {
+      const found = helpLine(helpId)
+      return found ? gm || found.help.userId === author.id : null
+    },
+    itemTypes: Object.values(ITEM_TYPES)
+  }
+}
+
+/**
+ * The record judged for its card's author (undo-rules.mjs judgeRecord); refused whole, with a notice
+ * to the GM, when any of it fails. The verdict, or null.
+ */
+const judge = (message, record) => {
+  const author = message.author
+  const verdict = author ? judgeRecord(record, factsFor(author)) : { ok: false, reason: 'a card with no author' }
+  if (verdict.ok) return verdict
+  console.warn(`Pumpkin Coach | an undo was refused: ${verdict.reason}`, message.id)
+  ui.notifications.warn('PUMPKINCOACH.Undo.Refused', { localize: true })
+  return null
+}
+
+/** The value now at each recorded path of an update op's document (that op's paths only), for the conflict check. */
 const nowOf = op => {
-  const doc = fromUuidSync(op.uuid)
+  const { doc } = resolve(op.uuid)
   if (!doc) return null
   return Object.fromEntries((op.changes ?? []).map(({ path }) => [path, foundry.utils.getProperty(doc._source, path) ?? null]))
 }
 
 /** A help's line taken off the test card it was written onto (heart-help-card.mjs applyHelp). */
 const unhelp = async helpId => {
-  const test = game.messages.contents.find(m => (m.getFlag(FLAG_SCOPE, 'card')?.data?.helps ?? []).some(h => h.messageId === helpId))
-  if (!test) return
+  const found = helpLine(helpId)
+  if (!found) return
+  const { test } = found
   const card = test.getFlag(FLAG_SCOPE, 'card')
-  const helps = (card.data.helps ?? []).filter(h => h.messageId !== helpId)
+  const helps = card.data.helps.filter(h => h?.messageId !== helpId)
   const outcome = helpedOutcome({ ...card.data, helps })
   const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
   await test.update({ flavor, [`flags.${FLAG_SCOPE}.card`]: flag, [`flags.${FLAG_SCOPE}.roll.success`]: outcome.success, [`flags.${FLAG_SCOPE}.roll.lowered`]: outcome.lowered }, { pcUndo: true })
@@ -132,32 +212,61 @@ const unhelp = async helpId => {
 /**
  * Apply a record's inverse: updates set back, things made deleted, things deleted made again, cards
  * gone, the one clicked among them (a test card a Heart Die helped is posted again under a new id,
- * keeping the record it had).
+ * keeping the record it had). Each step stands alone: one that fails is logged and the rest still
+ * run. The cards go only when none failed, since they hold the only record: a second Undo finishes
+ * the rest (a value set back already now reads as changed since, a thing deleted or made again
+ * already is left). `kinds` is the judge's: a document that has become another kind since is not touched.
+ * @returns {Promise<number>}  how many steps failed
  */
-const applyUndo = async (record, skip, message) => {
-  const steps = inverseOf(record, skip)
-  for (const step of steps) {
-    if (step.type === 'update') {
-      const doc = await fromUuid(step.uuid)
-      const patch = { ...step.patch }
-      for (const path of step.drop) patch[path] = new foundry.data.operators.ForcedDeletion()
-      if (doc) await doc.update(patch, { pcSilent: true, pcUndo: true })
-    } else if (step.type === 'delete') {
-      const doc = await fromUuid(step.uuid)
-      if (doc) await doc.delete({ pcSilent: true, pcUndo: true })
-    } else if (step.type === 'create') {
-      const parent = await fromUuid(step.parent)
-      if (parent) await CONFIG.Item.documentClass.create(step.data, { parent, keepId: true, pcSilent: true, pcUndo: true })
-    } else if (step.type === 'help') await unhelp(step.helpId)
+const applyUndo = async (record, skip, message, kinds) => {
+  let failed = 0
+  const judged = uuid => {
+    const found = resolve(uuid)
+    if (found.doc && found.kind !== kinds.get(uuid)) throw new Error(`${uuid} is no longer what was judged`)
+    return found.doc
   }
+  for (const step of inverseOf(record, skip)) {
+    try {
+      if (step.type === 'update') {
+        const doc = judged(step.uuid)
+        const patch = { ...step.patch }
+        for (const path of step.drop) patch[path] = new foundry.data.operators.ForcedDeletion()
+        if (doc) await doc.update(patch, { pcSilent: true, pcUndo: true })
+      } else if (step.type === 'delete') {
+        const doc = judged(step.uuid)
+        if (doc) await doc.delete({ pcSilent: true, pcUndo: true })
+      } else if (step.type === 'create') {
+        const parent = judged(step.parent)
+        // Made again already (a second GM's Undo of the same card): left as it stands, never replaced.
+        if (parent && !parent.items.has(step.data?._id)) {
+          await CONFIG.Item.documentClass.create(remakeData(step.data), { parent, keepId: true, pcSilent: true, pcUndo: true })
+        }
+      } else if (step.type === 'help') await unhelp(step.helpId)
+    } catch (err) {
+      failed++
+      console.error('Pumpkin Coach | a step of the undo failed', step, err)
+    }
+  }
+  if (failed) return failed
   const gone = [...new Set([...(record.messages ?? []), message.id])].filter(id => game.messages.has(id))
-  if (gone.length) await CONFIG.ChatMessage.documentClass.deleteDocuments(gone, { pcUndo: true })
+  try {
+    if (gone.length) await CONFIG.ChatMessage.documentClass.deleteDocuments(gone, { pcUndo: true })
+  } catch (err) {
+    console.error('Pumpkin Coach | the undone cards were not deleted', err)
+    return 1
+  }
+  return 0
 }
 
-/** The GM's click: say what goes back and what is left because it changed since, then undo on a yes. */
+/**
+ * The GM's click: the record judged, then say what goes back and what is left because it changed
+ * since, and undo on a yes. The dialog waits on the GM while others play on, so after it the card,
+ * its record and the values are read again: a card gone meanwhile (undone by another GM, a test card
+ * posted again with a help) stops it, and a value written over meanwhile is left as well, and told.
+ */
 const undoMessage = async message => {
   const record = message.getFlag(FLAG_SCOPE, UNDO_FLAG)
-  if (!game.user.isGM || !record) return
+  if (!game.user.isGM || !record || !judge(message, record)) return
   const conflicts = conflictsOf(record, nowOf)
   const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
   const left = conflicts.length ? `<p>${esc(plural('PUMPKINCOACH.Undo.Changed', conflicts.length))}</p>` : ''
@@ -167,8 +276,21 @@ const undoMessage = async message => {
     rejectClose: false
   })
   if (yes !== true) return
-  await applyUndo(record, new Set(conflicts.map(c => c.key)), message)
-  ui.notifications.info('PUMPKINCOACH.Undo.Done', { localize: true })
+  const live = game.messages.get(message.id)
+  const now = live?.getFlag(FLAG_SCOPE, UNDO_FLAG)
+  if (!now) {
+    ui.notifications.warn('PUMPKINCOACH.Undo.Gone', { localize: true })
+    return
+  }
+  const verdict = judge(live, now)
+  if (!verdict) return
+  const after = conflictsOf(now, nowOf)
+  const told = new Set(conflicts.map(c => c.key))
+  const more = after.filter(c => !told.has(c.key)).length
+  const failed = await applyUndo(now, new Set(after.map(c => c.key)), live, verdict.kinds)
+  if (failed) ui.notifications.warn('PUMPKINCOACH.Undo.Partial', { localize: true })
+  else if (more) ui.notifications.info(plural('PUMPKINCOACH.Undo.DoneChanged', more))
+  else ui.notifications.info('PUMPKINCOACH.Undo.Done', { localize: true })
 }
 
 /** The GM's Undo on a card that keeps a record (the `renderChatMessageHTML` hook, last in its chain). */

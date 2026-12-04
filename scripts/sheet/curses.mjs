@@ -3,7 +3,8 @@
  * A character's curses at work, on the Princess sheet's Special page and the NPC sheet alike (the
  * user's ask, 2026-12-03): a tick by hand (told by the change log), and a random curse rolled on the
  * GM's own Curses table, which ticks the curse it lands on and posts a card of its own in each
- * reader's language, so its write is silent. The words are the GM's table's (curse-view.mjs).
+ * reader's language, so its write is silent, as a Mishap's named curse is (mishap-card.mjs). The
+ * words are the GM's table's (curse-view.mjs).
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
@@ -12,7 +13,7 @@ import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
 import { rollCard } from './roll-cards.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withUndoFor } from '../chat/undo.mjs'
 
 const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
@@ -74,10 +75,13 @@ export const bindCurseTicks = (sheet) => {
   }
 }
 
-/** Tick or untick one curse, by its row. */
-export const toggleCurse = (actor, row, on) => {
+/**
+ * Tick or untick one curse, by its row. A tick by hand is told by the change log; a caller that posts a
+ * card of its own saying it (a Mishap's follow-up, mishap-card.mjs) passes `{ pcSilent: true }`.
+ */
+export const toggleCurse = (actor, row, on, options = {}) => {
   if (!actor?.isOwner || !Number.isInteger(row) || row < 1) return null
-  return serial(`curses:${actor.uuid}`, () => actor.update({ 'system.curses': withCurse(actor._source.system.curses, row, on) }))
+  return serial(`curses:${actor.uuid}`, () => actor.update({ 'system.curses': withCurse(actor._source.system.curses, row, on) }, options))
 }
 
 /** The table's formula, or one die over its rows when the GM's cannot be rolled. */
@@ -97,7 +101,7 @@ export const rollCurse = async actor => {
     ui.notifications.warn('PUMPKINCOACH.Sheet.CursesUnbuiltWarn', { localize: true })
     return null
   }
-  return serial(`curses:${actor.uuid}`, () => withUndo(async () => {
+  return serial(`curses:${actor.uuid}`, () => withUndoFor(actor, async () => {
     const roll = await new Roll(formulaOf(worldTable(CURSE_TABLE), rows)).evaluate({ allowInteractive: false })
     const hit = await worldServices().draw(CURSE_TABLE, { value: roll.total })
     const row = Number(hit?.range?.[0])

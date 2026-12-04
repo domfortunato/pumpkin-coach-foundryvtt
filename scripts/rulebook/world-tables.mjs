@@ -12,7 +12,8 @@
  *   - Nothing is written until they press Build in the review.
  *
  * Every table also carries flags.pumpkin-coach.key (the slug of its catalogue name, or a per-Gift
- * table's own key such as "mishaps-3"), so a renamed table is still found; a per-Gift table also
+ * table's own key such as "mishaps-3"), so a renamed table is still found, and keeps the GM's name
+ * through a rebuild (`rulebook.name`, the name last offered: rebuiltName); a per-Gift table also
  * carries `family`, `gift` (the Gift's number) and `giftKey` (the system's key for that Gift, when
  * its name matched one), so the sheet finds a Gift's tables by flags, never by name.
  */
@@ -77,6 +78,17 @@ export const tableStatus = t => {
   const table = worldTableFor(t)
   return table ? statusOf(table) : 'new'
 }
+
+/**
+ * The name a rebuild gives a world table it replaces: the name offered (the catalogue's, or a
+ * per-Gift one made from the Gift's name as read) while the table still bears the name last written
+ * there (`stamp`, its `rulebook.name`), so a corrected Gift name follows; else null, and the GM's own
+ * name stays (the name is outside the digest, so a rename alone never makes a table "keep"). A table
+ * built before the stamp keeps the name it has. Pure.
+ * @param {{current: string, stamp?: string|null, offered: string}} t
+ * @returns {string|null}
+ */
+export const rebuiltName = ({ current, stamp = null, offered }) => ((stamp ? current === stamp : current === offered) ? offered : null)
 
 /** tableStatus of a world table itself: replace or keep. */
 export const statusOf = table => {
@@ -217,24 +229,26 @@ export const writeTables = async (tables, { links = {} } = {}) => {
     const results = resultData(t.kind, t.rows, links[keyFor(t)])
     const formula = t.formula ?? `1d${Math.max(...t.rows.map(r => r.range[1]))}`
     const ref = t.refs?.[0] ?? refsOf(t)[0] ?? null
+    // `name`: the name offered, always (never a GM's rename), so the next Build tells a rename (rebuiltName).
     const flags = {
       [FLAG_SCOPE]: {
         key: keyFor(t),
         family: t.family ?? null,
         gift: t.gift ?? null,
         giftKey: t.giftKey ?? null,
-        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null, ...(t.rich ? { format: RICH_FORMAT } : {}) }
+        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null, name: t.name, ...(t.rich ? { format: RICH_FORMAT } : {}) }
       }
     }
     let table = worldTableFor(t)
     if (table) {
+      const name = rebuiltName({ current: table.name, stamp: table.getFlag(FLAG_SCOPE, 'rulebook')?.name ?? null, offered: t.name })
       // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
       await table.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
       // The new rows first, then the old ones go: a failure in between leaves rows, never an empty table.
       const old = table.results.map(r => r.id)
       await table.createEmbeddedDocuments('TableResult', results)
       await table.deleteEmbeddedDocuments('TableResult', old)
-      await table.update({ name: t.name, formula, replacement: true, folder: t.gift ? table.folder?.id ?? folder.id : homeFor(table), flags })
+      await table.update({ ...(name === null ? {} : { name }), formula, replacement: true, folder: t.gift ? table.folder?.id ?? folder.id : homeFor(table), flags })
       report.replaced.push(t.name)
     } else {
       if (t.gift && !gifts) gifts = await giftsFolder(folder)

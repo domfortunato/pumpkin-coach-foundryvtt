@@ -29,7 +29,7 @@ import { buildPrintPage, printPrincess } from './sheet/print.mjs'
 import { bindChatCard } from './sheet/rolls.mjs'
 import { syncTooltips } from './sheet/tooltips.mjs'
 import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOfferQueries } from './give/offer.mjs'
-import { MARKET_ID, MarketApp } from './market/market-app.mjs'
+import { MARKET_ID, MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard } from './sheet/damage.mjs'
@@ -49,7 +49,7 @@ import { upgradeArmor, upgradeShields } from './data/armor-upgrade.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
 import { themeChatCard } from './sheet/theme.mjs'
-import { dashboardEnabled, openDashboard, placeDashboardButton, refreshParty, registerDashboard } from './dashboard/dashboard-app.mjs'
+import { closeDashboard, dashboardEnabled, openDashboard, placeDashboardButton, refreshDamagePage, refreshParty, registerDashboard } from './dashboard/dashboard-app.mjs'
 import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
 import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 
@@ -107,9 +107,13 @@ Hooks.once('init', () => {
   CONFIG.Item.documentClass = PumpkinItem
   CONFIG.Actor.dataModels = ACTOR_DATA_MODELS
   CONFIG.Item.dataModels = ITEM_DATA_MODELS
+  // A pile and a random monster track nothing. Their entries must be there and empty: a type with no
+  // entry is offered every other type's choices put together (core's _getConfiguredTrackedAttributes).
   CONFIG.Actor.trackableAttributes = {
     character: { bar: ['hp'], value: ['armor.value', 'level.value'] },
-    npc: { bar: ['hp'], value: ['armor.value', 'level.value', 'save.value'] }
+    npc: { bar: ['hp'], value: ['armor.value', 'level.value', 'save.value'] },
+    pile: { bar: [], value: [] },
+    randomMonster: { bar: [], value: [] }
   }
   // Only the formula: the rest of core's initiative settings stay core's.
   CONFIG.Combat.initiative.formula = '1d20'
@@ -266,6 +270,8 @@ Hooks.once('init', () => {
     onChange: () => {
       redrawSheets()
       ui.chat?.render()
+      // An open dashboard gains or loses its Damage page (dashboard/dashboard-app.mjs).
+      refreshDamagePage()
     }
   })
   // Before any hook that asks which tab made a change (the change log, encumbrance).
@@ -306,6 +312,8 @@ Hooks.once('init', () => {
     // Every client's open shop shows the GM's new price, the GM's own included.
     onChange: () => foundry.applications.instances.get(MARKET_ID)?.render()
   })
+  // An open shop follows her coins, who may shop for whom, and the tables its stock is read from.
+  registerMarketHooks()
   // Giving items (give/offer.mjs): its switch, and the questions one client asks another.
   game.settings.register(SYSTEM_ID, SETTINGS.give, {
     name: 'PUMPKINCOACH.Settings.Give',
@@ -355,7 +363,11 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => placeDashboardButton()
+    // Off, the button goes and an open dashboard closes with it.
+    onChange: () => {
+      placeDashboardButton()
+      if (!dashboardEnabled()) closeDashboard()
+    }
   })
   game.settings.register(SYSTEM_ID, SETTINGS.marchingOrder, {
     scope: 'world',

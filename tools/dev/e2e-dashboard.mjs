@@ -7,8 +7,11 @@
 // unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
 // the table's window and posts a public card; a book's table shows its page of the Rulebook
-// compendium, opening the PDF at the table's own page. Counts and keys only: no row of a table is printed.
-import { closeRulebook, ensureRulebook, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
+// compendium, opening the PDF at the table's own page. Damage and Wounds off takes the Damage page off
+// the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted; the
+// dashboard switch off closes it and takes its button. The Self-Care award reaches every Princess: the
+// others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
+import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
 try {
@@ -16,14 +19,14 @@ try {
   p.cleanup(() => sweep(page))
   const app = systemScript('dashboard/dashboard-app.mjs')
 
-  const button = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')), null, { timeout: scaled(15000) })
+  const button = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')), null, { timeout: 15000 })
   p.check(button, "the Game Master's dashboard button sits at the top of the left column")
 
   // The Party folder is made by default at the GM's login, and a new Princess goes into it.
   const madeFolder = await until(page, () => {
     const f = game.folders.find(x => x.type === 'Actor' && x.getFlag('pumpkin-coach', 'party'))
     return f && game.settings.get('pumpkin-coach', 'party-folder-made') ? f.id : null
-  }, null, { timeout: scaled(15000) })
+  }, null, { timeout: 15000 })
   p.check(Boolean(madeFolder), "the Party folder is there by default, made at the GM's login", madeFolder)
   // Two Princesses in the Party folder, others made by earlier probes moved out while this one runs.
   const ids = [await rolledPrincess(p, page, 'leader'), await rolledPrincess(p, page, 'follower')]
@@ -39,9 +42,11 @@ try {
     await foundry.documents.Actor.updateDocuments(ids.map(id => ({ _id: id, folder: folder.id })))
     return { folderId: made ? folder.id : null, others: { folder: folder.id, ids: others } }
   }, ids)
-  p.cleanup(() => page.evaluate(({ folderId, others }) => {
-    if (others.ids.length) foundry.documents.Actor.updateDocuments(others.ids.filter(id => game.actors.get(id)).map(id => ({ _id: id, folder: others.folder })))
-    return folderId ? game.folders.get(folderId)?.delete() : null
+  // Awaited in the page, so the browser closing after the cleanups cannot cut the move back off.
+  p.cleanup(() => page.evaluate(async ({ folderId, others }) => {
+    const back = others.ids.filter(id => game.actors.get(id)).map(id => ({ _id: id, folder: others.folder }))
+    if (back.length) await foundry.documents.Actor.updateDocuments(back)
+    if (folderId) await game.folders.get(folderId)?.delete()
   }, { folderId, others }))
   const orderWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'party-marching-order'))
   p.cleanup(() => page.evaluate((v) => game.settings.set('pumpkin-coach', 'party-marching-order', v), orderWas))
@@ -66,7 +71,7 @@ try {
       bulkOff: [...document.querySelectorAll('#pumpkin-coach-dashboard button[data-bulk]')].every(b => b.disabled),
       width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
     }
-  }, ids, { timeout: scaled(15000) })
+  }, ids, { timeout: 15000 })
   p.check(party?.rail === 3, 'the dashboard hangs a rail of three pages: Party, Tables and Damage', party?.rail)
   p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
   p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
@@ -78,20 +83,20 @@ try {
   const curseChip = await until(page, (id) => {
     const chip = document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="ailments"] .pc-party-curse[data-curse="1"]`)
     return chip ? { named: chip.textContent.trim().length > 0, skull: Boolean(chip.querySelector('i.fa-skull-crossbones')), tip: Boolean(chip.dataset.tooltipText) } : null
-  }, ids[0], { timeout: scaled(10000) })
+  }, ids[0], { timeout: 10000 })
   p.check(curseChip?.named && curseChip.skull && curseChip.tip, 'a curse on her shows on the Party page beside the Ailments, named, with a skull and what it does as its tip', curseChip)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), ids[0])
-  await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] .pc-party-curse`), ids[0], { timeout: scaled(10000) })
+  await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] .pc-party-curse`), ids[0], { timeout: 10000 })
 
   // Tick both; mark Woozy (asked), clear it (not asked).
   for (const id of ids) await win.locator(`#pc-party-pick-${id}`).check()
   await win.locator('#pc-party-ailment').selectOption('woozy')
   await win.locator('#pc-party-bulk-markAilment').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
-  const marked = await until(page, (ids) => ids.every(id => game.actors.get(id).system.ailments?.woozy === true), ids, { timeout: scaled(10000) })
+  const marked = await until(page, (ids) => ids.every(id => game.actors.get(id).system.ailments?.woozy === true), ids, { timeout: 10000 })
   p.check(marked, 'Mark, asked once, marks the Ailment on every ticked Princess')
   await win.locator('#pc-party-bulk-clearAilment').click()
-  const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: scaled(10000) })
+  const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: 10000 })
   p.check(cleared, 'Clear takes it off again, without asking')
 
   // A spent die each, then Give back spent dice.
@@ -101,14 +106,31 @@ try {
   const restored = await until(page, (ids) => ids.every(id => {
     const s = game.actors.get(id).system
     return !s.heartDice.heart1 && !s.giftDice.gift1
-  }), ids, { timeout: scaled(10000) })
+  }), ids, { timeout: 10000 })
   const careKept = await page.evaluate((ids) => ids.every(id => game.actors.get(id).system.heartDice.care1), ids)
   p.check(restored && careKept, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die but the Self-Care ones', { restored, careKept })
 
   // The Self-Care award (the maintainer's ruling, 2026-12-04): on, asked once, sets every Princess's
   // Self-Care Heart Dice back to 0, spent or not, and tells the table; off locks them and says so.
-  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false)))
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
+  // The award reaches every Princess in the world, not only the probe's: each other one's Self-Care
+  // count and marks are kept first and written back (silently, as the award writes them) when the
+  // probe ends, the award's own state is put back as it was found, and its two cards go.
+  await forceSetting(p, page, 'self-care-award', false)
+  const careKeys = await page.evaluate((ids) => game.actors.filter(a => a.type === 'character' && !ids.includes(a.id)).map(a => {
+    const s = a._source.system
+    const keys = { 'system.selfCare': s.selfCare }
+    for (const k of ['care1', 'care2', 'care3', 'care4', 'care5']) keys[`system.heartDice.${k}`] = s.heartDice?.[k]
+    return { _id: a.id, ...Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)) }
+  }), ids)
+  p.cleanup(() => page.evaluate(async (kept) => {
+    const back = kept.filter(k => game.actors.get(k._id))
+    if (back.length) await foundry.documents.Actor.updateDocuments(back, { pcSilent: true })
+  }, careKeys))
+  const awardSince = await page.evaluate(() => Date.now())
+  p.cleanup(() => page.evaluate(async (since) => {
+    const cards = game.messages.filter(m => m.timestamp >= since && (m.getFlag('pumpkin-coach', 'card')?.name === 'self-care' || String(m.content).includes('pc-chat-self-care'))).map(m => m.id)
+    if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
+  }, awardSince))
   await win.locator('#pc-party-self-care[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
   const awardBefore = await page.evaluate(() => game.messages.contents.length)
   await win.locator('#pc-party-self-care').click()
@@ -118,13 +140,13 @@ try {
     const reset = ids.every(id => { const s = game.actors.get(id).system; return s.selfCare === 0 && !s.heartDice.care1 })
     const card = game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care'))
     return reset && card ? { reset, card } : null
-  }, { ids, n: awardBefore }, { timeout: scaled(10000) })
+  }, { ids, n: awardBefore }, { timeout: 10000 })
   p.check(Boolean(awarded), "the Self-Care award on, asked once, sets every Princess's Self-Care dice back to 0 and posts its card", awarded)
   await win.locator('#pc-party-self-care[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
   const offBefore = await page.evaluate(() => game.messages.contents.length)
   await win.locator('#pc-party-self-care').click()
   const ended = await until(page, (n) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
-    game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: scaled(10000) })
+    game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
   p.check(ended, 'the Self-Care award off, with no question, posts its card', ended)
 
   // The marching order, and a note.
@@ -133,12 +155,58 @@ try {
     await currentDashboard().party.move(ids[0], ids[1])
     return game.settings.get('pumpkin-coach', 'party-marching-order').slice(0, 2)
   }, { app, ids })
-  const redrawn = await until(page, (ids) => document.querySelector('#pumpkin-coach-dashboard .pc-party tbody tr[data-actor-id]')?.dataset.actorId === ids[1], ids, { timeout: scaled(10000) })
+  const redrawn = await until(page, (ids) => document.querySelector('#pumpkin-coach-dashboard .pc-party tbody tr[data-actor-id]')?.dataset.actorId === ids[1], ids, { timeout: 10000 })
   p.check(moved.join() === [ids[1], ids[0]].join() && redrawn, 'a row moved down changes the marching order, and the table follows', moved)
   await win.locator(`#pc-party-note-${ids[0]}`).fill('Owes the cook a spoon')
   await win.locator(`#pc-party-note-${ids[0]}`).press('Enter')
-  const noted = await until(page, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'gmNote') === 'Owes the cook a spoon', ids[0], { timeout: scaled(10000) })
+  const noted = await until(page, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'gmNote') === 'Owes the cook a spoon', ids[0], { timeout: 10000 })
   p.check(noted, "the GM's note is kept on the actor")
+
+  // Damage and Wounds turned off with the Damage page open: the window turns to Party and its rail
+  // loses the page; turned on again, the page is back on the rail.
+  await forceSetting(p, page, 'damage', true)
+  const railPages = () => page.evaluate(() => [...document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]')].map(b => b.dataset.tab))
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('damage', 'page'), app)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
+  await page.waitForTimeout(scaled(500))
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 2 || null, null, { timeout: 3000 })
+  const damageOff = { page: await page.evaluate(async (app) => (await import(app)).currentDashboard()?.tabGroups.page ?? null, app), rail: await railPages() }
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
+  const damageOn = await railPages()
+  p.check(damageOff.page === 'party' && damageOff.rail.length === 2 && !damageOff.rail.includes('damage') && damageOn.length === 3,
+    'Damage and Wounds turned off with its page open turns the dashboard to Party and takes the page off the rail; on, it is back', { damageOff, damageOn })
+
+  // The Damage page's ticks follow the world's Princesses while it is open: one made is added, one
+  // renamed is renamed, one deleted goes, and what the GM typed and ticked stays as it was.
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('damage', 'page'), app)
+  const typed = `${PROBE_TAG} kettle`
+  await win.locator('#pc-damage-source').fill(typed)
+  const firstTick = win.locator('.pc-damage-targets input[name=target]').first()
+  await firstTick.check()
+  const tickedId = await firstTick.getAttribute('value')
+  const newcomer = await page.evaluate(async (name) => (await foundry.documents.Actor.create({ name, type: 'character' }))?.id ?? null, `${PROBE_TAG} ladle`)
+  if (newcomer) p.cleanup(() => deleteWithCards(page, newcomer))
+  await page.waitForTimeout(scaled(600))
+  const targets = (id) => page.evaluate(({ id, ticked }) => {
+    const root = document.querySelector('#pumpkin-coach-dashboard .pc-damage')
+    const box = root?.querySelector(`.pc-damage-targets input[name=target][value="${id}"]`)
+    return {
+      box: Boolean(box),
+      label: box?.closest('label')?.textContent.trim() ?? null,
+      source: root?.querySelector('#pc-damage-source')?.value ?? null,
+      ticked: root?.querySelector(`.pc-damage-targets input[name=target][value="${ticked}"]`)?.checked ?? false,
+      noneHidden: root?.querySelector('.pc-damage-none')?.hidden ?? null
+    }
+  }, { id, ticked: tickedId })
+  const added = await targets(newcomer)
+  p.check(Boolean(newcomer) && added.box && added.source === typed && added.ticked && added.noneHidden === true,
+    'a Princess made while the Damage page is open gets her tick, and what was typed and ticked there stays', { box: added.box, typed: added.source === typed, ticked: added.ticked, noneHidden: added.noneHidden })
+  await page.evaluate(({ id, name }) => game.actors.get(id)?.update({ name }), { id: newcomer, name: `${PROBE_TAG} spoon` })
+  const renamed = await until(page, ({ id, name }) => document.querySelector(`#pumpkin-coach-dashboard .pc-damage-targets input[name=target][value="${id}"]`)?.closest('label')?.textContent.trim() === name || null, { id: newcomer, name: `${PROBE_TAG} spoon` }, { timeout: 5000 })
+  await page.evaluate((id) => game.actors.get(id)?.delete(), newcomer)
+  const goneBox = await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard .pc-damage-targets input[name=target][value="${id}"]`) || null, newcomer, { timeout: 5000 })
+  p.check(Boolean(renamed) && Boolean(goneBox), 'renamed, her tick is renamed; deleted, her tick goes', { renamed: Boolean(renamed), gone: Boolean(goneBox) })
 
   // The Tables page.
   await win.locator('.pc-tab-rail button[data-tab="tables"]').click()
@@ -156,7 +224,7 @@ try {
       mode: t.querySelector('[name=messageMode]')?.value,
       width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
     }
-  }, null, { timeout: scaled(10000) })
+  }, null, { timeout: 10000 })
   p.check(tables?.tabs === 5 && tables.width < 900, 'the Tables page has its five tabs, at its own size', tables)
   p.check(tables?.book >= 45 && tables.bookHeads >= 10, "the book's other tables are on the Rollers tab, under each section's name", { book: tables?.book, heads: tables?.bookHeads })
   p.check(tables?.creation >= 10 && tables.gifts >= 30 && tables.giftHeads >= 12, "the books' tables are on Creation, and the Gifts' under each Gift's name", tables)
@@ -172,14 +240,14 @@ try {
   const drawn = await until(page, (since) => {
     const m = game.messages.contents.findLast(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'tableDraw'))
     return m ? { whispered: m.whisper.length > 0, core: Boolean(m.getFlag('core', 'RollTable')) } : null
-  }, before, { timeout: scaled(10000) })
+  }, before, { timeout: 10000 })
   p.check(drawn?.core && drawn.whispered === (tables?.mode !== 'public'), "a table's button posts core's draw card at the chosen visibility", { drawn, mode: tables?.mode })
   await first.locator('button[data-action="showTable"]').click()
   const shown = await until(page, ({ since, tableId }) => {
     const card = game.messages.contents.findLast(m => m.timestamp >= since && m.content.includes('pc-shown-table'))
     const open = Boolean(document.getElementById(`pumpkin-coach-shown-${tableId}`))
     return card && open ? { public: card.whisper.length === 0, rows: (card.content.match(/pc-shown-row/g) ?? []).length } : null
-  }, { since: before, tableId }, { timeout: scaled(10000) })
+  }, { since: before, tableId }, { timeout: 10000 })
   p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
 
@@ -204,6 +272,17 @@ try {
   const at = await rulebookOpenAt(page, want)
   p.check(at === want, "the book's button opens the table's Rulebook page with the PDF at the table's own page", { want, at })
   await closeRulebook(page)
+
+  // The dashboard switch turned off: an open dashboard closes, and its button goes; on, it is back.
+  await forceSetting(p, page, 'dashboard', true)
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', false))
+  await page.waitForTimeout(scaled(1500))
+  const switchedOff = await page.evaluate(async (app) => ({ closed: (await import(app)).currentDashboard() === null, button: Boolean(document.getElementById('pumpkin-coach-dashboard-button')) }), app)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', true))
+  const buttonBack = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')) || null, null, { timeout: 5000 })
+  p.check(switchedOff.closed && !switchedOff.button && Boolean(buttonBack), 'the dashboard switch turned off closes an open dashboard and takes its button away; on, the button is back', { ...switchedOff, back: Boolean(buttonBack) })
 } catch (err) {
   await p.threw(err)
 }

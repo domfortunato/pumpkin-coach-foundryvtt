@@ -21,6 +21,7 @@
       </div>
       <p class="hint">{{this.hint}}</p>
       {{#if this.otherEdition}}<p class="pc-warning">{{this.otherEdition}}</p>{{/if}}
+      {{#if this.failed}}<p class="pc-warning">{{this.failed}}</p>{{/if}}
     </div>
     {{/each}}
     <p class="hint">{{localize "PUMPKINCOACH.Settings.OffsetHint"}}</p>
@@ -47,8 +48,9 @@
           <input type="checkbox" name="build-{{this.index}}" {{checked this.checked}} {{disabled this.disabled}}>
           <span class="pc-name">{{this.name}}</span>
           {{#if this.page}}<span class="pc-page">{{localize "PUMPKINCOACH.Import.PageN" n=this.page}}</span>{{/if}}
-          {{#if this.unsetBooks}}
-          <span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>
+          {{#if this.notRead}}
+          {{#if this.unsetBooks}}<span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>{{/if}}
+          {{#if this.failedBooks}}<span class="pc-status">{{localize "PUMPKINCOACH.Import.FailedLine" books=this.failedBooks}}</span>{{/if}}
           {{else}}
           <span class="pc-count {{#unless this.complete}}pc-short{{/unless}}">{{this.count}} / {{this.expected}}</span>
           <span class="pc-status">{{this.statusLabel}}</span>
@@ -58,8 +60,9 @@
         {{#if this.missing}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.MissingLine" rows=this.missing}}</p>{{/if}}
         {{#if this.doubled}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.DoubledLine" rows=this.doubled}}</p>{{/if}}
         {{#if this.unread}}<p class="hint">{{this.unread}}</p>{{/if}}
-        {{#if this.rich}}{{#unless this.unsetBooks}}<p class="hint">{{localize "PUMPKINCOACH.Import.RichHint"}}</p>{{/unless}}{{/if}}
-        {{#unless this.unsetBooks}}
+        {{#if this.unreadFailed}}<p class="pc-warning">{{this.unreadFailed}}</p>{{/if}}
+        {{#if this.rich}}{{#unless this.notRead}}<p class="hint">{{localize "PUMPKINCOACH.Import.RichHint"}}</p>{{/unless}}{{/if}}
+        {{#unless this.notRead}}
         <textarea data-index="{{this.index}}" rows="{{this.lines}}" spellcheck="false">{{this.text}}</textarea>
         {{/unless}}
       </details>
@@ -76,15 +79,16 @@
           <input type="checkbox" name="build-{{this.index}}" {{checked this.checked}} {{disabled this.disabled}}>
           <span class="pc-name">{{this.name}}</span>
           {{#if this.page}}<span class="pc-page">{{localize "PUMPKINCOACH.Import.PageN" n=this.page}}</span>{{/if}}
-          {{#if this.unsetBooks}}
-          <span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>
+          {{#if this.notRead}}
+          {{#if this.unsetBooks}}<span class="pc-status">{{localize "PUMPKINCOACH.Import.UnsetLine" books=this.unsetBooks}}</span>{{/if}}
+          {{#if this.failedBooks}}<span class="pc-status">{{localize "PUMPKINCOACH.Import.FailedLine" books=this.failedBooks}}</span>{{/if}}
           {{else}}
           <span class="pc-count {{#unless this.complete}}pc-short{{/unless}}">{{this.count}} / {{this.expected}}</span>
           <span class="pc-status">{{this.statusLabel}}</span>
           {{/if}}
         </summary>
         {{#if this.short}}<p class="pc-warning">{{this.short}}</p>{{/if}}
-        {{#unless this.unsetBooks}}
+        {{#unless this.notRead}}
         <p class="hint">{{localize "PUMPKINCOACH.Import.CharactersHint"}}</p>
         <textarea data-index="{{this.index}}" rows="{{this.lines}}" spellcheck="false">{{this.text}}</textarea>
         {{/unless}}

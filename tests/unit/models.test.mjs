@@ -18,7 +18,7 @@ let models
 beforeAll(async () => {
   globalThis.foundry = {
     data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField, SetField } },
-    abstract: { TypeDataModel: class {} }
+    abstract: { TypeDataModel: class { static migrateData (source) { return source } } }
   }
   models = await import('../../scripts/data/models.mjs')
 })
@@ -59,6 +59,18 @@ describe('the data models', () => {
 
   test('a thing has at most four Gift Dice of its own', () => {
     expect(fieldAt(models.GearData.defineSchema(), 'magic.dice').options).toMatchObject({ min: 0, max: 4, initial: 0 })
+  })
+
+  test('a Princess stored with a typed Armor keeps it as the value typed over it', () => {
+    expect(models.CharacterData.migrateData({ armor: { value: 3 } }).armor).toEqual({ value: 3, override: 3 })
+    expect(models.CharacterData.migrateData({ armor: { value: 2 } }, { partial: false }).armor.override).toBe(2)
+    expect(models.CharacterData.migrateData({ armor: { value: 0 } }).armor).toEqual({ value: 0 })
+    expect(models.CharacterData.migrateData({ armor: { value: 3, override: null } }).armor.override).toBeNull()
+  })
+
+  test("an update's changes are not migrated: Armor's stored value written alone pins no override", () => {
+    expect(models.CharacterData.migrateData({ armor: { value: 3 } }, { partial: true }).armor).toEqual({ value: 3 })
+    expect(models.CharacterData.migrateData({ hp: { value: 4 }, armor: { value: 2 } }, { partial: true }).armor).toEqual({ value: 2 })
   })
 
   test("the manifest's types and HTML fields are the models'", () => {

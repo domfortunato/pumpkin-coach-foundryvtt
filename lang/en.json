@@ -92,6 +92,16 @@
         "other": "{books} have no PDF set, so these rows were not read: {rows}."
       },
       "UnsetLine": "{books}: no PDF set",
+      "UnreadFailedLine": {
+        "one": "{books} could not be opened, so these rows were not read: {rows}.",
+        "other": "{books} could not be opened, so these rows were not read: {rows}."
+      },
+      "FailedLine": "{books}: the PDF could not be opened",
+      "BookFailed": "{book}: this PDF could not be opened, so nothing was read from it. Check its path; the browser console says why.",
+      "BooksFailed": {
+        "one": "Could not open {books}, so nothing was read from it. Check its path; the browser console says why.",
+        "other": "Could not open {books}, so nothing was read from them. Check their paths; the browser console says why."
+      },
       "Group": {
         "Creation": "Making a Princess",
         "Sheet": "For the Princess sheet: what each Virtue is tested for, the Ailments, Heart Points and Trauma",
@@ -925,7 +935,7 @@
       "WherePlaceholder": "by the old well",
       "WhereTip": "Where it was left",
       "NoGM": "A Game Master must be logged in to drop a thing.",
-      "NoQuery": "You need core's \"Query Users\" permission to drop a thing; ask your Game Master.",
+      "NoQuery": "You need core's \"{permission}\" permission to drop a thing; ask your Game Master.",
       "DropFailed": "{name} could not be dropped.",
       "DropNoSource": "You can only move a thing from a sheet you own.",
       "DeleteWarning": {
@@ -939,7 +949,8 @@
       "Notes": "Notes",
       "Things": "Things",
       "AddThing": "Add a thing",
-      "Features": "Features"
+      "Features": "Features",
+      "DropRefused": "This sheet holds only things and features."
     },
     "HeartHelp": {
       "Button": "Add Heart Die",
@@ -1062,7 +1073,10 @@
       "OnFace": "{label} (double {face}s)",
       "Done": "Done. {label}",
       "NearbyTip": "This puts it on her. The Game Master's Apply on the damage card gives it to the others it reaches.",
-      "SpellsUnbuilt": "Build the Spells table in the import window to roll a random spell."
+      "SpellsUnbuilt": "Build the Spells table in the import window to roll a random spell.",
+      "AilmentTitle": "{name} is {ailment}",
+      "AilmentTicked": "Ticked on the sheet.",
+      "AilmentHad": "Already on the sheet."
     },
     "Goodie": {
       "Name": "Goodie: {spell}",
@@ -1087,7 +1101,11 @@
       "Title": "Undo this card",
       "Ask": "Put back what this card did, and delete it and the cards it posted? Nobody else is told.",
       "Changed": { "one": "One value it changed has changed again since; it is left as it is now.", "other": "{n} of the values it changed have changed again since; those are left as they are now." },
-      "Done": "Undone: the card and what it did are gone."
+      "Done": "Undone: the card and what it did are gone.",
+      "DoneChanged": { "one": "Undone. One more value had changed while you were asked; it is left as it is now.", "other": "Undone. {n} more values had changed while you were asked; those are left as they are now." },
+      "Refused": "This card's Undo was refused: its record would change something its author may not change, or something an Undo never touches. Nothing was changed.",
+      "Gone": "This card is gone: it was undone or deleted while you were asked. Nothing was changed.",
+      "Partial": "Part of this card could not be put back (the console says what). The card is kept, so its Undo may be tried again."
     },
     "SelfCare": {
       "Label": "Award Self-Care Dice",

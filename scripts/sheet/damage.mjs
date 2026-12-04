@@ -61,8 +61,8 @@ const princesses = () => game.actors.filter(a => a.type === 'character').sort((a
 
 export const speakerFor = speakerOf
 
-/** A card with no roll, made as core's Roll#toMessage makes one, so the user's message mode applies. */
-const postCard = async (actor, name, data) => {
+/** A card with no roll, made as core's Roll#toMessage makes one, so the user's message mode applies (a Mishap's follow-up's too). */
+export const postCard = async (actor, name, data) => {
   const { html, flag } = await postedCard(name, data)
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({ author: game.user.id, speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
@@ -113,12 +113,19 @@ export const rollWounded = async actor => {
 /* -------------------------------------------- */
 
 /**
+ * The card data of what a hit or a healing is from: the words given (the GM's own), and the key of the
+ * system's words when it is from something the system names (`sourceKey`: 'mishap'), worded by each
+ * reader (roll-cards.mjs fromWords), never stored as words.
+ */
+const fromData = (source, sourceKey) => ({ source: String(source ?? ''), ...(sourceKey ? { sourceKey: String(sourceKey) } : {}) })
+
+/**
  * One Princess takes a hit: her Armor off it (a physical hit that does not ignore it), her Heart
  * Points written, a Trauma marked when the hit was double her maximum or more, and her own card.
  * Fallen to 0 without that Trauma, she rolls on the Wounded table.
  * @returns {Promise<{taken: number, hp: number, wounded: boolean, trauma: boolean}|null>}
  */
-export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '' } = {}) => {
+export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '', sourceKey = '' } = {}) => {
   if (!actor?.isOwner) return null
   // One Undo for the hit and the Wounded roll it brings (chat/undo.mjs: an action inside another joins it).
   return withUndo(async () => {
@@ -131,7 +138,7 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
       const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
       if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
       await postCard(actor, 'damage-taken', {
-        name: actor.name, source: String(source ?? ''), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
+        name: actor.name, ...fromData(source, sourceKey), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
       })
       return { taken: hit.taken, ...after }
     })
@@ -188,6 +195,8 @@ const applying = new Set()
  * @returns {Promise<object[]>}  what landed, one for each Princess; [] when nothing was applied
  */
 export const applyDamageCard = async (message, { ids = [], physical = true, ignoreArmor = false, from } = {}) => {
+  // The write happens here, so the switch is read here too, not only where the Apply is drawn.
+  if (!damageOn()) return []
   if (!game.user.isGM) {
     ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
     return []
@@ -203,14 +212,18 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
     let how = { ids: [...ids], physical, ignoreArmor }
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
-    const source = String(message.getFlag(FLAG_SCOPE, 'card')?.data?.source || message.getFlag(FLAG_SCOPE, 'card')?.data?.name || '')
+    // What it is from, for each Princess's card: the damage card's source or the thing's name, or the
+    // key of the system's words (a Mishap's damage reaching those near her).
+    const card = message.getFlag(FLAG_SCOPE, 'card')?.data
+    const source = String(card?.source || card?.name || '')
+    const sourceKey = String(card?.sourceKey ?? '')
     // One Undo for the whole apply: every Princess's hit, and the card's stamp, so it may be applied again.
     return await withUndo(async () => {
       const applied = []
       for (const id of how.ids) {
         const actor = game.actors.get(id)
         if (actor?.type !== 'character') continue
-        const landed = await applyDamage(actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source })
+        const landed = await applyDamage(actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey })
         if (landed) applied.push({ id, taken: landed.taken })
       }
       if (applied.length) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
@@ -224,9 +237,12 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
 /**
  * The dashboard's Damage page (Air Bladder's, ported): roll what the Game Master typed and post it
  * as a damage card; with Princesses ticked, apply it to them at once through the card's own apply.
+ * Nothing while Damage and Wounds is off: a dashboard left open when it was turned off, or a caller
+ * of this export, rolls nothing.
  * @returns {Promise<ChatMessage|null>}
  */
 export const rollDashboardDamage = async ({ source = '', formula = '', ids = [], physical = true, ignoreArmor = false } = {}) => {
+  if (!damageOn()) return null
   if (!game.user.isGM) {
     ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
     return null
@@ -247,15 +263,15 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
 /*  Healing and first aid                        */
 /* -------------------------------------------- */
 
-/** Heal a Princess by an amount, never past her maximum, and say so on a card. */
-export const applyHeal = async (actor, amount, { source = '' } = {}) => {
+/** Heal a Princess by an amount, never past her maximum, and say so on a card (what healed her: fromData). */
+export const applyHeal = async (actor, amount, { source = '', sourceKey = '' } = {}) => {
   if (!actor?.isOwner) return null
   return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
     const hp = Number(actor.system.hp?.value) || 0
     const max = Number(actor.system.hp?.max) || 0
     const now = healed(hp, max, amount)
     if (now !== hp) await actor.update({ 'system.hp.value': now }, { pcSilent: true })
-    await postCard(actor, 'healed', { name: actor.name, source: String(source ?? ''), healed: now - hp, hp: now, max })
+    await postCard(actor, 'healed', { name: actor.name, ...fromData(source, sourceKey), healed: now - hp, hp: now, max })
     return { healed: now - hp, hp: now }
   }))
 }
@@ -376,7 +392,8 @@ export const bindDamageCard = (message, html) => {
       applying.add(message.id)
       try {
         await withUndo(async () => {
-          const done = await applyHeal(heal.actor, heal.total, { source: message.getFlag(FLAG_SCOPE, 'card')?.data?.name ?? '' })
+          const card = message.getFlag(FLAG_SCOPE, 'card')?.data
+          const done = await applyHeal(heal.actor, heal.total, { source: card?.name ?? '', sourceKey: card?.sourceKey ?? '' })
           if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
         })
       } finally {

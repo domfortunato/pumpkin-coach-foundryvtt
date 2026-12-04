@@ -19,17 +19,22 @@ const entryHTML = (entry, i) => {
     `<span class="pc-pick-text"><span class="pc-pick-label">${esc(label)}</span>${hint}</span></label>`
 }
 
-/** The filter box hides the rows that do not match; a hidden row that was ticked hands the tick to the first shown. */
+/**
+ * The filter box hides the rows that do not match. The tick stays on a row shown: a hidden row that
+ * was ticked (or none ticked) hands it to the first shown. With no row shown Choose is off, so neither
+ * it nor Enter in the box (a disabled default button submits nothing) answers with a row the user
+ * cannot see (Foundry review #6); the hidden tick comes back with its row when the filter is cleared.
+ */
 const bindFilter = (root, entries) => {
   const box = root.querySelector('.pc-pick-filter')
   const rows = [...root.querySelectorAll('.pc-pick-row')]
+  const ok = root.querySelector('button[data-action="ok"]')
   box?.addEventListener('input', () => {
     for (const row of rows) row.hidden = !matches(entries[Number(row.dataset.index)], box.value)
+    const shown = rows.filter(r => !r.hidden)
     const ticked = rows.find(r => r.querySelector('input').checked)
-    if (ticked?.hidden) {
-      const first = rows.find(r => !r.hidden)
-      if (first) first.querySelector('input').checked = true
-    }
+    if (shown.length && (!ticked || ticked.hidden)) shown[0].querySelector('input').checked = true
+    if (ok) ok.disabled = !shown.length
   })
 }
 

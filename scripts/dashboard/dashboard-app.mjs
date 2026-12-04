@@ -40,6 +40,11 @@ const pageSizes = {}
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
 const RAIL_ROOM = 64
 
+/** The Damage page's ticks: the world's Princesses, by name (sheet/damage.mjs). */
+const damageTargets = () => game.actors.filter(a => a.type === 'character')
+  .sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang))
+  .map(a => ({ id: a.id, name: a.name }))
+
 const sizeOfPage = page => {
   const size = { ...(pageSizes[page] ?? PAGE_SIZE[page] ?? PAGE_SIZE.tables) }
   const room = document.documentElement.clientWidth - RAIL_ROOM
@@ -132,8 +137,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
     context.rulebook = [...books.values()]
     context.rulebookOpen = this.#rulebookOpen
-    // The Damage page's ticks: the world's Princesses, by name (sheet/damage.mjs).
-    context.damageTargets = game.actors.filter(a => a.type === 'character').sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang)).map(a => ({ id: a.id, name: a.name }))
+    context.damageTargets = damageTargets()
     return context
   }
 
@@ -204,6 +208,42 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     return value in CONFIG.ChatMessage.modes ? value : DEFAULT_MODE
   }
 
+  /**
+   * The Damage page's ticks follow the world's Princesses (Foundry review #6): one made, renamed or
+   * deleted while the window is open is added, renamed or taken off, in name order. The list is
+   * patched in place rather than the part drawn again, so what the GM typed and ticked stays, focus
+   * with it, and a roll under way still clears the boxes it read.
+   */
+  syncDamageTargets () {
+    const list = this.element?.querySelector('.pc-damage .pc-damage-targets')
+    if (!list) return
+    const doc = list.ownerDocument
+    const targets = damageTargets()
+    const keep = new Set(targets.map(t => t.id))
+    const idOf = label => label.querySelector('input[name=target]')?.value
+    for (const label of list.querySelectorAll('label.pc-damage-target')) if (!keep.has(idOf(label))) label.remove()
+    const labels = new Map([...list.querySelectorAll('label.pc-damage-target')].map(label => [idOf(label), label]))
+    // Where the next tick belongs: the first left, else the line drawn after them.
+    let next = list.querySelector('label.pc-damage-target, .pc-damage-none')
+    for (const { id, name } of targets) {
+      let label = labels.get(id)
+      if (!label) {
+        label = doc.createElement('label')
+        label.className = 'checkbox pc-damage-target'
+        const box = doc.createElement('input')
+        Object.assign(box, { type: 'checkbox', name: 'target', value: id })
+        label.append(box)
+      }
+      // Her name is the text after the box, as the template draws it.
+      const text = label.lastChild?.nodeType === doc.TEXT_NODE ? label.lastChild : label.appendChild(doc.createTextNode(''))
+      if (text.textContent !== ` ${name}`) text.textContent = ` ${name}`
+      // A tick already in its place stays put: moving it would take its focus.
+      if (label === next) next = label.nextElementSibling
+      else list.insertBefore(label, next)
+    }
+    list.querySelector('.pc-damage-none')?.toggleAttribute('hidden', targets.length > 0)
+  }
+
   /** A button off while its work runs, so a double click does it once; focus put back after. */
   async #whileDisabled (button, work) {
     const doc = button.ownerDocument ?? document
@@ -220,7 +260,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   /** The Damage page's Roll: what was typed, rolled to a damage card and applied to the Princesses ticked (sheet/damage.mjs). */
   static async #onRollDamage (_event, target) {
     const page = target.closest('.pc-damage')
-    if (!page) return
+    // Nothing while Damage and Wounds is off, should the page still be shown (Foundry review #6).
+    if (!page || !damageOn()) return
     const field = name => page.querySelector(`[name="${name}"]`)
     const ticked = [...page.querySelectorAll('[name=target]:checked')]
     return this.#whileDisabled(target, async () => {
@@ -343,8 +384,10 @@ export const openDashboard = async ({ page } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Dashboard.GMOnly', { localize: true })
     return null
   }
-  const want = ['party', 'tables'].includes(page) ? page : null
   dashboard ??= new Dashboard()
+  // Left on the Damage page while Damage and Wounds is off, it opens on Party: the rail has no tab for it.
+  const stale = dashboard.tabGroups.page === 'damage' && !damageOn()
+  const want = ['party', 'tables'].includes(page) ? page : (stale ? 'party' : null)
   if (dashboard.rendered) {
     await dashboard.render({ force: true })
     if (want) dashboard.changeTab(want, 'page')
@@ -362,6 +405,23 @@ export const refreshParty = () => { if (dashboard?.rendered) dashboard.party.que
 
 /** Redraw the Tables page soon and once. */
 export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['tables'] }) }, 150)
+
+/** Bring the Damage page's ticks up to date soon and once (Dashboard syncDamageTargets). */
+export const refreshDamageTargets = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.syncDamageTargets() }, 150)
+
+/**
+ * The Damage and Wounds switch has changed (main.mjs; Foundry review #6): an open dashboard's rail
+ * gains or loses the Damage page. Switched off while that page is shown, the window turns to Party
+ * first, taking Party's size as a turn of the page does. Every client runs it; a player has no dashboard.
+ */
+export const refreshDamagePage = () => {
+  if (!dashboard?.rendered) return
+  if (!damageOn() && dashboard.tabGroups.page === 'damage') dashboard.changeTab('party', 'page')
+  dashboard.render({ parts: ['rail'] })
+}
+
+/** The dashboard switch is off (main.mjs): an open dashboard closes, as its button goes. */
+export const closeDashboard = () => dashboard?.rendered ? dashboard.close() : null
 
 export const DASHBOARD_BUTTON_ID = 'pumpkin-coach-dashboard-button'
 
@@ -409,9 +469,15 @@ export const registerDashboard = () => {
   Hooks.on('deleteRollTable', doc => { if (worldTable(doc)) refreshTables() })
   Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) refreshTables() })
   const princess = actor => actor?.type === 'character'
-  Hooks.on('createActor', actor => { if (princess(actor)) refreshParty() })
-  Hooks.on('updateActor', actor => { if (princess(actor)) refreshParty() })
-  Hooks.on('deleteActor', actor => { if (princess(actor)) refreshParty() })
+  // The Damage page's ticks follow a Princess made, renamed or deleted; not every change, since its
+  // own hits change Heart Points.
+  Hooks.on('createActor', actor => { if (princess(actor)) { refreshParty(); refreshDamageTargets() } })
+  Hooks.on('updateActor', (actor, changes) => {
+    if (!princess(actor)) return
+    refreshParty()
+    if ('name' in (changes ?? {})) refreshDamageTargets()
+  })
+  Hooks.on('deleteActor', actor => { if (princess(actor)) { refreshParty(); refreshDamageTargets() } })
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
   for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') refreshParty() })
   Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })

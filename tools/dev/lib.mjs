@@ -11,7 +11,8 @@
 //   "PASS 7/7 checks on <url>" or "FAIL 6/7 checks on <url>"
 //
 // A probe that hangs is stopped by its watchdog, which says "exceeded <n>ms: treating as a hang".
-// MB_TIME_SCALE (a number, default 1) stretches every wait and the watchdog, for slow machines.
+// MB_TIME_SCALE (a number, default 1) stretches every wait and the watchdog, for slow machines: `until`
+// scales its own timeout, and a Playwright wait takes scaled(n).
 // MB_SHOTS is where screenshots of a failure go (default tools/dev/out).
 //
 // The rules every probe keeps:
@@ -292,7 +293,11 @@ export async function dismissChrome (page) {
   }).catch(() => {})
 }
 
-/** Poll in the page until fn(arg) returns a truthy value, or give up and return it falsy. */
+/**
+ * Poll in the page until fn(arg) returns a truthy value, or give up and return it falsy. `timeout` is
+ * nominal: until scales it by MB_TIME_SCALE itself, so a caller passes a bare number, never scaled(n)
+ * (that would stretch the wait by the square). Playwright's own waits do not scale: they take scaled(n).
+ */
 export async function until (page, fn, arg, { timeout = 15000, every = 150 } = {}) {
   const end = Date.now() + scaled(timeout)
   let v
@@ -305,14 +310,15 @@ export async function until (page, fn, arg, { timeout = 15000, every = 150 } = {
 }
 
 /**
- * Delete every chat message, Actor, world Item and User a probe made (PROBE_TAG in its name, or in
- * the speaker's name for a message). Returns how many went.
+ * Delete every chat message, Actor, world Item, Scene and User a probe made (PROBE_TAG in its name, or in
+ * the speaker's name or the flavor for a message: a card with no speaker, such as the dashboard's
+ * damage roll, carries the tag only in what it is from). Returns how many went.
  */
 export async function sweep (page) {
   return page.evaluate(async (tag) => {
     let n = 0
-    const mine = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag)
-    for (const coll of [game.messages, game.actors, game.items, game.users]) {
+    const mine = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)
+    for (const coll of [game.messages, game.actors, game.items, game.scenes, game.users]) {
       // A user still shown as connected is left for a later sweep: Foundry 14.371 keeps a user deleted while
       // connected in its active-user list until it restarts, and every /join after that throws.
       const ids = coll.filter(d => mine(d) && !(coll === game.users && (d.id === game.user.id || d.active))).map(d => d.id)
@@ -356,8 +362,8 @@ export const closeRulebook = (page) => page.evaluate(async () => {
 })
 
 /**
- * A Princess rolled by the system's generator, named with PROBE_TAG, deleted (with her chat cards)
- * when the probe ends; `owner` (a user id) gets OWNER on her. Returns her id, or null.
+ * A Princess rolled by the system's generator, named with PROBE_TAG, deleted (with her chat cards:
+ * deleteWithCards) when the probe ends; `owner` (a user id) gets OWNER on her. Returns her id, or null.
  */
 export async function rolledPrincess (p, page, name, { owner = null } = {}) {
   const id = await page.evaluate(async ({ name, owner }) => {
@@ -366,14 +372,30 @@ export async function rolledPrincess (p, page, name, { owner = null } = {}) {
     if (owner) await actor.update({ [`ownership.${owner}`]: 3 })
     return actor.id
   }, { name: `${PROBE_TAG} ${name}`, owner })
-  if (id) {
-    p.cleanup(() => page.evaluate(async (id) => {
-      const msgs = game.messages.filter(m => m.speaker?.actor === id).map(m => m.id)
-      if (msgs.length) await ChatMessage.deleteDocuments(msgs) // eslint-disable-line no-undef
-      await game.actors.get(id)?.delete()
-    }, id))
-  }
+  if (id) p.cleanup(() => deleteWithCards(page, id))
   return id
+}
+
+/**
+ * Delete an actor a probe made with the chat cards about her: those spoken as her, and her creation
+ * cards (`flags.pumpkin-coach.chargen.actorId`). A card's speaker carries her name as it was when it
+ * was posted, so one made before she was named, or never named with PROBE_TAG, is not `sweep`'s to find.
+ */
+export const deleteWithCards = (page, id) => page.evaluate(async (id) => {
+  const cards = game.messages.filter(m => m.speaker?.actor === id || m.getFlag('pumpkin-coach', 'chargen')?.actorId === id).map(m => m.id)
+  if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
+  await game.actors.get(id)?.delete()
+}, id)
+
+/**
+ * A world setting (or this browser's own) set for a probe, its value first saved and put back when
+ * the probe ends, however it ends. Returns the value it had.
+ */
+export async function forceSetting (p, page, key, value) {
+  const was = await page.evaluate((key) => game.settings.get('pumpkin-coach', key), key)
+  p.cleanup(() => page.evaluate(({ key, was }) => game.settings.set('pumpkin-coach', key, was), { key, was }))
+  await page.evaluate(({ key, value }) => game.settings.set('pumpkin-coach', key, value), { key, value })
+  return was
 }
 
 /**

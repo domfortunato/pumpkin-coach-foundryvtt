@@ -38,7 +38,7 @@ import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
-import { keepClearedNumbers } from './form-numbers.mjs'
+import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { serial } from '../serial.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
@@ -258,11 +258,23 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * A part left out of a render keeps its old element, so a page this render no longer has (the
    * Creation page as the mode goes off, the owner's pages for a viewer lowered to Limited) is taken out.
+   * A part with no element yet is appended by core after the foot (the Creation or Level up page
+   * coming on in an open window, the owner's pages for a viewer raised from Limited), so the parts
+   * are put back in PARTS order (review #6). Only a part out of place moves: a moved page would lose
+   * its scroll, and the parts already drawn keep their order.
    */
   _replaceHTML (result, content, options) {
     super._replaceHTML(result, content, options)
     for (const el of content.querySelectorAll(':scope > [data-application-part]')) {
       if (!this.#partIds.has(el.dataset.applicationPart)) el.remove()
+    }
+    let prev = null
+    for (const id of Object.keys(this.constructor.PARTS)) {
+      const el = content.querySelector(`:scope > [data-application-part="${id}"]`)
+      if (!el) continue
+      if (prev && el.previousElementSibling !== prev) prev.after(el)
+      else if (!prev && el !== content.firstElementChild) content.prepend(el)
+      prev = el
     }
   }
 
@@ -552,22 +564,23 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     chargen?.classList.toggle('pc-on', inMode(this.actor))
   }
 
+  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  _processFormData (event, form, formData) {
+    return formNumbers(this, super._processFormData(event, form, formData))
+  }
+
   /**
    * In creation mode, a Gift chosen on the Gifts page takes the Gifts row's items and talents with
    * it, once the form's own update has gone through. Her Self-Care count is held to 0 to 5 and set
    * only while the GM's award is on (a GM always); while it is off, a player may not give back a
    * spent Bonus or Self-Care die by hand (the maintainer's ruling, 2026-12-04: only the award's next
-   * turn on resets them).
+   * turn on resets them). A change dropped here or in _processFormData is drawn back when no update
+   * redraws the sheet (form-numbers.mjs submitRestoring), so a refused tick shows spent again.
    */
-  /** An emptied number box keeps what it held (form-numbers.mjs). */
-  _processFormData (event, form, formData) {
-    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
-  }
-
   async _processSubmitData (event, form, submitData, options) {
-    this.#guardHeartDice(submitData)
+    const refused = this.#guardHeartDice(submitData)
     const before = this.actor._source.system.giftChoice?.value ?? ''
-    const result = await super._processSubmitData(event, form, submitData, options)
+    const result = await submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), refused)
     const after = foundry.utils.getProperty(submitData, 'system.giftChoice.value')
     if (after !== undefined && after !== before && this.#creating) await changeGift(this.actor, after)
     return result
@@ -606,24 +619,33 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
    * submit of the form, so only a count that differs from hers is a change; a player's while the GM's
    * award is off is dropped (a crafted form included). A count lowered takes the ticks past it with
-   * it. While the award is off, a player may not untick a spent Bonus or Self-Care die.
+   * it. While the award is off, a player may not untick a spent Bonus or Self-Care die. Returns
+   * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
+   * out that differs from hers, or a refused untick.
    */
   #guardHeartDice (submitData) {
     const stored = this.actor._source.system
+    let refused = false
     const sent = foundry.utils.getProperty(submitData, 'system.selfCare')
     if (sent !== undefined) {
       const n = Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(sent) || 0)))
-      if (n === selfCareOf(stored) || !selfCareSettable()) foundry.utils.deleteProperty(submitData, 'system.selfCare')
-      else {
+      if (n === selfCareOf(stored) || !selfCareSettable()) {
+        foundry.utils.deleteProperty(submitData, 'system.selfCare')
+        refused = Number(sent) !== selfCareOf(stored)
+      } else {
         foundry.utils.setProperty(submitData, 'system.selfCare', n)
         for (const k of CARE_HEART.slice(n)) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
       }
     }
-    if (game.user.isGM || selfCareOpen()) return
+    if (game.user.isGM || selfCareOpen()) return refused
     for (const k of [BONUS_HEART, ...CARE_HEART]) {
       const path = `system.heartDice.${k}`
-      if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) foundry.utils.deleteProperty(submitData, path)
+      if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) {
+        foundry.utils.deleteProperty(submitData, path)
+        refused = true
+      }
     }
+    return refused
   }
 
   #items (...types) {

@@ -14,7 +14,7 @@ import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -86,6 +86,20 @@ const sappedLines = (data, { L }) => [
   ...(data.sapped ? [L('PUMPKINCOACH.Sheet.Roll.Sapped')] : []),
   ...(data.sappedNow ? [L('PUMPKINCOACH.Sheet.Roll.SappedNow')] : [])
 ]
+
+/**
+ * What a card is from, in this reader's words: the words kept (a Mishap row's name in the GM's table,
+ * the dashboard's source, a thing's name), else the system's words the card's `sourceKey` names
+ * ('mishap': a Mishap row with no name, or none read), which the flag keeps as that key, never as
+ * words in the poster's language (review #6); '' when neither.
+ */
+export const fromWords = (words, key, { L }) => String(words ?? '') || (key === 'mishap' ? L('PUMPKINCOACH.Mishap.Source') : '')
+
+/** A damage or healing card's "From" line, when it is from something (fromWords). */
+const fromLines = (data, i18n) => {
+  const source = fromWords(data.source, data.sourceKey, i18n)
+  return source ? [i18n.F('PUMPKINCOACH.Damage.From', { source })] : []
+}
 
 /**
  * A d20's natural 1 or 20 as the card's chip (the book: a 1 always succeeds, a 20 always fails), or
@@ -214,11 +228,14 @@ export const cardView = (name, data, i18n) => {
     }
     // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
     // roll (the row's name and words are the GM's table's), first aid, and healing.
-    case 'damage': return { title: data.source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source: data.source }) : L('PUMPKINCOACH.Damage.CardTitle') }
+    case 'damage': {
+      const source = fromWords(data.source, data.sourceKey, i18n)
+      return { title: source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source }) : L('PUMPKINCOACH.Damage.CardTitle') }
+    }
     case 'damage-taken': return {
       title: F('PUMPKINCOACH.Damage.TakenTitle', { name: data.name ?? '' }),
       lines: [
-        ...(data.source ? [F('PUMPKINCOACH.Damage.From', { source: data.source })] : []),
+        ...fromLines(data, i18n),
         data.armor > 0
           ? F('PUMPKINCOACH.Damage.TakenArmor', { raw: data.raw ?? 0, armor: data.armor, taken: data.taken ?? 0 })
           : F(data.ignoreArmor ? 'PUMPKINCOACH.Damage.TakenIgnored' : 'PUMPKINCOACH.Damage.Taken', { taken: data.taken ?? 0 }),
@@ -251,10 +268,29 @@ export const cardView = (name, data, i18n) => {
     case 'healed': return {
       title: F('PUMPKINCOACH.Heal.CardTitle', { name: data.name ?? '' }),
       lines: [
-        ...(data.source ? [F('PUMPKINCOACH.Damage.From', { source: data.source })] : []),
+        ...fromLines(data, i18n),
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp ?? 0, max: data.max ?? 0, healed: data.healed ?? 0 })
       ]
     }
+    // What a Mishap's follow-up ticked on her (sheet/mishap-card.mjs): an Ailment, by its key, or a curse
+    // of the GM's Curses table, its name and words the GM's own, as a random curse's card shows them.
+    case 'mishap-mark': return data.ailment
+      ? {
+          icon: 'fa-solid fa-face-dizzy',
+          title: F('PUMPKINCOACH.Mishap.AilmentTitle', { name: data.name ?? '', ailment: L(`PUMPKINCOACH.Sheet.Ailment.${data.ailment}`) }),
+          curse: '',
+          text: '',
+          line: L(data.had ? 'PUMPKINCOACH.Mishap.AilmentHad' : 'PUMPKINCOACH.Mishap.AilmentTicked')
+        }
+      : {
+          icon: 'fa-solid fa-skull-crossbones',
+          title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
+          curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
+          text: data.row ? (data.text ?? '') : '',
+          line: L(data.had ? 'PUMPKINCOACH.Curse.Had' : 'PUMPKINCOACH.Curse.Ticked')
+        }
+    // A thing's die rolled (sheet/rolls.mjs rollItem), or a Mishap's healing (its row's name, or the system's words).
+    case 'item-roll': return { ...data, name: fromWords(data.name, data.sourceKey, i18n) }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)
     // The GM's Self-Care award turned on or off (dashboard/party.mjs toggleSelfCare).

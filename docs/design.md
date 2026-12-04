@@ -18,7 +18,12 @@ change and the content policy, which every note here assumes ("see Content polic
   Points, a SAVE, Armor and an attack, and test the SAVE to resist spells and Gift abilities). The
   `npc` model has no `virtues`; the sheet's SAVE is a test as a Virtue is (`saveTest` in
   `rolls.mjs`, the Virtue test's card). A monster's weapon makes core's own hotbar macro, not the
-  attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to test.
+  attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to
+  test. Its sheet takes only things and features (`NPC_TYPES` in `npc-sheet.mjs`), the two lists it
+  draws. Any other dropped type, including a spell or a type added later, is refused with a warning,
+  as a pile refuses what it does not hold, because core would embed it where no row shows it
+  (review #6). Its add buttons are held to the same two types. Whether a monster may hold a spell is
+  left open: the refusal changes nothing an NPC can do.
 - **Everything she carries counts as worn; the equip toggle is hidden** (the maintainer's ruling,
   2026-12-04: the toggle was overthinking for this system, hidden "until such time we revisit the
   discussion"). One switch, `EQUIP_TOGGLE = false` in `system-fields.mjs`, and `worn(i)` beside it:
@@ -66,16 +71,30 @@ change and the content policy, which every note here assumes ("see Content polic
   that then equals what she wears (`data/armor-upgrade.mjs`, the `armor-upgraded` world record;
   found 2026-12-02: a Princess whose arrow was pressed showed Armor 0 in light armor, its item having
   no value). The change log tells a
-  typed Armor ("Armor set by hand") and a thing equipped or unequipped. NPCs keep a plain Armor
-  number: the book gives monsters Armor as a stat. The shield sits right of the word Armor, **between
-  its own − and + steps** (the maintainer's ask, 2026-12-04; `armorStep`): neither sibling steps Armor
-  (Air Bladder's is a bare input, Base Knavery steps HP and wounds), so they copy the in-house Heart
-  Points steps, a sign on a paper-coloured Font Awesome shield, 32px so the row still fits beside Rest
-  and Picnic. A step writes `armor.override` one up or down, never below 0; a step that lands on what
-  she has equipped writes null, back to automatic (the circular arrow goes). Owners only.
+  typed Armor ("Armor set by hand") and a thing equipped or unequipped. Core migrates every update's
+  changes as well as whole sources, so `CharacterData.migrateData` turns a stored Armor into an
+  override only for a whole source (`options.partial` false). Review #6 found that a write of
+  `system.armor.value` alone, as from the Token HUD, had pinned an override for any number above 0
+  and lost a 0. A token bar set to Armor is deliberate instead: the system's Actor's
+  `modifyTokenAttribute` writes the number, 0 included, as `armor.override`, as the sheet's box does
+  (a change of so many is counted from the Armor she shows). It honours core's
+  `modifyTokenAttribute` hook as core's own method does, and the shield's arrow gives the value
+  back. NPCs keep a plain Armor number: the book gives monsters Armor as a stat. The shield sits
+  right of the word Armor, **between its own − and + steps** (the maintainer's ask, 2026-12-04;
+  `armorStep`): neither sibling steps Armor (Air Bladder's is a bare input, Base Knavery steps HP
+  and wounds), so they copy the in-house Heart Points steps, a sign on a paper-coloured Font Awesome
+  shield, 32px so the row still fits beside Rest and Picnic. A step writes `armor.override` one up
+  or down, never below 0; a step that lands on what she has equipped writes null, back to automatic
+  (the circular arrow goes). Owners only.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
-  Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
+  Virtue 8). All four sheets (the Princess's, an NPC's, a thing's, a pile's) leave such a null out
+  of the update in `_processFormData` (`formNumbers`). Core skips an update that changes nothing, so
+  no render would put the box back. Each sheet's `_processSubmitData` therefore runs through
+  `submitRestoring`, which draws the sheet again when the submit dropped something and no update
+  went through. When another field of the same submit did change, the update's own render puts the
+  box back, so the sheet never draws twice (review #6). The mark is taken before the update awaits,
+  so a submit that starts meanwhile keeps its own.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
   (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
   she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
@@ -498,16 +517,23 @@ change and the content policy, which every note here assumes ("see Content polic
   server would not clean). A spell is written in by the row's **Into the grimoire** (Air Bladder's
   Transmute, `fa-book-medical`; asks which when she carries more; the loose spell is used up), by
   dropping it onto a grimoire's or magic thing's row, or onto the item sheet's pages, where a page is
-  also taken out. Not ported, by the book: no page capacity and no one-grimoire limit (it sets
-  neither), no Transmute of a scroll (a sigil is used up), no both-hands rule, no GLoG text
-  conversion, no fatigue. Ported: the pages indented 18px under their thing with a Page chip (each a
-  fold opening its range, save and text), Air Bladder's sparkling hand for the cast and its
-  "Scroll — " and "Spell — " prefixes, its page and dice selects, and the scroll's single use spent and
-  the item kept. The kinds (`itemKind`): `grimoire` (`fa-book-sparkles`), `magic` (`fa-wand-sparkles`),
-  `scroll` (`fa-scroll`), `spell` (`fa-sparkles`), banded with the other things; an enchanted weapon
-  stays a weapon. The Purse's controls column is 136px for the extra controls. A spell is not given
-  (giving is for things); the change log tells a thing's own dice spent or back, a page written in or
-  taken out, and a scroll's use; the print page lists each page as a purse row under its thing.
+  also taken out. Where a dropped spell comes from follows the piles' rule (review #6, in `writeIn`,
+  so the row and the item sheet behave alike). One on a sheet the user may not change is refused,
+  never copied. One on the book's own actor is used up, and so is one on a pile of the user's, which
+  is moved as a drop elsewhere on her sheet moves it, once the page is written. A world or
+  compendium spell is copied, and so, as it stands, is one on another of the user's Princesses: a
+  spell is not given, so nothing moves one between them. A scroll dropped from a pile onto a
+  grimoire's row is refused as any scroll is, and stays in the pile. Not ported, by the book: no
+  page capacity and no one-grimoire limit (it sets neither), no Transmute of a scroll (a sigil is
+  used up), no both-hands rule, no GLoG text conversion, no fatigue. Ported: the pages indented 18px
+  under their thing with a Page chip (each a fold opening its range, save and text), Air Bladder's
+  sparkling hand for the cast and its "Scroll — " and "Spell — " prefixes, its page and dice
+  selects, and the scroll's single use spent and the item kept. The kinds (`itemKind`): `grimoire`
+  (`fa-book-sparkles`), `magic` (`fa-wand-sparkles`), `scroll` (`fa-scroll`), `spell`
+  (`fa-sparkles`), banded with the other things; an enchanted weapon stays a weapon. The Purse's
+  controls column is 136px for the extra controls. A spell is not given (giving is for things); the
+  change log tells a thing's own dice spent or back, a page written in or taken out, and a scroll's
+  use; the print page lists each page as a purse row under its thing.
 - **Levelling up, driven by the Game Master** (the maintainer's ask, 2026-12-02; core page 45;
   pure `chargen/level-fields.mjs`, the page `sheet/level-up.mjs`). Only a GM changes her level: the
   head's Level is a 1 to 4 select for a GM and plain text for anyone else, and
@@ -714,7 +740,12 @@ change and the content policy, which every note here assumes ("see Content polic
   **A DialogV2 button's callback never returns null or undefined for "nothing"**: core answers it
   with the button's action (`dialog.mjs`, `callback() ?? button.action`), so a Cancel returning null
   came back as the word 'cancel' (2026-12-01: the picker's Cancel rolled a creation step at random,
-  the count dialog's set a quantity of 0). Return false, and read a result by its type.
+  the count dialog's set a quantity of 0). Return false, and read a result by its type. The picker
+  (`pick-dialog.mjs`) answers only with a row the user can see (Foundry review #6). A filter that
+  hides every row turns Choose off, and with it Enter in the filter box, since a disabled default
+  button submits nothing. A hidden row's tick passes to the first row shown, and comes back with its
+  row when the filter is cleared. Giving's picker and the Level up picker have no dice entry, so the
+  filter could hide every row there.
 - **The windows the sheet opens are its children** (Foundry review #2, 2026-12-01; `openFrom` in
   `host-window.mjs`): the market, the import window, the welcome, the portrait picker, and the file
   picker the portrait picker opens are rendered through core's `renderChild`, so they open in the
@@ -772,7 +803,12 @@ change and the content policy, which every note here assumes ("see Content polic
   each reader's language (`bindDrawCard`, flag `tableDraw`). The eye is public whatever the choice: each
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
-  the rows. Probe `dev:dashboard`.
+  the rows. Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
+  other feature switches redraw the sheets and close the shop. Turned off, the `dashboard` switch
+  closes an open dashboard as its button goes. The `damage` switch adds or removes the Damage page's
+  tab on the rail (only the rail part is drawn again). If the Damage page is showing when the switch
+  goes off, the window turns to Party first and takes Party's size, and `openDashboard` opens on
+  Party a window that was left on the Damage page.
 - **The Rulebook compendium** (the user's ask, 2026-12-03; `rulebook/world-journal.mjs`,
   `rulebook/book-pages.mjs` pure, `rulebook/rulebook-sheet.mjs`). The user's choices: core's PDF
   viewer opened at the page (not extracted text, whose layout breaks, nor page images, which would
@@ -945,14 +981,26 @@ change and the content policy, which every note here assumes ("see Content polic
 - **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
 - **Tables are the GM's.** The import builds world RollTables under the names the generator looks
   up, each carrying a hash of its rows as built. A rebuild replaces a table only when that hash still
-  matches, and reports the ones it kept. A table the GM made or edited is never overwritten.
+  matches, and reports the ones it kept. A table the GM made or edited is never overwritten. Nor is
+  a name the GM gave a built table (review #6). The name is outside the digest, so a renamed table's
+  rows are still rebuilt, but each Build stamps the name it offered in `rulebook.name`. A rebuild
+  sets the name only while the table still bears that stamp (`rebuiltName` in `world-tables.mjs`),
+  so a corrected Gift name still reaches its per-Gift tables. A table built before the stamp keeps
+  whatever name it has: a per-Gift table built then whose Gift name is later corrected keeps its old
+  name once. The name is never put in the digest, which would turn every table already sealed into
+  "keep".
 - **An empty table skips its step and says so.** The generator never invents a result.
 - **The sources are the GM's books** (2026-11-30): the v1.2 Core Rulebook as its single-page
   "Digital Pages" PDF, and the supplements that hold the other Gifts (*The Princess and the Dragon*,
   "Digital Pages"; the one-page *Bog Wisdom* Gift). Each is a PDF the GM owns, with its own path and
   page offset setting (printed page + offset = PDF page; 2 in the "Digital Pages" PDFs). A book with
-  no path is simply not read: the rows that come from it show as "not read", never as missing. The
-  module checks each page count and offers the offset for other printings, as Base Knavery does.
+  no path is simply not read: the rows that come from it show as "not read", never as missing. A
+  book whose PDF cannot be opened (moved, mistyped, damaged, locked) is treated like one with no
+  path, and the other books are still read (review #6: one bad path had stopped every book).
+  `readRulebookTables` returns it in `failed`, never in `sources`. The import window says so on the
+  book's row, beside its tables ("could not be opened", not "no PDF set") and in a notice naming it:
+  a warning, or an error when no book opened at all. The module checks each page count and offers
+  the offset for other printings, as Base Knavery does.
 - **The Gifts table's formula follows the rows built**: `1d8` from the core alone, `1d11` with
   both supplements (a null catalogue formula means "1d<rows>"). A GM who wants the book's strict
   d8 edits the formula once; the hash then keeps that edit. The same goes for the Gifts' shared
@@ -1050,18 +1098,32 @@ change and the content policy, which every note here assumes ("see Content polic
 - `tools/dev/e2e-*.mjs`: the browser probes (Playwright, pinned to the maintainer's probe image),
   each a `dev:<name>` script, run as `FOUNDRY_URL=… npm run dev:<name>` against a Foundry the
   maintainer names outside this repository: `setup` (what the others assume: API, settings, the
-  sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the
-  GM's edit kept), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme,
-  the creation wand, print, an Observer's view), `market` (stock, Buy, stacking, Take, the GM's
-  price, a "Market: …" table) and `give` (accept, decline and take back between two players'
-  clients, a crafted card refused), `changelog` (the change log between two clients) and `dashboard`
-  (the GM's dashboard: its button, the Party page's rows and bulk acts, the Tables page's rolls and
-  shows). `lib.mjs` holds their helpers (Linemap's and Base Knavery's
-  pattern: one line per check, a summary line, a watchdog, `PROBE_TAG` on everything made).
-  `settle-world.mjs` readies a probe world: the module on, each book's setting at the GM's PDF in
-  the `pumpkin-coach` data folder, every table built through the import window. **The probes need
-  the GM's PDFs on the server they run against, and print counts and keys only, never a row**
-  (Content policy); invented rows (kitchen things) where a probe makes a table of its own.
+  sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the GM's
+  edit kept), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme, the
+  creation wand, print, an Observer's view), `items` (the two plain sheets, an NPC's and a thing's:
+  their rolls, number boxes, dice and editors; magic: a grimoire's pages and what each cast spends;
+  a built thing's Rulebook page), `market` (stock, Buy, stacking, Take, the GM's price, a
+  "Market: …" table), `give` (accept, decline and take back between two players' clients, a crafted
+  card refused), `piles` (Drop into the Dropped Item Pile and back, a GM's pile shown to a player
+  only once given Owner, a forged ask and a missing Query Users permission refused, the switch; a
+  forged ask to drop a spell, or one with the switch off, refused; a pile token's tracked attributes;
+  a chest's unlinked token as its own heap, for a canvas drop and a drop on its sheet; a pile's spell
+  written into her grimoire only once she owns it),
+  `changelog` (the change log between two clients), `dashboard` (the GM's dashboard: its button, the
+  Party page's rows and bulk acts, the Tables page's rolls and shows) and `undo` (the GM's Undo on a
+  player's cards: a Gift Dice roll, a Rest, damage applied from a card, a value changed since left
+  as it is; two writes in one action; a value written over, or the card deleted, while the GM is
+  asked; a record the player rewrote refused whole; a Mishap Ailment follow-up's own card and its
+  button back). `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per
+  check, a summary line, a watchdog, `PROBE_TAG` on everything made; `until()` scales its own
+  timeout by the run's time scale, and only Playwright's waits take `scaled(n)`). `settle-world.mjs` readies a
+  probe world: it checks that the world runs this system, points each book's setting at the GM's PDF
+  in the `pumpkin-coach` data folder, builds the tables, the books' characters and their magic items
+  through the import window when any is missing, and the Rulebook compendium when the world has
+  none, then waits until the world stops changing. It refuses a world that still holds a probe's
+  leftovers. **The probes need the GM's PDFs on the server they run against, and print counts and
+  keys only, never a row** (Content policy); invented rows (kitchen things) where a probe makes a
+  table of its own.
 - `tests/unit/`: vitest on invented fixtures (`npm test`). On Windows, run it from a working
   directory whose drive letter is upper case: a lower-case one makes vitest load two copies of
   itself and fail to find its suite.
@@ -1239,7 +1301,10 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   it. The only way to reset a spent Self-Care die is the award's next turn on. `_processSubmitData`
   (`#guardHeartDice`) holds it on a crafted form too: a player's count while the award is off is
   dropped, a count lowered takes the ticks past it, and while the award is off a player may not
-  untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before).
+  untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before). A refused
+  untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
+  says it dropped a change, and the sheet renders when no update did (review #6). The box keeps its
+  look, enabled and with no lock: the controls' looks are the maintainer's.
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -1317,6 +1382,18 @@ log keeps display lines, and silent writes are not logged), so the system record
   `ForcedDeletion`, a thing made deleted, a thing deleted made again with its id (`keepId`). Then
   the action's cards go, and the one clicked: a test card a friend's Heart Die helped is posted again
   under a new id, carrying the record it had.
+- **After the dialog (review #6)**: the dialog waits on the GM while others play on, so after a yes
+  the card is read again. If it went meanwhile (another GM undid it, or a test card was posted again
+  with a help, whose new card has its own Undo), the Undo stops with a notice. Its record is judged
+  again and its values compared again: a value written over while the dialog was open is left as
+  well, and the closing notice says how many more. Each step runs on its own: one that fails is
+  logged and the rest still run. The cards are then kept, since they hold the only record, and the
+  GM is warned that part was left. A second Undo finishes it: a value already set back reads as
+  changed since, and a thing already deleted or made again is left. A thing made again is never
+  replaced (no `createOrReplace`), so one remade or edited since stays. The conflict check reads
+  each op's own paths, kept per op, never per document: two writes to one document (damage, then the
+  Wounded roll it brings) name different paths. It had cached the first op's paths for both, and
+  left the Wounded roll's marks as "changed since".
 - **A friend's Heart Die help** keeps an op of its own (`{ type: 'help' }`) and only the roll and
   the die spent: writing the help onto the test card posts that card again, perhaps from another
   client, and recording it would delete the reposted card. Undone, the die comes back and the line
@@ -1324,6 +1401,36 @@ log keeps display lines, and silent writes are not logged), so the system record
   does not undo the helps on it: each help card has its own Undo.
 - **What a damage card's apply leaves**: the damage card's stamp is one of the writes, so the Undo
   takes it off and the card's Apply comes back; a Mishap's follow-up likewise gets its button back.
+  Each follow-up's mark is a flag of its own on the roll's card (`followDone<index>`), so undoing
+  one leaves any other used since as it is (review #6).
+- **Who is trusted (review #6)**: the record is the acting client's word. It sits on a card whose
+  author may rewrite it at will (a message's author owns it), and the GM's client runs it with the
+  GM's rights. A hand-written record could have made a player a Game Master, or deleted a scene. So
+  the GM's client judges the whole record before the dialog and again after it (`undo-rules.mjs
+  judgeRecord`, pure and tested). It judges against the card's author as the server knows them:
+  `message.author`, which no player may change, never the record's own `by`. If any part fails, the
+  whole record is refused: the GM gets a warning, the reason goes to the console, and nothing
+  changes. A record may touch only these:
+  - a Princess (a character Actor, not a compendium's), at her `system` data or the system's flags,
+    but never her level: only a GM's write may change it (data/models.mjs), and no recorded action
+    writes it;
+  - a thing of hers, likewise;
+  - a card, at the system's flags under a key (the applied stamps, a Mishap follow-up's mark);
+  - a thing deleted, made again only on a Princess, only as one of the system's Item types, and
+    without the ownership, stats and folder it was read with;
+  - a help, taken off only when its card is one of the record's own and the author asked for it;
+  - only cards the author posted.
+
+  Never a document's bookkeeping (`_id`, `_stats`, `sort`, `ownership`), `type` or `folder`, and no
+  path that is not plain keys (no operator prefix, nothing that reaches a prototype). Each document
+  is judged as resolved, never by the shape of its uuid. A compendium's uuid, or one that cannot be
+  read, is a refusal; one that names nothing now is let through, since nothing is written to it.
+  When the author is not a GM, every write must also be one the author could make themselves
+  (`canUserModify`, and ownership of the actor a thing is made on), so the Undo does nothing its
+  author could not. Ownership is judged at the click, so a player who has since lost a Princess has
+  that card's Undo refused. The warning says the record would change something its author may not
+  change, or something an Undo never touches. The button still shows on such a card; the judging
+  happens at the click, where it can be told.
 
 ## The import (2026-11-29)
 
@@ -1469,12 +1576,15 @@ quantity, the die rolls, edit, delete; rows draggable; the slots carried summed,
 while encumbrance is on). Special: the
 features the same way. A viewer with Limited permission sees the head and Story only; a page a
 render no longer has (the owner's pages once a viewer is lowered to Limited, the Creation page
-once the mode goes off) leaves the DOM, since core keeps a skipped part's old element. A viewer
-who may see but not edit her (Observer) gets no dice, no Virtue tests, no posting or rolling of
-items: those are the owner's acts, and core disables every button of a sheet its viewer cannot
-edit. Only an item's own sheet still opens, read-only (user's default, 2026-11-30). Dialogs are
-`DialogV2`, opened beside the sheet's window (`host-window.mjs`). Drops onto the sheet are core's:
-an item from elsewhere is copied in, an own item re-sorted.
+once the mode goes off) leaves the DOM, since core keeps a skipped part's old element. A page that
+comes on in an open window (the Creation or New level page, or the owner's pages for a viewer raised
+from Limited) has no element yet, and core appends it after the foot. `_replaceHTML` puts the parts
+back in `PARTS` order and moves only a part that is out of place, since a moved page loses its
+scroll (review #6). A viewer who may see but not edit her (Observer) gets no dice, no Virtue tests,
+no posting or rolling of items: those are the owner's acts, and core disables every button of a
+sheet its viewer cannot edit. Only an item's own sheet still opens, read-only (user's default,
+2026-11-30). Dialogs are `DialogV2`, opened beside the sheet's window (`host-window.mjs`). Drops
+onto the sheet are core's: an item from elsewhere is copied in, an own item re-sorted.
 
 The title bar has three buttons of the module's (`_getFrameButtons`): the creation-mode wand
 (below), print, and the pop-out, core's `detach` action, hidden while the sheet is in a window of
@@ -1537,7 +1647,14 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   shows who took what in place of the button. Each Princess gets a card of her own, its numbers in
   the flag so each reader's client words it. The dashboard has a **Damage page**: source, formula
   (1d6 to start), who takes it; with Princesses ticked the card is applied at once through the same
-  path, and the ticks are then cleared.
+  path, and the ticks are then cleared. Its ticks follow the world's Princesses while the window is
+  open (Foundry review #6): a Princess made, renamed or deleted is added, renamed or removed in
+  place (`syncDamageTargets`, debounced, on create, delete and a change of name; not on every
+  update, since the page's own hits change Heart Points). Patching instead of drawing the part again
+  keeps the source, formula, boxes, ticks and focus as the GM left them, and a roll in progress
+  still clears the boxes it read. The roll and a card's Apply read the switch where they write
+  (`rollDashboardDamage`, `applyDamageCard`): with Damage and Wounds off, nothing is rolled or
+  applied, even from a dashboard left open when it was turned off (review #6).
 - **What differs from Air Bladder, and why.** The picker and the page list the world's Princesses,
   not the scene's tokens: this game is played without a battle map as often as with one, and only a
   Princess has Wounds. Two boxes say how the hit lands, because the book needs them: from a
@@ -1581,7 +1698,10 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   book's follow-ups: the spec cannot see the words.
 - **Buttons, never automatic.** The table may rule otherwise, and a player should see what happens
   to her. A button is for whoever rolled, when the Princess is theirs, or a Game Master; used, it is
-  recorded on the message (`followDone`), so a card drawn again cannot do it twice, and it reads as done.
+  recorded on the message, a flag of its own for each (`followDone0`, `followDone1`; review #6:
+  under one `followDone` object, undoing the first one used while a later one stayed done left it
+  marked and its button never came back; an older card's object is still read), so a card drawn
+  again cannot do it twice, and it reads as done.
 - **Mishap damage is not physical**: Armor does not come off it. The die is rolled to a damage card
   and put on her at once; when it reaches those near her too, that card keeps the Game Master's
   Apply for the others. Damage avoided by a test says so on its button: she tests first, by hand.
@@ -1590,6 +1710,20 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   [SUM] and [DICE].
 - A follow-up that reaches others (healing those near her, an Ailment on all who hear) is done for
   her alone; the rest is the table's.
+- **Each follow-up posts a card of its own**, which carries its Undo (`withUndo` keeps a record only
+  on a card the action posted). An Ailment, or a curse named by its row, wrote only to her sheet, so
+  it gets a short card (`mishap-mark`): the Ailment by its key, the curse by the GM's row with its
+  words as a random curse's card shows them, or a line saying it was on her sheet already (then
+  nothing is written, and the Undo only gives the button back). Its write is silent, as the Wounded
+  roll's is, since the card tells it. The sheet's tick by hand, through the same `toggleCurse`, is
+  still told by the change log (review #6: with no card, the record was dropped and there was
+  nothing to undo).
+- **What a follow-up's cards are from**: the Mishap row's name in the GM's table, kept as it is. A
+  row with no name, or no table read, keeps `sourceKey: 'mishap'`, and each reader's card words it
+  (`roll-cards.mjs` `fromWords`: the damage card, her hit, her healing and the healing roll's card),
+  never the system's words in the clicker's language (review #6), as with the spell card's `source:
+  'mishap'`. It is a field of its own, not `source`, because a GM's row could be named with the same
+  word. The GM's Apply for those near her passes it on.
 
 ### The goodies (2026-12-04)
 
@@ -1625,14 +1759,22 @@ legend from the GM's Gear Prices table when built, and the aisles as `<details>`
 purse, weapons, armor and shields, each Gift's items under the Gift's name, then the GM's Market
 tables), each row with its description, slots, price (an input for the GM, written to
 `market-prices` by the item's name slug on change) and Buy, plus Take for those who take free.
-Buy is disabled while she cannot afford the item and during a purchase (one at a time). A purchase
-(`market.mjs` `buy`) takes the coins, then adds the item: one more of a thing she already has by
-that name (never the coins), else a new item with `system.cost` set to its price and `source:
-'market'`; then whispers the GM and her owners. Entry points: the Purse page's shop button, the
-foot of the Actors sidebar, `api.openMarket(actor)`. The Gear Prices table (catalogue kind
-`amounts`: unnumbered entries that open with an amount and a colon, in two columns under the
-heading) is optional and only feeds the legend. A row linking an Item is fetched with `fromUuid`,
-since a compendium Item resolves synchronously only to its index entry.
+Buy is disabled while she cannot afford the item and during a purchase (one at a time). An open shop
+draws itself again when what it shows changes elsewhere (Foundry review #6). That covers the
+shopper's things (her coins), any change to the shopper herself (her theme, her creation mode), and
+a Princess made, deleted, renamed, or given to or taken from the user. It also covers the world's
+roll tables and their rows, through the `TableResult` hooks, because a row is a document of its own.
+The hooks are registered once (`registerMarketHooks`) and draw only a shop that is already open,
+debounced. They never draw during a purchase, whose own render follows it. They also wait while the
+search box, a price box or the select has focus, because a redraw would lose the typing; the redraw
+runs when the focus leaves, as the dashboard's Party page waits for a note. A purchase (`market.mjs`
+`buy`) takes the coins, then adds the item: one more of a thing she already has by that name (never
+the coins), else a new item with `system.cost` set to its price and `source: 'market'`; then
+whispers the GM and her owners. Entry points: the Purse page's shop button, the foot of the Actors
+sidebar, `api.openMarket(actor)`. The Gear Prices table (catalogue kind `amounts`: unnumbered
+entries that open with an amount and a colon, in two columns under the heading) is optional and only
+feeds the legend. A row linking an Item is fetched with `fromUuid`, since a compendium Item resolves
+synchronously only to its index entry.
 
 **Stacking and creation's sources.** "One more of the same" (a purchase, a gift) stacks only
 onto an item that is no creation step's: one bought (`source: 'market'`), given (`'given'`) or
@@ -1683,7 +1825,11 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
 
 - **A `pile` Actor type of its own** (`PileData`: notes only), not Air Bladder's `npc` with a
   container role: Air Bladder's NPCs have many roles, these have none, and a role field on `NpcData`
-  would change a model every world already stores. No HP bar (`trackableAttributes` names no pile).
+  would change a model every world already stores. No HP bar: `PileData` has no `hp`, and
+  `CONFIG.Actor.trackableAttributes` gives `pile` (and the never-stored `randomMonster`) an empty
+  entry, `{ bar: [], value: [] }`, with both keys. Core offers a type with no entry the choices of
+  every configured type put together, so a pile's token settings had listed a Princess's and an
+  NPC's (Foundry review #6).
 - **No capacity** (the maintainer, 2026-12-04): Pumpkin Coach has no slot count for a heap to hold.
 - **Its picture**: game-icons.net's `stack.svg`, Air Bladder's, recoloured to the ink and credited
   like the characters' icons (the maintainer allowed it, 2026-12-04, beyond the ruling that named
@@ -1692,9 +1838,13 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
   someone finds it": players see its head, not what it holds), its token unlinked (core's default);
   the GM gives Owner when the party finds it, and they empty it.
 - **Taking from a sheet the user may not change is refused** (`refuseNoSource`, on the Princess
-  sheet, the pile sheet and a pile's token), never copied: before this an Observer's drag from an
-  NPC made a second of the thing. A pile's sheet lets only an owner drag out; a drop onto a pile the
-  user does not own becomes an offer to its owner (giving's card).
+  sheet, the pile sheet, a pile's token and a spell written into a grimoire, `writeIn`), never
+  copied: before this an Observer's drag from an NPC made a second of the thing. A pile's sheet lets
+  only an owner drag out; a drop onto a pile the user does not own becomes an offer to its owner
+  (giving's card). A hand-made pile's token is unlinked, so the heap in the scene is that token's
+  own actor: giving's `canReceive` lets a pile's token actor receive (a Princess's never does: hers
+  is linked), and a thing offered on it lands in that heap, not in the sidebar's actor (review #6: a
+  drop on such a token, or on the sheet opened from it, was refused as "cannot be given").
 - **Drop**, on a Purse row beside Give (`canDrop`: a thing, never her coins or a spell, one at
   least, an owner's, in the world, not on a pile), asks to confirm with an optional "where" note of
   25 characters (a few words, never a paragraph), shown only on the Dropped Item Pile's sheet and
@@ -1705,7 +1855,13 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
   already in the pile could hold), so the create is the election and a second is refused; the thing
   leaves her only once its copy has landed, and the asker takes the claim standing in the pile as
   the last word, so a lost answer still counts. One drop at a time (`serial`), and one per thing in
-  flight. No GM logged in, or no Query Users permission: refused, saying which.
+  flight. No GM logged in, or no Query Users permission: refused, saying which. The GM's side
+  applies the switch and the Drop rule itself, in `moveToDropped`, inside the queue, for the GM's
+  own drop and an asked one alike. With the switch off nothing moves and no pile is made, and a
+  spell, none of a thing, her coins or a thing on a pile are refused, since the asker's client is
+  not trusted (review #6). `owner` there is the handler's test of the asker
+  (`testUserPermission(user, 'OWNER')`), never the item's `isOwner`, which a GM's client always
+  passes.
 - **The Dropped Item Pile** is made on the first drop, by a GM's client only (nothing on load):
   Observer for all, its token linked, in the Party folder. It is the pile carrying the flag, owned by
   no player and last written by a GM, so a flag a player plants on an actor of their own makes no
@@ -1734,8 +1890,14 @@ failing command negated with `!`, so a bare `! grep` let the step pass (review #
 while the README still says the system is unreleased: reword "Status" and "Install" before the
 first tag; and (review #5) unless the README says "Version X.Y.Z is the latest release" and the
 CHANGELOG has a `## X.Y.Z` heading and no `## Unreleased` one, so a zip never ships naming the last
-version. The release action is pinned to a commit, since the job may write to the repository. The
-README pictures' `-row` copies (for the foundryvtt.com page) are `export-ignore`.
+version. Every action in the workflow is pinned to a commit, with its release's version in a comment
+beside it (review #6: `actions/checkout` had ridden its moving `v5` tag): the build job may write to
+the repository, and the dry run runs a script from its checkout with the foundryvtt.com token, so a
+moved tag would change what runs with them. A pin takes no fixes by itself: bumping one is done by
+hand, to the commit of a named release. The build job's checkout keeps no credentials
+(`persist-credentials: false`): `git archive` reads the local tag, and the release action takes its
+token as an input. The README pictures' `-row` copies (for the foundryvtt.com page) are
+`export-ignore`.
 
 The workflow's last step adds the version to the foundryvtt.com package listing through Foundry's
 Package Release API (`POST https://foundryvtt.com/_api/packages/release_version/`, header

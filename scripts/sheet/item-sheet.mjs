@@ -12,7 +12,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { sectionOf, specByKey } from '../rulebook/catalogue.mjs'
 import { showRulebookPage } from '../rulebook/world-journal.mjs'
 import { EQUIP_TOGGLE, ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
-import { keepClearedNumbers } from './form-numbers.mjs'
+import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { removePage, writeIn } from './magic.mjs'
 import { ownKeys, pagesOf } from './magic-rules.mjs'
 import { rollItem } from './rolls.mjs'
@@ -89,13 +89,16 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       foundry.utils.setProperty(data, 'system.uses.value', data.scrollUnused ? 1 : 0)
       delete data.scrollUnused
     }
-    return keepClearedNumbers(this.document, data)
+    return formNumbers(this, data)
   }
 
-  /** Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs). */
+  /**
+   * Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs).
+   * An emptied number box is drawn back when no update redraws the sheet (form-numbers.mjs).
+   */
   async _processSubmitData (event, form, submitData, options) {
     const putOn = EQUIP_TOGGLE && foundry.utils.getProperty(submitData, 'system.equipped') === true && !this.item.system.equipped
-    const result = await super._processSubmitData(event, form, submitData, options)
+    const result = await submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
     if (putOn) await takeOffReplaced(this.item)
     return result
   }

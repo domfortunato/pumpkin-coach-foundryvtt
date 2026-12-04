@@ -41,9 +41,14 @@ export const redrawOfferCards = () => {
 
 /**
  * What can be given to: a Princess in the world, not the giver herself; or an Item Pile, whose owner
- * (the GM) is offered a thing dropped on it by one who does not own it (piles/pile.mjs).
+ * (the GM) is offered a thing dropped on it by one who does not own it (piles/pile.mjs). A Princess
+ * is her world actor (her token is linked), so an unlinked token's copy of one never receives. A
+ * hand-made pile's token is unlinked (core's default; docs/design.md, Item piles and Drop), so the
+ * heap standing in the scene is its token's own actor: that one receives, and a thing offered on it
+ * lands in that heap. Nothing in a compendium does (a token's actor takes its scene's pack).
  */
-export const canReceive = (actor, giver = null) => Boolean(actor) && (actor.type === 'character' || actor.type === 'pile') && !actor.isToken && !actor.pack && actor.uuid !== giver?.uuid
+export const canReceive = (actor, giver = null) => Boolean(actor) && (actor.type === 'character' || actor.type === 'pile') &&
+  (actor.type === 'pile' || !actor.isToken) && !actor.pack && actor.uuid !== giver?.uuid
 
 const offerOf = message => message?.getFlag(FLAG_SCOPE, FLAG) ?? null
 const setOffer = (message, offer) => message.setFlag(FLAG_SCOPE, FLAG, offer)
@@ -116,7 +121,7 @@ const cardView = offer => ({
   state: F(`PUMPKINCOACH.Offer.State.${offer.state}`, names(offer))
 })
 
-/** Dropping an item onto a Princess the user does not own offers it, once they have said so. */
+/** Dropping an item onto a Princess or a pile the user does not own offers it, once they have said so. */
 export const offerFromDrop = async (target, item, { from = null } = {}) => {
   if (!canGive(item) || !canReceive(target, item.actor)) {
     ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })

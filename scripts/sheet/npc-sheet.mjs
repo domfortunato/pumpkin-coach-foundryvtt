@@ -1,4 +1,4 @@
-/* global foundry, game */
+/* global foundry, game, ui */
 /**
  * The sheet of anyone who is not a Princess (`npc`): one page of the SAVE (tested as a Princess's
  * Virtues are; the core book gives monsters this one stat and no Virtues), Heart Points, armor,
@@ -8,7 +8,7 @@
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, ITEM_TYPES, rollFormula } from '../system-fields.mjs'
-import { keepClearedNumbers } from './form-numbers.mjs'
+import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -20,6 +20,13 @@ import { ImportApp } from '../rulebook/import-app.mjs'
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
+
+/**
+ * The Item types the sheet shows, as its two lists: a thing and a feature. A dropped or added Item of
+ * another type (a spell) would sit on the actor where no row shows it (review #6). An allow-list, so a
+ * type added later is not taken unseen either.
+ */
+const NPC_TYPES = [ITEM_TYPES.gear, ITEM_TYPES.feature]
 
 const editable = fn => function (event, target) {
   if (!this.isEditable) return undefined
@@ -54,7 +61,12 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {
-    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
+    return formNumbers(this, super._processFormData(event, form, formData))
+  }
+
+  /** An emptied number box is drawn back when no update redraws the sheet (form-numbers.mjs). */
+  _processSubmitData (event, form, submitData, options) {
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
   }
 
   async _prepareContext (options) {
@@ -103,6 +115,21 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.#more = null
   }
 
+  /**
+   * A dropped Item, in core's order: only an owner's drop counts, and one of the actor's own Items is
+   * sorted by core. Any other is taken only as a type the sheet shows (NPC_TYPES); else refused with a
+   * warning, where core would embed it unseen.
+   */
+  async _onDropItem (event, item) {
+    if (!this.actor.isOwner) return null
+    if (this.actor.uuid === item.parent?.uuid) return super._onDropItem(event, item)
+    if (!NPC_TYPES.includes(item.type)) {
+      ui.notifications.warn('PUMPKINCOACH.Npc.DropRefused', { localize: true })
+      return null
+    }
+    return super._onDropItem(event, item)
+  }
+
   #itemOf (target) {
     return this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId)
   }
@@ -116,7 +143,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   static async #onItemCreate (_event, target) {
-    const type = Object.values(ITEM_TYPES).includes(target.dataset.type) ? target.dataset.type : ITEM_TYPES.gear
+    const type = NPC_TYPES.includes(target.dataset.type) ? target.dataset.type : ITEM_TYPES.gear
     const name = game.i18n.format('DOCUMENT.New', { type: L(`TYPES.Item.${type}`) })
     const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type }])
     if (item) renderSheetFrom(item, this)

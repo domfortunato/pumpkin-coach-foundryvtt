@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONST, fromUuid, fromUuidSync, game, document, foundry */
+/* global CONST, fromUuid, fromUuidSync, game, document, foundry, ui */
 // dev:import: the import window on the GM's three books, from the button at the foot of the Rollable
 // Tables sidebar. Read finds every catalogued table complete (nothing missing, nothing unread,
 // nothing doubled); a Build over the built world replaces each table in place (no new table, the same
@@ -13,10 +13,13 @@
 // and the creation tables' weapons and armor, each with its text.
 // The Rulebook compendium: Build makes it, locked and closed to players, one entry per book, a page
 // per section opening at its page with this system's sheet; a page the GM renamed is kept.
+// A table the GM renamed, built again, keeps the GM's name and the catalogue's stamp. A book whose PDF
+// cannot be opened is named (on its row and in a warning) and the others are still read.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
-const p = probe('dev:import', { watchdogMs: 420000 })
+// Three reads of the books beside the window's own (a whole one, and two with a book missing): a long run.
+const p = probe('dev:import', { watchdogMs: 720000 })
 const READ_MS = 150000
 try {
   const page = await p.gmPage()
@@ -30,6 +33,8 @@ try {
   // The read itself, through the API: every table complete.
   const read = await page.evaluate(async () => {
     const { tables, characters, sources } = await game.pumpkinCoach.readRulebookTables()
+    // Kept in the page for the rename's rebuild below (#16), so the books are not read again for it.
+    globalThis.__pcReadTables = tables
     return {
       sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.pages])),
       adventures: characters.length,
@@ -159,6 +164,48 @@ try {
   p.check(after.size === before.size && after.ids.join() === before.ids.join(), 'Build over a built world replaced the tables in place, creating none', { before: before.size, after: after.size })
   p.check(after.stale === 0, "every rebuilt table's digest matches its rows", after.stale)
   p.check(after.kept && done?.status === 'keep', "the GM's edited row survived the Build, and the table still reads as the GM's", { kept: after.kept, status: done?.status })
+
+  // A table the GM renamed (#16): built again from the book, it keeps the GM's name, its stamp still the
+  // catalogue's (so the next Build tells the rename again) and its digest matching. One of creation's
+  // tables that links no things; another one, not renamed, keeps its name and stamp. No name is printed.
+  const renameOf = await page.evaluate(async ({ cat, wt, wi, editedId, tag }) => {
+    const { sectionOf, specKey } = await import(cat)
+    const { statusOf } = await import(wt)
+    const { ITEM_TABLES } = await import(wi)
+    const api = game.pumpkinCoach
+    const fit = (globalThis.__pcReadTables ?? [])
+      .filter(t => sectionOf(t) === 'creation' && !t.gift && !(specKey(t) in ITEM_TABLES) && t.rows.length)
+      .map(t => ({ key: specKey(t), table: api.worldTableByKey(specKey(t)) }))
+      .filter(({ table }) => table && table.id !== editedId && statusOf(table) === 'replace')
+    const [mine, control] = fit
+    if (!mine || !control) return null
+    const was = mine.table.name
+    await mine.table.update({ name: `${tag} renamed` })
+    return { id: mine.table.id, key: mine.key, control: control.table.id, controlKey: control.key, was }
+  }, { cat, wt, wi, editedId: edited.id, tag: PROBE_TAG })
+  if (renameOf) {
+    p.cleanup(() => page.evaluate(({ id, was }) => game.tables.get(id)?.update({ name: was }), renameOf))
+    const rebuilt = await page.evaluate(async ({ cat, wt, id, key, control, controlKey, tag }) => {
+      const { specKey } = await import(cat)
+      const { digest, statusOf, writeTables } = await import(wt)
+      const read = globalThis.__pcReadTables ?? []
+      const t = read.find(x => specKey(x) === key)
+      const report = await writeTables([t])
+      const table = game.tables.get(id)
+      const stamp = table?.getFlag('pumpkin-coach', 'rulebook') ?? {}
+      const other = game.tables.get(control)
+      const ct = read.find(x => specKey(x) === controlKey)
+      return {
+        replaced: report.replaced.includes(t.name) && report.created.length === 0,
+        kept: table?.name === `${tag} renamed`,
+        stamp: stamp.name === t.name,
+        sealed: Boolean(table) && stamp.hash === digest(table) && statusOf(table) === 'replace',
+        control: Boolean(other && ct) && other.name === ct.name && other.getFlag('pumpkin-coach', 'rulebook')?.name === ct.name
+      }
+    }, { cat, wt, id: renameOf.id, key: renameOf.key, control: renameOf.control, controlKey: renameOf.controlKey, tag: PROBE_TAG })
+    p.check(rebuilt.replaced && rebuilt.kept && rebuilt.stamp && rebuilt.sealed, "a table the GM renamed, built again, keeps the GM's name, the catalogue's name in its stamp and a matching digest", rebuilt)
+    p.check(rebuilt.control, 'a table not renamed still bears its catalogue name, stamped the same', rebuilt.control)
+  } else p.check(false, 'a creation table built from the book, and another, to rename and compare', null)
   // The book's other tables stand in a subfolder per section (Monster Maker inside Monsters, one per
   // adventure), under the root folder; creation's, the sheet's and the Gifts' shared tables in the root.
   const filed = await page.evaluate(async ({ cat }) => {
@@ -194,7 +241,7 @@ try {
   const people = await until(page, (want) => {
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
     return built.length >= want ? built.length : null
-  }, read.blocks, { timeout: scaled(30000) })
+  }, read.blocks, { timeout: 30000 })
   const cast = await page.evaluate(async (wa) => {
     const { characterSealed } = await import(wa)
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
@@ -349,6 +396,53 @@ try {
   await page.evaluate(({ id, row, was }) => game.tables.get(id).results.get(row).update(was), edited)
   const restored = await page.evaluate(async ({ wt, id }) => (await import(wt)).tableStatus(game.tables.get(id)), { wt, id: edited.id })
   p.check(restored !== 'keep', 'with the row put back, the table is the book\'s again (Build may replace it)', restored)
+
+  // A book whose PDF cannot be opened (#17): the dragon book's path set to a file that is not there (put
+  // back after). The read still ends, the book named as failed and its rows unread; the others are read.
+  // In the window, Read names it on its row and in a warning. The browser's failed fetch of that one
+  // file is the only console error forgiven.
+  const missingName = `missing-${PROBE_TAG.replace(/\W+/g, '')}.pdf`
+  const dragonWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'dragon-pdf'))
+  p.cleanup(() => page.evaluate((was) => game.settings.set('pumpkin-coach', 'dragon-pdf', was), dragonWas))
+  await page.evaluate((path) => game.settings.set('pumpkin-coach', 'dragon-pdf', path), `pumpkin-coach/${missingName}`)
+  const lost = await page.evaluate(async () => {
+    try {
+      const { tables, sources, failed } = await game.pumpkinCoach.readRulebookTables()
+      const inBook = (t, book) => (t.refs ?? []).length > 0 && t.refs.every(r => r.source === book)
+      const gift = tables.find(t => t.gift && inBook(t, 'dragon'))
+      return {
+        threw: false,
+        failed: Object.keys(failed ?? {}),
+        sources: Object.keys(sources ?? {}),
+        core: tables.some(t => (t.refs ?? []).some(r => r.source === 'core') && t.rows.length > 0),
+        gift: gift ? { rows: gift.rows.length, unread: gift.unread?.length ?? 0 } : null
+      }
+    } catch {
+      return { threw: true, failed: [], sources: [] }
+    }
+  })
+  p.check(!lost.threw && lost.failed.includes('dragon') && !lost.sources.includes('dragon') && lost.sources.includes('core'), 'a book whose PDF cannot be opened is named as failed, and the read still ends with the others read', lost)
+  p.check(lost.core && lost.gift?.rows === 0 && lost.gift.unread > 0, "the core book's tables have their rows; a Gift table of the failed book has none, its rows unread", { core: lost.core, gift: lost.gift })
+  await sidebarTab(page, 'tables')
+  await page.locator('#sidebar .pumpkin-coach-import-open').first().click({ timeout: scaled(15000) })
+  await app.waitFor({ state: 'visible', timeout: scaled(15000) })
+  await page.evaluate(() => ui.notifications.clear())
+  await app.locator('button[data-action="read"]').click()
+  const named = await until(page, () => {
+    const root = document.getElementById('pumpkin-coach-import')
+    const row = root?.querySelector('input[name="dragon-pdf"]')?.closest('.pc-book')
+    const tail = (key, slot) => game.i18n.localize(key).split(slot).map(s => s.trim()).filter(Boolean).at(-1) ?? ''
+    const onRow = Boolean(row) && [...row.querySelectorAll('.pc-warning')].some(w => w.textContent.includes(tail('PUMPKINCOACH.Import.BookFailed', '{book}')))
+    if (!onRow) return null
+    return { row: onRow, notice: [...document.querySelectorAll('#notifications .notification.warning')].some(n => n.textContent.includes(tail('PUMPKINCOACH.Import.BooksFailed.one', '{books}'))) }
+  }, null, { timeout: READ_MS, every: 500 })
+  p.check(named?.row && named.notice, "the window's Read names the book that could not be opened on its row, and warns", named)
+  await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'dragon-pdf', was), dragonWas)
+  await page.waitForTimeout(scaled(1000))
+  // The 404 of the missing file, logged by the browser for each read: expected, so not a failure.
+  for (let i = p.errors.length - 1; i >= 0; i--) if (p.errors[i].includes(missingName)) p.errors.splice(i, 1)
+  await page.evaluate(() => { delete globalThis.__pcReadTables })
 } catch (err) {
   await p.threw(err)
 }

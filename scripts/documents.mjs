@@ -1,4 +1,4 @@
-/* global CONST, foundry, game */
+/* global CONST, Hooks, foundry, game */
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
 import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
@@ -54,6 +54,26 @@ export class PumpkinActor extends foundry.documents.Actor {
       if (types.length) dialogOptions = { ...dialogOptions, types }
     }
     return super.createDialog(data, createOptions, dialogOptions, renderOptions)
+  }
+
+  /**
+   * A Princess's Armor edited on a token (core's Token HUD, a token bar set to Armor): her Armor
+   * is worked out from what she wears and the stored `armor.value` is never read (data/models.mjs),
+   * so the number goes in as the value typed over it, `armor.override`, as the sheet's box writes it,
+   * 0 included; the shield's circular arrow gives it back (docs/design.md, A Princess's Armor). A
+   * change of so many is counted from the Armor she shows. Core's `modifyTokenAttribute` hook may
+   * still change or stop the write, as in core's own method. Every other attribute is core's.
+   */
+  async modifyTokenAttribute (attribute, value, isDelta = false, isBar = true) {
+    if (this.type !== 'character' || attribute !== 'armor.value') return super.modifyTokenAttribute(attribute, value, isDelta, isBar)
+    const current = Number(this.system.armor?.value) || 0
+    const raw = isDelta ? current + Number(value) : Number(value)
+    if (!Number.isFinite(raw)) return this
+    const update = Math.max(0, Math.trunc(raw))
+    if (update === current) return this
+    const updates = { 'system.armor.override': update }
+    const allowed = Hooks.call('modifyTokenAttribute', { attribute, value, isDelta, isBar }, updates, this)
+    return allowed !== false ? this.update(updates) : this
   }
 
   /** The prepared system data, as core's own: derived values included. */

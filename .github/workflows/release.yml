@@ -28,7 +28,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      # Pinned to a commit, as every action here: the next step runs a script from this checkout
+      # with the foundryvtt.com release token.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Dry run of the foundryvtt.com listing step
         env:
           FOUNDRY_RELEASE_TOKEN: ${{ secrets.FOUNDRY_RELEASE_TOKEN }}
@@ -50,7 +52,12 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      # Pinned to a commit, as every action here: the job may write to the repository. Nothing
+      # after it needs git's credentials (git archive reads the local tag, and the release action
+      # takes its token as an input), so the write token is not left in the checkout's git config.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: The tag is the manifest's version
         run: |
           version=$(node -p "require('./system.json').version")

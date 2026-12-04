@@ -8,7 +8,7 @@ what is about to be committed or pushed with the text of the maintainer's own PD
 text itself: the PDFs are read on this machine only, and a match is printed to this terminal
 only. On a machine without the PDFs it says so and passes, since there is nothing to compare.
 
-What counts as a match, in an added line:
+What counts as a match, in an added line or a commit's or tag's message:
   - five words in a row that appear in a book, in the same order;
   - a quoted phrase of two words or more that appears in a book;
   - an entry name the books set ("7. Name", "Name: text"), as a whole word or words.
@@ -20,10 +20,12 @@ text. Adding to that list needs the maintainer's say-so.
 Usage (python 3, and pdftotext from poppler on the PATH):
   python tools/dev/book-check.py --staged        what `git commit` would record (pre-commit hook)
   python tools/dev/book-check.py --worktree      every change since HEAD, untracked files too
-  python tools/dev/book-check.py --unpushed      every commit on no remote branch
-  python tools/dev/book-check.py --pre-push      the commits a push sends (reads the hook's stdin)
+  python tools/dev/book-check.py --unpushed      every commit on no remote branch, messages too
+  python tools/dev/book-check.py --pre-push      the commits a push sends, messages too, and the
+                                                 messages of the annotated tags it sends (hook stdin)
   python tools/dev/book-check.py --text FILE     a text file, "-" for stdin (a commit message)
-  python tools/dev/book-check.py --all           every tracked file, whole
+  python tools/dev/book-check.py --all           every tracked file, whole, every commit message
+                                                 and every annotated tag's message
   python tools/dev/book-check.py --bless         --all, then allow every match it found (review first!)
 Exit 0 clean (or no PDFs), 1 book text found, 2 the check could not run.
 """
@@ -49,6 +51,8 @@ NAME_BEFORE_COLON = re.compile(rf"\b({WORD}(?:\s+(?:{SMALL}|{WORD})){{0,3}}):\s"
 QUOTED = re.compile(r'"([^"\n]{4,120})"|\'([^\'\n]{4,120})\'|`([^`\n]{4,120})`')
 SKIP_PATHS = ('reference/', 'tools/dev/book-check.allow', 'package-lock.json')
 TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.yml', '.yaml', '.py', '.sh')
+# Where a signed tag's signature starts: git takes the last line that opens with one of these.
+SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
 
 
 def norm(s):
@@ -171,9 +175,43 @@ def whole_files(paths, read):
             yield p, i, l
 
 
+def messages(revs):
+    """Each commit's message: the commit-msg hook reads it once, but a rebase, a cherry-pick or a
+    clone without the hooks makes commits it never saw, and the push publishes them."""
+    for rev in revs:
+        body = git('log', '-1', '--format=%B', rev).decode('utf-8', errors='replace')
+        for i, l in enumerate(body.splitlines(), 1):
+            yield f'(message {rev[:7]})', i, l
+
+
+def annotation(sha):
+    """An annotated tag's message as published: the tag object's header ends at its first blank
+    line, and a signed tag's signature is not text anyone wrote."""
+    lines = git('cat-file', 'tag', sha).decode('utf-8', errors='replace').partition('\n\n')[2].splitlines()
+    starts = [i for i, l in enumerate(lines) if l.startswith(SIGNATURES)]
+    return lines[:starts[-1]] if starts else lines
+
+
+def tag_messages(tags):
+    """Each annotated tag's message, from (name, tag object) pairs. A tag's message is as public
+    as a commit's, and the commits a push sends do not hold it."""
+    for name, sha in tags:
+        for i, l in enumerate(annotation(sha), 1):
+            yield f'(tag {name})', i, l
+
+
+def annotated_tags():
+    """Every local annotated tag. A lightweight tag is a commit, with no message of its own (its
+    commit's message is read with the commits)."""
+    out = git('for-each-ref', '--format=%(objecttype) %(objectname) %(refname)', 'refs/tags').decode('utf-8', errors='replace')
+    refs = (l.split(' ', 2) for l in out.splitlines() if l)
+    return [(ref[len('refs/tags/'):], sha) for kind, sha, ref in refs if kind == 'tag']
+
+
 def from_commits(revs):
     for rev in revs:
         yield from added_lines(git('show', '--format=', '-U0', '--no-color', '--no-ext-diff', rev))
+    yield from messages(revs)
 
 
 def unpushed():
@@ -181,18 +219,22 @@ def unpushed():
 
 
 def pre_push(stdin):
-    revs = []
+    """The commits a push sends, and the annotated tags among its refs as (name, tag object). A
+    release tag is pushed after its commit is on the remote, so its message is all it adds."""
+    revs, tags = [], []
     for line in stdin.splitlines():
         parts = line.split()
         if len(parts) != 4 or set(parts[1]) == {'0'}:
             continue
         local, remote = parts[1], parts[3]
+        if git('cat-file', '-t', local).decode().strip() == 'tag':
+            tags.append((re.sub(r'^refs/tags/', '', parts[2]), local))
         rng = [local, '--not', '--remotes'] if set(remote) == {'0'} else [f'{remote}..{local}']
         try:
             revs += git('rev-list', '--reverse', *rng).decode().split()
         except subprocess.CalledProcessError:
             revs += git('rev-list', '--reverse', local, '--not', '--remotes').decode().split()
-    return revs
+    return revs, tags
 
 
 def read_worktree(p):
@@ -209,12 +251,15 @@ def lines_for(mode, arg):
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
-        return from_commits(pre_push(sys.stdin.read()))
+        revs, tags = pre_push(sys.stdin.read())
+        return (x for gen in (from_commits(revs), tag_messages(tags)) for x in gen)
     if mode == '--text':
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
         return (('(text)', i, l) for i, l in enumerate(text.splitlines(), 1))
     if mode in ('--all', '--bless'):
-        return whole_files(git('ls-files').decode().split('\n'), read_worktree)
+        files = whole_files(git('ls-files').decode().split('\n'), read_worktree)
+        commits = messages(git('rev-list', 'HEAD').decode().split())
+        return (x for gen in (files, commits, tag_messages(annotated_tags())) for x in gen)
     raise SystemExit(__doc__)
 
 

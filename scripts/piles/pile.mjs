@@ -160,10 +160,23 @@ const inFlight = new Set()
  * Move a thing into the Dropped Item Pile, on a GM's client: the copy is created under `claimId`
  * (the create is the claim), and the thing is taken from its actor only once the copy has landed.
  * `by` is the user who asked (the server's word), so her change log names them, not the GM.
+ * The GM's own drop and an asked one pass the same gate here, inside the queue (the thing as it is
+ * now): the switch, before any pile is made, then the Purse's Drop rule (dropAllowed), since the
+ * asker's client is not trusted. `owner` is given: the asker was tested as the actor's owner
+ * (handlePileDrop), and on a GM's client the item's own isOwner would say nothing of them.
  */
 const moveToDropped = async (actor, itemId, { place = '', claimId = null, by = null } = {}) => {
+  if (!pilesEnabled()) return false
   const item = actor?.items.get(itemId)
-  if (!item || !PILE_TYPES.includes(item.type) || item.getFlag(FLAG_SCOPE, 'coins')) return false
+  if (!item || !dropAllowed({
+    enabled: true,
+    type: item.type,
+    owner: true,
+    coins: Boolean(item.getFlag(FLAG_SCOPE, 'coins')),
+    quantity: item.system?.quantity,
+    inPack: Boolean(actor.pack),
+    onPile: actor.type === 'pile'
+  })) return false
   if (inFlight.has(item.uuid)) return false
   inFlight.add(item.uuid)
   try {
@@ -202,7 +215,7 @@ export const dropItemToPile = async (actor, itemId, { place = '' } = {}) => {
     return false
   }
   if (!mayQueryGM()) {
-    ui.notifications.warn('PUMPKINCOACH.Pile.NoQuery', { localize: true })
+    ui.notifications.warn('PUMPKINCOACH.Pile.NoQuery', { format: { permission: game.i18n.localize('PERMISSION.QueryUser') } })
     return false
   }
   let landed = false
@@ -217,7 +230,7 @@ export const dropItemToPile = async (actor, itemId, { place = '' } = {}) => {
 /**
  * The GM's side of a drop (relay.mjs serves it in the elected tab): the asker, as the server says,
  * must own the actor the thing is on; the claim is checked for shape, else a fresh one; the note is
- * clamped. One drop at a time.
+ * clamped. One drop at a time, judged by moveToDropped's gate (the switch and the Drop rule).
  */
 export const handlePileDrop = async (data = {}, { user } = {}) => {
   if (!game.user.isGM || !user) return { ok: false }

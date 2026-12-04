@@ -34,6 +34,7 @@ export const isDroppedPileShape = a => a?.type === 'pile' && Boolean(a.flagged) 
 /**
  * Whether a thing may be dropped from where it is: the feature on, a thing (not a spell or a feature)
  * of an actor the user owns, in the world, not the pile itself, never her coins, and one at least.
+ * Judged on the asker's client (the Purse's Drop) and again on the GM's, which does the move.
  * @param {{enabled: boolean, type: string, owner: boolean, coins: boolean, quantity: number, inPack: boolean, onPile: boolean}} t
  */
 export const dropAllowed = t => Boolean(t?.enabled) && t.type === 'item' && Boolean(t.owner) && !t.coins &&

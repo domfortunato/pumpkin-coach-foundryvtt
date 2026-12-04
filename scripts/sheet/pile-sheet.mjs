@@ -12,7 +12,7 @@ import { ITEM_TYPES } from '../system-fields.mjs'
 import { canGive, giveEnabled, offerFromDrop, offerItem } from '../give/offer.mjs'
 import { DROP_NOTE_FLAG, PILE_TYPES } from '../piles/pile-rules.mjs'
 import { isDroppedPile, moveOntoPile, refuseNoSource } from '../piles/pile.mjs'
-import { keepClearedNumbers } from './form-numbers.mjs'
+import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { watchMore } from './more-below.mjs'
@@ -48,7 +48,12 @@ export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {
-    return keepClearedNumbers(this.document, super._processFormData(event, form, formData))
+    return formNumbers(this, super._processFormData(event, form, formData))
+  }
+
+  /** An emptied number box is drawn back when no update redraws the sheet (form-numbers.mjs). */
+  _processSubmitData (event, form, submitData, options) {
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
   }
 
   async _prepareContext (options) {

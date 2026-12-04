@@ -1,4 +1,4 @@
-/* global foundry, game, ui */
+/* global Hooks, foundry, game, ui */
 /**
  * The marketplace window: the Princess shopping (one the user owns), her coins, a search box, the
  * book's price tiers as a legend when the GM has built them, and the aisles (stock.mjs), each item
@@ -62,6 +62,35 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
   get actor () {
     const actor = this.#actorId ? game.actors.get(this.#actorId) : null
     return actor && canShopFor(actor) ? actor : null
+  }
+
+  /** The id of the Princess the shop was last drawn for, for the hooks that draw it again (registerMarketHooks). */
+  get shopperId () {
+    return this.#actorId
+  }
+
+  #renderOnBlur = false
+
+  /**
+   * Draw again soon and once, for a change made elsewhere (Foundry review #6). Not during a purchase,
+   * whose own render follows it; not while the user is typing in the search or a price box, whose
+   * focus and half-typed price a redraw would lose: then it runs when the focus leaves, as the
+   * dashboard's Party page waits for a note.
+   */
+  queueRender = foundry.utils.debounce(() => {
+    if (!this.rendered || this.#busy) return
+    const active = this.element.ownerDocument?.activeElement
+    if (active?.matches?.('input, select') && this.element.contains(active)) {
+      this.#renderOnBlur = true
+      return
+    }
+    this.#renderOnBlur = false
+    this.render()
+  }, 150)
+
+  async _onFirstRender (context, options) {
+    await super._onFirstRender(context, options)
+    this.element.addEventListener('focusout', () => { if (this.#renderOnBlur) this.queueRender() })
   }
 
   /** The Princesses this user may shop for, by name. */
@@ -160,5 +189,41 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#busy = false
       await this.render()
     }
+  }
+}
+
+/**
+ * The hooks that keep an open shop current (Foundry review #6; it showed the coins and stock it opened
+ * with): the shopper's things (her coins), the Princesses this user may shop for (made, renamed, given
+ * or taken away, deleted), and the world's roll tables the stock is read from. Registered once; each
+ * draws only a shop already open, never opens one, and costs a lookup where none is.
+ */
+export const registerMarketHooks = () => {
+  const shop = () => {
+    const app = foundry.applications.instances.get(MARKET_ID)
+    return app?.rendered ? app : null
+  }
+  for (const hook of ['createItem', 'updateItem', 'deleteItem']) {
+    Hooks.on(hook, item => {
+      const app = shop()
+      if (app && item.parent && item.parent === app.actor) app.queueRender()
+    })
+  }
+  const princess = actor => actor?.type === 'character'
+  Hooks.on('createActor', actor => { if (princess(actor)) shop()?.queueRender() })
+  Hooks.on('deleteActor', actor => { if (princess(actor)) shop()?.queueRender() })
+  // Her own changes may be her theme or her creation mode (Take); another's, only who may shop for her.
+  Hooks.on('updateActor', (actor, changes) => {
+    const app = shop()
+    if (!app || !princess(actor)) return
+    if (actor.id === app.shopperId || 'name' in (changes ?? {}) || 'ownership' in (changes ?? {})) app.queueRender()
+  })
+  const worldTable = table => Boolean(table) && !table.pack
+  for (const hook of ['createRollTable', 'updateRollTable', 'deleteRollTable']) {
+    Hooks.on(hook, table => { if (worldTable(table)) shop()?.queueRender() })
+  }
+  // A table's rows are documents of their own: adding, editing or removing one fires these, not updateRollTable.
+  for (const hook of ['createTableResult', 'updateTableResult', 'deleteTableResult']) {
+    Hooks.on(hook, result => { if (worldTable(result?.parent)) shop()?.queueRender() })
   }
 }

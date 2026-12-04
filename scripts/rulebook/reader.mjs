@@ -42,25 +42,35 @@ export const sourceSettings = () => Object.fromEntries(SOURCE_IDS.map(id => [id,
  * data folder (or an absolute URL); the offset is added to printed page numbers.
  * @param {object} [options]
  * @param {Object<string, {path: string, offset: number}>} [options.sources]  by book id; the world's settings by default
- * @returns {Promise<{tables: object[], characters: object[], sources: Object<string, {pages: number}>}>}
+ * @returns {Promise<{tables: object[], characters: object[], sources: Object<string, {pages: number}>, failed: Object<string, string>}>}
  *   each table its resolved spec plus rows, missing, duplicates, unread; each adventure's stat blocks
- *   (MONSTER_SPECS) the same, with the title read; and each book read, its page count
+ *   (MONSTER_SPECS) the same, with the title read; each book read, its page count; and each book
+ *   with a path that could not be opened, pdf.js's reason (for the console, not the user)
  */
 export const readRulebookTables = async ({ sources = sourceSettings() } = {}) => {
   const lib = await loadPdfjs()
   const tasks = {}
   const docs = {}
   const read = {}
+  const failed = {}
   try {
     for (const [id, { path }] of Object.entries(sources)) {
       if (!isPdf(path)) continue
       const url = URL.parse(path) ? path : foundry.utils.getRoute(path)
-      // The loading task is what gets destroyed: pdf.js 6 (Foundry 14.371) dropped the document's own destroy().
-      // fontExtraProperties: without it the browser's pdf.js keeps a face's real name in its worker,
-      // and no run could be told bold (tables.mjs fontNames).
-      tasks[id] = lib.getDocument({ url, fontExtraProperties: true })
-      docs[id] = await tasks[id].promise
-      read[id] = { pages: docs[id].numPages }
+      // A book that cannot be opened (moved, mistyped, damaged, locked) is read as one with no path,
+      // its rows unread, and the other books still are; the import window names it.
+      try {
+        // The loading task is what gets destroyed: pdf.js 6 (Foundry 14.371) dropped the document's own destroy().
+        // fontExtraProperties: without it the browser's pdf.js keeps a face's real name in its worker,
+        // and no run could be told bold (tables.mjs fontNames).
+        tasks[id] = lib.getDocument({ url, fontExtraProperties: true })
+        docs[id] = await tasks[id].promise
+        read[id] = { pages: docs[id].numPages }
+      } catch (err) {
+        delete docs[id]
+        console.warn(`Pumpkin Coach | the book "${id}" could not be opened from ${path}`, err)
+        failed[id] = String(err?.message ?? err)
+      }
     }
     const loaded = new Set(Object.keys(docs))
     const offsets = Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.offset]))
@@ -92,8 +102,31 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
       }
       return out
     }
-    return { tables: await readAll(ALL_SPECS), characters: await readAll(MONSTER_SPECS), sources: read }
+    return { tables: await readAll(ALL_SPECS), characters: await readAll(MONSTER_SPECS), sources: read, failed }
   } finally {
-    for (const task of Object.values(tasks)) await task.destroy()
+    // Every task destroyed, one failing or not, and an error from the reading kept as it was.
+    await Promise.allSettled(Object.values(tasks).map(async task => task.destroy()))
   }
+}
+
+/**
+ * The books a table read leaves unread, by id, each with the rows it held back: an appended row's own
+ * book (the Gifts table's other Gifts), a 'paragraphs' or 'blocks' row's own page's, else every book
+ * of the table's pages that was not read. `loaded` holds the ids of the books opened. Pure.
+ * @param {{kind?: string, refs?: {source: string}[], append?: {n: number, ref: {source: string}}[], unread?: number[]}} t
+ * @param {Set<string>} loaded
+ * @returns {Object<string, number[]>}
+ */
+export const unreadBySource = (t, loaded) => {
+  const out = {}
+  const notRead = id => Boolean(id) && !loaded.has(id)
+  const ownBook = new Map((t?.append ?? []).map(a => [a.n, a.ref?.source]))
+  const perRef = t?.kind === 'paragraphs' || t?.kind === 'blocks'
+  const tableBooks = [...new Set((t?.refs ?? []).map(r => r.source).filter(notRead))]
+  for (const n of t?.unread ?? []) {
+    const own = ownBook.get(n) ?? (perRef ? t.refs?.[n - 1]?.source : null)
+    // A row whose own book was read is unread with the whole table: the table's books held it back.
+    for (const id of notRead(own) ? [own] : tableBooks) (out[id] ??= []).push(n)
+  }
+  return out
 }

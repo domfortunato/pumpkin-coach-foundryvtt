@@ -8,7 +8,7 @@
 // nothing rolled, and "roll the rest" fills her in. Her things are in Air Bladder's order (weapons,
 // armor, the rest) and a thing added later goes to the bottom. Create submitted twice, and "roll the
 // rest" asked twice at once, each do their work once. Counts, keys and ranges only.
-import { PROBE_TAG, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
+import { PROBE_TAG, deleteWithCards, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
@@ -104,7 +104,7 @@ try {
     const a = await game.pumpkinCoach.createPrincess({ name, gift: 10, sheet: false })
     return a ? { id: a.id, n: a.getFlag('pumpkin-coach', 'chargen')?.gift?.n, gifted: a.items.filter(i => i.getFlag('pumpkin-coach', 'source') === 'gift').length } : null
   }, `${PROBE_TAG} chosen`)
-  if (chosen) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), chosen.id))
+  if (chosen) p.cleanup(() => deleteWithCards(page, chosen.id))
   p.check(chosen?.n === 10 && chosen?.gifted >= 1, "a Gift chosen by number is hers, with that Gift's items", chosen && { n: chosen.n, gifted: chosen.gifted })
 
   // A blank Princess, in creation mode, then the rest rolled.
@@ -126,7 +126,7 @@ try {
     at.off = after.getFlag('pumpkin-coach', 'chargen')?.mode === false
     return at
   }, `${PROBE_TAG} blank`)
-  if (blank) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), blank.id))
+  if (blank) p.cleanup(() => deleteWithCards(page, blank.id))
   p.check(blank?.mode && blank?.handBuilt && blank?.items === 0, 'a blank Princess starts in creation mode, hand-built, with nothing', blank)
   p.check(blank?.rolled >= 5 && blank?.gift && blank?.notes === 0, '"Roll the rest" fills every step', blank && { items: blank.rolled, gift: blank.gift, notes: blank.notes })
   p.check(blank?.once, '"Roll the rest" twice at once rolls once, and her things match her record', blank)
@@ -148,7 +148,7 @@ try {
     const after = game.actors.get(a.id)
     return { id: a.id, dialog: Boolean(cancel), result: result ?? null, same: JSON.stringify(api.chargen.recordOf(after)) === before, items: after.items.size }
   }, `${PROBE_TAG} pick`)
-  if (picked) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), picked.id))
+  if (picked) p.cleanup(() => deleteWithCards(page, picked.id))
   p.check(picked?.dialog && picked.result === null && picked.same && picked.items === 0, "the picker's Cancel takes nothing: the step stays as it was", picked)
   // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and Randomly
   // Generate rolls every step, her name included (a default name is no name).
@@ -160,18 +160,19 @@ try {
     roll?.click()
     return { id: a.id, asked: Boolean(roll) }
   })
-  if (coreMade?.id) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), coreMade.id))
+  // Her creation card names her by the name she was rolled, with no tag: it goes with her.
+  if (coreMade?.id) p.cleanup(() => deleteWithCards(page, coreMade.id))
   const coreRolled = await until(page, (id) => {
     const a = game.actors.get(id)
     if (!a || a.name === 'Princess' || a.items.size === 0) return null
-    return { name: a.name, items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
-  }, coreMade?.id, { timeout: scaled(20000) })
+    return { items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
+  }, coreMade?.id, { timeout: 20000 })
   p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Randomly Generate gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
   // Rolled at random, she gets a portrait too, and her token the same or its paired round one.
   const corePortrait = await until(page, (id) => {
     const a = game.actors.get(id)
     return a && a.img && !a.img.startsWith('icons/svg/') && a.prototypeToken.texture.src && !a.prototypeToken.texture.src.startsWith('icons/svg/') ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() } : null
-  }, coreMade?.id, { timeout: scaled(10000) })
+  }, coreMade?.id, { timeout: 10000 })
   p.check(Boolean(corePortrait), 'Randomly Generate picks her a portrait and its token', corePortrait)
   // The Creation page's strip shows her picture: one from outside it (the system's pile picture, as one
   // picked from a subfolder or by Browse would be) comes first, selected; one far along the strip is
@@ -200,7 +201,7 @@ try {
     await a.sheet.close({ animate: false })
     return { id: a.id, preview: one.preview && two.preview, outside: one.first === outside && one.chosen === outside, far: two.chosen === last && two.inView, count: one.srcs.length }
   }, `${PROBE_TAG} strip`)
-  if (strip?.id) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), strip.id))
+  if (strip?.id) p.cleanup(() => deleteWithCards(page, strip.id))
   p.check(strip?.outside, "a portrait from outside the Creation page's strip shows first in it, selected", strip)
   p.check(strip?.far, 'the portrait picked far along the strip is scrolled into view', strip)
   p.check(strip?.preview, 'her portrait shows at 112px beside the strip, the picture she has', strip)
@@ -235,7 +236,7 @@ try {
     again?.querySelector('[data-action="close"]')?.click()
     return { ids: [a.id, copy?.id], asked: Boolean(dialog), inFront, labels, rollDefault, marked: Boolean(game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left), items: game.actors.get(a.id)?.items.size, copyAsked: Boolean(again) }
   })
-  for (const id of left?.ids ?? []) if (id) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), id))
+  for (const id of left?.ids ?? []) if (id) p.cleanup(() => deleteWithCards(page, id))
   const wantLabels = await page.evaluate(() => ['PUMPKINCOACH.Chargen.HowRoll', 'PUMPKINCOACH.Chargen.HowHand'].map(k => game.i18n.localize(k)))
   p.check(left?.asked && left.inFront && left.rollDefault && JSON.stringify(left.labels) === JSON.stringify(wantLabels), 'the new-Princess dialog opens in front of her sheet, with Randomly Generate (the default) and Choose results', left)
   p.check(left?.marked && left.items === 0 && !left.copyAsked, 'closing the dialog leaves her blank and marked, and her copy is not asked about', left)

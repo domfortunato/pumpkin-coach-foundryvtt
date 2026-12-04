@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global DragEvent, game, foundry, document */
+/* global DragEvent, canvas, game, foundry, document, ui */
 // dev:piles: Item Piles and Drop (scripts/piles/). A temporary player owns a Princess with two invented
 // kitchen things; from her Purse they press Drop on one, write where it was left, and confirm: the
 // GM's client moves it into the Dropped Item Pile (made on that first drop, seen by everyone, with the
@@ -8,8 +8,12 @@
 // have no Drop. Given back by the GM, the note stays behind. A pile the GM makes has the stack picture
 // and shows a player only its head; the player cannot take from it, nor drop its things by a forged
 // ask, until the GM gives them Owner, and then a thing taken moves, not copied. Without Query Users a
-// drop is refused. The switch off takes Drop away. A pile flag the player plants on her is taken off
-// by the GM's client. Item names are never printed.
+// drop is refused. A forged ask to drop a spell, or any with the switch off, is refused. The switch off
+// takes Drop away. A pile flag the player plants on her is taken off by the GM's client. A pile's token
+// has no bar to track. The chest's unlinked token is a heap of its own: a thing dropped on it (on the
+// canvas, or on the sheet the token opens) is offered for that heap and lands there. A spell in a pile
+// not hers is not written into her grimoire; given Owner, it is, and leaves the pile. Item names are
+// never printed.
 import { PROBE_TAG, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:piles', { watchdogMs: 300000 })
@@ -21,6 +25,7 @@ try {
   const partyJs = systemScript('dashboard/party.mjs')
   const relayJs = systemScript('give/relay.mjs')
   const i18nJs = systemScript('i18n.mjs')
+  const magicJs = systemScript('sheet/magic.mjs')
 
   // A Dropped Item Pile already in the world is kept; one this run makes goes when it ends, and the
   // things this run dropped into a kept one go too.
@@ -61,7 +66,7 @@ try {
     if (!root?.querySelector(`[data-item-id="${ids.ladle}"]`)) return null
     const has = (id) => Boolean(id && root.querySelector(`[data-item-id="${id}"] [data-action="itemDrop"]`))
     return { ladle: has(ids.ladle), sieve: has(ids.sieve), coins: ids.coins ? has(ids.coins) : false }
-  }, { sel: sheetSel, ids }, { timeout: scaled(10000) })
+  }, { sel: sheetSel, ids }, { timeout: 10000 })
   p.check(buttons?.ladle && buttons.sieve && !buttons.coins, 'her things have a Drop button on the Purse, her coins none', buttons)
 
   // The player drops the ladle, with a note of where.
@@ -85,7 +90,7 @@ try {
       note: there.getFlag('pumpkin-coach', 'droppedAt') ?? null,
       source: there.getFlag('pumpkin-coach', 'source') ?? null
     }
-  }, { pileJs, partyJs, id: princessId, ladle: ids.ladle }, { timeout: scaled(20000) })
+  }, { pileJs, partyJs, id: princessId, ladle: ids.ladle }, { timeout: 20000 })
   if (landed?.itemId) dropped.push(landed.itemId)
   p.check(landed?.type === 'pile' && landed.observer && landed.linked && landed.party, 'the first drop made the Dropped Item Pile: a pile everyone sees, its token linked, in the Party folder', landed)
   p.check(landed?.note === 'under the stairs', 'the thing left her and is in the pile with its note of where', landed && { note: landed.note })
@@ -93,7 +98,7 @@ try {
   const card = await until(gm, ({ fresh, by }) => {
     const m = game.messages.find(m => !fresh.includes(m.id) && m.getFlag('pumpkin-coach', 'changeLog'))
     return m ? { by: m.getFlag('pumpkin-coach', 'changeLog').user === by } : null
-  }, { fresh, by: playerUser.id }, { timeout: scaled(10000) })
+  }, { fresh, by: playerUser.id }, { timeout: 10000 })
   const logOn = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'change-log'))
   p.check(!logOn || card?.by === true, "her change log card names the player who dropped it, not the GM's client that moved it", { logOn, card })
 
@@ -109,7 +114,7 @@ try {
         del: Boolean(row.querySelector('[data-action="itemDelete"]')),
         add: Boolean(root.querySelector('[data-action="itemCreate"]'))
       }
-    }, { pileId: landed.pileId, itemId: landed.itemId }, { timeout: scaled(10000) })
+    }, { pileId: landed.pileId, itemId: landed.itemId }, { timeout: 10000 })
     p.check(seen?.where === 'under the stairs' && !seen.del && !seen.add, 'the player reads the pile, the note beside the thing, and cannot delete from it or add to it', seen)
     await player.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), landed.pileId)
 
@@ -120,7 +125,7 @@ try {
       pile.deleteDialog()
       return plural('PUMPKINCOACH.Pile.DeleteWarning', pile.items.size)
     }, { i18nJs, pileId: landed.pileId })
-    const warned = await until(gm, (want) => [...document.querySelectorAll('.application.dialog strong')].some(s => s.textContent.trim() === want) || null, want, { timeout: scaled(8000) })
+    const warned = await until(gm, (want) => [...document.querySelectorAll('.application.dialog strong')].some(s => s.textContent.trim() === want) || null, want, { timeout: 8000 })
     await gm.locator('.application.dialog button[data-action="no"]').last().click().catch(() => {})
     const kept = await gm.evaluate((id) => Boolean(game.actors.get(id)), landed.pileId)
     p.check(warned === true && kept, 'deleting the Dropped Item Pile says how many things go with it', { warned, kept })
@@ -135,14 +140,22 @@ try {
     p.check(back.home && back.left && back.note === null, 'given back by the GM, the thing is hers again and its note stays behind', back)
   }
 
+  // A pile's token has no bar or value to track (main.mjs, trackableAttributes); a Princess's bar is her Heart Points.
+  const tracked = await gm.evaluate(() => {
+    const T = foundry.documents.TokenDocument.implementation
+    const pile = T.getTrackedAttributes('pile')
+    return { pile: [pile.bar.length, pile.value.length], character: JSON.stringify(T.getTrackedAttributes('character').bar) }
+  })
+  p.check(tracked.pile[0] === 0 && tracked.pile[1] === 0 && tracked.character === JSON.stringify([['hp']]), "a pile's token offers no bar or value to track; a Princess's bar is her Heart Points", tracked)
+
   // A pile the GM makes: the stack picture, Limited, and a player sees only its head.
   const chest = await gm.evaluate(async (tag) => {
     const a = await foundry.documents.Actor.create({ name: `Chest ${tag}`, type: 'pile' })
-    await a.createEmbeddedDocuments('Item', [{ name: `Teapot ${tag}`, type: 'item' }])
+    await a.createEmbeddedDocuments('Item', [{ name: `Teapot ${tag}`, type: 'item' }, { name: `Whisk Charm ${tag}`, type: 'spell', system: { scroll: false } }])
     return { id: a.id, img: a.img, limited: a.ownership.default === CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED } // eslint-disable-line no-undef
   }, PROBE_TAG)
   p.check(chest.img.endsWith('/art/game-icons/stack.svg') && chest.limited, 'a pile the GM makes has the stack picture, and players see it as Limited', chest)
-  const reached = await until(player, (id) => Boolean(game.actors.get(id)) || null, chest.id, { timeout: scaled(15000) })
+  const reached = await until(player, (id) => Boolean(game.actors.get(id)) || null, chest.id, { timeout: 15000 })
   if (!reached) {
     const why = await player.evaluate((id) => ({ actors: game.actors.size, invalid: game.actors.invalidDocumentIds?.has(id) ?? null }), chest.id)
     throw new Error(`the GM's pile never reached the player's client: ${JSON.stringify(why)}`)
@@ -151,15 +164,103 @@ try {
   const head = await until(player, (id) => {
     const root = document.querySelector(`.pc-pile-sheet[id*="${id}"]`)
     return root ? { head: Boolean(root.querySelector('.pc-doc-head')), list: Boolean(root.querySelector('.pc-npc-list')) } : null
-  }, chest.id, { timeout: scaled(10000) })
+  }, chest.id, { timeout: 10000 })
   p.check(head?.head && !head.list, 'a Limited viewer sees the pile\'s head, not what it holds', head)
   await player.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), chest.id)
+
+  // Her things for the chest's token, and a grimoire for the chest's spell, none of them printed.
+  const more = await gm.evaluate(async ({ id, tag }) => {
+    const [kettle, spoon, book] = await game.actors.get(id).createEmbeddedDocuments('Item', [
+      { name: `Kettle ${tag}`, type: 'item', system: { quantity: 1 } },
+      { name: `Spoon ${tag}`, type: 'item', system: { quantity: 1 } },
+      { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [] } }
+    ])
+    return { kettle: kettle.uuid, spoon: spoon.uuid, book: book.id }
+  }, { id: princessId, tag: PROBE_TAG })
+  /** The player's Yes on the confirm a drop asks; whether one came. */
+  const confirmYes = async () => {
+    const yes = player.locator('.application.dialog button[data-action="yes"]').last()
+    const came = await yes.waitFor({ state: 'visible', timeout: scaled(10000) }).then(() => true, () => false)
+    if (came) await yes.click()
+    return came
+  }
+  /** The first offer card posted since `known` (message ids), with the heap it names; or null. */
+  const offerSince = (known) => until(gm, (known) => {
+    const m = game.messages.contents.find(m => !known.includes(m.id) && m.getFlag('pumpkin-coach', 'offer'))
+    return m ? { id: m.id, target: m.getFlag('pumpkin-coach', 'offer').targetUuid } : null
+  }, known, { timeout: 10000 })
+
+  // Its token's own heap (#14): a hand-made pile's token is unlinked, so the heap standing in a scene is
+  // the token's actor. A thing dropped on it is offered for that heap, and accepted lands there, not in
+  // the world's chest. A scene of the probe's own, where every token is seen (no token vision); only the
+  // player views it, and it is deleted after.
+  const heap = await gm.evaluate(async ({ tag, chestId }) => {
+    const scene = await foundry.documents.Scene.create({ name: `${tag} pantry`, width: 1200, height: 900, tokenVision: false, ownership: { default: foundry.CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER } })
+    const size = scene.grid.size
+    const data = (await game.actors.get(chestId).getTokenDocument({ x: size * 3, y: size * 3, actorLink: false })).toObject()
+    const [token] = await scene.createEmbeddedDocuments('Token', [data])
+    return { scene: scene.id, token: token?.id ?? null, uuid: token?.actor?.uuid ?? null }
+  }, { tag: PROBE_TAG, chestId: chest.id })
+  p.cleanup(() => gm.evaluate((sid) => game.scenes.get(sid)?.delete(), heap.scene))
+  p.check(Boolean(heap.token) && String(heap.uuid).includes('.Token.') && String(heap.uuid).endsWith(`.Actor.${chest.id}`), "the chest's unlinked token stands in a scene, an actor of its own", { token: Boolean(heap.token), uuid: heap.uuid })
+
+  // (a) On the canvas. Without one in the player's tab (switched off, or none drawn) this part is left out, and said.
+  const drawn = await player.evaluate(async (sid) => {
+    if (game.settings.get('core', 'noCanvas') || !canvas?.initialized) return false
+    await game.scenes.get(sid)?.view()
+    return true
+  }, heap.scene)
+  if (drawn) p.cleanup(() => player.evaluate((sid) => canvas?.scene?.id === sid ? game.scenes.get(sid).unview() : null, heap.scene))
+  const standing = drawn && heap.token && await until(player, (tid) => {
+    const t = canvas.ready ? canvas.tokens?.get(tid) : null
+    return t?.visible && t.center ? { x: t.center.x, y: t.center.y } : null
+  }, heap.token, { timeout: 15000 })
+  if (!standing) console.log(`  note  the player's tab drew ${drawn ? 'no token in the probe scene' : 'no canvas'}: the canvas drop onto the chest's token is left out`)
+  else {
+    const known = await gm.evaluate(() => game.messages.map(m => m.id))
+    await player.evaluate(() => ui.notifications.clear())
+    await player.evaluate(async ({ pileJs, uuid, at }) => { (await import(pileJs)).onCanvasDropPile(canvas, { type: 'Item', uuid, x: at.x, y: at.y }) }, { pileJs, uuid: more.kettle, at: standing })
+    const asked = await confirmYes()
+    const offer = asked ? await offerSince(known) : null
+    const cannot = await player.evaluate(() => {
+      const no = game.i18n.localize('PUMPKINCOACH.Offer.CannotGive')
+      return [...document.querySelectorAll('#notifications .notification')].some(n => n.textContent.includes(no))
+    })
+    p.check(offer?.target === heap.uuid && !cannot, "a thing dropped on the chest's token on the canvas is offered for that token's heap, not refused", { asked, offer: Boolean(offer), sameHeap: offer?.target === heap.uuid, cannot })
+    if (offer) {
+      const accept = await gm.evaluate(() => game.i18n.localize('PUMPKINCOACH.Offer.Accept'))
+      await gm.locator(`.chat-log [data-message-id="${offer.id}"] .pc-offer-button`).filter({ hasText: accept }).first().click({ timeout: scaled(10000) })
+      const count = ({ sid, tid, chestId, id }) => {
+        const n = (a) => a ? a.items.filter(i => i.name.startsWith('Kettle')).length : -1
+        return { heap: n(game.scenes.get(sid)?.tokens.get(tid)?.actor), world: n(game.actors.get(chestId)), her: n(game.actors.get(id)) }
+      }
+      const where = { sid: heap.scene, tid: heap.token, chestId: chest.id, id: princessId }
+      await until(gm, (where) => game.scenes.get(where.sid)?.tokens.get(where.tid)?.actor?.items.some(i => i.name.startsWith('Kettle')) || null, where, { timeout: 10000 })
+      const landedHeap = await gm.evaluate(count, where)
+      p.check(landedHeap.heap === 1 && landedHeap.world === 0 && landedHeap.her === 0, "accepted by the GM, the thing lands in the token's heap, not the world's chest, and leaves her", landedHeap)
+    }
+  }
+
+  // (b) On the sheet the token opens: offered for the same heap.
+  if (heap.token) {
+    const known = await gm.evaluate(() => game.messages.map(m => m.id))
+    await player.evaluate(async ({ sid, tid, uuid }) => {
+      const actor = game.scenes.get(sid)?.tokens.get(tid)?.actor
+      if (!actor) return
+      await actor.sheet.render({ force: true })
+      actor.sheet._onDropItem(new DragEvent('drop'), foundry.utils.fromUuidSync(uuid))
+    }, { sid: heap.scene, tid: heap.token, uuid: more.spoon })
+    const asked = await confirmYes()
+    const offer = asked ? await offerSince(known) : null
+    p.check(offer?.target === heap.uuid, "a thing dropped on the sheet the chest's token opens is offered for that token's heap", { asked, offer: Boolean(offer), sameHeap: offer?.target === heap.uuid })
+    await player.evaluate(({ sid, tid }) => game.scenes.get(sid)?.tokens.get(tid)?.actor?.sheet.close({ animate: false }), { sid: heap.scene, tid: heap.token })
+  }
 
   // Not hers: a forged ask to drop the chest's teapot is refused, and so is taking it onto her sheet.
   const forged = await player.evaluate(async ({ relayJs, chestId }) => {
     const { QUERIES, queryUser } = await import(relayJs)
     const chest = game.actors.get(chestId)
-    const teapot = chest.items.contents[0]
+    const teapot = chest.items.find(i => i.name.startsWith('Teapot'))
     const answer = await queryUser(game.users.activeGM, QUERIES.pileDrop, { actorUuid: chest.uuid, itemId: teapot?.id ?? 'x', claimId: foundry.utils.randomID() }).catch(err => ({ err: String(err) }))
     return { ok: answer?.ok === true }
   }, { relayJs, chestId: chest.id })
@@ -173,10 +274,26 @@ try {
   }, { chestId: chest.id, id: princessId })
   const refused = await takeAs()
   p.check(!forged.ok && refused.inChest === 1 && refused.onHer === 0, 'a pile not hers: a forged drop ask is refused, and taking from it copies nothing', { forged, refused })
+  // A spell in it, written into her grimoire (magic.mjs writeIn): refused while the pile is not hers.
+  const writeAs = () => player.evaluate(async ({ magicJs, chestId, id, book }) => {
+    const { writeIn } = await import(magicJs)
+    const chest = game.actors.get(chestId)
+    const charms = () => chest.items.filter(i => i.type === 'spell' && i.name.startsWith('Whisk Charm'))
+    const spell = charms()[0]
+    const grimoire = game.actors.get(id).items.get(book)
+    const name = spell?.name
+    const out = spell && grimoire ? await writeIn(grimoire, spell) : null
+    const pages = grimoire?.system.spells ?? []
+    return { written: Boolean(out), pages: pages.length, named: pages.length === 1 && pages[0]?.name === name, inChest: charms().length }
+  }, { magicJs, chestId: chest.id, id: princessId, book: more.book })
+  const notWritten = await writeAs()
+  p.check(!notWritten.written && notWritten.pages === 0 && notWritten.inChest === 1, 'a pile not hers: a spell from it is refused, not written into her grimoire', notWritten)
   await gm.evaluate(({ chestId, user }) => game.actors.get(chestId).update({ [`ownership.${user}`]: 3 }), { chestId: chest.id, user: playerUser.id })
-  await until(player, (chestId) => game.actors.get(chestId)?.isOwner || null, chest.id, { timeout: scaled(8000) })
+  await until(player, (chestId) => game.actors.get(chestId)?.isOwner || null, chest.id, { timeout: 8000 })
   const taken = await takeAs()
   p.check(taken.inChest === 0 && taken.onHer === 1, 'given Owner, the player takes the thing: it moves, nothing doubled', taken)
+  const written = await writeAs()
+  p.check(written.written && written.named && written.inChest === 0, 'given Owner, a spell from the pile written into her grimoire leaves the pile', written)
 
   // Without Query Users (stubbed in the player's tab only), a drop is refused and nothing moves.
   const noQuery = await player.evaluate(async ({ pileJs, id, sieve }) => {
@@ -193,18 +310,37 @@ try {
   }, { pileJs, id: princessId, sieve: ids.sieve })
   p.check(noQuery.ok === false && noQuery.still, 'without Query Users the drop is refused and the thing stays', noQuery)
 
+  // Forged asks the GM's client refuses (#19/#32): to drop a spell (Drop is for things), and any with
+  // Item piles and Drop off. Nothing moves, and nothing lands in the pile under the claim.
+  const recipe = await gm.evaluate(async ({ id, tag }) => (await game.actors.get(id).createEmbeddedDocuments('Item', [{ name: `Recipe ${tag}`, type: 'spell' }]))[0]?.id ?? null, { id: princessId, tag: PROBE_TAG })
+  const forgeDrop = (itemId) => player.evaluate(async ({ relayJs, pileJs, id, itemId }) => {
+    const { QUERIES, queryUser } = await import(relayJs)
+    const claimId = foundry.utils.randomID()
+    const answer = await queryUser(game.users.activeGM, QUERIES.pileDrop, { actorUuid: game.actors.get(id).uuid, itemId, claimId }).catch(err => ({ err: String(err) }))
+    await new Promise(resolve => setTimeout(resolve, 500))
+    return { ok: answer?.ok === true, still: game.actors.get(id).items.has(itemId), claimed: Boolean((await import(pileJs)).findDroppedPile()?.items.has(claimId)) }
+  }, { relayJs, pileJs, id: princessId, itemId })
+  const spellAsk = recipe ? await forgeDrop(recipe) : null
+  p.check(Boolean(spellAsk) && !spellAsk.ok && spellAsk.still && !spellAsk.claimed, 'a forged ask to drop a spell is refused: it stays on her, nothing lands in the pile', spellAsk)
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'piles', false))
+  const offAsk = await forgeDrop(ids.sieve)
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'piles', true))
+  p.check(!offAsk.ok && offAsk.still && !offAsk.claimed, 'with Item piles and Drop off, a forged drop ask is refused: the thing stays on her', offAsk)
+  // Drop back on her Purse, so the switch below is seen taking it away.
+  await until(player, ({ sel, sieve }) => Boolean(document.querySelector(`${sel} [data-item-id="${sieve}"] [data-action="itemDrop"]`)) || null, { sel: sheetSel, sieve: ids.sieve }, { timeout: 10000 })
+
   // The switch off: Drop goes from her Purse.
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'piles', false))
   const off = await until(player, ({ sel, sieve }) => {
     const row = document.querySelector(`${sel} [data-item-id="${sieve}"]`)
     return row && !row.querySelector('[data-action="itemDrop"]') ? true : null
-  }, { sel: sheetSel, sieve: ids.sieve }, { timeout: scaled(10000) })
+  }, { sel: sheetSel, sieve: ids.sieve }, { timeout: 10000 })
   p.check(off === true, 'with Item piles and Drop off, her Purse has no Drop', off)
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'piles', true))
 
   // A pile flag the player plants on her is taken off by the GM's client.
   await player.evaluate((id) => game.actors.get(id).setFlag('pumpkin-coach', 'droppedItemPile', true), princessId)
-  const stripped = await until(gm, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'droppedItemPile') ? null : true, princessId, { timeout: scaled(10000) })
+  const stripped = await until(gm, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'droppedItemPile') ? null : true, princessId, { timeout: 10000 })
   p.check(stripped === true, "a Dropped Item Pile flag a player plants is taken off by the GM's client", stripped)
 } catch (err) {
   await p.threw(err)

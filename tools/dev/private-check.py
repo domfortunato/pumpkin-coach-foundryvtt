@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Private-infrastructure check: refuses changes and commit messages that name the maintainer's
-servers, network or machine.
+Private-infrastructure check: refuses changes, commit messages and tag messages that name the
+maintainer's servers, network or machine.
 
 This repository is public and must hold no private infrastructure (CLAUDE.md, first paragraph):
 no IP addresses, hostnames, box or VM numbers, SSH or fleet commands, private URLs or local paths.
-This check looks for them in what is about to be committed or pushed, commit messages included,
-and fails when it finds one. A match is printed to this terminal only.
+This check looks for them in what is about to be committed or pushed, commit messages and
+annotated tags' messages included, and fails when it finds one. A match is printed to this
+terminal only.
 
 Two kinds of match:
   - patterns anyone may read (they name nothing): private IPv4 addresses, container and VM
@@ -30,9 +31,11 @@ Usage (python 3):
   python tools/dev/private-check.py --staged      what `git commit` would record (pre-commit hook)
   python tools/dev/private-check.py --worktree    every change since HEAD, untracked files too
   python tools/dev/private-check.py --unpushed    every commit on no remote branch, messages too
-  python tools/dev/private-check.py --pre-push    the commits a push sends, messages too (hook stdin)
+  python tools/dev/private-check.py --pre-push    the commits a push sends, messages too, and the
+                                                  messages of the annotated tags it sends (hook stdin)
   python tools/dev/private-check.py --text FILE   a text file, "-" for stdin (a commit message)
-  python tools/dev/private-check.py --all         every tracked file, whole, and every commit message
+  python tools/dev/private-check.py --all         every tracked file, whole, every commit message
+                                                  and every annotated tag's message
 Exit 0 clean, 1 private infrastructure found, 2 the check could not run.
 """
 import hashlib
@@ -52,6 +55,8 @@ TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.sv
 COMPILED = re.compile(r'(?:^|/)__pycache__/|\.py[cod]$', re.I)
 # A binary's printable runs: long enough to hold a path or a name, short of noise.
 PRINTABLE = re.compile(rb'[\x20-\x7e]{6,}')
+# Where a signed tag's signature starts: git takes the last line that opens with one of these.
+SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
 
 OCTET = r'(?:25[0-5]|2[0-4]\d|1?\d?\d)'
 PATTERNS = [
@@ -178,6 +183,30 @@ def messages(revs):
             yield f'(message {rev[:7]})', i, l
 
 
+def annotation(sha):
+    """An annotated tag's message as published: the tag object's header ends at its first blank
+    line, and a signed tag's signature is not text anyone wrote."""
+    lines = git('cat-file', 'tag', sha).decode('utf-8', errors='replace').partition('\n\n')[2].splitlines()
+    starts = [i for i, l in enumerate(lines) if l.startswith(SIGNATURES)]
+    return lines[:starts[-1]] if starts else lines
+
+
+def tag_messages(tags):
+    """Each annotated tag's message, from (name, tag object) pairs. A tag's message is as public
+    as a commit's, and the commits a push sends do not hold it."""
+    for name, sha in tags:
+        for i, l in enumerate(annotation(sha), 1):
+            yield f'(tag {name})', i, l
+
+
+def annotated_tags():
+    """Every local annotated tag. A lightweight tag is a commit, with no message of its own (its
+    commit's message is read with the commits)."""
+    out = git('for-each-ref', '--format=%(objecttype) %(objectname) %(refname)', 'refs/tags').decode('utf-8', errors='replace')
+    refs = (l.split(' ', 2) for l in out.splitlines() if l)
+    return [(ref[len('refs/tags/'):], sha) for kind, sha, ref in refs if kind == 'tag']
+
+
 def from_commits(revs):
     for rev in revs:
         yield from added_lines(git('show', '--format=', '-U0', '--no-color', '--no-ext-diff', rev))
@@ -191,18 +220,22 @@ def unpushed():
 
 
 def pre_push(stdin):
-    revs = []
+    """The commits a push sends, and the annotated tags among its refs as (name, tag object). A
+    release tag is pushed after its commit is on the remote, so its message is all it adds."""
+    revs, tags = [], []
     for line in stdin.splitlines():
         parts = line.split()
         if len(parts) != 4 or set(parts[1]) == {'0'}:
             continue
         local, remote = parts[1], parts[3]
+        if git('cat-file', '-t', local).decode().strip() == 'tag':
+            tags.append((re.sub(r'^refs/tags/', '', parts[2]), local))
         rng = [local, '--not', '--remotes'] if set(remote) == {'0'} else [f'{remote}..{local}']
         try:
             revs += git('rev-list', '--reverse', *rng).decode().split()
         except subprocess.CalledProcessError:
             revs += git('rev-list', '--reverse', local, '--not', '--remotes').decode().split()
-    return revs
+    return revs, tags
 
 
 def lines_for(mode, arg):
@@ -217,7 +250,8 @@ def lines_for(mode, arg):
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
-        return from_commits(pre_push(sys.stdin.read()))
+        revs, tags = pre_push(sys.stdin.read())
+        return (x for gen in (from_commits(revs), tag_messages(tags)) for x in gen)
     if mode == '--text':
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
         # A commit message file: git's own comment lines are not part of it.
@@ -225,7 +259,8 @@ def lines_for(mode, arg):
     if mode == '--all':
         tracked = git('ls-files').decode().split('\n')
         files = whole_files(tracked)
-        return (x for gen in (files, files_of(tracked, disk), messages(git('rev-list', 'HEAD').decode().split())) for x in gen)
+        commits = messages(git('rev-list', 'HEAD').decode().split())
+        return (x for gen in (files, files_of(tracked, disk), commits, tag_messages(annotated_tags())) for x in gen)
     raise SystemExit(__doc__)
 
 

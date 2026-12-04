@@ -15,8 +15,12 @@
 // permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
 // away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
 // on the Virtues page, and the random curse ticks one and posts its card. A throwaway Princess's load ticks and
-// unticks Weary and shows the Encumbered chip, Overloaded past double. Counts and the system's own markup only.
-import { PROBE_TAG, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
+// unticks Weary and shows the Encumbered chip, Overloaded past double. An emptied Heart Points box goes back
+// to its number; her Armor set from a token is the value typed over it; a page coming on in an open sheet
+// (Creation, New level) sits under the head; the picker with no row shown answers nothing; with Damage and
+// Wounds off the dashboard's damage does nothing. Settings it changes are put back as they were found.
+// Counts and the system's own markup only.
+import { PROBE_TAG, deleteWithCards, forceSetting, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:sheet', { watchdogMs: 300000 })
 try {
@@ -65,7 +69,7 @@ try {
   p.check(first.icons >= 5 && first.leftClass && first.outsideLeft === true, 'the pages are a rail of icon tabs hung outside the frame on the left', first)
   p.check(first.dice === 3 && first.diceBelow === true && first.diceOutside === true, 'her three dice are a second rail beneath the pages, outside the frame too', { dice: first.dice, below: first.diceBelow, outside: first.diceOutside })
   const renders = await page.evaluate(() => { const app = [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet')); app.__pcRenders = 0; Hooks.on('renderPrincessSheet', () => { app.__pcRenders++ }); return 0 })
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-rail', 'right'))
+  const railWas = await forceSetting(p, page, 'sheet-rail', 'right')
   const moved = await until(page, () => !document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })
   const right = await rail()
   const rerendered = await page.evaluate(() => [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet'))?.__pcRenders ?? -1)
@@ -81,7 +85,8 @@ try {
   const fallback = await rail()
   await page.evaluate((was) => [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet'))?.setPosition(was), crowded)
   p.check(fallback.outsideLeft === true, 'with no room on the right of the screen, the rail hangs on the left', fallback)
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-rail', 'left'))
+  // Back to the side it was found on (the left, as the first check saw it).
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'sheet-rail', was), railWas)
   await until(page, () => document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })
 
   // What each Virtue is tested for, from the GM's table: a tip on its name and examples beside it.
@@ -215,6 +220,22 @@ try {
     return { was, now }
   }, id)
   p.check(stepped.now === Math.max(0, stepped.was - 1), "the bar's minus step takes one Heart Point", stepped)
+  // An emptied Heart Points box writes nothing (an emptied number box keeps what it held), and the sheet
+  // draws the box again with her number in it rather than leaving it blank (form-numbers.mjs).
+  const hpBox = `.pc-sheet[id*="${id}"] input[name="system.hp.value"]`
+  const hpHeld = await page.evaluate((sel) => {
+    const input = document.querySelector(sel)
+    if (!input) return null
+    const v = Number(input.value)
+    input.value = ''
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    return v
+  }, hpBox)
+  const hpBack = hpHeld === null
+    ? null
+    : await until(page, ({ sel, id, v }) => (document.querySelector(sel)?.value === String(v) && game.actors.get(id)._source.system.hp.value === v) || null, { sel: hpBox, id, v: hpHeld }, { timeout: 8000 })
+  p.check(hpHeld !== null && Boolean(hpBack), 'an emptied Heart Points box goes back to its number on the sheet, not left blank',
+    { box: hpHeld !== null, shown: await page.evaluate((sel) => document.querySelector(sel)?.value ?? null, hpBox), held: hpHeld })
   // The bar's steps: 40px signs on hearts, at the label's two edges; and no pointer at an unbuilt Ailments table here.
   const steps = await page.evaluate(() => {
     const label = document.querySelector('.pc-sheet .pc-hp-label')?.getBoundingClientRect()
@@ -336,6 +357,29 @@ try {
     return result
   }, id)
   p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she carries gives clears the override, never below 0, and the row still fits", armorSteps)
+  // Her Armor set from a token (core's HUD or a bar set to Armor, PumpkinActor modifyTokenAttribute): it
+  // goes in as the value typed over it, 0 included, and a change of so many counts from the Armor she
+  // shows. A write of the stored value alone pins nothing (data/models.mjs migrateData skips a partial).
+  // The change of so many goes first: what she carries may give 0, and setting 0 then would write nothing.
+  const tokenArmor = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    await a.update({ 'system.armor.override': null })
+    await a.update({ 'system.armor.value': 3 })
+    const out = { partial: a.system.armor.override === null }
+    try {
+      const carried = Number(a.system.armor.value) || 0
+      await a.modifyTokenAttribute('armor.value', 2, true, false)
+      out.delta = a.system.armor.override === carried + 2
+      await a.modifyTokenAttribute('armor.value', 0, false, false)
+      out.zero = a.system.armor.override === 0 && Number(a.system.armor.value) === 0
+      await a.modifyTokenAttribute('armor.value', 2, true, false)
+      out.fromZero = a.system.armor.override === 2
+    } finally {
+      await a.update({ 'system.armor.override': null })
+    }
+    return out
+  }, id)
+  p.check(Object.values(tokenArmor).every(Boolean), 'her Armor set from a token goes in as the value typed over it, 0 included, and a change of so many counts from what she shows; a write of the stored value pins nothing', tokenArmor)
   // Encumbrance (encumbrance.mjs) on a throwaway Princess of RESOLVE 2: three things of weight 1 put her
   // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
   // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
@@ -345,6 +389,9 @@ try {
   // note and the chip are gone. Counts and classes only.
   const loaded = await page.evaluate(async (tag) => {
     const wait = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    // On for the check, and put back as it was found after.
+    const was = game.settings.get('pumpkin-coach', 'encumbrance')
+    if (!was) await game.settings.set('pumpkin-coach', 'encumbrance', true)
     const a = await CONFIG.Actor.documentClass.create({ name: `${tag} load`, type: 'character', system: { virtues: { resolve: { value: 2 } } } }, { pcSilent: true })
     const result = { id: a.id }
     const warned = []
@@ -383,7 +430,7 @@ try {
       result.off = await wait(() => el() && !el().querySelector('.pc-load-note') && !chip() && !foot() && el().querySelector('.pc-items-foot .pc-slots'))
     } finally {
       ui.notifications.warn = warn
-      await game.settings.set('pumpkin-coach', 'encumbrance', true)
+      await game.settings.set('pumpkin-coach', 'encumbrance', was)
       await a.sheet.close()
     }
     return result
@@ -406,7 +453,9 @@ try {
   const giftTitle = await page.evaluate(() => document.querySelector('.pc-sheet .pc-tab-gifts .pc-gift-title')?.textContent.trim() ?? '')
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   await until(page, () => document.querySelector('.pc-sheet .pc-tab-virtues')?.classList.contains('active'), null, { timeout: 5000 })
-  p.check(chip.below && chip.label && chip.text.length > 0 && chip.text === giftTitle && chipOpened, 'her Gift is under the portrait, named as on the Gifts page, and opens it', { chip, giftTitle, chipOpened })
+  // Her Gift's name is the GM's table's (the book's): compared here, and only the facts printed.
+  const giftNamed = { below: chip.below, label: chip.label, named: chip.text.length > 0, same: chip.text === giftTitle, chipOpened: Boolean(chipOpened) }
+  p.check(Object.values(giftNamed).every(Boolean), 'her Gift is under the portrait, named as on the Gifts page, and opens it', giftNamed)
 
   // The pages.
   const TABS = ['virtues', 'gifts', 'purse', 'story', 'special']
@@ -530,12 +579,12 @@ try {
   const curseRow = await until(page, (id) => {
     const rows = [...(game.actors.get(id)?.system.curses ?? [])]
     return rows.length === 1 ? rows[0] : null
-  }, id, { timeout: scaled(10000) })
+  }, id, { timeout: 10000 })
   const afterTick = await until(page, (row) => {
     const el = document.querySelector('.pc-sheet')
     const box = el?.querySelector(`input.pc-curse-tick[data-row="${row}"]`)
     return box?.checked ? { open: el.querySelector('.pc-curses-fold')?.open ?? null, chip: Boolean(el.querySelector('.pc-tab-virtues .pc-states .pc-cursed-chip:not(.pc-load-chip)')) } : null
-  }, curseRow, { timeout: scaled(10000) })
+  }, curseRow, { timeout: 10000 })
   p.check(Number.isInteger(curseRow) && afterTick?.open === true && afterTick?.chip === true, 'a curse ticked by hand is written by its row, the fold stays open, and the Virtues page wears the Cursed chip', { curseRow, afterTick })
   // The chips after the fold: shown or not, how many, how many carry a tip; `shown` alone when asked for.
   const tickedList = (onlyShown) => {
@@ -545,7 +594,7 @@ try {
   }
   const whileOpen = await page.evaluate(tickedList, false)
   await sheet.locator('.pc-curses-fold > summary').first().click()
-  const whileClosed = await until(page, tickedList, true, { timeout: scaled(5000) })
+  const whileClosed = await until(page, tickedList, true, { timeout: 5000 })
   p.check(whileOpen?.shown === false && whileClosed?.chips === 1 && whileClosed.tips === 1, 'closed, the fold is followed by the ticked curse alone, as a chip with its tip; open, the chips are hidden', { whileOpen, whileClosed })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   const chipView = await page.evaluate((id) => {
@@ -558,7 +607,7 @@ try {
   const chipOpens = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
     return el?.querySelector('.pc-tab.active')?.dataset.tab === 'special' && el.querySelector('.pc-curses-fold')?.open ? true : null
-  }, null, { timeout: scaled(5000) })
+  }, null, { timeout: 5000 })
   p.check(chipView.tipNames && chipView.states && chipOpens === true, "the Cursed chip sits after the Trauma, names her curses in its tip, and opens the Special page's fold", { chipView, chipOpens })
   const curseSince = Date.now()
   await sheet.locator('[data-action="curseRoll"]').first().click()
@@ -567,16 +616,16 @@ try {
     if (!m) return null
     const data = m.getFlag('pumpkin-coach', 'card').data
     return { id: m.id, speaker: m.speaker.actor === id, rolls: m.rolls.length, ticked: data.row ? [...game.actors.get(id).system.curses].includes(data.row) : false }
-  }, { id, since: curseSince }, { timeout: scaled(15000) })
+  }, { id, since: curseSince }, { timeout: 15000 })
   // The chat log draws a card a moment after the message is made: wait for it.
-  if (curseCard) curseCard.card = Boolean(await until(page, (mid) => document.querySelector(`[data-message-id="${mid}"] .pc-chat-curse`) ? true : null, curseCard.id, { timeout: scaled(5000) }))
+  if (curseCard) curseCard.card = Boolean(await until(page, (mid) => document.querySelector(`[data-message-id="${mid}"] .pc-chat-curse`) ? true : null, curseCard.id, { timeout: 5000 }))
   p.check(curseCard?.speaker && curseCard.rolls === 1 && curseCard.ticked && curseCard.card, 'the random curse rolls on the GM table, ticks the curse it lands on and posts its card with the roll', curseCard)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), id)
   // The load's chips (Encumbered, Overloaded) wear the same class: only the Cursed chip counts here.
   const chipGone = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
     return el && !el.querySelector('.pc-cursed-chip:not(.pc-load-chip)') && !el.querySelector('input.pc-curse-tick:checked') ? true : null
-  }, null, { timeout: scaled(10000) })
+  }, null, { timeout: 10000 })
   // What stood in the way, if it did not go.
   const chipStays = chipGone === true
     ? null
@@ -943,7 +992,7 @@ try {
   await page.evaluate(({ id, off }) => game.actors.get(id).update(off), { id, off: { 'system.giftDice': { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false } } })
   const abilityBefore = await page.evaluate(() => game.messages.contents.length)
   // The first dialog fades out after its roll: wait for it to go, or its hidden OK is the one found.
-  await until(page, () => document.querySelector('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]') ? null : true, null, { timeout: scaled(5000) })
+  await until(page, () => document.querySelector('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]') ? null : true, null, { timeout: 5000 })
   await sheet.locator('[data-action="rollGiftDice"]').first().click()
   await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
   const abilityPicker = await page.evaluate(() => {
@@ -991,9 +1040,9 @@ try {
   // Tooltips off and on again, without a re-render.
   const tips = () => page.evaluate(() => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length)
   const on = await tips()
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-tooltips', false))
+  const tipsWas = await forceSetting(p, page, 'sheet-tooltips', false)
   const off = await until(page, () => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length === 0, null, { timeout: 5000 })
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-tooltips', true))
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'sheet-tooltips', was), tipsWas)
   const back = await until(page, () => document.querySelectorAll('.pc-sheet [data-pc-tip][data-tooltip-text]').length, null, { timeout: 5000 })
   p.check(on > 0 && off && back === on, `the tooltips go with the setting and come back (${on})`, { on, off, back })
 
@@ -1051,9 +1100,8 @@ try {
   // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): while it is on, the count box sets
   // her Self-Care Heart Dice, drawn after her Level dice in a group of their own, spent first, and the
   // roll offers them with the rest of her pool. Off, the count is locked for a player, never for a GM.
-  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false)))
   await sheet.locator('nav [data-tab="virtues"]').first().click()
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', true))
+  await forceSetting(p, page, 'self-care-award', true)
   const careInput = await until(page, () => Boolean(document.querySelector('.pc-sheet input[name="system.selfCare"]:not([readonly])')), null, { timeout: 8000 })
   await page.evaluate(() => {
     const input = document.querySelector('.pc-sheet input[name="system.selfCare"]')
@@ -1125,8 +1173,9 @@ try {
     'system.giftDice.gift4': false,
     'system.giftDice.extraGift': false
   }
+  // On for these checks (its own default), and put back as it was found however the probe ends.
+  await forceSetting(p, page, 'track-dice', true)
   await page.evaluate(async ({ id, off }) => {
-    await game.settings.set('pumpkin-coach', 'track-dice', true)
     const a = game.actors.get(id)
     // No Self-Care dice here (the count stays after the award goes off): a Rest gives back only Level dice, checked below.
     await a.update({ ...off, 'system.selfCare': 0, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
@@ -1329,7 +1378,14 @@ try {
 
   // Damage and Wounds (sheet/damage.mjs): Armor off a hit, a fall to 0 rolls Wounded, a hit of double her
   // maximum marks a Trauma, healing stops at her maximum, the dashboard's roll is applied once, and an
-  // Ailment makes disadvantage the default. Her state is put back after.
+  // Ailment makes disadvantage the default. Her state is put back after. The dashboard's roll card has no
+  // speaker (neither her id nor PROBE_TAG): it is deleted by its flag and time when the probe ends.
+  await forceSetting(p, page, 'damage', true)
+  const damageSince = await page.evaluate(() => Date.now())
+  p.cleanup(() => page.evaluate(async (since) => {
+    const cards = game.messages.filter(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'card')?.name === 'damage' && !m.speaker?.actor).map(m => m.id)
+    if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
+  }, damageSince))
   const hurt = await page.evaluate(async ({ id, damageJs }) => {
     const { applyDamage, applyHeal, rollDashboardDamage, applyDamageCard, ailmentHint } = await import(damageJs)
     const a = game.actors.get(id)
@@ -1359,27 +1415,69 @@ try {
   p.check(hurt.healed?.hp === 6 && hurt.big?.trauma && hurt.traumaMarked >= 1, 'healing stops at her maximum; a hit of double it marks a Trauma', hurt)
   p.check(hurt.applied.length === 1 && hurt.applied[0].taken === 2 && hurt.again === 0 && hurt.hpAfter === 4, "the dashboard's damage is applied to the Princess ticked, once", hurt)
   p.check(hurt.hint.length === 1 && hurt.hint[0] === 'grace', 'an Ailment makes disadvantage the default for its Virtue alone', hurt)
+  // Switched off, the dashboard's damage (a dashboard left open, or a caller of the export) rolls nothing.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
+  const damageOff = await page.evaluate(async ({ id, damageJs }) => {
+    const { rollDashboardDamage } = await import(damageJs)
+    const hp = game.actors.get(id).system.hp.value
+    const size = game.messages.size
+    const message = await rollDashboardDamage({ source: 'probe', formula: '2', ids: [id], physical: false })
+    await new Promise(resolve => setTimeout(resolve, 500))
+    return { none: message === null, posted: game.messages.size - size, hpKept: game.actors.get(id).system.hp.value === hp }
+  }, { id, damageJs: systemScript('sheet/damage.mjs') })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
+  p.check(damageOff.none && damageOff.posted === 0 && damageOff.hpKept, "with Damage and Wounds off, the dashboard's damage rolls and applies nothing", damageOff)
 
-  // A Mishap's follow-up (sheet/mishap-card.mjs): its button on the card does it once, then reads as done.
+  // A Mishap's follow-up (sheet/mishap-card.mjs): its button on the card does it once, marks it done in a
+  // flag of its own (followDone0), posts a card of its own carrying the Undo record, then reads as done.
+  // A card from before the flat marks (one followDone object) keeps its follow-up done.
   const followed = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
     const was = a._source.system.ailments.weary
     await a.update({ 'system.ailments.weary': false })
     const Message = foundry.utils.getDocumentClass('ChatMessage')
-    const m = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }] } } })
-    const li = () => document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
-    for (let i = 0; i < 40 && !li()?.querySelector('button.pc-mishap-follow'); i++) await wait(100)
-    const button = Boolean(li()?.querySelector('button.pc-mishap-follow'))
-    li()?.querySelector('button.pc-mishap-follow')?.click()
-    for (let i = 0; i < 40 && !m.getFlag('pumpkin-coach', 'followDone')?.[0]; i++) await wait(100)
-    await wait(300)
-    const out = { button, ticked: a.system.ailments.weary, done: Boolean(m.getFlag('pumpkin-coach', 'followDone')?.[0]), gone: !li()?.querySelector('button.pc-mishap-follow'), line: Boolean(li()?.querySelector('p.pc-mishap-follow')) }
-    await m.delete()
-    await a.update({ 'system.ailments.weary': was })
-    return out
+    const made = []
+    try {
+      const m = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }] } } })
+      made.push(m)
+      const li = () => document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
+      for (let i = 0; i < 40 && !li()?.querySelector('button.pc-mishap-follow'); i++) await wait(100)
+      const button = Boolean(li()?.querySelector('button.pc-mishap-follow'))
+      li()?.querySelector('button.pc-mishap-follow')?.click()
+      for (let i = 0; i < 40 && !m.getFlag('pumpkin-coach', 'followDone0'); i++) await wait(100)
+      await wait(300)
+      const markOf = () => game.messages.contents.find(x => x.id !== m.id && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'mishap-mark')
+      for (let i = 0; i < 20 && !document.querySelector(`.chat-log [data-message-id="${markOf()?.id}"] .pc-chat.pc-chat-mishap-mark`); i++) await wait(100)
+      const mark = markOf()
+      if (mark) made.push(mark)
+      const flag = mark?.getFlag('pumpkin-coach', 'card')
+      const out = {
+        button,
+        ticked: a.system.ailments.weary,
+        done: Boolean(m.getFlag('pumpkin-coach', 'followDone0')),
+        gone: !li()?.querySelector('button.pc-mishap-follow'),
+        line: Boolean(li()?.querySelector('p.pc-mishap-follow')),
+        card: flag?.data?.ailment === 'weary' && flag.data.had === false,
+        drawn: Boolean(document.querySelector(`.chat-log [data-message-id="${mark?.id}"] .pc-chat.pc-chat-mishap-mark`)),
+        record: Boolean(mark?.getFlag('pumpkin-coach', 'undo'))
+      }
+      // A card from before: its follow-up marked done in the old object.
+      const old = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }], followDone: { 0: true } } } })
+      made.push(old)
+      const oldLi = () => document.querySelector(`.chat-log [data-message-id="${old.id}"]`)
+      for (let i = 0; i < 40 && !oldLi()?.querySelector('.pc-mishap-follow'); i++) await wait(100)
+      out.oldDone = Boolean(oldLi()?.querySelector('p.pc-mishap-follow')) && !oldLi()?.querySelector('button.pc-mishap-follow')
+      return out
+    } finally {
+      // The mark card first, then the cards it stands beside: the probe leaves none behind.
+      for (const x of made.reverse()) await x.delete().catch(() => {})
+      await a.update({ 'system.ailments.weary': was })
+    }
   }, id)
-  p.check(followed.button && followed.ticked && followed.done && followed.gone && followed.line, "a Mishap's follow-up button ticks her Ailment once and then reads as done", followed)
+  p.check(followed.button && followed.ticked && followed.done && followed.gone && followed.line && followed.card && followed.drawn && followed.record,
+    "a Mishap's follow-up button ticks her Ailment once, posts its own card carrying the Undo record, and then reads as done", followed)
+  p.check(followed.oldDone, 'a card from before keeps its follow-up done', { oldDone: followed.oldDone })
 
   // "More below": a page that can scroll further shows the down-arrow and fades its foot; at the bottom
   // both go, and a click on the arrow scrolls down.
@@ -1441,6 +1539,11 @@ try {
   const wand = page.locator('.pc-sheet button[data-action="toggleChargen"]').first()
   await wand.click()
   const creating = await until(page, () => Boolean(document.querySelector('.pc-sheet .pc-tab-chargen')), null, { timeout: 8000 })
+  // A page coming on in an open sheet is drawn by core after the foot: the sheet puts its parts back in order.
+  const partOrder = (sel) => page.evaluate((sel) => [...(document.querySelector(sel)?.querySelectorAll(':scope > [data-application-part]') ?? [])].map(e => e.dataset.applicationPart), sel)
+  const chargenParts = await partOrder(`.pc-sheet[id*="${id}"] .window-content`)
+  p.check(chargenParts.at(-1) === 'footer' && chargenParts.includes('chargen') && chargenParts.indexOf('chargen') === chargenParts.indexOf('header') + 1,
+    'the Creation page, coming on in an open sheet, sits under the head and the foot stays last', chargenParts)
   // In creation mode the Gift select heads the Gifts page, its name under it, shown whole.
   await sheet.locator('nav [data-tab="gifts"]').first().click()
   const giftSelect = await until(page, () => {
@@ -1454,6 +1557,52 @@ try {
   await page.locator('.pc-sheet button[data-action="toggleChargen"]').first().click()
   const done = await until(page, () => !document.querySelector('.pc-sheet .pc-tab-chargen'), null, { timeout: 8000 })
   p.check(creating && done, 'the wand adds the Creation page, and takes it away again', { creating, done })
+
+  // The New level page coming on in an open sheet (a throwaway at level 1, raised by the GM with her
+  // sheet open): under the head too, the foot last. The raise's whispered card goes with her.
+  const levelled = await page.evaluate(async (tag) => {
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} raised`, type: 'character', system: { level: { value: 1 } } }, { pcSilent: true })
+    await a.sheet.render({ force: true })
+    await a.update({ 'system.level.value': 2 })
+    return a.id
+  }, PROBE_TAG)
+  if (levelled) p.cleanup(() => deleteWithCards(page, levelled))
+  const levelPage = await until(page, (id) => Boolean(game.actors.get(id)?.sheet.element?.querySelector('.pc-tab-levelup')) || null, levelled, { timeout: 8000 })
+  const levelParts = await page.evaluate((id) => [...(game.actors.get(id)?.sheet.element?.querySelector('.window-content')?.querySelectorAll(':scope > [data-application-part]') ?? [])].map(e => e.dataset.applicationPart), levelled)
+  // The raise card follows the update a moment later: waited for, so it goes with her (spoken as her).
+  await until(page, (id) => game.messages.some(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up') || null, levelled, { timeout: 5000 })
+  await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), levelled)
+  if (levelled) await deleteWithCards(page, levelled)
+  p.check(Boolean(levelPage) && levelParts.at(-1) === 'footer' && levelParts.indexOf('levelup') === levelParts.indexOf('header') + 1 && levelParts.includes('levelup'),
+    'the New level page, coming on in an open sheet, sits under the head and the foot stays last', levelParts)
+
+  // The picker (sheet/pick-dialog.mjs) with its filter hiding every row: Choose is off and Enter answers
+  // nothing; a filter that shows a row ticks it, and Choose answers with it.
+  p.cleanup(() => page.evaluate(async () => {
+    for (const app of [...foundry.applications.instances.values()]) if (app.element?.classList.contains('pc-pick-dialog')) await app.close({ animate: false })
+    delete globalThis.__pcPick
+  }))
+  await page.evaluate(async (js) => {
+    const { pickRow } = await import(js)
+    globalThis.__pcPick = pickRow({ title: 'probe', entries: [{ id: 'a', label: 'kettle' }, { id: 'b', label: 'ladle' }] })
+  }, systemScript('sheet/pick-dialog.mjs'))
+  const pickDialog = page.locator('.application.pc-pick-dialog').last()
+  await pickDialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await pickDialog.locator('.pc-pick-filter').fill('zzqx')
+  const hidden = await pickDialog.locator('button[data-action="ok"]').isDisabled()
+  await pickDialog.locator('.pc-pick-filter').press('Enter')
+  await page.waitForTimeout(scaled(500))
+  const stayed = await pickDialog.isVisible()
+  let shownRow = { ok: false, ticked: false }
+  if (stayed) {
+    await pickDialog.locator('.pc-pick-filter').fill('ladle')
+    shownRow = await pickDialog.evaluate(el => ({ ok: !el.querySelector('button[data-action="ok"]')?.disabled, ticked: Boolean(el.querySelector('input[name=pick][value="b"]')?.checked) }))
+    if (shownRow.ok) await pickDialog.locator('button[data-action="ok"]').click()
+  }
+  // Answered already when Enter closed it; else once Choose is clicked (a picker left open is closed by the cleanup).
+  const answered = stayed && !shownRow.ok ? null : await page.evaluate(() => globalThis.__pcPick)
+  p.check(hidden && stayed && shownRow.ok && shownRow.ticked && answered === 'b',
+    'the picker with no row shown has Choose off and Enter answers nothing; a row shown again is ticked and Choose answers with it', { hidden, stayed, ...shownRow, answered })
 
   // The print page, built into a window of its own: one sheet of paper, nothing scrolling past it.
   const print = await page.evaluate(async (id) => {

@@ -80,11 +80,15 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
   /**
    * A Princess made before her Armor was worked out from her things carried it as a typed number:
    * kept as the value typed over it, so she shows the same Armor and the sheet offers the way back.
+   * Whole sources only: core migrates every update's changes too (`partial`), where no `override`
+   * means "not changed", not "never had one" (docs/design.md, A Princess's Armor).
    */
-  static migrateData (source) {
+  static migrateData (source, options) {
     const armor = source?.armor
-    if (armor && typeof armor === 'object' && !('override' in armor) && Number(armor.value) > 0) armor.override = Math.trunc(Number(armor.value))
-    return super.migrateData(source)
+    if (!options?.partial && armor && typeof armor === 'object' && !('override' in armor) && Number(armor.value) > 0) {
+      armor.override = Math.trunc(Number(armor.value))
+    }
+    return super.migrateData(source, options)
   }
 
   /**

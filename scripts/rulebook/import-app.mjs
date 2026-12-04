@@ -8,7 +8,7 @@
 import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constants.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
 import { MONSTER_SPECS, SOURCES, SOURCE_IDS, sectionOf, sectionOrder, specKey } from './catalogue.mjs'
-import { readRulebookTables, sourceOffset, sourcePath } from './reader.mjs'
+import { readRulebookTables, sourceOffset, sourcePath, unreadBySource } from './reader.mjs'
 import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
@@ -51,10 +51,14 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `${SYSTEM_PATH}/templates/import.hbs`, scrollable: ['.pc-list'] }
   }
 
-  /** The tables as last read, or null before a read; each adventure's stat blocks; and the books read, each with its page count. */
+  /**
+   * The tables as last read, or null before a read; each adventure's stat blocks; the books read, each
+   * with its page count; and the books with a path that could not be opened (reader.mjs `failed`).
+   */
   #tables = null
   #characters = null
   #sources = null
+  #failed = {}
   /**
    * The boxes as the GM left them at the last Build, by table index ("c<n>" for an adventure's
    * characters): ticked or not, and an unbuilt box's text.
@@ -87,6 +91,14 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
+   * Books not read, split: those with no PDF set, and those whose PDF could not be opened, so a
+   * mistyped path never reads as "not set". Ids in, ids out, in the order given.
+   */
+  #splitUnread (ids) {
+    return { unset: ids.filter(id => !this.#failed[id]), failed: ids.filter(id => this.#failed[id]) }
+  }
+
+  /**
    * The Gifts' names by number: from the Gifts table's rows (as given, else as last read), then
    * the world's Gifts table for any still unknown.
    */
@@ -111,10 +123,14 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const name = t.name ?? this.#giftTableName(t, names)
     const status = unset ? 'unset' : tableStatus({ key: specKey(t), name })
     const complete = !unset && !t.missing.length && !t.duplicates.length
-    const loaded = this.#loaded
     // The books' magic things a Build makes from these rows (world-items.mjs), as read.
     const things = unset ? 0 : itemCount(specKey(t), t.rows)
-    const unreadBooks = [...new Set([...t.refs, ...t.append.map(a => a.ref)].filter(r => !loaded.has(r.source)).map(r => bookName(r.source)))]
+    // The books not read, each with the rows it held back: those with no PDF set, and those that could not be opened.
+    const bySource = unreadBySource(t, this.#loaded)
+    const books = this.#splitUnread(Object.keys(bySource))
+    const rowsOf = ids => numberList([...new Set(ids.flatMap(id => bySource[id]))].sort((a, b) => a - b))
+    const namesOf = ids => listOf(ids.map(bookName))
+    const partly = t.unread.length && !unset
     return {
       index,
       name,
@@ -124,8 +140,12 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       complete,
       missing: numberList(t.missing),
       doubled: numberList(t.duplicates),
-      unread: t.unread.length && !unset ? plural('PUMPKINCOACH.Import.UnreadLine', unreadBooks.length, { rows: numberList(t.unread), books: listOf(unreadBooks) }) : '',
-      unsetBooks: unset ? listOf(unreadBooks) : '',
+      unread: partly && books.unset.length ? plural('PUMPKINCOACH.Import.UnreadLine', books.unset.length, { rows: rowsOf(books.unset), books: namesOf(books.unset) }) : '',
+      unreadFailed: partly && books.failed.length ? plural('PUMPKINCOACH.Import.UnreadFailedLine', books.failed.length, { rows: rowsOf(books.failed), books: namesOf(books.failed) }) : '',
+      // Not read at all, for want of its books: their names in place of its count, and no box.
+      notRead: Boolean(unset && (books.unset.length || books.failed.length)),
+      unsetBooks: unset ? namesOf(books.unset) : '',
+      failedBooks: unset ? namesOf(books.failed) : '',
       rich: Boolean(t.rich),
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
@@ -153,6 +173,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const index = `c${i}`
     const unset = !c.rows.length && c.unread.length > 0
     const loaded = this.#loaded
+    const books = this.#splitUnread([...new Set(c.refs.filter(r => !loaded.has(r.source)).map(r => r.source))])
+    const namesOf = ids => listOf(ids.map(bookName))
     const counts = { new: 0, replace: 0, keep: 0 }
     for (const key of characterKeys(c.key, c.rows)) counts[characterStatus(key)]++
     const allKept = c.rows.length > 0 && counts.keep === c.rows.length
@@ -164,7 +186,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       expected: c.count ?? c.rows.length,
       complete: !unset && !c.missing.length,
       short: c.missing.length ? F('PUMPKINCOACH.Import.CharactersShort', { n: c.rows.length, expected: c.count }) : '',
-      unsetBooks: unset ? listOf([...new Set(c.refs.filter(r => !loaded.has(r.source)).map(r => bookName(r.source)))]) : '',
+      notRead: Boolean(unset && (books.unset.length || books.failed.length)),
+      unsetBooks: unset ? namesOf(books.unset) : '',
+      failedBooks: unset ? namesOf(books.failed) : '',
       status: unset ? 'unset' : allKept ? 'keep' : counts.replace || counts.keep ? 'replace' : 'new',
       statusLabel: F('PUMPKINCOACH.Import.CharactersStatus', counts),
       checked: !(unset || allKept || !c.rows.length) && (this.#ticks.get(index) ?? true),
@@ -230,7 +254,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
         offsetSetting: s.settings.offset,
         path: sourcePath(id),
         offset: sourceOffset(id),
-        otherEdition: pages && pages !== s.pdfPages ? F('PUMPKINCOACH.Import.OtherEdition', { book: bookName(id), pages, expected: s.pdfPages }) : ''
+        otherEdition: pages && pages !== s.pdfPages ? F('PUMPKINCOACH.Import.OtherEdition', { book: bookName(id), pages, expected: s.pdfPages }) : '',
+        failed: this.#failed[id] ? F('PUMPKINCOACH.Import.BookFailed', { book: bookName(id) }) : ''
       }
     })
     const names = this.#giftNames()
@@ -279,6 +304,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#tables = null
     this.#characters = null
     this.#sources = null
+    this.#failed = {}
     this.#forgetForm()
     await this.render()
   }
@@ -317,11 +343,20 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const note = ui.notifications.info('PUMPKINCOACH.Import.Reading', { localize: true, permanent: true })
     target.disabled = true
     try {
-      const { tables, characters, sources } = await readRulebookTables()
+      const { tables, characters, sources, failed = {} } = await readRulebookTables()
       this.#tables = tables
       this.#characters = characters
       this.#sources = sources
+      this.#failed = failed
       this.#forgetForm()
+      // A book that could not be opened is named (and on its row): the others were read, a warning;
+      // none opened at all, an error, though the window shows every table as not read.
+      const failedIds = Object.keys(failed)
+      if (failedIds.length) {
+        const text = plural('PUMPKINCOACH.Import.BooksFailed', failedIds.length, { books: listOf(failedIds.map(bookName)) })
+        if (Object.keys(sources).length) ui.notifications.warn(text)
+        else ui.notifications.error(text)
+      }
     } catch (err) {
       console.error('Pumpkin Coach | reading the books\' tables failed', err)
       ui.notifications.error('PUMPKINCOACH.Import.ReadFailed', { localize: true })

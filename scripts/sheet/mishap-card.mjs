@@ -4,13 +4,15 @@
  * follow-ups): a button for each thing the Mishap asks that the system can do (mishap-rules.mjs),
  * kept on the message by the roll (rolls.mjs, magic.mjs). Buttons, never automatic: the table may
  * rule otherwise. Each is used once, which the message records, so a card drawn again cannot do it
- * twice. For whoever rolled, when the Princess is theirs, and for a Game Master.
+ * twice. For whoever rolled, when the Princess is theirs, and for a Game Master. Each posts a card of
+ * its own, which carries its Undo (chat/undo.mjs keeps a record only on a card the action posted).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
 import { AILMENTS } from '../system-fields.mjs'
-import { curseName, rollCurse, toggleCurse } from './curses.mjs'
-import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, speakerFor, stamp } from './damage.mjs'
+import { curseName, curseRows, rollCurse, toggleCurse } from './curses.mjs'
+import { tickedRows } from './curse-view.mjs'
+import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, postCard, rollWounded, speakerFor, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { postedCard, rollCard } from './roll-cards.mjs'
 import { withUndo } from '../chat/undo.mjs'
@@ -21,6 +23,18 @@ const F = (k, d) => game.i18n.format(k, d)
 /** The message flags: the follow-ups a roll's Mishaps ask, and which of them were used. */
 export const FOLLOW = 'follow'
 export const FOLLOW_DONE = 'followDone'
+
+/**
+ * A used follow-up's mark: a flag of its own for each (`followDone0`, `followDone1`), so each is a path
+ * new to the message, which its Undo deletes alone. Under one `followDone` object (review #6), the
+ * first one used was recorded as the whole object, and a second one used since made the first's
+ * Undo read it as written over and leave it, its button never back.
+ */
+export const followDoneKey = index => `${FOLLOW_DONE}${index}`
+
+/** Whether a message's follow-up was used: its own mark, or, on a card from before, the old object's. */
+export const isFollowDone = (message, index) =>
+  Boolean(message.getFlag(FLAG_SCOPE, followDoneKey(index)) || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index])
 
 /** The Spells table, by the catalogue's name. */
 const SPELLS_TABLE = 'Spells'
@@ -44,16 +58,19 @@ export const followLabel = f => {
 
 /** Damage or healing rolled where all can see, then put on her. Mishap damage is no physical blow: Armor does not count. */
 const rollOnto = async (actor, f) => {
-  const source = f.name || L('PUMPKINCOACH.Mishap.Source')
+  // What it is from: the GM's row's name, kept as it is, else the key of the system's words, which
+  // each reader's card words (roll-cards.mjs fromWords), never words in this client's language.
+  const source = String(f.name ?? '')
+  const sourceKey = 'mishap'
   const roll = await new Roll(f.formula).evaluate()
   if (f.kind === 'heal') {
-    const { flavor, flag } = await rollCard('item-roll', { name: source })
+    const { flavor, flag } = await rollCard('item-roll', { name: source, sourceKey })
     await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
-    return applyHeal(actor, roll.total, { source })
+    return applyHeal(actor, roll.total, { source, sourceKey })
   }
-  const { flavor, flag } = await rollCard('damage', { source })
+  const { flavor, flag } = await rollCard('damage', { source, sourceKey })
   const message = await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
-  const landed = await applyDamage(actor, { amount: roll.total, physical: false, source })
+  const landed = await applyDamage(actor, { amount: roll.total, physical: false, source, sourceKey })
   // Hers alone: the card is spent. Those near her too: the Game Master's Apply stays, for the others.
   if (landed && message && !f.nearby) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [{ id: actor.id, taken: landed.taken }] })
   return landed
@@ -73,15 +90,39 @@ const randomSpell = async (actor, f) => {
   return Message.create(msg)
 }
 
+/**
+ * An Ailment ticked on her, and a card saying so (already ticked, the card says that, and nothing is
+ * written): the card tells it, so the write is silent, as the Wounded roll's is, and the follow-up's
+ * Undo has a card to stand on.
+ */
+const markAilment = async (actor, f) => {
+  if (!AILMENTS.includes(f.ailment)) return null
+  const had = Boolean(actor.system.ailments?.[f.ailment])
+  if (!had) await actor.update({ [`system.ailments.${f.ailment}`]: true }, { pcSilent: true })
+  await postCard(actor, 'mishap-mark', { name: actor.name, ailment: f.ailment, had })
+  return true
+}
+
+/**
+ * A curse of the GM's Curses table ticked by its row, and a card saying so as a random curse's card
+ * does (its name and words the GM's table's; already on her, nothing is written). Silent, as that
+ * one's: the sheet's tick by hand, through the same toggleCurse, stays told by the change log.
+ */
+const markCurse = async (actor, row) => {
+  if (!Number.isInteger(row) || row < 1) return null
+  const had = tickedRows(actor._source.system.curses).includes(row)
+  if (!had) await toggleCurse(actor, row, true, { pcSilent: true })
+  const hit = (curseRows() ?? []).find(r => Number(r.range?.[0]) === row)
+  await postCard(actor, 'mishap-mark', { name: actor.name, row, curse: String(hit?.name ?? '').trim(), text: String(hit?.description ?? ''), had })
+  return true
+}
+
 const run = async (actor, f) => {
   switch (f.kind) {
     case 'damage':
     case 'heal': return rollOnto(actor, f)
-    case 'ailment':
-      if (!AILMENTS.includes(f.ailment)) return null
-      if (!actor.system.ailments?.[f.ailment]) await actor.update({ [`system.ailments.${f.ailment}`]: true })
-      return true
-    case 'curse': return f.row ? (await toggleCurse(actor, f.row, true), true) : rollCurse(actor)
+    case 'ailment': return markAilment(actor, f)
+    case 'curse': return f.row ? markCurse(actor, f.row) : rollCurse(actor)
     case 'wounded': return rollWounded(actor)
     case 'spell': return randomSpell(actor, f)
     default: return null
@@ -96,13 +137,13 @@ export const runFollowUp = async (message, index) => {
   const f = message.getFlag(FLAG_SCOPE, FOLLOW)?.[index]
   const actor = game.actors.get(message.speaker?.actor)
   const key = `${message.id}:${index}`
-  if (!f || !actor?.isOwner || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index] || running.has(key)) return null
+  if (!f || !actor?.isOwner || isFollowDone(message, index) || running.has(key)) return null
   running.add(key)
   try {
-    // One Undo for the follow-up and its cards; undone, its button comes back (chat/undo.mjs).
+    // One Undo for the follow-up and its cards; undone, its mark goes and its button comes back (chat/undo.mjs).
     return await withUndo(async () => {
       const done = await run(actor, f)
-      if (done) await message.setFlag(FLAG_SCOPE, `${FOLLOW_DONE}.${index}`, true)
+      if (done) await message.setFlag(FLAG_SCOPE, followDoneKey(index), true)
       return done
     })
   } finally {
@@ -120,12 +161,11 @@ export const bindMishapCard = (message, html) => {
   const box = html?.querySelector?.('.pc-chat')
   if (!Array.isArray(follow) || !follow.length || !box || box.querySelector('.pc-mishap-follow')) return
   const actor = game.actors.get(message.speaker?.actor)
-  const done = message.getFlag(FLAG_SCOPE, FOLLOW_DONE) ?? {}
   const may = Boolean(actor?.isOwner && (message.isAuthor || game.user.isGM))
   const faces = new Set(follow.map(f => f.face)).size
   follow.forEach((f, index) => {
     const words = faces > 1 ? F('PUMPKINCOACH.Mishap.OnFace', { face: f.face, label: followLabel(f) }) : followLabel(f)
-    if (done[index]) {
+    if (isFollowDone(message, index)) {
       const line = stamp(F('PUMPKINCOACH.Mishap.Done', { label: words }))
       line.classList.add('pc-mishap-follow')
       box.append(line)

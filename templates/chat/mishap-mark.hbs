@@ -1,0 +1,7 @@
+{{!-- What a Mishap's follow-up ticked on her (sheet/mishap-card.mjs): an Ailment, or a curse of the GM's Curses table with its words, and whether it was on her sheet already. --}}
+<div class="pc-chat pc-chat-mishap-mark">
+  <h3 class="pc-chat-title"><i class="{{icon}}" inert></i> {{title}}</h3>
+  {{#if curse}}<p class="pc-chat-line"><strong>{{curse}}</strong></p>{{/if}}
+  {{#if text}}<p class="pc-chat-line">{{text}}</p>{{/if}}
+  <p class="pc-chat-line pc-hint">{{line}}</p>
+</div>

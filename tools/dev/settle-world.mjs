@@ -45,8 +45,8 @@ try {
   const system = await page.evaluate(() => game.system.id)
   if (system !== SYSTEM_ID) throw new Error(`the world runs ${system}, not ${SYSTEM_ID}`)
 
-  const leftovers = await page.evaluate((tag) => [...game.actors, ...game.items, ...game.users, ...game.messages]
-    .filter(d => d.name?.includes(tag) || d.speaker?.alias?.includes(tag)).length, PROBE_TAG)
+  const leftovers = await page.evaluate((tag) => [...game.actors, ...game.items, ...game.scenes, ...game.users, ...game.messages]
+    .filter(d => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)).length, PROBE_TAG)
   if (leftovers) throw new Error(`the world holds ${leftovers} probe leftover(s), so it is no baseline`)
 
   // The books: each source's setting at its PDF in the data folder, the supplements told apart by name.

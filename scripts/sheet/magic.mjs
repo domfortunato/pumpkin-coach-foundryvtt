@@ -31,6 +31,7 @@ import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { eatGoodie } from './goodies.mjs'
 import { withUndo } from '../chat/undo.mjs'
+import { refuseNoSource } from '../piles/pile.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -216,12 +217,18 @@ export const recharge = item => {
 export const grimoiresOf = actor => (actor?.items ?? []).filter(i => i.type === ITEM_TYPES.gear && i.system?.grimoire)
 
 /**
- * Write a spell into a thing's pages. A spell of hers is used up by it (Air Bladder's Transmute: the
- * loose page becomes the book's); one from elsewhere is copied. A scroll is never written in: its
+ * Write a spell into a thing's pages, from the Princess sheet's row and the item sheet's pages alike.
+ * A loose spell on the book's own actor is used up by it (Air Bladder's Transmute: the loose page
+ * becomes the book's), and so is one on a pile of the user's, which is moved as a drop elsewhere on
+ * her sheet moves it; a world or compendium spell, or one on another actor of the user's (another
+ * of her Princesses: a spell is not given), is copied. One on a sheet the user may not change is
+ * refused, never copied (docs/design.md, Item piles and Drop). A scroll is never written in: its
  * sigil is used up when cast (core page 55). Returns the updated thing, or null.
  */
 export const writeIn = async (book, spell) => {
   if (!book || book.type !== ITEM_TYPES.gear || spell?.type !== ITEM_TYPES.spell) return null
+  const from = spell.actor
+  if (from && !from.pack && !from.isOwner) return refuseNoSource()
   if (spell.system?.scroll) {
     ui.notifications.warn('PUMPKINCOACH.Magic.NoScroll', { format: { spell: spell.name } })
     return null
@@ -232,7 +239,10 @@ export const writeIn = async (book, spell) => {
     return null
   }
   const updated = await book.update({ 'system.spells': pages })
-  if (spell.parent && spell.parent === book.parent) await spell.delete()
+  // Taken away only once the page is in the book. Not silent: her change log tells a spell of hers
+  // used up, as it always has (a pile keeps no change log).
+  const usedUp = from && !from.pack && (from === book.parent || (from.type === 'pile' && from.isOwner))
+  if (updated && usedUp) await spell.delete()
   return updated
 }
 

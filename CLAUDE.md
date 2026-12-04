@@ -106,11 +106,13 @@ structure that would break on Foundry 15; the module repository is discontinued.
 
 **Never put private infrastructure in this repository**: no IP addresses, hostnames, box or VM
 numbers, SSH or fleet commands, private URLs or local paths. The repository is public. Those details
-live in the maintainer's notes outside it. **Commit messages count**: they are as public as the
-files (2026-11-30: a probe fix's message named a server and two probe-run ids, and the history was
-reworded). **A check enforces it**: `tools/dev/private-check.py` runs beside the book check from the
-same git hooks (staged changes, the message, every commit a push sends, messages included), which
-`npm run hooks` installs; `npm run check:private` audits the tree and every message. It matches patterns that
+live in the maintainer's notes outside it. **Commit and tag messages count**: they are as public as
+the files (2026-11-30: a probe fix's message named a server and two probe-run ids, and the history
+was reworded; review #6: an annotated release tag's message was read by no check). **A check
+enforces it**: `tools/dev/private-check.py` runs beside the book check from the same git hooks
+(staged changes, the message, every commit a push sends, messages included, and the message of
+every annotated tag it sends), which `npm run hooks` installs; `npm run check:private` audits the
+tree, every commit message on HEAD and every annotated tag's message. It matches patterns that
 name nothing themselves (private IPv4 addresses, container and VM numbers, probe-run ids, user and
 server paths, SSH and Proxmox commands, the maintainer's ops scripts, private host suffixes) and the
 maintainer's private names from a list kept outside the repository, not even hashed here. Exceptions
@@ -149,9 +151,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   `tools/dev/book-check.py` compares what a commit or push adds with the maintainer's PDFs in
   `reference/` and refuses book text: five words in a row, a quoted phrase of two words or more, or
   an entry name the books set. Git hooks run it before every commit (staged changes and the
-  message) and every push; install them on a clone with `npm run hooks`, and audit the whole tree
-  with `npm run check:book`. Matches the policy allows (headings the catalogue anchors on, the
-  system's labels, the books' titles, rules terms) are listed in `tools/dev/book-check.allow` by a
-  hash, never by their text; add to it only with the maintainer's say-so. Without the PDFs the check
+  message) and every push (its commits, their messages, and the message of every annotated tag it
+  sends: a rebase, a cherry-pick or a clone without the hooks makes commits the commit hook never
+  read; review #6); install them on a clone with `npm run hooks`, and audit the whole tree, every
+  commit message on HEAD and every annotated tag's message with `npm run check:book`. Matches the
+  policy allows (headings the catalogue anchors on, the system's labels, the books' titles, rules
+  terms) are listed in `tools/dev/book-check.allow` by a hash, never by their text; add to it only with the maintainer's say-so. Without the PDFs the check
   passes and says why. Examples in code, comments and tests are invented (kitchen things), never
   taken from the books.
