@@ -44,6 +44,24 @@ test('an item is named by its first clause, the whole kept when it runs on', () 
   expect(giftItems('').length).toBe(0)
 })
 
+test('the items of a Gift set with commas after their slot markers, or as sentences, are each their own thing', () => {
+  // Commas after slot markers; what is left is a plain list of things.
+  expect(giftItems('Button Tin (1), waxed thread, sack of old corks').map(i => [i.name, i.slots])).toEqual([['Button Tin', 1], ['Waxed thread', 0], ['Sack of old corks', 0]])
+  // An "and" in what is left makes it one thing, named by its first word with the whole as its description.
+  const mixed = giftItems('A crate of spoons and forks (1), a camp stove with grill, pot, and kettle (2), pegs, string, and cloth for kites')
+  expect(mixed.map(i => [i.name, i.slots])).toEqual([['Crate of spoons and forks', 1], ['Camp stove', 2], ['Pegs', 0]])
+  expect(mixed[1].description).toBe('a camp stove with grill, pot, and kettle')
+  expect(mixed[2].description).toBe('pegs, string, and cloth for kites')
+  // Sentences: a sentence that goes on about the thing before it is its description; the die is read whole.
+  const told = giftItems('A battered family ladle which deals d6 damage. They come in copper, tin, or pewter. A borrowed apron, cap, glove or other kitchen badge.')
+  expect(told).toEqual([
+    { name: 'Battered family ladle', description: 'They come in copper, tin, or pewter.', slots: 0, damage: 'd6' },
+    { name: 'Borrowed apron', description: 'A borrowed apron, cap, glove or other kitchen badge', slots: 0, damage: null }
+  ])
+  // One thing with a comma in it and no slot markers stays one thing.
+  expect(giftItems('Whisk (1) with spare wires, a hook and a strap').length).toBe(1)
+})
+
 test('a Gift\'s talents are a short list, set apart by commas or semicolons', () => {
   expect(giftTalents('Stirring, Tasting, Plate Spinning.')).toEqual(['Stirring', 'Tasting', 'Plate Spinning'])
   expect(giftTalents('Polishing; Gleaming')).toEqual(['Polishing', 'Gleaming'])

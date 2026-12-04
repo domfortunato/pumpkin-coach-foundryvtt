@@ -1114,6 +1114,26 @@ Adventure Treasure, the five things of the core book's adventure, titled in two 
 read "Name: text" so the 'item' shape splits them; a name may hold an ampersand. The check tool reads all 106 complete with the
 pdf.js builds of 14.365 and 14.371.
 
+### A Gift's items (2026-12-04)
+
+Found by a read of every book against the code (the maintainer's ask): the three supplement Gifts
+each came out of creation, and stood in the market's Gift aisle, as one thing with the rest of the
+paragraph for its description. The core book sets a Gift's items apart with semicolons, and that
+was the only shape `giftItems` knew. `giftEntries` now reads the paragraph by how it is set, never
+by which Gift it is:
+
+- **semicolons**, when it has any: read exactly as before, names included;
+- else **a comma after a slot marker** ends a thing ("Tin (1), a kettle (2), …"); what is left
+  after the last marker is a plain list of things, unless it holds an "and", which makes it one
+  thing (a run of small makings named together), named by its first word with the whole as its
+  description;
+- else **sentences**: each is a thing, and a sentence that goes on about the one before it (it
+  opens with a pronoun) is that thing's description.
+
+In the last two shapes a thing is a phrase, so its name drops a leading "A" or "An". A damage die
+told in a clause is taken out with the words that lead to it, so no half clause is left in the name.
+Things already dealt to a Princess are not changed.
+
 ### Bold and paragraphs in Gift text (2026-12-04)
 
 The maintainer's report: an ability made of several parts (an introduction, then parts that each
@@ -1252,7 +1272,7 @@ words, `rules.mjs` `giftKeyFor`; an unmatched Gift is noted and left for the she
 `otherTalents` (the hidden talent), `appearance` (the clothes), `armor.value`. Items are the system's
 `item` type: slots as `weight`, a damage die as `roll` (so the sheet's chat roll works), a `(1)`
 bundle as one item named as written, a dice line of the kit ("3d6 …") rolled into `quantity`. The
-Gift's own items come from the Gift Items table (above), split on semicolons; its talents from the
+Gift's own items come from the Gift Items table (above), split as below (A Gift's items); its talents from the
 Gift Talents table, split on commas or semicolons, recorded for the card and not written to the
 actor (see Design decisions). A shield is an item,
 not armor value, since it counts only while wielded. Each item carries `flags.pumpkin-coach.source`.

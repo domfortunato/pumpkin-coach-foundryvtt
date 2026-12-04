@@ -79,7 +79,8 @@ export const slotsOf = text => {
 
 /** A damage die named in an entry, "(d6 damage)" or "d6 damage.", taken out of its text. */
 export const damageOf = text => {
-  const m = String(text ?? '').match(/\s*\(?\bd(\d+)\s+damage\.?\)?/i)
+  // A die told in a clause goes with the words that lead to it, so no half clause is left in the name.
+  const m = String(text ?? '').match(/(?:\s+(?:that|which)\s+deals?)?\s*\(?\bd(\d+)\s+damage\.?\)?/i)
   if (!m) return { text: tidySpaces(text), damage: null }
   return { text: tidySpaces(String(text).replace(m[0], ' ')), damage: `d${m[1]}` }
 }
@@ -107,12 +108,54 @@ export const titleCase = s => String(s ?? '').replace(/\S+/g, (w, at) => (at > 0
 /** A shield, by the plain word (system-fields.mjs SHIELD_RE, kept here so the rules stay standalone). */
 const SHIELD_WORD = /\bshield\b/i
 
+/** A sentence that goes on about the thing before it, not a thing of its own. */
+const GOES_ON = /^(?:it|they|this|these|that|those)\b/i
+/** "A ladle" -> "Ladle": a thing set as a sentence is named without its article. */
+const unArticled = item => ({ ...item, name: capitalise(item.name.replace(/^an?\s+/i, '')) })
+
 /**
- * A Gift's items paragraph as items: entries separated by semicolons. A shield's name is title-cased,
- * so it reads as the shield the market and creation's armor deal under the same name (shieldName).
+ * A Gift's items paragraph as its entries, by how the paragraph is set (docs/design.md, A Gift's
+ * items): by semicolons when it has any; else after each slot marker a comma follows ("Tin (1),
+ * a kettle (2), spoons"), what is left after the last one being a plain list of things unless an
+ * "and" makes it one thing; else by sentences, a sentence that goes on about the thing before it
+ * (one that opens with a pronoun) kept as that thing's description.
+ * @returns {{text: string, more: string}[]}  each entry, and what its description adds
  */
-export const giftItems = text => String(text ?? '').split(/\s*;\s*/).map(s => s.trim()).filter(Boolean).map(itemFromText)
-  .map(i => (SHIELD_WORD.test(i.name) ? { ...i, name: titleCase(i.name) } : i))
+export const giftEntries = text => {
+  const t = tidySpaces(text)
+  if (!t) return []
+  const entry = s => ({ text: s.trim(), more: '' })
+  if (t.includes(';')) return t.split(/\s*;\s*/).filter(s => s.trim()).map(entry)
+  if (/\(\d\)\s*,/.test(t)) {
+    const parts = t.split(/(?<=\(\d\))\s*,\s*/)
+    const tail = parts.pop()
+    const rest = /\band\b/i.test(tail) ? [tail] : tail.split(/\s*,\s*/)
+    return [...parts, ...rest].filter(s => s.trim()).map(entry)
+  }
+  const sentences = t.split(/(?<=\.)\s+(?=[A-Z])/)
+  if (sentences.length < 2) return [entry(t)]
+  const out = []
+  for (const s of sentences) {
+    if (out.length && GOES_ON.test(s)) out.at(-1).more = tidySpaces(`${out.at(-1).more} ${s}`)
+    else out.push(entry(s))
+  }
+  return out
+}
+
+/**
+ * A Gift's items paragraph as items (giftEntries). A shield's name is title-cased, so it reads as
+ * the shield the market and creation's armor deal under the same name (shieldName).
+ */
+export const giftItems = text => {
+  const semicolons = String(text ?? '').includes(';')
+  return giftEntries(text).map(e => {
+    const item = itemFromText(e.text)
+    // The books' semicolon lists read as they always have; the other two shapes set each thing as a
+    // phrase ("a kettle", "A ladle that …"), named without its article and its trailing words.
+    const shaped = semicolons ? item : unArticled(item)
+    return e.more ? { ...shaped, description: tidySpaces(`${shaped.description} ${e.more}`) } : shaped
+  }).map(i => (SHIELD_WORD.test(i.name) ? { ...i, name: titleCase(i.name) } : i))
+}
 
 /**
  * The one name every shield the system makes takes (the maintainer's ask, 2026-12-04: the market's
