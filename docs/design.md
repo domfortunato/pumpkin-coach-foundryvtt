@@ -337,9 +337,10 @@ change and the content policy, which every note here assumes ("see Content polic
   own, other than the roller**; **each player adds at most one die to a roll, and none to a roll of a
   Princess they own** (2026-12-04, by the book's printed page 29: each person gives one die a roll;
   it had been one per Princess, so a player with two could help twice or help her own roll; each help
-  keeps its `userId`, `helperCandidates` and `judgeHelp` read it); **the GM counts as one person**
-  and owns no roll as a player does (my assumption, told to the maintainer); each Princess helps a
-  roll once; a player with several picks one (a dialog); the GM may pick any Princess; **no button on
+  keeps its `userId`, `helperCandidates` and `judgeHelp` read it); **the GM helps once with each
+  Princess but the roller** (the maintainer's ask, 2026-12-04: the GM stands in for the players of the
+  Princesses they run; it had been one person, held to one die, so a GM running every Princess could
+  help only once) and owns no roll as a player does; each Princess helps a roll once; a player with several picks one (a dialog); the GM may pick any Princess; **no button on
   a natural 20**, which stays failed. The
   click rolls her `1d4` as a small `heart-help` card of its own (spoken by the helper, flag
   `roll.kind: 'heartHelp'`, `of` the test), spends the die when dice are kept track of (`pcSilent`),

@@ -5,7 +5,9 @@
  * most one die to a roll, and none to a roll of a Princess they own** (the maintainer's ruling,
  * 2026-12-04, by the book's printed page 29: each person gives one die a roll; it was one per
  * Princess, so a player with two could help twice, or help her own roll with her second). The GM
- * counts as one person, and owns no roll as a player does. Each Princess still helps a roll once; a
+ * stands in for the players of the Princesses they run, so a GM may help once with each Princess but
+ * the roller (the maintainer's ask, 2026-12-04: a GM had been one person, held to one die), and owns no
+ * roll as a player does. Each Princess still helps a roll once; a
  * natural 20 stays failed, so it takes no help. The card and the click are heart-help-card.mjs.
  */
 
@@ -28,15 +30,15 @@ export const helpedOutcome = ({ total, value, natural, helps }) => {
 export const userHelped = (helps, userId) => Boolean(userId) && (Array.isArray(helps) ? helps : []).some(h => h?.userId === userId)
 
 /**
- * The Princesses a user may help with: none when the user has helped this roll already, or (not a
- * GM) owns the roller; else, of `princesses` (`{ id }` and whatever the caller keeps), the ones the
+ * The Princesses a user may help with: none when (not a GM) the user has helped this roll already or
+ * owns the roller; else, of `princesses` (`{ id }` and whatever the caller keeps), the ones the
  * user owns (any, for a GM), less the roller and those that helped already, each with a Heart Die
  * left when dice are kept track of (`unspent` gives null when they are not: every one may).
  * @param {object[]} princesses
  * @param {{rollerId: string, helps?: object[], isGM?: boolean, userId?: string, ownsRoller?: boolean, owns: (p: object) => boolean, unspent: (p: object) => number|null}} rules
  */
 export const helperCandidates = (princesses, { rollerId, helps = [], isGM = false, userId, ownsRoller = false, owns, unspent }) => {
-  if (userHelped(helps, userId) || (!isGM && ownsRoller)) return []
+  if (!isGM && (userHelped(helps, userId) || ownsRoller)) return []
   const helped = new Set((Array.isArray(helps) ? helps : []).map(h => h?.actorId))
   return (princesses ?? []).filter(p => p && p.id !== rollerId && !helped.has(p.id) && (isGM || owns(p)) && (unspent(p) ?? 1) > 0)
 }
@@ -44,8 +46,8 @@ export const helperCandidates = (princesses, { rollerId, helps = [], isGM = fals
 /**
  * Whether a help may be written onto a test card, judged on the writing client: the help card is the
  * asking user's own, for this test, from a Princess that user owns (any, for a GM) who is not the
- * roller and has not helped this roll, the user has added no die to it yet and (not a GM) owns not
- * the roller, and the test still takes help. A refusal names its reason.
+ * roller and has not helped this roll, and (not a GM) the user has added no die to it yet and owns
+ * not the roller, and the test still takes help. A refusal names its reason.
  * @param {{name?: string, data?: object}|null} card  the test card's flag
  * @param {{kind?: string, of?: string, actorId?: string}|null} help  the help card's roll flag
  * @param {{testId: string, helpAuthorIsUser: boolean, userIsGM: boolean, userOwnsHelper: boolean, helperExists: boolean, face: number, userId?: string, userOwnsRoller?: boolean}} facts
@@ -57,7 +59,7 @@ export const judgeHelp = (card, help, facts) => {
   if (!facts.helperExists || !(facts.userIsGM || facts.userOwnsHelper)) return { refusal: 'notYours' }
   if (help.actorId === data.actorId || (!facts.userIsGM && facts.userOwnsRoller)) return { refusal: 'own' }
   const helps = Array.isArray(data.helps) ? data.helps : []
-  if (helps.some(h => h?.actorId === help.actorId) || userHelped(helps, facts.userId)) return { refusal: 'twice' }
+  if (helps.some(h => h?.actorId === help.actorId) || (!facts.userIsGM && userHelped(helps, facts.userId))) return { refusal: 'twice' }
   const face = Math.round(Number(facts.face) || 0)
   if (face < 1 || face > 4) return { refusal: 'notYours' }
   if (!helpedOutcome({ total: data.total, value: data.value, natural: data.natural, helps }).canHelp) return { refusal: 'settled' }

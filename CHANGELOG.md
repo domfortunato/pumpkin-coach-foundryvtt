@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: the Game Master may add a Heart Die to a failed test once with each Princess, not once in all, so a GM running several Princesses can help with each. Each player still adds one die to a roll, and none to a roll of their own Princess's.
+
 - 2026-12-04: the Cursed and Encumbered chips on the Virtues page are smaller, so the page still fits the sheet's opening size when one shows.
 
 - 2026-12-04: goodies. When a Princess with the Kitchen Gift rolls her Gift Dice for the ability that bakes them, the dice pick the spell (her choice when several dice offer several) and a goodie appears in her Purse, holding that spell and the [SUM] and [DICE] of the roll. Its cast button eats it: the spell goes off with those numbers, no dice rolled, and the goodie is gone. A goodie can be given to another Princess, who can eat it. A Rest removes the goodies of whoever rests and says so on the Rest card. It needs the Gift's Special Abilities table and the Spells table built.

@@ -1519,8 +1519,8 @@ try {
     return { card: Boolean(m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-heart-help`)), face: m?.rolls?.[0]?.total ?? null, speaker: m?.speaker?.actor === b, ticked: Object.values(actor.system.heartDice).filter(Boolean).length }
   }, { testId: failed, b: helpB })
   p.check(byB && bHelp.card && bHelp.face === 3 && bHelp.speaker && bHelp.ticked === 1, "B's Heart Die is its own card, spoken by B, and ticks one of B's dice", bHelp)
-  // One die per player (the maintainer's ruling, 2026-12-04): the GM, one person, has helped and is offered no more.
-  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && !afterB.button && !afterB.offersB && !afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers the GM, who has helped, no more', afterB)
+  // The GM helps once with each Princess (the maintainer's ask, 2026-12-04): B has helped, C still may.
+  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && afterB.button && !afterB.offersB && afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers the GM C but not B again', afterB)
   // Core gives a roll message without a sound the dice sound; the card posted again sets none (review #5).
   const reSound = byB ? await page.evaluate((id) => game.messages.get(id)?.sound ?? null, byB) : 'no card'
   p.check(reSound === null, 'the card posted again plays no sound: nothing new was rolled', { sound: reSound })

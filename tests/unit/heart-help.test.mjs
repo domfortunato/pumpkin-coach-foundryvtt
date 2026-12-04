@@ -52,10 +52,10 @@ describe('who may help', () => {
     expect(ids(helperCandidates(princesses, rules({ userId: 'u1', helps: [{ actorId: 'theirs', userId: 'u2' }] })))).toEqual(['mine', 'mine2'])
   })
 
-  test('none for a player who owns the roller; a GM counts as one person and owns no roll', () => {
+  test('none for a player who owns the roller; a GM owns no roll and helps once with each Princess', () => {
     expect(helperCandidates(princesses, rules({ userId: 'u1', ownsRoller: true }))).toEqual([])
     expect(ids(helperCandidates(princesses, rules({ userId: 'gm', isGM: true, ownsRoller: true })))).toEqual(['mine', 'mine2', 'theirs'])
-    expect(helperCandidates(princesses, rules({ userId: 'gm', isGM: true, helps: [{ actorId: 'mine', userId: 'gm' }] }))).toEqual([])
+    expect(ids(helperCandidates(princesses, rules({ userId: 'gm', isGM: true, helps: [{ actorId: 'mine', userId: 'gm' }] })))).toEqual(['mine2', 'theirs'])
   })
 })
 
@@ -89,6 +89,8 @@ describe("what the card's writer accepts", () => {
     expect(judgeHelp(card({ helps: [{ actorId: 'mine2', userId: 'u2', face: 1 }] }), help(), facts({ userId: 'u1' }))).toEqual({ ok: true, face: 3 })
     expect(judgeHelp(card(), help(), facts({ userId: 'u1', userOwnsRoller: true })).refusal).toBe('own')
     expect(judgeHelp(card(), help(), facts({ userId: 'gm', userIsGM: true, userOwnsRoller: true }))).toEqual({ ok: true, face: 3 })
+    expect(judgeHelp(card({ helps: [{ actorId: 'mine2', userId: 'gm', face: 1 }] }), help(), facts({ userId: 'gm', userIsGM: true }))).toEqual({ ok: true, face: 3 })
+    expect(judgeHelp(card({ helps: [{ actorId: 'mine', userId: 'gm', face: 1 }] }), help(), facts({ userId: 'gm', userIsGM: true })).refusal).toBe('twice')
   })
 
   test('refused: a SAVE, or a card from before the total was kept', () => {
