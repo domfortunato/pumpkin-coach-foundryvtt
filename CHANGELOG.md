@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: a Weary unticked while a Princess carries too much stays unticked until she picks up more weight. A weightless thing, or putting something down, no longer ticks it again.
+
 - 2026-12-04: the Game Master may add a Heart Die to a failed test once with each Princess, not once in all, so a GM running several Princesses can help with each. Each player still adds one die to a roll, and none to a roll of their own Princess's.
 
 - 2026-12-04: the Cursed and Encumbered chips on the Virtues page are smaller, so the page still fits the sheet's opening size when one shows.

@@ -390,8 +390,11 @@ change and the content policy, which every note here assumes ("see Content polic
   drops and creation are never refused; the client that made the change is warned once per batch.
   Only that client acts (`userId === game.user.id`), on a thing created, deleted or changed in
   weight, quantity or type, a Princess created, or her RESOLVE changed; an Ailment change alone is
-  never answered, so a hand unticking Weary is not fought (the next load change applies the rule
-  again). **No backfill** when the setting is first turned on: each Princess follows at her next
+  never answered, so a hand unticking Weary is not fought. **Weary is ticked again only by a change
+  that makes her heavier** (the maintainer's pick, 2026-12-04; `heavier`, her load up or her limit down,
+  against the load kept before the change): a Weary cleared by hand, Rest or Picnic while she is over
+  stays cleared through a weightless thing added or a thing put down (it had come back at any change of
+  her things, a weightless ribbon included); getting back within RESOLVE still unticks the load's Weary. **No backfill** when the setting is first turned on: each Princess follows at her next
   load change. With it off: no note, no chip, no automatic Weary, the Purse's plain slot count.
 - **Core's Create Actor asks how to make a Princess** (the maintainer's ask, 2026-12-02;
   `chargen/core-create.mjs`): on the creating client, for a Princess with no creation record, while

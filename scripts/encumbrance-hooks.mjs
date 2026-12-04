@@ -4,12 +4,12 @@
  * of hers created, deleted or changed in weight, quantity or type, or her RESOLVE changed, and her
  * Weary follows her load; a Princess created with her things follows at once. Only the very client that made the change acts, and only on a Princess
  * while the setting is on. An Ailment changed by itself is never answered, so a hand unticking Weary
- * is not fought: the next change of her load applies the rule again. Giving is a deletion on one
+ * is not fought: the next change that makes her heavier applies the rule again. Giving is a deletion on one
  * Princess and a creation on the other, so both follow. Nothing is done when the setting is first
  * turned on: each Princess follows at the next change of her load.
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from './constants.mjs'
-import { WEARY_FLAG, loadOf, loadState, newlyOverloaded, wearyChange } from './encumbrance.mjs'
+import { WEARY_FLAG, heavier, loadOf, loadState, newlyOverloaded, wearyChange } from './encumbrance.mjs'
 import { serial } from './serial.mjs'
 import { fromThisTab } from './tab-mark.mjs'
 
@@ -34,7 +34,8 @@ const wearyUpdate = change => {
 }
 
 /**
- * Her Weary follows her load; a client warns when the change left her overloaded. Queued per
+ * Her Weary follows her load (`before`, her load before the change, says whether it made her heavier);
+ * a client warns when the change left her overloaded. Queued per
  * Princess and read inside the job, so the changes of one batch settle one at a time.
  */
 export const syncLoad = (actor, before = null) => serial(`load:${actor.uuid}`, async () => {
@@ -43,7 +44,8 @@ export const syncLoad = (actor, before = null) => serial(`load:${actor.uuid}`, a
   const update = wearyUpdate(wearyChange({
     over: load.over,
     weary: Boolean(actor.system.ailments?.weary),
-    fromLoad: Boolean(actor.getFlag(FLAG_SCOPE, WEARY_FLAG))
+    fromLoad: Boolean(actor.getFlag(FLAG_SCOPE, WEARY_FLAG)),
+    heavier: heavier(before, load)
   }))
   if (update) await actor.update(update)
   return load
@@ -62,7 +64,7 @@ const afterChange = (doc, options, userId) => {
   // Only the very tab that made the change (tab-mark.mjs): another tab of the same user gets the same options.
   if (!actor || !fromThisTab(options, userId) || !encumbranceOn()) return
   const before = options?.pcLoadBefore?.[actor.id] ?? null
-  syncLoad(actor).then(load => {
+  syncLoad(actor, before).then(load => {
     if (!load || !newlyOverloaded(before, load)) return
     // One warning for a batch: its documents share the options.
     options.pcLoadWarned ??= {}

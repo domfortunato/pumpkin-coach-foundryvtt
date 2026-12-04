@@ -32,15 +32,23 @@ export const loadState = (load, resolve) => {
 }
 
 /**
+ * Whether a change made her carry more against her RESOLVE: her load went up or her limit down. With
+ * no load from before (a Princess just made), it did.
+ */
+export const heavier = (before, after) => !before || after.load > before.load || after.limit < before.limit
+
+/**
  * What a change of her load does to her Weary: `{ weary, fromLoad }` to write (a `fromLoad` of null
  * clears the flag), or null when nothing changes.
- * - Over her limit and not Weary: Weary, marked as the load's.
+ * - Over her limit and not Weary, and the change made her `heavier`: Weary, marked as the load's. A
+ *   Weary cleared by hand, Rest or Picnic while she is over stays cleared through a change that adds
+ *   no weight (a weightless thing, or one put down): the maintainer's pick, 2026-12-04.
  * - Back within it, Weary by the load: no longer Weary, the mark cleared.
  * - Not Weary but still marked (cleared by hand, by Rest, or by Picnic): the mark cleared.
  * A Weary ticked by hand while she is over carries no mark, so getting lighter never unticks it.
  */
-export const wearyChange = ({ over, weary, fromLoad }) => {
-  if (over && !weary) return { weary: true, fromLoad: true }
+export const wearyChange = ({ over, weary, fromLoad, heavier = true }) => {
+  if (over && !weary && heavier) return { weary: true, fromLoad: true }
   if (!over && weary && fromLoad) return { weary: false, fromLoad: null }
   if (!weary && fromLoad) return { fromLoad: null }
   return null

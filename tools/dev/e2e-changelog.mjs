@@ -23,7 +23,7 @@ try {
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'change-log', true))
   // Encumbrance off while the log is watched: the rolled Princess may carry more than her RESOLVE (her
   // Virtues are dice, her kit a table's), and then her load ticks Weary again after the hand untick below
-  // at the next thing added, or after the market's purchase, each a card of its own that these counts do
+  // at the next thing with weight, such as the market's purchase, each a card of its own that these counts do
   // not expect (the sheet probe has the load's Weary).
   const encumbranceWas = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'encumbrance'))
   p.cleanup(() => gm.evaluate((v) => game.settings.set('pumpkin-coach', 'encumbrance', v), encumbranceWas))

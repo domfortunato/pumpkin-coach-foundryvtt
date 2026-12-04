@@ -1,6 +1,6 @@
 // Encumbrance: her load, her load against her RESOLVE, and what a change does to her Weary. Invented things.
 import { describe, expect, test } from 'vitest'
-import { loadOf, loadState, newlyOverloaded, wearyChange } from '../../scripts/encumbrance.mjs'
+import { heavier, loadOf, loadState, newlyOverloaded, wearyChange } from '../../scripts/encumbrance.mjs'
 
 describe('her load', () => {
   test('things and spells count their weight times their quantity; features count nothing', () => {
@@ -60,6 +60,22 @@ describe('her Weary', () => {
 
   test('cleared by hand, by Rest or by Picnic: only the mark goes', () => {
     expect(wearyChange({ over: false, weary: false, fromLoad: true })).toEqual({ fromLoad: null })
+  })
+
+  test('a Weary cleared while she is over stays cleared through a change that adds no weight', () => {
+    expect(wearyChange({ over: true, weary: false, fromLoad: false, heavier: false })).toBeNull()
+    expect(wearyChange({ over: true, weary: false, fromLoad: true, heavier: false })).toEqual({ fromLoad: null })
+    expect(wearyChange({ over: true, weary: false, fromLoad: false, heavier: true })).toEqual({ weary: true, fromLoad: true })
+    expect(wearyChange({ over: false, weary: true, fromLoad: true, heavier: false })).toEqual({ weary: false, fromLoad: null })
+  })
+
+  test('heavier: her load up or her limit down; a Princess just made counts', () => {
+    expect(heavier(null, { load: 3, limit: 2 })).toBe(true)
+    expect(heavier({ load: 3, limit: 2 }, { load: 4, limit: 2 })).toBe(true)
+    expect(heavier({ load: 3, limit: 3 }, { load: 3, limit: 2 })).toBe(true)
+    expect(heavier({ load: 3, limit: 2 }, { load: 3, limit: 2 })).toBe(false)
+    expect(heavier({ load: 4, limit: 2 }, { load: 3, limit: 2 })).toBe(false)
+    expect(heavier({ load: 3, limit: 2 }, { load: 3, limit: 4 })).toBe(false)
   })
 
   test('nothing to do', () => {

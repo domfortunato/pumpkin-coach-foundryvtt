@@ -327,7 +327,8 @@ try {
   // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
   // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
   // hand survives a thing added and deleted. Past double (4) the chip reads Overloaded in red, the
-  // Purse's count is red and this client is warned; the chip opens the Purse. With the setting off the
+  // Purse's count is red and this client is warned. Weary unticked by hand while she is over stays so
+  // through a weightless thing added, and a thing with weight ticks it again. The chip opens the Purse. With the setting off the
   // note and the chip are gone. Counts and classes only.
   const loaded = await page.evaluate(async (tag) => {
     const wait = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
@@ -357,6 +358,12 @@ try {
       await a.update({ 'system.ailments.weary': false })
       await a.createEmbeddedDocuments('Item', spoons(3))
       result.overloaded = { weary: await wait(weary), red: await wait(() => chip()?.classList.contains('pc-overloaded')), foot: Boolean(foot()?.classList.contains('pc-tone-alert')), warned: warned.filter(m => m === 'PUMPKINCOACH.Load.Overloaded').length }
+      await a.update({ 'system.ailments.weary': false })
+      await a.createEmbeddedDocuments('Item', [{ name: `${tag} feather`, type: 'item', system: { weight: 0, quantity: 1 } }])
+      await new Promise(resolve => setTimeout(resolve, 500))
+      const weightless = weary()
+      await a.createEmbeddedDocuments('Item', spoons(1))
+      result.heavier = { weightless: !weightless, weighted: await wait(weary), flag: flag() }
       chip()?.click()
       result.opens = await wait(() => el()?.querySelector('.pc-tab-purse.active'))
       await game.settings.set('pumpkin-coach', 'encumbrance', false)
@@ -373,6 +380,7 @@ try {
   p.check(loaded?.lighter && Object.values(loaded.lighter).every(Boolean), 'back within her RESOLVE, the Weary the load ticked goes, and so does the chip', loaded?.lighter)
   p.check(loaded?.byHand && Object.values(loaded.byHand).every(Boolean), 'a Weary ticked by hand stays through a thing added and taken away', loaded?.byHand)
   p.check(loaded?.overloaded?.weary && loaded.overloaded.red && loaded.overloaded.foot && loaded.overloaded.warned === 1, 'past double her RESOLVE the chip reads Overloaded in red, the count is red, and one warning is shown', loaded?.overloaded)
+  p.check(loaded?.heavier && Object.values(loaded.heavier).every(Boolean), 'Weary unticked by hand while she is over stays so through a weightless thing, and a thing with weight ticks it again', loaded?.heavier)
   p.check(loaded?.opens && loaded.off, 'the chip opens the Purse, and with the setting off the note, the chip and the count against her RESOLVE are gone', { opens: loaded?.opens, off: loaded?.off })
   // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
   const chip = await page.evaluate(() => {
