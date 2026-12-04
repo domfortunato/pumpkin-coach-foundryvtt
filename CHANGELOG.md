@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
+- 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, the Ailments, Trauma, the Virtues' names, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
 
 - 2026-12-04: a Weary unticked while a Princess carries too much stays unticked until she picks up more weight. A weightless thing, or putting something down, no longer ticks it again.
 

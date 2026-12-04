@@ -1197,8 +1197,9 @@ words are drawn.
   like across every Gift read: the two placeholders, unfilled, in their brackets; a SAVE; the three
   ranges; Armor with its capital (the number: the books write the worn thing small); a curse, either
   case, as the noun; advantage and disadvantage only before "on" (the rule, not the plain word).
-  Heart Points, damage, lengths of time, Virtue tests and the Ailments were left unmarked in the
-  pictures and stay plain.
+  Then, at the maintainer's word the same day: an Ailment (the word, and each of the three by
+  name), Trauma, and the Virtues' names in the books' capitals. Heart Points, damage, lengths of
+  time and tests of a Virtue as such were left unmarked in the pictures and stay plain.
 - **Done as the words are drawn, not at Build** (`boldTerms`, inside `textBlocks`): the Gifts
   page, the print page, the Gift Dice card and the ability card all take it from the one place, a
   table built earlier needs no rebuild, and words a GM types get it too. Nothing is stored. A run
