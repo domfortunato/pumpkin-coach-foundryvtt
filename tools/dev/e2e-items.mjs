@@ -149,7 +149,8 @@ try {
     const actor = await foundry.documents.Actor.create({
       name: `Baker ${tag}`,
       type: 'character',
-      system: { level: { value: 2 } },
+      // A Gift, so her Gifts page shows the Gift Dice and the Sapped box: one whose own Mishaps never sap her.
+      system: { level: { value: 2 }, giftChoice: { value: 'kitchmag' } },
       items: [
         { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [page] } },
         { name: `Whisk ${tag}`, type: 'item', system: { magic: { dice: 2, recharge: 'Stir a cake' }, spells: [{ ...page, key: 'stir', name: `Stir ${tag}` }] } },
@@ -266,6 +267,11 @@ try {
   const unticked = await until(page, (id) => game.actors.get(id).system.sapped === false || null, mage.id, { timeout: scaled(8000) })
   const plainRoll = unticked ? await rollThrees() : null
   p.check(Boolean(unticked) && plainRoll?.ticked === 0 && plainRoll.sapped === false, 'unticked by hand, a 3 comes back again', plainRoll)
+  // Gift 10's own Mishap on double 3s saps her as well (rulebook/gifts.mjs `saps`), from her next roll on.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'regpres' }), mage.id)
+  const giftSap = await rollThrees()
+  const giftSapped = giftSap && await until(page, (id) => game.actors.get(id).system.sapped || null, mage.id, { timeout: scaled(8000) })
+  p.check(Boolean(giftSapped) && giftSap.ticked === 0, "Gift 10's Mishap on double 3s ticks the box, and the roll that brings it keeps its 3s", giftSap)
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)
