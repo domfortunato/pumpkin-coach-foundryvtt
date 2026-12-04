@@ -29,6 +29,18 @@ describe('cardView', () => {
     expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [] }, i18n).help).toBeUndefined()
   })
 
+  test('a failed test says how many points it is short, as it now stands; a success, a natural 20 or an old card none', () => {
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false, natural: null, total: 15, actorId: 'a', helps: [] }, i18n).short).toBe('5 «ToSucceed»')
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false, total: 11, actorId: 'a', helps: [] }, i18n).short).toBe('1 «ToSucceed»')
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false, total: 15, actorId: 'a', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 3 }] }, i18n).short).toBe('2 «ToSucceed»')
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false, total: 15, actorId: 'a', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 4 }, { actorId: 'c', name: 'Princess Fern', face: 1 }] }, i18n).short).toBeNull()
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: true, total: 7, actorId: 'a', helps: [] }, i18n).short).toBeNull()
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false, natural: 20, total: 20, actorId: 'a', helps: [] }, i18n).short).toBeNull()
+    // A SAVE keeps its total too (no help), and a card from before keeps none: no line.
+    expect(cardView('virtue-test', { virtue: 'save', value: 9, success: false, total: 12 }, i18n).short).toBe('3 «ToSucceed»')
+    expect(cardView('virtue-test', { virtue: 'wits', value: 10, success: false }, i18n).short).toBeUndefined()
+  })
+
   test("a friend's Heart Die card names who helps whom and the face", () => {
     expect(cardView('heart-help', { helper: 'Princess Tansy', target: 'Princess Fern', face: 3 }, i18n)).toEqual({
       title: '«CardTitle»{"helper":"Princess Tansy"}',

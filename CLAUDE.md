@@ -458,12 +458,19 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   dialog); the GM may pick any Princess; **no button on a natural 20**, which stays failed. The
   click rolls her `1d4` as a small `heart-help` card of its own (spoken by the helper, flag
   `roll.kind: 'heartHelp'`, `of` the test), spends the die when dice are kept track of (`pcSilent`),
-  and writes `{ actorId, name, face, messageId }` onto the test's `helps`. Only the card's author or
-  a GM may change a message, so another user's client asks the author's client (the author away,
+  and puts `{ actorId, name, face, messageId }` on the test's `helps`: **the test card is posted again
+  with the help on it, after the help's card, and the old one deleted** (the maintainer's ask,
+  2026-12-04: the outcome as it now stands is the newest line; the new card goes up first, so a failure
+  leaves the old; same author, speaker, roll and visibility, no sound). Only the card's author or
+  a GM may change or delete a message, so another user's client asks the author's client (the author away,
   the active GM's) over the relay (`QUERIES.heartHelp`); that client trusts only the query
   context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
-  one card's helps one at a time (`serial`). The card then shows "Rolled n", each Heart Die taken
-  off, "Now n", and the outcome as it stands (`helpedOutcome`). With no one to write it, the user is
+  one card's helps one at a time (`serial`; a help queued behind another for the old card is refused,
+  and is clicked again on the new one). The card then shows "Rolled n", each Heart Die taken
+  off, "Now n", and the outcome as it stands (`helpedOutcome`). **A failed Virtue test or SAVE says
+  how many points it is short** (the maintainer's ask, 2026-12-04; `short` in the card's view): the
+  roll less any help, over the Virtue; not on a natural 20, which no points mend; a SAVE's card keeps
+  its `total` for it (still no help: `testOf` leaves a SAVE out). With no one to write it, the user is
   told; the die stays spent and its card posted.
 - **The Gift Dice dialog asks which ability the roll is for** (the maintainer's ask, 2026-12-04;
   `giftAbilities`, `askGiftDice` in `sheet/rolls.mjs`): Other first and the default, then her

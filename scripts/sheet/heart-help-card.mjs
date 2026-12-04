@@ -101,9 +101,12 @@ export const addHeartDie = async message => {
   return writeHelp(message, help)
 }
 
-/** The help onto the test card: here, when this user may change the card, else by its author's or a GM's client. */
+/** Whether this client may put a test card up again and take the old one down. */
+const mayReplace = message => message.canUserModify(game.user, 'update') && message.canUserModify(game.user, 'delete')
+
+/** The help onto the test card: here, when this user may replace the card, else by its author's or a GM's client. */
 const writeHelp = async (message, help) => {
-  if (message.canUserModify(game.user, 'update')) {
+  if (mayReplace(message)) {
     const answer = await applyHelp(message.id, help.id, game.user)
     if (answer?.refusal) ui.notifications.warn('PUMPKINCOACH.HeartHelp.Refused', { localize: true })
     return answer
@@ -131,11 +134,14 @@ const writeHelp = async (message, help) => {
 /**
  * Write a help onto a test card, judged here (the card's author or a GM): `user` is who asked, as
  * the server says. One card's helps are written one at a time, so two helpers at once both land.
+ * The card is not changed in place: it is posted again with the help on it, after the help's own
+ * card, and the old one is deleted (the maintainer's ask, 2026-12-04), so the outcome as it now
+ * stands is the newest line in the chat. The new card goes up first, so a failure leaves the old.
  */
 const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async () => {
   const message = game.messages.get(messageId ?? '')
   const help = game.messages.get(helpId ?? '')
-  if (!message || !help || !user || !message.canUserModify(game.user, 'update')) return { refusal: 'notYours' }
+  if (!message || !help || !user || !mayReplace(message)) return { refusal: 'notYours' }
   const card = message.getFlag(FLAG_SCOPE, 'card')
   const helpRoll = help.getFlag(FLAG_SCOPE, 'roll')
   const helper = game.actors.get(helpRoll?.actorId ?? '')
@@ -150,12 +156,18 @@ const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async
   if (verdict.refusal) return verdict
   const helps = [...(card.data.helps ?? []), { actorId: helper.id, name: helper.name, face: verdict.face, messageId: help.id }]
   const outcome = helpedOutcome({ ...card.data, helps })
-  await message.update({
-    [`flags.${FLAG_SCOPE}.card.data.helps`]: helps,
-    [`flags.${FLAG_SCOPE}.roll.success`]: outcome.success,
-    [`flags.${FLAG_SCOPE}.roll.lowered`]: outcome.lowered
-  })
-  return { ok: true }
+  const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
+  const source = message.toObject()
+  const flags = foundry.utils.mergeObject(source.flags ?? {}, {
+    [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered } }
+  }, { inplace: false })
+  // The same author, speaker, roll and visibility; no sound, since nothing new was rolled.
+  const data = foundry.utils.deepClone(source)
+  for (const key of ['_id', 'timestamp', 'sound', '_stats']) delete data[key]
+  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, flavor, flags })
+  if (!posted) return { refusal: 'notYours' }
+  await message.delete()
+  return { ok: true, messageId: posted.id }
 })
 
 /** The query this client answers for the test cards it may change (relay.mjs). Called once, at init. */

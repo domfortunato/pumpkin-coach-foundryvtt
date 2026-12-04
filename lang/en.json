@@ -536,6 +536,7 @@
         "Rolling": "Rolling {formula}",
         "Success": "Success",
         "Failure": "Failure",
+        "ToSucceed": { "one": "{n} point needed to succeed", "other": "{n} points needed to succeed" },
         "Doubles": "Doubles: {faces}. A Mishap!",
         "MishapNoTable": "This Gift's Mishaps table is not built from the rulebook, so look the Mishap up in the book.",
         "ItemRoll": "Rolling {name}",

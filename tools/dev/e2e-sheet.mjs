@@ -1271,9 +1271,10 @@ try {
   p.check(watched.welcome && watched.chip, "an Observer can still open the welcome from the foot's pumpkin, and the Gifts page from her Gift", watched)
 
   // Heart Dice help (heart-help-card.mjs) on throwaways: A (WITS 10) fails a test on a forced 15; as GM,
-  // B adds a Heart Die (a forced 3): its own card, B's die ticked, A's card showing the lowered roll and
-  // still failing, its button still there but B and A no longer offered; C adds another and the test
-  // succeeds, the button gone. A forced 20 and a success take no help. Then a second client, a player who
+  // B adds a Heart Die (a forced 3): its own card, B's die ticked, A's card posted again after it (the old
+  // one deleted) showing the lowered roll and still failing, its button still there but B and A no longer
+  // offered; C adds another and the test succeeds, the button gone. A failed card says how many points
+  // it is short (a number only is checked: 5, then 2 after B's help). A forced 20 and a success take no help. Then a second client, a player who
   // owns D, helps a test the GM rolled: the GM's client writes it. The dice are forced by core's random
   // source and put back at once.
   const helpIds = await page.evaluate(async (tag) => {
@@ -1315,13 +1316,15 @@ try {
       button: Boolean(el?.querySelector('[data-pc-heart-help]')),
       now: Boolean(el?.querySelector('.pc-heart-help-now')),
       lines: el?.querySelectorAll('.pc-heart-help-line').length ?? 0,
+      short: Number(el?.querySelector('.pc-chat-short')?.textContent.match(/\d+/)?.[0] ?? 0),
       success: Boolean(el?.querySelector('.pc-chat-result.pc-success')),
       offersA: offered.includes(ids.a),
       offersB: offered.includes(ids.b),
       offersC: offered.includes(ids.c)
     }
   }, { testId, ids, helpJs: systemScript('sheet/heart-help-card.mjs') })
-  // A click on the card's button, the Princess picked in the dialog, the d4 forced to 3.
+  // A click on the card's button, the Princess picked in the dialog, the d4 forced to 3: the id of the
+  // test card posted again with the help on it, once the old one is gone and the new one drawn.
   const helpWith = async (pg, testId, helperId) => {
     await pg.evaluate(() => { globalThis.__pcUniform = CONFIG.Dice.randomUniform; CONFIG.Dice.randomUniform = () => 0.27 })
     try {
@@ -1332,7 +1335,11 @@ try {
         await select.selectOption(helperId)
         await pg.locator('.application.pc-dialog button[data-action="ok"]').first().click()
       }
-      return await until(pg, ({ testId, helperId }) => game.messages.get(testId)?.getFlag('pumpkin-coach', 'card')?.data?.helps?.some(h => h.actorId === helperId) ? true : null, { testId, helperId }, { timeout: 15000 })
+      return await until(pg, ({ testId, helperId }) => {
+        if (game.messages.get(testId)) return null
+        const m = game.messages.contents.findLast(x => x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test' && x.getFlag('pumpkin-coach', 'card').data?.helps?.some(h => h.actorId === helperId))
+        return m && m === game.messages.contents.at(-1) && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-virtue`) ? m.id : null
+      }, { testId, helperId }, { timeout: 15000 })
     } finally {
       await pg.evaluate(() => { if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform; delete globalThis.__pcUniform })
     }
@@ -1340,19 +1347,19 @@ try {
   const ids = { a: helpA, b: helpB, c: helpC }
   const failed = await testOn(0.27)
   const fresh0 = failed ? await cardState(page, failed, ids) : null
-  p.check(fresh0?.button && !fresh0.offersA && fresh0.offersB && fresh0.helps === 0, "a failed Virtue test's card offers Add Heart Die, never with the roller herself", fresh0)
+  p.check(fresh0?.button && !fresh0.offersA && fresh0.offersB && fresh0.helps === 0 && fresh0.short === 5, "a failed Virtue test's card offers Add Heart Die, never with the roller herself, and says it is 5 points short", fresh0)
   const byB = failed ? await helpWith(page, failed, helpB) : null
-  const afterB = failed ? await cardState(page, failed, ids) : null
+  const afterB = byB ? await cardState(page, byB, ids) : null
   const bHelp = await page.evaluate(({ testId, b }) => {
     const m = game.messages.contents.find(x => x.getFlag('pumpkin-coach', 'roll')?.kind === 'heartHelp' && x.getFlag('pumpkin-coach', 'roll')?.of === testId)
     const actor = game.actors.get(b)
     return { card: Boolean(m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-heart-help`)), face: m?.rolls?.[0]?.total ?? null, speaker: m?.speaker?.actor === b, ticked: Object.values(actor.system.heartDice).filter(Boolean).length }
   }, { testId: failed, b: helpB })
   p.check(byB && bHelp.card && bHelp.face === 3 && bHelp.speaker && bHelp.ticked === 1, "B's Heart Die is its own card, spoken by B, and ticks one of B's dice", bHelp)
-  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.button && !afterB.offersB && afterB.offersC, 'the card shows the roll lowered by 3, still failing, and offers more help but not from B again', afterB)
-  const byC = failed ? await helpWith(page, failed, helpC) : null
-  const afterC = failed ? await cardState(page, failed, ids) : null
-  p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.button, "C's Heart Die brings it to her WITS: the card turns to a success and the button goes", afterC)
+  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && afterB.button && !afterB.offersB && afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers more help but not from B again', afterB)
+  const byC = byB ? await helpWith(page, byB, helpC) : null
+  const afterC = byC ? await cardState(page, byC, ids) : null
+  p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.short && !afterC.button, "C's Heart Die brings it to her WITS: the card posted again is a success, no points short, and the button goes", afterC)
   const twenty = await testOn(0.001)
   const success = await testOn(0.999)
   const noHelp = { twenty: twenty ? (await cardState(page, twenty, ids)).button : null, success: success ? (await cardState(page, success, ids)).button : null }
@@ -1362,8 +1369,8 @@ try {
   const relayed = await testOn(0.27)
   const seen = relayed ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, relayed, { timeout: 10000 }) : null
   const byD = seen ? await helpWith(other, relayed, helpD) : null
-  const onGM = relayed ? await cardState(page, relayed, ids) : null
-  p.check(seen && byD && onGM?.helps === 1 && onGM.now, "a player's Heart Die on a test the GM rolled is written onto the card by the GM's client", { seen, byD, onGM })
+  const onGM = byD ? await cardState(page, byD, ids) : null
+  p.check(seen && byD && onGM?.helps === 1 && onGM.now, "a player's Heart Die on a test the GM rolled is put on a new card by the GM's client, the old one deleted", { seen, byD, onGM })
 } catch (err) {
   await p.threw(err)
 }

@@ -122,13 +122,19 @@ export const cardView = (name, data, i18n) => {
   switch (name) {
     case 'virtue-test': {
       const view = { virtue, value: data.value, success: data.success, crit: critView(data.natural, i18n), critHint: critHint(data.virtue, data.natural, i18n), ...modeView }
+      if (data.total == null) return view
       // Friends' Heart Dice (heart-help-card.mjs): what was rolled, each die taken off, and the roll now.
       const helps = Array.isArray(data.helps) ? data.helps : []
-      if (!helps.length || data.total == null) return view
       const outcome = helpedOutcome({ total: data.total, value: data.value, natural: data.natural, helps })
+      // A failed test says how many points short it is, as it now stands (the maintainer's ask,
+      // 2026-12-04): the roll less any help, over the Virtue. Not on a natural 20, which no points mend.
+      const shortBy = outcome.success || Number(data.natural) === 20 ? 0 : outcome.lowered - (Number(data.value) || 0)
+      const short = shortBy > 0 ? P('PUMPKINCOACH.Sheet.Roll.ToSucceed', shortBy) : null
+      if (!helps.length) return { ...view, success: outcome.success, short }
       return {
         ...view,
         success: outcome.success,
+        short,
         help: {
           rolled: F('PUMPKINCOACH.HeartHelp.Rolled', { total: data.total }),
           lines: helps.map(h => F('PUMPKINCOACH.HeartHelp.Line', { name: h.name ?? '', face: Number(h.face) || 0 })),

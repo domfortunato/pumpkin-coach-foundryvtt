@@ -1,6 +1,6 @@
 {{!-- A Virtue test's flavor (scripts/sheet/rolls.mjs): the Virtue, its value, how the d20 was rolled, friends'
       Heart Dice taken off a failed roll (what was rolled, each die, the roll now; heart-help-card.mjs, which adds
-      the Add Heart Die button after the card is drawn), the outcome, a natural 1 or 20 as a chip, and what such a
+      the Add Heart Die button after the card is drawn), the outcome, how many points a failure is short, a natural 1 or 20 as a chip, and what such a
       roll means beyond the test as a hint. --}}
 <div class="pc-chat pc-chat-virtue">
   <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.VirtueTitle" virtue=virtue}}</h3>
@@ -13,6 +13,7 @@
   </div>
   {{/if}}
   <div class="pc-chat-result {{#if success}}pc-success{{else}}pc-failure{{/if}}">{{#if success}}{{localize "PUMPKINCOACH.Sheet.Roll.Success"}}{{else}}{{localize "PUMPKINCOACH.Sheet.Roll.Failure"}}{{/if}}</div>
+  {{#if short}}<p class="pc-chat-line pc-chat-short">{{short}}</p>{{/if}}
   {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}
   {{#if critHint}}<p class="pc-chat-line pc-hint">{{critHint}}</p>{{/if}}
 </div>

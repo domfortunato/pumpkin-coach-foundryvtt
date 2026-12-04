@@ -150,7 +150,7 @@ export const saveTest = async (actor, { from } = {}) => {
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
   const { success, natural } = d20Outcome(roll.total, value)
-  const { flavor, flag } = await rollCard('virtue-test', { virtue: 'save', value, success, natural, mode })
+  const { flavor, flag } = await rollCard('virtue-test', { virtue: 'save', value, success, natural, mode, total: roll.total })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'save', value, success, natural } } } })
   return roll
 }
