@@ -34,14 +34,29 @@ const ailmentBox = actor => AILMENTS.some(k => actor.system.ailments?.[k])
   : ''
 
 /** Ask, beside the sheet and in her theme; the form's values, or null when dismissed. */
-const ask = (actor, { title, content, label, icon, from }) => foundry.applications.api.DialogV2.input({
-  window: { title },
-  ...dialogBesideOf(from),
-  classes: dialogClasses(actor),
-  content,
-  rejectClose: false,
-  ok: { label, icon }
-})
+/**
+ * The Princesses with a Rest or Picnic dialog open on this client: one at a time each, so a double click
+ * opens one dialog, not two that would each eat a meal and post a card (review #5). A second press while
+ * one is open does nothing.
+ */
+const asking = new Set()
+
+const ask = async (actor, { title, content, label, icon, from }) => {
+  if (asking.has(actor.uuid)) return null
+  asking.add(actor.uuid)
+  try {
+    return await foundry.applications.api.DialogV2.input({
+      window: { title },
+      ...dialogBesideOf(from),
+      classes: dialogClasses(actor),
+      content,
+      rejectClose: false,
+      ok: { label, icon }
+    })
+  } finally {
+    asking.delete(actor.uuid)
+  }
+}
 
 /** Eat one meal of her first food with any left; its name, or null (with a warning) when she has none. */
 const eatMeal = async actor => {

@@ -10,7 +10,7 @@ and fails when it finds one. A match is printed to this terminal only.
 
 Two kinds of match:
   - patterns anyone may read (they name nothing): private IPv4 addresses, container and VM
-    numbers ("CT 123", "VM 200"), probe-run ids (20260101T120000Z), local and server paths
+    numbers ("CT 987", "VM 986"), probe-run ids (20260101T120000Z), local and server paths
     (a Windows user folder, /home/<user>/, /mnt/pve/, /srv/), SSH and Proxmox commands, the
     maintainer's ops scripts, hosts under private suffixes (.lan, .local, .internal);
   - names (the maintainer's nodes, hosts, domains, account names), from a list kept OUTSIDE the

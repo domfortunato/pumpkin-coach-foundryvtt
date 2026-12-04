@@ -29,7 +29,8 @@ Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.
 A. The software - MIT
 ---------------------
 
-Everything in this repository that is not named in sections B, C, D and E.
+Everything in this repository that is not named in sections B, C, D and E, nor in "The
+screenshots" after section E.
 
 Code heritage. Pumpkin Coach began as a module for helloshyann's Perils & Princesses system for
 Foundry VTT (https://github.com/helloshyann/perilsandprincesses), which is built on Asacolips'
@@ -113,3 +114,13 @@ Icons made by Lorc, Delapouite, Caro Asercion, Skoll and Cathelineau, from game-
 (https://creativecommons.org/licenses/by/3.0/). Each file's artist and source, and what was done
 to the files (the black ground taken out, the figure recoloured): art/game-icons/CREDITS.md. The
 project's own licence file: art/game-icons/LICENSE.txt.
+
+
+The screenshots
+---------------
+
+    docs/screenshots/
+
+Pictures of the system at work, for its pages. They are not under the MIT licence: each shows
+what it shows under that thing's own terms. Lydia Comer's portraits in them stay under section B
+(CC BY-NC-SA 4.0), and the compatibility logo under section D. They are not in a release.

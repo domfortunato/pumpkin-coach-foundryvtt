@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: fixes from a review of the whole system. Random Monster from the Actors sidebar no longer leaves the Create Actor window stuck; it is offered only once every Monster Maker table is built. Adding a Heart Die to a test no longer plays the dice sound twice, and no longer spends the die when nobody online can write it onto the card. A user logged in twice no longer posts each change log card twice. A double click on Rest or Picnic opens one window, not two. Someone who can only see a Princess can open her things' descriptions on the Purse. A roll formula reads a Princess's Armor as her sheet shows it. Uploading a rulebook from the import window works when it was opened from a popped-out sheet. Turning character creation or the marketplace on or off updates open sheets at once.
+
 - 2026-12-04: Random Monster in core's Create Actor. It rolls on your Monster Maker tables and makes an ordinary character: its name, its lair, what it wants and its lore in its notes, an attack with a damage die, an icon and an unlinked token. The page leaves the numbers blank, so the system rolls its own (Heart Points 2d6, SAVE 2d6+3, Armor d4-1, damage d4 to d12) for you to change. A name you type in the dialog is kept.
 
 - 2026-12-04: a Princess's sheet shows only the dice she has: a Heart Die and a Gift Die for each level, and the extra die once she is given it with the "+" after the row. Under the free Heart Dice option she shows the count she set. Setting the count after the Game Master's New session, or pressing Take beside it to keep the same number, gives back her Heart Dice up to that count. The print page shows the same dice.

@@ -33,6 +33,7 @@ import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
 import { registerEncumbrance } from './encumbrance-hooks.mjs'
+import { registerTabMarks } from './tab-mark.mjs'
 import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
@@ -73,6 +74,24 @@ Hooks.once('i18nInit', () => {
   if (give) give.hint = game.i18n.format(give.hint, { permission: game.i18n.localize('PERMISSION.QueryUser') })
 })
 
+/** Open Princess sheets draw again: a switch they read has changed. */
+const redrawSheets = () => {
+  for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+}
+
+/**
+ * A switch the sheets' buttons, the Actors sidebar and the shop read has changed: all draw again, and an
+ * open shop that this user may no longer use closes (review #5: open sheets kept a dead wand or shop
+ * button until something else drew them).
+ */
+const redrawFeature = () => {
+  ui.actors?.render()
+  redrawSheets()
+  const market = foundry.applications.instances.get(MARKET_ID)
+  if (market && mayShop()) market.render()
+  else market?.close()
+}
+
 Hooks.once('init', () => {
   // The system's documents and their data (documents.mjs, data/models.mjs).
   CONFIG.Actor.documentClass = PumpkinActor
@@ -105,7 +124,7 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => ui.actors?.render()
+    onChange: redrawFeature
   })
   game.settings.register(SYSTEM_ID, SETTINGS.playerChargen, {
     name: 'PUMPKINCOACH.Settings.PlayerChargen',
@@ -114,7 +133,7 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: false,
-    onChange: () => ui.actors?.render()
+    onChange: redrawFeature
   })
   // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
   for (const source of Object.values(SOURCES)) {
@@ -181,7 +200,7 @@ Hooks.once('init', () => {
     type: Boolean,
     default: false,
     onChange: () => {
-      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      redrawSheets()
     }
   })
   game.settings.register(SYSTEM_ID, SETTINGS.heartDiceFree, {
@@ -193,7 +212,7 @@ Hooks.once('init', () => {
     type: Boolean,
     default: false,
     onChange: () => {
-      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      redrawSheets()
       // The dashboard's New session shows only under the option.
       refreshParty()
     }
@@ -206,7 +225,7 @@ Hooks.once('init', () => {
     type: Number,
     default: 0,
     onChange: () => {
-      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      redrawSheets()
     }
   })
   // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that
@@ -220,7 +239,7 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true,
     onChange: () => {
-      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      redrawSheets()
     }
   })
   // Encumbrance (the maintainer's ask, 2026-12-04; encumbrance.mjs): the Purse's note and count against
@@ -234,9 +253,11 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true,
     onChange: () => {
-      for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+      redrawSheets()
     }
   })
+  // Before any hook that asks which tab made a change (the change log, encumbrance).
+  registerTabMarks()
   registerEncumbrance()
   game.settings.registerMenu(SYSTEM_ID, 'import', {
     name: 'PUMPKINCOACH.Import.MenuName',
@@ -254,7 +275,7 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => ui.actors?.render()
+    onChange: redrawFeature
   })
   game.settings.register(SYSTEM_ID, SETTINGS.playerMarket, {
     name: 'PUMPKINCOACH.Settings.PlayerMarket',
@@ -263,7 +284,7 @@ Hooks.once('init', () => {
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => ui.actors?.render()
+    onChange: redrawFeature
   })
   game.settings.register(SYSTEM_ID, SETTINGS.marketPrices, {
     scope: 'world',

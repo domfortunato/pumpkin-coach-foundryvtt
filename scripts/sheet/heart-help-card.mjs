@@ -6,8 +6,10 @@
  * A click picks the Princess (asked when there is more than one), rolls her d4 as a small card of its
  * own (so the die is seen), spends the die when dice are kept track of, and writes the help onto the
  * test card. Only the card's author or a GM may change a message, so another user's client asks the
- * author's (or, the author away, the active GM's) over the relay (give/relay.mjs); that client trusts
- * only who the server says asked, and reads the face off the help card's own roll.
+ * author's (or, the author away, the active GM's) over the relay (give/relay.mjs), a GM's too, so one
+ * client writes every help on a card; that client trusts only who the server says asked, and reads the
+ * face off the help card's own roll. Who writes, and whether this user may ask them, is checked before
+ * the die is rolled.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { QUERIES, queryUser, registerQueries } from '../give/relay.mjs'
@@ -86,6 +88,17 @@ export const addHeartDie = async message => {
   if (!helper) return null
   const latest = testOf(game.messages.get(message.id))
   if (!latest || !helpedOutcome(latest).canHelp || !candidatesFor(latest).some(a => a.id === helper.id)) return null
+  // Who will write the help, and whether this user may ask them, are known before the die is rolled:
+  // a help nobody can write costs no Heart Die (review #5).
+  const writer = writerOf(message)
+  if (!writer) {
+    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoWriter', { format: { author: message.author?.name ?? '' } })
+    return null
+  }
+  if (!writer.isSelf && !game.user.hasPermission('QUERY_USER')) {
+    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoQuery', { format: { permission: L('PERMISSION.QueryUser') } })
+    return null
+  }
   const roll = await new Roll('1d4').evaluate()
   const face = roll.total
   const { flavor, flag } = await rollCard('heart-help', { helper: helper.name, target: roller?.name ?? message.speaker?.alias ?? '', face })
@@ -98,27 +111,25 @@ export const addHeartDie = async message => {
     const spend = spendPatch(helper.system.heartDice, heartKeys(helper), 1)
     if (spend.spent) await helper.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
   }
-  return writeHelp(message, help)
+  return writeHelp(message, help, writer)
 }
 
 /** Whether this client may put a test card up again and take the old one down. */
 const mayReplace = message => message.canUserModify(game.user, 'update') && message.canUserModify(game.user, 'delete')
 
-/** The help onto the test card: here, when this user may replace the card, else by its author's or a GM's client. */
-const writeHelp = async (message, help) => {
-  if (mayReplace(message)) {
+/**
+ * The one client that writes every help onto a test card: its author's while they are online, else the
+ * active GM's. Every other client asks it, a GM's too, so two helps at once queue in one place and both
+ * land on one card (review #5: a GM writing locally beside the author's client posted two cards).
+ */
+const writerOf = message => message.author?.active ? message.author : (game.users.activeGM ?? null)
+
+/** The help onto the test card: here, when this client is its writer, else by asking the writer's client. */
+const writeHelp = async (message, help, writer) => {
+  if (writer.isSelf) {
     const answer = await applyHelp(message.id, help.id, game.user)
     if (answer?.refusal) ui.notifications.warn('PUMPKINCOACH.HeartHelp.Refused', { localize: true })
     return answer
-  }
-  if (!game.user.hasPermission('QUERY_USER')) {
-    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoQuery', { format: { permission: L('PERMISSION.QueryUser') } })
-    return null
-  }
-  const writer = message.author?.active ? message.author : game.users.activeGM
-  if (!writer) {
-    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoRelay', { format: { author: message.author?.name ?? '' } })
-    return null
   }
   try {
     const answer = await queryUser(writer, QUERIES.heartHelp, { messageId: message.id, helpId: help.id })
@@ -126,7 +137,7 @@ const writeHelp = async (message, help) => {
     return answer
   } catch (err) {
     console.error('Pumpkin Coach | no client wrote the Heart Die help onto the card', err)
-    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoRelay', { format: { author: message.author?.name ?? '' } })
+    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoAnswer', { format: { writer: writer.name } })
     return null
   }
 }
@@ -161,10 +172,11 @@ const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async
   const flags = foundry.utils.mergeObject(source.flags ?? {}, {
     [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered } }
   }, { inplace: false })
-  // The same author, speaker, roll and visibility; no sound, since nothing new was rolled.
+  // The same author, speaker, roll and visibility; no sound, since nothing new was rolled. The sound
+  // is set to none, not left out: core gives a roll message without one the dice sound (review #5).
   const data = foundry.utils.deepClone(source)
-  for (const key of ['_id', 'timestamp', 'sound', '_stats']) delete data[key]
-  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, flavor, flags })
+  for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
+  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags })
   if (!posted) return { refusal: 'notYours' }
   await message.delete()
   return { ok: true, messageId: posted.id }

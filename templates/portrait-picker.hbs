@@ -4,7 +4,7 @@
       for a user who may browse files, core's file picker. --}}
 <div class="pc-portrait-gallery">
   <div class="pc-portrait-pane">
-    <p class="pc-portrait-head">{{localize "PUMPKINCOACH.Portrait.ShippedBy"}} <a href="{{artUrl}}" target="_blank" rel="noopener">Lydia Comer</a> <span class="pc-portrait-licence">CC BY-NC-SA 4.0</span></p>
+    <p class="pc-portrait-head">{{{shippedBy}}} <span class="pc-portrait-licence">CC BY-NC-SA 4.0</span></p>
     <div class="pc-portrait-grid pc-portrait-shipped">
       {{#each gallery}}<img class="pc-portrait-choice{{#if selected}} selected{{/if}}" src="{{src}}" data-src="{{src}}" title="{{label}}" alt="{{label}}" loading="lazy">{{/each}}
     </div>

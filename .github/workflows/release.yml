@@ -41,10 +41,9 @@ jobs:
           if [ -z "$TAG" ]; then
             TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           fi
-          case $TAG in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "'$TAG' is not a vX.Y.Z tag"; exit 1 ;;
-          esac
+          if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "'$TAG' is not a vX.Y.Z tag"; exit 1
+          fi
           bash .github/scripts/foundry-release.sh "$TAG" --dry-run
 
   build:
@@ -75,7 +74,14 @@ jobs:
           if grep -n -i -E 'not released yet|nothing has had a release' README.md; then
             echo "README.md still says it is unreleased (lines above): reword it before tagging"; exit 1
           fi
-      - uses: ncipollo/release-action@v1
+      - name: The README and the CHANGELOG name this version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -q -F "Version $version is the latest release" README.md || { echo "README.md does not say Version $version is the latest release"; exit 1; }
+          grep -E '^## ' CHANGELOG.md | cut -d' ' -f2 | grep -q -x -F "$version" || { echo "CHANGELOG.md has no '## $version' heading"; exit 1; }
+          if grep -n -E '^## Unreleased' CHANGELOG.md; then echo "CHANGELOG.md still has an Unreleased heading (above)"; exit 1; fi
+      # Pinned to a commit: the job may write to the repository, and a moved tag would change what it runs.
+      - uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
           artifacts: "system.json,system.zip"
           generateReleaseNotes: true

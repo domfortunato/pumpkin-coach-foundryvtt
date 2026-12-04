@@ -7,6 +7,11 @@
  * (monster-maker.mjs), with the system's own dice for its numbers, the picture matched by plain words
  * (rulebook/monster-icons.mjs), and its sheet opened. The folder chosen in core's dialog is kept, and
  * a name typed there; core's default name gives way to the rolled one.
+ *
+ * Core's Create Actor dialog renders the sheet of whatever its `create` returns, so `PumpkinActor.create`
+ * returns the character made here (documents.mjs), and the dialog offers the type only while every
+ * Monster Maker table is built and the actor is bound for the world: a creation that made nothing left
+ * the dialog stuck with a TypeError (review #5). The hook below still catches every other way in.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
@@ -29,11 +34,21 @@ const defaultNames = () => {
   return [type, F('DOCUMENT.New', { type })]
 }
 
+/** Whether every Monster Maker table is built, so a Random Monster can be made. */
+export const monsterTablesReady = () => {
+  const services = worldServices()
+  return MAKER_TABLES.every(table => services.rows(table))
+}
+
+/** A folder given as an id or a Folder, as an id. */
+export const folderIdOf = folder => typeof folder === 'string' ? folder : (folder?.id ?? null)
+
 /**
  * Roll a monster and make it: the character, or null when a table is missing (the GM is told which).
- * @param {{name?:string, folder?:string|null}} [options]
+ * `render: false` leaves its sheet to the caller (core's Create Actor dialog renders it).
+ * @param {{name?:string, folder?:string|null, render?:boolean}} [options]
  */
-export const makeRandomMonster = async ({ name = '', folder = null } = {}) => {
+export const makeRandomMonster = async ({ name = '', folder = null, render = true } = {}) => {
   const services = worldServices()
   const drawn = []
   const missing = []
@@ -69,7 +84,7 @@ export const makeRandomMonster = async ({ name = '', folder = null } = {}) => {
     words: { attack: L('PUMPKINCOACH.Import.Attack'), unnamed: L('PUMPKINCOACH.Import.Attack'), damage: n => F('PUMPKINCOACH.Import.Damage', { n }) }
   })
   const actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder || null, flags: { [FLAG_SCOPE]: { randomMonster: true } } })
-  actor?.sheet?.render({ force: true })
+  if (render) actor?.sheet?.render({ force: true })
   return actor
 }
 
@@ -79,8 +94,7 @@ export const registerRandomMonster = () => {
     if (actor?.type !== RANDOM_MONSTER) return
     // Only a world actor is made; one bound for a compendium is just refused.
     if (!actor.pack) {
-      const folder = typeof data?.folder === 'string' ? data.folder : (data?.folder?.id ?? null)
-      makeRandomMonster({ name: data?.name ?? '', folder }).catch(err => console.error('Pumpkin Coach | making a random monster failed', err))
+      makeRandomMonster({ name: data?.name ?? '', folder: folderIdOf(data?.folder) }).catch(err => console.error('Pumpkin Coach | making a random monster failed', err))
     }
     return false
   })

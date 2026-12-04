@@ -293,7 +293,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onUpload (_event, target) {
     const id = target.dataset.source ?? 'core'
     if (!game.user.can('FILES_UPLOAD')) return ui.notifications.warn('PUMPKINCOACH.Import.NoUpload', { format: { permission: L('PERMISSION.FilesUpload') } })
-    const input = document.createElement('input')
+    // This window's own document: opened from a popped-out sheet it lives in that browser window, and a
+    // file chooser opens only from the window the click was in (review #5).
+    const input = (this.element?.ownerDocument ?? document).createElement('input')
     input.type = 'file'
     input.accept = 'application/pdf,.pdf'
     input.addEventListener('change', async () => {
@@ -377,7 +379,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     let things
     try {
       // The items first, so the tables built after them link their rows to them.
-      things = await writeItems(chosen.map(t => ({ ...t, key: specKey(t) })), { spells })
+      // A table the GM has made their own keeps its rows' links, so its items are not taken away.
+      things = await writeItems(chosen.map(t => ({ ...t, key: specKey(t), tableKept: tableStatus(t) === 'keep' })), { spells })
       report = await writeTables(chosen, { links: things.links })
       people = await writeCharacters(adventures)
     } catch (err) {

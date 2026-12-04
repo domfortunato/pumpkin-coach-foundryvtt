@@ -321,7 +321,9 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       await item.setFlag(FLAG_SCOPE, 'rulebook.hash', itemDigest(item.toObject(), systemDefaults))
       if (b.n !== null) links[b.n] = item.uuid
     }
-    // What this table built before and its rows make no more: gone while unchanged since its build.
+    // What this table built before and its rows make no more: gone while unchanged since its build. Not
+    // while the GM's table is kept as they left it: its rows may still link those items (review #5).
+    if (t.tableKept) continue
     const keys = new Set(built.map(b => b.key))
     const stale = (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'rulebook')?.table === tableKey &&
       !keys.has(i.getFlag(FLAG_SCOPE, 'key')) && itemSealed(i))

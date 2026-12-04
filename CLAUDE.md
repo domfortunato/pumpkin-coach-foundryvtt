@@ -77,8 +77,9 @@ structure that would break on Foundry 15; the module repository is discontinued.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
   Virtue 8). All three sheets leave such a null out of the update in `_processFormData`.
-- **Documents** (`scripts/documents.mjs`): `getRollData` is the system data, an item's with its
-  owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
+- **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
+  (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
+  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
   the books' own order of play is not automated.
 - **The API is `game.pumpkinCoach`** (it was the module's `api`); a weapon's hotbar macro calls
   `game.pumpkinCoach.attack(...)`. Any other item dropped on the hotbar is core's own macro.
@@ -426,7 +427,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
   The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
   `pcSilent`: the cards (`rest`, `picnic`, in each reader's language) tell all of it. Rest's
-  once-a-day limit is not kept: nothing here knows the time of day. **A roll offers no more dice
+  once-a-day limit is not kept: nothing here knows the time of day. One Rest or Picnic dialog is open
+  per Princess on a client (review #5: a double click opened two, each eating a meal). **A roll offers no more dice
   than she has left** (the maintainer's ask, 2026-12-02): the count dialog's most is her unspent
   dice among the boxes she has, and with none left nothing is asked or rolled, and she is told.
 - **A page with more below says so** (the maintainer's ask, 2026-12-02, about a Gifts page cut off at
@@ -462,16 +464,20 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   with the help on it, after the help's card, and the old one deleted** (the maintainer's ask,
   2026-12-04: the outcome as it now stands is the newest line; the new card goes up first, so a failure
   leaves the old; same author, speaker, roll and visibility, no sound). Only the card's author or
-  a GM may change or delete a message, so another user's client asks the author's client (the author away,
-  the active GM's) over the relay (`QUERIES.heartHelp`); that client trusts only the query
+  a GM may change or delete a message, so **one client writes every help on a card**: the author's while
+  online, else the active GM's (`writerOf`), and every other client, a GM's too, asks it over the relay
+  (`QUERIES.heartHelp`; review #5: a GM writing locally beside the author's client posted two cards,
+  each with one help). Who writes, and whether this user may ask them (core's Query Users), is checked
+  before the die is rolled, so a help nobody can write costs no die. The writer trusts only the query
   context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
   one card's helps one at a time (`serial`; a help queued behind another for the old card is refused,
   and is clicked again on the new one). The card then shows "Rolled n", each Heart Die taken
   off, "Now n", and the outcome as it stands (`helpedOutcome`). **A failed Virtue test or SAVE says
   how many points it is short** (the maintainer's ask, 2026-12-04; `short` in the card's view): the
   roll less any help, over the Virtue; not on a natural 20, which no points mend; a SAVE's card keeps
-  its `total` for it (still no help: `testOf` leaves a SAVE out). With no one to write it, the user is
-  told; the die stays spent and its card posted.
+  its `total` for it (still no help: `testOf` leaves a SAVE out). A writer who goes away or does not
+  answer once the die is rolled: the user is told; the die stays spent and its card posted. The card
+  posted again sets `sound: null`: core gives a roll message with no sound key the dice sound.
 - **The Gift Dice dialog asks which ability the roll is for** (the maintainer's ask, 2026-12-04;
   `giftAbilities`, `askGiftDice` in `sheet/rolls.mjs`): Other first and the default, then her
   unlocked Special Abilities as the Gifts page shows them (the level-up's picks applied). **Never her
@@ -673,7 +679,11 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   own** (the maintainer's ruling, 2026-12-03), fitted to the spread of the book's 24 monsters:
   `MONSTER_DICE`, Heart Points 2d6, SAVE 2d6+3, Armor d4−1 (0 to 3, the book's range for a monster),
   and a damage die by a d6 over d4, d6, d6, d8, d10, d12. The dialog's folder is kept, and a name
-  typed there (core's default name gives way to the rolled one). A table not built: the GM is told
+  typed there (core's default name gives way to the rolled one). **Core's Create Actor dialog renders
+  the sheet of what `create` returns** (review #5: the hook alone made it return nothing, and the
+  dialog stuck with a TypeError), so `PumpkinActor.create` makes the character and returns it, and
+  `PumpkinActor.createDialog` offers the type only for the world and only while every Monster Maker
+  table is built. Made another way (the API, `Actor.create`) with a table not built: the GM is told
   which, and nothing is made.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
@@ -740,7 +750,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   Trauma, Heart Dice and Gift Dice ticks, things added or taken away, a thing's quantity or name;
   the user's pick, never story text, descriptions or the list's order) is told in a chat card
   whispered to everyone with Observer or better. Only the client that made the change posts, so a
-  change is told once; writes in the same moment make one card. The module's own writes that post
+  change is told once: **the very tab**, by a mark its pre-hooks put in the operation's options
+  (`scripts/tab-mark.mjs`; review #5: another tab of the same user receives the same options and the
+  same `userId`, so a user logged in twice posted every card twice; encumbrance uses the same mark);
+  writes in the same moment make one card. The module's own writes that post
   cards of their own (creation mode, the market, giving) pass `{ pcSilent: true }`. The card's
   entries are data in its flag and each reader's card is written again in the reader's language;
   no roll is attached. One switch, `change-log` (world, on by default).
@@ -1452,7 +1465,10 @@ the game-icons credits, the fonts' licences
 or the artist's licence. Each refusal is an explicit `exit 1` inside an `if`: bash `-e` ignores a
 failing command negated with `!`, so a bare `! grep` let the step pass (review #3). It also refuses
 while the README still says the system is unreleased: reword "Status" and "Install" before the
-first tag.
+first tag; and (review #5) unless the README says "Version X.Y.Z is the latest release" and the
+CHANGELOG has a `## X.Y.Z` heading and no `## Unreleased` one, so a zip never ships naming the last
+version. The release action is pinned to a commit, since the job may write to the repository. The
+README pictures' `-row` copies (for the foundryvtt.com page) are `export-ignore`.
 
 The workflow's last step adds the version to the foundryvtt.com package listing through Foundry's
 Package Release API (`POST https://foundryvtt.com/_api/packages/release_version/`, header

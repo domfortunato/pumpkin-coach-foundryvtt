@@ -32,8 +32,7 @@
   /* A field or button on the paper: a white wash the parchment shows through, not a white box. */
   --pc-field: rgba(255, 255, 255, 0.35);
   --pc-soft: rgba(208, 197, 209, 0.25);
-  /* The books' own heading face first, for a reader who has bought and installed it; it is not
-     bundled (no licence to). Everyone else reads the bundled face. */
+  /* The bundled heading face (Fondamento, fonts/), then a common serif while it loads. */
   --pc-display: "PC Display", "Palatino Linotype", serif;
   --pc-body: "PC Body", "Segoe UI", sans-serif;
   --pc-success: #4a5d4e;

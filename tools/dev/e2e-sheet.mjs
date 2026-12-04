@@ -1357,6 +1357,9 @@ try {
   }, { testId: failed, b: helpB })
   p.check(byB && bHelp.card && bHelp.face === 3 && bHelp.speaker && bHelp.ticked === 1, "B's Heart Die is its own card, spoken by B, and ticks one of B's dice", bHelp)
   p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && afterB.button && !afterB.offersB && afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers more help but not from B again', afterB)
+  // Core gives a roll message without a sound the dice sound; the card posted again sets none (review #5).
+  const reSound = byB ? await page.evaluate((id) => game.messages.get(id)?.sound ?? null, byB) : 'no card'
+  p.check(reSound === null, 'the card posted again plays no sound: nothing new was rolled', { sound: reSound })
   const byC = byB ? await helpWith(page, byB, helpC) : null
   const afterC = byC ? await cardState(page, byC, ids) : null
   p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.short && !afterC.button, "C's Heart Die brings it to her WITS: the card posted again is a success, no points short, and the button goes", afterC)

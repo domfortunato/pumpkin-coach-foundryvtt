@@ -345,6 +345,31 @@ try {
     "its Heart Points, SAVE and Armor are the system's dice: 2d6, 2d6+3, d4-1", monster)
   p.check(['d4', 'd6', 'd8', 'd10', 'd12'].includes(monster?.die) && monster.paragraphs >= 4 && monster.icon && monster.unlinked,
     'it carries a weapon with a damage die, notes of its attack, lair, wants and lore, an icon, and an unlinked token', monster)
+
+  // The same through core's Create Actor dialog, as the sidebar opens it: core renders the sheet of what
+  // the creation returns, so a creation that returned nothing left the dialog stuck (review #5).
+  await page.evaluate(() => { globalThis.__pcCreated = CONFIG.Actor.documentClass.createDialog({ folder: null }, {}, {}).then(a => a ? { id: a.id, type: a.type } : null, e => ({ error: String(e?.message ?? e) })) })
+  const typeSelect = page.locator('.application select[name="type"]').last()
+  await typeSelect.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const offered = await typeSelect.evaluate(el => [...el.options].some(o => o.value === 'randomMonster'))
+  await typeSelect.selectOption('randomMonster')
+  await page.locator('.application input[name="name"]').last().fill(`Dialog Beast ${PROBE_TAG}`)
+  await page.locator('.application button[data-action="ok"]').last().click()
+  const viaDialog = await until(page, async (tag) => {
+    const made = await Promise.race([globalThis.__pcCreated, new Promise(resolve => setTimeout(() => resolve(undefined), 200))])
+    if (made === undefined) return null
+    const a = made?.id ? game.actors.get(made.id) : null
+    return {
+      made,
+      named: a?.name === `Dialog Beast ${tag}`,
+      flagged: Boolean(a?.getFlag('pumpkin-coach', 'randomMonster')),
+      sheet: Boolean(a?.sheet.rendered),
+      dialogOpen: Boolean(document.querySelector('.application select[name="type"]'))
+    }
+  }, PROBE_TAG, { timeout: scaled(15000) })
+  await page.evaluate((tag) => game.actors.find(x => x.name === `Dialog Beast ${tag}`)?.sheet.close(), PROBE_TAG)
+  p.check(offered && viaDialog?.made?.type === 'npc' && viaDialog.named && viaDialog.flagged && viaDialog.sheet && !viaDialog.dialogOpen,
+    "core's Create Actor dialog offers Random Monster, makes the character with the name typed, opens its sheet and closes", { offered, viaDialog })
 } catch (err) {
   await p.threw(err)
 }

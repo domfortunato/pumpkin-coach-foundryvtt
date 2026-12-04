@@ -16,7 +16,10 @@ from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its 
 The six drawings in `readme/` (250×250) are six of the gallery's characters in the artist's
 transparent cut, white-filled so they read on light and dark pages; they head the system's README.
 Four of them (the line under the README's opening) are reframed so their faces match in size:
-cropped closer, or set smaller in the square. Nothing is redrawn or recoloured.
+cropped closer, or set smaller in the square. Beside each is a `-row` copy for the system's
+foundryvtt.com page: the same drawing trimmed to its own width and given an even margin each side,
+250 high and 241 to 310 wide, so six stand evenly spaced in a row. The `-row` copies are not in a
+release. Nothing is redrawn or recoloured.
 
 ## What was done to the files
 

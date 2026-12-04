@@ -11,6 +11,7 @@
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from './constants.mjs'
 import { WEARY_FLAG, loadOf, loadState, newlyOverloaded, wearyChange } from './encumbrance.mjs'
 import { serial } from './serial.mjs'
+import { fromThisTab } from './tab-mark.mjs'
 
 /** Whether the GM's encumbrance setting is on (on unless turned off). */
 export const encumbranceOn = () => game.settings.get(SYSTEM_ID, SETTINGS.encumbrance) !== false
@@ -58,7 +59,8 @@ const keepBefore = (doc, options) => {
 
 const afterChange = (doc, options, userId) => {
   const actor = princessOf(doc)
-  if (!actor || userId !== game.user.id || !encumbranceOn()) return
+  // Only the very tab that made the change (tab-mark.mjs): another tab of the same user gets the same options.
+  if (!actor || !fromThisTab(options, userId) || !encumbranceOn()) return
   const before = options?.pcLoadBefore?.[actor.id] ?? null
   syncLoad(actor).then(load => {
     if (!load || !newlyOverloaded(before, load)) return

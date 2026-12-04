@@ -93,7 +93,7 @@ export const rollCurse = async actor => {
   if (!actor?.isOwner) return null
   const rows = curseRows()
   if (!rows) {
-    ui.notifications.warn('PUMPKINCOACH.Sheet.CursesUnbuiltWarn')
+    ui.notifications.warn('PUMPKINCOACH.Sheet.CursesUnbuiltWarn', { localize: true })
     return null
   }
   return serial(`curses:${actor.uuid}`, async () => {

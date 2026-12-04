@@ -125,8 +125,9 @@ export function probe (label, { watchdogMs = 300000 } = {}) {
         await page.context().close().catch(() => {})
         const other = pages.find(pg => pg !== page && !pg.isClosed())
         if (!other) return
-        const gone = await until(other, (n) => game.users.getName(n)?.active !== true, name, { timeout: 15000 }).catch(() => true)
-        if (!gone) console.log(`  note  cleanup: ${name} still shows as active after its page closed`)
+        // A failed watch counts as still active: deleting a user the server still lists is what breaks /join.
+        const gone = await until(other, (n) => game.users.getName(n)?.active !== true, name, { timeout: 15000 }).catch(() => false)
+        if (!gone) console.log(`  note  cleanup: ${name} still shows as active after its page closed; left for the next run's sweep`)
       })
       return page
     },
@@ -310,7 +311,9 @@ export async function sweep (page) {
     let n = 0
     const mine = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag)
     for (const coll of [game.messages, game.actors, game.items, game.users]) {
-      const ids = coll.filter(d => mine(d) && !(coll === game.users && d.id === game.user.id)).map(d => d.id)
+      // A user still shown as connected is left for a later sweep: Foundry 14.371 keeps a user deleted while
+      // connected in its active-user list until it restarts, and every /join after that throws.
+      const ids = coll.filter(d => mine(d) && !(coll === game.users && (d.id === game.user.id || d.active))).map(d => d.id)
       if (ids.length) {
         await coll.documentClass.deleteDocuments(ids)
         n += ids.length
@@ -378,7 +381,8 @@ export async function rolledPrincess (p, page, name, { owner = null } = {}) {
 export async function probeUser (p, page, name) {
   const full = `${PROBE_TAG} ${name}`
   const id = await page.evaluate(async (name) => (await foundry.documents.User.create({ name, role: 1 })).id, full)
-  p.cleanup(() => page.evaluate((id) => game.users.get(id)?.delete(), id))
+  // Not while it still shows as connected (see pageAs): the next run's sweep takes it then.
+  p.cleanup(() => page.evaluate((id) => { const u = game.users.get(id); return u && !u.active ? u.delete() : null }, id))
   return { id, name: full }
 }
 

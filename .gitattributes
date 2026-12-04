@@ -16,3 +16,5 @@ vitest.config.mjs export-ignore
 *.ttf binary
 .github/ export-ignore
 docs/ export-ignore
+# The foundryvtt.com page's copies of the README portraits (art/lydia-comer/CREDITS.md).
+art/lydia-comer/readme/*-row.webp export-ignore

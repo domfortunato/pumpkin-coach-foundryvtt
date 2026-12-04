@@ -73,7 +73,9 @@ export const howToMake = async actor => {
     return 'roll'
   }
   if (choice === 'hand') {
-    await actor.setFlag(FLAG_SCOPE, 'chargen.record', { ...recordOf(actor), handBuilt: true })
+    // Her record, and the hand-built mark where the generator's blank Princess keeps it (`chargen.handBuilt`,
+    // chargen/fields.mjs actorData), not inside the record (review #5).
+    await actor.update({ [`flags.${FLAG_SCOPE}.chargen.record`]: recordOf(actor), [`flags.${FLAG_SCOPE}.chargen.handBuilt`]: true })
     await setMode(actor, true)
     return 'hand'
   }

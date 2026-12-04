@@ -58,7 +58,7 @@ The Game Master sees a welcome window when they log in to a world created with P
 | Change log | **Changes to a Princess are logged in the chat**, in a card whispered to everyone who can see her. | nothing |
 | Game Master's dashboard | **A window full of tools for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons) and a Tables page (every roll table, to roll, show the players, or open). | nothing |
 
-Each feature has its own switch in the system's settings.
+Create a Princess, the Marketplace, Giving, the Change log and the Game Master's dashboard each have their own switch in the system's settings.
 
 ## Requirements and installing
 

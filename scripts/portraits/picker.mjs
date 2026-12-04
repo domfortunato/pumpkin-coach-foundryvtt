@@ -29,7 +29,8 @@ const pickerData = (paths, current) => {
     loose: loose.map(src => ({ src, label: nameOf(src), selected: src === current })),
     folders: folders.map(f => ({ ...f, face: `${prefix}${f.key}/${f.names[0]}` })),
     count: paths.length,
-    artUrl: ART_URL,
+    // One string with the artist's name in it, so a language may put the name where it belongs (review #5).
+    shippedBy: game.i18n.format('PUMPKINCOACH.Portrait.ShippedBy', { name: `<a href="${foundry.utils.escapeHTML(ART_URL)}" target="_blank" rel="noopener">Lydia Comer</a>` }),
     folder: root,
     canScan: mayScan(),
     canBrowse: game.user.can('FILES_BROWSE')

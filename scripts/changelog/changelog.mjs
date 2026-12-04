@@ -15,6 +15,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { MAX_LINES, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from './audit.mjs'
 import { whisperTo } from '../whisper.mjs'
 import { curseName } from '../sheet/curses.mjs'
+import { fromThisTab } from '../tab-mark.mjs'
 
 const NS = 'pumpkinCoach'
 const ROMAN = ['I', 'II', 'III', 'IV']
@@ -91,8 +92,13 @@ const flush = async id => {
   }
 }
 
-/** Whether this client tells a change: its own, not one of the system's silent writes, the switch on. */
-const mine = (options, userId) => userId === game.user.id && !options?.pcSilent && changeLogEnabled()
+/**
+ * Whether this client tells a change: one this very tab asked for (tab-mark.mjs: another tab of the same
+ * user receives the same options), not one of the system's silent writes, the switch on. In a pre-hook
+ * the mark may not be there yet, so only the user is checked; the after-hook, which posts, checks the mark.
+ */
+const mine = (options, userId) => fromThisTab(options, userId) && !options?.pcSilent && changeLogEnabled()
+const mineBefore = (options, userId) => userId === game.user.id && !options?.pcSilent && changeLogEnabled()
 
 /* -------------------------------------------- */
 /*  The hooks                                    */
@@ -101,7 +107,7 @@ const mine = (options, userId) => userId === game.user.id && !options?.pcSilent 
 export const registerChangeLog = () => {
   // The old values, before the change goes to the server; kept in the update's options by id.
   Hooks.on('preUpdateActor', (actor, changed, options, userId) => {
-    if (!told(actor) || !mine(options, userId)) return
+    if (!told(actor) || !mineBefore(options, userId)) return
     const before = stashActor(actor._source, foundry.utils.flattenObject(changed))
     if (Object.keys(before).length) (options[NS] ??= {})[actor.id] = before
   })
@@ -111,7 +117,7 @@ export const registerChangeLog = () => {
   })
 
   Hooks.on('preUpdateItem', (item, changed, options, userId) => {
-    if (!told(item.parent) || !mine(options, userId)) return
+    if (!told(item.parent) || !mineBefore(options, userId)) return
     const before = stashItem(item._source, foundry.utils.flattenObject(changed))
     if (Object.keys(before).length) (options[NS] ??= {})[item.id] = before
   })

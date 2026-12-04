@@ -196,7 +196,7 @@ export const cardView = (name, data, i18n) => {
     case 'picnic': return {
       title: F('PUMPKINCOACH.Picnic.CardTitle', { name: data.name ?? '' }),
       lines: [
-        data.dice > 0 ? F('PUMPKINCOACH.Picnic.Spent', { dice: data.dice }) : L('PUMPKINCOACH.Picnic.NoDice'),
+        data.dice > 0 ? P('PUMPKINCOACH.Picnic.Spent', data.dice) : L('PUMPKINCOACH.Picnic.NoDice'),
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
