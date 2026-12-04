@@ -600,7 +600,7 @@
       "talents": "Her Gift's talents, from the table built from the rulebook. Her other talents are written below them.",
       "giftItems": "What her Gift starts her with, from the table built from the rulebook.",
       "rollGiftDice": "Roll some of her Gift Dice, d6 each. Doubles bring a Mishap, read from her Gift's Mishaps table.",
-      "sapped": "Sapped (a Mishap): while it is ticked, a Gift Die showing 3 is used up too, hers and her magic things' own alike. Untick it once she has spent time meditating on magic, or the thing she cast with has recharged.",
+      "sapped": "Sapped (a Mishap): while it is ticked, a Gift Die showing 3 is used up too, hers and her magic things' own alike. Untick it once she has done what the Mishap that brought it asks: her Gift's own says what; a Magic Mishap's ends with time spent meditating on magic, or when the thing she cast with has recharged.",
       "innate": "Her Gift's Innate Abilities: hers from the start.",
       "special": "Her Gift's Special Abilities, one for each level. Those above her level are dimmed until she reaches it.",
       "mishaps": "What goes wrong when the Gift Dice show doubles: the doubled face picks the row.",

@@ -1112,9 +1112,10 @@ try {
     const m = game.messages.contents.slice(n).find(x => `${x.flavor}${x.content}`.includes('pc-chat-gift-dice'))
     if (!m) return null
     const faces = (m.rolls ?? []).flatMap(r => r.dice.flatMap(d => d.results.map(x => x.result)))
-    return { faces, spentLine: `${m.flavor}${m.content}`.includes('pc-chat-spent') }
+    // A double 3 may sap this very roll (her Gift's Mishap): then its 3s are used up too.
+    return { faces, spentLine: `${m.flavor}${m.content}`.includes('pc-chat-spent'), sapped: Boolean(m.getFlag('pumpkin-coach', 'card')?.data?.sapped) }
   }, giftBefore, { timeout: 10000 })
-  const gHigh = gRoll ? gRoll.faces.filter(f => f >= 4).length : -1
+  const gHigh = gRoll ? gRoll.faces.filter(f => f >= (gRoll.sapped ? 3 : 4)).length : -1
   const gTicked = await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === want, { id, want: gHigh }, { timeout: 8000 })
   p.check(Boolean(gRoll?.spentLine) && gTicked, 'a Gift Dice roll ticks a box for each die showing 4 to 6, and its card says so', { gRoll, gHigh, ticked: await ticks('giftDice') })
 

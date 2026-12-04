@@ -5,10 +5,11 @@ import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, RULEBOOK, SECTION_KEYS, SOURCES,
 
 const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell', 'titled', 'run'])
 
-test('only the Magic Mishaps sap her, on double 3s and this cast included; of the Gifts, only Gift 10', async () => {
+test('the Magic Mishaps sap her on double 3s, this cast included; so does every Gift, seven of them that roll included', async () => {
   const { GIFT_SPREADS } = await import('../../scripts/rulebook/gifts.mjs')
   expect(ALL_SPECS.filter(s => s.saps).map(s => [s.name, s.saps])).toEqual([['Magic Mishaps', { face: 3, now: true }]])
-  expect(GIFT_SPREADS.filter(s => s.saps).map(s => [s.n, s.saps])).toEqual([[10, { face: 3 }]])
+  expect(GIFT_SPREADS.every(s => s.saps?.face === 3)).toBe(true)
+  expect(GIFT_SPREADS.filter(s => s.saps.now).map(s => s.n)).toEqual([1, 2, 3, 4, 6, 7, 8])
 })
 
 test('every spec has a unique key and pages inside its book', () => {

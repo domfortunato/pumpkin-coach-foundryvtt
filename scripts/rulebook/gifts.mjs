@@ -15,14 +15,18 @@ import { keyOf } from './tables.mjs'
 
 /**
  * Printed pages of each Gift's first and second page, in the d8's order, then the supplements.
- * `saps`: the doubled face whose Mishap saps her as the Magic Mishap does, from the next roll on
- * (sheet/dice-track.mjs sapsFrom; the user's ruling, 2026-12-03).
+ * `saps`: the doubled face whose Mishap saps her as the Magic Mishap does (sheet/dice-track.mjs
+ * sapsFrom): every Gift has one, on the same face. `now`: that Mishap says the roll that brings it
+ * counts too; without it she is sapped from her next roll on (docs/design.md, Sapped).
  */
+/** The core Gifts, by number, whose sapping Mishap counts the roll that brings it. */
+const SAPS_NOW = new Set([1, 2, 3, 4, 6, 7, 8])
+const SAPS = { face: 3 }
 export const GIFT_SPREADS = [
-  ...[14, 16, 18, 20, 22, 24, 26, 28].map((p, i) => ({ n: i + 1, source: 'core', first: { page: p }, second: { page: p + 1 } })),
-  { n: 9, source: 'dragon', first: { page: 60 }, second: { page: 61 } },
-  { n: 10, source: 'dragon', first: { page: 62 }, second: { page: 63 }, saps: { face: 3 } },
-  { n: 11, source: 'bog', first: { page: 1, region: { x: [0, 0.5] } }, second: { page: 1, region: { x: [0.5, 1] } } }
+  ...[14, 16, 18, 20, 22, 24, 26, 28].map((p, i) => ({ n: i + 1, source: 'core', first: { page: p }, second: { page: p + 1 }, saps: SAPS_NOW.has(i + 1) ? { ...SAPS, now: true } : { ...SAPS } })),
+  { n: 9, source: 'dragon', first: { page: 60 }, second: { page: 61 }, saps: { ...SAPS } },
+  { n: 10, source: 'dragon', first: { page: 62 }, second: { page: 63 }, saps: { ...SAPS } },
+  { n: 11, source: 'bog', first: { page: 1, region: { x: [0, 0.5] } }, second: { page: 1, region: { x: [0.5, 1] } }, saps: { ...SAPS } }
 ]
 export const GIFT_COUNT = GIFT_SPREADS.length
 /** How many Gifts the core book's own d8 covers. */

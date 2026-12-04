@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: every Gift's own Mishap on double 3s ticks the Sapped box, not only one Gift's; where the Mishap says the roll that brings it counts too, that roll's 3s are used up as well.
+
 - 2026-12-04: the Gifts of The Princess and the Dragon and of Bog Wisdom give each of their items as its own thing, in creation and in the marketplace's Gift aisle; each had come out as one thing with the rest of the paragraph as its description. Things already dealt to a Princess are not changed.
 
 - 2026-12-04: a Gift's Innate and Special Abilities keep the bold words and the paragraphs your book sets inside them, so an ability made of several parts reads as parts on the Gifts page, on its chat card and on the Gift Dice card (the print page keeps the bold). Build the tables again to see it. In the review, " // " starts a paragraph and two stars each side make words bold; bold and paragraphs you type into a built table show too.

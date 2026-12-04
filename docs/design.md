@@ -470,9 +470,13 @@ change and the content policy, which every note here assumes ("see Content polic
   spent anyway), her own dice and a thing's own alike: the user's ruling is one box for her and her
   magic things, so a thing's own-dice chip shows it too. The Mishaps that tick it are structure, not
   words: `saps: { face, now }` on the Magic Mishaps spec (`face: 3, now: true`, the cast that brings
-  it is sapped too, as the book says) and on Gift 10's spread in `rulebook/gifts.mjs` (`face: 3`,
-  the user's ruling: that Gift's own Mishap works the same way, and its words do not say the roll
-  that brings it is sapped, so it saps from the next roll), read by the pure `sapsFrom`. **Only a
+  it is sapped too, as the book says) and on every Gift's spread in `rulebook/gifts.mjs`
+  (2026-12-04, from a read of every Gift's Mishaps: all eleven have this Mishap on the same face,
+  and it had been set for one). Seven of the core Gifts' say the roll that brings it counts too
+  (`now: true`, Gifts 1 to 4 and 6 to 8); the other four do not, so those sap from the next roll
+  (the user's ruling for Gift 10, 2026-12-03, kept for the three like it). The Gift Dice roll
+  honours `now` as a cast does. Read by the pure `sapsFrom`. The box's tooltip no longer gives
+  only the magic end: a Gift's own Mishap says what ends it. **Only a
   hand unticks it** (the user's ruling): a Rest and a thing's Recharge leave it, though the book ends
   it with time spent meditating or the thing recharging. The tick a roll makes is `pcSilent` (the
   card says so); a tick by hand is logged.

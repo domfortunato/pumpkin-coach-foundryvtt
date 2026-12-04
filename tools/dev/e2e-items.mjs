@@ -167,7 +167,7 @@ try {
     const actor = await foundry.documents.Actor.create({
       name: `Baker ${tag}`,
       type: 'character',
-      // A Gift, so her Gifts page shows the Gift Dice and the Sapped box: one whose own Mishaps never sap her.
+      // A Gift, so her Gifts page shows the Gift Dice and the Sapped box: one whose own Mishap saps her from her next roll on.
       system: { level: { value: 2 }, giftChoice: { value: 'kitchmag' } },
       items: [
         { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [page] } },
@@ -290,12 +290,18 @@ try {
   await mageSheet.locator('input[name="system.sapped"]').click()
   const unticked = await until(page, (id) => game.actors.get(id).system.sapped === false || null, mage.id, { timeout: scaled(8000) })
   const plainRoll = unticked ? await rollThrees() : null
-  p.check(Boolean(unticked) && plainRoll?.ticked === 0 && plainRoll.sapped === false, 'unticked by hand, a 3 comes back again', plainRoll)
-  // Gift 10's own Mishap on double 3s saps her as well (rulebook/gifts.mjs `saps`), from her next roll on.
-  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'regpres' }), mage.id)
-  const giftSap = await rollThrees()
-  const giftSapped = giftSap && await until(page, (id) => game.actors.get(id).system.sapped || null, mage.id, { timeout: scaled(8000) })
-  p.check(Boolean(giftSapped) && giftSap.ticked === 0, "Gift 10's Mishap on double 3s ticks the box, and the roll that brings it keeps its 3s", giftSap)
+  p.check(Boolean(unticked) && plainRoll?.ticked === 0, 'unticked by hand, a 3 comes back again', plainRoll)
+  // Her Gift's own Mishap on double 3s saps her as well (rulebook/gifts.mjs `saps`): this Gift's from her next roll on.
+  const giftSapped = plainRoll && await until(page, (id) => game.actors.get(id).system.sapped || null, mage.id, { timeout: scaled(8000) })
+  p.check(Boolean(giftSapped), "her Gift's Mishap on double 3s ticks the box, and the roll that brings it keeps its 3s", plainRoll)
+  // A Gift whose Mishap counts the roll that brings it (`now`): that roll's 3s are used up at once.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'powfriend', 'system.sapped': false }), mage.id)
+  const nowSap = await rollThrees()
+  const nowSpent = nowSap && await until(page, ({ id, want }) => {
+    const a = game.actors.get(id)
+    return (a.system.sapped && Object.values(a.system.giftDice).filter(Boolean).length === want) || null
+  }, { id: mage.id, want: nowSap.faces.length }, { timeout: scaled(8000) })
+  p.check(Boolean(nowSpent), "a Gift whose Mishap counts the roll that brings it spends that roll's 3s too", nowSap)
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)

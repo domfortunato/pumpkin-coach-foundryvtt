@@ -281,9 +281,12 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: mishapFor(actor, face, { sum: roll.total, dice: n }) }))
   // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too. Her Gift's own Mishap
-  // that saps her (rulebook/gifts.mjs `saps`) ticks the box for the rolls after this one.
-  const sapped = Boolean(actor.system.sapped)
-  const sappedNow = !sapped && sapsFrom(giftSaps(actor), doubled).sapped
+  // that saps her (rulebook/gifts.mjs `saps`) ticks the box, and where it says so (`now`) saps
+  // this roll too, as a cast's Magic Mishap does (magic.mjs castFrom).
+  const hit = sapsFrom(giftSaps(actor), doubled)
+  const wasSapped = Boolean(actor.system.sapped)
+  const sapped = wasSapped || hit.now
+  const sappedNow = !wasSapped && hit.sapped
   // Kept track of: the dice showing 4 to 6 (3 to 6, sapped) are used up until a Rest, the others stay.
   const used = giftSpent(faces, { sapped })
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
