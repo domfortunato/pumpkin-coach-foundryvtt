@@ -1,4 +1,4 @@
-/* global CONFIG, CONST, foundry, game */
+/* global CONFIG, CONST, game */
 /**
  * The books' tables as world roll tables, in one folder (the Gifts' own tables in a subfolder, the
  * book's other tables in a subfolder per section: Wrinkles, Magic, each adventure; catalogue.mjs
@@ -18,7 +18,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
-import { keyOf, shapeRow } from './tables.mjs'
+import { keyOf, markedToHtml, shapeRow } from './tables.mjs'
 
 export { keyOf }
 
@@ -92,7 +92,8 @@ export const resultData = (kind, rows, links = {}) => rows.map(r => {
     type: uuid ? CONST.TABLE_RESULT_TYPES.DOCUMENT : CONST.TABLE_RESULT_TYPES.TEXT,
     ...(uuid ? { documentUuid: uuid } : {}),
     name: s.name,
-    description: s.description ? `<p>${foundry.utils.escapeHTML(s.description)}</p>` : '',
+    // Marked text (tables.mjs BOLD, PARA) becomes paragraphs and bold runs; text without marks, one paragraph.
+    description: s.description ? markedToHtml(s.description) : '',
     range: [r.range[0], r.range[1]],
     weight: r.range[1] - r.range[0] + 1
   }

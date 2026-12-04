@@ -3,6 +3,7 @@
  * tables are the GM's (rulebook/world-tables.mjs flags them `family`, `gift` and `giftKey`); no
  * Gift's text lives here (CLAUDE.md, Content policy).
  */
+import { markedBlocks } from '../rulebook/tables.mjs'
 
 /**
  * The per-Gift tables that belong to a Gift, one per family: a table whose `giftKey` is the Gift's
@@ -52,6 +53,18 @@ export const tokenSegments = (text, { sum, dice }) => {
   if (at < s.length) out.push({ text: s.slice(at) })
   return out
 }
+
+/**
+ * Marked words (rulebook/tables.mjs BOLD, PARA) as what a page or a card draws: paragraphs of runs,
+ * each `{ text, bold }`; with `tokens` ({ sum, dice }), each [SUM] and [DICE] a `{ token, value }`
+ * run of its own, as tokenSegments gives them. Words without marks are one paragraph.
+ * @param {string} marked
+ * @param {{sum: number|string, dice: number|string}} [tokens]
+ */
+export const textBlocks = (marked, tokens = null) => markedBlocks(marked).map(runs => runs.flatMap(run => {
+  if (!tokens) return [run]
+  return tokenSegments(run.text, tokens).map(s => (s.token ? s : { text: s.text, bold: run.bold }))
+}))
 
 /**
  * How many dice to offer by default: the Princess's level's worth of dice (one per level, at most

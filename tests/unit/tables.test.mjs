@@ -1,6 +1,6 @@
 // The parser over invented pages laid out the way the books lay out their tables. No book text here.
 import { expect, test } from 'vitest'
-import { HEAD_SEPARATOR, choices, colonParts, giftName, itemParts, keyOf, magicWeaponParts, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
+import { HEAD_SEPARATOR, choices, colonParts, fontNames, giftName, isBoldFace, itemParts, keyOf, magicWeaponParts, markedBlocks, markedToHtml, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, unmarked, weaponParts } from '../../scripts/rulebook/tables.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 5 points per character, unless a width is given; 9-point text. */
@@ -11,7 +11,7 @@ const book = (pages, source = 'core') => Object.fromEntries(Object.entries(pages
 
 test('pageItems flips y to grow downward, keeps the font size and drops blank items', () => {
   const content = { items: [{ str: 'Alpha', transform: [12, 0, 0, 12, 20, 500], width: 30 }, { str: '  ', transform: [1, 0, 0, 1, 0, 0], width: 1 }, { foo: 1 }] }
-  expect(pageItems(content, 600)).toEqual([{ str: 'Alpha', x: 20, y: 100, w: 30, size: 12 }])
+  expect(pageItems(content, 600)).toEqual([{ str: 'Alpha', x: 20, y: 100, w: 30, size: 12, bold: false }])
   expect(pageKey({ source: 'bog', pdfIndex: 1 })).toBe('bog:1')
 })
 
@@ -376,4 +376,83 @@ test('a run of paragraphs: kept apart by gaps, the introduction skipped, each na
 
 test('a name may hold an ampersand', () => {
   expect(colonParts('Pots & Pans: Clang.')).toEqual({ name: 'Pots & Pans', rest: 'Clang.' })
+})
+
+/* -------------------------------------------- */
+/*  Bold runs and paragraphs (rich tables)       */
+/* -------------------------------------------- */
+
+/** A bold item, as pageItems() marks one set in a bold face. */
+const bd = (str, x, y, w = str.length * 5, size = 9) => ({ ...it(str, x, y, w, size), bold: true })
+
+test('a face is bold by its real name, the subset prefix dropped; pageItems marks its items', async () => {
+  expect(isBoldFace('ABCDEF+KettleHeavyface')).toBe(true)
+  expect(isBoldFace('ABCDEF+Kettle-Bold')).toBe(true)
+  expect(isBoldFace('BLACKX+KettlePro')).toBe(false)
+  expect(isBoldFace(undefined)).toBe(false)
+  const content = { items: [{ str: 'Whisk:', fontName: 'f1', transform: [9, 0, 0, 9, 20, 500], width: 30 }, { str: 'gently', fontName: 'f2', transform: [9, 0, 0, 9, 52, 500], width: 30 }] }
+  const page = { getOperatorList: async () => ({}), commonObjs: { get: id => ({ f1: { name: 'ABCDEF+KettleHeavyface' }, f2: { name: 'ABCDEF+KettlePro' } })[id] } }
+  const fonts = await fontNames(page, content)
+  expect(pageItems(content, 600, fonts).map(i => i.bold)).toEqual([true, false])
+  // A page whose drawing will not load names no face: nothing is bold.
+  expect(await fontNames({ getOperatorList: async () => { throw new Error('no') } }, content)).toEqual({})
+})
+
+test('a rich entry keeps its paragraphs: a wide gap, a bold lead-in at a line\'s start, a bullet', () => {
+  const items = [
+    it('Special things', 139, 32, 160, 26),
+    it('1. Baker', 54, 51, 40, 10), it('You bake a loaf in the', 54, 63), it('oven. You may either:', 54, 75),
+    // A wide gap, then two parts that follow each other with no gap, each a bold lead-in and its words.
+    bd('Knead:', 54, 93, 30), it('Push the dough.', 88, 93), it('Twice over.', 54, 105),
+    bd('Proof:', 54, 117, 30), it('Leave it be.', 88, 117),
+    it('2. Brewer', 54, 141, 45, 10), it('You brew tea, then you:', 54, 153), it('• Pour a cup', 54, 165), it('• Drink it', 54, 177),
+    // Bold inside a line is a run, not a paragraph; a line that only wraps starts none.
+    it('3. Saucier', 54, 201, 50, 10), it('You simmer a', 54, 213, 50), bd('Hot Stew', 108, 213, 40), it('and then serve', 152, 213), it('it warm.', 54, 225),
+    it('MISHAPS (doubles)', 54, 260)
+  ]
+  const opts = { pageWidth: WIDTH, below: 'Special', above: 'MISHAPS', first: 1, last: 4, named: true }
+  expect(parseRegion(items, { ...opts, rich: true }).map(r => r.text)).toEqual([
+    'Baker: You bake a loaf in the oven. You may either: // **Knead:** Push the dough. Twice over. // **Proof:** Leave it be.',
+    'Brewer: You brew tea, then you: // • Pour a cup // • Drink it',
+    'Saucier: You simmer a **Hot Stew** and then serve it warm.'
+  ])
+  // Without `rich` the same page reads as it always did: one run, no marks.
+  expect(parseRegion(items, opts).map(r => r.text)).toEqual([
+    'Baker: You bake a loaf in the oven. You may either: Knead: Push the dough. Twice over. Proof: Leave it be.',
+    'Brewer: You brew tea, then you: • Pour a cup • Drink it',
+    'Saucier: You simmer a Hot Stew and then serve it warm.'
+  ])
+  const table = parseTable({ kind: 'colon', rich: true, refs: [ref(31)], below: 'Special', above: 'MISHAPS', first: 1, last: 4 }, book({ 31: items }))
+  expect(shapeRow('colon', table.rows[0])).toEqual({ range: [1, 1], name: 'Baker', description: 'You bake a loaf in the oven. You may either: // **Knead:** Push the dough. Twice over. // **Proof:** Leave it be.' })
+  // The review's text keeps one row a line, marks and all, and reads back the same.
+  expect(parseRows(rowsToText(table.rows))).toEqual(table.rows)
+})
+
+test('a rich entry whose name the book sets bold keeps a plain name; a note above the first entry is not its text', () => {
+  const items = [
+    it('Special things', 139, 32, 160, 26), it('One for each level', 220, 47),
+    it('1.', 54, 51, 8), bd('Baker:', 64, 51, 30), it('You bake.', 98, 51),
+    bd('2. Brewer:', 54, 70, 50), it('You brew.', 108, 70),
+    it('MISHAPS (doubles)', 54, 100)
+  ]
+  const rows = parseRegion(items, { pageWidth: WIDTH, below: 'Special', above: 'MISHAPS', first: 1, last: 4, named: true, rich: true })
+  expect(rows.map(r => r.text)).toEqual(['Baker: You bake.', 'Brewer: You brew.'])
+})
+
+test('rich paragraphs that open with a name: a bold name is the name, and a wide gap inside one starts a paragraph', () => {
+  const items = [it('Innate Abilities', 40, 100), bd('Tinker:', 42, 115, 35), it('You can mend', 80, 115), it('with string.', 42, 127), it('Even kettles.', 42, 145), bd('Quick Feet:', 42, 163, 55), it('Off you go.', 100, 163), it('[DICE] = footer', 40, 200)]
+  const rows = parseHeaded(items, { pageWidth: WIDTH, below: 'Innate Abilities', above: '[DICE] =', rich: true })
+  expect(rows.map(r => r.text)).toEqual(['Tinker: You can mend with string. // Even kettles.', 'Quick Feet: Off you go.'])
+})
+
+test('marked text as paragraphs of runs, as stored HTML, and without its marks', () => {
+  const marked = 'Stir <the> pot. // **Taste:** Add salt & pepper. // • Serve'
+  expect(markedBlocks(marked)).toEqual([[{ text: 'Stir <the> pot.', bold: false }], [{ text: 'Taste:', bold: true }, { text: ' Add salt & pepper.', bold: false }], [{ text: '• Serve', bold: false }]])
+  expect(markedToHtml(marked)).toBe('<p>Stir &lt;the&gt; pot.</p><p><strong>Taste:</strong> Add salt &amp; pepper.</p><p>• Serve</p>')
+  expect(unmarked(marked)).toBe('Stir <the> pot. Taste: Add salt & pepper. • Serve')
+  // Words without marks are one paragraph; a mark with no partner is plain text; nothing gives nothing.
+  expect(markedToHtml('Boil water.')).toBe('<p>Boil water.</p>')
+  expect(markedBlocks('Two ** stars alone')).toEqual([[{ text: 'Two ** stars alone', bold: false }]])
+  expect(markedBlocks('')).toEqual([])
+  expect(markedToHtml(null)).toBe('')
 })

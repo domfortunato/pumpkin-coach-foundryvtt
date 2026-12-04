@@ -653,6 +653,9 @@
 .pc-sheet .pc-ability-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; }
 .pc-sheet .pc-ability-level { margin-right: 6px; color: var(--pc-ink-soft); font-family: var(--pc-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .pc-sheet .pc-ability-text { font-size: 15px; line-height: 1.4; }
+/* An ability's paragraphs (the book's own, read by the import): a small gap between them, none after the last. */
+.pc-sheet .pc-ability-text p { margin: 0 0 6px; }
+.pc-sheet .pc-ability-text p:last-child { margin-bottom: 0; }
 .pc-sheet .pc-ability.pc-locked { opacity: 0.55; }
 /* The Innate Abilities as cards side by side, under the Gift Dice (the user's ask, 2026-12-01). */
 /* The Gift's introduction as large and plain as the cards' text under it (the user's ask, 2026-12-01). */
@@ -998,6 +1001,8 @@
 .pc-chat button.pc-heart-help { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
 .pc-chat .pc-gift-ability .pc-gift-ability-name { margin: 0; }
 .pc-chat .pc-gift-ability .pc-gift-ability-text { margin: 2px 0 0; }
+.pc-chat .pc-gift-ability .pc-gift-ability-text p { margin: 0 0 4px; }
+.pc-chat .pc-gift-ability .pc-gift-ability-text p:last-child { margin-bottom: 0; }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }

@@ -1114,6 +1114,43 @@ Adventure Treasure, the five things of the core book's adventure, titled in two 
 read "Name: text" so the 'item' shape splits them; a name may hold an ampersand. The check tool reads all 106 complete with the
 pdf.js builds of 14.365 and 14.371.
 
+### Bold and paragraphs in Gift text (2026-12-04)
+
+The maintainer's report: an ability made of several parts (an introduction, then parts that each
+open with a bold word) read as one flat run. Nothing had kept the book's bold or its paragraphs:
+the face was dropped with the page's items, an entry's lines were joined with spaces, the row was
+stored as one `<p>`, and the sheet read it back as plain text.
+
+- **Only the Gifts' Innate and Special Abilities are read this way** (`rich: true` on their parts,
+  `gifts.mjs`). Every other table reads exactly as before; the check tool's read of all of them was
+  compared before and after. Mishaps are one short paragraph each and stay plain.
+- **Bold is the face's real name** (`isBoldFace`: heavy, bold or black in it, the subset prefix
+  dropped). pdf.js names a face only once the page's drawing has loaded it, so the reader asks for
+  a page's operator list when a rich table needs that page, and only then (`fontNames`); a face it
+  cannot name is not bold.
+- **The marks, the maintainer's pick**: a bold run stands between two `**`, and ` // ` starts a
+  paragraph (the mark the stat blocks' review already used). One row stays one line, so the review
+  and `parseRows` did not change; the review says what the marks mean above a rich table.
+- **A paragraph starts** at a line gap over 1.3 line pitches (the pitch is the gap most of the
+  entry's lines keep) or over 1.75 body sizes; or at a line that opens with a bold run ending in a
+  colon; or at a bullet. The second rule is the one the report needed: the books set such parts
+  one under the other with no gap at all. A bold run that merely begins a wrapped line starts
+  nothing, so a phrase set bold inside a sentence stays in its sentence. A numbered list inside an
+  entry is left in its run: the books set some of those across a line, and breaking only the ones
+  that happen to begin a line read worse.
+- **A bold name is still the name**: the marks of a bold run that opens an entry are taken off
+  before its number and name are read (the supplements set "Name:" bold).
+- **A named entry no longer owns a line set above its own first line.** One page sets a note beside
+  the heading a few points above the first entry, and it had been read as that entry's first words.
+- **Stored** as a `<p>` for each paragraph and `<strong>` for each bold run (`markedToHtml`).
+  **Read back** from the stored HTML (`gift-view.mjs markedOf`), so bold and paragraphs a GM types
+  into the table show too. A card carries the marked words and each reader's client draws them
+  (`gift-lookup.mjs textBlocks`, the `text-blocks` partial), tokens filled inside either kind of
+  run. Always escaped text in the system's own tags: no stored HTML is drawn as HTML.
+- **The print page keeps bold but not the paragraphs**: its Gift column is fitted to a fixed height.
+- Tables built before this hold one flat paragraph; Build reads them again (a table the GM edited
+  is kept, as ever).
+
 ## The import (2026-11-29)
 
 One window (`import-app.mjs`, ApplicationV2): each book's path on the server (core's file picker,

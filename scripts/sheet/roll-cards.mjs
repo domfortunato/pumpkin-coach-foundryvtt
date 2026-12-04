@@ -9,7 +9,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
-import { tokenSegments } from './gift-lookup.mjs'
+import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
 
@@ -157,7 +157,7 @@ export const cardView = (name, data, i18n) => {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
       // The ability the dice were for: its name and words the GM's table's, [SUM] and [DICE] filled in from the roll.
-      const ability = data.ability?.name ? { name: String(data.ability.name), segments: tokenSegments(data.ability.text, { sum: data.sum ?? '', dice: data.n }) } : null
+      const ability = data.ability?.name ? { name: String(data.ability.name), blocks: textBlocks(data.ability.text, { sum: data.sum ?? '', dice: data.n }) } : null
       return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), ability, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
@@ -262,7 +262,10 @@ export const rollCard = async (name, data) => {
 }
 
 /** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
-export const loadRollCards = () => foundry.applications.handlebars.loadTemplates(Object.values(CARDS).map(c => c.path).filter(Boolean))
+/** The partial that draws words in paragraphs of runs (gift-lookup.mjs textBlocks), on the cards, the Gifts page and the ability card. */
+export const TEXT_BLOCKS_PARTIAL = `${SYSTEM_PATH}/templates/parts/text-blocks.hbs`
+
+export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL])
 
 /**
  * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,

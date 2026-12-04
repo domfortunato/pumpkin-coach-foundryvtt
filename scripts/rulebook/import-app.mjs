@@ -126,6 +126,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       doubled: numberList(t.duplicates),
       unread: t.unread.length && !unset ? plural('PUMPKINCOACH.Import.UnreadLine', unreadBooks.length, { rows: numberList(t.unread), books: listOf(unreadBooks) }) : '',
       unsetBooks: unset ? listOf(unreadBooks) : '',
+      rich: Boolean(t.rich),
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
       items: things ? plural('PUMPKINCOACH.Import.BuildsItems', things) : '',

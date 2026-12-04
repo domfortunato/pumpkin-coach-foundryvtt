@@ -8,7 +8,7 @@
  */
 import { SYSTEM_ID } from '../constants.mjs'
 import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec } from './catalogue.mjs'
-import { pageItems, pageKey, parseTable } from './tables.mjs'
+import { fontNames, pageItems, pageKey, parseTable } from './tables.mjs'
 
 let pdfjs = null
 /** Foundry's own pdf.js build, loaded once. */
@@ -63,14 +63,17 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
     const loaded = new Set(Object.keys(docs))
     const offsets = Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.offset]))
     const cache = {}
-    const page = async ref => {
+    // A page read for a `rich` table also has its faces named, so bold runs are known (the faces
+    // load with the page's drawing, which costs time: only those pages pay it).
+    const page = async (ref, rich = false) => {
       const doc = docs[ref.source]
       if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
       const key = pageKey(ref)
-      if (!cache[key]) {
+      if (!cache[key] || (rich && !cache[key].rich)) {
         const p = await doc.getPage(ref.pdfIndex)
         const vp = p.getViewport({ scale: 1 })
-        cache[key] = { items: pageItems(await p.getTextContent(), vp.height), width: vp.width }
+        const content = await p.getTextContent()
+        cache[key] = { items: pageItems(content, vp.height, rich ? await fontNames(p, content) : null), width: vp.width, rich }
       }
       return cache[key]
     }
@@ -80,7 +83,7 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
         const spec = resolveSpec(raw, offsets)
         const pages = {}
         for (const ref of [...spec.refs, ...spec.append.map(a => a.ref), ...(spec.titleRef ? [spec.titleRef] : [])]) {
-          const p = await page(ref)
+          const p = await page(ref, Boolean(spec.rich))
           if (p) pages[pageKey(ref)] = p
         }
         out.push({ ...spec, ...parseTable(spec, pages, { loaded }) })

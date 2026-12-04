@@ -1,0 +1,2 @@
+{{!-- Words in paragraphs of runs (sheet/gift-lookup.mjs textBlocks): a run the book sets bold, a filled [SUM] or [DICE], or plain words. All escaped: the words are the GM's. --}}
+{{#each blocks}}<p>{{#each this}}{{#if token}}<strong class="pc-token">[{{value}}]</strong>{{else if bold}}<strong>{{text}}</strong>{{else}}{{text}}{{/if}}{{/each}}</p>{{/each}}

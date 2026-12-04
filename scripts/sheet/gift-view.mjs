@@ -1,4 +1,4 @@
-/* global game */
+/* global Node, game */
 /**
  * What the sheet shows for a Princess's Gift, read from the Game Master's tables (rulebook/
  * world-tables.mjs) and never from the system itself (docs/design.md, Design decisions):
@@ -13,14 +13,58 @@ import { worldTable } from '../rulebook/world-tables.mjs'
 import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
 import { levelOf } from '../system-fields.mjs'
 import { sameGift } from '../chargen/level-fields.mjs'
-import { fillTokens, giftTablesFor, introOf } from './gift-lookup.mjs'
+import { fillTokens, giftTablesFor, introOf, textBlocks } from './gift-lookup.mjs'
+import { BOLD, PARA } from '../rulebook/tables.mjs'
 
 const flagsOf = t => t.flags?.[FLAG_SCOPE] ?? {}
 const isReal = r => Boolean(r.name?.trim() || plainText(r.description))
 const realRows = table => (table ? [...table.results].filter(isReal).sort((a, b) => a.range[0] - b.range[0]) : [])
 const textOf = r => r.name?.trim() || plainText(r.description)
-/** A row of a per-Gift table as the sheet shows it: its number, its name and its text. */
-const rowView = r => ({ n: r.range[0], name: r.name?.trim() ?? '', text: plainText(r.description) })
+const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
+/**
+ * A row's stored words as marked text (rulebook/tables.mjs BOLD, PARA): each paragraph, list item
+ * or line break starts a paragraph, and <strong> or <b> is a bold run. So the bold and the paragraphs
+ * the import read out of the book are kept, and so are the ones a GM types into the table.
+ */
+export const markedOf = html => {
+  const div = document.createElement('div')
+  div.innerHTML = String(html ?? '')
+  const paragraphs = []
+  let line = ''
+  const flush = () => {
+    const text = line.replace(/\s+/g, ' ').trim()
+    if (text) paragraphs.push(text)
+    line = ''
+  }
+  const walk = (node, bold) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const text = child.textContent
+        const words = text.trim()
+        line += bold && words ? `${/^\s/.test(text) ? ' ' : ''}${BOLD}${words}${BOLD}${/\s$/.test(text) ? ' ' : ''}` : text
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.tagName === 'BR') flush()
+        else if (BLOCK_TAGS.has(child.tagName)) {
+          flush()
+          walk(child, bold)
+          flush()
+        } else walk(child, bold || child.tagName === 'STRONG' || child.tagName === 'B')
+      }
+    }
+  }
+  walk(div, false)
+  flush()
+  return paragraphs.join(PARA)
+}
+
+/**
+ * A row of a per-Gift table as the sheet shows it: its number, its name, its words plain (`text`),
+ * marked (`marked`, what a card carries) and as paragraphs of runs (`blocks`, what a page draws).
+ */
+const rowView = r => {
+  const marked = markedOf(r.description)
+  return { n: r.range[0], name: r.name?.trim() ?? '', text: plainText(r.description), marked, blocks: textBlocks(marked) }
+}
 
 /** The Gifts table's rows: [{ n, name, intro, key }], `key` the system's key for the name or null. */
 export const giftRows = () => realRows(worldTable(TABLES.gift)).map(r => {
@@ -85,7 +129,7 @@ export const giftView = actor => {
     if (!t) return { ...s, ...at }
     if (sameGift(t, { key, row: n })) return { ...(ownRows.find(r => r.n === t.n) ?? s), ...at }
     const other = specialAbility(t, t.n)
-    return { n: t.n, name: other?.name ?? '', text: other?.text ?? '', ...at, from: giftRows().find(g => sameGift({ key: g.key, row: g.n }, t))?.name ?? '' }
+    return { n: t.n, name: other?.name ?? '', text: other?.text ?? '', marked: other?.marked ?? '', blocks: other?.blocks ?? [], ...at, from: giftRows().find(g => sameGift({ key: g.key, row: g.n }, t))?.name ?? '' }
   })
   return {
     key,

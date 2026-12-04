@@ -148,9 +148,9 @@
       <div class="intro" data-elastic>{{gift.intro}}</div>
       <div class="items" data-elastic>{{#if gift.items}}<span class="k">{{localize "PUMPKINCOACH.Sheet.GiftItems"}}</span> {{gift.items}}{{/if}}</div>
       <h3>{{localize "PUMPKINCOACH.Sheet.Innate"}}</h3>
-      {{#each gift.innate}}<div class="ability"><div class="an">{{name}}</div><div class="at" data-elastic>{{text}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
+      {{#each gift.innate}}<div class="ability"><div class="an">{{name}}</div><div class="at" data-elastic>{{#each blocks}}{{#each this}}{{#if bold}}<b>{{text}}</b>{{else}}{{text}}{{/if}}{{/each}} {{/each}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       <h3>{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</h3>
-      {{#each gift.special}}<div class="ability{{#unless unlocked}} locked{{/unless}}"><div class="an"><span class="lv">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span>{{#if from}}<span class="gf">{{from}}</span>{{/if}}{{name}}</div><div class="at" data-elastic>{{text}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
+      {{#each gift.special}}<div class="ability{{#unless unlocked}} locked{{/unless}}"><div class="an"><span class="lv">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span>{{#if from}}<span class="gf">{{from}}</span>{{/if}}{{name}}</div><div class="at" data-elastic>{{#each blocks}}{{#each this}}{{#if bold}}<b>{{text}}</b>{{else}}{{text}}{{/if}}{{/each}} {{/each}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       <h3>{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</h3>
       {{#each gift.mishaps}}<div class="mishap"><span class="mn">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="mt" data-elastic><b>{{name}}</b>{{#if text}} {{text}}{{/if}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       {{else}}

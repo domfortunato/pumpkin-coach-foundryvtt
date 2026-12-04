@@ -1,7 +1,7 @@
 {{!-- A Gift ability or a Gift's own words shown in the chat (rolls.mjs postAbility): its kind, its
-      name and its words, the GM's tables' as they stand when it is shown, kept as plain text. --}}
+      name and its words, the GM's tables' as they stand when it is shown, in their paragraphs and bold runs. --}}
 <div class="pc-chat pc-chat-ability">
   {{#if kind}}<div class="pc-chat-kind">{{kind}}</div>{{/if}}
   <h3 class="pc-chat-title">{{name}}</h3>
-  {{#if text}}<div class="pc-chat-text"><p>{{text}}</p></div>{{/if}}
+  {{#if blocks.length}}<div class="pc-chat-text">{{> "systems/pumpkin-coach/templates/parts/text-blocks.hbs" blocks=blocks}}</div>{{/if}}
 </div>

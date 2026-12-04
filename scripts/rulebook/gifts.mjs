@@ -31,13 +31,14 @@ export const CORE_GIFTS = 8
 /**
  * The tables on every spread. A part with a `name` is one table whose row N comes from Gift N's
  * spread; a part with a `family` is one table per Gift ("Mishaps: <the Gift's name>", named at
- * build time from the Gifts table). `side` is which page of the spread it stands on.
+ * build time from the Gifts table). `side` is which page of the spread it stands on. `rich` keeps
+ * the bold runs and paragraphs the book sets inside an entry (tables.mjs BOLD, PARA).
  */
 export const GIFT_PARTS = [
   { name: 'Gift Items', side: 'first', kind: 'paragraphs', label: 'ITEMS:', until: 'TALENTS:' },
   { name: 'Gift Talents', side: 'first', kind: 'paragraphs', label: 'TALENTS:', until: 'Innate' },
-  { family: 'Innate Abilities', side: 'first', kind: 'headed', count: 2, below: 'Innate' },
-  { family: 'Special Abilities', side: 'second', kind: 'colon', first: 1, last: 4, formula: '1d4', below: 'Special', above: 'MISHAPS' },
+  { family: 'Innate Abilities', side: 'first', kind: 'headed', count: 2, below: 'Innate', rich: true },
+  { family: 'Special Abilities', side: 'second', kind: 'colon', first: 1, last: 4, formula: '1d4', below: 'Special', above: 'MISHAPS', rich: true },
   { family: 'Mishaps', side: 'second', kind: 'colon', entry: 'doubles', first: 1, last: 6, formula: '1d6', below: 'MISHAPS', above: '[DICE] =' }
 ]
 

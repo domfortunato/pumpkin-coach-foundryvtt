@@ -8,7 +8,7 @@
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
-import { availableDice, doubles } from './gift-lookup.mjs'
+import { availableDice, doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
 import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { giftSaps, giftView, mishapFor } from './gift-view.mjs'
@@ -221,7 +221,7 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
 export const giftAbilities = actor => {
   const view = giftView(actor)
   if (!view) return []
-  const row = (group, r, i) => ({ id: `${group}:${i}`, group, name: String(r.name || r.text || '').trim(), text: String(r.text ?? '') })
+  const row = (group, r, i) => ({ id: `${group}:${i}`, group, name: String(r.name || r.text || '').trim(), text: String(r.marked ?? r.text ?? '') })
   return view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(a => a?.name)
 }
 
@@ -315,12 +315,13 @@ export const postItem = async (actor, item) => {
 
 /**
  * A Gift ability, or a Gift's own words, shown in the chat (the maintainer's ask, 2026-12-04): its
- * kind, name and words, the GM's tables' as they stand now, drawn as plain text. A public card: no
+ * kind, name and words, the GM's tables' as they stand now; `text` may carry the tables' marks
+ * (rulebook/tables.mjs BOLD, PARA), drawn as paragraphs and bold runs. A public card: no
  * message mode is applied, as an item's card.
  */
 export const postAbility = async (actor, { name, text = '', kind = '' }) => {
   if (!name) return null
-  const content = await render('ability', { name: String(name), text: String(text ?? ''), kind: String(kind ?? '') })
+  const content = await render('ability', { name: String(name), blocks: textBlocks(String(text ?? '')), kind: String(kind ?? '') })
   return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content })
 }
 

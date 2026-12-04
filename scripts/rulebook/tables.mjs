@@ -35,6 +35,24 @@ const MARKER_GAP = 12
 const TITLE_SIZE = 0.9
 
 /**
+ * The marks a `rich` table's text carries (docs/design.md, Bold and paragraphs in Gift text): a run
+ * the book sets in a bold face stands between two BOLD marks, and PARA stands where a paragraph
+ * begins. One row stays one line, so the review's text box and parseRows read it as any other.
+ */
+export const BOLD = '**'
+export const PARA = ' // '
+/** A face whose name says it is a bold one ("ABCDEF+SomethingHeavyface"); the subset prefix is dropped. */
+const BOLD_FACE = /heavy|bold|black/i
+export const isBoldFace = name => BOLD_FACE.test(String(name ?? '').replace(/^[A-Z]{6}\+/, ''))
+/** A line gap over this many line pitches, or this many body sizes, starts a paragraph. */
+const PARA_PITCH = 1.3
+const PARA_SIZE = 1.75
+/** A line that opens a part of its entry: a bold lead-in that ends in a colon, or a bullet. */
+const OPENS_PART = /^(?:\*\*[^*]+:\*\*|(?:\*\*\s*)?[•›])/
+/** A bold run that opens a line, its marks taken off (an entry's name needs none: it is the name). */
+const unbold = text => text.replace(/^\*\*(.+?)\*\*/, '$1')
+
+/**
  * "17 Something", "17. Something", "3-5: Something" (a hyphen or an en dash), and "17.Something",
  * set with no space after the period (never "1.5", a number).
  */
@@ -48,13 +66,38 @@ const MARKER = /^\(\d\)$/
 
 /**
  * One page's text items, in PDF points with y growing downward from the top, each with its font
- * size (a Gift's name is the largest text on its page).
+ * size (a Gift's name is the largest text on its page) and whether it is set in a bold face.
  * @param {{items: object[]}} textContent  pdf.js page.getTextContent()
  * @param {number} pageHeight
+ * @param {Record<string, string>} [fonts]  each item's `fontName` to the face's real name (the
+ *   reader's fontNames); without it nothing is bold
  */
-export const pageItems = (textContent, pageHeight) => textContent.items
+export const pageItems = (textContent, pageHeight, fonts = null) => textContent.items
   .filter(it => typeof it.str === 'string' && it.str.trim())
-  .map(it => ({ str: it.str, x: it.transform[4], y: pageHeight - it.transform[5], w: it.width, size: Math.hypot(it.transform[0], it.transform[1]) }))
+  .map(it => ({ str: it.str, x: it.transform[4], y: pageHeight - it.transform[5], w: it.width, size: Math.hypot(it.transform[0], it.transform[1]), bold: isBoldFace(fonts?.[it.fontName]) }))
+
+/**
+ * The real name of each face a page's text uses, by the items' `fontName`: pdf.js names a face
+ * only once the page's drawing has loaded it. A face it cannot name is '' (never bold).
+ * @param {object} page     a pdf.js page
+ * @param {{items: object[]}} textContent
+ */
+export const fontNames = async (page, textContent) => {
+  const names = {}
+  try {
+    await page.getOperatorList()
+  } catch {
+    return names
+  }
+  for (const id of new Set(textContent.items.map(it => it.fontName).filter(Boolean))) {
+    try {
+      names[id] = String(page.commonObjs.get(id)?.name ?? '')
+    } catch {
+      names[id] = ''
+    }
+  }
+  return names
+}
 
 /** Whether an item starts inside a region: 'full', 'left', 'right', or { x: [from, to] } as fractions. */
 const inRegion = (it, region, pageWidth) => {
@@ -99,8 +142,47 @@ const attachMarkers = segs => {
   return segs.filter(s => !dropped.has(s))
 }
 
+/** A segment's runs as marked text: each bold run between two BOLD marks, the marks hugging its words. */
+const markedRuns = runs => {
+  const merged = []
+  for (const r of runs) {
+    if (merged.length && merged.at(-1).bold === r.bold) merged.at(-1).text += r.text
+    else merged.push({ ...r })
+  }
+  return merged.map(r => (r.bold && r.text.trim() ? ` ${BOLD}${r.text.trim()}${BOLD} ` : r.text)).join('')
+    // A bold run that ends a word, or stands before its punctuation, keeps no space the book did not set.
+    .replace(/ (\*\*) ([,.;:)])/g, '$1$2')
+}
+
+/**
+ * Lines of one entry joined, each { y, text, size }, top to bottom: PARA stands before a line that
+ * starts a paragraph (a gap wider than the entry's line pitch, or a line that opens a part).
+ * `fromY` is the baseline of the entry's own first line, when that is not among the lines.
+ */
+const joinParagraphs = (lines, fromY = null) => {
+  const ys = [...new Set([...(fromY === null ? [] : [fromY]), ...lines.map(l => l.y)])].sort((a, b) => a - b)
+  // The line pitch is the gap most lines keep (the smallest of those, on a tie): one stray line set
+  // a little off the others must not make every gap look wide.
+  const gaps = new Map()
+  for (let i = 1; i < ys.length; i++) {
+    const gap = Math.round(ys[i] - ys[i - 1])
+    if (gap > LINE_TOLERANCE) gaps.set(gap, (gaps.get(gap) ?? 0) + 1)
+  }
+  const pitch = [...gaps].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0]?.[0] ?? Infinity
+  let acc = ''
+  let prev = fromY
+  for (const l of lines) {
+    const gap = prev === null ? 0 : l.y - prev
+    const wide = gap > pitch * PARA_PITCH || (l.size > 0 && gap > l.size * PARA_SIZE)
+    const starts = acc && gap > LINE_TOLERANCE && (wide || OPENS_PART.test(l.text))
+    acc = starts ? `${acc}${PARA}${l.text}` : joinLines(acc, l.text)
+    prev = l.y
+  }
+  return acc
+}
+
 /** Lines of segments in a region, between two baselines, top to bottom. */
-const segments = (items, { pageWidth, region = 'full', belowY = -Infinity, aboveY = Infinity }) => {
+const segments = (items, { pageWidth, region = 'full', belowY = -Infinity, aboveY = Infinity, rich = false }) => {
   const kept = items.filter(it => inRegion(it, region, pageWidth) &&
     it.y > belowY + LINE_TOLERANCE && it.y < aboveY - LINE_TOLERANCE)
   // Where the entry numbers stand: x positions at which three or more numbers (bare, or opening
@@ -130,13 +212,14 @@ const segments = (items, { pageWidth, region = 'full', belowY = -Infinity, above
         seg.text += (space ? ' ' : '') + it.str
         seg.w = it.x + it.w - seg.x
         seg.size = Math.max(seg.size, it.size ?? 0)
+        seg.runs.push({ text: (space ? ' ' : '') + it.str, bold: Boolean(it.bold) })
       } else {
-        seg = { x: it.x, y: line.y, w: it.w, size: it.size ?? 0, text: it.str }
+        seg = { x: it.x, y: line.y, w: it.w, size: it.size ?? 0, text: it.str, runs: [{ text: it.str, bold: Boolean(it.bold) }] }
         out.push(seg)
       }
     }
   }
-  for (const s of out) s.text = s.text.replace(/\s+/g, ' ').trim()
+  for (const s of out) s.text = (rich ? markedRuns(s.runs) : s.text).replace(/\s+/g, ' ').trim()
   return attachMarkers(out.filter(s => s.text))
 }
 
@@ -182,27 +265,33 @@ const bounds = (items, { pageWidth, below, above }) => {
  * from the lines under it (a spell's name, range and save over its text).
  * @returns {{n:number, to:number, text:string}[]}
  */
-export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false, columns = 0, nested = false, fence = false, headSeparator = null }) => {
+export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false, columns = 0, nested = false, fence = false, headSeparator = null, rich = false }) => {
   const span = bounds(items, { pageWidth, below, above })
   if (!span) return []
-  const segs = segments(items, { pageWidth, region, ...span })
+  const segs = segments(items, { pageWidth, region, ...span, rich })
   const inRange = (n, to) => n >= first && to <= last && n <= to
   const doubles = entry === 'doubles'
 
   const startOf = s => {
-    const split = doubles ? null : s.text.match(SPLIT_NUMBER)
-    if (split && inRange(Number(split[1] + split[2]), Number(split[1] + split[2]))) s.text = s.text.replace(SPLIT_NUMBER, '$1$2.')
-    const m = s.text.match(doubles ? DOUBLES_ENTRY : ENTRY)
+    // A rich line is read for its number without the marks of a bold run that opens it; the line
+    // itself keeps them unless it does start an entry.
+    let line = rich ? unbold(s.text) : s.text
+    const split = doubles ? null : line.match(SPLIT_NUMBER)
+    if (split && inRange(Number(split[1] + split[2]), Number(split[1] + split[2]))) {
+      line = line.replace(SPLIT_NUMBER, '$1$2.')
+      if (!rich) s.text = line
+    }
+    const m = line.match(doubles ? DOUBLES_ENTRY : ENTRY)
     if (m) {
       const n = Number(m[1])
       const to = doubles ? n : (m[2] ? Number(m[2]) : n)
-      const text = doubles ? m[2] : m[3]
+      const text = rich ? unbold(doubles ? m[2] : m[3]) : (doubles ? m[2] : m[3])
       // In a table of named entries, a numbered line that opens with no name ("4. Sing …" inside
       // an entry's text) is part of the entry above, not a new one.
       const ok = inRange(n, to) && !/^\d{1,3}$/.test(text.trim()) && (!named || opensWithName(text))
       return ok ? { n, to, text, bare: false } : null
     }
-    const b = s.text.match(doubles ? DOUBLES_BARE : BARE)
+    const b = line.match(doubles ? DOUBLES_BARE : BARE)
     if (!b) return null
     const n = Number(b[1])
     const to = doubles ? n : (b[2] ? Number(b[2]) : n)
@@ -265,15 +354,19 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
     if (startSet.has(s) || (BARE.test(s.text) && !(nested && parsed.has(s)))) continue
     const col = colOf(s)
     let owner = null
-    for (const e of entries) if (e.col === col && e.y <= s.y + OWN_TOLERANCE) owner = e
+    // A named entry opens with its name on its number's line, so a line set above that line is not
+    // its own (a note beside the heading, a few points above the first entry).
+    const above = named ? LINE_TOLERANCE : OWN_TOLERANCE
+    for (const e of entries) if (e.col === col && e.y <= s.y + above) owner = e
     if (!owner && wraps) owner = entries.filter(e => e.col < col).at(-1) ?? null
-    if (owner) owner.parts.push({ y: s.y, text: s.text })
+    if (owner) owner.parts.push({ y: s.y, text: s.text, size: s.size })
   }
 
   return entries
     .filter(e => !e.fence)
     .map(e => {
-      const body = e.parts.sort((a, b) => a.y - b.y).reduce((acc, p) => joinLines(acc, p.text), '')
+      const parts = e.parts.sort((a, b) => a.y - b.y)
+      const body = rich ? joinParagraphs(parts, e.y) : parts.reduce((acc, p) => joinLines(acc, p.text), '')
       // A named entry set as a short line over its text ("1. Stargazer", then the text below) is
       // given the colon the other layouts set, so every such row reads "Name: text".
       let text = named && body && e.head && !e.head.includes(':') ? `${e.head}: ${body}` : joinLines(e.head, body)
@@ -305,17 +398,22 @@ export const parseList = (items, { pageWidth, region = 'full', below = null, abo
  * joins the entry above it in its column, and lines before any entry are dropped.
  * @returns {{n:number, to:number, text:string}[]}
  */
-export const parseHeaded = (items, { pageWidth, region = 'full', below = null, above = null, entry = 'name' }) => {
+export const parseHeaded = (items, { pageWidth, region = 'full', below = null, above = null, entry = 'name', rich = false }) => {
   const span = bounds(items, { pageWidth, below, above })
   if (!span) return []
   const entries = []
-  for (const s of segments(items, { pageWidth, region, ...span }).sort(byPosition)) {
+  for (const s of segments(items, { pageWidth, region, ...span, rich }).sort(byPosition)) {
     if (BARE.test(s.text)) continue
-    const { name } = colonParts(s.text, entry)
-    if (name) entries.push({ x: s.x, y: s.y, parts: [s.text] })
+    // A name the book sets bold is the entry's name all the same: its marks are taken off.
+    const text = rich ? unbold(s.text) : s.text
+    const { name } = colonParts(text, entry)
+    if (name) entries.push({ x: s.x, y: s.y, parts: [text], lines: [{ y: s.y, text, size: s.size }] })
     else {
       const owner = entries.filter(e => Math.abs(e.x - s.x) <= COLUMN_GAP).at(-1)
-      if (owner) owner.parts.push(s.text)
+      if (owner) {
+        owner.parts.push(s.text)
+        owner.lines.push({ y: s.y, text: s.text, size: s.size })
+      }
     }
   }
   // Entries set in columns are read down each column in turn, left to right, not across.
@@ -326,7 +424,7 @@ export const parseHeaded = (items, { pageWidth, region = 'full', below = null, a
     else columns.push({ x: e.x, entries: [e] })
   }
   const ordered = columns.flatMap(c => c.entries.sort((a, b) => a.y - b.y))
-  return ordered.map((e, i) => ({ n: i + 1, to: i + 1, text: e.parts.reduce(joinLines, '') }))
+  return ordered.map((e, i) => ({ n: i + 1, to: i + 1, text: rich ? joinParagraphs(e.lines) : e.parts.reduce(joinLines, '') }))
 }
 
 /**
@@ -587,7 +685,8 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
       fence: spec.fence,
       skip: spec.skip,
       count: spec.count,
-      headSeparator: spec.kind === 'spell' ? HEAD_SEPARATOR : null
+      headSeparator: spec.kind === 'spell' ? HEAD_SEPARATOR : null,
+      rich: Boolean(spec.rich)
     }))
   })
   if (listLike(spec)) {
@@ -628,6 +727,30 @@ const tidy = text => text
   .replace(/\s+([,.;:)])/g, '$1')
   .replace(/\s+/g, ' ')
   .trim()
+
+const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
+
+/**
+ * Marked text as paragraphs of runs: [[{ text, bold }]]. A BOLD mark with no partner is plain text.
+ * @param {string} marked
+ */
+export const markedBlocks = marked => String(marked ?? '').split(/\s+\/\/\s+/).map(part => {
+  const runs = []
+  const pieces = part.trim().split(BOLD)
+  // An odd count of pieces is balanced marks: every second piece is bold.
+  const balanced = pieces.length % 2 === 1
+  if (!balanced) return part.trim() ? [{ text: part.trim(), bold: false }] : []
+  pieces.forEach((text, i) => { if (text) runs.push({ text, bold: i % 2 === 1 }) })
+  return runs
+}).filter(runs => runs.length)
+
+/** Marked text as the HTML a table's row stores: a <p> for each paragraph, <strong> for each bold run. */
+export const markedToHtml = marked => markedBlocks(marked)
+  .map(runs => `<p>${runs.map(r => (r.bold ? `<strong>${escapeHtml(r.text)}</strong>` : escapeHtml(r.text))).join('')}</p>`)
+  .join('')
+
+/** Marked text without its marks: a paragraph's start reads as a space. */
+export const unmarked = marked => markedBlocks(marked).map(runs => runs.map(r => r.text).join('')).join(' ').replace(/\s+/g, ' ').trim()
 
 /** The key of a table's name: lower case, accents dropped, runs of anything else one "-". */
 export const keyOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')

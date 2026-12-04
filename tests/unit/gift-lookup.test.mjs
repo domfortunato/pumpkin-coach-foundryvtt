@@ -1,6 +1,6 @@
 // How the sheet finds a Gift's tables and reads the Gift Dice, over invented flags and text.
 import { expect, test } from 'vitest'
-import { MAX_FREE_DICE, availableDice, defaultDiceCount, doubles, fillTokens, giftTablesFor, introOf, tokenSegments } from '../../scripts/sheet/gift-lookup.mjs'
+import { MAX_FREE_DICE, availableDice, defaultDiceCount, doubles, fillTokens, giftTablesFor, introOf, tokenSegments, textBlocks } from '../../scripts/sheet/gift-lookup.mjs'
 
 const tables = [
   { id: 'a', family: 'Innate Abilities', gift: 2, giftKey: 'silvspoon' },
@@ -91,4 +91,11 @@ test('the free Heart Dice count is held to 1 to 5, and is her level while unset'
   expect(availableDice(12, 1)).toBe(5)
   expect(availableDice(2.6, 1)).toBe(3)
   expect(availableDice('lots', 2)).toBe(2)
+})
+
+test('marked words as paragraphs of runs, with and without the tokens filled', () => {
+  expect(textBlocks('Whisk eggs. // **Fold:** in [SUM] spoons.')).toEqual([[{ text: 'Whisk eggs.', bold: false }], [{ text: 'Fold:', bold: true }, { text: ' in [SUM] spoons.', bold: false }]])
+  expect(textBlocks('**Fold:** in [SUM] spoons.', { sum: 6, dice: 2 })).toEqual([[{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { token: true, value: '6' }, { text: ' spoons.', bold: false }]])
+  expect(textBlocks('Stir the porridge')).toEqual([[{ text: 'Stir the porridge', bold: false }]])
+  expect(textBlocks('')).toEqual([])
 })

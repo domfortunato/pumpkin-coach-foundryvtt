@@ -7,8 +7,9 @@
  * or "all" (for the terminal only; never commit its output).
  *
  *   node tools/dev/catalogue-check.mjs <core.pdf> [--source dragon <pdf>] [--source bog <pdf>]
- *        [--pdfjs <dir with pdf.mjs>] [--offset 2] [--offset-dragon 2] [--offset-bog 0] [--show <table>|all]
+ *        [--pdfjs <dir with pdf.mjs>] [--offset 2] [--offset-dragon 2] [--offset-bog 0] [--show <table>|all] [--text]
  *
+ * --text prints each shown row's words as read, marks and all (for the terminal only, as --show).
  * pdf.js comes from a Foundry install (node_modules/@foundryvtt/pdfjs/build), the same build the
  * module uses in the browser: --pdfjs, else $PDFJS_DIR, else $FOUNDRY_APP, else ~/foundry/app.
  * Exit 1 when a read table is short or doubled, 2 on bad arguments.
@@ -17,7 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec, specKey } from '../../scripts/rulebook/catalogue.mjs'
-import { listLike, pageItems, pageKey, parseTable, shapeRow } from '../../scripts/rulebook/tables.mjs'
+import { fontNames, listLike, markedBlocks, pageItems, pageKey, parseTable, shapeRow } from '../../scripts/rulebook/tables.mjs'
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {
@@ -42,6 +43,7 @@ const pdfjsDir = opt('--pdfjs', process.env.PDFJS_DIR ??
   path.join(process.env.FOUNDRY_APP ?? path.join(home, 'foundry', 'app'), 'node_modules/@foundryvtt/pdfjs/build'))
 const offsets = Object.fromEntries(SOURCE_IDS.map(id => [id, Number(opt(id === 'core' ? '--offset' : `--offset-${id}`, SOURCES[id].offset))]))
 const show = opt('--show', null)
+const withText = args.includes('--text')
 
 // pdf.js 6 (Foundry 14.371) uses Uint8Array.prototype.toHex and Math.sumPrecise, which Node 24
 // lacks: polyfills, only here (the browser has them).
@@ -64,14 +66,15 @@ console.log(`pdf.js ${pdfjs.version ?? '?'}`)
 const loaded = new Set(Object.keys(docs))
 
 const cache = {}
-const page = async ref => {
+const page = async (ref, rich = false) => {
   const doc = docs[ref.source]
   if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
   const key = pageKey(ref)
-  if (!cache[key]) {
+  if (!cache[key] || (rich && !cache[key].rich)) {
     const p = await doc.getPage(ref.pdfIndex)
     const vp = p.getViewport({ scale: 1 })
-    cache[key] = { items: pageItems(await p.getTextContent(), vp.height), width: vp.width }
+    const content = await p.getTextContent()
+    cache[key] = { items: pageItems(content, vp.height, rich ? await fontNames(p, content) : null), width: vp.width, rich }
   }
   return cache[key]
 }
@@ -81,7 +84,7 @@ for (const raw of ALL_SPECS) {
   const spec = resolveSpec(raw, offsets)
   const pages = {}
   for (const ref of [...spec.refs, ...spec.append.map(a => a.ref)]) {
-    const p = await page(ref)
+    const p = await page(ref, Boolean(spec.rich))
     if (p) pages[pageKey(ref)] = p
   }
   const { rows, missing, duplicates, unread } = parseTable(spec, pages, { loaded })
@@ -100,7 +103,10 @@ for (const raw of ALL_SPECS) {
     for (const r of rows) {
       const s = shapeRow(spec.kind, r)
       const range = r.range[0] === r.range[1] ? String(r.range[0]) : `${r.range[0]}-${r.range[1]}`
-      console.log(`      ${range.padStart(5)} ${s.name}${s.description ? `  [+${s.description.length} chars]` : ''}`)
+      const blocks = spec.rich ? markedBlocks(s.description) : []
+      const shape = spec.rich ? `, ${blocks.length} paragraphs, ${blocks.flat().filter(b => b.bold).length} bold runs` : ''
+      console.log(`      ${range.padStart(5)} ${s.name}${s.description ? `  [+${s.description.length} chars${shape}]` : ''}`)
+      if (withText && s.description) console.log(`            ${s.description}`)
     }
   }
 }

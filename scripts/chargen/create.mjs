@@ -37,10 +37,10 @@ export const strings = () => ({
   times: d => F('PUMPKINCOACH.Chargen.Times', d)
 })
 
-/** HTML to plain text, whitespace squeezed. */
+/** HTML to plain text, whitespace squeezed; one paragraph's end and the next one's start read as a space. */
 export const plainText = html => {
   const div = document.createElement('div')
-  div.innerHTML = String(html ?? '')
+  div.innerHTML = String(html ?? '').replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, '$& ')
   return div.textContent.replace(/\s+/g, ' ').trim()
 }
 

@@ -65,7 +65,7 @@
       <div class="pc-ability pc-card">
         {{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="innate:{{@index}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}
         <div class="pc-ability-title">{{name}}</div>
-        <div class="pc-ability-text">{{text}}</div>
+        <div class="pc-ability-text">{{> "systems/pumpkin-coach/templates/parts/text-blocks.hbs" blocks=blocks}}</div>
       </div>
       {{/each}}
     </div>
@@ -78,7 +78,7 @@
       {{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="special:{{@index}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}
       {{#if from}}<div class="pc-ability-from">{{from}}</div>{{/if}}
       <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
-      <div class="pc-ability-text">{{text}}</div>
+      <div class="pc-ability-text">{{> "systems/pumpkin-coach/templates/parts/text-blocks.hbs" blocks=blocks}}</div>
     </div>
     {{/if}}{{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/each}}
     {{#if gift.specialLocked.length}}
@@ -88,7 +88,7 @@
       {{#each gift.specialLocked}}
       <div class="pc-ability pc-locked" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.LockedTip' n=level}}">
         <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
-        <div class="pc-ability-text">{{text}}</div>
+        <div class="pc-ability-text">{{> "systems/pumpkin-coach/templates/parts/text-blocks.hbs" blocks=blocks}}</div>
       </div>
       {{/each}}
     </details>

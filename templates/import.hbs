@@ -58,6 +58,7 @@
         {{#if this.missing}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.MissingLine" rows=this.missing}}</p>{{/if}}
         {{#if this.doubled}}<p class="pc-warning">{{localize "PUMPKINCOACH.Import.DoubledLine" rows=this.doubled}}</p>{{/if}}
         {{#if this.unread}}<p class="hint">{{this.unread}}</p>{{/if}}
+        {{#if this.rich}}{{#unless this.unsetBooks}}<p class="hint">{{localize "PUMPKINCOACH.Import.RichHint"}}</p>{{/unless}}{{/if}}
         {{#unless this.unsetBooks}}
         <textarea data-index="{{this.index}}" rows="{{this.lines}}" spellcheck="false">{{this.text}}</textarea>
         {{/unless}}

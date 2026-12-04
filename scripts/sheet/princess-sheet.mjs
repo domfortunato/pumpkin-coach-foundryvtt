@@ -808,7 +808,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const row = (group === 'innate' ? view.innate : group === 'special' ? view.special : [])[Number(at)]
     if (!row || (group === 'special' && !row.unlocked)) return null
     const kind = L(group === 'innate' ? 'PUMPKINCOACH.Sheet.Innate' : 'PUMPKINCOACH.Sheet.SpecialAbilities')
-    return postAbility(this.actor, { name: row.name || row.text, text: row.name ? row.text : '', kind })
+    return postAbility(this.actor, { name: row.name || row.text, text: row.name ? (row.marked ?? row.text) : '', kind })
   }
 
   static #onItemEdit (_event, target) {

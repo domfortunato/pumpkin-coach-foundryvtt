@@ -121,6 +121,7 @@
       "Done": "Rulebook tables: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "KeptList": "Kept, because you made or edited them: {names}. Delete or rename one to rebuild it from the book.",
       "CharactersIntro": "The monsters and other characters the books give stats for, each built as a character in the Actors folder Other Characters, with a folder for each adventure.",
+      "RichHint": "In these rows \" // \" starts a new paragraph and **two stars** each side make words bold, as the book sets them.",
       "CharactersHint": "One character a line: Name | HP | SAVE | Armor | attack | description, with \" // \" between paragraphs. Each attack with its die in brackets, such as Spout (d4), becomes a weapon the character's sheet rolls.",
       "CharactersStatus": "{new} new, {replace} to rebuild, {keep} kept",
       "CharactersShort": "Read {n} of the {expected} expected: check the box against the book.",
