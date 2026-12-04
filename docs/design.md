@@ -1213,8 +1213,14 @@ stored as one `<p>`, and the sheet read it back as plain text.
   (`gift-lookup.mjs textBlocks`, the `text-blocks` partial), tokens filled inside either kind of
   run. Always escaped text in the system's own tags: no stored HTML is drawn as HTML.
 - **The print page keeps bold but not the paragraphs**: its Gift column is fitted to a fixed height.
-- Tables built before this hold one flat paragraph; Build reads them again (a table the GM edited
-  is kept, as ever).
+- **A table read rich is stamped, and a GM with older ones is told** (the maintainer's report,
+  2026-12-04: a world whose Gift tables were built on 0.2.0 showed no song names in bold, and nothing
+  said why). Build writes `rulebook.format` (`RICH_FORMAT`, 1) on every table read with `rich`
+  (`world-tables.mjs`, beside the `hash` seal). On `ready`, the active GM who may write the world
+  is told once a login, by a notice that stays (`noticeStaleRich`), how many Gift ability tables
+  were built from the book, are unedited (`replace`) and lack the stamp (the pure `staleRich`), and
+  that a Build in the import window keeps the bold and the paragraphs. Nothing is read or built by
+  itself: reading the PDFs is the GM's. A table the GM edited is never counted, as a Build keeps it.
 
 ### Rules terms in bold (2026-12-04)
 

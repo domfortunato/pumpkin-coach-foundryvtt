@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: if your Gift ability tables were built by an earlier version, so they lack the book's bold words and paragraphs, you are told so when you log in, with where to build them again.
+
 - 2026-12-04: the sheets of characters who are not Princesses, and the item sheet, scroll as a whole, with the same down-arrow as the Princess sheet when there is more below; their notes grow with their text instead of scrolling in a small box.
 
 - 2026-12-04: the magic gear that gives a Gift Die was missing the last line of its description: its paragraph wraps round a picture in the book. Build the Magic Gear table again; things your Princesses already carry with the text cut short are brought up to date by the same Build, even renamed. On the Purse, a magic thing's dice count and the other chips move under a long name instead of crowding it.

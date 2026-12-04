@@ -281,6 +281,29 @@ try {
   p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)
   p.check(things.grimoires >= 1 && things.giveDie >= 1 && things.healers >= 2, 'the magic gear is a grimoire and a thing that gives a Gift Die; the healing potions heal by their dice', { grimoires: things.grimoires, giveDie: things.giveDie, healers: things.healers })
   p.check(things.filed && things.sealed === things.items && things.api === things.items, "they stand in the Items folder's subfolders, every digest matching", things)
+  // Build stamps every Gift ability table with the read format that keeps bold and paragraphs; one with
+  // its stamp taken away (as an older version built it) raises the GM's notice, and the stamp put back
+  // clears it.
+  const stamp = await page.evaluate(async (wt) => {
+    const { RICH_FAMILIES, RICH_FORMAT, noticeStaleRich } = await import(wt)
+    const rich = game.tables.filter(t => RICH_FAMILIES.includes(t.getFlag('pumpkin-coach', 'family')) && t.getFlag('pumpkin-coach', 'rulebook'))
+    const stamped = rich.filter(t => t.getFlag('pumpkin-coach', 'rulebook')?.format === RICH_FORMAT).length
+    const one = rich[0]
+    const shown = () => [...document.querySelectorAll('#notifications .notification')].filter(n => n.textContent.includes('Pumpkin Coach:')).length
+    const before = shown()
+    const clean = noticeStaleRich()
+    await one.unsetFlag('pumpkin-coach', 'rulebook.format')
+    const flagged = noticeStaleRich()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const toasts = shown() - before
+    await one.setFlag('pumpkin-coach', 'rulebook.format', RICH_FORMAT)
+    const after = noticeStaleRich()
+    for (const n of document.querySelectorAll('#notifications .notification')) if (n.textContent.includes('Pumpkin Coach:')) n.remove()
+    return { rich: rich.length, stamped, clean, flagged, toasts, after }
+  }, wt)
+  p.check(stamp.rich >= 22 && stamp.stamped === stamp.rich && stamp.clean === 0, 'Build stamps every Gift ability table with the format that keeps bold and paragraphs', stamp)
+  p.check(stamp.flagged === 1 && stamp.toasts >= 1 && stamp.after === 0, 'a Gift ability table without the stamp raises the notice to build again, and the stamp clears it', stamp)
+
   // The magic gear's Gift Die thing reads whole: its text wraps round a picture on the page.
   const repaired = await page.evaluate((id) => {
     const src = game.items.find(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === 'magic-gear' && i.system.giftDie)

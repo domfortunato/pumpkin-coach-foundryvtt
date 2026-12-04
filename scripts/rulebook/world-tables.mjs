@@ -1,4 +1,4 @@
-/* global CONFIG, CONST, game */
+/* global CONFIG, CONST, game, ui */
 /**
  * The books' tables as world roll tables, in one folder (the Gifts' own tables in a subfolder, the
  * book's other tables in a subfolder per section: Wrinkles, Magic, each adventure; catalogue.mjs
@@ -16,8 +16,10 @@
  * carries `family`, `gift` (the Gift's number) and `giftKey` (the system's key for that Gift, when
  * its name matched one), so the sheet finds a Gift's tables by flags, never by name.
  */
-import { FLAG_SCOPE } from '../constants.mjs'
+import { FLAG_SCOPE, mayWriteWorld } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
+import { GIFT_PARTS } from './gifts.mjs'
+import { plural } from '../i18n.mjs'
 import { keyOf, markedToHtml, shapeRow } from './tables.mjs'
 
 export { keyOf }
@@ -73,11 +75,50 @@ export const digest = table => {
  */
 export const tableStatus = t => {
   const table = worldTableFor(t)
-  if (!table) return 'new'
+  return table ? statusOf(table) : 'new'
+}
+
+/** tableStatus of a world table itself: replace or keep. */
+export const statusOf = table => {
   const flag = table.getFlag(FLAG_SCOPE, 'rulebook')
   // Built from the book but never sealed with its digest: a Build that was cut off, so built again.
   if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
   return flag.hash === digest(table) ? 'replace' : 'keep'
+}
+
+/**
+ * The read format a `rich` table is built in, stamped as `rulebook.format` (docs/design.md, Bold and
+ * paragraphs in Gift text): 1, the bold runs and paragraphs the book sets kept. A table read before
+ * has no stamp, and holds one flat paragraph.
+ */
+export const RICH_FORMAT = 1
+
+/** The per-Gift families read `rich` (gifts.mjs GIFT_PARTS): a Gift's Innate and Special Abilities. */
+export const RICH_FAMILIES = GIFT_PARTS.filter(p => p.rich && p.family).map(p => p.family)
+
+/**
+ * The tables an older version built flat: of a rich family, built from the book, unedited since
+ * (`status` replace, so a Build would rebuild them, nothing of the GM's lost) and without the stamp.
+ * Pure: `tables` are { family, format, built, status }.
+ */
+export const staleRich = tables => (tables ?? []).filter(t => RICH_FAMILIES.includes(t.family) && t.built &&
+  t.status === 'replace' && !((Number(t.format) || 0) >= RICH_FORMAT))
+
+/** The world's tables staleRich finds. */
+export const staleRichTables = () => staleRich((game.tables ?? []).filter(t => t.getFlag(FLAG_SCOPE, 'rulebook')).map(t => ({
+  name: t.name, family: t.getFlag(FLAG_SCOPE, 'family'), format: t.getFlag(FLAG_SCOPE, 'rulebook')?.format, built: true, status: statusOf(t)
+})))
+
+/**
+ * Tell the active GM, once a login, that Gift ability tables were built flat by an older version and
+ * a Build keeps the book's bold and paragraphs (the maintainer's ask, 2026-12-04: a world built on
+ * 0.2.0 showed no bold and nothing said why). Nothing is read or written by itself.
+ */
+export const noticeStaleRich = () => {
+  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return 0
+  const stale = staleRichTables()
+  if (stale.length) ui.notifications.warn(plural('PUMPKINCOACH.Import.Stale', stale.length), { permanent: true })
+  return stale.length
 }
 
 /**
@@ -182,7 +223,7 @@ export const writeTables = async (tables, { links = {} } = {}) => {
         family: t.family ?? null,
         gift: t.gift ?? null,
         giftKey: t.giftKey ?? null,
-        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null }
+        rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null, ...(t.rich ? { format: RICH_FORMAT } : {}) }
       }
     }
     let table = worldTableFor(t)

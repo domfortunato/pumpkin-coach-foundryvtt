@@ -9,7 +9,7 @@ import { GeneratorApp } from './chargen/generator-app.mjs'
 import { SOURCES } from './rulebook/catalogue.mjs'
 import { ImportApp } from './rulebook/import-app.mjs'
 import { readRulebookTables } from './rulebook/reader.mjs'
-import { worldTable, worldTableByKey } from './rulebook/world-tables.mjs'
+import { noticeStaleRich, worldTable, worldTableByKey } from './rulebook/world-tables.mjs'
 import { worldCharacters } from './rulebook/world-actors.mjs'
 import { worldItems } from './rulebook/world-items.mjs'
 import { registerShowPageQuery, showRulebookPage, upgradeRulebookShown, worldRulebook } from './rulebook/world-journal.mjs'
@@ -417,6 +417,8 @@ Hooks.once('ready', () => {
   upgradeRulebookShown().catch(err => console.warn('Pumpkin Coach | the Rulebook upgrade failed', err))
   // The active GM makes sure of the portrait folder and scans it (portraits/folder.mjs).
   scanOnReady()
+  // The active GM is told of Gift ability tables an older version built flat (rulebook/world-tables.mjs).
+  try { noticeStaleRich() } catch (err) { console.warn('Pumpkin Coach | the table format check failed', err) }
   const mod = game.system
   game.pumpkinCoach = {
     version: mod.version,

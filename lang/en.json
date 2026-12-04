@@ -129,6 +129,10 @@
       "CharactersShort": "Read {n} of the {expected} expected: check the box against the book.",
       "ItemsDone": "Rulebook items: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "ItemsKept": "Items kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
+      "Stale": {
+        "one": "Pumpkin Coach: {n} Gift ability table was built by an older version, as one plain paragraph. Build it again in the import window (the button at the foot of the Rollable Tables) to keep your book's bold words and paragraphs.",
+        "other": "Pumpkin Coach: {n} Gift ability tables were built by an older version, as one plain paragraph each. Build them again in the import window (the button at the foot of the Rollable Tables) to keep your book's bold words and paragraphs."
+      },
       "CopiesRepaired": {
         "one": "{n} thing a character carries had its description cut short, and now reads in full.",
         "other": "{n} things characters carry had their description cut short, and now read in full."
