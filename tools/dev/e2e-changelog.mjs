@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-/* global game, document */
+/* global CONST, game, document */
 // dev:changelog: the change log, between the GM's client and a player's. The player's change to her
 // own Princess (Heart Points, a ticked box) posts exactly one card, from her client, whispered to her
-// and the GM (not to a player who may not see the Princess), its lines written in the reader's view;
+// and the GM (not to a player who may only see the Princess, nor one who may not), its lines written
+// in the reader's view;
 // a thing added and taken away is told; reordering her things posts nothing, nor does a purchase in
 // the market (it has its own card); with the switch off nothing is told. Counts and keys only.
 import { PROBE_TAG, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
@@ -13,8 +14,10 @@ try {
   p.cleanup(() => sweep(gm))
   const owner = await probeUser(p, gm, 'owner')
   const stranger = await probeUser(p, gm, 'stranger')
+  const watcher = await probeUser(p, gm, 'watcher')
   const id = await rolledPrincess(p, gm, 'logged', { owner: owner.id })
   if (!id) throw new Error('the generator made no Princess to change')
+  await gm.evaluate(({ id, watcher }) => game.actors.get(id).update({ [`ownership.${watcher}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER }, { pcSilent: true }), { id, watcher: watcher.id })
   const was = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'change-log'))
   p.cleanup(() => gm.evaluate((v) => game.settings.set('pumpkin-coach', 'change-log', v), was))
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'change-log', true))
@@ -40,7 +43,7 @@ try {
   const gmId = await gm.evaluate(() => game.user.id)
   p.check(got.length === 1, 'a player\'s change posts exactly one card', got.length)
   p.check(got[0]?.author === owner.id, "the card is posted by the player's own client", got[0]?.author)
-  p.check(got[0]?.whisper.includes(owner.id) && got[0]?.whisper.includes(gmId) && !got[0]?.whisper.includes(stranger.id), 'it is whispered to her player and the GM, not to a player who may not see her', got[0]?.whisper.length)
+  p.check(got[0]?.whisper.includes(owner.id) && got[0]?.whisper.includes(gmId) && !got[0]?.whisper.includes(stranger.id) && !got[0]?.whisper.includes(watcher.id), 'it is whispered to her player and the GM, not to a player who may only see her nor one who may not', got[0]?.whisper.length)
   p.check(got[0]?.kinds.includes('field:hp') && got[0]?.kinds.includes('tick:ailment.weary'), 'it tells her Heart Points and the ticked box', got[0]?.kinds)
   const lines = await gm.evaluate((mid) => document.querySelectorAll(`#sidebar [data-message-id="${mid}"] .pc-change-log li`).length, got[0]?.id)
   p.check(lines === 2, "the GM's chat shows the card's two lines", lines)

@@ -749,7 +749,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   makes to a Princess (Heart Points and their maximum, the Virtues, Armor, Level, the Ailment,
   Trauma, Heart Dice and Gift Dice ticks, things added or taken away, a thing's quantity or name;
   the user's pick, never story text, descriptions or the list's order) is told in a chat card
-  whispered to everyone with Observer or better. Only the client that made the change posts, so a
+  whispered to the GMs and her owners (the user's ruling, 2026-12-04: not to a player who may only
+  see her; it was Observer or better until then). Only the client that made the change posts, so a
   change is told once: **the very tab**, by a mark its pre-hooks put in the operation's options
   (`scripts/tab-mark.mjs`; review #5: another tab of the same user receives the same options and the
   same `userId`, so a user logged in twice posted every card twice; encumbrance uses the same mark);

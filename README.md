@@ -55,7 +55,7 @@ The Game Master sees a welcome window when they log in to a world created with P
 | Other Characters | The import also reads the monsters and other characters the books give stats for and, after your review, builds each as a character in an **Other Characters** folder, a subfolder for each adventure: Heart Points, Save, Armor, notes, its attacks with their dice, and an icon. A character you have edited is never overwritten. | your books |
 | Marketplace | **A shop** stocked from your tables and from any roll table you name "Market: …", priced by the rulebook's tiers, with your own price for any item a click away. A Princess pays in the coins her kit gave her. | the tables |
 | Giving | **Give an item** to another Princess: an offer card in the chat that her owner accepts or declines, with no Game Master needed. | nothing |
-| Change log | **Changes to a Princess are logged in the chat**, in a card whispered to everyone who can see her. | nothing |
+| Change log | **Changes to a Princess are logged in the chat**, in a card whispered to the Game Masters and her owners. | nothing |
 | Game Master's dashboard | **A window full of tools for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons) and a Tables page (every roll table, to roll, show the players, or open). | nothing |
 
 Create a Princess, the Marketplace, Giving, the Change log and the Game Master's dashboard each have their own switch in the system's settings.

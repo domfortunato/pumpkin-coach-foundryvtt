@@ -1,7 +1,8 @@
 /* global CONFIG, HTMLElement, Hooks, document, foundry, game */
 /**
  * The change log (Air Bladder's, ported at the user's ask, 2026-11-30): a change a user makes to a
- * Princess (audit.mjs says which) is told in a chat card whispered to everyone who may see her.
+ * Princess (audit.mjs says which) is told in a chat card whispered to the GMs and her owners (the
+ * maintainer's ruling, 2026-12-04: a player who may only see her is not told).
  *
  * Only the client that made the change posts, so a change is told once however many are connected;
  * a GM's client never posts for someone else's change. The system's own writes, which post cards of
@@ -77,7 +78,7 @@ const flush = async id => {
   pending.delete(id)
   if (!job?.entries.length || !changeLogEnabled()) return
   const actor = job.actor
-  const whisper = whisperTo(game.users.filter(u => actor.testUserPermission(u, 'OBSERVER')).map(u => u.id))
+  const whisper = whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id))
   const data = { user: game.user.id, userName: game.user.name, entries: job.entries }
   try {
     const ChatMessage = CONFIG.ChatMessage.documentClass
