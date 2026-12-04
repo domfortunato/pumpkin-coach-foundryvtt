@@ -1404,7 +1404,8 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
 - **Healing.** A thing with uses and a die, rolled by its Princess, is taken for a remedy: its card
   has a Heal button for whoever rolled it (or a GM), once, which adds the roll to her Heart Points
   up to her maximum. A spell's card has none yet.
-- **First aid** is a button under the Heart Points bar while she is at 0: any other Princess tests
+- **First aid** takes the place of the Heart Points bar's step down while she is at 0 (the step has
+  nothing to take there, and a button of its own under the bar made the page scroll): any other Princess tests
   WITS (the roll speaks as her), or a box says a healing kit or a healing talent is used and nothing
   is rolled (talents and kits are not modelled, so it is the table's word). Success puts her at 1.
 - **An Ailment sets disadvantage as the default** of a Virtue test and of an attack with that

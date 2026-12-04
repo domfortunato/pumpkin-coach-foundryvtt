@@ -32,7 +32,8 @@
       <div class="pc-hp-head"><span></span><span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HpCurrent"}} / {{localize "PUMPKINCOACH.Sheet.HpMax"}}</span></div>
       <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp"{{#if hpTip}} data-pc-tip-text="{{hpTip}}"{{/if}}>
         <div class="pc-hp-label">
-          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
+          {{!-- At 0 the step down has nothing to take: first aid stands in its place (sheet/damage.mjs). --}}
+          {{#if editable}}{{#if firstAid}}<button type="button" class="pc-hp-step pc-first-aid" data-action="firstAid" aria-label="{{localize 'PUMPKINCOACH.FirstAid.Button'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.FirstAid.Tip'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-kit-medical pc-step-sign" inert></i></button>{{else}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}{{/if}}
           <span class="pc-hp-word">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
           {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
         </div>
@@ -43,7 +44,6 @@
           <input type="number" name="system.hp.max" value="{{source.hp.max}}" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpMax'}}">
         </div>
       </div>
-      {{#if firstAid}}{{#if editable}}<button type="button" class="pc-button pc-inline pc-first-aid" data-action="firstAid" data-tooltip-text="{{localize 'PUMPKINCOACH.FirstAid.Tip'}}"><i class="fa-solid fa-kit-medical" inert></i> {{localize "PUMPKINCOACH.FirstAid.Button"}}</button>{{/if}}{{/if}}
     </div>
     <div class="pc-under-col">
       <div class="pc-armor-row" data-pc-tip="armor">

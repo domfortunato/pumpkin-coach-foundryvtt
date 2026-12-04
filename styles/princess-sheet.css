@@ -1271,7 +1271,6 @@
 .pc-chat .pc-chat-alert { margin-top: 2px; font-weight: 600; color: var(--pc-failure); }
 .pc-dialog .pc-ailing { font-style: italic; }
 .pc-dialog .pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
-.pc-sheet .pc-first-aid { margin-top: 6px; }
 .pc-dashboard .pc-damage.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
 .pc-dashboard .pc-damage fieldset.pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .pc-dashboard .pc-damage #pc-damage-roll { align-self: flex-start; }

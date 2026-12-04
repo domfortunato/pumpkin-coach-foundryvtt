@@ -992,7 +992,7 @@
     },
     "FirstAid": {
       "Button": "Give first aid",
-      "Tip": "She is at 0 Heart Points: a friend can bring her back to 1.",
+      "Tip": "Give first aid: she is at 0 Heart Points, and a friend can get her to 1.",
       "Title": "First aid: {name}",
       "Ask": "A friend tests WITS: a success puts her at 1 Heart Point. A healing kit or a healing talent does it with no roll.",
       "Who": "Her helper",

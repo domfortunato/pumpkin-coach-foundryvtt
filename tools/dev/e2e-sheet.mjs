@@ -707,12 +707,15 @@ try {
     return row ? { item: row.dataset.itemId, formula: row.querySelector('[data-action="itemRoll"]')?.textContent.trim() ?? '' } : null
   })
   let attack = null
+  let ailing = false
   if (weaponRow) {
     await sheet.locator(`.pc-item[data-item-id="${weaponRow.item}"] .pc-attack`).first().click()
     const normalButton = page.locator('dialog button[data-action="normal"], .application.pc-dialog button[data-action="normal"]').first()
     await normalButton.waitFor({ state: 'visible', timeout: scaled(10000) })
     const checked = await page.evaluate(() => document.querySelector('input[name="virtue"]:checked')?.value ?? null)
-    // Enter on the Virtue submits the plain roll: the only submit button, so never advantage.
+    // Enter on the Virtue submits the plain roll: the only submit button, so never advantage. With the
+    // Ailment that weighs on that Virtue (a rolled Princess may be Weary from her load), disadvantage is the default.
+    ailing = await page.evaluate(({ id, virtue }) => Boolean(game.actors.get(id).system.ailments?.[{ resolve: 'weary', grace: 'woozy' }[virtue]]), { id, virtue: checked })
     await page.locator('input[name="virtue"]:checked').first().press('Enter')
     attack = await until(page, () => {
       const m = game.messages.contents.slice(-5).reverse().find(m => String(m.flavor ?? '').includes('pc-chat-attack'))
@@ -724,8 +727,8 @@ try {
   }
   const die = weaponRow?.formula.match(/d\d+/)?.[0] ?? '?'
   p.check(Boolean(attack) && ['resolve', 'grace'].includes(attack.checked) && attack.virtue === attack.checked &&
-    attack.d20 === '1d20' && attack.rolls === (attack.success ? 2 : 1) && (!attack.success || attack.damage.includes(die)),
-  "a weapon's d20 tests the Virtue chosen (Enter on it rolls plain, not with advantage) and, on a hit, rolls its damage on the same card", { weaponRow, attack })
+    attack.d20 === (ailing ? '2d20kh' : '1d20') && attack.rolls === (attack.success ? 2 : 1) && (!attack.success || attack.damage.includes(die)),
+  "a weapon's d20 tests the Virtue chosen (Enter on it rolls plain, or with disadvantage under its Ailment, never with advantage) and, on a hit, rolls its damage on the same card", { weaponRow, attack, ailing })
   // Dropped on the hotbar, the weapon asks at hand or ranged and becomes a macro of that attack, with a
   // weapon's picture; run, it opens the attack with that Virtue chosen.
   let hotbar = null
