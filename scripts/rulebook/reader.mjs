@@ -56,7 +56,9 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
       if (!isPdf(path)) continue
       const url = URL.parse(path) ? path : foundry.utils.getRoute(path)
       // The loading task is what gets destroyed: pdf.js 6 (Foundry 14.371) dropped the document's own destroy().
-      tasks[id] = lib.getDocument({ url })
+      // fontExtraProperties: without it the browser's pdf.js keeps a face's real name in its worker,
+      // and no run could be told bold (tables.mjs fontNames).
+      tasks[id] = lib.getDocument({ url, fontExtraProperties: true })
       docs[id] = await tasks[id].promise
       read[id] = { pages: docs[id].numPages }
     }

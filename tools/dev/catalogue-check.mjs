@@ -58,7 +58,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(pdfjsDir, 'pdf.wor
 const tasks = {}
 const docs = {}
 for (const [id, file] of Object.entries(paths)) {
-  tasks[id] = pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)) })
+  tasks[id] = pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), fontExtraProperties: true })
   docs[id] = await tasks[id].promise
   console.log(`${id}: ${docs[id].numPages} pages (the catalogue was read from ${SOURCES[id].pdfPages}), offset ${offsets[id]}`)
 }

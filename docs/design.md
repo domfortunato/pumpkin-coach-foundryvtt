@@ -1127,7 +1127,9 @@ stored as one `<p>`, and the sheet read it back as plain text.
 - **Bold is the face's real name** (`isBoldFace`: heavy, bold or black in it, the subset prefix
   dropped). pdf.js names a face only once the page's drawing has loaded it, so the reader asks for
   a page's operator list when a rich table needs that page, and only then (`fontNames`); a face it
-  cannot name is not bold.
+  cannot name is not bold. The books are opened with `fontExtraProperties`: without it the
+  browser's build keeps the name in its worker (Node's does not, so the check tool saw bold where
+  the first browser read saw none).
 - **The marks, the maintainer's pick**: a bold run stands between two `**`, and ` // ` starts a
   paragraph (the mark the stat blocks' review already used). One row stays one line, so the review
   and `parseRows` did not change; the review says what the marks mean above a rich table.
