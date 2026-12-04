@@ -669,7 +669,11 @@ change and the content policy, which every note here assumes ("see Content polic
   address or by Browse showed nowhere): one that is none of the strip's comes first, selected
   (`withCurrent`), unless it is core's default icon; the picked thumbnail is scrolled into view
   after each render, moving the strip as little as it can (`stripScroll`), and the strip keeps its
-  place across renders (the part's `scrollable`).
+  place across renders (the part's `scrollable`). **Her portrait beside the strip** (the maintainer's
+  pick, 2026-12-04, of three live trials: 112px beside the strip, 128px above it, the head shown on
+  Creation): the head is hidden on the Creation page, so a 112px copy of her portrait, in the head's
+  frame and with its die and list corner buttons, stands left of the strip; the strip keeps its
+  height. Its die has no `pc-portrait-roll` class, which names the head's alone.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page still shows all four, the locked ones grey.

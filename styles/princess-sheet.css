@@ -862,13 +862,17 @@
 .pc-sheet .pc-item-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; height: auto; min-height: 28px; }
 /* The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): a row that scrolls
    sideways, the current picture ringed in the theme's colour. */
-.pc-sheet .pc-portrait-strip { display: flex; flex-direction: column; gap: 6px; }
+/* Option A of the maintainer's three trials (2026-12-04): her portrait at 112px beside the strip. */
+.pc-sheet .pc-portrait-strip { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.pc-sheet .pc-chargen-portrait { width: 112px; height: 112px; }
+.pc-sheet .pc-chargen-portrait-img { display: block; width: 112px; height: 112px; border: 2px solid var(--pc-accent); border-radius: 5px; object-fit: cover; background: var(--pc-field); cursor: pointer; }
+.pc-sheet .pc-strip-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pc-sheet .pc-strip-row { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px 6px; }
 .pc-sheet .pc-strip-choice { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--pc-field); overflow: hidden; cursor: pointer; }
 .pc-sheet .pc-strip-choice img { display: block; width: 100%; height: 100%; object-fit: cover; border: none; }
 .pc-sheet .pc-strip-choice:hover, .pc-sheet .pc-strip-choice:focus-visible { border-color: var(--pc-accent); }
 .pc-sheet .pc-strip-choice.pc-selected { border-color: var(--pc-accent); box-shadow: 0 0 0 2px var(--pc-accent); }
-.pc-sheet .pc-portrait-strip > .pc-button { align-self: flex-start; }
+.pc-sheet .pc-strip-col > .pc-button { align-self: flex-start; }
 /* Show in the chat (the maintainer's ask, 2026-12-04): an icon at the row's end, or a card's corner,
    unseen until the row or card is hovered or holds the keyboard's focus. It keeps its place, so
    nothing moves when it shows. */

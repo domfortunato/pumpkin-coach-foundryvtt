@@ -6,7 +6,7 @@
 
 - 2026-12-04: Heart Dice now come from three sources in one pool: Level dice (one a level, and the extra one a Gift grants), a Bonus Die the Game Master gives, and up to five Self-Care dice. The Game Master's "Award Self-Care Dice" toggle on the dashboard's Party page sets every Princess's Self-Care dice back to 0 and lets players set theirs, 0 to 5; turning it off locks them. A roll spends Self-Care dice first, then the Bonus Die, then the Level dice, and a Rest gives back only the Level dice. This replaces the "Players set their Heart Dice" setting and the dashboard's New session. On the Virtues page the portrait is smaller and the Heart Dice sit in three labelled groups under their title.
 
-- 2026-12-04: on the Creation page, the strip of portraits shows the one she has: a picture picked from a subfolder, by its address or by Browse comes first in the strip, selected, and a picked one far along the strip is scrolled into view.
+- 2026-12-04: on the Creation page, the strip of portraits shows the one she has: a picture picked from a subfolder, by its address or by Browse comes first in the strip, selected, and a picked one far along the strip is scrolled into view. Her portrait stands beside the strip, with the die and the list on its corner.
 
 - 2026-12-04: Item Piles: a new kind of actor for a chest, a cart or a heap by the road, which the Game Master fills and the party empties once given Owner. Each thing on a Princess's Purse has a Drop button that leaves it in the party's Dropped Item Pile, with an optional note of where; a Game Master must be logged in for it. A thing on a sheet you may not change can no longer be dragged off it as a copy. The "Item piles and Drop" setting turns it all off.
 

@@ -14,13 +14,24 @@
   {{#if portraitStrip.length}}
   {{!-- Her portrait, picked here while she is made: a click sets it, More… opens the whole picker. --}}
   <div class="pc-block pc-portrait-strip">
-    <div class="pc-label">{{localize "PUMPKINCOACH.Chargen.Portrait"}}</div>
-    <div class="pc-strip-row">
-      {{#each portraitStrip}}
-      <button type="button" class="pc-strip-choice{{#if selected}} pc-selected{{/if}}" data-action="stripPortrait" data-src="{{src}}" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" data-tooltip-text="{{label}}"><img src="{{src}}" alt=""></button>
-      {{/each}}
+    {{!-- The portrait she has, as the head shows it (the head is hidden on this page), with its two
+          corner buttons: the die (pc-portrait-roll stays the head's alone) and the list. --}}
+    <div class="pc-portrait pc-chargen-portrait">
+      <img class="pc-chargen-portrait-img" src="{{actor.img}}" alt="{{actor.name}}" data-action="editPortrait" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Portrait'}}">
+      <span class="pc-portrait-buttons">
+        {{#if hasPortraits}}<button type="button" class="pc-portrait-btn" data-action="rollPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Roll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Roll'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
+        <button type="button" class="pc-portrait-btn" data-action="editPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Title'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Title'}}"><i class="fa-solid fa-list-ul" inert></i></button>
+      </span>
     </div>
-    <button type="button" class="pc-button pc-inline" data-action="editPortrait"><i class="fa-solid fa-images" inert></i> {{localize "PUMPKINCOACH.Chargen.MorePortraits"}}</button>
+    <div class="pc-strip-col">
+      <div class="pc-label">{{localize "PUMPKINCOACH.Chargen.Portrait"}}</div>
+      <div class="pc-strip-row">
+        {{#each portraitStrip}}
+        <button type="button" class="pc-strip-choice{{#if selected}} pc-selected{{/if}}" data-action="stripPortrait" data-src="{{src}}" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" data-tooltip-text="{{label}}"><img src="{{src}}" alt=""></button>
+        {{/each}}
+      </div>
+      <button type="button" class="pc-button pc-inline" data-action="editPortrait"><i class="fa-solid fa-images" inert></i> {{localize "PUMPKINCOACH.Chargen.MorePortraits"}}</button>
+    </div>
   </div>
   {{/if}}
   <div class="pc-block pc-items pc-steps">

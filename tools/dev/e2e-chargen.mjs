@@ -187,7 +187,9 @@ try {
       const chosen = row?.querySelector('.pc-strip-choice.pc-selected')
       const r = row?.getBoundingClientRect()
       const c = chosen?.getBoundingClientRect()
-      return { first: row?.querySelector('.pc-strip-choice')?.dataset.src ?? null, chosen: chosen?.dataset.src ?? null, inView: Boolean(r && c && c.left >= r.left - 1 && c.right <= r.right + 1), srcs: [...(row?.querySelectorAll('.pc-strip-choice') ?? [])].map(b => b.dataset.src) }
+      const shown = a.sheet.element?.querySelector('.pc-chargen-portrait-img')
+      const box = shown?.getBoundingClientRect()
+      return { preview: shown?.getAttribute('src') === a.img && Math.round(box?.width ?? 0) === 112 && box.right <= (r?.left ?? 0), first: row?.querySelector('.pc-strip-choice')?.dataset.src ?? null, chosen: chosen?.dataset.src ?? null, inView: Boolean(r && c && c.left >= r.left - 1 && c.right <= r.right + 1), srcs: [...(row?.querySelectorAll('.pc-strip-choice') ?? [])].map(b => b.dataset.src) }
     }
     const outside = 'systems/pumpkin-coach/art/game-icons/stack.svg'
     await a.update({ img: outside })
@@ -196,11 +198,12 @@ try {
     await a.update({ img: last })
     const two = await look()
     await a.sheet.close({ animate: false })
-    return { id: a.id, outside: one.first === outside && one.chosen === outside, far: two.chosen === last && two.inView, count: one.srcs.length }
+    return { id: a.id, preview: one.preview && two.preview, outside: one.first === outside && one.chosen === outside, far: two.chosen === last && two.inView, count: one.srcs.length }
   }, `${PROBE_TAG} strip`)
   if (strip?.id) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), strip.id))
   p.check(strip?.outside, "a portrait from outside the Creation page's strip shows first in it, selected", strip)
   p.check(strip?.far, 'the portrait picked far along the strip is scrolled into view', strip)
+  p.check(strip?.preview, 'her portrait shows at 112px beside the strip, the picture she has', strip)
   // Made as core's Create Actor makes her (the sheet drawn after the creation): the dialog waits for her
   // sheet and opens in front of it, with two buttons, Randomly Generate the default; closing it leaves
   // her blank and marked, and a copy made by core's Duplicate is not asked about.
