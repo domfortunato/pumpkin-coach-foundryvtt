@@ -55,15 +55,39 @@ export const tokenSegments = (text, { sum, dice }) => {
 }
 
 /**
+ * The rules' own terms a Gift's words are drawn bold for (docs/design.md, Rules terms in bold): the
+ * two placeholders, a SAVE, the ranges, Armor as the books capitalise it (the number, not the thing
+ * worn), a curse, and advantage or disadvantage on a roll (followed by "on", so the plain word is
+ * left alone). Terms of the rules, matched in whatever the GM's table holds.
+ */
+const TERMS = /\[\s*(?:SUM|DICE)\s*\]|\bSAVEs?\b|\bNearby\b|\bStone['’]s Throw\b|\bOver Yonder\b|\bArmor\b|\b[Cc]urses?\b|\b(?:[Dd]is)?[Aa]dvantage\b(?=\s+on\b)/g
+
+/** A plain run cut at each rules term, the terms bold; a run already bold, or a token, is left whole. */
+export const boldTerms = run => {
+  if (run.token || run.bold) return [run]
+  const out = []
+  const s = String(run.text ?? '')
+  let at = 0
+  for (const m of s.matchAll(TERMS)) {
+    if (m.index > at) out.push({ text: s.slice(at, m.index), bold: false })
+    out.push({ text: m[0], bold: true })
+    at = m.index + m[0].length
+  }
+  if (at < s.length) out.push({ text: s.slice(at), bold: false })
+  return out
+}
+
+/**
  * Marked words (rulebook/tables.mjs BOLD, PARA) as what a page or a card draws: paragraphs of runs,
  * each `{ text, bold }`; with `tokens` ({ sum, dice }), each [SUM] and [DICE] a `{ token, value }`
- * run of its own, as tokenSegments gives them. Words without marks are one paragraph.
+ * run of its own, as tokenSegments gives them. Words without marks are one paragraph. The rules'
+ * terms in the plain words are bold runs too (boldTerms).
  * @param {string} marked
  * @param {{sum: number|string, dice: number|string}} [tokens]
  */
 export const textBlocks = (marked, tokens = null) => markedBlocks(marked).map(runs => runs.flatMap(run => {
-  if (!tokens) return [run]
-  return tokenSegments(run.text, tokens).map(s => (s.token ? s : { text: s.text, bold: run.bold }))
+  if (!tokens) return boldTerms(run)
+  return tokenSegments(run.text, tokens).flatMap(s => (s.token ? [s] : boldTerms({ text: s.text, bold: run.bold })))
 }))
 
 /**

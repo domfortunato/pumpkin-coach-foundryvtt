@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
+
 - 2026-12-04: a Weary unticked while a Princess carries too much stays unticked until she picks up more weight. A weightless thing, or putting something down, no longer ticks it again.
 
 - 2026-12-04: the Game Master may add a Heart Die to a failed test once with each Princess, not once in all, so a GM running several Princesses can help with each. Each player still adds one die to a roll, and none to a roll of their own Princess's.

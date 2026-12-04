@@ -94,8 +94,18 @@ test('the free Heart Dice count is held to 1 to 5, and is her level while unset'
 })
 
 test('marked words as paragraphs of runs, with and without the tokens filled', () => {
-  expect(textBlocks('Whisk eggs. // **Fold:** in [SUM] spoons.')).toEqual([[{ text: 'Whisk eggs.', bold: false }], [{ text: 'Fold:', bold: true }, { text: ' in [SUM] spoons.', bold: false }]])
+  expect(textBlocks('Whisk eggs. // **Fold:** in [SUM] spoons.')).toEqual([[{ text: 'Whisk eggs.', bold: false }], [{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { text: '[SUM]', bold: true }, { text: ' spoons.', bold: false }]])
   expect(textBlocks('**Fold:** in [SUM] spoons.', { sum: 6, dice: 2 })).toEqual([[{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { token: true, value: '6' }, { text: ' spoons.', bold: false }]])
   expect(textBlocks('Stir the porridge')).toEqual([[{ text: 'Stir the porridge', bold: false }]])
   expect(textBlocks('')).toEqual([])
+})
+
+test('the rules terms in plain words are bold runs; a bold run and a filled token are left whole', () => {
+  const bold = text => textBlocks(text).flat().filter(r => r.bold).map(r => r.text)
+  expect(bold('Cooks Nearby must SAVE or drop [DICE] ladles.')).toEqual(['Nearby', 'SAVE', '[DICE]'])
+  expect(bold("Add 2 to the cook's SAVEs and Armor; it ends a Curse or breaks the curse.")).toEqual(['SAVEs', 'Armor', 'Curse', 'curse'])
+  // Advantage only as the rule (on a roll); the worn thing, a cursed spoon and a pot nearby are plain words
+  expect(bold('You have advantage on whisking and disadvantage on frying.')).toEqual(['advantage', 'disadvantage'])
+  expect(bold('A big pot is an advantage. Wear no armor near the cursed spoon nearby.')).toEqual([])
+  expect(textBlocks('**Fold Nearby:** then SAVE [SUM].', { sum: 5, dice: 1 })).toEqual([[{ text: 'Fold Nearby:', bold: true }, { text: ' then ', bold: false }, { text: 'SAVE', bold: true }, { text: ' ', bold: false }, { token: true, value: '5' }, { text: '.', bold: false }]])
 })

@@ -1185,6 +1185,26 @@ stored as one `<p>`, and the sheet read it back as plain text.
 - Tables built before this hold one flat paragraph; Build reads them again (a table the GM edited
   is kept, as ever).
 
+### Rules terms in bold (2026-12-04)
+
+The maintainer's report, with two marked-up pictures of the Gifts page: words that should be bold
+were not. Both editions of the core book and both supplements were read for it: on the Gifts'
+pages the books set only an ability's parts in a bold face (the entry above), never the rules'
+terms. So the terms the maintainer marked are bold by the system's own doing, wherever a Gift's
+words are drawn.
+
+- **Which terms** (`TERMS` in `sheet/gift-lookup.mjs`), the kinds the maintainer marked, and their
+  like across every Gift read: the two placeholders, unfilled, in their brackets; a SAVE; the three
+  ranges; Armor with its capital (the number: the books write the worn thing small); a curse, either
+  case, as the noun; advantage and disadvantage only before "on" (the rule, not the plain word).
+  Heart Points, damage, lengths of time, Virtue tests and the Ailments were left unmarked in the
+  pictures and stay plain.
+- **Done as the words are drawn, not at Build** (`boldTerms`, inside `textBlocks`): the Gifts
+  page, the print page, the Gift Dice card and the ability card all take it from the one place, a
+  table built earlier needs no rebuild, and words a GM types get it too. Nothing is stored. A run
+  already bold and a filled placeholder are left whole.
+- Mishaps are not drawn through `textBlocks` and stay plain (the report named the abilities).
+
 ## The import (2026-11-29)
 
 One window (`import-app.mjs`, ApplicationV2): each book's path on the server (core's file picker,
