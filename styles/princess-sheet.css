@@ -885,7 +885,8 @@
 /* Her load against her RESOLVE: amber past it, red past double (the dashboard's tones). */
 .pc-sheet .pc-items-foot .pc-slots.pc-tone-warn { color: #9a6a1c; font-weight: 700; }
 .pc-sheet .pc-items-foot .pc-slots.pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
-.pc-sheet .pc-load-note { margin: 0 0 8px; }
+.pc-sheet .pc-load-note { margin: 0 0 8px; font-style: normal; }
+.pc-sheet .pc-load-note strong { font-weight: 700; }
 .pc-sheet .pc-load-note i { margin-right: 4px; font-style: normal; }
 .pc-sheet .pc-drag-hint { display: inline-flex; align-items: center; gap: 4px; }
 .pc-sheet .pc-drag-hint i { opacity: 0.7; }

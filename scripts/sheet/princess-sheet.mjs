@@ -99,6 +99,18 @@ const editable = fn => function (event, target) {
   return fn.call(this, event, target)
 }
 
+/**
+ * The Purse's encumbrance note as HTML: the language's sentence, escaped, with her RESOLVE and its
+ * number set bold in it (the maintainer's ask, 2026-12-04). The sentence names the place as
+ * {resolve}, so a translation keeps its own word order.
+ */
+const loadNote = ({ limit, max }) => {
+  const esc = foundry.utils.escapeHTML
+  const mark = '@@pc-resolve@@'
+  const resolve = `<strong>${esc(game.i18n.format('PUMPKINCOACH.Load.Resolve', { limit }))}</strong>`
+  return esc(game.i18n.format('PUMPKINCOACH.Load.Note', { resolve: mark, max })).replace(mark, resolve)
+}
+
 export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
     classes: ['pumpkin-coach', 'pc-sheet', RAILED],
@@ -357,6 +369,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her load against her RESOLVE while the GM's encumbrance setting is on (encumbrance.mjs): the
       // Purse's note and count, and the Virtues page's Encumbered chip.
       load: !limited && encumbranceOn() ? (actor.system.load ?? null) : null,
+      loadNote: !limited && encumbranceOn() && actor.system.load ? loadNote(actor.system.load) : '',
       features: this.#items(ITEM_TYPES.feature),
       // Her curses (curses.mjs): the Special page's fold, and the Virtues page's Cursed chip.
       curses: limited ? null : cursesView(actor, { editable: this.isEditable })

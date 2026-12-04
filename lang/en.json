@@ -898,7 +898,8 @@
       "Refused": "The help could not be written onto the test's card: the test no longer takes it, or this Princess has helped it already."
     },
     "Load": {
-      "Note": "Her RESOLVE ({limit}) is how many things she can hold at once. Travelling with more than that leaves her Weary, and double her RESOLVE ({max}) is the most she may ever hold. A thing counts 1 and a bulky one 2; coins and small trinkets count 0. The Weight column shows what each one counts.",
+      "Resolve": "RESOLVE ({limit})",
+      "Note": "Her {resolve} is how many things she can hold at once. Travelling with more than that leaves her Weary, and double her RESOLVE ({max}) is the most she may ever hold. A thing counts 1 and a bulky one 2; coins and small trinkets count 0. The Weight column shows what each one counts.",
       "Foot": "Carried {n} of {limit} (at most {max})",
       "Overloaded": "{name} carries {load}, more than double her RESOLVE ({max}): something has to stay behind."
     },
