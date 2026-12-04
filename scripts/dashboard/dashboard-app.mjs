@@ -13,7 +13,7 @@
  * `openDashboard` refuses anyone else. Each page keeps its own size; the window pops out with the
  * title bar's button, as the sheet does.
  */
-import { SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { MARKET_PREFIX } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
@@ -21,6 +21,7 @@ import { PartyPage, partyContext } from './party.mjs'
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
+import { showRulebookPage } from '../rulebook/world-journal.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -58,6 +59,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     actions: {
       rollTable: Dashboard.#onRollTable,
       showTable: Dashboard.#onShowTable,
+      showPage: Dashboard.#onShowPage,
       openTable: Dashboard.#onOpenTable,
       openSheet: Dashboard.#onOpenSheet,
       partyBulk: Dashboard.#onPartyBulk,
@@ -105,7 +107,13 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       emptyText: L(`PUMPKINCOACH.Dashboard.Empty.${id}`),
       groups: groups[id].map(g => ({
         head: g.head == null ? null : (HEADS[g.head] ? L(HEADS[g.head]) : g.head),
-        tables: g.tables.map(t => ({ id: t.id, label: id === 'market' ? t.name.slice(MARKET_PREFIX.length).trim() || t.name : t.name, icon: TAB_ICONS[id] }))
+        tables: g.tables.map(t => ({
+          id: t.id,
+          label: id === 'market' ? t.name.slice(MARKET_PREFIX.length).trim() || t.name : t.name,
+          icon: TAB_ICONS[id],
+          // A book's table shows its page of the Rulebook compendium (rulebook/world-journal.mjs).
+          book: Boolean(t.flags?.[FLAG_SCOPE]?.rulebook?.source)
+        }))
       }))
     }))
     context.modes = Object.entries(CONFIG.ChatMessage.modes).map(([value, cfg]) => ({ value, label: L(cfg.label), selected: value === DEFAULT_MODE }))
@@ -199,6 +207,14 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     const table = game.tables.get(target.closest('[data-table]')?.dataset.table)
     if (!table) return ui.notifications.warn('PUMPKINCOACH.Dashboard.NoTable', { localize: true })
     await this.#whileDisabled(target, () => showTable(table))
+  }
+
+  /** The book: the table's page of the Rulebook compendium, shown to the players at the table's own page. */
+  static async #onShowPage (_event, target) {
+    const table = game.tables.get(target.closest('[data-table]')?.dataset.table)
+    if (!table) return ui.notifications.warn('PUMPKINCOACH.Dashboard.NoTable', { localize: true })
+    const { source, section = null, page = null } = table.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
+    await this.#whileDisabled(target, () => showRulebookPage({ source, section, page }))
   }
 
   static #onOpenTable (_event, target) {

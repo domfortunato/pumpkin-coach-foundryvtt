@@ -692,6 +692,36 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
   the rows. Probe `dev:dashboard`.
+- **The Rulebook compendium** (the user's ask, 2026-12-03; `rulebook/world-journal.mjs`,
+  `rulebook/book-pages.mjs` pure, `rulebook/rulebook-sheet.mjs`). The user's choices: core's PDF
+  viewer opened at the page (not extracted text, whose layout breaks, nor page images, which would
+  put copies of the book on the server), shown to players from three places. Build makes a world
+  JournalEntry pack, `world.pumpkin-coach-rulebook` ("Rulebook"), one entry per book whose PDF is
+  set (flag key `book:<id>`, its name kept), each page core's `pdf` type with `src` the book's path as
+  set: the whole book (section `book`, PDF page 1) and one per section at the first printed page any
+  of its tables or stat blocks stands on (`bookPages`; a Gift's own tables fold into the Gifts', an
+  adventure starts at the page its title is read from), named in the user's language (an adventure by
+  its title read). The pack's ownership is `PLAYER: NONE` (the GM shows pages; Foundry's compendium
+  ownership can open it), and it is locked after each Build, unlocked while one writes. Pages keep
+  the never-overwrite rule: key `<source>:<section>`, `hash` a digest of name, file and heading
+  level, rewritten only while it matches, a renamed page kept and reported, a section no longer read
+  losing its page only while unchanged. Its failure is reported apart and leaves the tables built.
+  **Its pages have this system's sheet**, `RulebookPageSheet`, named by each page's
+  `flags.core.sheetClass` and no default (the GM's own PDF pages stay core's): core's PDF sheet
+  passes the viewer only the file, and pdf.js reopens a PDF where that browser last left it, so the
+  sheet returns the params with `#page=N` after them (core stringifies them in both its places), N
+  being a shown page's start (`takeStart`) or the section's printed page plus the book's offset read
+  as it opens (so a changed offset needs no rebuild); in view mode it loads the PDF at once.
+  **Showing**: core's own Show Players works on a compendium page (`Journal.show` with force gives a
+  temporary Observer, nothing written) and opens it at its section; the dashboard's book button on a
+  table with the `rulebook` flag, and a GM-only title bar button on an item with one, open it at the
+  table's or item's own printed page. A page number cannot ride core's show socket (it carries only a
+  uuid), so they go over this system's user query `pumpkin-coach.showPage` (answered only when the
+  server says a GM asked, and only for a uuid in the pack), which leaves the start page and then calls
+  **`Journal._showEntry(uuid, true)`: core's `@internal` receiver of its own show socket, used on
+  purpose** so the page opens exactly as a core show does (single-page mode, the temporary Observer).
+  A shown player has the whole PDF in the viewer, as they could already fetch the file: the guide
+  says so.
 - **The books' stat blocks are built as characters, in Other Characters** (the maintainer's ask,
   2026-12-02; Part 2 of that day's plan). The catalogue's `MONSTER_SPECS` holds one spec per
   adventure (structure only: printed pages and an expected count): the core book's monster pages, the
@@ -779,7 +809,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   module does and the three things to do first, with where each stands in this world.
   The guide is a window anyone may open from the module's settings, a template in English
   (`templates/guide.hbs`) that explains the module and links to the shop; it carries nothing of
-  the book, and no compendium pack is involved.
+  the book, and no compendium pack is involved (the Rulebook compendium is made in each world by its
+  Build, from that world's own PDFs).
 - **The marketplace sells at the book's price tiers, and the GM's prices win** (user, 2026-11-30;
   `scripts/market/`). The book prices gear in six tiers (an amount each, with a line of what sells
   at it), not per item; the user's text-only edition of the book showed them, and they are on a

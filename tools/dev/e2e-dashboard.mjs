@@ -6,8 +6,9 @@
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
-// the table's window and posts a public card. Counts and keys only: no row of a table is printed.
-import { systemScript, probe, rolledPrincess, scaled, sweep, until } from './lib.mjs'
+// the table's window and posts a public card; a book's table shows its page of the Rulebook
+// compendium, opening the PDF at the table's own page. Counts and keys only: no row of a table is printed.
+import { closeRulebook, ensureRulebook, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
 try {
@@ -150,6 +151,28 @@ try {
   }, { since: before, tableId }, { timeout: scaled(10000) })
   p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
+
+  // The book: a Rollers table's page of the Rulebook compendium, at the table's own page.
+  const pages = await ensureRulebook(page)
+  p.cleanup(() => closeRulebook(page))
+  const rows = await page.evaluate(() => {
+    const t = document.querySelector('#pumpkin-coach-dashboard .pc-tables')
+    const count = tab => t.querySelectorAll(`.pc-tables-body > .tab[data-tab="${tab}"] [data-action="showPage"]`).length
+    return { book: count('book'), market: count('market'), yours: count('yours') }
+  })
+  p.check(pages > 0 && rows.book === tables?.book && rows.market === 0 && rows.yours === 0, "every Rollers table has the book's button, and no table of the GM's own", { pages, rows })
+  const rollers = win.locator('.pc-tables-body > .tab[data-tab="book"] .pc-tables-pair').first()
+  const want = await page.evaluate(async ({ id, rd }) => {
+    const f = game.tables.get(id).getFlag('pumpkin-coach', 'rulebook')
+    const { sourceOffset } = await import(rd)
+    return f.page + sourceOffset(f.source)
+  }, { id: await rollers.getAttribute('data-table'), rd: systemScript('rulebook/reader.mjs') })
+  await win.locator('.pc-tab-rail button[data-tab="tables"]').click()
+  await win.locator('.pc-tables-tabs [data-tab="book"]').click()
+  await rollers.locator('button[data-action="showPage"]').click()
+  const at = await rulebookOpenAt(page, want)
+  p.check(at === want, "the book's button opens the table's Rulebook page with the PDF at the table's own page", { want, at })
+  await closeRulebook(page)
 } catch (err) {
   await p.threw(err)
 }

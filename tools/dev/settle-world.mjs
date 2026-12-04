@@ -4,7 +4,8 @@
 // Game Master would have it: join as the Gamemaster, check the world runs this system,
 // point each book's setting at the GM's PDF in the `pumpkin-coach` folder of the
 // user data, build the tables, the books' characters and their magic items through the import window
-// (Read, every box ticked, Build) when any is missing, then wait until the world stops changing (its documents and world settings read the
+// (Read, every box ticked, Build) when any is missing, and the Rulebook compendium when it is (a
+// world built before it), then wait until the world stops changing (its documents and world settings read the
 // same for five seconds running).
 //
 //   FOUNDRY_URL=http://<host>:<port> node tools/dev/settle-world.mjs
@@ -123,6 +124,15 @@ try {
   if (tables.missing) throw new Error(`${tables.missing} of ${tables.specs} catalogued tables are still not built`)
   if (tables.unbuilt) throw new Error(`${tables.unbuilt} of ${tables.adventures} adventures still have no characters built`)
   if (!tables.items) throw new Error("the books' magic items are still not built")
+  // The Rulebook compendium (rulebook/world-journal.mjs): a world built before it has none; it needs
+  // no Read, only the books' paths.
+  const rulebook = await page.evaluate(async (wj) => {
+    const { worldRulebook, writeRulebook } = await import(wj)
+    if (!(await worldRulebook()).length) await writeRulebook()
+    return (await worldRulebook()).length
+  }, systemScript('rulebook/world-journal.mjs'))
+  console.log(`  note  ${rulebook} pages in the Rulebook compendium`)
+  if (!rulebook) throw new Error('the Rulebook compendium is still not built')
 
   // The world's state, cheaply: how many of each document, and every world setting's value.
   const state = () => page.evaluate(() => JSON.stringify({

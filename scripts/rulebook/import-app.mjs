@@ -13,6 +13,7 @@ import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shap
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
 import { itemCount, writeItems } from './world-items.mjs'
+import { writeRulebook } from './world-journal.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { numberList, plural } from '../i18n.mjs'
 
@@ -382,7 +383,21 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } catch (err) {
       console.error('Pumpkin Coach | building the books\' tables failed', err)
       ui.notifications.error('PUMPKINCOACH.Import.BuildFailed', { localize: true })
+      if (button) button.disabled = false
       return null
+    }
+    // The Rulebook compendium, a page per section of each book whose PDF is set (world-journal.mjs);
+    // the adventures' pages named by the titles just read. Its own failure leaves the tables built.
+    let book = null
+    try {
+      const titles = Object.fromEntries([
+        ...chosen.filter(t => t.sectionTitle).map(t => [t.section, t.sectionTitle]),
+        ...adventures.filter(a => a.title).map(a => [`adventure:${a.key}`, a.title])
+      ])
+      book = await writeRulebook({ titles })
+    } catch (err) {
+      console.error('Pumpkin Coach | building the Rulebook compendium failed', err)
+      ui.notifications.error('PUMPKINCOACH.Rulebook.Failed', { localize: true })
     } finally {
       if (button) button.disabled = false
     }
@@ -406,6 +421,10 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (people.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.CharactersKept', { format: { names: listOf(people.kept) } })
       if (people.removed.length) ui.notifications.info('PUMPKINCOACH.Import.CharactersRemoved', { format: { names: listOf(people.removed) } })
     }
+    if (book?.books) {
+      ui.notifications.info('PUMPKINCOACH.Rulebook.Done', { format: { created: book.created, replaced: book.replaced, kept: book.kept.length } })
+      if (book.kept.length) ui.notifications.warn('PUMPKINCOACH.Rulebook.Kept', { format: { names: listOf(book.kept) } })
+    }
     // The rows as built stay in the window: a correction made in a box is what the next Build writes too.
     // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build.
     this.#keepForm()
@@ -418,7 +437,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#drafts.delete(`c${a.i}`)
     }
     await this.render()
-    return { ...report, characters: people, items: things }
+    return { ...report, characters: people, items: things, rulebook: book }
   }
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONST, fromUuidSync, game, document, foundry */
+/* global CONST, fromUuid, fromUuidSync, game, document, foundry */
 // dev:import: the import window on the GM's three books, from the button at the foot of the Rollable
 // Tables sidebar. Read finds every catalogued table complete (nothing missing, nothing unread,
 // nothing doubled); a Build over the built world replaces each table in place (no new table, the same
@@ -11,6 +11,8 @@
 // and a picture; a rebuild replaces them in place and keeps one the GM has edited.
 // The books' magic things: Build makes them items, filed by table, each row of their tables linked;
 // and the creation tables' weapons and armor, each with its text.
+// The Rulebook compendium: Build makes it, locked and closed to players, one entry per book, a page
+// per section opening at its page with this system's sheet; a page the GM renamed is kept.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
@@ -22,6 +24,8 @@ try {
   const wt = systemScript('rulebook/world-tables.mjs')
   const wa = systemScript('rulebook/world-actors.mjs')
   const wi = systemScript('rulebook/world-items.mjs')
+  const wj = systemScript('rulebook/world-journal.mjs')
+  const bp = systemScript('rulebook/book-pages.mjs')
 
   // The read itself, through the API: every table complete.
   const read = await page.evaluate(async () => {
@@ -60,6 +64,29 @@ try {
   p.cleanup(() => page.evaluate(({ id, row, was }) => game.tables.get(id)?.results.get(row)?.update(was), edited))
 
   const before = await page.evaluate(() => ({ size: game.tables.size, ids: game.tables.map(t => t.id).sort() }))
+
+  // The Rulebook pack before this Build (a world settled before it had none), and a page the GM renamed.
+  const renamed = await page.evaluate(async ({ wj, tag }) => {
+    const { rulebookPack, writeRulebook } = await import(wj)
+    if (!rulebookPack()) await writeRulebook()
+    const pack = rulebookPack()
+    const entry = (await pack.getDocuments()).find(e => e.getFlag('pumpkin-coach', 'rulebook')?.key === 'book:core')
+    const target = entry.pages.find(pg => pg.getFlag('pumpkin-coach', 'rulebook')?.section === 'magic')
+    const was = target.name
+    await pack.configure({ locked: false })
+    await target.update({ name: `${tag} renamed` })
+    await pack.configure({ locked: true })
+    return { uuid: target.uuid, was }
+  }, { wj, tag: PROBE_TAG })
+  p.cleanup(() => page.evaluate(async ({ wj, uuid, was }) => {
+    const { rulebookPack } = await import(wj)
+    const pack = rulebookPack()
+    const doc = await fromUuid(uuid)
+    if (!pack || !doc || doc.name === was) return
+    await pack.configure({ locked: false })
+    await doc.update({ name: was })
+    await pack.configure({ locked: true })
+  }, { wj, ...renamed }))
 
   // The window, from the sidebar's button: Read, then Build with everything it allows.
   await sidebarTab(page, 'tables')
@@ -235,6 +262,33 @@ try {
   p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)
   p.check(things.grimoires >= 1 && things.giveDie >= 1 && things.healers >= 2, 'the magic gear is a grimoire and a thing that gives a Gift Die; the healing potions heal by their dice', { grimoires: things.grimoires, giveDie: things.giveDie, healers: things.healers })
   p.check(things.filed && things.sealed === things.items && things.api === things.items, "they stand in the Items folder's subfolders, every digest matching", things)
+
+  // The Rulebook compendium after the Build.
+  const book = await page.evaluate(async ({ wj, bp, uuid, tag }) => {
+    const { rulebookPack, worldRulebook, SHEET_CLASS } = await import(wj)
+    const { bookPages } = await import(bp)
+    const pack = rulebookPack()
+    const pages = await worldRulebook()
+    const paths = Object.fromEntries(['core', 'dragon', 'bog'].map(id => [id, String(game.settings.get('pumpkin-coach', { core: 'rulebook-pdf', dragon: 'dragon-pdf', bog: 'bog-pdf' }[id])).trim()]))
+    const want = Object.fromEntries(Object.keys(paths).map(id => [id, bookPages(id).length]))
+    const got = Object.fromEntries(Object.keys(paths).map(id => [id, pages.filter(pg => pg.book === id).length]))
+    return {
+      exists: Boolean(pack),
+      locked: pack?.locked ?? null,
+      players: pack?.ownership?.PLAYER ?? null,
+      entries: pack ? (await pack.getDocuments()).length : 0,
+      want,
+      got,
+      keys: new Set(pages.map(pg => pg.key)).size === pages.length,
+      sheets: pages.every(pg => pg.sheet === SHEET_CLASS),
+      files: pages.every(pg => pg.src === paths[pg.book]),
+      kept: (await fromUuid(uuid))?.name === `${tag} renamed`
+    }
+  }, { wj, bp, uuid: renamed.uuid, tag: PROBE_TAG })
+  p.check(book.exists && book.locked === true && book.players === 'NONE', 'Build makes the Rulebook compendium, locked, players without access', { exists: book.exists, locked: book.locked, players: book.players })
+  p.check(book.entries === 3 && JSON.stringify(book.got) === JSON.stringify(book.want) && book.keys, 'one entry per book, a page per section and the whole book, none doubled', { entries: book.entries, want: book.want, got: book.got })
+  p.check(book.sheets && book.files, "every page opens with this system's sheet, on its book's PDF as set", { sheets: book.sheets, files: book.files })
+  p.check(book.kept, 'a page the GM renamed is kept by the Build', book.kept)
 
   // Put the row back: the table reads as the book's again.
   await page.evaluate(({ id, row, was }) => game.tables.get(id).results.get(row).update(was), edited)

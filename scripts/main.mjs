@@ -11,6 +11,8 @@ import { readRulebookTables } from './rulebook/reader.mjs'
 import { worldTable, worldTableByKey } from './rulebook/world-tables.mjs'
 import { worldCharacters } from './rulebook/world-actors.mjs'
 import { worldItems } from './rulebook/world-items.mjs'
+import { registerShowPageQuery, showRulebookPage, worldRulebook } from './rulebook/world-journal.mjs'
+import { registerRulebookSheet } from './rulebook/rulebook-sheet.mjs'
 import { applyField, changeGift, pickField, recordOf, rollRest, setMode } from './sheet/chargen-mode.mjs'
 import { POPOUT } from './sheet/popout.mjs'
 import { PrincessSheet } from './sheet/princess-sheet.mjs'
@@ -85,6 +87,8 @@ Hooks.once('init', () => {
   // The NPC and item sheets wear the theme of the Princess or the first one (sheet/theme.mjs), not core's light or dark.
   Actors.registerSheet(SYSTEM_ID, NpcSheet, { types: ['npc'], makeDefault: true, label: 'PUMPKINCOACH.Npc.Label', themes: null })
   Items.registerSheet(SYSTEM_ID, PumpkinItemSheet, { makeDefault: true, label: 'PUMPKINCOACH.Item.Label', themes: null })
+  // The Rulebook compendium's pages open at their page (rulebook/rulebook-sheet.mjs); no default.
+  registerRulebookSheet()
   // The roll cards' templates, so each client can draw a card again in its own language (sheet/roll-cards.mjs).
   loadRollCards()
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
@@ -291,6 +295,7 @@ Hooks.once('init', () => {
     onChange: () => refreshParty()
   })
   registerShowQuery()
+  registerShowPageQuery()
   registerDashboard()
   // The guide (welcome/guide-app.mjs), for anyone; and whether the welcome opens at each GM's login.
   game.settings.registerMenu(SYSTEM_ID, 'guide', {
@@ -334,6 +339,10 @@ Hooks.once('ready', () => {
     worldCharacters,
     /** The items built from the books' magic tables (rulebook/world-items.mjs): api.worldItems() */
     worldItems,
+    /** The Rulebook compendium's pages (rulebook/world-journal.mjs): await api.worldRulebook() */
+    worldRulebook,
+    /** Show the players a book's page (GM): await api.showRulebookPage({ source, section, page }) */
+    showRulebookPage,
     /** The Create a Princess window: api.openGenerator() */
     openGenerator: () => GeneratorApp.open(),
     /** Roll and create a Princess without the window: await api.createPrincess({ name, honorific, pronouns, gift, sheet }) */

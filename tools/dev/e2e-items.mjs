@@ -7,8 +7,10 @@
 // back). A new item has no die. An emptied number box keeps what it held; a die the list does not
 // offer survives another edit; the editors are the toggled kind (never raw text for a viewer); the
 // character's rows can be dragged. Magic: a grimoire's page under it, the scroll, grimoire and relic
-// casts and what each spends, and the apron's extra Gift Die. Invented names only.
-import { PROBE_TAG, probe, scaled, sweep, until } from './lib.mjs'
+// casts and what each spends, and the apron's extra Gift Die. A thing built from a book shows the GM
+// its page of the Rulebook compendium, at the page it was read from; a loose thing has no such button.
+// Invented names only.
+import { PROBE_TAG, closeRulebook, ensureRulebook, probe, rulebookOpenAt, scaled, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:items', { watchdogMs: 240000 })
 try {
@@ -200,6 +202,30 @@ try {
     return ticked === want ? { ticked, gift: JSON.stringify(game.actors.get(id).system.giftDice) } : null
   }, { id: mage.id, want: (relic?.faces ?? []).filter(f => f >= 4).length }, { timeout: scaled(10000) })
   p.check(relic?.source === 'own' && spentOwn && spentOwn.gift === giftBefore, "the relic's cast spends its own dice (4 to 6), never hers", { relic, spentOwn })
+
+  // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
+  const pages = await ensureRulebook(page)
+  p.cleanup(() => closeRulebook(page))
+  const weapon = await page.evaluate(async ({ loose, rd }) => {
+    const { sourceOffset } = await import(rd)
+    const thing = game.items.find(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === 'weapons')
+    if (!thing) return null
+    const f = thing.getFlag('pumpkin-coach', 'rulebook')
+    await thing.sheet.render({ force: true })
+    await game.items.get(loose).sheet.render({ force: true })
+    return { id: thing.id, want: f.page + sourceOffset(f.source) }
+  }, { loose: made.loose, rd: systemScript('rulebook/reader.mjs') })
+  const buttons = await until(page, ({ id, loose }) => {
+    const has = i => document.querySelector(`.pc-item-sheet[id*="${i}"] .window-header [data-action="showPage"]`)
+    const open = i => document.querySelector(`.pc-item-sheet[id*="${i}"]`)
+    return open(id) && open(loose) ? { built: Boolean(has(id)), loose: Boolean(has(loose)) } : null
+  }, { id: weapon?.id, loose: made.loose }, { timeout: scaled(10000) })
+  p.check(pages > 0 && buttons?.built && !buttons.loose, "a built weapon's sheet has the book's button, a loose thing's none", { pages, buttons })
+  await page.locator(`.pc-item-sheet[id*="${weapon?.id}"] .window-header [data-action="showPage"]`).click()
+  const at = await rulebookOpenAt(page, weapon?.want)
+  p.check(at === weapon?.want, 'it opens the Rulebook page with the PDF at the page the weapon was read from', { want: weapon?.want, at })
+  await closeRulebook(page)
+  await page.evaluate(({ id, loose }) => { game.items.get(id)?.sheet.close(); game.items.get(loose)?.sheet.close() }, { id: weapon?.id, loose: made.loose })
 } catch (err) {
   await p.threw(err)
 }

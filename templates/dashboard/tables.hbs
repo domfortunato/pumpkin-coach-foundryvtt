@@ -1,8 +1,8 @@
 {{!-- The dashboard's Tables page (scripts/dashboard/; Air Bladder's Warden's Dashboard, ported): the
       visibility of the rolls above the tabs (it governs every tab), then the world's tables on four
-      tabs, in groups. Each table is a pair: its name rolls it, the eye shows it to the players, the
-      link opens it. The glyph sits in a fixed box and the label is left-aligned and wraps, so a column
-      reads down. One root element, the page's tab. --}}
+      tabs, in groups. Each table is a pair: its name rolls it, the eye shows it to the players, a
+      book's table has a book that shows its page of the Rulebook compendium, and the link opens it.
+      The glyph sits in a fixed box and the label is left-aligned and wraps, so a column reads down. One root element, the page's tab. --}}
 <div class="pc-tab pc-tables tab {{pageTabs.tables.cssClass}}" data-group="page" data-tab="tables">
   <div class="pc-tables-visibility">
     <label for="pc-dashboard-mode" class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Visibility"}}</label>
@@ -26,6 +26,7 @@
         <span class="pc-tables-pair" data-table="{{t.id}}">
           <button type="button" class="pc-tables-roll" data-action="rollTable" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Roll'}}"><i class="fa-solid {{t.icon}}" inert></i><span>{{t.label}}</span></button>
           <button type="button" class="pc-tables-icon" data-action="showTable" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Show'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Show'}}"><i class="fa-solid fa-eye" inert></i></button>
+          {{#if t.book}}<button type="button" class="pc-tables-icon" data-action="showPage" aria-label="{{localize 'PUMPKINCOACH.Dashboard.ShowPage'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.ShowPage'}}"><i class="fa-solid fa-book-open-reader" inert></i></button>{{/if}}
           <button type="button" class="pc-tables-icon" data-action="openTable" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Open'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Dashboard.Open'}}"><i class="fa-solid fa-arrow-up-right-from-square" inert></i></button>
         </span>
         {{/each}}

@@ -324,6 +324,33 @@ export async function sweep (page) {
 export const systemScript = (rel) => `/systems/${SYSTEM_ID}/scripts/${rel}`
 
 /**
+ * The Rulebook compendium made when a world has none (a world settled before it; rulebook/
+ * world-journal.mjs), and its pages' count.
+ */
+export const ensureRulebook = (page) => page.evaluate(async (wj) => {
+  const { worldRulebook, writeRulebook } = await import(wj)
+  if (!(await worldRulebook()).length) await writeRulebook()
+  return (await worldRulebook()).length
+}, systemScript('rulebook/world-journal.mjs'))
+
+/**
+ * Wait for a Rulebook page's viewer: the PDF viewer's address in an open journal of the Rulebook
+ * pack, ending in `#page=<want>`; returns the page it opens at, or null.
+ */
+export const rulebookOpenAt = (page, want) => until(page, (want) => {
+  const frames = [...document.querySelectorAll('iframe[src*="pdfjs/web/viewer.html"]')]
+  const at = frames.map(f => Number(/#page=(\d+)$/.exec(f.getAttribute('src') ?? '')?.[1])).filter(Boolean)
+  return at.includes(want) ? want : null
+}, want, { timeout: 15000 })
+
+/** Close every open sheet of the Rulebook pack's journals. */
+export const closeRulebook = (page) => page.evaluate(async () => {
+  for (const app of [...foundry.applications.instances.values()]) {
+    if (app.document?.pack === 'world.pumpkin-coach-rulebook') await app.close({ animate: false }).catch(() => {})
+  }
+})
+
+/**
  * A Princess rolled by the system's generator, named with PROBE_TAG, deleted (with her chat cards)
  * when the probe ends; `owner` (a user id) gets OWNER on her. Returns her id, or null.
  */

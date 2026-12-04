@@ -640,6 +640,17 @@
         "gift": { "on": "The extra Gift Die given", "off": "The extra Gift Die taken away" }
       }
     },
+    "Rulebook": {
+      "Pack": "Rulebook",
+      "SheetLabel": "Rulebook page (opens at its page)",
+      "WholeBook": "The whole book",
+      "ShowItem": "Show the players its page of the rulebook",
+      "Shown": "{name} shown to the players.",
+      "NoPage": "No rulebook page for this yet. Build in the import window makes the Rulebook compendium from the books whose PDF is set.",
+      "Done": "Rulebook compendium: {created} pages made, {replaced} rebuilt, {kept} kept as you left them.",
+      "Kept": "Rulebook pages you changed, kept as they are: {names}.",
+      "Failed": "The Rulebook compendium could not be built. The tables are built; the console says what failed."
+    },
     "Dashboard": {
       "Title": "Game Master's Dashboard",
       "GMOnly": "Only the Game Master opens the dashboard.",
@@ -674,6 +685,7 @@
       "Open": "Open the table",
       "Shown": "{name} shown to the players.",
       "NoTable": "That table is gone.",
+      "ShowPage": "Show the players its page of the rulebook",
       "Party": {
         "FolderName": "Party",
         "FolderTitle": "The Party folder",

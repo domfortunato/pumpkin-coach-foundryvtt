@@ -8,7 +8,9 @@
  * carries it (sheet/theme.mjs), the first theme when no one does. A consumable's uses are set from
  * its row on her Purse (count-dialog.mjs), not here.
  */
-import { SYSTEM_PATH } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
+import { sectionOf, specByKey } from '../rulebook/catalogue.mjs'
+import { showRulebookPage } from '../rulebook/world-journal.mjs'
 import { ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
 import { removePage, writeIn } from './magic.mjs'
@@ -25,7 +27,7 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     position: { width: 520, height: 520 },
     window: { resizable: true },
     form: { submitOnChange: true },
-    actions: { rollItem: PumpkinItemSheet.#onRoll, pageRemove: PumpkinItemSheet.#onPageRemove }
+    actions: { rollItem: PumpkinItemSheet.#onRoll, pageRemove: PumpkinItemSheet.#onPageRemove, showPage: PumpkinItemSheet.#onShowPage }
   }
 
   static PARTS = {
@@ -106,6 +108,22 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static #onPageRemove (_event, target) {
     if (!this.isEditable) return undefined
     return removePage(this.item, target.closest('[data-page-key]')?.dataset.pageKey)
+  }
+
+  /**
+   * A thing built from a book (rulebook/world-items.mjs) shows the GM a title bar button for its page
+   * of the Rulebook compendium, shown to the players at the page it was read from.
+   */
+  _getFrameButtons (options) {
+    const buttons = super._getFrameButtons(options)
+    if (!game.user.isGM || !this.item.getFlag(FLAG_SCOPE, 'rulebook')?.source) return buttons
+    return [...buttons, { action: 'showPage', icon: 'fa-solid fa-book-open-reader', label: 'PUMPKINCOACH.Rulebook.ShowItem' }]
+  }
+
+  static async #onShowPage () {
+    const { source, page = null, table = null } = this.item.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
+    const spec = table ? specByKey(table) : null
+    return showRulebookPage({ source, section: spec ? sectionOf(spec) : null, page })
   }
 
   static #onRoll () {
