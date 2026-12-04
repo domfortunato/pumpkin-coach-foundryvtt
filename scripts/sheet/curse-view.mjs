@@ -15,7 +15,7 @@ export const tickedRows = stored => [...new Set([...(stored ?? [])].map(Number).
 /**
  * The fold's ticks: one per row of the GM's table (create.mjs worldServices().rows:
  * { name, description, range }), then one per ticked number the table no longer has, named by
- * `unnamed(n)`. Each is { row, name, tip, checked }.
+ * `unnamed(n)`, all in row order. Each is { row, name, tip, checked }.
  */
 export const curseList = (rows, stored, unnamed = n => String(n)) => {
   const ticked = new Set(tickedRows(stored))
@@ -28,7 +28,8 @@ export const curseList = (rows, stored, unnamed = n => String(n)) => {
     list.push({ row, name: String(r.name ?? '').trim() || unnamed(row), tip: String(r.description ?? '').trim(), checked: ticked.has(row) })
   }
   for (const row of ticked) if (!seen.has(row)) list.push({ row, name: unnamed(row), tip: '', checked: true })
-  return list
+  // In the table's order by number: a world table keeps its results in the order they were made.
+  return list.sort((a, b) => a.row - b.row)
 }
 
 /** The names of the ticked curses, in the fold's order. */

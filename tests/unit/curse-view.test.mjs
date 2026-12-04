@@ -28,6 +28,10 @@ test('unbuilt, only the ticked numbers show', () => {
   expect(curseList(null, new Set([4]), unnamed)).toEqual([{ row: 4, name: 'Curse 4', tip: '', checked: true }])
 })
 
+test('the ticks run in row order, whatever order the table keeps its results in', () => {
+  expect(curseList([rows[2], rows[0], rows[1]], [9], unnamed).map(c => c.row)).toEqual([1, 2, 3, 9])
+})
+
 test('a row repeated or without a number is shown once or not at all', () => {
   const list = curseList([...rows, { name: 'AGAIN', range: [1, 1] }, { name: 'NONE' }], [], unnamed)
   expect(list.map(c => c.name)).toEqual(['SOGGY TOAST', 'LOST SPOON', 'BURNT KETTLE'])

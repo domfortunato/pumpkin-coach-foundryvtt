@@ -40,6 +40,8 @@ export const cursesView = (actor, { editable, npc = false } = {}) => {
   const joined = game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
   return {
     list,
+    // Two columns read down, as the book sets them: the rows each column holds.
+    rows: Math.max(1, Math.ceil(list.length / 2)),
     built: Boolean(rows),
     editable: Boolean(editable),
     isGM: game.user.isGM,

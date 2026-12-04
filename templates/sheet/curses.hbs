@@ -5,7 +5,7 @@
 <details class="pc-curses-fold" data-sync="curses">
   <summary class="pc-label" data-pc-tip="curses">{{curses.summary}}</summary>
   {{#if curses.list.length}}
-  <div class="pc-curses">
+  <div class="pc-curses" style="--pc-curse-rows: {{curses.rows}}">
     {{#each curses.list}}
     <label class="pc-box pc-curse-box" data-pc-tip="curse"{{#if tip}} data-pc-tip-text="{{tip}}"{{/if}}>
       <input type="checkbox" class="pc-curse-tick" data-row="{{row}}" {{checked checked}}{{#unless ../curses.editable}} disabled{{/unless}}>

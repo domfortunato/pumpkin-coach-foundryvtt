@@ -648,11 +648,11 @@
 .pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }
 .pc-sheet .pc-mishap-text::before { content: ": "; }
 /* Her curses (curses.hbs; the user's ask, 2026-12-03): a fold on the Special page, its heading glowing
-   as the Mishaps fold's; the ticks in two columns, each a box and the GM's name for the curse beside
-   it; then the random curse's button. */
+   as the Mishaps fold's; the ticks in two columns read down (the book's way), each a box and the GM's
+   name for the curse beside it; then the random curse's button. */
 .pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
 .pc-sheet .pc-curses-fold[open] > summary { margin-bottom: 6px; }
-.pc-curses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+.pc-curses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--pc-curse-rows, 6), auto); grid-auto-flow: column; gap: 6px 18px; }
 .pc-sheet .pc-curse-box, .pc-npc .pc-curse-box { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; display: flex; cursor: pointer; }
 .pc-sheet .pc-curse-box input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; }
 .pc-sheet .pc-curse-box .pc-box-label { font-family: var(--pc-display); font-size: 18px; font-weight: 600; line-height: 22px; }
