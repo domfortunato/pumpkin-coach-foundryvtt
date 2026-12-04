@@ -208,7 +208,9 @@ try {
   p.cleanup(() => closeRulebook(page))
   const weapon = await page.evaluate(async ({ loose, rd }) => {
     const { sourceOffset } = await import(rd)
-    const thing = game.items.find(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === 'weapons')
+    // A weapon when the world has them as items (built since 2026-12-03), else any thing built from a book.
+    const built = game.items.filter(i => i.getFlag('pumpkin-coach', 'rulebook')?.source && Number.isFinite(i.getFlag('pumpkin-coach', 'rulebook')?.page))
+    const thing = built.find(i => i.getFlag('pumpkin-coach', 'rulebook').table === 'weapons') ?? built[0]
     if (!thing) return null
     const f = thing.getFlag('pumpkin-coach', 'rulebook')
     await thing.sheet.render({ force: true })
@@ -220,10 +222,10 @@ try {
     const open = i => document.querySelector(`.pc-item-sheet[id*="${i}"]`)
     return open(id) && open(loose) ? { built: Boolean(has(id)), loose: Boolean(has(loose)) } : null
   }, { id: weapon?.id, loose: made.loose }, { timeout: scaled(10000) })
-  p.check(pages > 0 && buttons?.built && !buttons.loose, "a built weapon's sheet has the book's button, a loose thing's none", { pages, buttons })
+  p.check(pages > 0 && buttons?.built && !buttons.loose, "a built thing's sheet has the book's button, a loose thing's none", { pages, buttons })
   await page.locator(`.pc-item-sheet[id*="${weapon?.id}"] .window-header [data-action="showPage"]`).click()
   const at = await rulebookOpenAt(page, weapon?.want)
-  p.check(at === weapon?.want, 'it opens the Rulebook page with the PDF at the page the weapon was read from', { want: weapon?.want, at })
+  p.check(at === weapon?.want, 'it opens the Rulebook page with the PDF at the page the thing was read from', { want: weapon?.want, at })
   await closeRulebook(page)
   await page.evaluate(({ id, loose }) => { game.items.get(id)?.sheet.close(); game.items.get(loose)?.sheet.close() }, { id: weapon?.id, loose: made.loose })
 } catch (err) {
