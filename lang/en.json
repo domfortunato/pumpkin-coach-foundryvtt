@@ -1086,7 +1086,7 @@
       "Tip": "Undo: put back what this card did and delete it, as if it never happened (Game Master only).",
       "Title": "Undo this card",
       "Ask": "Put back what this card did, and delete it and the cards it posted? Nobody else is told.",
-      "Changed": "{n} of the values it changed have changed again since; those are left as they are now.",
+      "Changed": { "one": "One value it changed has changed again since; it is left as it is now.", "other": "{n} of the values it changed have changed again since; those are left as they are now." },
       "Done": "Undone: the card and what it did are gone."
     },
     "SelfCare": {

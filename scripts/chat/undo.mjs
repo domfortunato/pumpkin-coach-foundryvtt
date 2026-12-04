@@ -11,12 +11,12 @@
  * One action at a time is recorded on a client; an action inside another joins it.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
+import { plural } from '../i18n.mjs'
 import { helpedOutcome } from '../sheet/heart-help.mjs'
 import { rollCard } from '../sheet/roll-cards.mjs'
 import { absentTop, conflictsOf, inverseOf, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
 
 const L = k => game.i18n.localize(k)
-const F = (k, d) => game.i18n.format(k, d)
 
 /** The recording open on this client, or null. */
 let open = null
@@ -160,7 +160,7 @@ const undoMessage = async message => {
   if (!game.user.isGM || !record) return
   const conflicts = conflictsOf(record, nowOf)
   const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
-  const left = conflicts.length ? `<p>${esc(F('PUMPKINCOACH.Undo.Changed', { n: conflicts.length }))}</p>` : ''
+  const left = conflicts.length ? `<p>${esc(plural('PUMPKINCOACH.Undo.Changed', conflicts.length))}</p>` : ''
   const yes = await foundry.applications.api.DialogV2.confirm({
     window: { title: L('PUMPKINCOACH.Undo.Title'), icon: 'fa-solid fa-rotate-left' },
     content: `<p>${esc(L('PUMPKINCOACH.Undo.Ask'))}</p>${left}`,

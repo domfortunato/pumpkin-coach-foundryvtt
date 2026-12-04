@@ -126,7 +126,7 @@ try {
     // The GM unticks it by hand: it is no longer what the card wrote, so the Undo leaves it.
     await gm.evaluate(({ id, key }) => game.actors.get(id).update({ [key]: false }, { pcSilent: true }), { id, key: spentKey })
     const text = await undo(hcard)
-    const said = await gm.evaluate(() => game.i18n.format('PUMPKINCOACH.Undo.Changed', { n: 1 }))
+    const said = await gm.evaluate(() => game.i18n.localize('PUMPKINCOACH.Undo.Changed.one'))
     p.check(text.includes(said), 'the dialog says one value changed since and is left as it is', text.slice(0, 120))
     const now = await gm.evaluate(({ id, key }) => foundry.utils.getProperty(game.actors.get(id)._source, key), { id, key: spentKey })
     p.check(now === false && await gm.evaluate((mid) => !game.messages.has(mid), hcard), 'the value written over keeps its new value, the card is gone', now)
