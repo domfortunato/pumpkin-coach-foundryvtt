@@ -21,6 +21,8 @@ export const AILMENTS = ['weary', 'woozy', 'befuddled']
  * own ability grants the heart one are named here by their system keys.
  */
 export const EXTRA_HEART_GIFTS = ['healtouch']
+/** The Gifts with a Special Ability that bakes goodies (sheet/goodie-rules.mjs), and which of the four it is. */
+export const GIFT_GOODIES = { kitchmag: { ability: 1 } }
 
 /** Whether her Gift itself grants the extra die of a row ('heart' or 'gift'). */
 export const extraFromGift = (system, row) => row === 'heart' && EXTRA_HEART_GIFTS.includes(system?.giftChoice?.value ?? '')

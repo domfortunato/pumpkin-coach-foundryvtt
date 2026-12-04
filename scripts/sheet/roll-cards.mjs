@@ -158,7 +158,7 @@ export const cardView = (name, data, i18n) => {
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
       // The ability the dice were for: its name and words the GM's table's, [SUM] and [DICE] filled in from the roll.
       const ability = data.ability?.name ? { name: String(data.ability.name), blocks: textBlocks(data.ability.text, { sum: data.sum ?? '', dice: data.n }) } : null
-      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), ability, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
+      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), ability, goodie: data.goodie ? F('PUMPKINCOACH.Goodie.Baked', { goodie: data.goodie, sum: data.sum ?? 0 }) : '', doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
     // range is the reader's word for how far the dice cast reach.
@@ -170,7 +170,7 @@ export const cardView = (name, data, i18n) => {
       const range = isDiceRange(data.range) ? L(`PUMPKINCOACH.Magic.Range.${diceRangeKey(data.n)}`) : String(data.range ?? '')
       return {
         spell: data.spell ?? '',
-        from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : data.source === 'mishap' ? L('PUMPKINCOACH.Mishap.FromMishap') : '',
+        from: data.item ? F('PUMPKINCOACH.Magic.CastFrom', { item: data.item }) : data.source === 'scroll' ? L('PUMPKINCOACH.Magic.FromScroll') : data.source === 'mishap' ? L('PUMPKINCOACH.Mishap.FromMishap') : data.source === 'goodie' ? F('PUMPKINCOACH.Goodie.From', { sum: data.sum ?? 0 }) : '',
         n: data.n,
         diceLine: P('PUMPKINCOACH.Magic.DiceN', data.n),
         range: range ? F('PUMPKINCOACH.Magic.RangeLine', { range }) : '',
@@ -190,7 +190,8 @@ export const cardView = (name, data, i18n) => {
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
         F(data.toLevel ? 'PUMPKINCOACH.Rest.DiceToLevel' : 'PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
         mealLine(data.meal, i18n),
-        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
+        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
+        ...(data.spoiled > 0 ? [P('PUMPKINCOACH.Goodie.Spoiled', data.spoiled)] : [])
       ]
     }
     case 'picnic': return {

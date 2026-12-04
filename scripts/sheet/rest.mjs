@@ -20,6 +20,7 @@ import { postedCard, rollCard } from './roll-cards.mjs'
 import { diceUpdate, heartDiceAvailable, heartKeys, pickerField } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
+import { spoilGoodies } from './goodies.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -108,7 +109,9 @@ export const restPrincess = async (actor, { from } = {}) => {
       ...(ailments ? ailmentsEnded() : {})
     }, { pcSilent: true })
     const meal = await eatMeal(actor)
-    await postCard(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, toLevel: heart.toLevel, meal, ailments })
+    // The goodies she holds lose their potency (goodies.mjs).
+    const spoiled = await spoilGoodies(actor)
+    await postCard(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, toLevel: heart.toLevel, meal, ailments, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
   })
 }

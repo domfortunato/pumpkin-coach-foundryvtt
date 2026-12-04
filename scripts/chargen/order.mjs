@@ -90,7 +90,7 @@ export const usesOf = item => {
 }
 
 /** Whether a thing may have uses (the sheet's count dialog): a light, a food or anything else, never a weapon, armor or coins. */
-export const canHaveUses = item => ['light', 'food', 'other'].includes(itemKind(item))
+export const canHaveUses = item => ['light', 'food', 'other'].includes(itemKind(item)) && !((Number(item?.system?.goodie?.dice) || 0) > 0)
 
 /** The most uses a thing may have, and the most of a thing she may carry, as the count dialog takes them. */
 export const USES_MAX = 99

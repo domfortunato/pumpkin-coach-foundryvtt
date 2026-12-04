@@ -29,6 +29,7 @@ import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
+import { eatGoodie } from './goodies.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -126,6 +127,8 @@ const plainCardText = html => {
 export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uuid}`, async () => {
   const source = castSource(item)
   if (!actor || !source) return null
+  // A goodie is eaten: no dialog, no dice (goodies.mjs).
+  if (source === 'goodie') return eatGoodie(actor, item)
   const left = diceLeft(actor, item, source)
   const why = refusal(actor, item, source, left)
   if (why) {

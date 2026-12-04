@@ -9,6 +9,7 @@
     {{#if ability.blocks.length}}<div class="pc-chat-line pc-gift-ability-text">{{> "systems/pumpkin-coach/templates/parts/text-blocks.hbs" blocks=ability.blocks}}</div>{{/if}}
   </div>
   {{/if}}
+  {{#if goodie}}<p class="pc-chat-line pc-goodie-baked"><i class="fa-solid fa-cookie-bite" inert></i> {{goodie}}</p>{{/if}}
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
   {{#if doubled}}
   <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Sheet.Roll.Doubles" faces=doubled}}</p>

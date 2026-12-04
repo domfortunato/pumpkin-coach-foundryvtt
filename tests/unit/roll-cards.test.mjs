@@ -87,7 +87,7 @@ describe('cardView', () => {
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
-    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', ability: null, doubled: '3 & 5', mishaps, unread: true, lines: [], sappedLines: [] })
+    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', ability: null, goodie: '', doubled: '3 & 5', mishaps, unread: true, lines: [], sappedLines: [] })
     expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
   })
 

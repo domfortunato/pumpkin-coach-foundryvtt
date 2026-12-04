@@ -1438,6 +1438,31 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
 - A follow-up that reaches others (healing those near her, an Ailment on all who hear) is done for
   her alone; the rest is the table's.
 
+### The goodies (2026-12-04)
+
+The maintainer's ask: the Kitchen Gift's first Special Ability was words on a Gift Dice card, and
+its treats need keeping. Asked whether to hold them as a daily list on the sheet or as things, the
+maintainer chose **one thing in the Purse for each goodie**, so one can be handed to a friend.
+
+- **No names in code.** `GIFT_GOODIES` (system-fields.mjs) says which Gift bakes and which of its
+  four abilities does it. The list of six spells by a die's face is read from the ability's own
+  words in the GM's table (`sheet/goodie-rules.mjs` `goodieNames`), and each name must be a spell of
+  the world (a spell item, else a row of the Spells table). A list that does not read whole, or a
+  spell that is missing, means no goodie: the roll's card is then what it always was.
+- **Baked by the Gift Dice roll** for that ability. The roll, its Mishaps and the dice spent are
+  unchanged. One die gives its face's spell; several dice let her pick among the spells rolled (a
+  dialog; dismissed, the first). The goodie is one weightless thing named for its spell, the spell
+  kept as a page, the roll's [SUM] and [DICE] in `system.goodie`, and the card says it was baked.
+- **The limit of goodies she may hold is not policed**: the book ties it to the dice of each roll,
+  and the dice she has left already bound her.
+- **Eaten from its row's cast button**, by whoever holds it: no dialog, no dice, no Mishap; a
+  spell's card with the baked [SUM] and [DICE] filled in; then the thing is removed (another
+  consumable fades and waits to be thrown away, but a goodie eaten is gone).
+- **Given like any thing**, and never stacked on arrival: each keeps its own roll.
+- **A Rest removes the goodies of the Princess who rests**, with a line on her Rest card. The book
+  ties spoiling to the baker's Rest; the party rests together, so the holder's Rest stands in.
+- Not done here: the Gift's other abilities and its Innate refill.
+
 ## The marketplace (2026-11-30)
 
 One window (`market-app.mjs`): the Princess shopping (a select of the characters this user may

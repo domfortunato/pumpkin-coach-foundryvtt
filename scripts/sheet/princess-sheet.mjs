@@ -33,6 +33,7 @@ import { printPrincess } from './print.mjs'
 import { HEART_DICE_COUNT, giftKeys, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid } from './damage.mjs'
+import { goodieOf } from './goodie-rules.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
@@ -618,6 +619,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       ownDice: own ? diceMarks(own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, own, { own: true, sapped: Boolean(this.actor.system.sapped) }) : (castSource(i) === 'grimoire' ? herDice : null),
       recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
       into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
+      // A goodie's [SUM], as a chip beside its name (goodie-rules.mjs).
+      goodieSum: goodieOf(i)?.sum ?? null,
       pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],
       // A scroll the import built carries its word in its name already, in the language of the GM who
       // built it, which need not be this reader's: it gets no second one.

@@ -13,6 +13,7 @@ import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
 import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
+import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
@@ -230,7 +231,7 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
 export const giftAbilities = actor => {
   const view = giftView(actor)
   if (!view) return []
-  const row = (group, r, i) => ({ id: `${group}:${i}`, group, name: String(r.name || r.text || '').trim(), text: String(r.marked ?? r.text ?? '') })
+  const row = (group, r, i) => ({ id: `${group}:${i}`, group, index: i + 1, name: String(r.name || r.text || '').trim(), text: String(r.marked ?? r.text ?? '') })
   return view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(a => a?.name)
 }
 
@@ -289,6 +290,9 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: mishapFor(actor, face, { sum: roll.total, dice: n }) }))
+  // The ability that bakes goodies (goodies.mjs): the dice pick the spell her new goodie holds, hers to choose among several.
+  const abilityNo = asked.ability ? giftAbilities(actor).find(a => a.name === asked.ability.name)?.index ?? null : null
+  const baked = await pickGoodie(actor, goodiesFor(actor, { ability: abilityNo, text: asked.ability?.text ?? '', dice: faces }), { from })
   // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too. Her Gift's own Mishap
   // that saps her (rulebook/gifts.mjs `saps`) ticks the box, and where it says so (`now`) saps
   // this roll too, as a cast's Magic Mishap does (magic.mjs castFrom).
@@ -300,10 +304,11 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const used = giftSpent(faces, { sapped })
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
-  const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
+  const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), ...(baked ? { goodie: goodieName(baked.spell.name) } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
   // What the Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
   const follow = damageOn() ? rollFollowUps(giftMishaps(actor), mishaps, { sum: roll.total, dice: n }) : []
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } } })
+  if (baked) await bakeGoodie(actor, { spell: baked.spell, sum: roll.total, dice: n })
   const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
   if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
   return roll

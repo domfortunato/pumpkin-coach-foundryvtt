@@ -176,6 +176,8 @@ export class GearData extends foundry.abstract.TypeDataModel {
         recharge: str()
       }),
       spells: new fields.ArrayField(page()),
+      // A goodie (sheet/goodie-rules.mjs): the [SUM] and [DICE] of the roll that baked it; no dice, no goodie.
+      goodie: new fields.SchemaField({ sum: int(0), dice: int(0) }),
       relicDice: ticks(RELIC_DICE),
       roll: roll()
     }

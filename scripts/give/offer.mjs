@@ -14,6 +14,7 @@ import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { pickRow } from '../sheet/pick-dialog.mjs'
 import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from './offer-state.mjs'
 import { usesOf } from '../chargen/order.mjs'
+import { isGoodie } from '../sheet/goodie-rules.mjs'
 import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 
@@ -285,7 +286,8 @@ const deliver = async (target, raw) => {
   if (!data || !canReceive(target)) return null
   const name = String(data.name ?? '').trim().toLowerCase()
   // A consumable (uses, not a quantity) arrives as a thing of its own, its uses with it.
-  const stack = usesOf(data) ? null : target.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img && !i.getFlag(FLAG_SCOPE, 'coins') && stackable(i) && !usesOf(i))
+  // Nor does a goodie stack: each keeps the roll that baked it (sheet/goodie-rules.mjs).
+  const stack = usesOf(data) || isGoodie(data) ? null : target.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img && !i.getFlag(FLAG_SCOPE, 'coins') && stackable(i) && !usesOf(i))
   if (stack) {
     await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + 1 }, SILENT())
     return { item: stack, stacked: true }

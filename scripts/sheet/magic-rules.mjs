@@ -9,6 +9,7 @@
  * recharge; a sigil (a scroll) holds one Gift Die that never comes back, and is used up.
  */
 import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
+import { isGoodie } from './goodie-rules.mjs'
 
 /**
  * How a thing casts, or null when it does not:
@@ -16,10 +17,12 @@ import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
  *   'known'     a spell she knows (a spell item that is no scroll): her own Gift Dice
  *   'own'       a thing with Gift Dice of its own: those, from its pages or its own power
  *   'grimoire'  a grimoire: its pages, with her own Gift Dice
+ *   'goodie'    a goodie: its one spell, with the dice it was baked with, and it is eaten
  */
 export const castSource = item => {
   if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'known'
   if (item?.type !== 'item') return null
+  if (isGoodie(item)) return 'goodie'
   if (ownDiceOf(item) > 0) return 'own'
   if (item.system?.grimoire) return 'grimoire'
   return null

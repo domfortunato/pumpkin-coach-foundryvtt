@@ -1028,6 +1028,18 @@
       "NearbyTip": "This puts it on her. The Game Master's Apply on the damage card gives it to the others it reaches.",
       "SpellsUnbuilt": "Build the Spells table in the import window to roll a random spell."
     },
+    "Goodie": {
+      "Name": "Goodie: {spell}",
+      "PickTitle": "A new goodie",
+      "PickAsk": "The dice offer more than one spell. Which does this goodie hold?",
+      "Choice": "{face}: {spell}",
+      "PickOk": "Bake it",
+      "Baked": "Baked: {goodie}, with a [SUM] of {sum}. It is in her Purse.",
+      "From": "From a goodie, baked with a [SUM] of {sum}.",
+      "Sum": "[SUM] {sum}",
+      "SumTip": "Eating it casts its spell with this [SUM]. It spoils at her next Rest.",
+      "Spoiled": { "one": "{n} goodie has lost its potency and is gone.", "other": "{n} goodies have lost their potency and are gone." }
+    },
     "Curse": {
       "CardTitle": "A curse falls on {name}",
       "Ticked": "Ticked on the sheet.",
