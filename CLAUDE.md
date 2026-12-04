@@ -576,6 +576,14 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - **A thing from her Gift wears a Gift chip** (user, 2026-12-01): on its Purse row, after its
   name, a small chip saying Gift, for an item whose `flags.pumpkin-coach.source` is `gift` (the
   creation step that dealt the Gift's items). Bought, given or hand-made things wear none.
+- **A thing's description opens under its Purse row** (user, 2026-12-03): a thing whose
+  `system.description` holds text has its name as a button (`itemDescribe`, open to anyone who sees
+  her) that glows as the row is hovered (the Mishaps head's glow) and opens the enriched description
+  on the line under the row, a sibling named by `data-page-of` (as the page folds, so core's sort
+  counts each thing once). The open ones are this window's own (`#openDesc`), kept across renders;
+  opening is in place, no render. The weapons and armor creation and the market deal carry the
+  book's text; armor from a row of armor and a shield, which has none, takes its class's text from
+  the first row that gives it (`armorText`, chargen/rules.mjs).
 - **The portrait picker is Air Bladder's, with the GM's folder as its one gallery** (user,
   2026-12-01: "the same portrait picker mechanism that Air Bladder has"; Air Bladder's shipped
   galleries were left out by the user's pick, so the module ships no portraits). Ported from Air
@@ -1043,7 +1051,8 @@ browser proof is pending.
 **The books' magic things are built as items** (the maintainer's ask, 2026-12-02;
 `rulebook/world-items.mjs`). A Build makes items from the rows of the ticked tables that hold
 things (`ITEM_TABLES`: the Spells, Wondrous Items, the adventure's Hoard, Relics, Potions, Herbs &
-Mushrooms, Enchanted Weapons), **before** the tables, and then builds those tables with each such
+Mushrooms, Enchanted Weapons; since 2026-12-03, at the user's ask, the creation tables' Weapons
+and Armor too), **before** the tables, and then builds those tables with each such
 row a `DOCUMENT` result linking its item (the row keeps its name and text), so a roll gives the
 item. A spell row makes a `spell` and a scroll of it ("Scroll — " and the name, one use; the
 scroll is linked from no row). A thing gets its slots, text and the die and Gift Dice of its own
@@ -1051,7 +1060,11 @@ read from the brackets after its colon (`itemParts`, all brackets or none), else
 words (`textDice`), and with dice of its own its recharge sentence; a potion or herb one
 use (the uses flag 1 of 1); a thing named a shield the book's shield Armor; a relic its pages,
 the Spells rows its text names (longest name first, matched as whole words, against the Spells
-rows as edited when that table is ticked, else as read). Items land in
+rows as edited when that table is ticked, else as read). A creation weapon is its die, slots and
+the text after its damage (`weaponParts`), each row linked. The Armor rows give each class of armor
+once, named as creation deals it ("{kind} armor", with the first text a row gives that class) with
+the book's Armor and slots, and a shield once (key `armor:<heavy|light|shield>`); only a row that
+gives one piece is linked, so the row of armor and a shield, and no armor, stay text. Items land in
 the Items folder "From your rulebook", a subfolder per table named by the table (the scrolls in
 "Scrolls"), each folder found again by its flag. The promises are the tables': key
 `<table key>:<slug>` (scrolls `spells-scrolls:<slug>`), `rulebook.hash` a digest of the stored

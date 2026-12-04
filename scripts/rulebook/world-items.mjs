@@ -17,6 +17,11 @@
  *   potions, herbs   a thing of one use (the uses flag 1 of 1); dice it heals by (Heart Points or
  *                 HP) are its roll, so the row's die heals
  *   weapons       a weapon with its die, slots and Gift Dice of its own
+ *   book weapons  the creation table's weapons (the user's ask, 2026-12-03): each its die, slots and
+ *                 the text after its damage, as creation and the market deal it
+ *   book armor    the creation table's armor: each class of armor once, named as dealt ("{kind}
+ *                 armor") with its row's text and the book's Armor, and a shield once; only a row
+ *                 that gives one piece is linked (a row of armor and a shield gives two)
  *   magic gear    a thing each, marked by its place on the page (ROW_MARKS): the first a grimoire,
  *                 the second gives a Gift Die
  *   treasure      an adventure's things of every kind, each told by its own words: a potion, or a
@@ -32,7 +37,8 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
 import { changedFrom, hashText, noDefaults, stable, systemDefaults } from './digest.mjs'
-import { itemParts, keyOf, magicWeaponParts, spellParts } from './tables.mjs'
+import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './tables.mjs'
+import { armorParts } from '../chargen/rules.mjs'
 
 const L = k => game.i18n.localize(k)
 
@@ -47,7 +53,9 @@ export const ITEM_TABLES = {
   'enchanted-weapons': 'weapon',
   'magic-gear': 'gear',
   'potions-of-healing': 'consumable',
-  'adventure-treasure': 'thing'
+  'adventure-treasure': 'thing',
+  weapons: 'book-weapon',
+  armor: 'book-armor'
 }
 
 /**
@@ -137,8 +145,16 @@ export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
     seen.set(id, n)
     return n > 1 ? `${id}-${n}` : id
   }
+  if (build === 'book-armor') return armorItems(rows, words)
   for (const row of rows ?? []) {
     const n = row.range?.[0] ?? null
+    if (build === 'book-weapon') {
+      const w = weaponParts(String(row.text ?? ''))
+      if (!w?.name) continue
+      const system = { description: para(w.description), weight: w.slots ?? 0, roll: { diceNum: 1, diceSize: w.damage, diceBonus: '' } }
+      out.push({ key: keyFor(tableKey, w.name), n, data: { name: w.name, type: ITEM_TYPES.gear, system } })
+      continue
+    }
     if (build === 'spell') {
       const s = spellParts(row.text)
       if (!s) continue
@@ -173,6 +189,33 @@ export const itemsFromRows = (tableKey, rows, { spells = [], words }) => {
     out.push({ key: keyFor(tableKey, p.name), n, data: { name: p.name, type: ITEM_TYPES.gear, system, flags } })
   }
   return out
+}
+
+/**
+ * The armor table's rows as items: each class of armor once (the first text a row gives it) and a shield
+ * once, as creation deals them (chargen/fields.mjs). A row that gives one piece links to it.
+ */
+const armorItems = (rows, words) => {
+  const pieces = new Map()
+  for (const row of rows ?? []) {
+    const { name, rest } = namedParts(String(row.text ?? ''))
+    const p = armorParts(name || row.text)
+    const n = row.range?.[0] ?? null
+    const given = []
+    if (p.armor) given.push([`armor:${p.armor}`, { name: words.armorItem?.({ kind: p.word }) ?? p.word, type: ITEM_TYPES.gear, system: { description: para(rest), weight: p.slots, armor: ARMOR_VALUES[p.armor] } }])
+    if (p.shield) given.push(['armor:shield', { name: p.shieldWord, type: ITEM_TYPES.gear, system: { description: '', weight: p.shield, armor: ARMOR_VALUES.shield } }])
+    for (const [key, data] of given) {
+      const had = pieces.get(key)
+      if (!had) pieces.set(key, { key, n: null, data })
+      // A row of armor and a shield may carry no text: the class's text is the first row's that has it.
+      else if (!had.data.system.description && data.system.description) had.data.system.description = data.system.description
+    }
+    if (given.length === 1 && n !== null) {
+      const piece = pieces.get(given[0][0])
+      piece.n ??= n
+    }
+  }
+  return [...pieces.values()]
 }
 
 /**
@@ -222,7 +265,7 @@ const itemFolder = async (flags, name, parent = null) => {
 }
 
 /** How many items a table's rows build: the import window's "builds N items". */
-export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n } }).length : 0)
+export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n, armorItem: d => d.kind } }).length : 0)
 
 /** Core's operator that sets a field whole, without merging into what it held. */
 const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
@@ -236,7 +279,7 @@ const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value
  */
 export const writeItems = async (tables, { spells = [] } = {}) => {
   const report = { created: [], replaced: [], kept: [], removed: [], links: {} }
-  const words = { scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }) }
+  const words = { scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }), armorItem: d => game.i18n.format('PUMPKINCOACH.Chargen.ArmorItem', d) }
   const spellList = spellsOf(spells)
   let root = null
   for (const t of tables) {

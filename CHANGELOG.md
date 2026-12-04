@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 2026-12-03: a thing with a description glows in the Purse as you point at it, and clicking its name opens the description on the line under it. The import also builds the book's weapons and armor as items, in the Weapons and Armor subfolders of the Items folder "From your rulebook", and a roll on the Weapons table gives the item. Heavy armor dealt with a shield now carries its description too.
+
 ## 0.2.0 (2026-12-03)
 
 - 2026-12-03: fixes from a code review. Setting her Heart Dice for the session is no longer locked by any other edit to her sheet. A scroll's Unused box can be unticked. A level a Princess has worked through is not opened again when a Game Master lowers her level and raises it back. Core's Create Actor dialog now defaults to Leave her as she is, and a duplicated Princess is not asked about. A Build keeps a built character's token art and name you set, keeps other modules' flags on built items, keeps her attack items (and their hotbar macros), and takes away built items and characters whose name you corrected, while unchanged. One die is a Heart Die or a Gift Die on the cards. Built monsters' icons draw sharply as tokens. The licence file names all of Lydia Comer's drawings.

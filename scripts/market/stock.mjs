@@ -6,7 +6,7 @@
  * comes from the GM's tables at run time (CLAUDE.md, Content policy).
  */
 import { weaponParts } from '../rulebook/tables.mjs'
-import { armorParts, giftItems, itemFromText, kitLine } from '../chargen/rules.mjs'
+import { armorParts, armorText, giftItems, itemFromText, kitLine } from '../chargen/rules.mjs'
 import { priceInText, priceOf } from './prices.mjs'
 
 /** The book's aisles, in the shop's order; a Gift's items come after, one aisle per Gift; Market tables last. */
@@ -43,7 +43,7 @@ export const weaponStock = rows => (rows ?? []).map((r, i) => {
 export const armorStock = rows => unique((rows ?? []).flatMap(r => {
   const p = armorParts(r.name)
   const out = []
-  if (p.armor) out.push({ kind: 'armor', name: p.word, description: r.description ?? '', slots: p.slots, armor: p.armor })
+  if (p.armor) out.push({ kind: 'armor', name: p.word, description: String(r.description ?? '').trim() || armorText(rows, p.armor), slots: p.slots, armor: p.armor })
   if (p.shield) out.push({ kind: 'shield', name: p.shieldWord, slots: p.shield, armor: 'shield' })
   return out
 })).map((f, i) => item('armor', i, f))

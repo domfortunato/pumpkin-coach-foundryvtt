@@ -1,7 +1,7 @@
 // The generator's readings of table rows, over invented text in the book's shape. No book text here.
 import { expect, test } from 'vitest'
 import { ALL_SPECS } from '../../scripts/rulebook/catalogue.mjs'
-import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, bonusColumn, damageOf, giftIndexForKey, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
+import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftIndexForKey, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
 
 test('every table the generator looks up is in the catalogue, and every family it knows is a per-Gift one', () => {
   const names = new Set(ALL_SPECS.filter(t => t.name).map(t => t.name))
@@ -74,4 +74,12 @@ test('a bonus row names a column, any column, or none', () => {
 test('offers', () => {
   expect(offersOf('Alba or Bran')).toEqual(['Alba', 'Bran'])
   expect(offersOf('Alba')).toEqual(['Alba'])
+})
+
+test('the text of a class of armor is that of the first row giving that class with text', () => {
+  const rows = [{ name: 'Heavy (2) with a Shield (2)', description: '' }, { name: 'Heavy (2)', description: 'Plates.' }, { name: 'Light (1)', description: 'Quilted.' }]
+  expect(armorText(rows, 'heavy')).toBe('Plates.')
+  expect(armorText(rows, 'light')).toBe('Quilted.')
+  expect(armorText(rows, null)).toBe('')
+  expect(armorText(null, 'heavy')).toBe('')
 })

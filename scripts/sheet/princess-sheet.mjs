@@ -13,7 +13,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { plainText, worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
@@ -121,6 +121,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemEdit: PrincessSheet.#onItemEdit,
       itemDelete: editable(PrincessSheet.#onItemDelete),
       itemPost: editable(PrincessSheet.#onItemPost),
+      // A thing's description, opened and closed on the line under its row: anyone who can see her may read it.
+      itemDescribe: PrincessSheet.#onItemDescribe,
       itemRoll: editable(PrincessSheet.#onItemRoll),
       itemAttack: editable(PrincessSheet.#onItemAttack),
       itemUse: editable(PrincessSheet.#onItemUse),
@@ -190,6 +192,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** Whether the last render showed the Level up page, so the page opens as a level comes pending. */
   #wasLeveling = false
 
+  /** The things whose description is open under their row, by id: kept across renders, this window's own. */
+  #openDesc = new Set()
+
   /** The parts this render has, as _configureRenderParts left them. */
   #partIds = new Set()
 
@@ -253,6 +258,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const gift = limited ? null : giftView(actor)
     const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
     const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)
+    // A thing with a description glows on hover, and its name opens the description on the line under it.
+    for (const row of gear) {
+      const html = this.actor.items.get(row.id)?.system.description
+      if (!plainText(html)) continue
+      row.description = (await this.#prose(html)).enriched
+      row.descOpen = this.#openDesc.has(row.id)
+    }
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
     const ills = limited ? {} : ailmentTexts(worldServices().rows(AILMENT_TABLE))
     const steps = limited ? {} : traumaTexts(worldServices().rows(TRAUMA_TABLE))
@@ -720,6 +732,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onItemPost (_event, target) {
     const item = this.#itemOf(target)
     if (item) return postItem(this.actor, item)
+  }
+
+  /** A thing's description opened or closed under its row, in place: no render. */
+  static #onItemDescribe (_event, target) {
+    const id = this.#itemOf(target)?.id
+    const box = id && this.element.querySelector(`.pc-item-desc[data-page-of="${id}"]`)
+    if (!box) return
+    const open = box.hidden
+    box.hidden = !open
+    target.setAttribute('aria-expanded', String(open))
+    if (open) this.#openDesc.add(id)
+    else this.#openDesc.delete(id)
   }
 
   static #onItemRoll (_event, target) {

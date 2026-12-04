@@ -7,7 +7,8 @@
       delete), and under it the drag hint and the slots carried. Magic (sheet/magic.mjs, Air Bladder's grimoire rows): a scroll's
       and a spell's name after Air Bladder's prefix, a thing's own Gift Dice as a chip, the cast (Air Bladder's sparkling hand),
       a recharge, a spell's "Into the grimoire" (Air Bladder's Transmute), and a grimoire's or relic's pages indented under its
-      row with a Page chip, each opening its range, save and text. --}}
+      row with a Page chip, each opening its range, save and text. A thing with a description glows on hover, and its
+      name opens the description on the line under its row (the user's ask, 2026-12-03). --}}
 {{#*inline "pcCount"}}{{#if uses}}<span class="pc-uses">{{#if marks}}{{#each marks}}<i class="{{#if this}}fa-solid{{else}}fa-regular{{/if}} fa-circle" aria-hidden="true"></i>{{/each}}{{else}}{{uses.value}}/{{uses.max}}{{/if}}</span>{{else}}{{quantity}}{{/if}}{{/inline}}
 <section class="tab pc-tab pc-tab-purse {{tab.cssClass}}" data-group="primary" data-tab="purse">
   <div class="pc-block pc-items pc-items-gear">
@@ -26,10 +27,10 @@
       <span></span>
     </div>
     {{#each gear}}
-    <div class="pc-item draggable{{#if spent}} pc-spent{{/if}}{{#if equipped}} pc-is-equipped{{/if}}" data-item-id="{{id}}">
+    <div class="pc-item draggable{{#if spent}} pc-spent{{/if}}{{#if equipped}} pc-is-equipped{{/if}}{{#if description}} pc-has-desc{{/if}}" data-item-id="{{id}}">
       <span class="pc-item-name">
         {{#if @root.editable}}<button type="button" class="pc-item-img" data-action="itemPost" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</button>{{else}}<span class="pc-item-img">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</span>{{/if}}
-        <span class="pc-item-title">{{#if prefix}}<span class="pc-item-prefix">{{prefix}}</span>{{/if}}{{name}}</span>
+        {{#if description}}<button type="button" class="pc-item-title pc-desc-toggle" data-action="itemDescribe" aria-expanded="{{#if descOpen}}true{{else}}false{{/if}}" aria-controls="pc-desc-{{@root.actor.id}}-{{id}}">{{#if prefix}}<span class="pc-item-prefix">{{prefix}}</span>{{/if}}{{name}}</button>{{else}}<span class="pc-item-title">{{#if prefix}}<span class="pc-item-prefix">{{prefix}}</span>{{/if}}{{name}}</span>{{/if}}
         {{#if ownDice}}<span class="pc-chip pc-own-dice" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.OwnDiceTip' left=ownDice.left max=ownDice.max}}">{{localize "PUMPKINCOACH.Magic.OwnDiceChip" left=ownDice.left max=ownDice.max}}</span>{{/if}}
         {{#if spent}}<span class="pc-chip pc-spent-tag" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.SpentTip'}}">{{localize "PUMPKINCOACH.Sheet.Purse.Spent"}}</span>{{/if}}
         {{#if fromGift}}<span class="pc-chip pc-gift-tag" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.FromGiftTip'}}">{{localize "PUMPKINCOACH.Sheet.Gift"}}</span>{{/if}}
@@ -46,6 +47,7 @@
         {{#if @root.editable}}<button type="button" class="pc-icon" data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
       </span>
     </div>
+    {{#if description}}<div class="pc-item-desc" id="pc-desc-{{@root.actor.id}}-{{id}}" data-page-of="{{id}}"{{#unless descOpen}} hidden{{/unless}}>{{{description}}}</div>{{/if}}
     {{#each pages}}
     <details class="pc-page" data-page-of="{{../id}}" data-page-key="{{key}}" data-sync="page-{{../id}}-{{key}}">
       <summary class="pc-page-head"><span class="pc-chip pc-page-tag">{{localize "PUMPKINCOACH.Magic.Page"}}</span> <span class="pc-page-name">{{name}}</span>{{#if range}} <span class="pc-page-range">{{range}}</span>{{/if}}</summary>

@@ -266,3 +266,10 @@ test('a default name is no name: core\'s type name, with or without its number, 
   expect(isDefaultName('Princess Marmalade', defaults)).toBe(false)
   expect(isDefaultName('Clementine', defaults)).toBe(false)
 })
+
+test('armor dealt from a row of armor and a shield with no text takes the class text from another row', async () => {
+  const world = { ...WORLD, [TABLES.armor]: rows(['1 Heavy (2) with a Shield (2)', '2 Heavy (2)|Plates.']) }
+  const record = blankRecord()
+  await FIELDS.armor.roll(context(fakes(world), record), { value: 1 })
+  expect(itemsOf(record, 'armor').map(i => [i.name, i.description ?? ''])).toEqual([['Heavy', 'Plates.'], ['Shield', '']])
+})

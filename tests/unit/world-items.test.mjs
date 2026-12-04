@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { ITEM_TABLES, ROW_MARKS, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
-const words = { scroll: name => `Scroll — ${name}` }
+const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
 const row = (n, text) => ({ range: [n, n], text })
 const spellRows = [
   row(1, 'Kettle Song Range: Nearby, Save: WITS — The kettle sings [SUM] notes.'),
@@ -12,9 +12,28 @@ const spellRows = [
 ]
 
 describe('the tables that build items', () => {
-  test('ten, by key', () => {
-    expect(Object.keys(ITEM_TABLES).sort()).toEqual(['adventure-treasure', 'enchanted-weapons', 'herbs-mushrooms', 'hoard', 'magic-gear', 'potions', 'potions-of-healing', 'relics', 'spells', 'wondrous-items'])
+  test('twelve, by key: the magic tables, and the weapons and armor of creation', () => {
+    expect(Object.keys(ITEM_TABLES).sort()).toEqual(['adventure-treasure', 'armor', 'enchanted-weapons', 'herbs-mushrooms', 'hoard', 'magic-gear', 'potions', 'potions-of-healing', 'relics', 'spells', 'weapons', 'wondrous-items'])
     expect(Object.keys(ROW_MARKS).every(k => ITEM_TABLES[k])).toBe(true)
+  })
+})
+
+describe('the weapons and armor of creation', () => {
+  test('a weapon each row: its die, slots and the text after its damage, linked from its row', () => {
+    const built = itemsFromRows('weapons', [row(1, 'Ladle (1) d4 damage. Long reach.'), row(2, 'Spoon d6 damage.'), row(3, 'Just words')], { words })
+    expect(built).toEqual([
+      { key: 'weapons:ladle', n: 1, data: { name: 'Ladle', type: 'item', system: { description: '<p>Long reach.</p>', weight: 1, roll: { diceNum: 1, diceSize: 'd4', diceBonus: '' } } } },
+      { key: 'weapons:spoon', n: 2, data: { name: 'Spoon', type: 'item', system: { description: '', weight: 0, roll: { diceNum: 1, diceSize: 'd6', diceBonus: '' } } } }
+    ])
+  })
+
+  test('each class of armor once, named as dealt, with the first text a row gives it; a shield once; one-piece rows linked', () => {
+    const rows = [row(1, 'HEAVY (2) and a SHIELD (2)'), row(3, 'HEAVY (2) Pots and pans.'), row(6, 'LIGHT (1) Quilted tea cosy.'), row(16, 'NO ARMOR Just an apron.'), row(18, 'LIGHT (1) Another cosy.')]
+    expect(itemsFromRows('armor', rows, { words })).toEqual([
+      { key: 'armor:heavy', n: 3, data: { name: 'Heavy suit', type: 'item', system: { description: '<p>Pots and pans.</p>', weight: 2, armor: 2 } } },
+      { key: 'armor:shield', n: null, data: { name: 'Shield', type: 'item', system: { description: '', weight: 2, armor: 1 } } },
+      { key: 'armor:light', n: 6, data: { name: 'Light suit', type: 'item', system: { description: '<p>Quilted tea cosy.</p>', weight: 1, armor: 1 } } }
+    ])
   })
 })
 

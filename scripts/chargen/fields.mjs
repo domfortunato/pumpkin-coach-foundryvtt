@@ -26,7 +26,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES } from '../system-fields.mjs'
 import { weaponParts } from '../rulebook/tables.mjs'
-import { DICE, TABLES, VIRTUES, armorParts, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf } from './rules.mjs'
+import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf } from './rules.mjs'
 
 /** The four personality rows, and the sheet's question each one answers. */
 const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personalityQuestion2', secret: 'personalityQuestion3', motivation: 'personalityQuestion4' }
@@ -287,9 +287,11 @@ export const FIELDS = {
       if (!row) return
       const parts = armorParts(row.name)
       ctx.record.armor = { ...parts, name: row.name, description: row.description }
+      // A row of armor and a shield may carry no text of its own: the armor's is another row's.
+      const text = String(row.description ?? '').trim() || (parts.armor ? armorText(await ctx.rows(TABLES.armor), parts.armor) : '')
       const items = []
       // Dealt equipped: her Armor is worked out from what she wears (system-fields.mjs armorFrom).
-      if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: row.description, quantity: 1, slots: parts.slots, source: 'armor', armor: parts.armor, equipped: true })
+      if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: text, quantity: 1, slots: parts.slots, source: 'armor', armor: parts.armor, equipped: true })
       if (parts.shield) items.push({ kind: 'shield', name: parts.shieldWord, quantity: 1, slots: parts.shield, source: 'armor', armor: 'shield', equipped: true })
       ctx.replaceItems('armor', items)
     },

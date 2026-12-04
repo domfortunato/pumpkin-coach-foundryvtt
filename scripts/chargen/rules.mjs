@@ -148,6 +148,13 @@ export const armorParts = name => {
   }
 }
 
+/**
+ * What a class of armor is, in the words of the rows: the text of the first row that gives that
+ * class with text of its own. A row of armor and a shield may carry none (the user's ask, 2026-12-03:
+ * the armor's description shows on the Purse). Rows are { name, description }.
+ */
+export const armorText = (rows, armor) => (armor && (rows ?? []).find(r => armorParts(r.name).armor === armor && String(r.description ?? '').trim())?.description) || ''
+
 /** Which purse column a Bonus Item row sends the roll to: 1, 2, 3, 'any', or null when it names none. */
 export const bonusColumn = text => {
   const lower = String(text ?? '').toLowerCase()

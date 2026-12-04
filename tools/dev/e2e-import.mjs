@@ -9,7 +9,8 @@
 // The books' stat blocks: Read finds every adventure complete, with a fold each; Build makes them
 // characters in Other Characters, a subfolder per adventure, each with its stats, an attack that rolls
 // and a picture; a rebuild replaces them in place and keeps one the GM has edited.
-// The books' magic things: Build makes them items, filed by table, each row of their tables linked.
+// The books' magic things: Build makes them items, filed by table, each row of their tables linked;
+// and the creation tables' weapons and armor, each with its text.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
@@ -194,7 +195,13 @@ try {
     const api = game.pumpkinCoach
     const built = game.items.filter(i => i.getFlag('pumpkin-coach', 'rulebook'))
     const tables = Object.keys(ITEM_TABLES).map(k => api.worldTableByKey(k)).filter(Boolean)
-    const rows = tables.flatMap(t => [...t.results])
+    // The armor table's two-piece and no-armor rows link nothing: counted on their own below.
+    const rows = tables.filter(t => t !== api.worldTableByKey('armor')).flatMap(t => [...t.results])
+    const of = key => built.filter(i => i.getFlag('pumpkin-coach', 'rulebook')?.table === key)
+    const described = i => Boolean(i.system.description?.replace(/<[^>]*>/g, '').trim())
+    const weapons = of('weapons')
+    const armor = of('armor')
+    const armorLinks = [...(api.worldTableByKey('armor')?.results ?? [])].filter(r => r.type === CONST.TABLE_RESULT_TYPES.DOCUMENT).length
     const linked = rows.filter(r => r.type === CONST.TABLE_RESULT_TYPES.DOCUMENT)
     const dead = linked.filter(r => !fromUuidSync(r.documentUuid)).length
     const root = game.folders.find(f => f.type === 'Item' && f.getFlag('pumpkin-coach', 'rulebookItemsFolder'))
@@ -212,10 +219,17 @@ try {
       healers: built.filter(i => i.getFlag('pumpkin-coach', 'uses')?.max === 1 && i.system.roll?.diceSize).length,
       filed: Boolean(root) && built.every(i => i.folder?.folder?.id === root.id),
       sealed: built.filter(itemSealed).length,
-      api: api.worldItems().length
+      api: api.worldItems().length,
+      weapons: weapons.length,
+      weaponsArmed: weapons.filter(i => /^d\d+$/.test(i.system.roll?.diceSize ?? '') && described(i)).length,
+      armor: armor.map(i => [i.system.armor, described(i)]).sort(),
+      armorLinks
     }
   }, wi)
-  p.check(things.tables === 10 && things.items > 0, `Build makes the books' magic things items (${things.items} from ${things.tables} tables)`, things)
+  p.check(things.weapons === 12 && things.weaponsArmed === 12, 'Build makes each weapon an item with its die and its text', { weapons: things.weapons, armed: things.weaponsArmed })
+  p.check(JSON.stringify(things.armor) === JSON.stringify([[1, false], [1, true], [2, true]]) && things.armorLinks === 2,
+    'and the armor: light and heavy with their text, a shield, the one-piece rows linked', { armor: things.armor, links: things.armorLinks })
+  p.check(things.tables === 12 && things.items > 0, `Build makes the books' magic things items (${things.items} from ${things.tables} tables)`, things)
   p.check(things.linked >= things.rows - 2 && things.dead === 0, 'nearly every row of those tables links its item, and every link opens one', { rows: things.rows, linked: things.linked, dead: things.dead })
   p.check(things.spells > 0 && things.scrolls === things.spells, 'each spell comes with a scroll of it', { spells: things.spells, scrolls: things.scrolls })
   p.check(things.relicPages > 0, 'a relic holds the spells its text names as pages', things.relicPages)

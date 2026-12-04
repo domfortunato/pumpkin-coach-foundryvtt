@@ -391,6 +391,43 @@ try {
     return { gift: fromGift.length, chipped: fromGift.filter(r => r.querySelector('.pc-gift-tag')).length, stray: rows.filter(r => !fromGift.includes(r) && r.querySelector('.pc-gift-tag')).length }
   }, id)
   p.check(giftChips.gift >= 1 && giftChips.chipped === giftChips.gift && giftChips.stray === 0, 'the things from her Gift wear a Gift chip, and nothing else does', giftChips)
+  // A thing with a description (her weapon has its text) glows as its row is hovered, and its name
+  // opens the description on the line under the row; it stays open across a render. A thing with
+  // no description has no such name.
+  const described = await page.evaluate((id) => {
+    const a = game.actors.get(id)
+    const rows = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')]
+    const plain = html => String(html ?? '').replace(/<[^>]*>/g, '').trim()
+    const weapon = rows.find(r => r.querySelector('.pc-attack') && r.classList.contains('pc-has-desc'))
+    const box = weapon && document.querySelector(`.pc-sheet .pc-item-desc[data-page-of="${weapon.dataset.itemId}"]`)
+    return {
+      item: weapon?.dataset.itemId ?? null,
+      hidden: box?.hidden ?? null,
+      wrong: rows.filter(r => r.classList.contains('pc-has-desc') !== Boolean(plain(a.items.get(r.dataset.itemId)?.system.description))).length,
+      bare: rows.filter(r => !r.classList.contains('pc-has-desc') && r.querySelector('.pc-desc-toggle')).length
+    }
+  }, id)
+  let descOk = null
+  if (described.item) {
+    const row = sheet.locator(`.pc-item[data-item-id="${described.item}"]`).first()
+    await row.hover()
+    const glow = await page.evaluate((item) => getComputedStyle(document.querySelector(`.pc-sheet .pc-item[data-item-id="${item}"] .pc-desc-toggle`)).textShadow, described.item)
+    await row.locator('.pc-desc-toggle').click()
+    const shown = await until(page, (item) => {
+      const box = document.querySelector(`.pc-sheet .pc-item-desc[data-page-of="${item}"]`)
+      return box && !box.hidden && box.textContent.trim().length > 0
+    }, described.item, { timeout: 5000 })
+    await page.evaluate((id) => game.actors.get(id).sheet.render(), id)
+    const kept = await until(page, (item) => {
+      const box = document.querySelector(`.pc-sheet .pc-item-desc[data-page-of="${item}"]`)
+      return box && !box.hidden
+    }, described.item, { timeout: 5000 })
+    await sheet.locator(`.pc-item[data-item-id="${described.item}"] .pc-desc-toggle`).first().click()
+    const closed = await until(page, (item) => document.querySelector(`.pc-sheet .pc-item-desc[data-page-of="${item}"]`)?.hidden === true, described.item, { timeout: 5000 })
+    descOk = { glow: glow !== 'none', shown: Boolean(shown), kept: Boolean(kept), closed: Boolean(closed) }
+  }
+  p.check(described.item && described.hidden === true && described.wrong === 0 && described.bare === 0 && descOk && Object.values(descOk).every(Boolean),
+    'a thing with a description glows on hover, and its name opens the description under its row (kept across a render); one without has none', { described, descOk })
   // A consumable (the kit's torches or food) shows its uses as marks, with Air Bladder's - and +.
   const usesRow = await page.evaluate(() => {
     const row = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')].find(r => r.querySelector('.pc-uses i'))

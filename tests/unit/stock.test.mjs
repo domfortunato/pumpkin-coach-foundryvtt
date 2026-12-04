@@ -33,6 +33,11 @@ test('the book\'s aisles come in the shop\'s order, less the coins', () => {
   expect(marketRowStock(TABLES.market[0].rows, 't1').map(i => [i.name, i.price])).toEqual([['Healing draught', 25], ['Odd tonic', null]])
 })
 
+test('armor from a row of armor and a shield with no text of its own takes the class text from another row', () => {
+  const armor = rows(['Heavy (2) with a Shield (2)', 'Heavy (2)|Plates.', 'Light (1)|Quilted.'])
+  expect(armorStock(armor).map(i => [i.name, i.description ?? ''])).toEqual([['Heavy', 'Plates.'], ['Shield', ''], ['Light', 'Quilted.']])
+})
+
 test('the whole stock is priced, the GM\'s prices winning', () => {
   const aisles = stockFromTables(TABLES, { 'tin-cup': 2 })
   expect(aisles.map(a => a.id)).toEqual(['kit', 'purse', 'weapons', 'armor', 'gift-1', 'gift-3', 'market-t1'])
