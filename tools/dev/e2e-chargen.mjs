@@ -173,9 +173,9 @@ try {
     return a && a.img && !a.img.startsWith('icons/svg/') && a.prototypeToken.texture.src && !a.prototypeToken.texture.src.startsWith('icons/svg/') ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() } : null
   }, coreMade?.id, { timeout: scaled(10000) })
   p.check(Boolean(corePortrait), 'Randomly Generate picks her a portrait and its token', corePortrait)
-  // The Creation page's strip shows her picture: one from outside it (a picture of core's, as one picked
-  // from a subfolder or by Browse would be) comes first, selected; one far along the strip is scrolled
-  // into view.
+  // The Creation page's strip shows her picture: one from outside it (the system's pile picture, as one
+  // picked from a subfolder or by Browse would be) comes first, selected; one far along the strip is
+  // scrolled into view.
   const strip = await page.evaluate(async (name) => {
     const a = await game.pumpkinCoach.createBlankPrincess({ name, sheet: false })
     const look = async () => {
@@ -189,7 +189,7 @@ try {
       const c = chosen?.getBoundingClientRect()
       return { first: row?.querySelector('.pc-strip-choice')?.dataset.src ?? null, chosen: chosen?.dataset.src ?? null, inView: Boolean(r && c && c.left >= r.left - 1 && c.right <= r.right + 1), srcs: [...(row?.querySelectorAll('.pc-strip-choice') ?? [])].map(b => b.dataset.src) }
     }
-    const outside = 'icons/consumables/food/bread-loaf-round-white.webp'
+    const outside = 'systems/pumpkin-coach/art/game-icons/stack.svg'
     await a.update({ img: outside })
     const one = await look()
     const last = one.srcs.at(-1)

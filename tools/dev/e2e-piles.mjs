@@ -142,6 +142,11 @@ try {
     return { id: a.id, img: a.img, limited: a.ownership.default === CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED } // eslint-disable-line no-undef
   }, PROBE_TAG)
   p.check(chest.img.endsWith('/art/game-icons/stack.svg') && chest.limited, 'a pile the GM makes has the stack picture, and players see it as Limited', chest)
+  const reached = await until(player, (id) => Boolean(game.actors.get(id)) || null, chest.id, { timeout: scaled(15000) })
+  if (!reached) {
+    const why = await player.evaluate((id) => ({ actors: game.actors.size, invalid: game.actors.invalidDocumentIds?.has(id) ?? null }), chest.id)
+    throw new Error(`the GM's pile never reached the player's client: ${JSON.stringify(why)}`)
+  }
   await player.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), chest.id)
   const head = await until(player, (id) => {
     const root = document.querySelector(`.pc-pile-sheet[id*="${id}"]`)

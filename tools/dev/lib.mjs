@@ -178,7 +178,9 @@ export function watchPage (page, errors = [], warnings = []) {
     /requires a screen resolution/i,
     /hardware acceleration/i,
     // A race inside core's notification UI (it re-queries its own card after an animation).
-    /Cannot set properties of null \(setting 'hidden'\)[\s\S]*#postNotification/
+    /Cannot set properties of null \(setting 'hidden'\)[\s\S]*#postNotification/,
+    // A race inside core's journal sheet: its IntersectionObserver fires after the sheet has closed.
+    /Cannot read properties of null \(reading 'querySelector'\)[\s\S]*JournalEntrySheet\._synchronizeSidebar/
   ]
   const keep = (t) => !ignore.some(re => re.test(t))
   page.on('console', m => {

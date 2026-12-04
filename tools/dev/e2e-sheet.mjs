@@ -261,7 +261,9 @@ try {
     const made = []
     const out = {}
     try {
-      out.none = await armorIs(0)
+      // With no armor, her Gift's Armor if it gives one (a rolled Princess's Gift may), else 0.
+      out.base = a.system.armor.fromGift ? Number(a.system.armor.value) : 0
+      out.none = await armorIs(out.base)
       made.push(await make('Pan armor', 1))
       out.light = await armorIs(1)
       made.push(await make('Pot armor', 2))
