@@ -684,7 +684,12 @@ change and the content policy, which every note here assumes ("see Content polic
   made at random (the generator, `createPrincess`, and Randomly Generate, `rollRest`) gets a portrait
   from the die's pool while hers is still Foundry's default; the Creation page starts with a strip of
   thumbnails, the gallery then the GM's folder's loose pictures (`portraitStrip`), a click setting
-  it, and More… opening the picker; **the die on the portrait shows only in creation mode**.
+  it, and More… opening the picker; **the die on the portrait shows only in creation mode**. **The
+  strip shows her picture** (the maintainer's ask, 2026-12-04: one picked from a subfolder, by
+  address or by Browse showed nowhere): one that is none of the strip's comes first, selected
+  (`withCurrent`), unless it is core's default icon; the picked thumbnail is scrolled into view
+  after each render, moving the strip as little as it can (`stripScroll`), and the strip keeps its
+  place across renders (the part's `scrollable`).
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page still shows all four, the locked ones grey.

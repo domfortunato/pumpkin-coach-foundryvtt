@@ -173,6 +173,34 @@ try {
     return a && a.img && !a.img.startsWith('icons/svg/') && a.prototypeToken.texture.src && !a.prototypeToken.texture.src.startsWith('icons/svg/') ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() } : null
   }, coreMade?.id, { timeout: scaled(10000) })
   p.check(Boolean(corePortrait), 'Randomly Generate picks her a portrait and its token', corePortrait)
+  // The Creation page's strip shows her picture: one from outside it (a picture of core's, as one picked
+  // from a subfolder or by Browse would be) comes first, selected; one far along the strip is scrolled
+  // into view.
+  const strip = await page.evaluate(async (name) => {
+    const a = await game.pumpkinCoach.createBlankPrincess({ name, sheet: false })
+    const look = async () => {
+      await a.sheet.render({ force: true })
+      const end = Date.now() + 8000
+      let row = null
+      while (Date.now() < end && !(row = a.sheet.element?.querySelector('.pc-strip-row'))) await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 300))
+      const chosen = row?.querySelector('.pc-strip-choice.pc-selected')
+      const r = row?.getBoundingClientRect()
+      const c = chosen?.getBoundingClientRect()
+      return { first: row?.querySelector('.pc-strip-choice')?.dataset.src ?? null, chosen: chosen?.dataset.src ?? null, inView: Boolean(r && c && c.left >= r.left - 1 && c.right <= r.right + 1), srcs: [...(row?.querySelectorAll('.pc-strip-choice') ?? [])].map(b => b.dataset.src) }
+    }
+    const outside = 'icons/consumables/food/bread-loaf-round-white.webp'
+    await a.update({ img: outside })
+    const one = await look()
+    const last = one.srcs.at(-1)
+    await a.update({ img: last })
+    const two = await look()
+    await a.sheet.close({ animate: false })
+    return { id: a.id, outside: one.first === outside && one.chosen === outside, far: two.chosen === last && two.inView, count: one.srcs.length }
+  }, `${PROBE_TAG} strip`)
+  if (strip?.id) p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), strip.id))
+  p.check(strip?.outside, "a portrait from outside the Creation page's strip shows first in it, selected", strip)
+  p.check(strip?.far, 'the portrait picked far along the strip is scrolled into view', strip)
   // Made as core's Create Actor makes her (the sheet drawn after the creation): the dialog waits for her
   // sheet and opens in front of it, with two buttons, Randomly Generate the default; closing it leaves
   // her blank and marked, and a copy made by core's Duplicate is not asked about.

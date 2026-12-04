@@ -75,3 +75,27 @@ export const pickFrom = (pool, current, random = Math.random) => {
   const choices = others.length ? others : pool
   return choices[Math.floor(random() * choices.length)]
 }
+
+/** Whether a picture is core's default (an `icons/svg/` icon) or none: no portrait picked yet. */
+export const isDefaultPicture = src => !src || String(src).startsWith('icons/svg/')
+
+/**
+ * The Creation page's strip with her current picture in it (the maintainer's ask, 2026-12-04: a
+ * picture picked from a subfolder, by address or by Browse showed nowhere): first and selected when
+ * it is none of the strip's, unless it is the default icon. `choices` are { src, label, selected }.
+ */
+export const withCurrent = (choices, current, label) => {
+  const list = choices ?? []
+  if (isDefaultPicture(current) || list.some(c => c.src === current)) return list
+  return [{ src: current, label, selected: true }, ...list]
+}
+
+/**
+ * How far to scroll a strip so a thumbnail stands wholly in view, moving as little as it can: the
+ * strip's new scrollLeft, or its old one when the thumbnail is already in view. Pure, from offsets.
+ */
+export const stripScroll = ({ scrollLeft, width }, { left, size }) => {
+  if (left < scrollLeft) return left
+  if (left + size > scrollLeft + width) return left + size - width
+  return scrollLeft
+}

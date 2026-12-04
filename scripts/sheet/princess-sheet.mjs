@@ -53,6 +53,7 @@ import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
 import { unspentOf } from './dice-track.mjs'
 import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
+import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -196,7 +197,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     // outside the frame (tab-rail.mjs).
     rail: { template: `${T}/tab-rail.hbs` },
     header: { template: `${T}/header.hbs` },
-    chargen: { template: `${T}/chargen.hbs`, scrollable: [''] },
+    // The strip of portraits keeps its place across renders too (a pick redraws the sheet).
+    chargen: { template: `${T}/chargen.hbs`, scrollable: ['', '.pc-strip-row'] },
     levelup: { template: `${T}/levelup.hbs`, scrollable: [''] },
     story: { template: `${T}/story.hbs`, scrollable: [''] },
     virtues: { template: `${T}/virtues.hbs`, scrollable: [''] },
@@ -446,6 +448,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.#nameWatch = watchName(el.querySelector('input.pc-name'))
     this.#more?.disconnect()
     this.#more = watchMore(this)
+    // The portrait picked stands in view in the Creation page's strip, which alone scrolls (a die
+    // roll can pick one far along it).
+    const strip = el.querySelector('.pc-strip-row')
+    const chosen = strip?.querySelector('.pc-strip-choice.pc-selected')
+    if (chosen) strip.scrollLeft = stripScroll({ scrollLeft: strip.scrollLeft, width: strip.clientWidth }, { left: chosen.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft, size: chosen.offsetWidth })
     this.#syncFrameButtons()
     // Hang the rail on the side with room for it, once this render is laid out.
     placeRailSoon(this)

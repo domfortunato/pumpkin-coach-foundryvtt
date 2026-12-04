@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { GALLERY, galleryPool, galleryPortraits, galleryToken } from '../../scripts/portraits/gallery.mjs'
-import { clientPathPrefix, folderLabel, foldersOf, pickFrom, poolFor } from '../../scripts/portraits/paths.mjs'
+import { clientPathPrefix, folderLabel, foldersOf, isDefaultPicture, pickFrom, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
 
 const enc = s => encodeURI(s)
 
@@ -62,5 +62,21 @@ describe('the gallery that comes with the system', () => {
     expect(galleryPool(all[3], base, true)).toEqual(all)
     expect(galleryPool('worlds/soup/ladle.webp', base, false)).toEqual(all)
     expect(galleryPool('worlds/soup/ladle.webp', base, true)).toBeNull()
+  })
+})
+
+describe("the Creation page's strip", () => {
+  const strip = [{ src: 'a.webp', label: 'a', selected: false }, { src: 'b.webp', label: 'b', selected: true }]
+  test('her picture goes first, selected, when it is none of the strip\'s and no default icon', () => {
+    expect(withCurrent(strip, 'kitchen/spoons/ladle.png', 'ladle').map(c => [c.src, c.selected])).toEqual([['kitchen/spoons/ladle.png', true], ['a.webp', false], ['b.webp', true]])
+    expect(withCurrent(strip, 'b.webp', 'b')).toBe(strip)
+    expect(withCurrent(strip, 'icons/svg/mystery-man.svg', 'x')).toBe(strip)
+    expect(withCurrent(strip, '', 'x')).toBe(strip)
+    expect(isDefaultPicture(null)).toBe(true)
+  })
+  test('the strip scrolls as little as it can to show the picked one whole', () => {
+    expect(stripScroll({ scrollLeft: 0, width: 300 }, { left: 140, size: 64 })).toBe(0)
+    expect(stripScroll({ scrollLeft: 0, width: 300 }, { left: 700, size: 64 })).toBe(464)
+    expect(stripScroll({ scrollLeft: 500, width: 300 }, { left: 140, size: 64 })).toBe(140)
   })
 })

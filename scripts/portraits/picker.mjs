@@ -10,7 +10,7 @@ import { SYSTEM_PATH } from '../constants.mjs'
 import { ART_URL, galleryPool, galleryPortraits } from './gallery.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { mayScan, portraitFolder, portraitPaths, refreshPortraits } from './folder.mjs'
-import { clientPathPrefix, foldersOf, pickFrom, poolFor } from './paths.mjs'
+import { clientPathPrefix, foldersOf, pickFrom, poolFor, withCurrent } from './paths.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 
 const TEMPLATE = `${SYSTEM_PATH}/templates/portrait-picker.hbs`
@@ -127,11 +127,12 @@ export const pickPortrait = async ({ current, onPick, from }) => {
 
 /**
  * The Creation page's strip (the maintainer's ask, 2026-12-04): the system's gallery, then the GM's
- * folder's loose pictures, each { src, label, selected }. The picker's More… holds the rest.
+ * folder's loose pictures, each { src, label, selected }, with her current picture first when it is
+ * none of them (withCurrent). The picker's More… holds the rest.
  */
 export const portraitStrip = current => {
   const { gallery, loose } = pickerData(portraitPaths(), current)
-  return [...gallery, ...loose]
+  return withCurrent([...gallery, ...loose], current, nameOf(current ?? ''))
 }
 
 /** The die on the portrait: another of the system's gallery, or of the current picture's subfolder of the GM's folder (else the folder). */
