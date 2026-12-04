@@ -838,7 +838,7 @@ try {
   // the row's words are never printed.
   const otherCard = await page.evaluate(() => {
     const m = game.messages.contents.slice(-5).reverse().find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
-    const el = m && document.querySelector(`#chat-log [data-message-id="${m.id}"]`)
+    const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
     return m ? { flagged: Boolean(m.getFlag('pumpkin-coach', 'card').data.ability), shown: Boolean(el?.querySelector('.pc-gift-ability')) } : null
   })
   p.check(otherCard && !otherCard.flagged && !otherCard.shown, "the Gift Dice rolled for Other (the dialog's default) name no ability on their card", otherCard)
@@ -859,7 +859,7 @@ try {
   await ok.click()
   const abilityCard = await until(page, (n) => {
     const m = game.messages.contents.slice(n).find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
-    const el = m && document.querySelector(`#chat-log [data-message-id="${m.id}"]`)
+    const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
     if (!el) return null
     const data = m.getFlag('pumpkin-coach', 'card').data
     const want = (String(data.ability?.text ?? '').match(/\[\s*(SUM|DICE)\s*\]/gi) ?? []).map(t => /SUM/i.test(t) ? String(m.rolls[0].total) : String(data.n))
@@ -1297,7 +1297,7 @@ try {
       await go.click()
       return await until(page, (n) => {
         const m = game.messages.contents.slice(n).find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
-        return m && document.querySelector(`#chat-log [data-message-id="${m.id}"] .pc-chat-virtue`) ? m.id : null
+        return m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-virtue`) ? m.id : null
       }, before, { timeout: 10000 })
     } finally {
       await page.evaluate(() => { if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform; delete globalThis.__pcUniform; delete globalThis.__pcTest })
@@ -1305,7 +1305,7 @@ try {
   }
   const cardState = (pg, testId, ids) => pg.evaluate(async ({ testId, ids, helpJs }) => {
     const m = game.messages.get(testId)
-    const el = document.querySelector(`#chat-log [data-message-id="${testId}"]`)
+    const el = document.querySelector(`.chat-log [data-message-id="${testId}"]`)
     const { candidatesFor } = await import(helpJs)
     const data = m?.getFlag('pumpkin-coach', 'card')?.data
     const offered = data ? candidatesFor(data).map(a => a.id) : []
@@ -1324,7 +1324,7 @@ try {
   const helpWith = async (pg, testId, helperId) => {
     await pg.evaluate(() => { globalThis.__pcUniform = CONFIG.Dice.randomUniform; CONFIG.Dice.randomUniform = () => 0.27 })
     try {
-      await pg.locator(`#chat-log [data-message-id="${testId}"] [data-pc-heart-help]`).first().click()
+      await pg.locator(`.chat-log [data-message-id="${testId}"] [data-pc-heart-help]`).first().click()
       const select = pg.locator('.application.pc-dialog select[name="helper"]').first()
       const asked = await select.waitFor({ state: 'visible', timeout: scaled(4000) }).then(() => true, () => false)
       if (asked) {
@@ -1345,7 +1345,7 @@ try {
   const bHelp = await page.evaluate(({ testId, b }) => {
     const m = game.messages.contents.find(x => x.getFlag('pumpkin-coach', 'roll')?.kind === 'heartHelp' && x.getFlag('pumpkin-coach', 'roll')?.of === testId)
     const actor = game.actors.get(b)
-    return { card: Boolean(m && document.querySelector(`#chat-log [data-message-id="${m.id}"] .pc-chat-heart-help`)), face: m?.rolls?.[0]?.total ?? null, speaker: m?.speaker?.actor === b, ticked: Object.values(actor.system.heartDice).filter(Boolean).length }
+    return { card: Boolean(m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-heart-help`)), face: m?.rolls?.[0]?.total ?? null, speaker: m?.speaker?.actor === b, ticked: Object.values(actor.system.heartDice).filter(Boolean).length }
   }, { testId: failed, b: helpB })
   p.check(byB && bHelp.card && bHelp.face === 3 && bHelp.speaker && bHelp.ticked === 1, "B's Heart Die is its own card, spoken by B, and ticks one of B's dice", bHelp)
   p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.button && !afterB.offersB && afterB.offersC, 'the card shows the roll lowered by 3, still failing, and offers more help but not from B again', afterB)
@@ -1359,7 +1359,7 @@ try {
   // The second client: a player who owns D clicks the button on a test the GM rolled for A.
   await page.evaluate(({ d, user }) => game.actors.get(d).update({ [`ownership.${user}`]: 3 }), { d: helpD, user: viewer.id })
   const relayed = await testOn(0.27)
-  const seen = relayed ? await until(other, (id) => document.querySelector(`#chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, relayed, { timeout: 10000 }) : null
+  const seen = relayed ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, relayed, { timeout: 10000 }) : null
   const byD = seen ? await helpWith(other, relayed, helpD) : null
   const onGM = relayed ? await cardState(page, relayed, ids) : null
   p.check(seen && byD && onGM?.helps === 1 && onGM.now, "a player's Heart Die on a test the GM rolled is written onto the card by the GM's client", { seen, byD, onGM })
