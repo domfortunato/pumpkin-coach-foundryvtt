@@ -1,0 +1,27 @@
+{{!-- The dashboard's Damage page (scripts/sheet/damage.mjs; Air Bladder's Damage page, ported): what the
+      damage is from, its dice, how it lands, and who takes it. Roll posts an ordinary damage card; with
+      Princesses ticked it is applied to them at once, otherwise the card's Apply asks. One root element,
+      the page's tab. --}}
+<div class="pc-tab pc-damage tab {{pageTabs.damage.cssClass}}" data-group="page" data-tab="damage">
+  <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.PageHint"}}</p>
+  <div class="form-group">
+    <label for="pc-damage-source">{{localize "PUMPKINCOACH.Damage.Source"}}</label>
+    <div class="form-fields"><input type="text" id="pc-damage-source" name="source" placeholder="{{localize 'PUMPKINCOACH.Damage.SourcePlaceholder'}}"></div>
+  </div>
+  <div class="form-group">
+    <label for="pc-damage-formula">{{localize "PUMPKINCOACH.Damage.Formula"}}</label>
+    <div class="form-fields"><input type="text" id="pc-damage-formula" name="formula" value="1d6"></div>
+  </div>
+  <div class="form-group"><label class="checkbox"><input type="checkbox" name="physical" checked> {{localize "PUMPKINCOACH.Damage.Physical"}}</label></div>
+  <div class="form-group"><label class="checkbox"><input type="checkbox" name="ignoreArmor"> {{localize "PUMPKINCOACH.Damage.IgnoreArmor"}}</label></div>
+  <fieldset class="pc-damage-targets">
+    <legend>{{localize "PUMPKINCOACH.Damage.AppliesTo"}}</legend>
+    {{#each damageTargets}}
+    <label class="checkbox pc-damage-target"><input type="checkbox" name="target" value="{{id}}"> {{name}}</label>
+    {{else}}
+    <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.NoPrincesses"}}</p>
+    {{/each}}
+    <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.NobodyHint"}}</p>
+  </fieldset>
+  <button type="button" id="pc-damage-roll" class="pc-button" data-action="rollDamage"><i class="fa-solid fa-burst" inert></i> {{localize "PUMPKINCOACH.Damage.Roll"}}</button>
+</div>

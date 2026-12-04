@@ -21,6 +21,7 @@ import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './p
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
+import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -33,7 +34,7 @@ const DEFAULT_MODE = 'gm'
 const TAB_ICONS = { creation: 'fa-wand-magic-sparkles', gifts: 'fa-gift', book: 'fa-book-open', market: 'fa-store', yours: 'fa-table-list' }
 
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
-export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 } }
+export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 560 } }
 const pageSizes = {}
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
@@ -65,14 +66,16 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       openSheet: Dashboard.#onOpenSheet,
       partyBulk: Dashboard.#onPartyBulk,
       fileParty: Dashboard.#onFileParty,
-      newSession: Dashboard.#onNewSession
+      newSession: Dashboard.#onNewSession,
+      rollDamage: Dashboard.#onRollDamage
     }
   }
 
   static PARTS = {
     rail: { template: `${SYSTEM_PATH}/templates/sheet/tab-rail.hbs` },
     party: { template: `${SYSTEM_PATH}/templates/dashboard/party.hbs`, scrollable: ['.pc-party-scroll'] },
-    tables: { template: `${SYSTEM_PATH}/templates/dashboard/tables.hbs`, scrollable: ['.pc-tables-body'] }
+    tables: { template: `${SYSTEM_PATH}/templates/dashboard/tables.hbs`, scrollable: ['.pc-tables-body'] },
+    damage: { template: `${SYSTEM_PATH}/templates/dashboard/damage.hbs`, scrollable: [''] }
   }
 
   /** Two groups, so core fills no `context.tabs`: `_prepareContext` prepares both. */
@@ -81,7 +84,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       initial: 'party',
       tabs: [
         { id: 'party', icon: 'fa-solid fa-users', label: 'PUMPKINCOACH.Dashboard.Page.Party' },
-        { id: 'tables', icon: 'fa-solid fa-table-list', label: 'PUMPKINCOACH.Dashboard.Page.Tables' }
+        { id: 'tables', icon: 'fa-solid fa-table-list', label: 'PUMPKINCOACH.Dashboard.Page.Tables' },
+        { id: 'damage', icon: 'fa-solid fa-burst', label: 'PUMPKINCOACH.Dashboard.Page.Damage' }
       ]
     },
     tables: {
@@ -128,6 +132,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
     context.rulebook = [...books.values()]
     context.rulebookOpen = this.#rulebookOpen
+    // The Damage page's ticks: the world's Princesses, by name (sheet/damage.mjs).
+    context.damageTargets = game.actors.filter(a => a.type === 'character').sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang)).map(a => ({ id: a.id, name: a.name }))
     return context
   }
 
@@ -137,7 +143,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   async _preparePartContext (partId, context, options) {
     context = await super._preparePartContext(partId, context, options)
     if (partId === 'rail') {
-      const tabs = Object.values(context.pageTabs).map(tab => ({ ...tab, tip: L(tab.label) }))
+      // The Damage page goes with its feature's switch.
+      const tabs = Object.values(context.pageTabs).filter(tab => tab.id !== 'damage' || damageOn()).map(tab => ({ ...tab, tip: L(tab.label) }))
       return { ...context, tabs, railShown: true, editable: false }
     }
     if (partId === 'party') {
@@ -208,6 +215,25 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       button.disabled = false
       if (hadFocus) (button.isConnected ? button : (button.id ? this.element?.querySelector(`#${CSS.escape(button.id)}`) : null))?.focus()
     }
+  }
+
+  /** The Damage page's Roll: what was typed, rolled to a damage card and applied to the Princesses ticked (sheet/damage.mjs). */
+  static async #onRollDamage (_event, target) {
+    const page = target.closest('.pc-damage')
+    if (!page) return
+    const field = name => page.querySelector(`[name="${name}"]`)
+    const ticked = [...page.querySelectorAll('[name=target]:checked')]
+    return this.#whileDisabled(target, async () => {
+      const message = await rollDashboardDamage({
+        source: field('source')?.value,
+        formula: field('formula')?.value,
+        ids: ticked.map(box => box.value),
+        physical: Boolean(field('physical')?.checked),
+        ignoreArmor: Boolean(field('ignoreArmor')?.checked)
+      })
+      // Spent ticks are cleared, so the next roll is not applied to them by an oversight.
+      if (message) for (const box of ticked) box.checked = false
+    })
   }
 
   static async #onRollTable (_event, target) {

@@ -15,6 +15,8 @@ import { giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
+import { ailmentHint, traumaHint } from './damage.mjs'
+import { usesOf } from '../chargen/order.mjs'
 import { plural } from '../i18n.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -32,21 +34,24 @@ export const D20_MODES = Object.keys(D20)
  * dialog's field submits with its first submit button, which would otherwise be advantage. The
  * other two are plain buttons, which DialogV2 still answers by their action on a click.
  */
-const modeButtons = (callback = null) => D20_MODES.map(mode => ({
+const modeButtons = (callback = null, preset = 'normal') => D20_MODES.map(mode => ({
   action: mode,
   label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
-  default: mode === 'normal',
-  type: mode === 'normal' ? 'submit' : 'button',
+  default: mode === preset,
+  type: mode === preset ? 'submit' : 'button',
   ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
 }))
 
-/** Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. */
-export const askD20 = ({ title, content, from } = {}) => foundry.applications.api.DialogV2.wait({
+/**
+ * Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. `preset` is the
+ * way Enter takes: disadvantage while an Ailment weighs on the Virtue (damage.mjs ailmentHint).
+ */
+export const askD20 = ({ title, content, from, preset = 'normal' } = {}) => foundry.applications.api.DialogV2.wait({
   ...dialogWindow(title, from),
   classes: dialogClasses(from?.actor),
   content,
   rejectClose: false,
-  buttons: modeButtons()
+  buttons: modeButtons(null, preset)
 })
 
 /**
@@ -134,10 +139,13 @@ export const sessionFillUpdate = (actor, count) => ({
 export const virtueTest = async (actor, virtue, { from } = {}) => {
   const value = Number(actor.system.virtues?.[virtue]?.value) || 0
   const label = L(`PUMPKINCOACH.Sheet.Virtue.${virtue}`)
+  // An Ailment on this Virtue: disadvantage is the dialog's default, and it says why (docs/design.md, Damage and Wounds).
+  const ailing = ailmentHint(actor, [virtue])
   const mode = await askD20({
     title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>`,
-    from
+    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>${ailing.html}`,
+    from,
+    preset: ailing.keys.length ? 'disadvantage' : 'normal'
   })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
@@ -241,7 +249,7 @@ const askGiftDice = async (actor, { value, max, from }) => {
   const content = `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbility'))}</label>` +
     `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
     group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
-    pickerField({ label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }), max: top, value, die: 'd6' })
+    traumaHint(actor) + pickerField({ label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }), max: top, value, die: 'd6' })
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), from),
     classes: dialogClasses(actor, 'pc-picker-dialog'),
@@ -343,12 +351,14 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
   const esc = foundry.utils.escapeHTML
   const radio = v => `<label class="pc-attack-virtue"><input type="radio" name="virtue" value="${v.key}"${v.key === preferred ? ' checked' : ''}> ` +
     `${esc(F(v.key === 'grace' ? 'PUMPKINCOACH.Sheet.Roll.AttackRanged' : 'PUMPKINCOACH.Sheet.Roll.AttackAtHand', { virtue: v.label, value: v.value }))}</label>`
+  // An Ailment on either Virtue is told; one on the Virtue ticked to start makes disadvantage the default.
+  const ailing = ailmentHint(actor, ['resolve', 'grace'])
   const choice = await foundry.applications.api.DialogV2.wait({
     ...dialogWindow(F('PUMPKINCOACH.Sheet.Roll.AttackTitle', { weapon: item.name }), from),
     classes: dialogClasses(actor),
-    content: `<p>${esc(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'))}</p><div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>`,
+    content: `<p>${esc(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'))}</p><div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>${ailing.html}`,
     rejectClose: false,
-    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }))
+    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }), ailing.keys.includes(preferred) ? 'disadvantage' : 'normal')
   })
   if (!choice) return null
   const v = virtues.find(x => x.key === choice.virtue) ?? virtues.find(x => x.key === preferred)
@@ -379,7 +389,8 @@ export const rollItem = async item => {
   if (!formula) return null
   const roll = await new Roll(formula, item.getRollData()).evaluate()
   const { flavor, flag } = await rollCard('item-roll', { name: item.name })
-  await roll.toMessage({ speaker: speakerOf(item.actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+  // `heals`: a thing with uses and a die is a remedy, whose roll may be put on her Heart Points from the card (damage.mjs).
+  await roll.toMessage({ speaker: speakerOf(item.actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'item', item: item.uuid, heals: Boolean(usesOf(item)) } } } })
   return roll
 }
 

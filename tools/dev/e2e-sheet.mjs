@@ -1274,6 +1274,39 @@ try {
   p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she wears no armor: 1, then 2 from level 4", unarmored)
   await page.evaluate(({ id, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift }), { id, gift: giftWas, off: DICE_OFF })
 
+  // Damage and Wounds (sheet/damage.mjs): Armor off a hit, a fall to 0 rolls Wounded, a hit of double her
+  // maximum marks a Trauma, healing stops at her maximum, the dashboard's roll is applied once, and an
+  // Ailment makes disadvantage the default. Her state is put back after.
+  const hurt = await page.evaluate(async ({ id, damageJs }) => {
+    const { applyDamage, applyHeal, rollDashboardDamage, applyDamageCard, ailmentHint } = await import(damageJs)
+    const a = game.actors.get(id)
+    const was = { hp: a.system.hp.value, max: a.system.hp.max, ailments: { ...a._source.system.ailments }, trauma: { ...a._source.system.trauma }, override: a._source.system.armor?.override ?? null }
+    const cards = name => game.messages.filter(m => m.getFlag('pumpkin-coach', 'card')?.name === name && m.speaker?.actor === id).length
+    const clear = { 'system.ailments.weary': false, 'system.ailments.woozy': false, 'system.ailments.befuddled': false, 'system.trauma.box1': false, 'system.trauma.box2': false, 'system.trauma.box3': false }
+    await a.update({ ...clear, 'system.hp.max': 6, 'system.hp.value': 6, 'system.armor.override': 1 })
+    const armored = await applyDamage(a, { amount: 3 })
+    const ignored = await applyDamage(a, { amount: 1, ignoreArmor: true })
+    const woundsBefore = cards('wounded')
+    const fell = await applyDamage(a, { amount: 4, physical: false })
+    const wounds = cards('wounded') - woundsBefore
+    const healed = await applyHeal(a, 99)
+    const big = await applyDamage(a, { amount: 12, physical: false })
+    const traumaMarked = Object.values(a.system.trauma).filter(Boolean).length
+    await a.update({ ...clear, 'system.hp.value': 6, 'system.ailments.woozy': true })
+    const hint = ailmentHint(a, ['resolve', 'grace', 'wits'])
+    const message = await rollDashboardDamage({ source: 'probe', formula: '2', ids: [id], physical: false })
+    const applied = message?.getFlag('pumpkin-coach', 'damageApplied')?.applied ?? []
+    const again = message ? await applyDamageCard(message, { ids: [id] }) : null
+    const hpAfter = a.system.hp.value
+    await a.update({ ...clear, 'system.hp.max': was.max, 'system.hp.value': was.hp, 'system.armor.override': was.override, ...Object.fromEntries(Object.entries(was.ailments).map(([k, v]) => [`system.ailments.${k}`, v])), ...Object.fromEntries(Object.entries(was.trauma).map(([k, v]) => [`system.trauma.${k}`, v])) })
+    return { armored, ignored, fell, wounds, healed, big, traumaMarked, hint: hint.keys, applied, again: again?.length, hpAfter }
+  }, { id, damageJs: systemScript('sheet/damage.mjs') })
+  p.check(hurt.armored?.taken === 2 && hurt.armored.hp === 4 && hurt.ignored?.taken === 1 && hurt.ignored.hp === 3, 'Armor comes off a physical hit, and not off one that ignores it', hurt)
+  p.check(hurt.fell?.hp === 0 && hurt.fell.wounded && !hurt.fell.trauma && hurt.wounds === 1, 'a fall to 0 Heart Points posts one Wounded card', hurt)
+  p.check(hurt.healed?.hp === 6 && hurt.big?.trauma && hurt.traumaMarked >= 1, 'healing stops at her maximum; a hit of double it marks a Trauma', hurt)
+  p.check(hurt.applied.length === 1 && hurt.applied[0].taken === 2 && hurt.again === 0 && hurt.hpAfter === 4, "the dashboard's damage is applied to the Princess ticked, once", hurt)
+  p.check(hurt.hint.length === 1 && hurt.hint[0] === 'grace', 'an Ailment makes disadvantage the default for its Virtue alone', hurt)
+
   // "More below": a page that can scroll further shows the down-arrow and fades its foot; at the bottom
   // both go, and a click on the arrow scrolls down.
   await sheet.locator('nav [data-tab="gifts"]').first().click()

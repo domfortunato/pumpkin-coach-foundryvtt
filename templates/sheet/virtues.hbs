@@ -43,6 +43,7 @@
           <input type="number" name="system.hp.max" value="{{source.hp.max}}" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpMax'}}">
         </div>
       </div>
+      {{#if firstAid}}{{#if editable}}<button type="button" class="pc-button pc-inline pc-first-aid" data-action="firstAid" data-tooltip-text="{{localize 'PUMPKINCOACH.FirstAid.Tip'}}"><i class="fa-solid fa-kit-medical" inert></i> {{localize "PUMPKINCOACH.FirstAid.Button"}}</button>{{/if}}{{/if}}
     </div>
     <div class="pc-under-col">
       <div class="pc-armor-row" data-pc-tip="armor">

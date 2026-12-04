@@ -49,7 +49,9 @@ export const SETTINGS = {
   portraitList: 'portrait-list',
   /** The Game Master's dashboard (dashboard/): its switch, and the party's marching order (actor ids, leader first). */
   dashboard: 'dashboard',
-  marchingOrder: 'party-marching-order'
+  marchingOrder: 'party-marching-order',
+  /** Damage and Wounds (sheet/damage.mjs): damage applied from its card, the Wounded roll, healing, first aid, the Ailments' disadvantage. */
+  damage: 'damage'
 }
 
 /**

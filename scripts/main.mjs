@@ -29,6 +29,7 @@ import { bindOfferCard, offerItem, onCanvasDrop, redrawOfferCards, registerOffer
 import { MARKET_ID, MarketApp } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
+import { bindDamageCard } from './sheet/damage.mjs'
 import { loadCursePartial } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
@@ -257,6 +258,22 @@ Hooks.once('init', () => {
       redrawSheets()
     }
   })
+  // Damage and Wounds (the maintainer's ask, 2026-12-04; sheet/damage.mjs): the Game Master applies a
+  // damage card to Princesses, a fall to 0 rolls on the Wounded table, healing and first aid change
+  // Heart Points, and an Ailment sets its Virtue's tests to disadvantage.
+  game.settings.register(SYSTEM_ID, SETTINGS.damage, {
+    name: 'PUMPKINCOACH.Settings.Damage',
+    hint: 'PUMPKINCOACH.Settings.DamageHint',
+    scope: 'world',
+    config: true,
+    restricted: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      redrawSheets()
+      ui.chat?.render()
+    }
+  })
   // Before any hook that asks which tab made a change (the change log, encumbrance).
   registerTabMarks()
   registerEncumbrance()
@@ -453,6 +470,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindRollCard(message, html)
   // A failed Virtue test's Add Heart Die, after the card is drawn again (sheet/heart-help-card.mjs).
   bindHeartHelp(message, html)
+  // A damage card's Apply for the Game Master, a healing card's Heal (sheet/damage.mjs).
+  bindDamageCard(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
   themeChatCard(message, html)
   bindChatCard(message, html)

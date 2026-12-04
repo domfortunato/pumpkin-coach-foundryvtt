@@ -1,0 +1,6 @@
+{{!-- What a hit did to one Princess (sheet/damage.mjs): the damage, her Armor off it, her Heart Points left. --}}
+<div class="pc-chat pc-chat-damage-taken">
+  <h3 class="pc-chat-title"><i class="fa-solid fa-heart-crack" inert></i> {{title}}</h3>
+  {{#each lines}}<p class="pc-chat-line">{{this}}</p>{{/each}}
+  {{#each alerts}}<p class="pc-chat-line pc-chat-alert">{{this}}</p>{{/each}}
+</div>

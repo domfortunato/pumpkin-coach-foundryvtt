@@ -14,7 +14,7 @@ import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse', 'heart-help']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'new-session', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed']
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -209,6 +209,49 @@ export const cardView = (name, data, i18n) => {
       text: data.row ? (data.text ?? '') : '',
       line: !data.row ? F('PUMPKINCOACH.Curse.NoRow', { total: data.total ?? '' }) : data.had ? L('PUMPKINCOACH.Curse.Had') : L('PUMPKINCOACH.Curse.Ticked')
     }
+    // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
+    // roll (the row's name and words are the GM's table's), first aid, and healing.
+    case 'damage': return { title: data.source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source: data.source }) : L('PUMPKINCOACH.Damage.CardTitle') }
+    case 'damage-taken': return {
+      title: F('PUMPKINCOACH.Damage.TakenTitle', { name: data.name ?? '' }),
+      lines: [
+        ...(data.source ? [F('PUMPKINCOACH.Damage.From', { source: data.source })] : []),
+        data.armor > 0
+          ? F('PUMPKINCOACH.Damage.TakenArmor', { raw: data.raw ?? 0, armor: data.armor, taken: data.taken ?? 0 })
+          : F(data.ignoreArmor ? 'PUMPKINCOACH.Damage.TakenIgnored' : 'PUMPKINCOACH.Damage.Taken', { taken: data.taken ?? 0 }),
+        F('PUMPKINCOACH.Damage.HpLeft', { hp: data.hp ?? 0, max: data.max ?? 0 })
+      ],
+      alerts: [...(data.trauma ? [L('PUMPKINCOACH.Damage.Trauma')] : []), ...(data.wounded && !data.trauma ? [L('PUMPKINCOACH.Damage.Wounded')] : [])]
+    }
+    case 'wounded': return {
+      title: F('PUMPKINCOACH.Wounded.CardTitle', { name: data.name ?? '' }),
+      wound: data.row ? (data.wound || String(data.row)) : '',
+      text: data.row ? (data.text ?? '') : '',
+      lines: data.unbuilt
+        ? [L('PUMPKINCOACH.Wounded.Unbuilt')]
+        : !data.row
+            ? [F('PUMPKINCOACH.Wounded.NoRow', { total: data.total ?? '' })]
+            : [
+                ...(Array.isArray(data.ailments) ? data.ailments : []).map(k => F('PUMPKINCOACH.Wounded.Marked', { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${k}`) })),
+                ...(data.trauma ? [L('PUMPKINCOACH.Wounded.Trauma')] : [])
+              ]
+    }
+    case 'first-aid': return {
+      title: F('PUMPKINCOACH.FirstAid.CardTitle', { name: data.name ?? '' }),
+      lines: [
+        data.kit
+          ? (data.helper ? F('PUMPKINCOACH.FirstAid.KitBy', { helper: data.helper }) : L('PUMPKINCOACH.FirstAid.KitLine'))
+          : F('PUMPKINCOACH.FirstAid.Test', { helper: data.helper ?? '', value: data.value ?? 0 }),
+        F(data.success ? 'PUMPKINCOACH.FirstAid.Back' : 'PUMPKINCOACH.FirstAid.Still', { name: data.name ?? '' })
+      ]
+    }
+    case 'healed': return {
+      title: F('PUMPKINCOACH.Heal.CardTitle', { name: data.name ?? '' }),
+      lines: [
+        ...(data.source ? [F('PUMPKINCOACH.Damage.From', { source: data.source })] : []),
+        F('PUMPKINCOACH.Rest.Hp', { hp: data.hp ?? 0, max: data.max ?? 0, healed: data.healed ?? 0 })
+      ]
+    }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)
     case 'new-session': return { title: L('PUMPKINCOACH.Session.CardTitle'), text: L('PUMPKINCOACH.Session.CardText') }
@@ -261,10 +304,10 @@ export const rollCard = async (name, data) => {
   return { flavor: html, flag }
 }
 
-/** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
 /** The partial that draws words in paragraphs of runs (gift-lookup.mjs textBlocks), on the cards, the Gifts page and the ability card. */
 export const TEXT_BLOCKS_PARTIAL = `${SYSTEM_PATH}/templates/parts/text-blocks.hbs`
 
+/** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
 export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL])
 
 /**

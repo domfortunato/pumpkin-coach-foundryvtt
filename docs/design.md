@@ -1370,6 +1370,49 @@ fitted and `markClipped`) without printing, so a check can measure
 it; `printPrincess` opens the window in the click, builds and prints. A browser check measures the
 `.sheet` box against its content: it is 261 mm tall and nothing scrolls past it.
 
+### Damage and Wounds (2026-12-04)
+
+The maintainer's ask after an audit of the books against the system: nothing happened when a
+Princess took damage or fell to 0, healing never changed her Heart Points, and an Ailment gave no
+disadvantage. One world setting, `damage`, turns the whole of it on (default) or off. The rules are
+pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry side.
+
+- **Air Bladder's damage, ported whole** (the maintainer's ruling, asked with the other choice of a
+  take-damage dialog on the sheet). A damage roll's card carries **Apply damage** for the Game
+  Master alone (the handler refuses anyone else too); a picker asks who takes it, nobody ticked to
+  start; the amount is read from the message's roll, never its HTML; a card is applied once (a
+  message flag, plus a set of the cards whose apply is under way on this client), and afterwards
+  shows who took what in place of the button. Each Princess gets a card of her own, its numbers in
+  the flag so each reader's client words it. The dashboard has a **Damage page**: source, formula
+  (1d6 to start), who takes it; with Princesses ticked the card is applied at once through the same
+  path, and the ticks are then cleared.
+- **What differs from Air Bladder, and why.** The picker and the page list the world's Princesses,
+  not the scene's tokens: this game is played without a battle map as often as with one, and only a
+  Princess has Wounds. Two boxes say how the hit lands, because the book needs them: from a
+  physical source (her Armor comes off; on by default) and ignoring Armor (a natural 20 on her
+  defence). Air Bladder's dice builder is not ported; the formula is typed. The Apply control shows
+  on the dashboard's damage cards and on an item's die rolled by someone who is not a Princess (a
+  monster's attack); a Princess's own rolls get none, since nothing here tracks a hit on a monster.
+- **Wounded is rolled automatically** on a fall to 0 from above it, on the GM's Wounded table, as
+  Air Bladder rolls its table. The catalogue's `effects` on the Wounded spec says, by row number,
+  what the sheet can mark (an Ailment, two, or a Trauma), and it is marked without asking; the
+  lasting changes a row describes stay words on the card for the table to act on. With the table
+  not built, the card says to roll in the book.
+- **Trauma at double or more** (the maintainer's ruling): a hit that takes double her maximum Heart
+  Points or more marks the next Trauma box in place of the Wounded roll. The book's rule and its
+  example differ by the case of exactly double; the example is followed.
+- **Healing.** A thing with uses and a die, rolled by its Princess, is taken for a remedy: its card
+  has a Heal button for whoever rolled it (or a GM), once, which adds the roll to her Heart Points
+  up to her maximum. A spell's card has none yet.
+- **First aid** is a button under the Heart Points bar while she is at 0: any other Princess tests
+  WITS (the roll speaks as her), or a box says a healing kit or a healing talent is used and nothing
+  is rolled (talents and kits are not modelled, so it is the table's word). Success puts her at 1.
+- **An Ailment sets disadvantage as the default** of a Virtue test and of an attack with that
+  Virtue, with a line saying why; the player can still pick another way, since the table may rule
+  otherwise. The Gift Dice and casting dialogs remind of a marked Trauma and refuse nothing: the
+  system does not know how long ago it was marked.
+- Not done here: an unarmed attack row, and healing from a spell's card.
+
 ## The marketplace (2026-11-30)
 
 One window (`market-app.mjs`): the Princess shopping (a select of the characters this user may

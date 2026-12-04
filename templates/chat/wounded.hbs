@@ -1,0 +1,7 @@
+{{!-- A roll on the GM's Wounded table (sheet/damage.mjs): the row, its words, and what was marked on her; the roll follows. --}}
+<div class="pc-chat pc-chat-wounded">
+  <h3 class="pc-chat-title"><i class="fa-solid fa-bandage" inert></i> {{title}}</h3>
+  {{#if wound}}<p class="pc-chat-line"><strong>{{wound}}</strong></p>{{/if}}
+  {{#if text}}<p class="pc-chat-line">{{text}}</p>{{/if}}
+  {{#each lines}}<p class="pc-chat-line pc-hint">{{this}}</p>{{/each}}
+</div>

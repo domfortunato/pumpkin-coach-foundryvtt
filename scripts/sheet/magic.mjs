@@ -27,6 +27,7 @@ import { rollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
+import { traumaHint } from './damage.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -80,7 +81,7 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
     ...dialogBesideOf(from),
     classes: dialogClasses(actor, 'pc-picker-dialog'),
     position: { width: 400 },
-    content: pageSelect + diceSelect,
+    content: pageSelect + traumaHint(actor) + diceSelect,
     rejectClose: false,
     render: (_event, dialog) => bindDicePickers(dialog.element),
     buttons: [

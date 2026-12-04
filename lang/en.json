@@ -55,7 +55,9 @@
       "TrackDice": "Keep track of spent dice",
       "TrackDiceHint": "A Gift Dice roll ticks the dice that showed 4 to 6 as used up, and a Heart Dice roll ticks the dice rolled. The Princess sheet gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating a meal from her Purse.",
       "Encumbrance": "Encumbrance",
-      "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused."
+      "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused.",
+      "Damage": "Damage and Wounds",
+      "DamageHint": "The Game Master applies a damage roll to Princesses from its card or the dashboard's Damage page: Armor comes off, Heart Points drop, and a Princess who falls to 0 rolls on your Wounded table, with the Ailment or Trauma its row brings marked. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, and an Ailment sets its Virtue's tests to disadvantage."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -547,6 +549,8 @@
         "Doubles": "Doubles: {faces}. A Mishap!",
         "MishapNoTable": "This Gift's Mishaps table is not built from the rulebook, so look the Mishap up in the book.",
         "ItemRoll": "Rolling {name}",
+        "Ailing": "{ailment}: her {virtue} tests are rolled with disadvantage.",
+        "TraumaHint": "She has a Trauma marked: check with your Game Master whether her Gift Dice may be rolled yet.",
         "RollFormula": "Roll {formula}",
         "ItemGone": "That item is gone.",
         "NotYours": "Only her owners can roll her items.",
@@ -704,7 +708,8 @@
       "PopOut": "Pop the dashboard out into a window of its own",
       "Page": {
         "Party": "Party",
-        "Tables": "Tables"
+        "Tables": "Tables",
+        "Damage": "Damage"
       },
       "Tab": {
         "creation": "Creation",
@@ -946,6 +951,66 @@
       "CardTitle": "{name} has a picnic",
       "Spent": { "one": "{n} Heart Die spent.", "other": "{n} Heart Dice spent." },
       "NoDice": "No Heart Dice spent."
+    },
+    "Damage": {
+      "CardTitle": "Damage",
+      "CardTitleFrom": "Damage: {source}",
+      "TakenTitle": "{name} is hit",
+      "From": "From: {source}.",
+      "Taken": "{taken} damage taken.",
+      "TakenArmor": "{raw} damage, less {armor} for her Armor: {taken} taken.",
+      "TakenIgnored": "{taken} damage taken, her Armor ignored.",
+      "HpLeft": "Heart Points {hp} of {max}.",
+      "Trauma": "The hit was double her Heart Points or more: a Trauma is marked.",
+      "Wounded": "She is at 0 Heart Points: she is Wounded.",
+      "PickTitle": "Apply {amount} damage",
+      "PickAsk": "Who takes it?",
+      "Apply": "Apply damage",
+      "ApplyTip": "Pick the Princesses who take this damage. It is applied once.",
+      "Physical": "From a physical source (Armor counts)",
+      "IgnoreArmor": "Ignores Armor (a natural 20 on her defence)",
+      "NoPrincesses": "There is no Princess in this world to take it.",
+      "GmOnly": "Only the Game Master applies damage.",
+      "AlreadyApplied": "This damage has already been applied.",
+      "BadFormula": "That is not a dice formula Foundry can roll. Try 1d6 or 2d4+1.",
+      "AppliedOne": "{name} ({taken})",
+      "AppliedTo": "Applied to {names}.",
+      "PageHint": "A trap, a fall, a monster: say what it is, roll its damage, and tick who takes it.",
+      "Source": "Source",
+      "SourcePlaceholder": "What does the damage",
+      "Formula": "Damage",
+      "AppliesTo": "Applies to",
+      "NobodyHint": "With nobody ticked, the card is posted and its Apply button asks.",
+      "Roll": "Roll and apply"
+    },
+    "Wounded": {
+      "CardTitle": "{name} is Wounded",
+      "Unbuilt": "Build the Wounded table in the import window to have it rolled here. For now, roll it in the book.",
+      "NoRow": "The roll of {total} found no row in the table.",
+      "Marked": "{ailment} is ticked on her sheet.",
+      "Trauma": "A Trauma is marked on her sheet."
+    },
+    "FirstAid": {
+      "Button": "Give first aid",
+      "Tip": "She is at 0 Heart Points: a friend can bring her back to 1.",
+      "Title": "First aid: {name}",
+      "Ask": "A friend tests WITS: a success puts her at 1 Heart Point. A healing kit or a healing talent does it with no roll.",
+      "Who": "Her helper",
+      "Helper": "{name} (WITS {value})",
+      "NoHelper": "There is no other Princess to test WITS: tick the box for a kit or a talent.",
+      "Kit": "A healing kit or a healing talent: no roll",
+      "NotWounded": "{name} is not at 0 Heart Points.",
+      "CardTitle": "First aid for {name}",
+      "Test": "{helper} tests WITS against {value}.",
+      "KitBy": "{helper} uses a healing kit or a healing talent.",
+      "KitLine": "A healing kit or a healing talent is used.",
+      "Back": "{name} is back at 1 Heart Point.",
+      "Still": "{name} stays at 0 Heart Points."
+    },
+    "Heal": {
+      "Apply": "Heal {name} by {amount}",
+      "Applied": "Healing applied to {name}.",
+      "CardTitle": "{name} is healed"
     },
     "Curse": {
       "CardTitle": "A curse falls on {name}",

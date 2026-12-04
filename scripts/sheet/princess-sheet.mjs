@@ -32,6 +32,7 @@ import { availableDice } from './gift-lookup.mjs'
 import { printPrincess } from './print.mjs'
 import { HEART_DICE_COUNT, giftKeys, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
+import { damageOn, firstAid } from './damage.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
@@ -135,6 +136,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       rest: editable(PrincessSheet.#onRest),
+      firstAid: editable(PrincessSheet.#onFirstAid),
       extraToggle: editable(PrincessSheet.#onExtraToggle),
       heartCountTake: editable(PrincessSheet.#onHeartCountTake),
       picnic: editable(PrincessSheet.#onPicnic),
@@ -339,6 +341,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // The Heart Points bar's fill (Air Bladder's HP bar): what she has of her maximum.
       hpPercent: hpMax > 0 ? Math.max(0, Math.min(100, Math.round(hp / hpMax * 100))) : 0,
       hpZero: hp <= 0,
+      // First aid is offered while she is at 0 (damage.mjs).
+      firstAid: damageOn() && hp <= 0 && hpMax > 0,
       // What Heart Points are, from the GM's Heart Points table (hp-view.mjs), as the bar's tip.
       hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
       // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
@@ -746,6 +750,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */
   static #onRest () {
     return restPrincess(this.actor, { from: this })
+  }
+
+  /** First aid for her at 0 Heart Points (damage.mjs). */
+  static #onFirstAid () {
+    return firstAid(this.actor, { from: this })
   }
 
   static #onPicnic () {
