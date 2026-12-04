@@ -228,30 +228,60 @@ try {
     }
   })
   p.check(steps.size === 40 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 40px signs on hearts close to its words, and the built Ailments table needs no pointer", steps)
-  // Her Armor is worked out from what she has equipped (Air Bladder's way): a heavy armor unequipped
-  // gives nothing, equipped gives 2; a value typed over it wins and shows the circular arrow, which
-  // gives it back. The shield sits right of the word.
+  // Her Armor is worked out from what she has equipped (Air Bladder's way): from nothing worn, a heavy
+  // armor unequipped gives nothing, equipped gives 2; a value typed over it wins and shows the circular
+  // arrow, which gives it back. The shield sits right of the word. Then the armor rules: a second body
+  // armor put on takes the first off, a second shield the first shield, and heavy armor and a shield
+  // make 3, the most. What she wore is put back after.
   const armored = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
     const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
     const until = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    const hand = it => sheet()?.querySelector(`[data-item-id="${it.id}"] button.pc-equip`)
     await a.update({ 'system.armor.override': null })
-    const base = Number(a.system.armor.value) || 0
-    const [it] = await a.createEmbeddedDocuments('Item', [{ name: 'Pot armor', type: 'item', system: { armor: 2, equipped: false } }])
-    const off = Number(a.system.armor.value) === base
-    const hand = await until(() => sheet()?.querySelector(`[data-item-id="${it.id}"] button.pc-equip`))
-    sheet().querySelector(`[data-item-id="${it.id}"] button.pc-equip`).click()
-    const on = await until(() => Number(a.system.armor.value) === base + 2)
-    await a.update({ 'system.armor.override': 0 })
-    const typed = await until(() => Number(a.system.armor.value) === 0 && sheet()?.querySelector('.pc-shield.pc-armor-overridden .pc-armor-reset'))
-    sheet().querySelector('.pc-armor-reset').click()
-    const back = await until(() => a.system.armor.override === null && Number(a.system.armor.value) === base + 2 && !sheet()?.querySelector('.pc-armor-reset'))
-    const label = sheet()?.querySelector('.pc-armor-row > .pc-label')?.getBoundingClientRect()
-    const shield = sheet()?.querySelector('.pc-armor-row > .pc-shield')?.getBoundingClientRect()
-    await it.delete()
-    return { off, hand, on, typed, back, shieldRight: Boolean(label && shield) && shield.left >= label.right - 1 }
+    const worn = a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => i.id)
+    if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': false })))
+    const [it, pan, lid, tray] = await a.createEmbeddedDocuments('Item', [
+      { name: 'Pot armor', type: 'item', system: { armor: 2, equipped: false } },
+      { name: 'Pan armor', type: 'item', system: { armor: 1, equipped: false } },
+      { name: 'Lid shield', type: 'item', system: { armor: 1, equipped: false } },
+      { name: 'Tray shield', type: 'item', system: { armor: 0, equipped: false } }
+    ])
+    const out = {}
+    try {
+      out.off = !a.items.get(it.id).system.equipped
+      out.hand = await until(() => hand(it))
+      hand(it).click()
+      out.on = await until(() => Number(a.system.armor.value) === 2)
+      await a.update({ 'system.armor.override': 0 })
+      out.typed = await until(() => Number(a.system.armor.value) === 0 && sheet()?.querySelector('.pc-shield.pc-armor-overridden .pc-armor-reset'))
+      sheet().querySelector('.pc-armor-reset').click()
+      out.back = await until(() => a.system.armor.override === null && Number(a.system.armor.value) === 2 && !sheet()?.querySelector('.pc-armor-reset'))
+      const label = sheet()?.querySelector('.pc-armor-row > .pc-label')?.getBoundingClientRect()
+      const shield = sheet()?.querySelector('.pc-armor-row > .pc-shield')?.getBoundingClientRect()
+      out.shieldRight = Boolean(label && shield) && shield.left >= label.right - 1
+      // A shield made with no Armor takes a shield's, and so has the hand.
+      out.trayArmor = Number(a.items.get(tray.id).system.armor) === 1 && await until(() => hand(tray))
+      await until(() => hand(pan))
+      hand(pan).click()
+      out.swapBody = await until(() => a.items.get(pan.id).system.equipped && !a.items.get(it.id).system.equipped && Number(a.system.armor.value) === 1)
+      hand(it).click()
+      await until(() => a.items.get(it.id).system.equipped && !a.items.get(pan.id).system.equipped)
+      hand(lid).click()
+      out.cap = await until(() => a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
+      hand(tray).click()
+      out.swapShield = await until(() => a.items.get(tray.id).system.equipped && !a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
+      await a.update({ 'system.armor.override': 5 })
+      out.stepsPast = await until(() => Number(a.system.armor.value) === 5)
+      await a.update({ 'system.armor.override': null })
+    } finally {
+      await a.deleteEmbeddedDocuments('Item', [it.id, pan.id, lid.id, tray.id])
+      if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': true })))
+    }
+    return out
   }, id)
-  p.check(Object.values(armored).every(Boolean), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
+  p.check(['off', 'hand', 'on', 'typed', 'back', 'shieldRight'].every(k => armored[k]), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
+  p.check(['trayArmor', 'swapBody', 'cap', 'swapShield', 'stepsPast'].every(k => armored[k]), 'a shield always has the hand; a second body armor or shield put on takes the first off; heavy armor and a shield make 3; a value set by hand may go past it', armored)
   // The shield's steps: + sets her Armor by hand one over what she has equipped (the circular arrow
   // shows), - back onto it gives it back (no arrow), and - at 0 stays 0.
   const armorSteps = await page.evaluate(async (id) => {
@@ -733,6 +763,17 @@ try {
     await game.settings.set('pumpkin-coach', 'portrait-list', pictures)
     await game.actors.get(id).sheet.render()
   }, { id, pictures })
+  // The die shows only while she is made (the maintainer's ask, 2026-12-04): none outside creation mode.
+  const dieOutside = await page.evaluate((id) => Boolean(document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-roll`)), id)
+  p.check(!dieOutside, 'the die on the portrait is not there outside creation mode', { dieOutside })
+  await page.evaluate((id) => game.pumpkinCoach.chargen.setMode(game.actors.get(id), true), id)
+  p.cleanup(() => page.evaluate((id) => game.pumpkinCoach.chargen.setMode(game.actors.get(id), false), id))
+  // The Creation page heads with the strip of portraits: the system's gallery, then the folder's pictures.
+  const strip = await until(page, (id) => {
+    const choices = document.querySelectorAll(`.pc-sheet[id*="${id}"] .pc-portrait-strip .pc-strip-choice`)
+    return choices.length ? { choices: choices.length } : null
+  }, id, { timeout: 8000 })
+  p.check(Boolean(strip) && strip.choices >= 30, "in creation mode the Creation page shows a strip of portraits, the gallery's and the folder's", strip)
   const portraitDie = page.locator('.pc-sheet .pc-portrait-roll').first()
   await portraitDie.waitFor({ state: 'visible', timeout: scaled(8000) })
   await portraitDie.click()
@@ -741,6 +782,8 @@ try {
     return pictures.includes(a.img) && a.prototypeToken.texture.src === a.img ? { img: a.img, token: a.prototypeToken.texture.src } : null
   }, { id, pictures }, { timeout: 8000 })
   p.check(Boolean(rolled), "the die on the portrait sets a picture from the GM's folder as the portrait and the token's picture", rolled)
+  await page.evaluate((id) => game.pumpkinCoach.chargen.setMode(game.actors.get(id), false), id)
+  await until(page, (id) => !document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-roll`), id, { timeout: 8000 })
   await page.evaluate((was) => game.settings.set('pumpkin-coach', 'portrait-list', was), listWas)
   // Theme (in the foot) and Gift (on the Gifts page, in creation mode) are as wide as their longest
   // choice, never cut short: each measured where it shows.
@@ -986,12 +1029,14 @@ try {
   }, id)
   p.check(countInput && free.flag === 2 && free.drawn === 2 && free.noAdd && free.hint, "with the free Heart Dice option, a count of 2 draws only dice I and II, offers no extra die, and turns the title's tip", free)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
-  const countField = page.locator('dialog input[name="count"], .application.pc-dialog input[name="count"]').first()
-  await countField.waitFor({ state: 'visible', timeout: scaled(10000) })
-  const offered = Number(await countField.inputValue())
+  await page.locator('.application.pc-dialog .pc-dice-picker').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+  const offered = await page.evaluate(() => {
+    const picker = document.querySelector('.application.pc-dialog .pc-dice-picker')
+    return { dice: picker.querySelectorAll('.pc-pick-die[data-n]').length, picked: Number(picker.querySelector('input:checked')?.value), glyph: Boolean(picker.querySelector('.fa-dice-d4')) }
+  })
   await page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first().click()
-  p.check(offered === free.want, 'the Heart Dice roll offers her unspent dice among the count she set', { offered, want: free.want })
-  await until(page, () => !document.querySelector('dialog input[name="count"], .application.pc-dialog input[name="count"]'), null, { timeout: 8000 })
+  p.check(offered.dice === free.want && offered.picked === 1 && offered.glyph, 'the Heart Dice roll draws her unspent dice among the count she set as d4s, one picked at first', { ...offered, want: free.want })
+  await until(page, () => !document.querySelector('.application.pc-dialog .pc-dice-picker'), null, { timeout: 8000 })
   await page.evaluate((id) => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.heartDice.heart2': true }), id)
   await until(page, (id) => game.actors.get(id).system.heartDice.heart1 && game.actors.get(id).system.heartDice.heart2, id, { timeout: 8000 })
   await sheet.locator('.pc-heart-count [data-action="heartCountTake"]').first().click()
@@ -1067,9 +1112,10 @@ try {
   await page.evaluate(({ id, off }) => game.actors.get(id).update({ ...off, 'system.hp.value': 4 }), { id, off: DICE_OFF })
   const picnicButton = await until(page, () => Boolean(document.querySelector('.pc-sheet .pc-rest-buttons button[data-action="picnic"]')), null, { timeout: 8000 })
   await sheet.locator('.pc-rest-buttons button[data-action="picnic"]').first().click()
-  const diceField = page.locator('dialog input[name="dice"], .application.pc-dialog input[name="dice"]').first()
-  await diceField.waitFor({ state: 'visible', timeout: scaled(10000) })
-  await diceField.fill('1')
+  const oneDie = page.locator('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="1"]').first()
+  await oneDie.waitFor({ state: 'visible', timeout: scaled(10000) })
+  // A click on the only lit die clears the Picnic's picker: click it only when another is picked.
+  if (!(await page.evaluate(() => document.querySelector('.application.pc-dialog .pc-pick-die[data-n="1"] input')?.checked))) await oneDie.click()
   await okButton.click()
   const picnic = await until(page, (id) => {
     const a = game.actors.get(id)
@@ -1171,9 +1217,8 @@ try {
   p.check(fromGift, 'a Gift whose own ability grants the extra Heart Die has it, locked on', fromGift)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.giftChoice.value': 'kitchmag', 'system.heartDice.heart1': true }), id)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
-  const capField = page.locator('dialog input[name="count"], .application.pc-dialog input[name="count"]').first()
-  await capField.waitFor({ state: 'visible', timeout: scaled(10000) })
-  const cap = await capField.getAttribute('max')
+  await page.locator('.application.pc-dialog .pc-dice-picker').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+  const cap = String(await page.evaluate(() => document.querySelectorAll('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n]').length))
   await page.evaluate(async () => {
     for (const app of [...foundry.applications.instances.values()]) if (app instanceof foundry.applications.api.DialogV2) await app.close()
   })
@@ -1184,7 +1229,7 @@ try {
   await page.waitForTimeout(scaled(1500))
   // Only roll cards count: the change log may post its own card for the ticks just made.
   const none = await page.evaluate((n) => ({
-    dialog: Boolean(document.querySelector('.application.pc-dialog input[name="count"]')),
+    dialog: Boolean(document.querySelector('.application.pc-dialog .pc-dice-picker')),
     posted: game.messages.contents.slice(n).filter(m => `${m.flavor}${m.content}`.includes('pc-chat-heart-dice')).length
   }), noneBefore)
   p.check(!none.dialog && none.posted === 0, 'with no Heart Dice left, the roll asks nothing and rolls nothing', none)
@@ -1366,19 +1411,28 @@ try {
     return { card: Boolean(m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-heart-help`)), face: m?.rolls?.[0]?.total ?? null, speaker: m?.speaker?.actor === b, ticked: Object.values(actor.system.heartDice).filter(Boolean).length }
   }, { testId: failed, b: helpB })
   p.check(byB && bHelp.card && bHelp.face === 3 && bHelp.speaker && bHelp.ticked === 1, "B's Heart Die is its own card, spoken by B, and ticks one of B's dice", bHelp)
-  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && afterB.button && !afterB.offersB && afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers more help but not from B again', afterB)
+  // One die per player (the maintainer's ruling, 2026-12-04): the GM, one person, has helped and is offered no more.
+  p.check(afterB?.helps === 1 && afterB.now && afterB.lines === 1 && !afterB.success && afterB.short === 2 && !afterB.button && !afterB.offersB && !afterB.offersC, 'the old card is gone and a new one, the newest message, shows the roll lowered by 3, still failing (2 short), and offers the GM, who has helped, no more', afterB)
   // Core gives a roll message without a sound the dice sound; the card posted again sets none (review #5).
   const reSound = byB ? await page.evaluate((id) => game.messages.get(id)?.sound ?? null, byB) : 'no card'
   p.check(reSound === null, 'the card posted again plays no sound: nothing new was rolled', { sound: reSound })
-  const byC = byB ? await helpWith(page, byB, helpC) : null
+  // Another player, who owns C, still may: their Heart Die brings it to her WITS.
+  await page.evaluate(({ c, user }) => game.actors.get(c).update({ [`ownership.${user}`]: 3 }), { c: helpC, user: viewer.id })
+  const seenC = byB ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, byB, { timeout: 10000 }) : null
+  const byC = seenC ? await helpWith(other, byB, helpC) : null
   const afterC = byC ? await cardState(page, byC, ids) : null
-  p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.short && !afterC.button, "C's Heart Die brings it to her WITS: the card posted again is a success, no points short, and the button goes", afterC)
+  p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.short && !afterC.button, "another player's Heart Die (C's) brings it to her WITS: the card posted again is a success, no points short, and the button goes", { seenC, afterC })
   const twenty = await testOn(0.001)
   const success = await testOn(0.999)
   const noHelp = { twenty: twenty ? (await cardState(page, twenty, ids)).button : null, success: success ? (await cardState(page, success, ids)).button : null }
   p.check(noHelp.twenty === false && noHelp.success === false, 'a natural 20 and a success take no help: no button', noHelp)
-  // The second client: a player who owns D clicks the button on a test the GM rolled for A.
+  // The second client: a player who owns D (and C) clicks the button on a test the GM rolled for A.
   await page.evaluate(({ d, user }) => game.actors.get(d).update({ [`ownership.${user}`]: 3 }), { d: helpD, user: viewer.id })
+  // A player adds no die to a roll of a Princess of their own: D's failed test offers them nothing.
+  const ownTest = await testOn(0.27, helpD)
+  const ownSeen = ownTest ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-virtue`) ? true : null, ownTest, { timeout: 10000 }) : null
+  const ownButton = ownSeen ? await other.evaluate((id) => Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`)), ownTest) : null
+  p.check(ownSeen && ownButton === false, "a player is offered no Heart Die for a roll of their own Princess's", { ownSeen, ownButton })
   const relayed = await testOn(0.27)
   const seen = relayed ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`) ? true : null, relayed, { timeout: 10000 }) : null
   const byD = seen ? await helpWith(other, relayed, helpD) : null

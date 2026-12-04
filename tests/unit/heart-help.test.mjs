@@ -46,6 +46,17 @@ describe('who may help', () => {
   test('with dice not kept track of, every Princess of hers may', () => {
     expect(ids(helperCandidates(princesses, rules({ unspent: () => null })))).toEqual(['mine', 'mine2', 'spent'])
   })
+
+  test('one die per player: none once the user has helped this roll, whichever Princess helped', () => {
+    expect(helperCandidates(princesses, rules({ userId: 'u1', helps: [{ actorId: 'mine', userId: 'u1' }] }))).toEqual([])
+    expect(ids(helperCandidates(princesses, rules({ userId: 'u1', helps: [{ actorId: 'theirs', userId: 'u2' }] })))).toEqual(['mine', 'mine2'])
+  })
+
+  test('none for a player who owns the roller; a GM counts as one person and owns no roll', () => {
+    expect(helperCandidates(princesses, rules({ userId: 'u1', ownsRoller: true }))).toEqual([])
+    expect(ids(helperCandidates(princesses, rules({ userId: 'gm', isGM: true, ownsRoller: true })))).toEqual(['mine', 'mine2', 'theirs'])
+    expect(helperCandidates(princesses, rules({ userId: 'gm', isGM: true, helps: [{ actorId: 'mine', userId: 'gm' }] }))).toEqual([])
+  })
 })
 
 describe("what the card's writer accepts", () => {
@@ -71,6 +82,13 @@ describe("what the card's writer accepts", () => {
     expect(judgeHelp(card({ helps: [{ actorId: 'mine', face: 1 }] }), help(), facts()).refusal).toBe('twice')
     expect(judgeHelp(card({ helps: [{ actorId: 'other', face: 4 }] }), help(), facts()).refusal).toBe('settled')
     expect(judgeHelp(card({ natural: 20, total: 20 }), help(), facts()).refusal).toBe('settled')
+  })
+
+  test('refused: a second die from the same player, or a player helping their own Princess', () => {
+    expect(judgeHelp(card({ helps: [{ actorId: 'mine2', userId: 'u1', face: 1 }] }), help(), facts({ userId: 'u1' })).refusal).toBe('twice')
+    expect(judgeHelp(card({ helps: [{ actorId: 'mine2', userId: 'u2', face: 1 }] }), help(), facts({ userId: 'u1' }))).toEqual({ ok: true, face: 3 })
+    expect(judgeHelp(card(), help(), facts({ userId: 'u1', userOwnsRoller: true })).refusal).toBe('own')
+    expect(judgeHelp(card(), help(), facts({ userId: 'gm', userIsGM: true, userOwnsRoller: true }))).toEqual({ ok: true, face: 3 })
   })
 
   test('refused: a SAVE, or a card from before the total was kept', () => {

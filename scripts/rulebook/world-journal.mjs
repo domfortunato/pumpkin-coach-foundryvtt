@@ -4,9 +4,14 @@
  * one entry per book whose PDF is set, each page core's PDF type pointing at the GM's own copy (the
  * path as set, nothing copied) and opening at its section's printed page (book-pages.mjs; the
  * page's own sheet, rulebook-sheet.mjs, adds `#page=N` to the viewer's address, the book's offset
- * read as it opens). Players have no access to the pack (`PLAYER: NONE`): the GM shows them a page,
- * from core's Show Players on the page, the dashboard's Tables page or a built thing's sheet. The
- * pack is locked after each Build and unlocked while one writes, so a stray edit does not land.
+ * read as it opens). **Players see the pack** (`PLAYER: OBSERVER`, the maintainer's ruling,
+ * 2026-12-04) **and, page by page, what the GM lets them**: core caps an embedded page's level by its
+ * pack's, so each page's own default ownership decides. A new page takes book-pages.mjs defaultShown
+ * (the core book's sections, but not its whole book or its adventure; no page of another book); the
+ * GM's own choice after that is never overwritten, and the dashboard's Tables page shows or hides each
+ * page (`setPageShown`). The GM still shows any page at the moment, from core's Show Players on the
+ * page, the dashboard's Tables page or a built thing's sheet. The pack is locked after each Build and
+ * unlocked while one writes, so a stray edit does not land.
  *
  * The promises are the tables': a page carries `flags.pumpkin-coach.rulebook` with its key
  * (`<source>:<section>`) and a digest of what the GM may change (name, file, heading level), and a
@@ -18,9 +23,9 @@
  * the start page for that page's sheet, then opens it as core's own show socket does
  * (`Journal._showEntry` with force: a temporary Observer for that page alone, nothing written).
  */
-import { FLAG_SCOPE, SYSTEM_ID } from '../constants.mjs'
+import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
 import { SOURCES, SOURCE_IDS } from './catalogue.mjs'
-import { WHOLE_BOOK, bookPages, pageFor, pdfPageOf } from './book-pages.mjs'
+import { WHOLE_BOOK, bookPages, defaultShown, pageFor, pagesTiedTo, pdfPageOf } from './book-pages.mjs'
 import { hashText, stable } from './digest.mjs'
 import { hasSource, sourceOffset, sourcePath } from './reader.mjs'
 import { sectionLabel } from './world-tables.mjs'
@@ -71,7 +76,7 @@ export const writeRulebook = async ({ titles = {} } = {}) => {
   const books = SOURCE_IDS.filter(hasSource)
   if (!books.length || !game.user?.isGM) return report
   const pack = rulebookPack() ?? await foundry.documents.collections.CompendiumCollection.createCompendium({
-    type: 'JournalEntry', label: L('PUMPKINCOACH.Rulebook.Pack'), name: PACK_NAME, ownership: { PLAYER: 'NONE', ASSISTANT: 'OWNER' }
+    type: 'JournalEntry', label: L('PUMPKINCOACH.Rulebook.Pack'), name: PACK_NAME, ownership: PACK_OWNERSHIP
   })
   if (pack.locked) await pack.configure({ locked: false })
   try {
@@ -82,7 +87,7 @@ export const writeRulebook = async ({ titles = {} } = {}) => {
       const wanted = bookPages(id).map((p, i) => {
         const data = { name: pageName(p.section, titles), type: 'pdf', src, title: { show: true, level: 1 }, sort: (i + 1) * CONST.SORT_INTEGER_DENSITY }
         const rulebook = { source: id, page: p.page, section: p.section, key: p.key, built, hash: pageDigest(data) }
-        return { key: p.key, data, flags: { core: { sheetClass: SHEET_CLASS }, [FLAG_SCOPE]: { rulebook } } }
+        return { key: p.key, section: p.section, data, flags: { core: { sheetClass: SHEET_CLASS }, [FLAG_SCOPE]: { rulebook } } }
       })
       let entry = entries.find(e => e.getFlag(FLAG_SCOPE, 'rulebook')?.key === `book:${id}`)
       entry ??= await CONFIG.JournalEntry.documentClass.create({
@@ -94,7 +99,8 @@ export const writeRulebook = async ({ titles = {} } = {}) => {
       const toUpdate = []
       for (const w of wanted) {
         const page = entry.pages.find(p => ours(p) === w.key)
-        if (!page) toCreate.push({ ...w.data, flags: w.flags })
+        // A new page is shown to players or not by default; an existing one keeps what the GM gave it.
+        if (!page) toCreate.push({ ...w.data, flags: w.flags, ownership: { default: LEVELS()[defaultShown(id, w.section)] } })
         else if (pageSealed(page)) toUpdate.push({ _id: page.id, ...w.data, flags: { core: { sheetClass: SHEET_CLASS }, [FLAG_SCOPE]: replaceWhole(w.flags[FLAG_SCOPE]) } })
         else report.kept.push(page.name)
       }
@@ -114,14 +120,95 @@ export const writeRulebook = async ({ titles = {} } = {}) => {
   return report
 }
 
-/** Every built Rulebook page, for probes: { book, name, key, page, section, src, sheet }. */
+/** Every built Rulebook page, for probes and the dashboard: { book, entry, id, uuid, name, key, page, section, src, sheet, shown }. */
 export const worldRulebook = async () => {
   const pack = rulebookPack()
   if (!pack) return []
   return (await pack.getDocuments()).flatMap(e => e.pages.contents.map(p => {
     const f = p.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
-    return { book: e.getFlag(FLAG_SCOPE, 'rulebook')?.source ?? null, name: p.name, key: f.key ?? null, page: f.page ?? null, section: f.section ?? null, src: p.src, sheet: p.getFlag('core', 'sheetClass') ?? null }
+    return {
+      book: e.getFlag(FLAG_SCOPE, 'rulebook')?.source ?? null,
+      entry: e.id,
+      bookName: e.name,
+      id: p.id,
+      uuid: p.uuid,
+      name: p.name,
+      key: f.key ?? null,
+      page: f.page ?? null,
+      section: f.section ?? null,
+      src: p.src,
+      sheet: p.getFlag('core', 'sheetClass') ?? null,
+      shown: shownToPlayers(p)
+    }
   }))
+}
+
+/** The pack's ownership: players see it, and each page's own ownership decides what they read. */
+export const PACK_OWNERSHIP = { PLAYER: 'OBSERVER', ASSISTANT: 'OWNER' }
+
+/** Core's ownership levels by name (read when needed: CONST is not there in tests). */
+const LEVELS = () => CONST.DOCUMENT_OWNERSHIP_LEVELS
+
+/** Whether players read a page by default: its own default ownership, or its entry's when it inherits. */
+const shownToPlayers = page => {
+  const own = page.ownership?.default ?? LEVELS().INHERIT
+  const level = own === LEVELS().INHERIT ? (page.parent?.ownership?.default ?? LEVELS().NONE) : own
+  return level >= LEVELS().OBSERVER
+}
+
+/** Unlock the pack, run `fn`, lock it again whatever happens. */
+const unlocked = async (pack, fn) => {
+  const was = pack.locked
+  if (was) await pack.configure({ locked: false })
+  try {
+    return await fn()
+  } finally {
+    if (was) await pack.configure({ locked: true })
+  }
+}
+
+/**
+ * Show a Rulebook page to players, or hide it (the dashboard's eye, a GM's act): its default
+ * ownership OBSERVER or NONE, with the pages tied to it (book-pages.mjs pagesTiedTo: the core book's
+ * whole book follows its adventure). Unlocks the pack for the write and locks it again.
+ */
+export const setPageShown = async (uuid, shown) => {
+  const pack = rulebookPack()
+  if (!pack || !game.user?.isGM) return null
+  const page = await foundry.utils.fromUuid(uuid)
+  const entry = page?.parent
+  if (!entry || entry.pack !== pack.collection) return null
+  const f = page.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
+  const tied = pagesTiedTo(f.source, f.section)
+  const pages = [page, ...entry.pages.filter(p => tied.includes(p.getFlag(FLAG_SCOPE, 'rulebook')?.section))]
+  const level = shown ? LEVELS().OBSERVER : LEVELS().NONE
+  return unlocked(pack, () => entry.updateEmbeddedDocuments('JournalEntryPage', pages.map(p => ({ _id: p.id, 'ownership.default': level }))))
+}
+
+/**
+ * Once per world, by the active Game Master who may write settings: a Rulebook pack built before
+ * players could see it (`PLAYER: NONE`) gets each page its default (defaultShown) where the page still
+ * inherits, and only then the pack's PLAYER OBSERVER, so no page is open to players for a moment
+ * through the entry it inherits from. A page the GM gave its own ownership keeps it. The record
+ * (`rulebook-shown`) is set once done, or at once when there is no pack yet (a new pack is made so).
+ */
+export const upgradeRulebookShown = async () => {
+  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (game.settings.get(SYSTEM_ID, SETTINGS.rulebookShown)) return
+  const pack = rulebookPack()
+  if (pack) {
+    await unlocked(pack, async () => {
+      for (const entry of await pack.getDocuments()) {
+        const updates = entry.pages.filter(p => (p.ownership?.default ?? LEVELS().INHERIT) === LEVELS().INHERIT).map(p => {
+          const f = p.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
+          return { _id: p.id, 'ownership.default': LEVELS()[defaultShown(f.source ?? entry.getFlag(FLAG_SCOPE, 'rulebook')?.source, f.section)] }
+        })
+        if (updates.length) await entry.updateEmbeddedDocuments('JournalEntryPage', updates)
+      }
+      if (pack.ownership?.PLAYER !== 'OBSERVER') await pack.configure({ ownership: { ...pack.ownership, PLAYER: 'OBSERVER' } })
+    })
+  }
+  await game.settings.set(SYSTEM_ID, SETTINGS.rulebookShown, true)
 }
 
 /** The built page that shows a table or thing of a book (book-pages.mjs pageFor), or null. */

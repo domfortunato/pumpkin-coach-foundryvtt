@@ -15,6 +15,7 @@ import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
+import { portraitIfDefault } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -137,6 +138,8 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
   const ctx = context(worldServices(), record, { notes })
   for (const key of keys) await FIELDS[key].roll(ctx, {})
   await commit(actor, record, keys)
+  // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
+  await portraitIfDefault(actor).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
   await report(actor, ctx.steps, notes)
   return ctx.steps
 })

@@ -26,7 +26,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES } from '../system-fields.mjs'
 import { weaponParts } from '../rulebook/tables.mjs'
-import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf } from './rules.mjs'
+import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName } from './rules.mjs'
 
 /** The four personality rows, and the sheet's question each one answers. */
 const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personalityQuestion2', secret: 'personalityQuestion3', motivation: 'personalityQuestion4' }
@@ -292,7 +292,11 @@ export const FIELDS = {
       const items = []
       // Dealt equipped: her Armor is worked out from what she wears (system-fields.mjs armorFrom).
       if (parts.armor) items.push({ kind: 'armor', name: parts.word, description: text, quantity: 1, slots: parts.slots, source: 'armor', armor: parts.armor, equipped: true })
-      if (parts.shield) items.push({ kind: 'shield', name: parts.shieldWord, quantity: 1, slots: parts.shield, source: 'armor', armor: 'shield', equipped: true })
+      // The shield under the one name every shield takes (rules.mjs shieldName), from the GM's Gift Items rows.
+      if (parts.shield) {
+        const name = shieldName(((await ctx.rows(TABLES.giftItems)) ?? []).map(r => r.name), parts.shieldWord)
+        items.push({ kind: 'shield', name, quantity: 1, slots: parts.shield, source: 'armor', armor: 'shield', equipped: true })
+      }
       ctx.replaceItems('armor', items)
     },
     // Her Armor comes from the armor she is dealt, equipped; any value typed over it is let go.

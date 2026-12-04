@@ -17,7 +17,8 @@ import { serial } from '../serial.mjs'
 import { healed, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { postedCard, rollCard } from './roll-cards.mjs'
-import { diceUpdate, heartDiceAvailable, heartKeys } from './rolls.mjs'
+import { diceUpdate, heartDiceAvailable, heartKeys, pickerField } from './rolls.mjs'
+import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -51,6 +52,7 @@ const ask = async (actor, { title, content, label, icon, from }) => {
       classes: dialogClasses(actor),
       content,
       rejectClose: false,
+      render: (_event, dialog) => bindDicePickers(dialog.element),
       ok: { label, icon }
     })
   } finally {
@@ -122,9 +124,9 @@ export const picnicPrincess = async (actor, { from } = {}) => {
   const unspent = unspentOf(actor.system.heartDice, keys)
   const missing = Math.max(0, (Number(actor.system.hp?.max) || 0) - (Number(actor.system.hp?.value) || 0))
   const offer = Math.max(1, Math.min(unspent, Math.ceil(missing / 2.5)))
+  // The Heart Dice's picker (the maintainer's ask, 2026-12-04), which may be cleared to spend none.
   const diceField = unspent > 0
-    ? `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Picnic.HowMany', { unspent }))}</label>` +
-      `<div class="form-fields"><input type="number" name="dice" value="${offer}" min="0" max="${unspent}" step="1" autofocus></div></div>`
+    ? pickerField({ label: F('PUMPKINCOACH.Picnic.HowMany', { unspent }), name: 'dice', max: unspent, value: offer, die: 'd4', zero: true })
     : `<p>${esc(L('PUMPKINCOACH.Picnic.NoDiceAsk'))}</p>`
   const answer = await ask(actor, {
     title: F('PUMPKINCOACH.Picnic.Title', { name: actor.name }),

@@ -21,7 +21,7 @@ import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './p
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
-import { showRulebookPage } from '../rulebook/world-journal.mjs'
+import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -60,6 +60,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       rollTable: Dashboard.#onRollTable,
       showTable: Dashboard.#onShowTable,
       showPage: Dashboard.#onShowPage,
+      rulebookShown: Dashboard.#onRulebookShown,
       openTable: Dashboard.#onOpenTable,
       openSheet: Dashboard.#onOpenSheet,
       partyBulk: Dashboard.#onPartyBulk,
@@ -117,8 +118,21 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       }))
     }))
     context.modes = Object.entries(CONFIG.ChatMessage.modes).map(([value, cfg]) => ({ value, label: L(cfg.label), selected: value === DEFAULT_MODE }))
+    // What players see of the Rulebook compendium, book by book (the maintainer's ruling, 2026-12-04):
+    // each page with an eye that shows or hides it (rulebook/world-journal.mjs setPageShown).
+    const pages = await worldRulebook().catch(() => [])
+    const books = new Map()
+    for (const p of pages) {
+      if (!books.has(p.entry)) books.set(p.entry, { name: p.bookName, pages: [] })
+      books.get(p.entry).pages.push({ uuid: p.uuid, name: p.name, shown: p.shown })
+    }
+    context.rulebook = [...books.values()]
+    context.rulebookOpen = this.#rulebookOpen
     return context
   }
+
+  /** Whether the Rulebook block is open, kept across the Tables part's redraws. */
+  #rulebookOpen = false
 
   async _preparePartContext (partId, context, options) {
     context = await super._preparePartContext(partId, context, options)
@@ -215,6 +229,15 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if (!table) return ui.notifications.warn('PUMPKINCOACH.Dashboard.NoTable', { localize: true })
     const { source, section = null, page = null } = table.getFlag(FLAG_SCOPE, 'rulebook') ?? {}
     await this.#whileDisabled(target, () => showRulebookPage({ source, section, page }))
+  }
+
+  /** The Rulebook block's eye: show a page to the players or hide it, then draw the block again. */
+  static async #onRulebookShown (_event, target) {
+    const uuid = target.dataset.uuid
+    if (!uuid) return
+    this.#rulebookOpen = true
+    await this.#whileDisabled(target, () => setPageShown(uuid, target.getAttribute('aria-pressed') !== 'true'))
+    this.render({ parts: ['tables'] })
   }
 
   static #onOpenTable (_event, target) {

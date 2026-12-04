@@ -772,6 +772,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--pc-ink);
+  font-family: var(--pc-body);
   font-size: 15px;
   font-weight: 700;
   line-height: 28px;
@@ -829,7 +830,10 @@
 .pc-count-dialog .pc-count .hint { margin: 0 0 6px; }
 /* A weapon's attack: a d20 beside its die. */
 .pc-sheet .pc-die-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.pc-sheet .pc-attack { --button-size: 22px; flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; border: none; background: none; box-shadow: none; cursor: pointer; }
+/* The d20 in the ink, as the die beside it: it set no colour, so core's dark scheme drew its button
+   text, a pale gold, on the parchment (the maintainer's report, 2026-12-04). */
+.pc-sheet .pc-attack { --button-size: 22px; flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 0; padding: 0; border: none; background: none; box-shadow: none; cursor: pointer; color: var(--pc-ink); font-family: var(--pc-body); }
+.pc-sheet .pc-attack:hover { color: var(--pc-failure); }
 .pc-sheet .pc-attack .pc-d20-icon { display: block; width: 20px; height: 20px; font-size: 18px; line-height: 20px; }
 .pc-sheet .pc-attack:hover, .pc-sheet .pc-attack:focus-visible { outline: none; box-shadow: none; background: none; }
 .pc-sheet .pc-attack:hover .pc-d20-icon, .pc-sheet .pc-attack:focus-visible .pc-d20-icon { opacity: 1; filter: drop-shadow(0 0 3px var(--pc-accent)) drop-shadow(0 0 7px var(--pc-accent)); }
@@ -840,6 +844,26 @@
 .pc-sheet .pc-item:hover { background: var(--pc-wash); }
 .pc-sheet .pc-item.draggable { cursor: grab; }
 .pc-sheet .pc-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; }
+/* The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): a row that scrolls
+   sideways, the current picture ringed in the theme's colour. */
+.pc-sheet .pc-portrait-strip { display: flex; flex-direction: column; gap: 6px; }
+.pc-sheet .pc-strip-row { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px 6px; }
+.pc-sheet .pc-strip-choice { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--pc-field); overflow: hidden; cursor: pointer; }
+.pc-sheet .pc-strip-choice img { display: block; width: 100%; height: 100%; object-fit: cover; border: none; }
+.pc-sheet .pc-strip-choice:hover, .pc-sheet .pc-strip-choice:focus-visible { border-color: var(--pc-accent); }
+.pc-sheet .pc-strip-choice.pc-selected { border-color: var(--pc-accent); box-shadow: 0 0 0 2px var(--pc-accent); }
+.pc-sheet .pc-portrait-strip > .pc-button { align-self: flex-start; }
+/* Show in the chat (the maintainer's ask, 2026-12-04): an icon at the row's end, or a card's corner,
+   unseen until the row or card is hovered or holds the keyboard's focus. It keeps its place, so
+   nothing moves when it shows. */
+.pc-sheet .pc-share { flex: 0 0 auto; margin-left: auto; opacity: 0; transition: opacity 80ms ease; }
+.pc-sheet .pc-item:hover .pc-share, .pc-sheet .pc-item:focus-within .pc-share,
+.pc-sheet .pc-ability:hover .pc-share, .pc-sheet .pc-ability:focus-within .pc-share,
+.pc-sheet .pc-gift-title:hover .pc-share, .pc-sheet .pc-gift-head:focus-within .pc-share { opacity: 1; }
+.pc-sheet .pc-ability { position: relative; }
+.pc-sheet .pc-share-corner { position: absolute; top: 4px; right: 4px; margin: 0; }
+.pc-sheet .pc-gift-title { position: relative; }
+.pc-sheet .pc-gift-title .pc-share-corner { top: 0; }
 .pc-sheet .pc-item-img { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 24px; height: 28px; min-height: 0; padding: 0; border: none; background: transparent; box-shadow: none; color: var(--pc-ink); cursor: pointer; }
 .pc-sheet .pc-item-img img { width: 22px; height: 22px; border: none; object-fit: cover; border-radius: 3px; }
 /* The kind of thing (scripts/chargen/order.mjs itemKind) where Foundry's own white picture would be:
@@ -867,6 +891,10 @@
    a fold that opens its range, save and text. */
 .pc-sheet .pc-item-prefix { opacity: 0.7; }
 .pc-sheet .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
+/* Its dice as marks (the maintainer's ask, 2026-12-04): filled for each left, hollow for each spent. */
+.pc-sheet .pc-own-dice { display: inline-flex; align-items: center; gap: 4px; }
+.pc-sheet .pc-dice-marks { display: inline-flex; gap: 1px; font-size: 11px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
+.pc-sheet .pc-dice-marks i { margin: 0; }
 /* Sapped (core page 54): her magic things' own dice are sapped with her. */
 .pc-sheet .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
 /* The Sapped box beside the Gift Dice a little smaller than a die (the maintainer's ask, 2026-12-04):
@@ -888,7 +916,9 @@
 /* Her load against her RESOLVE: amber past it, red past double (the dashboard's tones). */
 .pc-sheet .pc-items-foot .pc-slots.pc-tone-warn { color: #9a6a1c; font-weight: 700; }
 .pc-sheet .pc-items-foot .pc-slots.pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
-.pc-sheet .pc-load-note { margin: 0 0 8px; font-style: normal; }
+/* The note at the rows' own size and in the full ink (the maintainer's ask, 2026-12-04: it was a
+   hint's 14px in the soft ink); RESOLVE stays bold. */
+.pc-sheet .pc-load-note { margin: 0 0 8px; font-style: normal; font-size: 15px; font-weight: 400; color: var(--pc-ink); }
 .pc-sheet .pc-load-note strong { font-weight: 700; }
 .pc-sheet .pc-load-note i { margin-right: 4px; font-style: normal; }
 .pc-sheet .pc-drag-hint { display: inline-flex; align-items: center; gap: 4px; }
@@ -1016,6 +1046,28 @@
 .pc-dialog .pc-attack-virtues { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .pc-dialog .pc-attack-virtue { display: flex; align-items: center; gap: 6px; }
 
+/* The dice picker (sheet/dice-picker.mjs): the dice themselves, lit up to the one picked, the rest
+   faded, as a star rating. Each die keeps its real radio, unseen over the glyph, so the arrow keys
+   and the form work as before. */
+.pc-dialog .pc-picker-group { flex-direction: column; align-items: stretch; gap: 4px; }
+.pc-dialog .pc-picker-group > label { flex: none; }
+.pc-dialog .pc-dice-picker { display: flex; flex-wrap: wrap; gap: 4px; border: none; }
+.pc-dialog .pc-pick-die {
+  position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 32px; padding: 2px 0; cursor: pointer; color: var(--pc-accent); line-height: 1;
+}
+.pc-dialog .pc-pick-die input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.pc-dialog .pc-pick-die i { font-size: 28px; transition: transform 80ms ease, opacity 80ms ease; filter: drop-shadow(0 0 1px var(--pc-ink)); }
+.pc-dialog .pc-pick-n { font-family: var(--pc-body); font-size: 12px; color: var(--pc-ink); }
+.pc-dialog .pc-pick-none { display: none; }
+.pc-dialog .pc-pick-die:has(input:checked) ~ .pc-pick-die i { opacity: 0.3; filter: none; }
+.pc-dialog .pc-pick-die:has(input:checked) ~ .pc-pick-die .pc-pick-n { opacity: 0.55; }
+.pc-dialog .pc-pick-die:hover i { transform: translateY(-1px); }
+.pc-dialog .pc-pick-die:has(input:focus-visible) i { outline: 2px solid var(--pc-ink); outline-offset: 2px; border-radius: 3px; }
+.pc-dialog .pc-cast-sapped { font-style: italic; }
+
 /* The Game Master's dashboard (scripts/dashboard/; Air Bladder's Warden's Dashboard and Party sheet, in
    the sheet's paper and default colours): two pages on the sheet's rail, each a paper panel. */
 .pc-dashboard > .window-content > .pc-tab { overflow: hidden; gap: 8px; }
@@ -1074,6 +1126,15 @@
    fixed box and the label left-aligned and wrapping. */
 .pc-dashboard .pc-tables-visibility { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .pc-dashboard .pc-tables-visibility select { width: auto; }
+/* What players see of the Rulebook (dashboard Tables page): a fold of each book's pages, an eye each. */
+.pc-dashboard .pc-rulebook-shown { flex: 0 0 auto; max-height: 40%; overflow-y: auto; }
+.pc-dashboard .pc-rulebook-shown > summary { cursor: pointer; }
+.pc-dashboard .pc-rulebook-book { margin: 4px 0 8px; }
+.pc-dashboard .pc-rulebook-name { font-weight: 700; }
+.pc-dashboard .pc-rulebook-pages { display: flex; flex-wrap: wrap; gap: 4px; }
+.pc-dashboard .pc-rulebook-page { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; padding: 0 8px; opacity: 0.6; }
+.pc-dashboard .pc-rulebook-page.pc-shown { opacity: 1; }
+.pc-dashboard .pc-rulebook-page i { margin: 0; }
 .pc-dashboard .pc-tables > nav.pc-tables-tabs { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; flex: 0 0 auto; margin: 0; border-bottom: 2px solid var(--pc-accent); }
 .pc-dashboard .pc-tables > nav.pc-tables-tabs > a.item { flex: 0 0 auto; padding: 4px 12px; border-radius: 6px 6px 0 0; color: var(--pc-ink); font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 26px; text-shadow: none; }
 .pc-dashboard .pc-tables-tabs .item.active { background: var(--pc-accent); }

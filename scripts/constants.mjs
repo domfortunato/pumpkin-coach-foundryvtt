@@ -20,6 +20,10 @@ export const SETTINGS = {
   welcomeOnStart: 'welcome-on-start',
   /** Whether the Princesses made before Armor came from equipped things have had their armor upgraded (data/armor-upgrade.mjs). */
   armorUpgraded: 'armor-upgraded',
+  /** Whether owned things named as shields with no Armor have had a shield's Armor given (data/armor-upgrade.mjs). */
+  shieldsUpgraded: 'shields-upgraded',
+  /** Whether the Rulebook pack shows players its pages by each page's own ownership (rulebook/world-journal.mjs). */
+  rulebookShown: 'rulebook-shown',
   /** A record: the Party folder was made for this world once (dashboard/party.mjs); one the GM deletes stays gone. */
   partyFolderMade: 'party-folder-made',
   /** The marketplace (market/): its switch, whether players may shop, and the GM's prices by item name. */

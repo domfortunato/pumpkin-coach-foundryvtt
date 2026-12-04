@@ -12,7 +12,7 @@
  * English), never a list of the book's own things; the source and the die come first, so a weapon
  * called a torch is still a weapon.
  */
-import { rollFormula } from '../system-fields.mjs'
+import { SHIELD_RE, rollFormula } from '../system-fields.mjs'
 
 /** Foundry's spacing between sort values (CONST.SORT_INTEGER_DENSITY), so a first drag has room. */
 export const SORT_DENSITY = 100000
@@ -45,6 +45,9 @@ export const itemKind = item => {
   if (flags.source === 'weapon' || (rollFormula(item?.system?.roll) && !used)) return 'weapon'
   if (flags.source === 'armor' || (Number(item?.system?.armor) || 0) > 0) return 'armor'
   if (item?.system?.grimoire) return 'grimoire'
+  // A thing named as a shield, with no damage die, is armor whatever its Armor (a Gift's shield came
+  // with none, so it had no hand to equip it: the maintainer's report, 2026-12-04).
+  if (item?.type !== 'feature' && SHIELD_RE.test(String(item?.name ?? '')) && !(Number(item?.system?.magic?.dice) > 0) && !(item?.system?.spells?.length)) return 'armor'
   if ((Number(item?.system?.magic?.dice) || 0) > 0 || item?.system?.giftDie || (item?.system?.spells?.length ?? 0) > 0) return 'magic'
   if (flags.coins) return 'coins'
   const name = String(item?.name ?? '')

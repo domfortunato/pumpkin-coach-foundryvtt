@@ -58,7 +58,7 @@ test("a translation's own plural forms win over English's", () => {
 
 describe('armorFrom: her Armor from what she has equipped, or a value typed over it', () => {
   const gear = (armor, equipped, type = 'item', name = 'Pot coat') => ({ type, name, system: { armor, equipped } })
-  test('the sum of the equipped things, with no cap the book does not set', () => {
+  test('the sum of the equipped things', () => {
     expect(armorFrom([gear(2, true), gear(1, true), gear(1, false), gear(3, true, 'feature')], null)).toEqual({ value: 3, worn: 3, overridden: false, fromGift: false })
   })
   test('a value typed over it wins, and an empty one does not count', () => {

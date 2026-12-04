@@ -100,8 +100,33 @@ export const itemFromText = raw => {
   return { name, description: cut > 0 ? full : '', slots, damage }
 }
 
-/** A Gift's items paragraph as items: entries separated by semicolons. */
+/** Each word capitalised but the small ones after the first: "pot lid shield" -> "Pot Lid Shield". */
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'of', 'the', 'with', 'in', 'on', 'or', 'to'])
+export const titleCase = s => String(s ?? '').replace(/\S+/g, (w, at) => (at > 0 && SMALL_WORDS.has(w.toLowerCase()) ? w : w[0].toUpperCase() + w.slice(1)))
+
+/** A shield, by the plain word (system-fields.mjs SHIELD_RE, kept here so the rules stay standalone). */
+const SHIELD_WORD = /\bshield\b/i
+
+/**
+ * A Gift's items paragraph as items: entries separated by semicolons. A shield's name is title-cased,
+ * so it reads as the shield the market and creation's armor deal under the same name (shieldName).
+ */
 export const giftItems = text => String(text ?? '').split(/\s*;\s*/).map(s => s.trim()).filter(Boolean).map(itemFromText)
+  .map(i => (SHIELD_WORD.test(i.name) ? { ...i, name: titleCase(i.name) } : i))
+
+/**
+ * The one name every shield the system makes takes (the maintainer's ask, 2026-12-04: the market's
+ * armor said one word, a Gift's shield another): the first shield among the Gift Items rows'
+ * things (`giftTexts`, each row's text), title-cased; else `fallback`, the Armor table's own word.
+ * Chosen from the GM's tables as the game runs, never written in code.
+ */
+export const shieldName = (giftTexts, fallback) => {
+  for (const text of giftTexts ?? []) {
+    const shield = giftItems(text).find(i => SHIELD_WORD.test(i.name))
+    if (shield) return shield.name
+  }
+  return fallback
+}
 
 /**
  * A line of the starting kit as an item. A line that opens with dice ("3d6 coins") is a quantity to

@@ -38,7 +38,7 @@ import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fie
 import { pageKey } from '../sheet/magic-rules.mjs'
 import { changedFrom, hashText, noDefaults, stable, systemDefaults } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './tables.mjs'
-import { armorParts } from '../chargen/rules.mjs'
+import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
 
 const L = k => game.i18n.localize(k)
 
@@ -203,7 +203,7 @@ const armorItems = (rows, words) => {
     const n = row.range?.[0] ?? null
     const given = []
     if (p.armor) given.push([`armor:${p.armor}`, { name: words.armorItem?.({ kind: p.word }) ?? p.word, type: ITEM_TYPES.gear, system: { description: para(rest), weight: p.slots, armor: ARMOR_VALUES[p.armor] } }])
-    if (p.shield) given.push(['armor:shield', { name: p.shieldWord, type: ITEM_TYPES.gear, system: { description: '', weight: p.shield, armor: ARMOR_VALUES.shield } }])
+    if (p.shield) given.push(['armor:shield', { name: words.shield?.(p.shieldWord) ?? p.shieldWord, type: ITEM_TYPES.gear, system: { description: '', weight: p.shield, armor: ARMOR_VALUES.shield } }])
     for (const [key, data] of given) {
       const had = pieces.get(key)
       if (!had) pieces.set(key, { key, n: null, data })
@@ -279,7 +279,17 @@ const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value
  */
 export const writeItems = async (tables, { spells = [] } = {}) => {
   const report = { created: [], replaced: [], kept: [], removed: [], links: {} }
-  const words = { scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }), armorItem: d => game.i18n.format('PUMPKINCOACH.Chargen.ArmorItem', d) }
+  // The shield takes the one name every shield takes (chargen/rules.mjs shieldName): from the Gift
+  // Items rows being built, else the world's table.
+  // (create.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
+  const giftRows = tables.find(t => (t.key ?? keyOf(t.name)) === keyOf(TABLES.giftItems))?.rows ??
+    (await import('../chargen/create.mjs')).worldServices().rows(TABLES.giftItems) ?? []
+  const giftTexts = giftRows.map(r => r.text ?? r.name ?? '')
+  const words = {
+    scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }),
+    armorItem: d => game.i18n.format('PUMPKINCOACH.Chargen.ArmorItem', d),
+    shield: word => shieldName(giftTexts, word)
+  }
   const spellList = spellsOf(spells)
   let root = null
   for (const t of tables) {

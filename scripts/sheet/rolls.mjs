@@ -8,12 +8,14 @@
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
-import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
+import { availableDice, doubles } from './gift-lookup.mjs'
+import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
 import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
 import { giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
+import { plural } from '../i18n.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -47,16 +49,26 @@ export const askD20 = ({ title, content, from } = {}) => foundry.applications.ap
   buttons: modeButtons()
 })
 
-/** Asks how many dice to roll (1 to `max`, 12 at most); the count, or null when dismissed. */
-export const askCount = async ({ title, label, value, from, max = 12 } = {}) => {
-  const top = Math.max(1, Math.min(12, Math.round(Number(max) || 12)))
-  const content = `<div class="form-group"><label>${foundry.utils.escapeHTML(label)}</label>` +
-    `<div class="form-fields"><input type="number" name="count" value="${Math.min(top, Number(value) || 1)}" min="1" max="${top}" step="1" autofocus></div></div>`
+/**
+ * The dice picker (dice-picker.mjs) under its label: `die` the glyph (d4 or d6), each die named "n
+ * dice" in the user's language for a screen reader.
+ */
+export const pickerField = ({ label, name = 'count', max, value = 1, die = 'd6', zero = false }) =>
+  `<div class="form-group pc-picker-group"><label>${foundry.utils.escapeHTML(label)}</label>` +
+  `<div class="form-fields">${dicePicker({ name, max, value, die, zero, label, labelOf: n => n ? plural('PUMPKINCOACH.Sheet.Roll.PickDice', n) : L('PUMPKINCOACH.Sheet.Roll.PickNone') })}</div></div>`
+
+/**
+ * Asks how many dice to roll (1 to `max`, 12 at most) on the dice picker, one die picked at first
+ * unless `value` says otherwise (the maintainer's ask, 2026-12-04); the count, or null when dismissed.
+ */
+export const askCount = async ({ title, label, value = 1, from, max = 12, die = 'd6' } = {}) => {
+  const top = pickerMax(max)
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(title, from),
-    classes: dialogClasses(from?.actor),
-    content,
+    classes: dialogClasses(from?.actor, 'pc-picker-dialog'),
+    content: pickerField({ label, max: top, value, die }),
     rejectClose: false,
+    render: (_event, dialog) => bindDicePickers(dialog.element),
     ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
   })
   if (!result) return null
@@ -169,7 +181,7 @@ export const rollD20 = async (actor, { from } = {}) => {
 /** A pool of one die size (d4 or d6), as many as asked. */
 export const rollPool = async (actor, die, { count = 1, from } = {}) => {
   if (!/^d\d+$/.test(die)) return null
-  const n = await askCount({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, from })
+  const n = await askCount({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, die, from })
   if (!n) return null
   const roll = await new Roll(`${n}${die}`).evaluate()
   const { flavor, flag } = await rollCard('pool', { formula: roll.formula })
@@ -178,8 +190,8 @@ export const rollPool = async (actor, die, { count = 1, from } = {}) => {
 }
 
 /**
- * The Heart Dice: d4s, as many as asked (by default the ones she has not spent), never more than she
- * has left (the maintainer's ask, 2026-12-02); with none left, nothing is rolled and she is told.
+ * The Heart Dice: d4s, as many as asked (one at first, on the dice picker; the maintainer's ask,
+ * 2026-12-04: it offered every unspent die), never more than she has left (the maintainer's ask, 2026-12-02); with none left, nothing is rolled and she is told.
  */
 export const rollHeartDice = async (actor, { count, from } = {}) => {
   const left = unspentOf(actor.system.heartDice, heartKeys(actor))
@@ -187,8 +199,8 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.NoHeartDice', { format: { name: actor.name } })
     return null
   }
-  const value = Math.min(left, count ?? defaultDiceCount(actor.system.heartDice, levelOf(actor.system), HEART_DICE, heartDiceAvailable(actor), hasExtra(actor.system, 'heart')))
-  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.HeartDiceAskLeft', { left }), value, max: left, from })
+  const value = Math.min(left, count ?? 1)
+  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.HeartDiceAskLeft', { left }), value, max: left, die: 'd4', from })
   if (!n) return null
   const roll = await new Roll(`${n}d4`).evaluate()
   // Kept track of: the dice rolled are spent until a Rest; the card says so, and the change log keeps quiet.
@@ -220,7 +232,7 @@ export const giftAbilities = actor => {
  */
 const askGiftDice = async (actor, { value, max, from }) => {
   const esc = foundry.utils.escapeHTML
-  const top = Math.max(1, Math.min(12, Math.round(Number(max) || 12)))
+  const top = pickerMax(max)
   const abilities = giftAbilities(actor)
   const group = (key, label) => {
     const rows = abilities.filter(a => a.group === key)
@@ -229,13 +241,13 @@ const askGiftDice = async (actor, { value, max, from }) => {
   const content = `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbility'))}</label>` +
     `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
     group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
-    `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }))}</label>` +
-    `<div class="form-fields"><input type="number" name="count" value="${Math.min(top, Number(value) || 1)}" min="1" max="${top}" step="1" autofocus></div></div>`
+    pickerField({ label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }), max: top, value, die: 'd6' })
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), from),
-    classes: dialogClasses(actor),
+    classes: dialogClasses(actor, 'pc-picker-dialog'),
     content,
     rejectClose: false,
+    render: (_event, dialog) => bindDicePickers(dialog.element),
     ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
   })
   if (!result) return null
@@ -244,7 +256,7 @@ const askGiftDice = async (actor, { value, max, from }) => {
 }
 
 /**
- * The Gift Dice: d6s, as many as asked (by default the Princess's unspent ones), for an ability of
+ * The Gift Dice: d6s, as many as asked (one at first, on the dice picker), for an ability of
  * hers or for something else. The ability chosen heads the card, its words the GM's table's with
  * [SUM] and [DICE] filled in from the dice. Doubles bring a Mishap: the doubled face's row of the
  * Gift's Mishaps table, with [SUM] and [DICE] filled in, when the GM has built it; otherwise the card
@@ -258,7 +270,7 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Sheet.Roll.NoGiftDice', { format: { name: actor.name } })
     return null
   }
-  const value = Math.min(left, count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE, undefined, hasExtra(actor.system, 'gift')))
+  const value = Math.min(left, count ?? 1)
   const asked = count != null && ability !== undefined
     ? { count: Math.max(1, Math.min(left, Math.round(Number(count) || 1))), ability: ability?.name ? { name: String(ability.name), text: String(ability.text ?? '') } : null }
     : await askGiftDice(actor, { value, max: left, from })
@@ -299,6 +311,17 @@ export const postItem = async (actor, item) => {
     formula: rollFormula(item.system.roll)
   })
   return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content, flags: { [FLAG_SCOPE]: { item: item.uuid } } })
+}
+
+/**
+ * A Gift ability, or a Gift's own words, shown in the chat (the maintainer's ask, 2026-12-04): its
+ * kind, name and words, the GM's tables' as they stand now, drawn as plain text. A public card: no
+ * message mode is applied, as an item's card.
+ */
+export const postAbility = async (actor, { name, text = '', kind = '' }) => {
+  if (!name) return null
+  const content = await render('ability', { name: String(name), text: String(text ?? ''), kind: String(kind ?? '') })
+  return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content })
 }
 
 /**

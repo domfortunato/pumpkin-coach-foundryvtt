@@ -310,6 +310,8 @@
       "ModeButton": "Creation mode: roll or pick each step of her creation on a page of its own",
       "ModeIntro": "Every step of the rulebook's character creation, with what it gave her. Roll one again, pick a row of its table yourself, or take it away. Her Gift can also be changed at the top of the Gifts page; its items follow. Leave the mode when she is done.",
       "ModeCardTitle": "{name}: rolled again",
+      "Portrait": "Her portrait",
+      "MorePortraits": "More…",
       "RollRest": "Roll the rest",
       "Left": "Steps still to roll: {n}",
       "AllRolled": "Every step is rolled.",
@@ -477,8 +479,10 @@
         "NotBuilt": "Not built from the rulebook yet.",
         "OpenImport": "Build the tables"
       },
+      "Share": "Show in the chat",
       "Purse": {
         "FromGiftTip": "From her Gift",
+        "TookOff": "{name} took off {things} to put on {item}.",
         "Item": "Item",
         "Weight": "Weight",
         "Quantity": "Quantity",
@@ -530,6 +534,8 @@
         "PoolAsk": "How many {die} to roll?",
         "HeartDiceTitle": "Roll Heart Dice",
         "HeartDiceN": { "one": "Heart Die: {n}d4", "other": "Heart Dice: {n}d4" },
+        "PickDice": { "one": "{n} die", "other": "{n} dice" },
+        "PickNone": "None",
         "GiftDiceTitle": "Roll Gift Dice",
         "GiftDiceN": { "one": "Gift Die: {n}d6", "other": "Gift Dice: {n}d6" },
         "Roll": "Roll",
@@ -686,6 +692,12 @@
     },
     "Dashboard": {
       "Title": "Game Master's Dashboard",
+      "Rulebook": {
+        "Head": "Rulebook: what players see",
+        "Hint": "Players read the pages with an open eye in the Rulebook compendium. Click a page to show it to them or hide it. The core book's adventure and its whole book go together.",
+        "Show": "Hidden from players: click to let them read it",
+        "Hide": "Players can read it: click to hide it"
+      },
       "GMOnly": "Only the Game Master opens the dashboard.",
       "Failed": "The dashboard could not open. The console says why.",
       "PopOut": "Pop the dashboard out into a window of its own",
@@ -795,6 +807,7 @@
       "FromScroll": "Read from a scroll, which is used up.",
       "Spell": "Spell",
       "DicePick": "Gift Dice to roll (up to {max})",
+      "CastSapped": "She is Sapped: dice that show a 3 are spent on this cast as well, whether hers or the thing's own.",
       "DiceN": { "one": "Gift Die: {n}d6", "other": "Gift Dice: {n}d6" },
       "Doubles": "Doubles: {faces}. A Magic Mishap!",
       "MishapNoTable": "The Magic Mishaps table is not built from the rulebook, so look the Mishap up in the book.",
@@ -826,9 +839,11 @@
       "OwnTip": "Casts with dice of its own, not hers, given back by its recharge, never by a Rest.",
       "OwnSpentLabel": "Spent",
       "OwnBox": "Its Gift Die {n} spent",
-      "OwnDiceChip": "{left}/{max} GD",
+      "OwnDiceChip": "{left} of {max}",
       "OwnDiceTip": "Its own Gift Dice: {left} of {max} left.",
       "OwnDiceSapped": "Its own Gift Dice: {left} of {max} left. She is Sapped, so a 3 is used up too.",
+      "HerDiceTip": "It casts with her own Gift Dice: {left} of {max} left.",
+      "HerDiceSapped": "It casts with her own Gift Dice: {left} of {max} left. She is Sapped, so a 3 is used up too.",
       "RechargeLabel": "How it recharges",
       "RechargeTip": "In its own way, as the GM sets it: a Rest does not.",
       "Recharge": "Recharge: give back every one of its own dice",
@@ -886,7 +901,7 @@
     },
     "HeartHelp": {
       "Button": "Add Heart Die",
-      "ButtonTip": "Spend a Heart Die of another Princess of yours: its face comes off this roll.",
+      "ButtonTip": "Spend a Heart Die of one of your Princesses: its face comes off this roll. Each player adds one die at most, and none to their own Princess's roll.",
       "PickTitle": "Add a Heart Die",
       "Pick": "Which Princess spends a Heart Die?",
       "Rolled": "Rolled {total}",
@@ -897,7 +912,7 @@
       "NoWriter": "Neither {author}, who rolled the test, nor a Game Master is online to write a help onto its card. No Heart Die was spent.",
       "NoQuery": "Your user may not ask another player's client to do things (core permission: {permission}), so a help cannot be written onto this test's card. No Heart Die was spent.",
       "NoAnswer": "{writer}'s client did not answer, so the help could not be written onto the test's card. The Heart Die is spent and its card is in the chat.",
-      "Refused": "The help could not be written onto the test's card: the test no longer takes it, or this Princess has helped it already."
+      "Refused": "The help could not be written onto the test's card: the test no longer takes it, or you or this Princess have helped it already."
     },
     "Load": {
       "Resolve": "RESOLVE ({limit})",

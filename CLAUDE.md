@@ -56,7 +56,22 @@ structure that would break on Foundry 15; the module repository is discontinued.
   equipped, on every weapon, armor and shield, as Air Bladder's equips weapons and armor; an equipped
   thing's name is bold, Air Bladder's "bold means equipped"); her Armor is the sum of the equipped (`armorFrom` in
   `system-fields.mjs`, set in `CharacterData.prepareDerivedData`; the stored `armor.value` is not
-  read), with no cap, since the book sets none for a Princess. The values are the book's (Armor &
+  read), **at most 3 (`ARMOR_MAX`)**: heavy armor and a shield, the book's most (the maintainer's
+  ruling, 2026-12-04; only the worn value is capped: a value set by hand, the − and + steps or a
+  typed one, may go higher). **Light and heavy armor are never worn together** (the same ruling):
+  putting on body armor takes off any other, and a second shield the first (`equipSwaps`;
+  `sheet/equip.mjs`, used by the row's hand in one write and by the item sheet's Equipped tick
+  after its own), and a notice names what came off. **A thing named as a shield with no damage die is
+  armor** (`itemKind`), so it always has the hand: a Gift's shield came with Armor 0 and none (the
+  maintainer's report, 2026-12-04); one made with no Armor takes a shield's (`shieldLacksArmor`,
+  `preCreateItem` in `main.mjs`), and once per world the active GM gives owned ones theirs
+  (`upgradeShields`, the `shields-upgraded` record; names left alone). **Every shield the system
+  makes takes one name** (the maintainer's ask, 2026-12-04: the market said one word, the Gift
+  another): the first shield among the GM's Gift Items rows, title-cased, else the Armor table's
+  own word (`shieldName` in `chargen/rules.mjs`), chosen as the game runs, never written in code; the
+  market's Armor aisle, creation's dealt shield, the built world Item (key `armor:shield`, so a
+  rebuild renames an unchanged one) and the Gift's own shield (`giftItems`) all take it. Owned
+  shields keep their names. The values are the book's (Armor &
   Shields): light 1, heavy 2, a shield 1 while properly wielded (`ARMOR_VALUES`). Typing in the shield
   sets `armor.override`, which wins; the shield goes dashed and a circular arrow (`fa-rotate-left`)
   gives it back, as an empty box does. Creation deals its armor, shield and weapon equipped (the
@@ -456,8 +471,13 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   While the test still fails, and was no natural 20, the card gains **Add Heart Die** (added by JS
   after `bindRollCard` redraws the card) for a user with a Princess to help with. **The maintainer's
   rulings:** the book's way, only on a failed test; a player spends a Heart Die of a Princess **they
-  own, other than the roller**; each Princess helps a roll once; a player with several picks one (a
-  dialog); the GM may pick any Princess; **no button on a natural 20**, which stays failed. The
+  own, other than the roller**; **each player adds at most one die to a roll, and none to a roll of a
+  Princess they own** (2026-12-04, by the book's printed page 29: each person gives one die a roll;
+  it had been one per Princess, so a player with two could help twice or help her own roll; each help
+  keeps its `userId`, `helperCandidates` and `judgeHelp` read it); **the GM counts as one person**
+  and owns no roll as a player does (my assumption, told to the maintainer); each Princess helps a
+  roll once; a player with several picks one (a dialog); the GM may pick any Princess; **no button on
+  a natural 20**, which stays failed. The
   click rolls her `1d4` as a small `heart-help` card of its own (spoken by the helper, flag
   `roll.kind: 'heartHelp'`, `of` the test), spends the die when dice are kept track of (`pcSilent`),
   and puts `{ actorId, name, face, messageId }` on the test's `helps`: **the test card is posted again
@@ -523,6 +543,22 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the
   system's "New Princess" do not become her first name; she gets the honorific and a name to roll.
   It was "Princess" kept as her first name, so Roll the rest skipped the name.
+- **Dice are counted on the dice** (the maintainer's ask, 2026-12-04; `sheet/dice-picker.mjs`):
+  the Heart Dice, pool and Gift Dice dialogs, the cast dialog and the Picnic ask how many with a row
+  of radio inputs drawn as the die they count (d4s for Heart Dice, d6s for Gift Dice), lit up to the
+  one picked like a star rating (one CSS rule, `:has(:checked) ~`), **one picked at first** (they
+  offered every unspent die; `defaultDiceCount` stays for callers that pass a count), as many as she
+  has left (12 at most). The arrow keys move between dice and Enter submits (`bindDicePickers`, a
+  DialogV2 `render` callback). The Picnic's starts on what an average roll needs, and a click on its
+  only lit die clears it to spend none. While she is Sapped the cast dialog says so above the dice.
+  A magic thing's Purse row shows its own dice as marks, filled for each left and hollow for each
+  spent, and "n of m"; a grimoire's row shows her Gift Dice the same way, since it casts with hers.
+- **Show in the chat is a hover icon** (the maintainer's ask, 2026-12-04): a `fa-comment` at the end
+  of each Purse and Special row's name and on each Gift ability card's corner and the Gift's title,
+  unseen until the row or card is hovered or holds the keyboard's focus (it keeps its place, so
+  nothing moves). Things post the item card (`postItem`, public); Gift abilities and the Gift's own
+  words post a small card (`postAbility`, `templates/chat/ability.hbs`), the words the GM's tables'
+  as they stand when posted, never stored in the repository. Owners only.
 - **A weapon attacks from its row** (user, 2026-12-01): a weapon in the Purse (a gear item with a
   damage die) wears the system's d20 beside its die. It opens a dialog to pick the Virtue the
   attack tests, RESOLVE at hand and GRACE ranged, the weapon's own checked: ranged when its name or
@@ -740,8 +776,13 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   to browse; the portrait's click and Air Bladder's list button open it, and its die (shown while
   the folder has pictures) rolls one from the current picture's own subfolder. A pick sets the
   prototype token's picture too, and her placed tokens still wearing the old one (Air Bladder's
-  `_setPortrait`; the GM's pictures are their own tokens). Not ported: the galleries, a portrait
-  dealt at creation, Air Bladder's reserved category folders.
+  `_setPortrait`; the GM's pictures are their own tokens). Not ported: Air Bladder's reserved
+  category folders. **Portraits in creation** (the maintainer's ask, 2026-12-04;
+  `portraits/set-portrait.mjs`, shared by the sheet, its Creation page and the generator): a Princess
+  made at random (the generator, `createPrincess`, and Randomly Generate, `rollRest`) gets a portrait
+  from the die's pool while hers is still Foundry's default; the Creation page starts with a strip of
+  thumbnails, the gallery then the GM's folder's loose pictures (`portraitStrip`), a click setting
+  it, and More… opening the picker; **the die on the portrait shows only in creation mode**.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page still shows all four, the locked ones grey.
@@ -850,8 +891,18 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   set: the whole book (section `book`, PDF page 1) and one per section at the first printed page any
   of its tables or stat blocks stands on (`bookPages`; a Gift's own tables fold into the Gifts', an
   adventure starts at the page its title is read from), named in the user's language (an adventure by
-  its title read). The pack's ownership is `PLAYER: NONE` (the GM shows pages; Foundry's compendium
-  ownership can open it), and it is locked after each Build, unlocked while one writes. Pages keep
+  its title read). **Players see the pack, page by page** (the maintainer's ruling, 2026-12-04; it was `PLAYER:
+  NONE`): the pack is `PLAYER: OBSERVER` and core caps an embedded page's level by its pack's
+  (`getUserLevel`), so each page's own default ownership decides. A new page takes `defaultShown`
+  (`book-pages.mjs`): the core book's sections OBSERVER; its whole book and its adventure (an
+  `adventure:` section, by catalogue key) NONE, the whole book holding the adventure's pages; every
+  page of every other book NONE. A Build never touches an existing page's ownership (not in the
+  digest), so the GM's choice stands. The dashboard's Tables page has a **Rulebook** fold, each book's
+  pages with an eye (`setPageShown`: unlock, write, lock); showing or hiding the core adventure does
+  the same to the whole book (`pagesTiedTo`). A pack built before is opened once by the active GM
+  (`upgradeRulebookShown`, the `rulebook-shown` record): each page that still inherits gets its
+  default first, and only then the pack's PLAYER OBSERVER, so no page is open for a moment through
+  its entry. The pack is locked after each Build, unlocked while one writes. Pages keep
   the never-overwrite rule: key `<source>:<section>`, `hash` a digest of name, file and heading
   level, rewritten only while it matches, a renamed page kept and reported, a section no longer read
   losing its page only while unchanged. Its failure is reported apart and leaves the tables built.

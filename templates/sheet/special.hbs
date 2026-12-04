@@ -21,6 +21,7 @@
       <span class="pc-item-name">
         {{#if @root.editable}}<button type="button" class="pc-item-img" data-action="itemPost" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Post'}}">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</button>{{else}}<span class="pc-item-img">{{#if custom}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid {{icon}} pc-kind-icon" data-kind="{{kind}}" aria-hidden="true" inert></i>{{/if}}</span>{{/if}}
         <span class="pc-item-title">{{name}}</span>
+        {{#if @root.editable}}<button type="button" class="pc-icon pc-share" data-action="itemShare" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}
       </span>
       <span class="pc-num">{{#if formula}}{{#if @root.editable}}<button type="button" class="pc-link" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}">{{formula}}</button>{{else}}{{formula}}{{/if}}{{else}}&mdash;{{/if}}</span>
       <span class="pc-controls">

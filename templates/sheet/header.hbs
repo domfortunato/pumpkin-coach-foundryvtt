@@ -17,7 +17,7 @@
       {{!-- Air Bladder's two corner buttons: the list is the portrait's click said out loud, the die a
             picture from the same folder of the GM's (shown while the folder has pictures). --}}
       <span class="pc-portrait-buttons">
-        {{#if hasPortraits}}<button type="button" class="pc-portrait-btn pc-portrait-roll" data-action="rollPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Roll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Roll'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
+        {{#if (and hasPortraits creating)}}<button type="button" class="pc-portrait-btn pc-portrait-roll" data-action="rollPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Roll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Roll'}}"><i class="fa-solid fa-dice-d20" inert></i></button>{{/if}}
         <button type="button" class="pc-portrait-btn pc-portrait-pick" data-action="editPortrait" aria-label="{{localize 'PUMPKINCOACH.Portrait.Title'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.Title'}}"><i class="fa-solid fa-list-ul" inert></i></button>
       </span>
       {{/if}}

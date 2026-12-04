@@ -10,6 +10,23 @@
       {{#each modes}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
     </select>
   </div>
+  {{#if rulebook.length}}
+  {{!-- What players see of the Rulebook compendium: each page with an eye (shown) or a slashed eye (hidden). --}}
+  <details class="pc-rulebook-shown"{{#if rulebookOpen}} open{{/if}}>
+    <summary class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Rulebook.Head"}}</summary>
+    <p class="pc-hint">{{localize "PUMPKINCOACH.Dashboard.Rulebook.Hint"}}</p>
+    {{#each rulebook as |book|}}
+    <div class="pc-rulebook-book">
+      <div class="pc-rulebook-name">{{book.name}}</div>
+      <div class="pc-rulebook-pages">
+        {{#each book.pages as |p|}}
+        <button type="button" class="pc-rulebook-page{{#if p.shown}} pc-shown{{/if}}" data-action="rulebookShown" data-uuid="{{p.uuid}}" aria-pressed="{{#if p.shown}}true{{else}}false{{/if}}" data-tooltip-text="{{#if p.shown}}{{localize 'PUMPKINCOACH.Dashboard.Rulebook.Hide'}}{{else}}{{localize 'PUMPKINCOACH.Dashboard.Rulebook.Show'}}{{/if}}"><i class="fa-solid {{#if p.shown}}fa-eye{{else}}fa-eye-slash{{/if}}" inert></i><span>{{p.name}}</span></button>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+  </details>
+  {{/if}}
   <nav class="tabs pc-tables-tabs" data-group="tables">
     {{#each tablePanels as |panel|}}
     <a class="item {{panel.cssClass}}" data-action="tab" data-group="tables" data-tab="{{panel.id}}"><i class="fa-solid {{panel.icon}}" inert></i> {{localize panel.label}}</a>

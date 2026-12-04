@@ -46,6 +46,21 @@ export const bookPages = (source, { specs = ALL_SPECS, monsters = MONSTER_SPECS 
   return [{ key: pageKey(source, WHOLE_BOOK), section: WHOLE_BOOK, page: null }, ...sections]
 }
 
+/**
+ * Whether players see a page until the GM says otherwise (the maintainer's ruling, 2026-12-04): the
+ * core book's sections, as 'OBSERVER'; its whole book and its adventure, and every page of every
+ * other book, as 'NONE'. An adventure is known by its catalogue key (`adventure:<key>`), never its
+ * name. A core-ownership level's name, so it stays pure.
+ */
+export const defaultShown = (source, section) =>
+  source === 'core' && section !== WHOLE_BOOK && !String(section ?? '').startsWith('adventure:') ? 'OBSERVER' : 'NONE'
+
+/**
+ * The pages that follow a page shown or hidden: the core book's whole book follows its adventure,
+ * since the whole book holds the adventure's pages (the maintainer's ruling, 2026-12-04).
+ */
+export const pagesTiedTo = (source, section) => (source === 'core' && String(section ?? '').startsWith('adventure:') ? [WHOLE_BOOK] : [])
+
 /** The PDF page a printed page opens at: printed page + offset, the whole book (null) at 1. */
 export const pdfPageOf = (page, offset = 0) => (Number.isFinite(page) ? Math.max(1, page + (Number(offset) || 0)) : 1)
 

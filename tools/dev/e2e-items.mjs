@@ -185,9 +185,9 @@ try {
   const rows = await until(page, (id) => {
     const root = document.querySelector(`.pc-sheet[id*="${id}"] .pc-tab-purse`)
     if (!root) return null
-    return { pages: root.querySelectorAll('.pc-page').length, casts: root.querySelectorAll('[data-action="itemCast"]').length, chip: root.querySelector('.pc-own-dice')?.textContent.trim() ?? null }
+    return { pages: root.querySelectorAll('.pc-page').length, casts: root.querySelectorAll('[data-action="itemCast"]').length, chips: [...root.querySelectorAll('.pc-own-dice')].map(c => ({ text: c.textContent.trim(), marks: c.querySelectorAll('.pc-dice-marks i.fa-solid').length })) }
   }, mage.id, { timeout: scaled(10000) })
-  p.check(rows?.pages === 2 && rows.casts === 3 && rows.chip === '2/2 GD', "her Purse shows each book's page under it and a cast on the grimoire, the relic and the scroll", rows)
+  p.check(rows?.pages === 2 && rows.casts === 3 && rows.chips.some(c => c.text === '2 of 2' && c.marks === 2), "her Purse shows each book's page under it and a cast on the grimoire, the relic and the scroll", rows)
 
   const castAt = await page.evaluate(() => Date.now())
   await mageSheet.locator('.pc-item', { hasText: 'Sugar Rain' }).locator('[data-action="itemCast"]').click()

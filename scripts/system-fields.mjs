@@ -99,9 +99,16 @@ export const ALL_PATHS = [
 export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
 
 /**
+ * The most Armor she can wear: heavy armor and a shield (the core book's Armor & Shields: 2, and 1
+ * while the shield is wielded; the maintainer's ruling, 2026-12-04). Only what she wears is held to
+ * it: a value set by hand (the − and + steps) may go higher.
+ */
+export const ARMOR_MAX = 3
+
+/**
  * A Princess's Armor, Air Bladder's way (the maintainer's ask, 2026-12-02): the sum of the Armor of
- * the things she has equipped, unless a value was typed over it (`override`, a number), which wins.
- * The book sets no cap for a Princess. Pure: `items` are item data or Item documents.
+ * the things she has equipped, at most ARMOR_MAX, unless a value was typed over it (`override`, a
+ * number), which wins and is not capped. Pure: `items` are item data or Item documents.
  */
 export const armorFrom = (items, override = null, { gift = '', level = 1 } = {}) => {
   const set = override !== null && override !== undefined && override !== '' && Number.isFinite(Number(override))
@@ -110,12 +117,37 @@ export const armorFrom = (items, override = null, { gift = '', level = 1 } = {})
   // A Gift's own Armor while she wears no armor (a shield is no armor on): GIFT_ARMOR.
   const unarmored = !equipped.some(i => !SHIELD_RE.test(String(i.name ?? '')))
   const fromGift = unarmored ? giftArmor(gift, level) : 0
-  const worn = Math.max(total, fromGift)
+  const worn = Math.min(ARMOR_MAX, Math.max(total, fromGift))
   return { value: set ? Math.max(0, Math.trunc(Number(override))) : worn, worn, overridden: set, fromGift: fromGift > total }
 }
 
 /** A shield, by the plain word in its name: carried, it is no armor worn. */
 export const SHIELD_RE = /\bshield\b/i
+
+/** Whether a thing is a shield (a gear item named as one). */
+export const isShield = item => item?.type === ITEM_TYPES.gear && SHIELD_RE.test(String(item.name ?? ''))
+
+/**
+ * Whether a thing named as a shield lacks its Armor: no Armor and no damage die (the maintainer's
+ * report, 2026-12-04: a shield from her Gift had Armor 0, so it was no armor and had no hand to
+ * equip it). Such a thing gets ARMOR_VALUES.shield when made (main.mjs preCreateItem) and once in
+ * old worlds (data/armor-upgrade.mjs upgradeShields).
+ */
+export const shieldLacksArmor = item => isShield(item) && !(Number(item.system?.armor) > 0) && !rollFormula(item.system?.roll)
+
+/** Whether a thing is body armor: a gear item with Armor that is no shield. */
+export const isBodyArmor = item => item?.type === ITEM_TYPES.gear && (Number(item.system?.armor) || 0) > 0 && !isShield(item)
+
+/**
+ * The things to take off when `item` is equipped (the maintainer's ruling, 2026-12-04: light and
+ * heavy armor are never worn together, and she wields one shield): other equipped body armor for
+ * body armor, other equipped shields for a shield; [] for anything else. Ids, in the items' order.
+ */
+export const equipSwaps = (items, item) => {
+  const same = isShield(item) ? isShield : isBodyArmor(item) ? isBodyArmor : null
+  if (!same) return []
+  return (items ?? []).filter(i => i && i.id !== item.id && i.system?.equipped && same(i)).map(i => i.id)
+}
 
 /**
  * The Armor a Gift's own ability gives while she wears no armor, by the Gift's system key and her

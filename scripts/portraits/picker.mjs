@@ -125,6 +125,15 @@ export const pickPortrait = async ({ current, onPick, from }) => {
   return dialog
 }
 
+/**
+ * The Creation page's strip (the maintainer's ask, 2026-12-04): the system's gallery, then the GM's
+ * folder's loose pictures, each { src, label, selected }. The picker's More… holds the rest.
+ */
+export const portraitStrip = current => {
+  const { gallery, loose } = pickerData(portraitPaths(), current)
+  return [...gallery, ...loose]
+}
+
 /** The die on the portrait: another of the system's gallery, or of the current picture's subfolder of the GM's folder (else the folder). */
 export const randomPortrait = current => {
   const own = portraitPaths()

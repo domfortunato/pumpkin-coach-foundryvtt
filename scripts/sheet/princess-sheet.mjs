@@ -30,7 +30,7 @@ import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { diceBoxes } from './print-layout.mjs'
 import { availableDice } from './gift-lookup.mjs'
 import { printPrincess } from './print.mjs'
-import { HEART_DICE_COUNT, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { HEART_DICE_COUNT, giftKeys, heartCountLocked, sessionFillUpdate, heartDiceAvailable, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
@@ -47,10 +47,12 @@ import { isRanged } from './attack.mjs'
 import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
 import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
 import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
-import { pickPortrait, randomPortrait } from '../portraits/picker.mjs'
+import { unspentOf } from './dice-track.mjs'
+import { toggleEquip } from './equip.mjs'
+import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
+import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
 import { dialogClasses } from './theme.mjs'
-import { galleryToken } from '../portraits/gallery.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -82,6 +84,13 @@ const KIND_ICONS = {
 const PREFIX_KEYS = { scroll: 'PUMPKINCOACH.Magic.ScrollPrefix', spell: 'PUMPKINCOACH.Magic.SpellPrefix' }
 /** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
 const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
+
+/** A row's dice as marks: one per die, true while it is left (the dice left first, as the rows keep them). */
+const diceMarks = (left, max, { own, sapped }) => {
+  const n = Math.max(0, Number(max) || 0)
+  const l = Math.max(0, Math.min(n, Number(left) || 0))
+  return n ? { left: l, max: n, own, sapped, marks: Array.from({ length: n }, (_, k) => k < l) } : null
+}
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -137,6 +146,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       itemEdit: PrincessSheet.#onItemEdit,
       itemDelete: editable(PrincessSheet.#onItemDelete),
       itemPost: editable(PrincessSheet.#onItemPost),
+      // The hover icon that shows a thing or a Gift ability in the chat (the maintainer's ask, 2026-12-04).
+      itemShare: editable(PrincessSheet.#onItemPost),
+      abilityShare: editable(PrincessSheet.#onAbilityShare),
       // A thing's description, opened and closed on the line under its row: anyone who can see her may read it.
       itemDescribe: PrincessSheet.#onItemDescribe,
       itemRoll: editable(PrincessSheet.#onItemRoll),
@@ -160,6 +172,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // The portrait picker and its die (portraits/; Air Bladder's, ported).
       editPortrait: editable(PrincessSheet.#onEditPortrait),
       rollPortrait: editable(PrincessSheet.#onRollPortrait),
+      stripPortrait: editable(PrincessSheet.#onStripPortrait),
       print: PrincessSheet.#onPrint,
       toggleChargen: PrincessSheet.#onToggleChargen,
       chargenRoll: PrincessSheet.#onChargenRoll,
@@ -298,6 +311,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       isGM: game.user.isGM,
       limited,
       chargen: this.#creating ? chargenView(actor) : null,
+      // The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): the gallery, then
+      // the GM's folder's loose pictures; the current one ringed.
+      portraitStrip: this.#creating && this.isEditable ? portraitStrip(actor.img) : null,
       levelup: leveling ? levelView(actor) : null,
       // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
       levelOptions: Object.fromEntries([...Array(Math.max(MAX_LEVEL, level)).keys()].map(i => i + 1).filter(n => n <= MAX_LEVEL || n === level).map(n => [n, String(n)])),
@@ -564,7 +580,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
   #items (...types) {
-    return this.actor.items.filter(i => types.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, i.type))
+    const keys = giftKeys(this.actor)
+    const herDice = diceMarks(unspentOf(this.actor.system.giftDice, keys), keys.length, { own: false, sapped: Boolean(this.actor.system.sapped) })
+    return this.actor.items.filter(i => types.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, i.type, herDice))
   }
 
   /**
@@ -572,7 +590,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * (order.mjs usesOf) shows its uses as marks in place of a quantity, Air Bladder's filled and
    * hollow circles, ten at most, else as "value/max".
    */
-  #itemView (i, type) {
+  #itemView (i, type, herDice = null) {
     const kind = type === ITEM_TYPES.feature ? 'feature' : itemKind(i)
     const formula = rollFormula(i.system.roll)
     const uses = type === ITEM_TYPES.gear ? usesOf(i) : null
@@ -589,8 +607,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       scrollSpent,
       // Magic (magic.mjs): how it casts, its own dice left of its most, and its pages under it.
       cast: !scrollSpent && Boolean(castSource(i)),
-      // A sapped Princess's magic things are sapped too (the user's ask, 2026-12-03).
-      ownDice: own ? { left: own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, max: own, sapped: Boolean(this.actor.system.sapped) } : null,
+      // Its dice as marks, filled for each left and hollow for each spent, then "n of m" (the
+      // maintainer's ask, 2026-12-04: the "1/2 GD" chip said too little). A thing's own dice; a
+      // grimoire's, her own Gift Dice, since it casts with hers. A sapped Princess's magic things are
+      // sapped too (the user's ask, 2026-12-03).
+      ownDice: own ? diceMarks(own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, own, { own: true, sapped: Boolean(this.actor.system.sapped) }) : (castSource(i) === 'grimoire' ? herDice : null),
       recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
       into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
       pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],
@@ -767,8 +788,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /** The hand on an armor or shield's row: equipped or not, and her Armor follows. */
   static #onItemEquip (_event, target) {
-    const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId)
-    if (item) return item.update({ 'system.equipped': !item.system.equipped })
+    // Putting on armor or a shield takes off the one it replaces (equip.mjs; the maintainer's ruling, 2026-12-04).
+    return toggleEquip(this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId))
   }
 
   static async #onItemCreate (_event, target) {
@@ -776,6 +797,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const name = F('DOCUMENT.New', { type: L(CONFIG.Item.typeLabels?.[type] ?? type) })
     const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type }])
     if (item) renderSheetFrom(item, this)
+  }
+
+  /** A Gift ability, or the Gift's own words, to the chat: from the GM's tables as they stand now. */
+  static #onAbilityShare (_event, target) {
+    const view = giftView(this.actor)
+    if (!view) return null
+    const [group, at] = String(target.dataset.ability ?? '').split(':')
+    if (group === 'intro') return postAbility(this.actor, { name: view.name ?? '', text: view.intro, kind: L('PUMPKINCOACH.Sheet.Gift') })
+    const row = (group === 'innate' ? view.innate : group === 'special' ? view.special : [])[Number(at)]
+    if (!row || (group === 'special' && !row.unlocked)) return null
+    const kind = L(group === 'innate' ? 'PUMPKINCOACH.Sheet.Innate' : 'PUMPKINCOACH.Sheet.SpecialAbilities')
+    return postAbility(this.actor, { name: row.name || row.text, text: row.name ? row.text : '', kind })
   }
 
   static #onItemEdit (_event, target) {
@@ -915,27 +948,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (src) await this.#setPortrait(src)
   }
 
-  /**
-   * Set the portrait and the token's picture together (Air Bladder's _setPortrait): a drawing of
-   * the system's gallery brings its own round token, any other picture is its own token. A token's own sheet writes its
-   * one token; otherwise the prototype token follows, and so do her placed tokens still wearing the
-   * old picture, one batched write per scene the user may change.
-   */
-  async #setPortrait (img) {
-    const actor = this.actor
-    const token = galleryToken(img, SYSTEM_PATH) ?? img
-    if (actor.isToken) {
-      await actor.update({ img })
-      await actor.token?.update({ 'texture.src': token })
-      return
-    }
-    const old = actor.prototypeToken?.texture?.src
-    await actor.update({ img, 'prototypeToken.texture.src': token })
-    for (const scene of game.scenes) {
-      const updates = scene.tokens.filter(t => t.actorId === actor.id && t.actorLink && t.texture.src === old && t.canUserModify(game.user, 'update'))
-        .map(t => ({ _id: t.id, 'texture.src': token }))
-      if (updates.length) await scene.updateEmbeddedDocuments('Token', updates).catch(err => console.warn(err))
-    }
+  /** Set the portrait and the token's picture together (portraits/set-portrait.mjs, Air Bladder's _setPortrait). */
+  #setPortrait (img) {
+    return setPortrait(this.actor, img)
+  }
+
+  /** A thumbnail of the Creation page's strip: that picture becomes her portrait. */
+  static async #onStripPortrait (event, target) {
+    event.preventDefault()
+    if (target.dataset.src) await this.#setPortrait(target.dataset.src)
   }
 
   /** The foot's logo opens the system's welcome (welcome/welcome-app.mjs), for anyone who can see the sheet. */

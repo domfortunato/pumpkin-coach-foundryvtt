@@ -6,7 +6,7 @@
  * comes from the GM's tables at run time (CLAUDE.md, Content policy).
  */
 import { weaponParts } from '../rulebook/tables.mjs'
-import { armorParts, armorText, giftItems, itemFromText, kitLine } from '../chargen/rules.mjs'
+import { armorParts, armorText, giftItems, itemFromText, kitLine, shieldName } from '../chargen/rules.mjs'
 import { priceInText, priceOf } from './prices.mjs'
 
 /** The book's aisles, in the shop's order; a Gift's items come after, one aisle per Gift; Market tables last. */
@@ -39,12 +39,15 @@ export const weaponStock = rows => (rows ?? []).map((r, i) => {
   return item('weapons', i, { name: w?.name ?? r.name, description: w?.description ?? '', slots: w?.slots ?? 0, damage: w?.damage ?? null })
 })
 
-/** The armor rows as pieces: each class of armor once, named as the book names it, and a shield once. */
-export const armorStock = rows => unique((rows ?? []).flatMap(r => {
+/**
+ * The armor rows as pieces: each class of armor once, named as the book names it, and a shield once,
+ * under the one shield name (`giftTexts`, the Gift Items rows' text: rules.mjs shieldName).
+ */
+export const armorStock = (rows, giftTexts = []) => unique((rows ?? []).flatMap(r => {
   const p = armorParts(r.name)
   const out = []
   if (p.armor) out.push({ kind: 'armor', name: p.word, description: String(r.description ?? '').trim() || armorText(rows, p.armor), slots: p.slots, armor: p.armor })
-  if (p.shield) out.push({ kind: 'shield', name: p.shieldWord, slots: p.shield, armor: 'shield' })
+  if (p.shield) out.push({ kind: 'shield', name: shieldName(giftTexts, p.shieldWord), slots: p.shield, armor: 'shield' })
   return out
 })).map((f, i) => item('armor', i, f))
 
@@ -69,7 +72,7 @@ export const stockFromTables = ({ kit = [], purse = [], weapons = [], armor = []
     { id: 'kit', items: kitStock(kit) },
     { id: 'purse', items: purseStock(purse) },
     { id: 'weapons', items: weaponStock(weapons) },
-    { id: 'armor', items: armorStock(armor) },
+    { id: 'armor', items: armorStock(armor, gifts.map(r => r.name)) },
     ...giftStock(gifts, giftNames),
     ...market.map(m => ({ id: `market-${m.id}`, label: m.label, items: marketRowStock(m.rows, m.id) }))
   ]

@@ -11,6 +11,18 @@
       <button type="button" class="pc-button" data-action="toggleChargen" data-pc-tip="leaveMode"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Chargen.Leave"}}</button>
     </div>
   </div>
+  {{#if portraitStrip.length}}
+  {{!-- Her portrait, picked here while she is made: a click sets it, More… opens the whole picker. --}}
+  <div class="pc-block pc-portrait-strip">
+    <div class="pc-label">{{localize "PUMPKINCOACH.Chargen.Portrait"}}</div>
+    <div class="pc-strip-row">
+      {{#each portraitStrip}}
+      <button type="button" class="pc-strip-choice{{#if selected}} pc-selected{{/if}}" data-action="stripPortrait" data-src="{{src}}" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" data-tooltip-text="{{label}}"><img src="{{src}}" alt=""></button>
+      {{/each}}
+    </div>
+    <button type="button" class="pc-button pc-inline" data-action="editPortrait"><i class="fa-solid fa-images" inert></i> {{localize "PUMPKINCOACH.Chargen.MorePortraits"}}</button>
+  </div>
+  {{/if}}
   <div class="pc-block pc-items pc-steps">
     {{#each chargen.rows}}
     <div class="pc-item pc-step{{#unless has}} pc-step-empty{{/unless}}" data-field="{{key}}">

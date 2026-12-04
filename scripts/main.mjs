@@ -3,6 +3,7 @@
 // settings, the import window's menu, the buttons at the foot of the Rollable Tables and Actors
 // sidebars, and a small API at game.pumpkinCoach.
 import { SYSTEM_ID, SETTINGS } from './constants.mjs'
+import { ARMOR_VALUES, shieldLacksArmor } from './system-fields.mjs'
 import { canGenerate, createBlankPrincess, createPrincess } from './chargen/create.mjs'
 import { GeneratorApp } from './chargen/generator-app.mjs'
 import { SOURCES } from './rulebook/catalogue.mjs'
@@ -11,7 +12,7 @@ import { readRulebookTables } from './rulebook/reader.mjs'
 import { worldTable, worldTableByKey } from './rulebook/world-tables.mjs'
 import { worldCharacters } from './rulebook/world-actors.mjs'
 import { worldItems } from './rulebook/world-items.mjs'
-import { registerShowPageQuery, showRulebookPage, worldRulebook } from './rulebook/world-journal.mjs'
+import { registerShowPageQuery, showRulebookPage, upgradeRulebookShown, worldRulebook } from './rulebook/world-journal.mjs'
 import { registerRulebookSheet } from './rulebook/rulebook-sheet.mjs'
 import { applyField, changeGift, pickField, recordOf, rollRest, setMode } from './sheet/chargen-mode.mjs'
 import { POPOUT } from './sheet/popout.mjs'
@@ -39,7 +40,7 @@ import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { WelcomeApp, welcomeDue } from './welcome/welcome-app.mjs'
-import { upgradeArmor } from './data/armor-upgrade.mjs'
+import { upgradeArmor, upgradeShields } from './data/armor-upgrade.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { registerPortraitSettings, scanOnReady } from './portraits/folder.mjs'
 import { themeChatCard } from './sheet/theme.mjs'
@@ -373,11 +374,29 @@ Hooks.once('init', () => {
     type: Boolean,
     default: false
   })
+  // A record too: the one-time shield upgrade has run (data/armor-upgrade.mjs upgradeShields).
+  game.settings.register(SYSTEM_ID, SETTINGS.shieldsUpgraded, {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false
+  })
+  // A record: the Rulebook pack shows players its pages page by page (rulebook/world-journal.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.rulebookShown, {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false
+  })
 })
 
 Hooks.once('ready', () => {
   // The active GM gives the armor of Princesses made before 2026-12-02 its Armor, once (data/armor-upgrade.mjs).
-  upgradeArmor().catch(err => console.warn('Pumpkin Coach | the armor upgrade failed', err))
+  upgradeArmor()
+    .then(() => upgradeShields())
+    .catch(err => console.warn('Pumpkin Coach | the armor upgrade failed', err))
+  // The active GM opens a Rulebook pack built before players could see it, page by page, once.
+  upgradeRulebookShown().catch(err => console.warn('Pumpkin Coach | the Rulebook upgrade failed', err))
   // The active GM makes sure of the portrait folder and scans it (portraits/folder.mjs).
   scanOnReady()
   const mod = game.system
@@ -456,6 +475,8 @@ Hooks.on('updateActor', (actor, _changed, options, userId) => {
 // A thing added to a Princess goes to the bottom of her list, as Air Bladder's do (chargen/order.mjs):
 // without a sort it would arrive at 0, above everything. A batch counts on from the shared options.
 Hooks.on('preCreateItem', (item, _data, options) => {
+  // A thing named as a shield, made with no Armor and no die, takes a shield's Armor (system-fields.mjs).
+  if (shieldLacksArmor(item._source)) item.updateSource({ 'system.armor': ARMOR_VALUES.shield })
   const actor = item.parent
   if (actor?.documentName !== 'Actor' || actor.type !== 'character' || item._source.sort) return
   options.pcNextSort ??= {}

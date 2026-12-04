@@ -24,7 +24,8 @@ import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { castMax, castSource, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
 import { rollCard } from './roll-cards.mjs'
-import { diceUpdate, giftKeys, trackDice } from './rolls.mjs'
+import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
+import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -70,15 +71,18 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
   const pageSelect = pages.length
     ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="page">${pages.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select></div></div>`
     : ''
-  const diceSelect = `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Magic.DicePick', { max }))}</label><div class="form-fields"><select name="dice">${
-    Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${i + 1 === max ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div></div>`
+  // The dice picker, one die at first (the maintainer's ask, 2026-12-04), and above it, while she is
+  // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (CLAUDE.md, Magic).
+  const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L('PUMPKINCOACH.Magic.CastSapped'))}</p>` : ''
+  const diceSelect = sappedLine + pickerField({ label: F('PUMPKINCOACH.Magic.DicePick', { max }), name: 'dice', max, value: 1, die: 'd6' })
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.Magic.CastTitle', { item: item.name }), icon: 'fa-solid fa-hand-sparkles' },
     ...dialogBesideOf(from),
-    classes: dialogClasses(actor),
+    classes: dialogClasses(actor, 'pc-picker-dialog'),
     position: { width: 400 },
     content: pageSelect + diceSelect,
     rejectClose: false,
+    render: (_event, dialog) => bindDicePickers(dialog.element),
     buttons: [
       {
         action: 'cast',

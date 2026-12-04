@@ -37,6 +37,8 @@ export const candidatesFor = (data, user = game.user) => helperCandidates(
     rollerId: data.actorId,
     helps: data.helps,
     isGM: user.isGM,
+    userId: user.id,
+    ownsRoller: Boolean(game.actors.get(data.actorId)?.testUserPermission(user, 'OWNER')),
     owns: a => a.testUserPermission(user, 'OWNER'),
     unspent: a => trackDice() ? unspentOf(a.system.heartDice, heartKeys(a)) : null
   }
@@ -162,10 +164,12 @@ const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async
     userIsGM: user.isGM,
     userOwnsHelper: Boolean(helper?.testUserPermission(user, 'OWNER')),
     helperExists: Boolean(helper),
-    face: Number(help.rolls?.[0]?.total)
+    face: Number(help.rolls?.[0]?.total),
+    userId: user.id,
+    userOwnsRoller: Boolean(game.actors.get(card?.data?.actorId ?? '')?.testUserPermission(user, 'OWNER'))
   })
   if (verdict.refusal) return verdict
-  const helps = [...(card.data.helps ?? []), { actorId: helper.id, name: helper.name, face: verdict.face, messageId: help.id }]
+  const helps = [...(card.data.helps ?? []), { actorId: helper.id, userId: user.id, name: helper.name, face: verdict.face, messageId: help.id }]
   const outcome = helpedOutcome({ ...card.data, helps })
   const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
   const source = message.toObject()

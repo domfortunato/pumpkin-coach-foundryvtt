@@ -14,6 +14,7 @@ import { rollPrincess } from './princess.mjs'
 import { ALL_TABLES } from './rules.mjs'
 import { whisperTo } from '../whisper.mjs'
 import { i18nHere, noteLine, postedCard } from '../sheet/roll-cards.mjs'
+import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -164,7 +165,8 @@ export const createPrincess = async (options = {}) => {
     // The actor and her items in one write: a failure leaves no Princess without her things.
     // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
     const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
-    actor = await CONFIG.Actor.documentClass.create({ ...data, items })
+    // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
+    actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
     // She is made: a card the server refuses is said in the console, not as a failure to create her.
     await postCard(actor, record, steps).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
     if (record.notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: record.notes.map(noteText).join(' ') } })

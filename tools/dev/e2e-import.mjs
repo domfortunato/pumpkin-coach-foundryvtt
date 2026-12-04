@@ -276,6 +276,9 @@ try {
       exists: Boolean(pack),
       locked: pack?.locked ?? null,
       players: pack?.ownership?.PLAYER ?? null,
+      // Each page's default for players (the core book's sections shown; its whole book and adventure,
+      // and the other books, hidden), as the Build sets a new page.
+      shown: pages.every(pg => pg.shown === (pg.book === 'core' && pg.section !== 'book' && !String(pg.section).startsWith('adventure:'))),
       entries: pack ? (await pack.getDocuments()).length : 0,
       want,
       got,
@@ -285,7 +288,8 @@ try {
       kept: (await fromUuid(uuid))?.name === `${tag} renamed`
     }
   }, { wj, bp, uuid: renamed.uuid, tag: PROBE_TAG })
-  p.check(book.exists && book.locked === true && book.players === 'NONE', 'Build makes the Rulebook compendium, locked, players without access', { exists: book.exists, locked: book.locked, players: book.players })
+  p.check(book.exists && book.locked === true && book.players === 'OBSERVER', 'Build makes the Rulebook compendium, locked, open to players page by page', { exists: book.exists, locked: book.locked, players: book.players })
+  p.check(book.shown, "players read the core book's sections, not its whole book or its adventure, and nothing of the other books", { shown: book.shown })
   p.check(book.entries === 3 && JSON.stringify(book.got) === JSON.stringify(book.want) && book.keys, 'one entry per book, a page per section and the whole book, none doubled', { entries: book.entries, want: book.want, got: book.got })
   p.check(book.sheets && book.files, "every page opens with this system's sheet, on its book's PDF as set", { sheets: book.sheets, files: book.files })
   p.check(book.kept, 'a page the GM renamed is kept by the Build', book.kept)

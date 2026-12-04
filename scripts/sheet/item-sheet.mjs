@@ -17,6 +17,7 @@ import { removePage, writeIn } from './magic.mjs'
 import { ownKeys, pagesOf } from './magic-rules.mjs'
 import { rollItem } from './rolls.mjs'
 import { dressElement } from './theme.mjs'
+import { takeOffReplaced } from './equip.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ItemSheetV2 } = foundry.applications.sheets
@@ -83,6 +84,14 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       delete data.scrollUnused
     }
     return keepClearedNumbers(this.document, data)
+  }
+
+  /** Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs). */
+  async _processSubmitData (event, form, submitData, options) {
+    const putOn = foundry.utils.getProperty(submitData, 'system.equipped') === true && !this.item.system.equipped
+    const result = await super._processSubmitData(event, form, submitData, options)
+    if (putOn) await takeOffReplaced(this.item)
+    return result
   }
 
   async _onRender (context, options) {

@@ -19,7 +19,7 @@
   {{/if}}
   {{#if gift}}
   <div class="pc-block pc-gift-head">
-    <div class="pc-label pc-gift-title">{{giftTitle}}</div>
+    <div class="pc-label pc-gift-title">{{giftTitle}}{{#if gift.intro}}{{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="intro" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}{{/if}}</div>
     {{#if gift.intro}}<p class="pc-hint pc-gift-intro">{{gift.intro}}</p>{{/if}}
     {{#unless gift.built}}
     <p class="pc-hint pc-gift-unbuilt">
@@ -63,6 +63,7 @@
     <div class="pc-innate-cards">
       {{#each gift.innate}}
       <div class="pc-ability pc-card">
+        {{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="innate:{{@index}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}
         <div class="pc-ability-title">{{name}}</div>
         <div class="pc-ability-text">{{text}}</div>
       </div>
@@ -74,6 +75,7 @@
     <div class="pc-label" data-pc-tip="special">{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</div>
     {{#each gift.special}}{{#if unlocked}}
     <div class="pc-ability">
+      {{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="special:{{@index}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}
       {{#if from}}<div class="pc-ability-from">{{from}}</div>{{/if}}
       <div class="pc-ability-title"><span class="pc-ability-level">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span> {{name}}</div>
       <div class="pc-ability-text">{{text}}</div>

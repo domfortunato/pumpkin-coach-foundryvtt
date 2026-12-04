@@ -10,7 +10,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { armorParts } from '../chargen/rules.mjs'
-import { ARMOR_VALUES, armorFrom } from '../system-fields.mjs'
+import { ARMOR_VALUES, armorFrom, shieldLacksArmor } from '../system-fields.mjs'
 
 /** The Armor a dealt armor or shield gives, by the class word in its name; 0 when it names none. */
 export const dealtArmorValue = name => {
@@ -51,4 +51,30 @@ export const upgradeArmor = async () => {
     }
   }
   if (!failed) await game.settings.set(SYSTEM_ID, SETTINGS.armorUpgraded, true)
+}
+
+/** The item updates that give each thing named as a shield, with no Armor and no die, a shield's Armor. Pure. */
+export const shieldUpdates = items => (items ?? []).filter(shieldLacksArmor).map(i => ({ _id: i._id ?? i.id, 'system.armor': ARMOR_VALUES.shield }))
+
+/**
+ * Once per world, by the active Game Master (the maintainer's report, 2026-12-04): things named as a
+ * shield that some Princess or character owns with no Armor (a Gift's shield came so) get a shield's
+ * Armor, so they are armor with the hand to equip them. Names, and whether each is equipped, are
+ * left alone. The record is set once every actor went through.
+ */
+export const upgradeShields = async () => {
+  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (game.settings.get(SYSTEM_ID, SETTINGS.shieldsUpgraded)) return
+  let failed = 0
+  for (const actor of game.actors) {
+    const updates = shieldUpdates(actor.items.contents.map(i => i.toObject()))
+    if (!updates.length) continue
+    try {
+      await actor.updateEmbeddedDocuments('Item', updates, { pcSilent: true })
+    } catch (err) {
+      failed++
+      console.warn(`Pumpkin Coach | could not upgrade the shields of ${actor.name}`, err)
+    }
+  }
+  if (!failed) await game.settings.set(SYSTEM_ID, SETTINGS.shieldsUpgraded, true)
 }

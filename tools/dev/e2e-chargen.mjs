@@ -167,6 +167,12 @@ try {
     return { name: a.name, items: a.items.size, resolve: a.system.virtues.resolve.value, honorific: a.name.startsWith(game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')) }
   }, coreMade?.id, { timeout: scaled(20000) })
   p.check(coreMade?.asked && Boolean(coreRolled) && coreRolled.honorific, "core's Create Actor asks how to make her, and Randomly Generate gives her a rolled name, her Virtues and her things", { asked: coreMade?.asked, items: coreRolled?.items, honorific: coreRolled?.honorific })
+  // Rolled at random, she gets a portrait too, and her token the same or its paired round one.
+  const corePortrait = await until(page, (id) => {
+    const a = game.actors.get(id)
+    return a && a.img && !a.img.startsWith('icons/svg/') && a.prototypeToken.texture.src && !a.prototypeToken.texture.src.startsWith('icons/svg/') ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() } : null
+  }, coreMade?.id, { timeout: scaled(10000) })
+  p.check(Boolean(corePortrait), 'Randomly Generate picks her a portrait and its token', corePortrait)
   // Made as core's Create Actor makes her (the sheet drawn after the creation): the dialog waits for her
   // sheet and opens in front of it, with two buttons, Randomly Generate the default; closing it leaves
   // her blank and marked, and a copy made by core's Duplicate is not asked about.
