@@ -363,10 +363,11 @@ try {
       made,
       named: a?.name === `Dialog Beast ${tag}`,
       flagged: Boolean(a?.getFlag('pumpkin-coach', 'randomMonster')),
-      sheet: Boolean(a?.sheet.rendered),
-      dialogOpen: Boolean(document.querySelector('.application select[name="type"]'))
+      sheet: Boolean(a?.sheet.rendered)
     }
   }, PROBE_TAG, { timeout: scaled(15000) })
+  // The dialog closes once its callback is done, after a fade: wait for it to go.
+  if (viaDialog) viaDialog.dialogOpen = !(await until(page, () => document.querySelector('.application select[name="type"]') ? null : true, null, { timeout: scaled(5000) }))
   await page.evaluate((tag) => game.actors.find(x => x.name === `Dialog Beast ${tag}`)?.sheet.close(), PROBE_TAG)
   p.check(offered && viaDialog?.made?.type === 'npc' && viaDialog.named && viaDialog.flagged && viaDialog.sheet && !viaDialog.dialogOpen,
     "core's Create Actor dialog offers Random Monster, makes the character with the name typed, opens its sheet and closes", { offered, viaDialog })

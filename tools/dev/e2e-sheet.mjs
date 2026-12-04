@@ -500,15 +500,25 @@ try {
     const m = game.messages.contents.find(x => (x.timestamp ?? 0) >= since && x.getFlag('pumpkin-coach', 'card')?.name === 'curse')
     if (!m) return null
     const data = m.getFlag('pumpkin-coach', 'card').data
-    return { speaker: m.speaker.actor === id, rolls: m.rolls.length, ticked: data.row ? [...game.actors.get(id).system.curses].includes(data.row) : false, card: Boolean(document.querySelector(`[data-message-id="${m.id}"] .pc-chat-curse`)) }
+    return { id: m.id, speaker: m.speaker.actor === id, rolls: m.rolls.length, ticked: data.row ? [...game.actors.get(id).system.curses].includes(data.row) : false }
   }, { id, since: curseSince }, { timeout: scaled(15000) })
+  // The chat log draws a card a moment after the message is made: wait for it.
+  if (curseCard) curseCard.card = Boolean(await until(page, (mid) => document.querySelector(`[data-message-id="${mid}"] .pc-chat-curse`) ? true : null, curseCard.id, { timeout: scaled(5000) }))
   p.check(curseCard?.speaker && curseCard.rolls === 1 && curseCard.ticked && curseCard.card, 'the random curse rolls on the GM table, ticks the curse it lands on and posts its card with the roll', curseCard)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), id)
   const chipGone = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
     return el && !el.querySelector('.pc-cursed-chip') && !el.querySelector('input.pc-curse-tick:checked') ? true : null
   }, null, { timeout: scaled(10000) })
-  p.check(chipGone === true, 'with every curse lifted, the Cursed chip goes', chipGone)
+  // What stood in the way, if it did not go.
+  const chipStays = chipGone === true
+    ? null
+    : await page.evaluate((id) => {
+      const a = game.actors.get(id)
+      const el = document.querySelector('.pc-sheet')
+      return { curses: [...(a?._source.system.curses ?? [])], sheets: [...document.querySelectorAll('.pc-sheet')].map(e => e.id), chip: Boolean(el?.querySelector('.pc-cursed-chip')), ticked: [...(el?.querySelectorAll('input.pc-curse-tick:checked') ?? [])].map(b => b.dataset.row), cards: game.messages.filter(m => m.getFlag('pumpkin-coach', 'card')?.name === 'curse').length }
+    }, id)
+  p.check(chipGone === true, 'with every curse lifted, the Cursed chip goes', chipStays ?? chipGone)
 
   // The Purse: each row shows its kind's icon in the sheet's ink where Foundry's white default picture
   // was (weapons and armor among them), and the owner is told a row can be dragged.
