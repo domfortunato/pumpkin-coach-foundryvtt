@@ -870,6 +870,10 @@
 .pc-sheet .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
 /* Sapped (core page 54): her magic things' own dice are sapped with her. */
 .pc-sheet .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
+/* The Sapped box beside the Gift Dice a little smaller than a die (the maintainer's ask, 2026-12-04):
+   22px, where the Ailments' boxes are 26px. */
+.pc-sheet .pc-state-box.pc-sapped input[type="checkbox"] { width: 22px; height: 22px; }
+.pc-sheet .pc-state-box.pc-sapped input[type="checkbox"]:checked::after { left: 7px; top: 3px; width: 6px; height: 10px; border-width: 0 3px 3px 0; }
 .pc-sheet .pc-page { margin-left: 18px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
 .pc-sheet .pc-page-head { display: flex; align-items: center; gap: 6px; min-height: 28px; padding-left: 6px; cursor: pointer; list-style: none; }
 .pc-sheet .pc-page-head::-webkit-details-marker { display: none; }
