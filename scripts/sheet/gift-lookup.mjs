@@ -35,6 +35,25 @@ export const fillTokens = (text, { sum, dice }) => String(text ?? '')
   .replace(/\[\s*DICE\s*\]/gi, String(dice))
 
 /**
+ * The same text as segments, so a card can show each filled placeholder bold and kept in its
+ * brackets: `{ text }` for the words as stored, `{ token: true, value }` for a [SUM] or a [DICE].
+ * Empty words between two placeholders are left out.
+ */
+export const tokenSegments = (text, { sum, dice }) => {
+  const out = []
+  const re = /\[\s*(SUM|DICE)\s*\]/gi
+  const s = String(text ?? '')
+  let at = 0
+  for (const m of s.matchAll(re)) {
+    if (m.index > at) out.push({ text: s.slice(at, m.index) })
+    out.push({ token: true, value: String(m[1].toUpperCase() === 'SUM' ? sum : dice) })
+    at = m.index + m[0].length
+  }
+  if (at < s.length) out.push({ text: s.slice(at) })
+  return out
+}
+
+/**
  * How many dice to offer by default: the Princess's level's worth of dice (one per level, at most
  * the four numbered boxes) less the ones ticked as spent, and never fewer than one. With `available`
  * (the GM's free Heart Dice option: the count her player set), the first that many of all the boxes,

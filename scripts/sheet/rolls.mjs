@@ -10,7 +10,7 @@ import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
 import { giftSpent, sapsFrom, sessionFill, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
-import { giftSaps, mishapFor } from './gift-view.mjs'
+import { giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
@@ -196,11 +196,60 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
 }
 
 /**
- * The Gift Dice: d6s, as many as asked (by default the Princess's unspent ones). Doubles bring a
- * Mishap: the doubled face's row of the Gift's Mishaps table, with [SUM] and [DICE] filled in, when
- * the GM has built it; otherwise the card says to look it up.
+ * The abilities a Gift Dice roll may be for (the maintainer's ask, 2026-12-04): her Innate Abilities,
+ * then her unlocked Special Abilities, as the Gifts page shows them (giftView: the level-up's picks
+ * applied, the locked ones left out), named and worded as the GM's tables have them. [] with no Gift
+ * or no tables built.
  */
-export const rollGiftDice = async (actor, { count, from } = {}) => {
+export const giftAbilities = actor => {
+  const view = giftView(actor)
+  if (!view) return []
+  const row = (group, r, i) => ({ id: `${group}:${i}`, group, name: String(r.name || r.text || '').trim(), text: String(r.text ?? '') })
+  return [
+    ...view.innate.map((r, i) => row('innate', r, i)),
+    ...view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(Boolean)
+  ].filter(a => a.name)
+}
+
+/**
+ * Asks which ability the Gift Dice are for and how many to roll: { count, ability } (ability null
+ * for Other), or null when dismissed. Other comes first and is the default; then her Innate and
+ * her unlocked Special Abilities, each group under its heading.
+ */
+const askGiftDice = async (actor, { value, max, from }) => {
+  const esc = foundry.utils.escapeHTML
+  const top = Math.max(1, Math.min(12, Math.round(Number(max) || 12)))
+  const abilities = giftAbilities(actor)
+  const group = (key, label) => {
+    const rows = abilities.filter(a => a.group === key)
+    return rows.length ? `<optgroup label="${esc(L(label))}">${rows.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : ''
+  }
+  const content = `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbility'))}</label>` +
+    `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
+    group('innate', 'PUMPKINCOACH.Sheet.Innate') + group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
+    `<div class="form-group"><label>${esc(F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }))}</label>` +
+    `<div class="form-fields"><input type="number" name="count" value="${Math.min(top, Number(value) || 1)}" min="1" max="${top}" step="1" autofocus></div></div>`
+  const result = await foundry.applications.api.DialogV2.input({
+    ...dialogWindow(L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), from),
+    classes: dialogClasses(actor),
+    content,
+    rejectClose: false,
+    ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
+  })
+  if (!result) return null
+  const picked = abilities.find(a => a.id === result.ability)
+  return { count: Math.max(1, Math.min(top, Math.round(Number(result.count) || 1))), ability: picked ? { name: picked.name, text: picked.text } : null }
+}
+
+/**
+ * The Gift Dice: d6s, as many as asked (by default the Princess's unspent ones), for an ability of
+ * hers or for something else. The ability chosen heads the card, its words the GM's table's with
+ * [SUM] and [DICE] filled in from the dice. Doubles bring a Mishap: the doubled face's row of the
+ * Gift's Mishaps table, with [SUM] and [DICE] filled in, when the GM has built it; otherwise the card
+ * says to look it up. `count` with `ability` (an ability's { name, text }, or null for Other) skips
+ * the dialog.
+ */
+export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   // Never more than she has left (the maintainer's ask, 2026-12-02); with none left, she is told.
   const left = unspentOf(actor.system.giftDice, giftKeys(actor))
   if (!left) {
@@ -208,8 +257,11 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
     return null
   }
   const value = Math.min(left, count ?? defaultDiceCount(actor.system.giftDice, levelOf(actor.system), GIFT_DICE, undefined, hasExtra(actor.system, 'gift')))
-  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left }), value, max: left, from })
-  if (!n) return null
+  const asked = count != null && ability !== undefined
+    ? { count: Math.max(1, Math.min(left, Math.round(Number(count) || 1))), ability: ability?.name ? { name: String(ability.name), text: String(ability.text ?? '') } : null }
+    : await askGiftDice(actor, { value, max: left, from })
+  if (!asked) return null
+  const n = asked.count
   const roll = await new Roll(`${n}d6`).evaluate()
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
   const doubled = doubles(faces)
@@ -222,7 +274,7 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
   const used = giftSpent(faces, { sapped })
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
-  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
+  const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled } } } })
   const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
   if (Object.keys(update).length) await actor.update(update, { pcSilent: true })

@@ -1,6 +1,14 @@
-{{!-- The Gift Dice's flavor: how many, and on doubles the Mishap from the GM's table (or a note that it is not built). --}}
+{{!-- The Gift Dice's flavor: how many; the ability they were for, its name and the GM's words with each [SUM] and
+      [DICE] filled in, bold and kept in brackets; and on doubles the Mishap from the GM's table (or a note that it
+      is not built). All escaped: the words are the GM's. --}}
 <div class="pc-chat pc-chat-gift-dice">
   <h3 class="pc-chat-title">{{diceTitle}}</h3>
+  {{#if ability}}
+  <div class="pc-gift-ability">
+    <p class="pc-chat-line pc-gift-ability-name"><strong>{{ability.name}}</strong></p>
+    {{#if ability.segments.length}}<p class="pc-chat-line pc-gift-ability-text">{{#each ability.segments}}{{#if token}}<strong class="pc-token">[{{value}}]</strong>{{else}}{{text}}{{/if}}{{/each}}</p>{{/if}}
+  </div>
+  {{/if}}
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
   {{#if doubled}}
   <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Sheet.Roll.Doubles" faces=doubled}}</p>

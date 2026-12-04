@@ -56,8 +56,15 @@ describe('cardView', () => {
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
-    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', doubled: '3 & 5', mishaps, unread: true, lines: [], sappedLines: [] })
+    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', ability: null, doubled: '3 & 5', mishaps, unread: true, lines: [], sappedLines: [] })
     expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
+  })
+
+  test('the Gift Dice name the ability they were for, its tokens filled from the roll; Other names none', () => {
+    const view = cardView('gift-dice', { n: 2, sum: 9, ability: { name: 'Kitchen Sense', text: 'Taste [SUM] pots, [DICE]x a day.' }, doubled: [], mishaps: [] }, i18n)
+    expect(view.ability).toEqual({ name: 'Kitchen Sense', segments: [{ text: 'Taste ' }, { token: true, value: '9' }, { text: ' pots, ' }, { token: true, value: '2' }, { text: 'x a day.' }] })
+    expect(cardView('gift-dice', { n: 2, sum: 9, doubled: [], mishaps: [] }, i18n).ability).toBeNull()
+    expect(cardView('gift-dice', { n: 2, sum: 9, ability: { name: '', text: 'x' }, doubled: [], mishaps: [] }, i18n).ability).toBeNull()
   })
 
   test('a sapped roll says a 3 is used up too, and a roll that saps her says she is now', () => {

@@ -9,6 +9,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
+import { tokenSegments } from './gift-lookup.mjs'
 import { plural } from '../i18n.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
@@ -128,7 +129,9 @@ export const cardView = (name, data, i18n) => {
     case 'gift-dice': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
-      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
+      // The ability the dice were for: its name and words the GM's table's, [SUM] and [DICE] filled in from the roll.
+      const ability = data.ability?.name ? { name: String(data.ability.name), segments: tokenSegments(data.ability.text, { sum: data.sum ?? '', dice: data.n }) } : null
+      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), ability, doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
     // range is the reader's word for how far the dice cast reach.

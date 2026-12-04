@@ -563,6 +563,8 @@
         "Short": "She had {short} fewer left than she rolled.",
         "HeartDiceAskLeft": "How many Heart Dice (d4) to roll? She has {left} left.",
         "GiftDiceAskLeft": "How many Gift Dice (d6) to roll? She has {left} left.",
+        "GiftAbility": "Ability",
+        "GiftAbilityOther": "Other",
         "NoHeartDice": "{name} has no Heart Dice left. A Rest gives them back.",
         "NoGiftDice": "{name} has no Gift Dice left. A Rest gives them back."
       },

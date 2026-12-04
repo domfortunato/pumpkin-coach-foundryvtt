@@ -947,6 +947,9 @@
 }
 .pc-chat .pc-crit-success { background: var(--pc-success, #4a5d4e); }
 .pc-chat .pc-crit-failure { background: var(--pc-failure, #8e444a); }
+.pc-chat .pc-gift-ability { margin-top: 4px; }
+.pc-chat .pc-gift-ability .pc-gift-ability-name { margin: 0; }
+.pc-chat .pc-gift-ability .pc-gift-ability-text { margin: 2px 0 0; }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }

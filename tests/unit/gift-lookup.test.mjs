@@ -1,6 +1,6 @@
 // How the sheet finds a Gift's tables and reads the Gift Dice, over invented flags and text.
 import { expect, test } from 'vitest'
-import { MAX_FREE_DICE, availableDice, defaultDiceCount, doubles, fillTokens, giftTablesFor, introOf } from '../../scripts/sheet/gift-lookup.mjs'
+import { MAX_FREE_DICE, availableDice, defaultDiceCount, doubles, fillTokens, giftTablesFor, introOf, tokenSegments } from '../../scripts/sheet/gift-lookup.mjs'
 
 const tables = [
   { id: 'a', family: 'Innate Abilities', gift: 2, giftKey: 'silvspoon' },
@@ -36,6 +36,17 @@ test('the book\'s placeholders are filled from the roll', () => {
   expect(fillTokens('Mend [SUM] cups for [DICE] rounds.', { sum: 9, dice: 2 })).toBe('Mend 9 cups for 2 rounds.')
   expect(fillTokens('[sum] and [ DICE ]', { sum: 3, dice: 1 })).toBe('3 and 1')
   expect(fillTokens(null, { sum: 1, dice: 1 })).toBe('')
+})
+
+test('the placeholders as segments: the words as stored, each token its value', () => {
+  expect(tokenSegments('Whisk [SUM] eggs for [DICE] minutes.', { sum: 7, dice: 2 })).toEqual([
+    { text: 'Whisk ' }, { token: true, value: '7' }, { text: ' eggs for ' }, { token: true, value: '2' }, { text: ' minutes.' }
+  ])
+  // Side by side, at the ends, any case and spacing: no empty words between them.
+  expect(tokenSegments('[sum][ Dice ]x5', { sum: 4, dice: 1 })).toEqual([{ token: true, value: '4' }, { token: true, value: '1' }, { text: 'x5' }])
+  expect(tokenSegments('Stir the porridge', { sum: 4, dice: 1 })).toEqual([{ text: 'Stir the porridge' }])
+  expect(tokenSegments('', { sum: 4, dice: 1 })).toEqual([])
+  expect(tokenSegments(null, { sum: 4, dice: 1 })).toEqual([])
 })
 
 test('the default count is the level\'s dice less the spent ones, at least one', () => {

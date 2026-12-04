@@ -832,6 +832,47 @@ try {
   await ok.click()
   const gcard = await until(page, () => game.messages.contents.slice(-5).some(m => `${m.flavor}${m.content}`.includes('pc-chat-gift-dice')), null, { timeout: 10000 })
   p.check(Boolean(gcard), 'the Gift Dice clicked on the sheet post their card')
+  // The Gift Dice ask what they are for: Other first and the default (that card names no ability), then
+  // her Innate and unlocked Special Abilities. One picked heads the card with its name, and each [SUM] and
+  // [DICE] of its words shows bold in brackets as the roll's sum and count. Structure and numbers only:
+  // the row's words are never printed.
+  const otherCard = await page.evaluate(() => {
+    const m = game.messages.contents.slice(-5).reverse().find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
+    const el = m && document.querySelector(`#chat-log [data-message-id="${m.id}"]`)
+    return m ? { flagged: Boolean(m.getFlag('pumpkin-coach', 'card').data.ability), shown: Boolean(el?.querySelector('.pc-gift-ability')) } : null
+  })
+  p.check(otherCard && !otherCard.flagged && !otherCard.shown, "the Gift Dice rolled for Other (the dialog's default) name no ability on their card", otherCard)
+  await page.evaluate(({ id, off }) => game.actors.get(id).update(off), { id, off: { 'system.giftDice': { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false } } })
+  const abilityBefore = await page.evaluate(() => game.messages.contents.length)
+  await sheet.locator('[data-action="rollGiftDice"]').first().click()
+  await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const abilityPicker = await page.evaluate(() => {
+    const select = document.querySelector('.application.pc-dialog select[name="ability"]')
+    if (!select) return null
+    const options = [...select.options]
+    const first = options.find(o => o.value)
+    const groups = [...select.querySelectorAll('optgroup')].length
+    const otherFirst = options[0]?.value === '' && select.value === ''
+    if (first) { select.value = first.value; select.dispatchEvent(new Event('change', { bubbles: true })) }
+    return { otherFirst, groups, abilities: options.filter(o => o.value).length, picked: Boolean(first) }
+  })
+  await ok.click()
+  const abilityCard = await until(page, (n) => {
+    const m = game.messages.contents.slice(n).find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
+    const el = m && document.querySelector(`#chat-log [data-message-id="${m.id}"]`)
+    if (!el) return null
+    const data = m.getFlag('pumpkin-coach', 'card').data
+    const want = (String(data.ability?.text ?? '').match(/\[\s*(SUM|DICE)\s*\]/gi) ?? []).map(t => /SUM/i.test(t) ? String(m.rolls[0].total) : String(data.n))
+    const shown = [...el.querySelectorAll('.pc-gift-ability strong.pc-token')].map(s => s.textContent.trim())
+    return {
+      named: Boolean(data.ability?.name) && el.querySelector('.pc-gift-ability-name')?.textContent.trim() === data.ability.name,
+      tokens: shown.length,
+      tokensMatch: JSON.stringify(shown) === JSON.stringify(want.map(v => `[${v}]`)),
+      noRaw: !/\[\s*(SUM|DICE)\s*\]/i.test(el.querySelector('.pc-gift-ability')?.textContent ?? '')
+    }
+  }, abilityBefore, { timeout: 10000 })
+  p.check(abilityPicker?.otherFirst && abilityPicker.picked && abilityPicker.groups >= 1, 'the Gift Dice dialog offers Other first, as its default, then her abilities in their groups', abilityPicker)
+  p.check(abilityCard?.named && abilityCard.tokensMatch && abilityCard.noRaw, "the ability picked heads the card, its tokens bold in brackets as the roll's sum and count", abilityCard)
   // The Heart Dice, clicked: d4s, as the rulebook has them, the count dialog offering the dice she has not spent.
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
