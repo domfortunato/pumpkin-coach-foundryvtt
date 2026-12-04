@@ -52,7 +52,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     return {
       virtues: new fields.SchemaField(Object.fromEntries(VIRTUES.map(v => [v, boxed(int(8))]))),
       ...vitals(),
-      // Her Armor is worked out from what she has equipped (prepareDerivedData); `override` is a
+      // Her Armor is worked out from what she wears (prepareDerivedData); `override` is a
       // value typed over it, null for none (Air Bladder's way). The stored `value` is not read.
       armor: new fields.SchemaField({
         value: int(0),
@@ -114,7 +114,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
   }
 
   /**
-   * Her Armor: the sum of what she has equipped, or the value typed over it (system-fields.mjs
+   * Her Armor: her best body armor and best shield, of what she wears, or the value typed over it (system-fields.mjs
    * armorFrom); the extra Gift Die her Robes & Hats give while she wears no armor (giftDieFromItems);
    * and her load against her RESOLVE (encumbrance.mjs), `load`, derived only.
    */

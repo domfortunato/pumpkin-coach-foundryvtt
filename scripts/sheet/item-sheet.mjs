@@ -11,7 +11,7 @@
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { sectionOf, specByKey } from '../rulebook/catalogue.mjs'
 import { showRulebookPage } from '../rulebook/world-journal.mjs'
-import { ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
+import { EQUIP_TOGGLE, ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
 import { keepClearedNumbers } from './form-numbers.mjs'
 import { removePage, writeIn } from './magic.mjs'
 import { ownKeys, pagesOf } from './magic-rules.mjs'
@@ -46,6 +46,8 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       source: system._source,
       editable: this.isEditable,
       gear: item.type === ITEM_TYPES.gear,
+      // The Equipped tick, hidden while everything she carries counts as worn (EQUIP_TOGGLE).
+      equipToggle: EQUIP_TOGGLE,
       spell: item.type === ITEM_TYPES.spell,
       // A spell has no die of its own: its dice are Gift Dice, cast from the Purse.
       rolls: item.type !== ITEM_TYPES.spell,
@@ -88,7 +90,7 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   /** Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs). */
   async _processSubmitData (event, form, submitData, options) {
-    const putOn = foundry.utils.getProperty(submitData, 'system.equipped') === true && !this.item.system.equipped
+    const putOn = EQUIP_TOGGLE && foundry.utils.getProperty(submitData, 'system.equipped') === true && !this.item.system.equipped
     const result = await super._processSubmitData(event, form, submitData, options)
     if (putOn) await takeOffReplaced(this.item)
     return result

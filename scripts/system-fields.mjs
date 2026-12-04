@@ -39,12 +39,24 @@ export const RELIC_DICE = ['relic1', 'relic2', 'relic3', 'relic4', 'extraRelic']
 export const MAX_OWN_DICE = 4
 
 /**
- * Whether her things give her the extra Gift Die: an equipped thing marked as giving one (Robes &
- * Hats, core page 55) while she wears no armor, which takes the gift away; a shield is no armor worn.
+ * Whether the equip toggle is offered: the hand on a Purse row, the item sheet's Equipped tick and
+ * "bold means equipped" (docs/design.md, Armor). Off since the maintainer's ruling of 2026-12-04:
+ * everything she carries counts as worn, "until such time we revisit the discussion". The stored
+ * `equipped` field, its writes and equip.mjs stay, unread while this is false, so turning it back on
+ * is this one switch.
+ */
+export const EQUIP_TOGGLE = false
+
+/** Whether a thing counts as worn: everything carried while the toggle is off, else what is equipped. */
+export const worn = i => !EQUIP_TOGGLE || Boolean(i?.system?.equipped)
+
+/**
+ * Whether her things give her the extra Gift Die: a worn thing marked as giving one (Robes & Hats,
+ * core page 55) while she wears no body armor, which takes the gift away; a shield is no armor worn.
  * Pure: `items` are item data or Item documents.
  */
 export const giftDieFromItems = items => {
-  const on = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped)
+  const on = (items ?? []).filter(i => i?.type === 'item' && worn(i))
   if (!on.some(i => i.system?.giftDie)) return false
   return !on.some(i => (Number(i.system?.armor) || 0) > 0 && !SHIELD_RE.test(String(i.name ?? '')))
 }
@@ -76,7 +88,7 @@ export const PATHS = {
   hp: 'hp.value',
   hpMax: 'hp.max',
   armor: 'armor.value',
-  // A Princess's Armor is worked out from what she has equipped (armorFrom); this is a value typed over it, or null.
+  // A Princess's Armor is worked out from what she wears (armorFrom); this is a value typed over it, or null.
   armorOverride: 'armor.override',
   virtue: v => `virtues.${v}.value`,
   heartDie: d => `heartDice.${d}`,
@@ -108,19 +120,25 @@ export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
 export const ARMOR_MAX = 3
 
 /**
- * A Princess's Armor, Air Bladder's way (the maintainer's ask, 2026-12-02): the sum of the Armor of
- * the things she has equipped, at most ARMOR_MAX, unless a value was typed over it (`override`, a
- * number), which wins and is not capped. Pure: `items` are item data or Item documents.
+ * A Princess's Armor (the maintainer's asks, 2026-12-02 and 2026-12-04): her best body armor plus her
+ * best shield, of the things she wears (`worn`: everything she carries while the equip toggle is
+ * off, so spare armor in her bag never stacks: light and heavy are never worn together, and she
+ * wields one shield), at most ARMOR_MAX, unless a value was typed over it (`override`, a number),
+ * which wins and is not capped. A Gift's own Armor applies while she wears no body armor. Pure:
+ * `items` are item data or Item documents.
  */
 export const armorFrom = (items, override = null, { gift = '', level = 1 } = {}) => {
   const set = override !== null && override !== undefined && override !== '' && Number.isFinite(Number(override))
-  const equipped = (items ?? []).filter(i => i?.type === 'item' && i.system?.equipped && (Number(i.system.armor) || 0) > 0)
-  const total = equipped.reduce((n, i) => n + Math.max(0, Math.trunc(Number(i.system.armor)) || 0), 0)
-  // A Gift's own Armor while she wears no armor (a shield is no armor on): GIFT_ARMOR.
-  const unarmored = !equipped.some(i => !SHIELD_RE.test(String(i.name ?? '')))
-  const fromGift = unarmored ? giftArmor(gift, level) : 0
-  const worn = Math.min(ARMOR_MAX, Math.max(total, fromGift))
-  return { value: set ? Math.max(0, Math.trunc(Number(override))) : worn, worn, overridden: set, fromGift: fromGift > total }
+  const armorOf = i => Math.max(0, Math.trunc(Number(i.system.armor)) || 0)
+  const on = (items ?? []).filter(i => i?.type === 'item' && worn(i) && armorOf(i) > 0)
+  const best = list => list.reduce((n, i) => Math.max(n, armorOf(i)), 0)
+  const shields = on.filter(i => SHIELD_RE.test(String(i.name ?? '')))
+  const body = on.filter(i => !SHIELD_RE.test(String(i.name ?? '')))
+  const total = best(body) + best(shields)
+  // A Gift's own Armor while she wears no body armor (her shield counts toward it): GIFT_ARMOR.
+  const fromGift = body.length ? 0 : giftArmor(gift, level)
+  const value = Math.min(ARMOR_MAX, Math.max(total, fromGift))
+  return { value: set ? Math.max(0, Math.trunc(Number(override))) : value, worn: value, overridden: set, fromGift: fromGift > total }
 }
 
 /** A shield, by the plain word in its name: carried, it is no armor worn. */

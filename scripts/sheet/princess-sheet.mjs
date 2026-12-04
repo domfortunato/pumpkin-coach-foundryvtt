@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, EQUIP_TOGGLE, GIFT_DICE, HEART_DICE, ITEM_TYPES, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
@@ -346,7 +346,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       firstAid: damageOn() && hp <= 0 && hpMax > 0,
       // What Heart Points are, from the GM's Heart Points table (hp-view.mjs), as the bar's tip.
       hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
-      // Her Armor, worked out from what she has equipped unless a value was typed over it (Air Bladder's way).
+      // Her Armor, worked out from what she wears unless a value was typed over it (armorFrom).
       armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
       // Only the dice that are hers are drawn (the maintainer's ask, 2026-12-03: dice she has not got
       // were confusing): her level's, the extra one once granted, or under the free option her count.
@@ -427,7 +427,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       })
     }
     // The shield's number is no form field: typing one sets it by hand (`armor.override`), and an
-    // empty box gives it back to what she has equipped (Air Bladder's armor input).
+    // empty box gives it back to what she wears (Air Bladder's armor input).
     el.querySelector('input.pc-armor-input')?.addEventListener('change', event => {
       event.stopPropagation()
       if (!this.isEditable) return
@@ -629,9 +629,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
       // Weapons, armor and shields are equipped or not, with Air Bladder's hand (the user's ask, 2026-12-02),
-      // and a thing that gives a Gift Die (Robes & Hats), which counts only while worn.
-      equippable: type === ITEM_TYPES.gear && (kind === 'weapon' || kind === 'armor' || Boolean(i.system.giftDie)),
-      equipped: Boolean(i.system.equipped),
+      // and a thing that gives a Gift Die (Robes & Hats), which counts only while worn. Hidden while the
+      // equip toggle is off: everything she carries counts as worn (EQUIP_TOGGLE, the maintainer's ruling, 2026-12-04).
+      equippable: EQUIP_TOGGLE && type === ITEM_TYPES.gear && (kind === 'weapon' || kind === 'armor' || Boolean(i.system.giftDie)),
+      equipped: EQUIP_TOGGLE && Boolean(i.system.equipped),
       marks: uses && uses.max <= 10 ? Array.from({ length: uses.max }, (_, k) => k < uses.value) : null,
       id: i.id,
       uuid: i.uuid,
@@ -780,7 +781,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /**
    * The shield's steps: her Armor one up or down, never below 0, set by hand over what she has
-   * equipped; a step that lands on what she has equipped gives it back to it (no circular arrow).
+   * equipped; a step that lands on what she wears gives it back to it (no circular arrow).
    * Queued per Princess and read inside the job, as the Heart Points steps are.
    */
   static #onArmorStep (_event, target) {
@@ -793,7 +794,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     })
   }
 
-  /** The circular arrow on the shield: her Armor goes back to what she has equipped. */
+  /** The circular arrow on the shield: her Armor goes back to what she wears. */
   static #onArmorReset () {
     return this.actor.update({ 'system.armor.override': null })
   }

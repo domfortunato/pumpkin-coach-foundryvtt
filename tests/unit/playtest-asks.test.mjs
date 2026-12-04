@@ -38,6 +38,21 @@ describe('armor: one body armor, one shield, at most 3 worn', () => {
     expect(armorFrom(all, null)).toMatchObject({ value: 3, worn: 3 })
     expect(armorFrom(all, 5)).toMatchObject({ value: 5, worn: 3, overridden: true })
   })
+
+  test('everything carried counts, but only her best body armor and her best shield', () => {
+    // Light and heavy carried: the heavy alone.
+    expect(armorFrom([coat, plate], null).value).toBe(2)
+    // Heavy and a shield: 3.
+    expect(armorFrom([plate, lid2], null).value).toBe(3)
+    // Two shields: one.
+    expect(armorFrom([lid, lid2], null).value).toBe(1)
+    // All of it: heavy and one shield, at the cap.
+    expect(armorFrom(items, null).value).toBe(3)
+    // A Gift's own Armor only while she carries no body armor; a value typed over it still wins.
+    expect(armorFrom([lid2], null, { gift: 'spriteag', level: 4 })).toMatchObject({ value: 2, fromGift: true })
+    expect(armorFrom([coat, lid2], null, { gift: 'spriteag', level: 4 })).toMatchObject({ value: 2, fromGift: false })
+    expect(armorFrom(items, 0, { gift: 'spriteag', level: 4 })).toMatchObject({ value: 0, worn: 3, overridden: true })
+  })
 })
 
 describe('the dice picker', () => {

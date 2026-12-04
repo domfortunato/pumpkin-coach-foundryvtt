@@ -14,7 +14,7 @@ export const TRACKED = [
   { path: `system.${PATHS.hpMax}`, id: 'hpMax' },
   ...VIRTUES.map(v => ({ path: `system.${PATHS.virtue(v)}`, id: `virtue.${v}` })),
   { path: `system.${PATHS.armor}`, id: 'armor' },
-  // Her Armor is worked out from what she has equipped; a value typed over it is told as such.
+  // Her Armor is worked out from what she wears; a value typed over it is told as such.
   { path: `system.${PATHS.armorOverride}`, id: 'armorSet' },
   { path: `system.${PATHS.level}`, id: 'level' },
   ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: everything a Princess carries counts as worn, so the equip hand on Purse rows, the Equipped tick on the item sheet and the bold names of equipped things are gone. Her Armor is her best armor plus her best shield of all she carries, 3 at most, so a spare armor in her bag adds nothing. Robes & Hats give their Gift Die while she carries no armor.
+
 - 2026-12-04: the rules' terms in a Gift's Innate and Special Abilities are bold on the Gifts page, the print page and the cards: the [SUM] and [DICE] placeholders, a SAVE, the ranges, Armor, a curse, the Ailments, Wounded and Sapped, Trauma, the Virtues' names, and advantage or disadvantage on a roll. Nothing needs rebuilding for these.
 
 - 2026-12-04: a Weary unticked while a Princess carries too much stays unticked until she picks up more weight. A weightless thing, or putting something down, no longer ticks it again.

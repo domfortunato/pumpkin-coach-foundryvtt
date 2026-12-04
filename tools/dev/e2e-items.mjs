@@ -173,13 +173,13 @@ try {
         { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [page] } },
         { name: `Whisk ${tag}`, type: 'item', system: { magic: { dice: 2, recharge: 'Stir a cake' }, spells: [{ ...page, key: 'stir', name: `Stir ${tag}` }] } },
         { name: `Sugar Rain ${tag}`, type: 'spell', system: { scroll: true, range: 'Nearby', description: '<p>Sugar falls for [DICE] rounds.</p>' } },
-        { name: `Apron ${tag}`, type: 'item', system: { giftDie: true, equipped: true } }
+        { name: `Apron ${tag}`, type: 'item', system: { giftDie: true } }
       ]
     })
     await actor.sheet.render({ force: true })
     return { id: actor.id, extra: Boolean(actor.system.extraDice?.fromItem) }
   }, PROBE_TAG)
-  p.check(mage.extra, 'an apron that gives a Gift Die, worn with no armor, gives her the extra Gift Die', mage)
+  p.check(mage.extra, 'an apron that gives a Gift Die, carried with no armor, gives her the extra Gift Die', mage)
   const mageSheet = page.locator(`.pc-sheet[id*="${mage.id}"]`)
   await mageSheet.locator('[data-action="tab"][data-tab="purse"]').click()
   const rows = await until(page, (id) => {

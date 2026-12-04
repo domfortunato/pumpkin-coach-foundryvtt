@@ -228,20 +228,21 @@ try {
     }
   })
   p.check(steps.size === 40 && steps.hearts === 2 && steps.edges && !steps.unbuilt, "the bar's steps are 40px signs on hearts close to its words, and the built Ailments table needs no pointer", steps)
-  // Her Armor is worked out from what she has equipped (Air Bladder's way): from nothing worn, a heavy
-  // armor unequipped gives nothing, equipped gives 2; a value typed over it wins and shows the circular
-  // arrow, which gives it back. The shield sits right of the word. Then the armor rules: a second body
-  // armor put on takes the first off, a second shield the first shield, and heavy armor and a shield
-  // make 3, the most. What she wore is put back after.
+  // Everything she carries counts as worn (EQUIP_TOGGLE off, docs/design.md, Armor): no row has the
+  // equip hand or is bold, and the item sheet has no Equipped tick. Her Armor is her best body armor
+  // plus her best shield, at most 3: light then heavy carried give 2 (they never stack), a shield makes
+  // 3, a second shield adds nothing, and two shields alone give 1. A value typed over it wins and shows
+  // the circular arrow, which gives it back, and may go past 3. The shield sits right of the word. Her
+  // own armor is set to Armor 0 for the check and given back after.
   const armored = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
     const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
     const until = async fn => { const end = Date.now() + 5000; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
-    const hand = it => sheet()?.querySelector(`[data-item-id="${it.id}"] button.pc-equip`)
     // A click while the sheet draws again (the load ticks Weary as things come and go) can be lost:
     // press again, up to three times, until the state it should bring is there. `tries` says how many
-    // presses each took, or what was worn when three did nothing.
+    // presses each took, or what she had when three did nothing.
     const tries = {}
+    const state = () => ({ value: Number(a.system.armor.value), worn: a.system.armor.worn, armor: a.items.filter(i => (Number(i.system.armor) || 0) > 0).map(i => i.name) })
     const press = async (key, button, done) => {
       for (let n = 1; n <= 3; n++) {
         button()?.click()
@@ -252,52 +253,62 @@ try {
       tries[key] = { failed: state() }
       return false
     }
-    const state = () => ({ value: Number(a.system.armor.value), worn: a.system.armor.worn, on: a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => i.name) })
+    const armorIs = n => until(() => Number(a.system.armor.value) === n)
+    const make = async (name, armor) => (await a.createEmbeddedDocuments('Item', [{ name, type: 'item', system: { armor } }]))[0]
     await a.update({ 'system.armor.override': null })
-    const worn = a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => i.id)
-    if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': false })))
-    const made = await a.createEmbeddedDocuments('Item', [
-      { name: 'Pot armor', type: 'item', system: { armor: 2, equipped: false } },
-      { name: 'Pan armor', type: 'item', system: { armor: 1, equipped: false } },
-      { name: 'Lid shield', type: 'item', system: { armor: 1, equipped: false } },
-      { name: 'Tray shield', type: 'item', system: { armor: 0, equipped: false } }
-    ])
-    // Each by its name: the made things need not come back in the order asked (a fleet run once had
-    // the pan and the lid the other way round, every press then landing on the other thing).
-    const [it, pan, lid, tray] = ['Pot armor', 'Pan armor', 'Lid shield', 'Tray shield'].map(n => made.find(i => i.name === n))
+    const own = a.items.filter(i => (Number(i.system.armor) || 0) > 0).map(i => ({ _id: i.id, 'system.armor': i.system.armor }))
+    if (own.length) await a.updateEmbeddedDocuments('Item', own.map(o => ({ _id: o._id, 'system.armor': 0 })))
+    const made = []
     const out = {}
     try {
-      out.off = !a.items.get(it.id).system.equipped
-      out.hand = await until(() => hand(it))
-      out.on = await press('on', () => hand(it), () => Number(a.system.armor.value) === 2)
+      out.none = await armorIs(0)
+      made.push(await make('Pan armor', 1))
+      out.light = await armorIs(1)
+      made.push(await make('Pot armor', 2))
+      out.heavy = await armorIs(2)
+      made.push(await make('Lid shield', 1))
+      out.withShield = await armorIs(3)
+      // A shield made with no Armor takes a shield's; a second shield adds nothing.
+      const tray = await make('Tray shield', 0)
+      made.push(tray)
+      out.trayArmor = Number(a.items.get(tray.id).system.armor) === 1
+      out.twoShields = await armorIs(3)
+      await until(() => made.every(m => sheet()?.querySelector(`[data-item-id="${m.id}"]`)))
+      const rows = made.map(m => sheet()?.querySelector(`[data-item-id="${m.id}"]`))
+      out.noHand = rows.every(Boolean) && !sheet()?.querySelector('button.pc-equip, [data-action="itemEquip"]')
+      out.notBold = rows.every(r => r && !r.classList.contains('pc-is-equipped') && Number(getComputedStyle(r.querySelector('.pc-item-title')).fontWeight) < 600)
       await a.update({ 'system.armor.override': 0 })
       out.typed = await until(() => Number(a.system.armor.value) === 0 && sheet()?.querySelector('.pc-shield.pc-armor-overridden .pc-armor-reset'))
-      out.back = await press('back', () => sheet()?.querySelector('.pc-armor-reset'), () => a.system.armor.override === null && Number(a.system.armor.value) === 2 && !sheet()?.querySelector('.pc-armor-reset'))
+      out.back = await press('back', () => sheet()?.querySelector('.pc-armor-reset'), () => a.system.armor.override === null && Number(a.system.armor.value) === 3 && !sheet()?.querySelector('.pc-armor-reset'))
       const label = sheet()?.querySelector('.pc-armor-row > .pc-label')?.getBoundingClientRect()
       const shield = sheet()?.querySelector('.pc-armor-row > .pc-shield')?.getBoundingClientRect()
       out.shieldRight = Boolean(label && shield) && shield.left >= label.right - 1
-      // A shield made with no Armor takes a shield's, and so has the hand.
-      out.trayArmor = Number(a.items.get(tray.id).system.armor) === 1 && await until(() => hand(tray))
-      await until(() => hand(pan))
-      out.swapBody = await press('swapBody', () => hand(pan), () => a.items.get(pan.id).system.equipped && !a.items.get(it.id).system.equipped && Number(a.system.armor.value) === 1)
-      await press('backToPot', () => hand(it), () => a.items.get(it.id).system.equipped && !a.items.get(pan.id).system.equipped)
-      out.cap = await press('cap', () => hand(lid), () => a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
-      out.swapShield = await press('swapShield', () => hand(tray), () => a.items.get(tray.id).system.equipped && !a.items.get(lid.id).system.equipped && Number(a.system.armor.value) === 3)
       await a.update({ 'system.armor.override': 5 })
-      out.stepsPast = await until(() => Number(a.system.armor.value) === 5)
+      out.stepsPast = await armorIs(5)
       await a.update({ 'system.armor.override': null })
+      // The item sheet of a shield: no Equipped tick.
+      const lid = made.find(m => m.name === 'Lid shield')
+      await lid.sheet.render({ force: true })
+      const itemSheet = () => document.querySelector(`.pc-item-sheet[id*="${lid.id}"]`)
+      out.itemSheet = await until(() => itemSheet()?.querySelector('input[name="system.armor"]'))
+      out.noTick = out.itemSheet && !itemSheet().querySelector('input[name="system.equipped"]')
+      await lid.sheet.close()
+      // The two body armors gone, the two shields alone give 1.
+      await a.deleteEmbeddedDocuments('Item', made.filter(m => !/shield/i.test(m.name)).map(m => m.id))
+      out.shieldsAlone = await armorIs(1)
       out.tries = tries
-      out.load = a.system.load ? { load: a.system.load.load, limit: a.system.load.limit } : null
       out.end = state()
     } finally {
-      await a.deleteEmbeddedDocuments('Item', [it.id, pan.id, lid.id, tray.id])
-      if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(_id => ({ _id, 'system.equipped': true })))
+      const left = made.map(m => m.id).filter(i => a.items.has(i))
+      if (left.length) await a.deleteEmbeddedDocuments('Item', left)
+      if (own.length) await a.updateEmbeddedDocuments('Item', own)
     }
     return out
   }, id)
-  p.check(['off', 'hand', 'on', 'typed', 'back', 'shieldRight'].every(k => armored[k]), 'her Armor is what she has equipped; a value typed over it shows the circular arrow, which gives it back; the shield is right of the word', armored)
-  p.check(['trayArmor', 'swapBody', 'cap', 'swapShield', 'stepsPast'].every(k => armored[k]), 'a shield always has the hand; a second body armor or shield put on takes the first off; heavy armor and a shield make 3; a value set by hand may go past it', armored)
-  // The shield's steps: + sets her Armor by hand one over what she has equipped (the circular arrow
+  p.check(['noHand', 'notBold', 'itemSheet', 'noTick'].every(k => armored[k]), 'everything she carries counts as worn: no row has the equip hand or is bold, and the item sheet has no Equipped tick', armored)
+  p.check(['none', 'light', 'heavy', 'withShield', 'trayArmor', 'twoShields', 'shieldsAlone'].every(k => armored[k]), 'her Armor is her best body armor and her best shield, of what she carries, at most 3; a shield made with no Armor takes a shield\'s', armored)
+  p.check(['typed', 'back', 'shieldRight', 'stepsPast'].every(k => armored[k]), 'a value typed over her Armor shows the circular arrow, which gives it back, and may go past 3; the shield is right of the word', armored)
+  // The shield's steps: + sets her Armor by hand one over what she carries gives (the circular arrow
   // shows), - back onto it gives it back (no arrow), and - at 0 stays 0.
   const armorSteps = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
@@ -322,7 +333,7 @@ try {
     result.fits = Boolean(row) && row.scrollWidth <= row.clientWidth + 1
     return result
   }, id)
-  p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she has equipped clears the override, never below 0, and the row still fits", armorSteps)
+  p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she carries gives clears the override, never below 0, and the row still fits", armorSteps)
   // Encumbrance (encumbrance.mjs) on a throwaway Princess of RESOLVE 2: three things of weight 1 put her
   // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
   // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
@@ -1293,20 +1304,21 @@ try {
   }), noneBefore)
   p.check(!none.dialog && none.posted === 0, 'with no Heart Dice left, the roll asks nothing and rolls nothing', none)
 
-  // A Gift's own Armor while she wears no armor: 1, and 2 from level 4 (the agile Gift's ability).
+  // A Gift's own Armor while she carries no body armor: 1, and 2 from level 4 (the agile Gift's
+  // ability). Everything she carries counts as worn, so her armor is set to Armor 0 and given back.
   const unarmored = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
-    const worn = a.items.filter(i => i.system.equipped && (Number(i.system.armor) || 0) > 0).map(i => ({ _id: i.id, 'system.equipped': false }))
-    if (worn.length) await a.updateEmbeddedDocuments('Item', worn)
+    const worn = a.items.filter(i => (Number(i.system.armor) || 0) > 0).map(i => ({ _id: i.id, 'system.armor': i.system.armor }))
+    if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(w => ({ _id: w._id, 'system.armor': 0 })))
     await a.update({ 'system.giftChoice.value': 'spriteag', 'system.level.value': 2, 'system.armor.override': null })
     const low = a.system.armor.value
     await a.update({ 'system.level.value': 4 })
     const high = a.system.armor.value
     await a.update({ 'system.level.value': 2 })
-    if (worn.length) await a.updateEmbeddedDocuments('Item', worn.map(w => ({ _id: w._id, 'system.equipped': true })))
+    if (worn.length) await a.updateEmbeddedDocuments('Item', worn)
     return { low, high }
   }, id)
-  p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she wears no armor: 1, then 2 from level 4", unarmored)
+  p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she carries no armor: 1, then 2 from level 4", unarmored)
   await page.evaluate(({ id, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift }), { id, gift: giftWas, off: DICE_OFF })
 
   // Damage and Wounds (sheet/damage.mjs): Armor off a hit, a fall to 0 rolls Wounded, a hit of double her

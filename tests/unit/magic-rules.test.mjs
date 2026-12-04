@@ -76,10 +76,12 @@ describe('the [DICE] range', () => {
 
 describe('a thing that gives a Gift Die', () => {
   const robe = { type: 'item', name: 'Apron of Stars', system: { equipped: true, giftDie: true, armor: 0 } }
-  test('an equipped thing that gives a Gift Die gives it while she wears no armor', () => {
+  test('a thing she carries that gives a Gift Die gives it while she carries no body armor', () => {
     expect(giftDieFromItems([robe])).toBe(true)
-    expect(giftDieFromItems([{ ...robe, system: { ...robe.system, equipped: false } }])).toBe(false)
+    // Everything carried counts as worn (EQUIP_TOGGLE off): an old equipped tick is not read.
+    expect(giftDieFromItems([{ ...robe, system: { ...robe.system, equipped: false } }])).toBe(true)
     expect(giftDieFromItems([robe, { type: 'item', name: 'Padded Oven Mitt', system: { equipped: true, armor: 1 } }])).toBe(false)
+    expect(giftDieFromItems([robe, { type: 'item', name: 'Padded Oven Mitt', system: { equipped: false, armor: 1 } }])).toBe(false)
   })
 
   test('a shield is no armor worn', () => {

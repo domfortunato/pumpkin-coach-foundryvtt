@@ -19,8 +19,23 @@ change and the content policy, which every note here assumes ("see Content polic
   `npc` model has no `virtues`; the sheet's SAVE is a test as a Virtue is (`saveTest` in
   `rolls.mjs`, the Virtue test's card). A monster's weapon makes core's own hotbar macro, not the
   attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to test.
+- **Everything she carries counts as worn; the equip toggle is hidden** (the maintainer's ruling,
+  2026-12-04: the toggle was overthinking for this system, hidden "until such time we revisit the
+  discussion"). One switch, `EQUIP_TOGGLE = false` in `system-fields.mjs`, and `worn(i)` beside it:
+  `armorFrom` and `giftDieFromItems` read `worn`, not `system.equipped`. Hidden, not deleted: the
+  Purse row's hand (`equippable` false), the item sheet's Equipped tick and its take-off of what it
+  replaces, and "bold means equipped" (no row gets `pc-is-equipped`). The stored `equipped` field,
+  its model, creation's and the armor upgrade's writes, `equipSwaps`, `sheet/equip.mjs` and the
+  `itemEquip` action all stay, unread, so the text below is the state to return to by turning the
+  switch back on. **Her Armor is her best body armor plus her best shield** of all she carries, at
+  most `ARMOR_MAX` 3: a plain sum would let a spare armor in her bag stack, against the ruling that
+  light and heavy are never worn together and she wields one shield. A Gift's own Armor applies
+  while she carries no body armor (a shield counts toward it, as before); Robes & Hats give their
+  Gift Die while she carries no body armor (a shield does not stop it). The change log never sees an
+  equip change, since nothing can make one. NPCs are untouched (a plain Armor number).
 - **A Princess's Armor is worked out from what she has equipped, Air Bladder's way** (the
-  maintainer's ask, 2026-12-02, choosing a worn tick over counting all she carries). A thing has an
+  maintainer's ask, 2026-12-02, choosing a worn tick over counting all she carries; superseded by
+  the entry above while `EQUIP_TOGGLE` is off). A thing has an
   `armor` value and an `equipped` tick (item sheet; the Purse row's hand, Air Bladder's, faded until
   equipped, on every weapon, armor and shield, as Air Bladder's equips weapons and armor; an equipped
   thing's name is bold, Air Bladder's "bold means equipped"); her Armor is the sum of the equipped (`armorFrom` in
@@ -484,8 +499,8 @@ change and the content policy, which every note here assumes ("see Content polic
   hand unticks it** (the user's ruling): a Rest and a thing's Recharge leave it, though the book ends
   it with time spent meditating or the thing recharging. The tick a roll makes is `pcSilent` (the
   card says so); a tick by hand is logged.
-  **Robes & Hats** are a thing ticked "Gives a Gift Die": equipped while she wears no
-  armor (a shield is none), it gives her the extra Gift Die (`giftDieFromItems`, worked out in
+  **Robes & Hats** are a thing ticked "Gives a Gift Die": worn (carried, while the equip toggle is
+  off) while she wears no body armor (a shield is none), it gives her the extra Gift Die (`giftDieFromItems`, worked out in
   `CharacterData.prepareDerivedData` as `extraDice.fromItem`, so `hasExtra` must be given the prepared
   system, never `_source`; the extra box shows a lock with its own tip). **Pages are a list inside the
   thing** (`GearData.spells`, the maintainer's ruling, 2026-12-02), not Air Bladder's embedded spell

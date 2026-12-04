@@ -22,10 +22,12 @@
       <span>{{localize "PUMPKINCOACH.Item.Armor"}}</span>
       <input type="number" name="system.armor" value="{{source.armor}}" min="0" step="1">
     </label>
+    {{#if equipToggle}}
     <label class="pc-doc-field">
       <span>{{localize "PUMPKINCOACH.Item.Equipped"}}</span>
       <input type="checkbox" name="system.equipped" {{checked source.equipped}}>
     </label>
+    {{/if}}
     {{/if}}
     {{#if spell}}
     <label class="pc-doc-field">
