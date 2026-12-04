@@ -56,8 +56,20 @@ describe('cardView', () => {
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)
-    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', doubled: '3 & 5', mishaps, unread: true, lines: [] })
+    expect(view).toEqual({ n: 4, diceTitle: '4 «GiftDiceN»', doubled: '3 & 5', mishaps, unread: true, lines: [], sappedLines: [] })
     expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).doubled).toBeNull()
+  })
+
+  test('a sapped roll says a 3 is used up too, and a roll that saps her says she is now', () => {
+    const gift = cardView('gift-dice', { n: 2, doubled: [], mishaps: [], sapped: true, spent: 2, kept: 0, short: 0 }, i18n)
+    expect(gift.sappedLines).toEqual(['«Sapped»'])
+    expect(gift.lines[0]).toMatch(/^«GiftSpentSapped»/)
+    expect(cardView('gift-dice', { n: 2, doubled: [3], mishaps: [], sappedNow: true }, i18n).sappedLines).toEqual(['«SappedNow»'])
+    expect(cardView('gift-dice', { n: 2, doubled: [], mishaps: [] }, i18n).sappedLines).toEqual([])
+    const own = cardView('spell', { spell: 'Kettle Song', source: 'own', n: 2, doubled: [3], mishaps: [], sapped: true, sappedNow: true, spent: 2, kept: 0 }, i18n)
+    expect(own.sappedLines).toEqual(['«Sapped»', '«SappedNow»'])
+    expect(own.lines[0]).toMatch(/^«OwnSpentSapped»/)
+    expect(cardView('spell', { spell: 'Kettle Song', source: 'scroll', n: 1, doubled: [], mishaps: [], spent: 1, kept: 0 }, i18n).lines[0]).toMatch(/^«ScrollUsed»/)
   })
 
   test('a kept-track roll says what it spent, and what it could not tick', () => {

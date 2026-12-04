@@ -19,6 +19,7 @@ export const TRACKED = [
   { path: `system.${PATHS.level}`, id: 'level' },
   ...AILMENTS.map(a => ({ path: `system.${PATHS.ailment(a)}`, id: `ailment.${a}`, tick: true })),
   ...TRAUMA.map(t => ({ path: `system.${PATHS.trauma(t)}`, id: `trauma.${t}`, tick: true })),
+  { path: `system.${PATHS.sapped}`, id: 'sapped', tick: true },
   ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
   ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true })),
   // The extra die of each row, granted on her sheet (system-fields.mjs hasExtra).

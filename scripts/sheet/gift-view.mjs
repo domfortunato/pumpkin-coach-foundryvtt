@@ -10,6 +10,7 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor, giftTalents } from '../chargen/rules.mjs'
 import { plainText } from '../chargen/create.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
+import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
 import { levelOf } from '../system-fields.mjs'
 import { sameGift } from '../chargen/level-fields.mjs'
 import { fillTokens, giftTablesFor, introOf } from './gift-lookup.mjs'
@@ -103,14 +104,27 @@ export const giftView = actor => {
   }
 }
 
+/** Her Gift's number (its spread's, rulebook/gifts.mjs), from the GM's Gifts table or as recorded; null for none. */
+const giftNumberOf = actor => {
+  const gift = giftOf(actor)
+  if (!gift.key && gift.n == null) return null
+  return giftRowFor(giftRows(), gift)?.n ?? gift.n
+}
+
+/** Her Gift's Mishap that saps her (rulebook/gifts.mjs `saps`), or null. */
+export const giftSaps = actor => {
+  const n = giftNumberOf(actor)
+  return n == null ? null : GIFT_SPREADS.find(s => s.n === Number(n))?.saps ?? null
+}
+
 /**
  * The Mishap for a doubled face of the Gift Dice, its placeholders filled in, or null when the
  * Gift's Mishaps table is not built or has no such row.
  */
 export const mishapFor = (actor, face, { sum, dice }) => {
   const gift = giftOf(actor)
-  if (!gift.key && gift.n == null) return null
-  const n = giftRowFor(giftRows(), gift)?.n ?? gift.n
+  const n = giftNumberOf(actor)
+  if (n == null) return null
   const table = giftTables({ key: gift.key, n })[GIFT_FAMILIES.mishaps]?.table
   const row = realRows(table).find(r => r.range[0] <= face && face <= r.range[1])
   if (!row) return null

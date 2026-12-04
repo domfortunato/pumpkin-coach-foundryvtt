@@ -145,7 +145,8 @@ export const BOOK_TABLES = [
   d6('Town Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 TOWN', section: 'wrinkles' }),
   d8('Wounded', { pages: [52], region: 'full', below: 'wounded table', kind: 'colon', section: 'wounds' }),
   // Magic: the Mishaps by the doubled face, the spells, then the magic things.
-  d6('Magic Mishaps', { pages: [54], region: 'full', below: 'MAGIC MISHAPS', kind: 'colon', entry: 'doubles', section: 'magic' }),
+  // `saps`: the doubled face whose Mishap saps her, this cast included (sheet/dice-track.mjs sapsFrom).
+  d6('Magic Mishaps', { pages: [54], region: 'full', below: 'MAGIC MISHAPS', kind: 'colon', entry: 'doubles', section: 'magic', saps: { face: 3, now: true } }),
   // Not a roll: the first two of the page's four paragraphs, each under a name set large, the
   // spellbook and the garments; world-items.mjs builds them as things (a grimoire, a Gift Die given).
   { name: 'Magic Gear', pages: [55], region: 'full', kind: 'titled', count: 2, formula: null, section: 'magic' },

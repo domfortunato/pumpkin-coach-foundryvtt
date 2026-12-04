@@ -45,6 +45,11 @@
         {{#if isExtra}}</span>{{/if}}
         {{/each}}
       </div>
+      {{!-- Sapped (core page 54; the user's ask, 2026-12-03): a 3 is used up too, on her Gift Dice and her magic things' own. --}}
+      <label class="pc-box pc-state-box pc-sapped" data-pc-tip="sapped">
+        <input type="checkbox" name="system.sapped" {{checked sapped}}>
+        <span class="pc-box-label">{{localize "PUMPKINCOACH.Sheet.Sapped"}}</span>
+      </label>
       {{#if editable}}
       <button type="button" class="pc-button pc-roll-dice" data-action="rollGiftDice" data-pc-tip="rollGiftDice"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-roll-die" inert></i><i class="fa-solid fa-sparkles pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollGiftDice"}}</button>
       {{/if}}

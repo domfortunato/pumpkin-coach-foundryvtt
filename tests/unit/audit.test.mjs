@@ -25,6 +25,7 @@ test('the tracked fields are numbers and ticks, never prose', () => {
   expect(paths).toContain('system.hp.value')
   expect(paths).toContain('system.virtues.grace.value')
   expect(paths).toContain('system.giftDice.extraGift')
+  expect(TRACKED.find(t => t.path === 'system.sapped')).toEqual({ path: 'system.sapped', id: 'sapped', tick: true })
   expect(paths.some(p => /appearance|personality|fairyGodmother|otherTalents/.test(p))).toBe(false)
 })
 

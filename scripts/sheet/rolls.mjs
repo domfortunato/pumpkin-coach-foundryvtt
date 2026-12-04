@@ -9,8 +9,8 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { GIFT_DICE, HEART_DICE, hasExtra, levelOf, rollFormula } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
 import { availableDice, defaultDiceCount, doubles } from './gift-lookup.mjs'
-import { giftSpent, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
-import { mishapFor } from './gift-view.mjs'
+import { giftSpent, sapsFrom, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
+import { giftSaps, mishapFor } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { rollCard } from './roll-cards.mjs'
@@ -204,13 +204,18 @@ export const rollGiftDice = async (actor, { count, from } = {}) => {
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: mishapFor(actor, face, { sum: roll.total, dice: n }) }))
-  // Kept track of: the dice showing 4 to 6 are used up until a Rest, those showing 1 to 3 stay.
-  const used = giftSpent(faces)
+  // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too. Her Gift's own Mishap
+  // that saps her (rulebook/gifts.mjs `saps`) ticks the box for the rolls after this one.
+  const sapped = Boolean(actor.system.sapped)
+  const sappedNow = !sapped && sapsFrom(giftSaps(actor), doubled).sapped
+  // Kept track of: the dice showing 4 to 6 (3 to 6, sapped) are used up until a Rest, the others stay.
+  const used = giftSpent(faces, { sapped })
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
-  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
+  const { flavor, flag } = await rollCard('gift-dice', { n, doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })
   await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'giftDice', dice: n, doubles: doubled } } } })
-  if (spend?.spent) await actor.update(diceUpdate('giftDice', spend.patch), { pcSilent: true })
+  const update = { ...(spend?.spent ? diceUpdate('giftDice', spend.patch) : {}), ...(sappedNow ? { 'system.sapped': true } : {}) }
+  if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
   return roll
 }
 

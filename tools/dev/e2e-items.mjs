@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, foundry, ChatMessage */
+/* global CONFIG, game, document, foundry, ChatMessage */
 // dev:items: the two plain sheets. A character who is no Princess opens in the system's own sheet:
 // a Virtue typed is kept, a Virtue's button asks how to roll and posts the test's card, a thing is
 // added from the sheet and opens in the item sheet. The item sheet keeps a quantity, gives the
@@ -202,6 +202,70 @@ try {
     return ticked === want ? { ticked, gift: JSON.stringify(game.actors.get(id).system.giftDice) } : null
   }, { id: mage.id, want: (relic?.faces ?? []).filter(f => f >= 4).length }, { timeout: scaled(10000) })
   p.check(relic?.source === 'own' && spentOwn && spentOwn.gift === giftBefore, "the relic's cast spends its own dice (4 to 6), never hers", { relic, spentOwn })
+
+  // Sapped (core page 54): the Magic Mishap on double 3s ticks the box beside her Gift Dice and saps
+  // the cast that brings it; her own Gift Dice then spend a 3 too, until the box is unticked by hand.
+  // The dice are forced by core's random source (0.55 is a 3 on a d6), put back at once.
+  const forceThrees = () => page.evaluate(() => { globalThis.__pcUniform = CONFIG.Dice.randomUniform; CONFIG.Dice.randomUniform = () => 0.55 })
+  const unforce = () => page.evaluate(() => { if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform; delete globalThis.__pcUniform })
+  p.cleanup(unforce)
+  const freshDice = () => page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    await a.items.find(i => i.system.magic?.dice === 2).update({ 'system.relicDice.relic1': false, 'system.relicDice.relic2': false })
+    await a.update(Object.fromEntries(Object.keys(a.system.giftDice).map(k => [`system.giftDice.${k}`, false])))
+  }, mage.id)
+  await freshDice()
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.sapped': false }), mage.id)
+  const sapAt = await page.evaluate(() => Date.now())
+  let sapCast = null
+  await forceThrees()
+  try {
+    await mageSheet.locator('.pc-item', { hasText: 'Whisk' }).locator('[data-action="itemCast"]').click()
+    await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
+    sapCast = await until(page, ({ id, since }) => {
+      const m = game.messages.contents.findLast(m => m.timestamp >= since && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
+      const a = game.actors.get(id)
+      const whisk = a.items.find(i => i.system.magic?.dice === 2)
+      const ticked = ['relic1', 'relic2'].filter(k => whisk.system.relicDice[k]).length
+      const card = m && document.querySelector(`[data-message-id="${m.id}"] .pc-chat-spell`)
+      const chip = document.querySelector(`.pc-sheet[id*="${id}"] .pc-own-dice.pc-sapped`)
+      if (!card || !a.system.sapped || ticked !== 2 || !chip) return null
+      return { faces: m.rolls[0].dice[0].results.map(r => r.result), ticked, lines: card.querySelectorAll('.pc-chat-sapped').length }
+    }, { id: mage.id, since: sapAt }, { timeout: scaled(15000) })
+  } finally {
+    await unforce()
+  }
+  p.check(Boolean(sapCast) && sapCast.faces.every(f => f === 3) && sapCast.lines === 2,
+    "the Magic Mishap on double 3s saps her: the box is ticked, the cast's own 3s are spent, the relic's chip shows it, and the card says so", sapCast)
+  await mageSheet.locator('[data-action="tab"][data-tab="gifts"]').click()
+  const boxTicked = await until(page, (id) => document.querySelector(`.pc-sheet[id*="${id}"] input[name="system.sapped"]`)?.checked || null, mage.id, { timeout: scaled(10000) })
+  p.check(Boolean(boxTicked), 'the Sapped box beside her Gift Dice is ticked', { boxTicked })
+
+  const rollThrees = async () => {
+    await freshDice()
+    const before = await page.evaluate(() => game.messages.contents.length)
+    await forceThrees()
+    try {
+      await mageSheet.locator('[data-action="rollGiftDice"]').first().click()
+      const ok = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
+      await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
+      await ok.click()
+      return await until(page, ({ id, n }) => {
+        const m = game.messages.contents.slice(n).find(x => x.speaker.actor === id && x.getFlag('pumpkin-coach', 'roll')?.kind === 'giftDice')
+        if (!m) return null
+        return { faces: m.rolls[0].dice[0].results.map(r => r.result), ticked: Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length, sapped: game.actors.get(id).system.sapped }
+      }, { id: mage.id, n: before }, { timeout: scaled(10000) })
+    } finally {
+      await unforce()
+    }
+  }
+  const sappedRoll = await rollThrees()
+  const spentAll = sappedRoll && await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === want || null, { id: mage.id, want: sappedRoll.faces.length }, { timeout: scaled(8000) })
+  p.check(Boolean(spentAll) && sappedRoll.faces.every(f => f === 3), 'sapped, her own Gift Dice spend a 3 too', sappedRoll)
+  await mageSheet.locator('input[name="system.sapped"]').click()
+  const unticked = await until(page, (id) => game.actors.get(id).system.sapped === false || null, mage.id, { timeout: scaled(8000) })
+  const plainRoll = unticked ? await rollThrees() : null
+  p.check(Boolean(unticked) && plainRoll?.ticked === 0 && plainRoll.sapped === false, 'unticked by hand, a 3 comes back again', plainRoll)
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)

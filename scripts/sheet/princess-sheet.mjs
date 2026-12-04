@@ -322,6 +322,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
       giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }),
+      sapped: Boolean(source.sapped),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
       ailmentsBuilt: Object.keys(ills).length > 0,
@@ -555,7 +556,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       scrollSpent,
       // Magic (magic.mjs): how it casts, its own dice left of its most, and its pages under it.
       cast: !scrollSpent && Boolean(castSource(i)),
-      ownDice: own ? { left: own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, max: own } : null,
+      // A sapped Princess's magic things are sapped too (the user's ask, 2026-12-03).
+      ownDice: own ? { left: own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, max: own, sapped: Boolean(this.actor.system.sapped) } : null,
       recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
       into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
       pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],

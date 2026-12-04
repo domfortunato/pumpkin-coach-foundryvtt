@@ -18,7 +18,8 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { serial } from '../serial.mjs'
-import { giftSpent, spendPatch, unspentOf } from './dice-track.mjs'
+import { ALL_SPECS } from '../rulebook/catalogue.mjs'
+import { giftSpent, sapsFrom, spendPatch, unspentOf } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { castMax, castSource, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
@@ -38,6 +39,9 @@ const magicMishap = (face, { sum, dice }) => {
   const row = (worldServices().rows(MAGIC_MISHAPS_TABLE) ?? []).find(r => r.range[0] <= face && face <= r.range[1])
   return row ? { name: row.name, text: fillTokens(row.description, { sum, dice }) } : null
 }
+
+/** The Magic Mishap that saps her (rulebook/catalogue.mjs `saps`), or null. */
+const magicSaps = () => ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.saps ?? null
 
 /** How many dice a cast from `item` has left: hers, the thing's own, or the scroll's one. */
 const diceLeft = (actor, item, source) => {
@@ -141,7 +145,14 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const sum = roll.total
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: magicMishap(face, { sum, dice: n }) }))
-  const used = giftSpent(faces)
+  // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too, her own dice and a
+  // thing's own alike. The Magic Mishap that saps her ticks the box and saps this cast too; a
+  // scroll's one die is spent whatever it shows.
+  const hit = source === 'scroll' ? { sapped: false, now: false } : sapsFrom(magicSaps(), doubled)
+  const wasSapped = Boolean(actor.system.sapped)
+  const sapped = source !== 'scroll' && (wasSapped || hit.now)
+  const sappedNow = !wasSapped && hit.sapped
+  const used = giftSpent(faces, { sapped })
   // What is spent: a scroll's die always (it never comes back); otherwise, kept track of, the 4 to 6.
   let spend = null
   if (source === 'scroll') spend = { spent: 1, kept: 0, short: 0 }
@@ -160,6 +171,8 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     n,
     doubled,
     mishaps,
+    sapped,
+    sappedNow,
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
   })
   await roll.toMessage({
@@ -168,11 +181,13 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled } } }
   })
   // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
+  let hers = sappedNow ? { 'system.sapped': true } : {}
   if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })
   else if (spend?.patch && Object.keys(spend.patch).length) {
     if (source === 'own') await live.update(diceUpdate('relicDice', spend.patch), { pcSilent: true })
-    else await actor.update(diceUpdate('giftDice', spend.patch), { pcSilent: true })
+    else hers = { ...diceUpdate('giftDice', spend.patch), ...hers }
   }
+  if (Object.keys(hers).length) await actor.update(hers, { pcSilent: true })
   return roll
 })
 

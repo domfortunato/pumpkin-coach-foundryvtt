@@ -81,6 +81,7 @@ export const PATHS = {
   giftDie: d => `giftDice.${d}`,
   ailment: a => `ailments.${a}`,
   trauma: t => `trauma.${t}`,
+  sapped: 'sapped',
   prose: k => k
 }
 
@@ -88,7 +89,7 @@ export const PATHS = {
 export const ALL_PATHS = [
   PATHS.level, PATHS.pronouns, PATHS.theme, PATHS.gift, PATHS.hp, PATHS.hpMax, PATHS.armor, PATHS.armorOverride,
   ...VIRTUES.map(PATHS.virtue), ...HEART_DICE.map(PATHS.heartDie), ...GIFT_DICE.map(PATHS.giftDie),
-  ...AILMENTS.map(PATHS.ailment), ...TRAUMA.map(PATHS.trauma), ...PROSE_FIELDS.map(PATHS.prose)
+  ...AILMENTS.map(PATHS.ailment), ...TRAUMA.map(PATHS.trauma), PATHS.sapped, ...PROSE_FIELDS.map(PATHS.prose)
 ]
 
 /**

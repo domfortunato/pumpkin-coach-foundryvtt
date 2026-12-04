@@ -5,6 +5,12 @@ import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, RULEBOOK, SECTION_KEYS, SOURCES,
 
 const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell', 'titled', 'run'])
 
+test('only the Magic Mishaps sap her, on double 3s and this cast included; of the Gifts, only Gift 10', async () => {
+  const { GIFT_SPREADS } = await import('../../scripts/rulebook/gifts.mjs')
+  expect(ALL_SPECS.filter(s => s.saps).map(s => [s.name, s.saps])).toEqual([['Magic Mishaps', { face: 3, now: true }]])
+  expect(GIFT_SPREADS.filter(s => s.saps).map(s => [s.n, s.saps])).toEqual([[10, { face: 3 }]])
+})
+
 test('every spec has a unique key and pages inside its book', () => {
   const keys = ALL_SPECS.map(specKey)
   expect(new Set(keys).size).toBe(keys.length)

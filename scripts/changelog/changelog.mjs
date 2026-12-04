@@ -38,6 +38,7 @@ const label = id => {
     case 'level': return L('PUMPKINCOACH.ChangeLog.Level')
     case 'virtue': return L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
     case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
+    case 'sapped': return L('PUMPKINCOACH.Sheet.Sapped')
     case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
     case 'heart': return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(5)) - 1] ?? key })
     case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })

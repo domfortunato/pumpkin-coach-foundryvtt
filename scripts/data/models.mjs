@@ -61,6 +61,9 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       giftDice: ticks(GIFT_DICE),
       // The extra die of each row, granted (system-fields.mjs hasExtra): a magic item, a GM's word.
       extraDice: new fields.SchemaField({ heart: bool(), gift: bool() }),
+      // Sapped (core page 54; the user's ask, 2026-12-03): while ticked, a Gift Die showing 3 is used
+      // up too, hers and her magic things' own alike. A Mishap that saps her ticks it; only a hand unticks it.
+      sapped: bool(),
       ...Object.fromEntries(STORY.map(s => [s.key, html()])),
       otherTalents: html(),
       appearance: html()

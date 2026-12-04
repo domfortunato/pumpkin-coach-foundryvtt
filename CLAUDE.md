@@ -489,7 +489,19 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   scroll) casts with her own Gift Dice, since the book lets a Princess learn spells through her Gift
   (my reading, recorded so a review does not take it for a slip). Her Gift Dice and a thing's own are
   ticked only while spent dice are kept track of (`track-dice`); the scroll's use always goes, being
-  its whole rule. **Robes & Hats** are a thing ticked "Gives a Gift Die": equipped while she wears no
+  its whole rule. **Sapped** (the user's ask, 2026-12-03; core page 54): `CharacterData.sapped`, a
+  box beside her Gift Dice on the Gifts page. While it is ticked, `giftSpent(faces, { sapped })`
+  counts a 3 as used up too, on every Gift Dice roll and every cast but a scroll's (whose die is
+  spent anyway), her own dice and a thing's own alike: the user's ruling is one box for her and her
+  magic things, so a thing's own-dice chip shows it too. The Mishaps that tick it are structure, not
+  words: `saps: { face, now }` on the Magic Mishaps spec (`face: 3, now: true`, the cast that brings
+  it is sapped too, as the book says) and on Gift 10's spread in `rulebook/gifts.mjs` (`face: 3`,
+  the user's ruling: that Gift's own Mishap works the same way, and its words do not say the roll
+  that brings it is sapped, so it saps from the next roll), read by the pure `sapsFrom`. **Only a
+  hand unticks it** (the user's ruling): a Rest and a thing's Recharge leave it, though the book ends
+  it with time spent meditating or the thing recharging. The tick a roll makes is `pcSilent` (the
+  card says so); a tick by hand is logged.
+  **Robes & Hats** are a thing ticked "Gives a Gift Die": equipped while she wears no
   armor (a shield is none), it gives her the extra Gift Die (`giftDieFromItems`, worked out in
   `CharacterData.prepareDerivedData` as `extraDice.fromItem`, so `hasExtra` must be given the prepared
   system, never `_source`; the extra box shows a lock with its own tip). **Pages are a list inside the

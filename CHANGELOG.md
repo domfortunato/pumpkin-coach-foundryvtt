@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-03: a Sapped box beside the Gift Dice on her Gifts page. The Magic Mishap on double 3s ticks it (the cast that brought it is sapped too), as does the same Mishap of The Princess and the Dragon's Gift that works the same way, from her next roll. While it is ticked a die that shows 3 is used up too, on her own Gift Dice and on her magic things' own dice, and the roll's card says so. Only a hand unticks it.
+
 - 2026-12-03: a thing with a description glows in the Purse as you point at it, and clicking its name opens the description on the line under it. The import also builds the book's weapons and armor as items, in the Weapons and Armor subfolders of the Items folder "From your rulebook", and a roll on the Weapons table gives the item. Heavy armor dealt with a shield now carries its description too.
 
 - 2026-12-03: Build makes a Rulebook compendium: an entry for each of your books, with a page for the whole book and one for each section, each opening your PDF at its page. Players have no access to it; you show them a page from the journal, from the book button beside a book's table on the dashboard, or from the book button on an item built from a book, which opens the PDF at that table's or item's own page.

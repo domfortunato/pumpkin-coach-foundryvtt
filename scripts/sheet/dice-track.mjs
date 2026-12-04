@@ -43,8 +43,21 @@ export const spendPatch = (boxes, keys, n) => {
   return { patch: Object.fromEntries(ticked.map(k => [k, true])), spent: ticked.length, short: want - ticked.length }
 }
 
-/** How many Gift Dice a roll uses up: the faces showing 4, 5 or 6 (the core book's rule). */
-export const giftSpent = faces => (faces ?? []).filter(f => Number(f) >= 4).length
+/**
+ * How many Gift Dice a roll uses up: the faces showing 4, 5 or 6 (the core book's rule), or 3 to 6
+ * while she is sapped (core page 54: only a 1 or a 2 comes back).
+ */
+export const giftSpent = (faces, { sapped = false } = {}) => (faces ?? []).filter(f => Number(f) >= (sapped ? 3 : 4)).length
+
+/**
+ * Whether doubles bring a Mishap that saps her: `saps` is the table's `{ face, now }` (rulebook/
+ * catalogue.mjs Magic Mishaps, rulebook/gifts.mjs), `doubled` the doubled faces; `now`, the roll
+ * that brings it is sapped too.
+ */
+export const sapsFrom = (saps, doubled) => {
+  const sapped = Boolean(saps) && (doubled ?? []).map(Number).includes(Number(saps.face))
+  return { sapped, now: sapped && Boolean(saps.now) }
+}
 
 /**
  * What a Rest gives back of one row of dice: the patch (box key to false) and how many came back.

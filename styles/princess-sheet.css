@@ -790,6 +790,8 @@
    a fold that opens its range, save and text. */
 .pc-sheet .pc-item-prefix { opacity: 0.7; }
 .pc-sheet .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
+/* Sapped (core page 54): her magic things' own dice are sapped with her. */
+.pc-sheet .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
 .pc-sheet .pc-page { margin-left: 18px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
 .pc-sheet .pc-page-head { display: flex; align-items: center; gap: 6px; min-height: 28px; padding-left: 6px; cursor: pointer; list-style: none; }
 .pc-sheet .pc-page-head::-webkit-details-marker { display: none; }
@@ -847,6 +849,7 @@
 .pc-chat .pc-success { color: #4a5d4e; }
 .pc-chat .pc-failure { color: #8e444a; }
 .pc-chat .pc-doubles { font-weight: 700; }
+.pc-chat .pc-chat-sapped { font-style: italic; }
 /* A natural 1 or 20 (roll-cards.mjs critView): a chip under the result, in the outcome's colour. */
 .pc-chat .pc-chat-crit { margin: 2px 0 4px; text-align: center; }
 .pc-chat .pc-crit-chip {

@@ -79,6 +79,12 @@ const spentLines = (data, { F }, key) => {
   return lines
 }
 
+/** A sapped roll's lines (core page 54): a 3 used up too, and, when this roll sapped her, that she is now. */
+const sappedLines = (data, { L }) => [
+  ...(data.sapped ? [L('PUMPKINCOACH.Sheet.Roll.Sapped')] : []),
+  ...(data.sappedNow ? [L('PUMPKINCOACH.Sheet.Roll.SappedNow')] : [])
+]
+
 /**
  * A d20's natural 1 or 20 as the card's chip (the book: a 1 always succeeds, a 20 always fails), or
  * null; a card posted before the natural was kept has none.
@@ -122,14 +128,15 @@ export const cardView = (name, data, i18n) => {
     case 'gift-dice': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
-      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.GiftSpent') }
+      return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
     // range is the reader's word for how far the dice cast reach.
     case 'spell': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
-      const spentKey = data.source === 'own' ? 'PUMPKINCOACH.Magic.OwnSpent' : data.source === 'scroll' ? 'PUMPKINCOACH.Magic.ScrollUsed' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'
+      const sapped = data.sapped ? 'Sapped' : ''
+      const spentKey = data.source === 'own' ? `PUMPKINCOACH.Magic.OwnSpent${sapped}` : data.source === 'scroll' ? 'PUMPKINCOACH.Magic.ScrollUsed' : `PUMPKINCOACH.Sheet.Roll.GiftSpent${sapped}`
       const range = isDiceRange(data.range) ? L(`PUMPKINCOACH.Magic.Range.${diceRangeKey(data.n)}`) : String(data.range ?? '')
       return {
         spell: data.spell ?? '',
@@ -142,7 +149,8 @@ export const cardView = (name, data, i18n) => {
         doubled: doubled.length ? list(doubled) : null,
         mishaps,
         unread: mishaps.some(m => !m.mishap),
-        lines: spentLines(data, i18n, spentKey)
+        lines: spentLines(data, i18n, spentKey),
+        sappedLines: sappedLines(data, i18n)
       }
     }
     // A Rest and a Picnic (sheet/rest.mjs): her Heart Points, the dice, the meal, the Ailments.

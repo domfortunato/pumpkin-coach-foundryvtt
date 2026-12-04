@@ -1,6 +1,6 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { giftSpent, healed, mealOf, restPatch, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { giftSpent, healed, mealOf, restPatch, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
@@ -27,6 +27,20 @@ test('Gift Dice showing 4 to 6 are used up', () => {
   expect(giftSpent([1, 2, 3])).toBe(0)
   expect(giftSpent([4, 6, 2])).toBe(2)
   expect(giftSpent([])).toBe(0)
+})
+
+test('sapped, a Gift Die showing 3 is used up too; only a 1 or a 2 comes back', () => {
+  expect(giftSpent([1, 2, 3], { sapped: true })).toBe(1)
+  expect(giftSpent([3, 3, 6, 2], { sapped: true })).toBe(3)
+  expect(giftSpent([3, 3], { sapped: false })).toBe(0)
+})
+
+test('a Mishap saps her only on its own doubled face; `now` saps the roll that brings it', () => {
+  expect(sapsFrom({ face: 3, now: true }, [3])).toEqual({ sapped: true, now: true })
+  expect(sapsFrom({ face: 3 }, [5, 3])).toEqual({ sapped: true, now: false })
+  expect(sapsFrom({ face: 3, now: true }, [4])).toEqual({ sapped: false, now: false })
+  expect(sapsFrom({ face: 3, now: true }, [])).toEqual({ sapped: false, now: false })
+  expect(sapsFrom(null, [3])).toEqual({ sapped: false, now: false })
 })
 
 test('a Rest gives back every spent die', () => {
