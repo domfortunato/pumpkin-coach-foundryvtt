@@ -8,7 +8,8 @@
 // The book's other tables stand in a subfolder per section (Wrinkles, Magic, … each adventure).
 // The books' stat blocks: Read finds every adventure complete, with a fold each; Build makes them
 // characters in Other Characters, a subfolder per adventure, each with its stats, an attack that rolls
-// and a picture; a rebuild replaces them in place and keeps one the GM has edited.
+// and a picture; a rebuild replaces them in place and keeps one the GM has edited. Characters built
+// before, as found, still read as the book's, the fields NPCs gained since at their starting values.
 // The books' magic things: Build makes them items, filed by table, each row of their tables linked;
 // and the creation tables' weapons and armor, each with its text.
 // The Rulebook compendium: Build makes it, locked and closed to players, one entry per book, a page
@@ -55,6 +56,20 @@ try {
   p.check(read.adventures >= 3 && read.short === 0 && read.blocks >= 40, `every adventure's stat blocks are read complete (${read.blocks} in ${read.adventures})`, { short: read.short })
   p.check(read.titled, 'each adventure whose title the catalogue reads has one', read.titled)
   const charsBefore = await page.evaluate(() => game.pumpkinCoach.worldCharacters().length ? game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook')).map(a => a.id).sort() : [])
+  // The characters as found, before the Build below writes them again: fields an NPC gained since they
+  // were built (their Gift Dice, its ticks, Sapped) sit at their starting values, and the characters still
+  // read as the book's (rulebook/world-actors.mjs, the legacy seals; docs/design.md, Magic for anyone who
+  // is no Princess).
+  if (charsBefore.length) {
+    const asFound = await page.evaluate(async (wa) => {
+      const { characterSealed } = await import(wa)
+      const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
+      const starting = a => a._source.system.giftDiceGiven === 0 && a._source.system.sapped === false && Object.values(a._source.system.giftDice ?? {}).every(v => v === false)
+      return { built: built.length, sealed: built.filter(characterSealed).length, starting: built.filter(starting).length }
+    }, wa)
+    p.check(asFound.sealed === asFound.built && asFound.starting === asFound.built,
+      "the book's characters, as found, still read as the book's, their Gift Dice and Sapped at the starting values", asFound)
+  }
 
   // A GM's edit: one row of a small built table changed by hand.
   const edited = await page.evaluate(async ({ cat, tag }) => {

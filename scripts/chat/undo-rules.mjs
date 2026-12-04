@@ -215,6 +215,31 @@ export const inverseOf = (record, skip = new Set()) => {
   return steps
 }
 
+/** The kinds whose writes name a Princess in the Undo's dialog: hers, or a thing of hers (by its parent). */
+const NAMED = new Set(['princess', 'thing'])
+
+/**
+ * The documents an Undo will write that name a Princess in its confirm dialog, each once, first op
+ * first (the maintainer's ruling, 2026-12-04; docs/design.md, Undo on a card): a Princess set back, a
+ * thing of hers set back or deleted, and the Princess a deleted thing is made again on. The caller
+ * names a thing's parent. A card (an applied stamp, a help's line) names nobody, nor does a document
+ * gone, nor a path left because it changed since (`skip`, keys `uuid|path`, as `inverseOf`). `kinds`
+ * is judgeRecord's.
+ * @param {object} record
+ * @param {Map<string, string>} kinds
+ * @param {Set<string>} [skip]
+ * @returns {string[]}
+ */
+export const touchedBy = (record, kinds, skip = new Set()) => {
+  const uuids = new Set()
+  // inverseOf runs last op first, one step an op at most: reversed, it reads in the record's order.
+  for (const step of inverseOf(record, skip).reverse()) {
+    const uuid = step.type === 'create' ? step.parent : step.uuid
+    if (NAMED.has(kinds?.get(uuid))) uuids.add(uuid)
+  }
+  return [...uuids]
+}
+
 /**
  * The highest part of a dotted path that holds no value (`has(prefix)` false), or null when the whole
  * path has one. A write to `flags.x.stamp.who` where there was no `stamp` is recorded as `flags.x.stamp`,

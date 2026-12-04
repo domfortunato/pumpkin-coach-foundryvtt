@@ -15,7 +15,7 @@ import { dialogBesideOf } from './host-window.mjs'
 import { pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
 import { postedCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withUndoFor } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -91,7 +91,8 @@ export const eatGoodie = async (actor, item) => {
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({ author: game.user.id, speaker: Message.getSpeaker({ actor }), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
   msg.applyMode(game.settings.get('core', 'messageMode'))
-  return withUndo(async () => {
+  // A goodie carried by anyone who is no Princess is eaten with no Undo record, as their casts (chat/undo.mjs withUndoFor).
+  return withUndoFor(actor, async () => {
     const posted = await Message.create(msg)
     await item.delete({ pcSilent: true })
     return posted

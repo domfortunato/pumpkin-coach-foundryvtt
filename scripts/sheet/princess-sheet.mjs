@@ -12,10 +12,10 @@
  * character creation is rolled again, picked by hand or taken away.
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
-import { bySortThenName, canHaveUses, itemKind, usesOf } from '../chargen/order.mjs'
+import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../chargen/create.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -45,11 +45,10 @@ import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
-import { isRanged } from './attack.mjs'
 import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
 import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
-import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
-import { unspentOf } from './dice-track.mjs'
+import { castSource } from './magic-rules.mjs'
+import { magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
 import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
@@ -68,32 +67,12 @@ const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 /** The pages a viewer with Limited permission does not see. */
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
 const ROMAN = ['I', 'II', 'III', 'IV']
-/** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */
-const KIND_ICONS = {
-  weapon: 'fa-sword',
-  ranged: 'fa-bow-arrow',
-  armor: 'fa-helmet-battle',
-  light: 'fa-candle-holder',
-  food: 'fa-apple-whole',
-  coins: 'fa-coins',
-  other: 'fa-sack',
-  feature: 'fa-star',
-  grimoire: 'fa-book-sparkles',
-  scroll: 'fa-scroll',
-  spell: 'fa-sparkles',
-  magic: 'fa-wand-sparkles'
-}
-/** Air Bladder's prefixes before a scroll's and a spell's name on the row (its `spellbookPrefix`), unless the name has one. */
-const PREFIX_KEYS = { scroll: 'PUMPKINCOACH.Magic.ScrollPrefix', spell: 'PUMPKINCOACH.Magic.SpellPrefix' }
-/** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
-const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
-
-/** A row's dice as marks: one per die, true while it is left (the dice left first, as the rows keep them). */
-const diceMarks = (left, max, { own, sapped }) => {
-  const n = Math.max(0, Number(max) || 0)
-  const l = Math.max(0, Math.min(n, Number(left) || 0))
-  return n ? { left: l, max: n, own, sapped, marks: Array.from({ length: n }, (_, k) => k < l) } : null
-}
+/**
+ * The Heart Dice a player may not give back by hand while the GM's Self-Care award is off (the
+ * maintainer's ruling, 2026-12-04): spent, they are drawn disabled (#heartGroups), and a crafted
+ * form's untick is refused (#guardHeartDice).
+ */
+const HELD_HEART = [BONUS_HEART, ...CARE_HEART]
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -603,11 +582,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
   /**
    * Her Heart Dice boxes in their three groups (rolls.mjs heartSources): each `{ key, checked, label }`,
-   * her Gift's extra Level die marked `fromGift` (drawn with a lock).
+   * her Gift's extra Level die marked `fromGift` (drawn with a lock), and a spent Bonus or Self-Care
+   * die marked `held` for a player while the GM's award is off: drawn disabled, greyed, with a tip
+   * saying why (the maintainer's ruling, 2026-12-04). A disabled box is left out of the form's submit,
+   * so it can never send an untick; #guardHeartDice still holds a crafted form.
    */
   #heartGroups (source) {
     const groups = heartSources(source)
-    const box = (key, label) => ({ key, label, checked: Boolean(source.heartDice?.[key]), fromGift: key === 'extraHeart' })
+    const holding = !selfCareSettable()
+    const box = (key, label) => {
+      const checked = Boolean(source.heartDice?.[key])
+      return { key, label, checked, fromGift: key === 'extraHeart', held: holding && checked && HELD_HEART.includes(key) }
+    }
     return {
       level: groups.level.map((key, i) => box(key, key === 'extraHeart' ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i])),
       bonus: groups.bonus.map(key => box(key, L('PUMPKINCOACH.Sheet.HeartBonus'))),
@@ -638,7 +624,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       }
     }
     if (game.user.isGM || selfCareOpen()) return refused
-    for (const k of [BONUS_HEART, ...CARE_HEART]) {
+    for (const k of HELD_HEART) {
       const path = `system.heartDice.${k}`
       if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) {
         foundry.utils.deleteProperty(submitData, path)
@@ -649,46 +635,31 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   #items (...types) {
-    const keys = giftKeys(this.actor)
-    const herDice = diceMarks(unspentOf(this.actor.system.giftDice, keys), keys.length, { own: false, sapped: Boolean(this.actor.system.sapped) })
-    return this.actor.items.filter(i => types.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, i.type, herDice))
+    const herDice = ownerDiceMarks(this.actor.system, giftKeys(this.actor))
+    const facts = { herDice, sapped: Boolean(this.actor.system.sapped), grimoire: grimoiresOf(this.actor).length > 0, word: L }
+    return this.actor.items.filter(i => types.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => this.#itemView(i, i.type, facts))
   }
 
   /**
-   * One row of a list. A weapon (a gear item with a damage die) gets the attack's d20; a consumable
-   * (order.mjs usesOf) shows its uses as marks in place of a quantity, Air Bladder's filled and
-   * hollow circles, ten at most, else as "value/max".
+   * One row of a list: the part the NPC sheet shares (item-rows.mjs magicRow: the kind's glyph, the
+   * prefix, the magic), and the Purse's own. A weapon (a gear item with a damage die) gets the
+   * attack's d20; a consumable (order.mjs usesOf) shows its uses as marks in place of a quantity, Air
+   * Bladder's filled and hollow circles, ten at most, else as "value/max".
    */
-  #itemView (i, type, herDice = null) {
-    const kind = type === ITEM_TYPES.feature ? 'feature' : itemKind(i)
+  #itemView (i, type, facts = {}) {
+    const kind = rowKind(i, type)
     const formula = rollFormula(i.system.roll)
     const uses = type === ITEM_TYPES.gear ? usesOf(i) : null
     const spell = type === ITEM_TYPES.spell
-    // A scroll cast is used up (core page 55): faded, Spent, and thrown away, never restored.
-    const scrollSpent = spell && i.system.scroll && !(Number(i.system.uses?.value) > 0)
-    const own = ownDiceOf(i)
-    const prefix = PREFIX_KEYS[kind] ? L(PREFIX_KEYS[kind]) : ''
+    const magic = magicRow(i, { ...facts, kind })
     return {
+      ...magic,
       attack: kind === 'weapon' && Boolean(formula),
       uses,
       // Spent: every use gone. The row fades and offers to throw it away; + still restores one.
-      spent: (Boolean(uses) && uses.value === 0) || scrollSpent,
-      scrollSpent,
-      // Magic (magic.mjs): how it casts, its own dice left of its most, and its pages under it.
-      cast: !scrollSpent && Boolean(castSource(i)),
-      // Its dice as marks, filled for each left and hollow for each spent, then "n of m" (the
-      // maintainer's ask, 2026-12-04: the "1/2 GD" chip said too little). A thing's own dice; a
-      // grimoire's, her own Gift Dice, since it casts with hers. A sapped Princess's magic things are
-      // sapped too (the user's ask, 2026-12-03).
-      ownDice: own ? diceMarks(own - ownKeys(i).filter(k => i.system.relicDice?.[k]).length, own, { own: true, sapped: Boolean(this.actor.system.sapped) }) : (castSource(i) === 'grimoire' ? herDice : null),
-      recharge: own > 0 && ownKeys(i).some(k => i.system.relicDice?.[k]),
-      into: spell && !i.system.scroll && grimoiresOf(this.actor).length > 0,
+      spent: (Boolean(uses) && uses.value === 0) || magic.scrollSpent,
       // A goodie's [SUM], as a chip beside its name (goodie-rules.mjs).
       goodieSum: goodieOf(i)?.sum ?? null,
-      pages: type === ITEM_TYPES.gear ? pagesOf(i).map(p => ({ key: p.key, name: p.name, range: p.range, save: p.save, text: p.text })) : [],
-      // A scroll the import built carries its word in its name already, in the language of the GM who
-      // built it, which need not be this reader's: it gets no second one.
-      prefix: prefix && !i.name.startsWith(prefix) && !(kind === 'scroll' && i.getFlag(FLAG_SCOPE, 'rulebook')) ? prefix : '',
       noCount: spell,
       // Its quantity or uses are set from the row (count-dialog.mjs): not a weapon's, armor's or coins'.
       countable: type === ITEM_TYPES.gear && canHaveUses(i),
@@ -702,10 +673,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       uuid: i.uuid,
       name: i.name,
       img: i.img,
-      custom: !isCoreIcon(i.img),
-      kind,
-      // A ranged weapon (its name or description says so in plain words, attack.mjs) is a bow, not a sword (the user's ask, 2026-12-02).
-      icon: KIND_ICONS[kind === 'weapon' && isRanged({ name: i.name, description: i.system.description }) ? 'ranged' : kind] ?? KIND_ICONS.other,
       quantity: Number(i.system.quantity) || 0,
       slots: slotsOf(i.system),
       formula,
@@ -849,16 +816,17 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   /**
    * The shield's steps: her Armor one up or down, never below 0, set by hand over what she has
-   * equipped; a step that lands on what she wears gives it back to it (no circular arrow).
-   * Queued per Princess and read inside the job, as the Heart Points steps are.
+   * equipped; a step that lands on what she wears gives it back to it (no circular arrow), the rule a
+   * token's Armor follows too (system-fields.mjs armorOverrideFor). Queued per Princess and read
+   * inside the job, as the Heart Points steps are.
    */
   static #onArmorStep (_event, target) {
     const step = Number(target.dataset.step) || 0
     const actor = this.actor
     return serial(`armor:${actor.uuid}`, () => {
-      const next = Math.max(0, (Number(actor.system.armor?.value) || 0) + step)
-      if (next === (Number(actor.system.armor?.value) || 0) && actor.system.armor?.override == null) return
-      return actor.update({ 'system.armor.override': next === (Number(actor.system.armor?.worn) || 0) ? null : next })
+      const write = armorOverrideFor((Number(actor.system.armor?.value) || 0) + step, actor.system.armor)
+      if (write === undefined) return
+      return actor.update({ 'system.armor.override': write })
     })
   }
 

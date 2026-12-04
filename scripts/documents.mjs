@@ -2,6 +2,7 @@
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
 import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
+import { armorOverrideFor } from './system-fields.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
@@ -59,19 +60,21 @@ export class PumpkinActor extends foundry.documents.Actor {
   /**
    * A Princess's Armor edited on a token (core's Token HUD, a token bar set to Armor): her Armor
    * is worked out from what she wears and the stored `armor.value` is never read (data/models.mjs),
-   * so the number goes in as the value typed over it, `armor.override`, as the sheet's box writes it,
-   * 0 included; the shield's circular arrow gives it back (docs/design.md, A Princess's Armor). A
-   * change of so many is counted from the Armor she shows. Core's `modifyTokenAttribute` hook may
-   * still change or stop the write, as in core's own method. Every other attribute is core's.
+   * so the number goes in as the value typed over it, `armor.override`, 0 included; the shield's
+   * circular arrow gives it back. A number that lands on what she wears clears the override instead,
+   * as the sheet's − and + steps do (armorOverrideFor; the maintainer's ruling, 2026-12-04;
+   * docs/design.md, A Princess's Armor). A change of so many is counted from the Armor she shows.
+   * Core's `modifyTokenAttribute` hook may still change or stop the write, as in core's own method.
+   * Every other attribute is core's.
    */
   async modifyTokenAttribute (attribute, value, isDelta = false, isBar = true) {
     if (this.type !== 'character' || attribute !== 'armor.value') return super.modifyTokenAttribute(attribute, value, isDelta, isBar)
     const current = Number(this.system.armor?.value) || 0
     const raw = isDelta ? current + Number(value) : Number(value)
     if (!Number.isFinite(raw)) return this
-    const update = Math.max(0, Math.trunc(raw))
-    if (update === current) return this
-    const updates = { 'system.armor.override': update }
+    const write = armorOverrideFor(raw, this.system.armor)
+    if (write === undefined) return this
+    const updates = { 'system.armor.override': write }
     const allowed = Hooks.call('modifyTokenAttribute', { attribute, value, isDelta, isBar }, updates, this)
     return allowed !== false ? this.update(updates) : this
   }

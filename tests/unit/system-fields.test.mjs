@@ -1,6 +1,6 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
+import { armorOverrideFor, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)
@@ -28,4 +28,22 @@ test('slots are quantity times weight', () => {
   // A spell has no quantity: one thing, its weight once.
   expect(slotsOf({ weight: 1 })).toBe(1)
   expect(slotsOf({ quantity: 0, weight: 2 })).toBe(0)
+})
+
+test('her Armor set to a number keeps it by hand, unless it lands on what she wears', () => {
+  // A number over what she wears is kept as the value typed over it, 0 included.
+  expect(armorOverrideFor(3, { worn: 1, override: null })).toBe(3)
+  expect(armorOverrideFor(0, { worn: 2, override: null })).toBe(0)
+  // Landing on what she wears clears a value typed over it (the token route, as the sheet's steps).
+  expect(armorOverrideFor(2, { worn: 2, override: 3 })).toBeNull()
+  expect(armorOverrideFor(2, { worn: 2, override: 2 })).toBeNull()
+  // A write that changes nothing is none.
+  expect(armorOverrideFor(2, { worn: 2, override: null })).toBeUndefined()
+  expect(armorOverrideFor(3, { worn: 1, override: 3 })).toBeUndefined()
+  // Never below 0, and whole numbers only.
+  expect(armorOverrideFor(-2, { worn: 1, override: null })).toBe(0)
+  expect(armorOverrideFor(-1, { worn: 0, override: 1 })).toBeNull()
+  expect(armorOverrideFor(2.7, { worn: 0, override: null })).toBe(2)
+  expect(armorOverrideFor('x', { worn: 1, override: 2 })).toBe(0)
+  expect(armorOverrideFor(1, {})).toBe(1)
 })

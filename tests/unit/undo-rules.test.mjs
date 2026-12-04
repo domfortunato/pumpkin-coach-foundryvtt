@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absentTop, conflictsOf, inverseOf, judgeRecord, pathAllowed, remakeData, same, withoutOwnCards } from '../../scripts/chat/undo-rules.mjs'
+import { absentTop, conflictsOf, inverseOf, judgeRecord, pathAllowed, remakeData, same, touchedBy, withoutOwnCards } from '../../scripts/chat/undo-rules.mjs'
 
 const A = 'Actor.abc'
 const I = 'Actor.abc.Item.pan'
@@ -260,5 +260,39 @@ describe('absentTop', () => {
     expect(absentTop('flags.x.stamp.who', has)).toBe('flags.x.stamp')
     expect(absentTop('system.hp.value', has)).toBe(null)
     expect(absentTop('flags.y.z', has)).toBe('flags.y')
+  })
+})
+
+describe('touchedBy', () => {
+  const P1 = 'Actor.rose'
+  const P2 = 'Actor.fern'
+  const T1 = 'Actor.rose.Item.ladle'
+  const C = 'ChatMessage.card'
+  const G = 'Actor.gone'
+  const kinds = new Map([[P1, 'princess'], [P2, 'princess'], [T1, 'thing'], [C, 'card'], [G, 'gone']])
+  const up = (uuid, path) => ({ type: 'update', uuid, changes: [{ path, before: 1, after: 2, absent: false }] })
+
+  it('names each Princess and thing it writes once, first op first', () => {
+    const record = { ops: [up(P2, 'system.hp.value'), up(T1, 'system.uses'), up(P2, 'system.heartDice.d1'), up(P1, 'system.hp.value')] }
+    expect(touchedBy(record, kinds)).toEqual([P2, T1, P1])
+  })
+
+  it('names the Princess a deleted thing is made again on, and a thing made that is deleted', () => {
+    const record = { ops: [{ type: 'create', uuid: T1 }, { type: 'delete', parent: P2, data: { _id: 'pot', type: 'item' } }] }
+    expect(touchedBy(record, kinds)).toEqual([T1, P2])
+  })
+
+  it('leaves out cards, helps, documents gone and paths changed since', () => {
+    const record = {
+      ops: [up(C, 'flags.pumpkin-coach.applied'), { type: 'help', helpId: 'h1' }, up(G, 'system.hp.value'), up(P1, 'system.hp.value'), up('Actor.unjudged', 'system.hp.value')]
+    }
+    expect(touchedBy(record, kinds)).toEqual([P1])
+    expect(touchedBy(record, kinds, new Set([`${P1}|system.hp.value`]))).toEqual([])
+  })
+
+  it('names nobody for a record with no ops, or no kinds', () => {
+    expect(touchedBy({ ops: [] }, kinds)).toEqual([])
+    expect(touchedBy({ ops: [up(P1, 'system.hp.value')] }, undefined)).toEqual([])
+    expect(touchedBy(null, kinds)).toEqual([])
   })
 })

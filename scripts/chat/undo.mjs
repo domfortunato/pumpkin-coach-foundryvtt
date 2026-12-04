@@ -17,7 +17,7 @@ import { plural } from '../i18n.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { helpedOutcome } from '../sheet/heart-help.mjs'
 import { rollCard } from '../sheet/roll-cards.mjs'
-import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
+import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, touchedBy, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 
@@ -197,6 +197,29 @@ const nowOf = op => {
   return Object.fromEntries((op.changes ?? []).map(({ path }) => [path, foundry.utils.getProperty(doc._source, path) ?? null]))
 }
 
+/**
+ * The names of the Princesses an Undo changes (undo-rules.mjs touchedBy gives the documents), each
+ * once: a thing's Princess for a thing. Two Princesses of one name are both named: they are two.
+ */
+const princessNames = uuids => {
+  const names = new Map()
+  for (const uuid of uuids) {
+    const { doc } = resolve(uuid)
+    const actor = doc?.documentName === 'Item' ? doc.parent : doc
+    if (isPrincess(actor) && !names.has(actor.uuid)) names.set(actor.uuid, actor.name)
+  }
+  return [...names.values()]
+}
+
+/** Names as one list in the game's language (core's Intl.ListFormat for game.i18n.lang), or by commas if it has none. */
+const listOf = names => {
+  try {
+    return game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
+  } catch {
+    return names.join(', ')
+  }
+}
+
 /** A help's line taken off the test card it was written onto (heart-help-card.mjs applyHelp). */
 const unhelp = async helpId => {
   const found = helpLine(helpId)
@@ -259,20 +282,26 @@ const applyUndo = async (record, skip, message, kinds) => {
 }
 
 /**
- * The GM's click: the record judged, then say what goes back and what is left because it changed
- * since, and undo on a yes. The dialog waits on the GM while others play on, so after it the card,
- * its record and the values are read again: a card gone meanwhile (undone by another GM, a test card
- * posted again with a help) stops it, and a value written over meanwhile is left as well, and told.
+ * The GM's click: the record judged, then say what goes back, whose it is (the Princesses it changes,
+ * by name: the maintainer's ruling, 2026-12-04) and what is left because it changed since, and undo on
+ * a yes. The dialog waits on the GM while others play on, so after it the card, its record and the
+ * values are read again: a card gone meanwhile (undone by another GM, a test card posted again with a
+ * help) stops it, and a value written over meanwhile is left as well, and told.
  */
 const undoMessage = async message => {
   const record = message.getFlag(FLAG_SCOPE, UNDO_FLAG)
-  if (!game.user.isGM || !record || !judge(message, record)) return
+  if (!game.user.isGM || !record) return
+  const judged = judge(message, record)
+  if (!judged) return
   const conflicts = conflictsOf(record, nowOf)
+  // The names are the GM's own world data, so the whole line is escaped, names and all.
   const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
+  const who = princessNames(touchedBy(record, judged.kinds, new Set(conflicts.map(c => c.key))))
+  const named = who.length ? `<p>${esc(plural('PUMPKINCOACH.Undo.Names', who.length, { names: listOf(who) }))}</p>` : ''
   const left = conflicts.length ? `<p>${esc(plural('PUMPKINCOACH.Undo.Changed', conflicts.length))}</p>` : ''
   const yes = await foundry.applications.api.DialogV2.confirm({
     window: { title: L('PUMPKINCOACH.Undo.Title'), icon: 'fa-solid fa-rotate-left' },
-    content: `<p>${esc(L('PUMPKINCOACH.Undo.Ask'))}</p>${left}`,
+    content: `<p>${esc(L('PUMPKINCOACH.Undo.Ask'))}</p>${named}${left}`,
     rejectClose: false
   })
   if (yes !== true) return

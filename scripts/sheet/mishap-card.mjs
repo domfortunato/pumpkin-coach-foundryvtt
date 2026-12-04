@@ -6,6 +6,10 @@
  * rule otherwise. Each is used once, which the message records, so a card drawn again cannot do it
  * twice. For whoever rolled, when the Princess is theirs, and for a Game Master. Each posts a card of
  * its own, which carries its Undo (chat/undo.mjs keeps a record only on a card the action posted).
+ * A Princess's cards only: the follow-ups damage, mark and curse the roller, and damage to anyone
+ * else is not built, so a card that speaks for anyone else (a cast by a character who is no
+ * Princess keeps none: magic.mjs) runs and draws none, even should its flag carry some
+ * (docs/design.md, Magic for anyone who is no Princess).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
@@ -129,13 +133,19 @@ const run = async (actor, f) => {
   }
 }
 
+/** The Princess a card speaks for, whose follow-ups they are, or null for anyone else. */
+const rollerOf = message => {
+  const actor = game.actors.get(message.speaker?.actor)
+  return actor?.type === 'character' ? actor : null
+}
+
 /** The follow-ups under way on this client, so a second click does nothing. */
 const running = new Set()
 
 /** Do one follow-up of a message, once. */
 export const runFollowUp = async (message, index) => {
   const f = message.getFlag(FLAG_SCOPE, FOLLOW)?.[index]
-  const actor = game.actors.get(message.speaker?.actor)
+  const actor = rollerOf(message)
   const key = `${message.id}:${index}`
   if (!f || !actor?.isOwner || isFollowDone(message, index) || running.has(key)) return null
   running.add(key)
@@ -159,8 +169,11 @@ export const bindMishapCard = (message, html) => {
   if (!damageOn()) return
   const follow = message.getFlag?.(FLAG_SCOPE, FOLLOW)
   const box = html?.querySelector?.('.pc-chat')
+  // Anyone else's card carries none (magic.mjs): nothing is drawn, even from a flag that says
+  // otherwise. A card whose Princess is gone still shows the follow-ups used.
+  if (game.actors.get(message.speaker?.actor) && !rollerOf(message)) return
   if (!Array.isArray(follow) || !follow.length || !box || box.querySelector('.pc-mishap-follow')) return
-  const actor = game.actors.get(message.speaker?.actor)
+  const actor = rollerOf(message)
   const may = Boolean(actor?.isOwner && (message.isAuthor || game.user.isGM))
   const faces = new Set(follow.map(f => f.face)).size
   follow.forEach((f, index) => {

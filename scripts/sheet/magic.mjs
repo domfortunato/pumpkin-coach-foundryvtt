@@ -13,6 +13,10 @@
  *
  * Also here: writing a spell into a grimoire (Air Bladder's Transmute, for a spell, never a
  * scroll), taking a page out, and a thing's recharge.
+ *
+ * Anyone who is no Princess casts as she does (the maintainer's ruling, 2026-12-04; docs/design.md,
+ * Magic for anyone who is no Princess), with the Gift Dice the GM gave them (rolls.mjs giftKeys), but
+ * their card keeps no Undo record and carries no Mishap follow-ups, and words their dice as theirs.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
@@ -30,7 +34,7 @@ import { dialogClasses } from './theme.mjs'
 import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { eatGoodie } from './goodies.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withUndoFor } from '../chat/undo.mjs'
 import { refuseNoSource } from '../piles/pile.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -56,13 +60,19 @@ const diceLeft = (actor, item, source) => {
   return unspentOf(actor.system.giftDice, giftKeys(actor))
 }
 
+/** Whether the caster is a Princess: anyone else's card keeps no Undo record and no follow-ups, and words their dice apart. */
+const isPrincess = actor => actor?.type === 'character'
+
 /** Why a cast cannot happen, as a warning, or null. */
 const refusal = (actor, item, source, left) => {
   if (!source) return null
   if (source === 'grimoire' && !pagesOf(item).length) return { key: 'PUMPKINCOACH.Magic.NoPages', format: { item: item.name } }
   if (source === 'scroll' && !left) return { key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: item.name } }
   if (source === 'own' && !left) return { key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: item.name } }
-  if (!left) return { key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: actor.name } }
+  // Hers come back at a Rest; anyone else's when the GM gives them, by unticking (they have no Rest),
+  // and one the GM has given no dice at all is told so, not that they are spent.
+  if (!left && isPrincess(actor)) return { key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: actor.name } }
+  if (!left) return { key: giftKeys(actor).length ? 'PUMPKINCOACH.Npc.NoGiftDice' : 'PUMPKINCOACH.Npc.NoGiftDiceGiven', format: { name: actor.name } }
   return null
 }
 
@@ -78,7 +88,7 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
     : ''
   // The dice picker, one die at first (the maintainer's ask, 2026-12-04), and above it, while she is
   // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (docs/design.md, Magic).
-  const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L('PUMPKINCOACH.Magic.CastSapped'))}</p>` : ''
+  const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L(isPrincess(actor) ? 'PUMPKINCOACH.Magic.CastSapped' : 'PUMPKINCOACH.Magic.CastSappedNpc'))}</p>` : ''
   const diceSelect = sappedLine + pickerField({ label: F('PUMPKINCOACH.Magic.DicePick', { max }), name: 'dice', max, value: 1, die: 'd6' })
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.Magic.CastTitle', { item: item.name }), icon: 'fa-solid fa-hand-sparkles' },
@@ -184,11 +194,16 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     mishaps,
     sapped,
     sappedNow,
+    // Anyone else's dice are worded as theirs, with no Rest (roll-cards.mjs): a fact, not words.
+    ...(isPrincess(actor) ? {} : { npc: true }),
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
   })
-  // What the Magic Mishaps ask that the system can do, kept on the message for its buttons (mishap-card.mjs).
-  const follow = damageOn() ? rollFollowUps(ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.mishaps, mishaps, { sum, dice: n }) : []
-  await withUndo(async () => {
+  // What the Magic Mishaps ask that the system can do, kept on the message for its buttons
+  // (mishap-card.mjs). A Princess's alone: they damage, mark and curse the roller, and damage to
+  // anyone else is not built, so anyone else's card names the Mishap and its words only.
+  const follow = isPrincess(actor) && damageOn() ? rollFollowUps(ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.mishaps, mishaps, { sum, dice: n }) : []
+  // A Princess's card keeps the GM's Undo record; anyone else's keeps none, as their other rolls (chat/undo.mjs withUndoFor).
+  await withUndoFor(actor, async () => {
     await roll.toMessage({
       speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
       flavor,
@@ -217,7 +232,8 @@ export const recharge = item => {
 export const grimoiresOf = actor => (actor?.items ?? []).filter(i => i.type === ITEM_TYPES.gear && i.system?.grimoire)
 
 /**
- * Write a spell into a thing's pages, from the Princess sheet's row and the item sheet's pages alike.
+ * Write a spell into a thing's pages, from the Princess sheet's row, the NPC sheet's and the item
+ * sheet's pages alike.
  * A loose spell on the book's own actor is used up by it (Air Bladder's Transmute: the loose page
  * becomes the book's), and so is one on a pile of the user's, which is moved as a drop elsewhere on
  * her sheet moves it; a world or compendium spell, or one on another actor of the user's (another

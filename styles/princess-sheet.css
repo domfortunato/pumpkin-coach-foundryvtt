@@ -81,7 +81,7 @@
    shrank it to the eye), the column head (the old list head: small capitals in the body font) and the hint. */
 .pc-sheet .pc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); white-space: nowrap; }
 .pc-sheet .pc-colhead { font-family: var(--pc-body); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 14px; color: var(--pc-ink-soft); }
-.pc-sheet .pc-hint { margin: 0; font-size: 14px; font-style: italic; font-weight: 400; line-height: 1.35; color: var(--pc-ink-soft); }
+.pc-sheet .pc-hint, .pc-npc .pc-hint { margin: 0; font-size: 14px; font-style: italic; font-weight: 400; line-height: 1.35; color: var(--pc-ink-soft); }
 .pc-sheet .pc-text { margin: 0; font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-tiny { font-size: 12px; font-weight: 600; }
 .pc-sheet p { margin: 0; }
@@ -494,6 +494,13 @@
 .pc-sheet .pc-face-die { gap: 2px; }
 .pc-sheet .pc-face-die .pc-box-label { font-size: 12px; line-height: 12px; }
 .pc-sheet .pc-face-die.pc-beyond { opacity: 0.35; }
+/* A spent Bonus or Self-Care die held for a player while the GM's award is off (the maintainer's ruling,
+   2026-12-04; docs/design.md, Heart Dice from three sources): greyed out, no lift on hover. The pointer
+   passes through the disabled box to its label, which carries the tip. */
+.pc-sheet .pc-face-die.pc-die-held { cursor: default; }
+.pc-sheet .pc-face-die.pc-die-held input[type="checkbox"] { pointer-events: none; }
+.pc-sheet .pc-face-die.pc-die-held input:checked + .pc-die-face,
+.pc-sheet .pc-face-die.pc-die-held:hover input:checked + .pc-die-face { opacity: 0.4; filter: grayscale(1); transform: none; }
 /* The extra die and its grant (the maintainer's ruling, 2026-12-02): hers only when granted; a small
    round toggle on its corner gives or takes it, a lock when her Gift gives it. */
 .pc-sheet .pc-extra-die { position: relative; display: inline-flex; }
@@ -838,7 +845,7 @@
 .pc-sheet .pc-count-btn:hover, .pc-sheet .pc-count-btn:focus-visible { background: var(--pc-soft); box-shadow: none; text-decoration: underline dotted; }
 /* A spent consumable: faded, with a Spent chip, until it is thrown away or a use restored. */
 .pc-sheet .pc-item.pc-spent .pc-item-title, .pc-sheet .pc-item.pc-spent .pc-uses { opacity: 0.5; }
-.pc-sheet .pc-spent-tag { flex: 0 0 auto; padding: 0 6px; border: 1px dashed var(--pc-ink); border-radius: 8px; color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; opacity: 0.75; }
+.pc-sheet .pc-spent-tag, .pc-npc .pc-spent-tag { flex: 0 0 auto; padding: 0 6px; border: 1px dashed var(--pc-ink); border-radius: 8px; color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; opacity: 0.75; }
 .pc-count-dialog .pc-count .hint { margin: 0 0 6px; }
 /* A weapon's attack: a d20 beside its die. */
 .pc-sheet .pc-die-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
@@ -908,27 +915,28 @@
 .pc-sheet .pc-item .pc-num { text-align: center; }
 /* Magic (sheet/magic.mjs; Air Bladder's grimoire rows): a scroll's or a spell's prefix, a thing's own
    Gift Dice as a chip, and a grimoire's or relic's pages indented under it (Air Bladder's 18px), each
-   a fold that opens its range, save and text. */
-.pc-sheet .pc-item-prefix { opacity: 0.7; }
-.pc-sheet .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
+   a fold that opens its range, save and text. The NPC sheet's things list draws them the same
+   (.pc-npc; docs/design.md, Magic for anyone who is no Princess). */
+.pc-sheet .pc-item-prefix, .pc-npc .pc-item-prefix { opacity: 0.7; }
+.pc-sheet .pc-own-dice, .pc-npc .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
 /* Its dice as marks (the maintainer's ask, 2026-12-04): filled for each left, hollow for each spent. */
-.pc-sheet .pc-own-dice { display: inline-flex; align-items: center; gap: 4px; }
-.pc-sheet .pc-dice-marks { display: inline-flex; gap: 1px; font-size: 11px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
-.pc-sheet .pc-dice-marks i { margin: 0; }
+.pc-sheet .pc-own-dice, .pc-npc .pc-own-dice { display: inline-flex; align-items: center; gap: 4px; }
+.pc-sheet .pc-dice-marks, .pc-npc .pc-dice-marks { display: inline-flex; gap: 1px; font-size: 11px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
+.pc-sheet .pc-dice-marks i, .pc-npc .pc-dice-marks i { margin: 0; }
 /* Sapped (core page 54): her magic things' own dice are sapped with her. */
-.pc-sheet .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
+.pc-sheet .pc-own-dice.pc-sapped, .pc-npc .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
 /* The Sapped box beside the Gift Dice a little smaller than a die (the maintainer's ask, 2026-12-04):
    22px, where the Ailments' boxes are 26px. */
 .pc-sheet .pc-state-box.pc-sapped input[type="checkbox"] { width: 22px; height: 22px; }
 .pc-sheet .pc-state-box.pc-sapped input[type="checkbox"]:checked::after { left: 7px; top: 3px; width: 6px; height: 10px; border-width: 0 3px 3px 0; }
-.pc-sheet .pc-page { margin-left: 18px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
-.pc-sheet .pc-page-head { display: flex; align-items: center; gap: 6px; min-height: 28px; padding-left: 6px; cursor: pointer; list-style: none; }
-.pc-sheet .pc-page-head::-webkit-details-marker { display: none; }
-.pc-sheet .pc-page-head:hover { background: var(--pc-wash); }
+.pc-sheet .pc-page, .pc-npc .pc-page { margin-left: 18px; border-bottom: 1px solid var(--pc-rule); font-size: 15px; }
+.pc-sheet .pc-page-head, .pc-npc .pc-page-head { display: flex; align-items: center; gap: 6px; min-height: 28px; padding-left: 6px; cursor: pointer; list-style: none; }
+.pc-sheet .pc-page-head::-webkit-details-marker, .pc-npc .pc-page-head::-webkit-details-marker { display: none; }
+.pc-sheet .pc-page-head:hover, .pc-npc .pc-page-head:hover { background: var(--pc-wash); }
 .pc-sheet .pc-page-tag, .pc-doc .pc-page-tag { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-rule); border-radius: 8px; font-size: 12px; font-variant: small-caps; line-height: 16px; }
 .pc-sheet .pc-page-range, .pc-doc .pc-page-range { font-size: 13px; font-style: italic; opacity: 0.75; }
-.pc-sheet .pc-page-body { padding: 2px 8px 8px 12px; font-size: 14px; line-height: 1.4; }
-.pc-sheet .pc-page-body p { margin: 0 0 4px; }
+.pc-sheet .pc-page-body, .pc-npc .pc-page-body { padding: 2px 8px 8px 12px; font-size: 14px; line-height: 1.4; }
+.pc-sheet .pc-page-body p, .pc-npc .pc-page-body p { margin: 0 0 4px; }
 .pc-sheet .pc-controls { display: flex; justify-content: flex-end; align-items: center; gap: 4px; opacity: 0.7; }
 .pc-sheet .pc-item:hover .pc-controls { opacity: 1; }
 .pc-sheet .pc-items-foot { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 2px; }
@@ -1239,7 +1247,23 @@
 .pc-npc .pc-curse-text { font-size: 14px; }
 .pc-npc .pc-npc-list-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--pc-accent); }
 .pc-npc .pc-npc-add { width: auto; height: 26px; padding: 0 8px; font-size: 13px; }
-.pc-npc .pc-npc-item { display: grid; grid-template-columns: 1fr 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
+.pc-npc .pc-npc-item { display: grid; grid-template-columns: minmax(0, 1fr) 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
+/* Their magic (docs/design.md, Magic for anyone who is no Princess), in the page's plain style: the Gift
+   Dice block above the things (the GM's number as the fields above, the dice and Sapped as the
+   Ailments' ticks); each row's kind glyph before its name, its chips after it, a scroll used up faded;
+   the controls column wider while any row casts, for the cast, recharge, Into and Throw away. */
+.pc-npc .pc-npc-gift-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 18px; padding-top: 4px; }
+.pc-npc .pc-npc-given input { width: 56px; }
+.pc-npc .pc-npc-gift-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 28px; }
+.pc-npc .pc-npc-die .fa-lock { font-size: 11px; opacity: 0.65; }
+.pc-npc .pc-npc-gift-hint { margin: 4px 0 0; }
+.pc-npc .pc-npc-name-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
+.pc-npc .pc-npc-name-cell .pc-npc-name { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-npc .pc-npc-kind { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 20px; }
+.pc-npc .pc-npc-kind img { width: 20px; height: 20px; border: none; border-radius: 3px; object-fit: cover; }
+.pc-npc .pc-npc-kind .pc-kind-icon { font-size: 14px; opacity: 0.65; }
+.pc-npc .pc-npc-item.pc-spent .pc-npc-name { opacity: 0.5; }
+.pc-npc .pc-npc-list-magic .pc-npc-item { grid-template-columns: minmax(0, 1fr) 48px 90px 112px; }
 /* The rows' buttons are plain text and icons: the themed window's button frame (.pc-themed above,
    more specific than a class pair) is undone here by naming the window too. */
 .pc-npc-sheet.application > .window-content .pc-npc-item button, .pc-pile-sheet.application > .window-content .pc-npc-item button { width: auto; height: 26px; min-height: 26px; padding: 0 6px; border: none; background: none; box-shadow: none; color: var(--pc-ink); }

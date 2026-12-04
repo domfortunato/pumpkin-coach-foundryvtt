@@ -9,7 +9,10 @@
 // deleted, while the GM is asked: the value is left and told, or nothing is done and the GM told. A record
 // the player rewrites to reach past her (a user's role, her level, an NPC) is refused whole. A Mishap's
 // Ailment follow-up keeps its record on a card of its own; undone, its button is back and a follow-up used
-// after it stays done. Counts, keys and values only.
+// after it stays done. The dialog names the Princesses it changes under its question, each once, the
+// language's way and as text (a name with markup is not drawn): her for a write to her things too, both
+// Princesses a damage card hit, nobody when her only write was written over, and above the changed-since
+// line when there is one. Counts, keys, values and the probe's own names only.
 import { PROBE_TAG, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:undo', { watchdogMs: 300000 })
@@ -41,20 +44,48 @@ try {
   }, id)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
+  /** What the last Undo dialog asked: its paragraphs' text, in order, and whether it drew a `<b>` (from a name). */
+  let asked = { paras: [], bold: false }
   /**
-   * The GM clicks Undo on a card and answers the dialog; the dialog's text. `meanwhile`, when given, runs
-   * while the dialog is open, before its yes (what others may do while the GM is asked).
+   * The GM clicks Undo on a card and answers the dialog; the dialog's text (its paragraphs kept in
+   * `asked`). `meanwhile`, when given, runs while the dialog is open, before its yes (what others may do
+   * while the GM is asked).
    */
   const undo = async (messageId, { meanwhile = null } = {}) => {
     await gm.locator(`.chat-log [data-message-id="${messageId}"] button.pc-undo`).first().click()
     const yes = gm.locator('.application.dialog button[data-action="yes"]').first()
     await yes.waitFor({ state: 'visible', timeout: scaled(10000) })
-    const text = await gm.evaluate(() => document.querySelector('.application.dialog .window-content')?.textContent ?? '')
+    const read = await gm.evaluate(() => {
+      const box = document.querySelector('.application.dialog .window-content')
+      return { text: box?.textContent ?? '', paras: [...(box?.querySelectorAll('p') ?? [])].map(p => p.textContent.trim()), bold: Boolean(box?.querySelector('b')) }
+    })
+    asked = { paras: read.paras, bold: read.bold }
     if (meanwhile) await meanwhile()
     await yes.click()
     await settle()
-    return text
+    return read.text
   }
+  /**
+   * The dialog's line naming the Princesses an Undo changes (chat/undo.mjs; docs/design.md, Undo on a
+   * card), as this probe expects it: one name, or two joined the English way (the first, the word and,
+   * the second) in an English world, the language's list elsewhere; the one form or the other.
+   */
+  const namesLine = (names) => gm.evaluate((names) => {
+    const joined = names.length === 1
+      ? names[0]
+      : game.i18n.lang === 'en' && names.length === 2 ? `${names[0]} and ${names[1]}` : game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
+    return game.i18n.format(`PUMPKINCOACH.Undo.Names.${names.length === 1 ? 'one' : 'other'}`, { names: joined, n: names.length })
+  }, names)
+  /** The dialog's other lines: its question and one value changed since. */
+  const lines = await gm.evaluate(() => ({
+    ask: game.i18n.localize('PUMPKINCOACH.Undo.Ask'),
+    changedOne: game.i18n.localize('PUMPKINCOACH.Undo.Changed.one'),
+    // How a names line starts, in either form: no paragraph starting so means no names line.
+    heads: ['one', 'other'].map(f => game.i18n.localize(`PUMPKINCOACH.Undo.Names.${f}`).split('{names}')[0].trim())
+  }))
+  const noNames = () => !asked.paras.some(t => lines.heads.some(h => t.startsWith(h)))
+  const herName = await gm.evaluate((id) => game.actors.get(id).name, id)
+  const herLine = await namesLine([herName])
   /** The GM's notices cleared, so a notice looked for after is the one that came. */
   const clearNotices = () => gm.evaluate(() => ui.notifications.clear())
   /** Whether the GM was shown a notice of a type ('info', 'warning') whose words are the key's. */
@@ -125,9 +156,12 @@ try {
   const restId = await until(gm, (n) => game.messages.contents.length > n && game.messages.contents.at(-1)?.getFlag('pumpkin-coach', 'undo') ? game.messages.contents.at(-1).id : null, restBefore, { timeout: 10000 })
   const rested = await state()
   p.check(Boolean(restId) && !same(rested, beforeRest), 'the Rest changed her and keeps its record', Boolean(restId))
-  await undo(restId)
+  const restText = await undo(restId)
   const unrested = await state()
   p.check(same(unrested, beforeRest), 'undone, the Rest leaves her as she was: Heart Points, dice, meal and goodie (same id)', { was: beforeRest, now: unrested })
+  // Its record writes her and her things (a meal used, a goodie spoiled): the dialog names her, once, and no thing.
+  const restNamed = { line: asked.paras.filter(t => t === herLine).length, times: restText.split(herName).length - 1 }
+  p.check(restNamed.line === 1 && restNamed.times === 1, "the Rest's dialog names her once, for her and her things alike, and names no thing", restNamed)
 
   // 3. Damage from a card, applied by the GM: undone, her Heart Points and the card's Apply come back.
   const hpBefore = (await state()).hp
@@ -148,6 +182,42 @@ try {
     gone: !game.messages.has(took)
   }), { id, dmg: dmgId, took: taken.takenId })
   p.check(undamaged.hp === hpBefore && !undamaged.stamped && undamaged.apply && undamaged.gone, "undone, her Heart Points are back, the damage card's Apply is back, her card is gone", undamaged)
+
+  // 3b. Damage applied to two Princesses at once, one of them named with markup: one record, on the first
+  // one's card. Its dialog names both, once each, in the record's order, joined the English way, in the
+  // Princesses form; the name with markup is shown as its text, never drawn. Undone, both are back.
+  const id2 = await rolledPrincess(p, gm, '<b>Kettle</b> & Pot')
+  if (id2) {
+    const pair = await gm.evaluate(async (ids) => {
+      for (const x of ids) {
+        const a = game.actors.get(x)
+        const max = Math.max(4, Number(a.system.hp.max) || 0)
+        await a.update({ 'system.hp.max': max, 'system.hp.value': max }, { pcSilent: true })
+      }
+      return { name: game.actors.get(ids[1]).name, hp: ids.map(x => game.actors.get(x).system.hp.value) }
+    }, [id, id2])
+    const pairDmg = await gm.evaluate(async ({ ids, damage, tag }) => (await (await import(damage)).rollDashboardDamage({ source: `${tag} a dropped tray`, formula: '1', ids, physical: false }))?.id, { ids: [id, id2], damage: systemScript('sheet/damage.mjs'), tag: PROBE_TAG })
+    if (pairDmg) p.cleanup(() => gm.evaluate((mid) => game.messages.get(mid)?.delete(), pairDmg))
+    // The card whose record holds the damage card's stamp: the first Princess's.
+    const pairCard = pairDmg && await until(gm, ({ ids, dmg }) => game.messages.contents.find(m => ids.includes(m.speaker?.actor) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken' &&
+      (m.getFlag('pumpkin-coach', 'undo')?.ops ?? []).some(o => String(o.uuid ?? '').endsWith(`ChatMessage.${dmg}`)) && document.querySelector(`.chat-log [data-message-id="${m.id}"] button.pc-undo`))?.id ?? null, { ids: [id, id2], dmg: pairDmg }, { timeout: 10000 })
+    if (pairCard) {
+      const text = await undo(pairCard)
+      const want = await namesLine([herName, pair.name])
+      const line = asked.paras.find(t => t.startsWith(lines.heads[1])) ?? ''
+      const out = {
+        markup: pair.name.includes('<b>'),
+        line: line === want,
+        once: [herName, pair.name].map(n => line.split(n).length - 1),
+        drawn: asked.bold,
+        raw: text.includes(pair.name)
+      }
+      p.check(out.line && out.once.every(n => n === 1), 'a damage card that hit two Princesses: its dialog names both once each, in order, joined the English way, in the Princesses form', out)
+      p.check(out.markup && !out.drawn && out.raw, 'a Princess named with markup is named as text: the dialog draws no <b>, and holds her name as written', out)
+      const back = await gm.evaluate((ids) => ids.map(x => game.actors.get(x).system.hp.value), [id, id2])
+      p.check(same(back, pair.hp), 'undone, both Princesses the card hit have their Heart Points back', { was: pair.hp, now: back })
+    } else p.check(false, 'a damage card applied to two Princesses keeps its record on the first one\'s card', { dmg: Boolean(pairDmg) })
+  } else p.check(false, 'the generator made a second Princess for a damage card to hit', { id2 })
 
   /**
    * A Heart Dice roll by the player, every die given back first: her card's id and the path of the die
@@ -186,6 +256,8 @@ try {
     const text = await undo(h4.hcard)
     const said = await gm.evaluate(() => game.i18n.localize('PUMPKINCOACH.Undo.Changed.one'))
     p.check(text.includes(said), 'the dialog says one value changed since and is left as it is', text.slice(0, 120))
+    // Her only write was written over, so the Undo sets nothing of hers back: nobody is named.
+    p.check(noNames() && !text.includes(herName), 'with her only write written over since, the dialog has no names line and names her nowhere', { paras: asked.paras.length, named: text.includes(herName) })
     const now = await valueAt(h4.spentKey)
     p.check(now === false && await cardGone(h4.hcard), 'the value written over keeps its new value, the card is gone', now)
   }
@@ -195,6 +267,9 @@ try {
   if (h5.hcard && h5.spentKey) {
     await clearNotices()
     await undo(h5.hcard, { meanwhile: () => gm.evaluate(({ id, key }) => game.actors.get(id).update({ [key]: false }, { pcSilent: true }), { id, key: h5.spentKey }) })
+    // Asked before the value was written over: her player's Heart Dice card names her, under the question.
+    const named = { ask: asked.paras.indexOf(lines.ask), her: asked.paras.indexOf(herLine), changed: asked.paras.includes(lines.changedOne) }
+    p.check(named.ask === 0 && named.her === 1 && !named.changed, "her player's Heart Dice card: the dialog names her right under its question, in the one-Princess form", named)
     const out = { value: await valueAt(h5.spentKey), gone: await cardGone(h5.hcard), told: await noticed('info', 'PUMPKINCOACH.Undo.DoneChanged.one') }
     p.check(out.value === false && out.gone && out.told, 'a value written over while the GM is asked keeps its new value, the card is gone, and the GM is told one more had changed', out)
   } else p.check(false, 'a Heart Dice card to undo while its value is written over', h5)
@@ -238,6 +313,35 @@ try {
     const out = { after, before: twoBefore, saidChanged: text.includes(told.one) || (told.other && text.includes(told.other)), gone: await cardGone(twoId) }
     p.check(after.hp === twoBefore.hp && after.sapped === false && !out.saidChanged && out.gone, 'undone, both writes are put back (her Heart Points and Sapped), and nothing is told as changed since', out)
   }
+
+  // 7b. Two writes to her in one action, her Heart Points written over by the GM before the click: the
+  // dialog asks, names her for the write still to put back, then says one value changed since, in that
+  // order. Undone, Sapped is back and her Heart Points keep the GM's number.
+  const partStart = await gm.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const max = Math.max(4, Number(a.system.hp.max) || 0)
+    await a.update({ 'system.hp.max': max, 'system.hp.value': max, 'system.sapped': false }, { pcSilent: true })
+    return max
+  }, id)
+  const partId = await player.evaluate(async ({ id, undoUrl }) => {
+    const { withUndo } = await import(undoUrl)
+    const a = game.actors.get(id)
+    const Message = CONFIG.ChatMessage.documentClass
+    return withUndo(async () => {
+      await a.update({ 'system.hp.value': a.system.hp.value - 1 }, { pcSilent: true })
+      await a.update({ 'system.sapped': true }, { pcSilent: true })
+      return (await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pumpkin-coach pc-chat">probe</div>' }))?.id ?? null
+    })
+  }, { id, undoUrl: systemScript('chat/undo.mjs') })
+  const partRecord = partId && await until(gm, (mid) => (game.messages.get(mid)?.getFlag('pumpkin-coach', 'undo')?.ops.filter(o => o.type === 'update').length ?? 0) >= 2 && Boolean(document.querySelector(`.chat-log [data-message-id="${mid}"] button.pc-undo`)), partId, { timeout: 8000 })
+  if (partRecord) {
+    await gm.evaluate(({ id, hp }) => game.actors.get(id).update({ 'system.hp.value': hp }, { pcSilent: true }), { id, hp: partStart - 2 })
+    await undo(partId)
+    const order = { ask: asked.paras.indexOf(lines.ask), her: asked.paras.indexOf(herLine), changed: asked.paras.indexOf(lines.changedOne) }
+    p.check(order.ask === 0 && order.her > order.ask && order.changed > order.her, 'with one of her two writes written over, the dialog names her between its question and the changed-since line', order)
+    const after = await gm.evaluate((id) => { const a = game.actors.get(id); return { hp: a._source.system.hp.value, sapped: a._source.system.sapped } }, id)
+    p.check(after.hp === partStart - 2 && after.sapped === false && await cardGone(partId), 'undone, Sapped is put back and her Heart Points keep the number written over them', { after, want: partStart - 2 })
+  } else p.check(false, 'one action writing to her twice keeps its record, for a value to be written over', { posted: Boolean(partId) })
 
   // 8. A record the player rewrites to reach past her is refused whole: no question, a notice, nothing done.
   const npcUuid = await gm.evaluate(async (tag) => (await foundry.documents.Actor.create({ name: `${tag} undo kettle`, type: 'npc' }))?.uuid ?? null, PROBE_TAG)

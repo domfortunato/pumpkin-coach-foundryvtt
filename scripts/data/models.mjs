@@ -10,7 +10,7 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_OWN_DICE, MAX_SELF_CARE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, MAX_SELF_CARE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
 import { levelChange, markRaise } from '../chargen/level-fields.mjs'
@@ -143,8 +143,25 @@ export class NpcData extends foundry.abstract.TypeDataModel {
     return {
       ...vitals(),
       save: boxed(int(1)),
+      // Magic, as a Princess's (the maintainer's ruling, 2026-12-04; docs/design.md, Magic for anyone
+      // who is no Princess): the Gift Dice the GM gives them, 0 to 4, never by level; their spent
+      // ticks, the same boxes as hers, so the dice code serves both (sheet/dice-track.mjs giftKeysOf);
+      // and Sapped, her rule. Every field added to this model joins the legacy seals
+      // (rulebook/world-actors.mjs ACTOR_ADDED_SINCE_FIRST).
+      giftDiceGiven: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_GIVEN_GIFT, initial: 0 }),
+      giftDice: ticks(GIFT_DICE),
+      sapped: bool(),
       notes: html()
     }
+  }
+
+  /**
+   * The extra Gift Die their Robes & Hats give while they wear no body armor, her rule
+   * (giftDieFromItems): `extraDice.fromItem`, the place hasExtra reads hers, derived only.
+   */
+  prepareDerivedData () {
+    super.prepareDerivedData()
+    this.extraDice = { fromItem: giftDieFromItems(this.parent?.items?.contents ?? []) }
   }
 }
 

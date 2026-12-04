@@ -16,10 +16,14 @@
 // away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
 // on the Virtues page, and the random curse ticks one and posts its card. A throwaway Princess's load ticks and
 // unticks Weary and shows the Encumbered chip, Overloaded past double. An emptied Heart Points box goes back
-// to its number; her Armor set from a token is the value typed over it; a page coming on in an open sheet
-// (Creation, New level) sits under the head; the picker with no row shown answers nothing; with Damage and
-// Wounds off the dashboard's damage does nothing. Settings it changes are put back as they were found.
-// Counts and the system's own markup only.
+// to its number; her Armor set from a token is the value typed over it, and goes back to what she wears
+// when it lands there (core's hook seeing the cleared value), writing nothing when nothing changes; a page
+// coming on in an open sheet (Creation, New level) sits under the head; the picker with no row shown
+// answers nothing; with Damage and Wounds off the dashboard's damage does nothing. With the GM's Self-Care
+// award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled, greyed, tipped; a click
+// or a crafted untick changes nothing), lets them go when the award comes on and holds them again when it
+// goes off, and the GM's view holds none. An NPC's long-named thing with a dice chip stays within the
+// sheet. Settings it changes are put back as they were found. Counts and the system's own markup only.
 import { PROBE_TAG, deleteWithCards, forceSetting, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until } from './lib.mjs'
 
 const p = probe('dev:sheet', { watchdogMs: 300000 })
@@ -359,27 +363,63 @@ try {
   p.check(Object.values(armorSteps).every(Boolean), "the shield's - and + step her Armor by hand, back onto what she carries gives clears the override, never below 0, and the row still fits", armorSteps)
   // Her Armor set from a token (core's HUD or a bar set to Armor, PumpkinActor modifyTokenAttribute): it
   // goes in as the value typed over it, 0 included, and a change of so many counts from the Armor she
-  // shows. A write of the stored value alone pins nothing (data/models.mjs migrateData skips a partial).
-  // The change of so many goes first: what she carries may give 0, and setting 0 then would write nothing.
-  const tokenArmor = await page.evaluate(async (id) => {
+  // shows. A number that lands on what she wears clears it instead, as the shield's steps do, and one that
+  // would change nothing writes nothing (system-fields.mjs armorOverrideFor; the maintainer's ruling,
+  // 2026-12-04; docs/design.md, A Princess's Armor); core's hook sees the write it will make. A write of the
+  // stored value alone pins nothing (data/models.mjs migrateData skips a partial). A weightless pot of
+  // Armor 2 is carried for the check, so what she wears is 2 or 3 and 0 lies below it.
+  const tokenArmor = await page.evaluate(async ({ id, ms }) => {
     const a = game.actors.get(id)
+    const sheet = () => document.querySelector(`.pc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
     await a.update({ 'system.armor.override': null })
     await a.update({ 'system.armor.value': 3 })
     const out = { partial: a.system.armor.override === null }
+    const lands = {}
+    const [pot] = await a.createEmbeddedDocuments('Item', [{ name: 'Stock pot armor', type: 'item', system: { armor: 2, weight: 0 } }])
+    let worn = null
     try {
-      const carried = Number(a.system.armor.value) || 0
+      worn = Number(a.system.armor.worn) || 0
+      lands.worn = worn >= 2 && a.system.armor.override === null
+      // One over: the value typed over it, the circular arrow shown.
+      await a.modifyTokenAttribute('armor.value', worn + 1, false, false)
+      lands.over = a.system.armor.override === worn + 1 && await until(() => sheet()?.querySelector('.pc-armor-reset'))
+      // Back onto what she wears: cleared, the arrow gone, and core's hook saw the clearing write.
+      let saw = null
+      const once = Hooks.once('modifyTokenAttribute', (_data, updates) => { saw = { ...updates } })
+      await a.modifyTokenAttribute('armor.value', worn, false, false)
+      Hooks.off('modifyTokenAttribute', once)
+      lands.cleared = a.system.armor.override === null && Number(a.system.armor.value) === worn && await until(() => !sheet()?.querySelector('.pc-armor-reset'))
+      lands.hook = Boolean(saw) && Object.keys(saw).join() === 'system.armor.override' && saw['system.armor.override'] === null
+      // A change of so many that lands on it clears it too.
+      await a.modifyTokenAttribute('armor.value', worn + 1, false, false)
+      await a.modifyTokenAttribute('armor.value', -1, true, false)
+      lands.stepBack = a.system.armor.override === null
+      // What she wears, with nothing typed over it: no write, no hook.
+      let writes = 0
+      let hooked = 0
+      const onUpdate = Hooks.on('updateActor', doc => { if (doc.id === id) writes++ })
+      const onHook = Hooks.on('modifyTokenAttribute', () => { hooked++ })
+      await a.modifyTokenAttribute('armor.value', worn, false, false)
+      await new Promise(resolve => setTimeout(resolve, 300))
+      Hooks.off('updateActor', onUpdate)
+      Hooks.off('modifyTokenAttribute', onHook)
+      lands.noWrite = writes === 0 && hooked === 0 && a.system.armor.override === null
+      // The value typed over it, and 0 below what she wears kept as 0.
       await a.modifyTokenAttribute('armor.value', 2, true, false)
-      out.delta = a.system.armor.override === carried + 2
+      out.delta = a.system.armor.override === worn + 2
       await a.modifyTokenAttribute('armor.value', 0, false, false)
       out.zero = a.system.armor.override === 0 && Number(a.system.armor.value) === 0
-      await a.modifyTokenAttribute('armor.value', 2, true, false)
-      out.fromZero = a.system.armor.override === 2
+      await a.modifyTokenAttribute('armor.value', 1, true, false)
+      out.fromZero = a.system.armor.override === 1
     } finally {
       await a.update({ 'system.armor.override': null })
+      if (a.items.has(pot.id)) await a.deleteEmbeddedDocuments('Item', [pot.id])
     }
-    return out
-  }, id)
-  p.check(Object.values(tokenArmor).every(Boolean), 'her Armor set from a token goes in as the value typed over it, 0 included, and a change of so many counts from what she shows; a write of the stored value pins nothing', tokenArmor)
+    return { out, lands, worn }
+  }, { id, ms: scaled(5000) })
+  p.check(Object.values(tokenArmor.out).every(Boolean), 'her Armor set from a token goes in as the value typed over it, 0 below what she wears included, and a change of so many counts from what she shows; a write of the stored value pins nothing', tokenArmor)
+  p.check(Object.values(tokenArmor.lands).every(Boolean), 'set from a token onto what she wears, her Armor goes back to it (no arrow), core\'s hook seeing the cleared value, a change of so many landing there too; with nothing typed over it, that number writes nothing', tokenArmor)
   // Encumbrance (encumbrance.mjs) on a throwaway Princess of RESOLVE 2: three things of weight 1 put her
   // over, so Weary is ticked by the load (its flag set), the Encumbered chip shows on the Virtues page's
   // line of states and the Purse tells the rule; one deleted, Weary and the chip go. A Weary ticked by
@@ -1504,9 +1544,12 @@ try {
   p.check(moreCue.shown && moreCue.scrolled && moreCue.gone, 'a page with more below shows the down-arrow, which scrolls on, and both go at the bottom', moreCue)
   // An NPC's sheet scrolls as a whole and has the same cue: with more things than fit, the cue shows,
   // the wheel over the things list scrolls the sheet (not an inner box), and at the bottom the cue goes.
+  // A thing with dice of its own and a long name (their magic, the Purse's row: docs/design.md, Magic for
+  // anyone who is no Princess) keeps its row, its chip and the page within the sheet's width.
   const npcScroll = await page.evaluate(async (tag) => {
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
     const items = Array.from({ length: 14 }, (_, i) => ({ name: `Spoon ${i + 1}`, type: 'item' }))
+    items.push({ name: `Ladle ${'and ladle '.repeat(12).trim()}`, type: 'item', system: { magic: { dice: 2 } } })
     const npc = await foundry.documents.Actor.create({ name: `${tag} npc scroll`, type: 'npc', items, system: { notes: '<p>A cook who keeps many spoons.</p>' } })
     try {
       await npc.sheet.render({ force: true })
@@ -1523,16 +1566,24 @@ try {
       let box = row
       while (box && box !== el && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
       const wheelScrolls = box === doc
+      // The long-named ladle: its row, name cell and chip end within the page, which has no sideways scroll.
+      const ladle = npc.items.find(i => i.name.startsWith('Ladle'))
+      const long = el.querySelector(`.pc-npc-item[data-item-id="${ladle?.id}"]`)
+      const edge = doc.getBoundingClientRect().right + 1
+      const right = sel => long?.querySelector(sel)?.getBoundingClientRect().right ?? Infinity
+      const fits = Boolean(long?.querySelector('.pc-npc-name-cell .pc-own-dice')) && long.getBoundingClientRect().right <= edge && right('.pc-npc-name-cell') <= edge &&
+        right('.pc-own-dice') <= edge && long.scrollWidth <= long.clientWidth + 1 && doc.scrollWidth <= doc.clientWidth + 1
       doc.scrollTop = doc.scrollHeight
       await wait(300)
       const gone = Boolean(cue.hidden && !doc.classList.contains('pc-more-below') && doc.scrollTop > before)
-      return { shown, wheelScrolls, gone }
+      return { shown, wheelScrolls, gone, fits }
     } finally {
       await npc.sheet.close()
       await npc.delete()
     }
   }, PROBE_TAG)
   p.check(npcScroll.shown && npcScroll.wheelScrolls && npcScroll.gone, "an NPC's sheet scrolls as a whole, the wheel over its things scrolling the sheet, with the more-below cue gone at the bottom", npcScroll)
+  p.check(npcScroll.fits, "a thing of theirs with dice of its own and a long name keeps its row, its chip and the page within the sheet's width", { fits: npcScroll.fits })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
 
   // The creation-mode wand.
@@ -1635,6 +1686,111 @@ try {
   }))
   p.check(watched.banners >= 3 && watched.tests === 0 && watched.dice === 0 && watched.armorSteps === 0, 'an Observer sees the Virtues but no tests or dice to roll, and no steps on the shield', watched)
   p.check(watched.welcome && watched.chip, "an Observer can still open the welcome from the foot's pumpkin, and the Gifts page from her Gift", watched)
+
+  // A spent Bonus or Self-Care die held for a player while the GM's Self-Care award is off (the
+  // maintainer's ruling, 2026-12-04; docs/design.md, Heart Dice from three sources), on a throwaway at
+  // level 2 that player owns: the Bonus Die and the first Self-Care die spent, the second not, and a Level
+  // die spent. The two held boxes are disabled, greyed and tipped; the others are not; a click on one
+  // changes nothing, and a crafted untick is still refused. The award turned on (the setting itself, never
+  // the dashboard's switch, which would reset every Princess's Self-Care) redraws her sheet with nothing
+  // held; off again, the Bonus Die is held again. The GM's own view holds nothing. She is deleted after.
+  await forceSetting(p, page, 'self-care-award', false)
+  const heldId = await page.evaluate(async (tag) => {
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} held`, type: 'character', system: { level: { value: 2 }, extraDice: { heart: true }, selfCare: 2, heartDice: { heart1: true, bonusHeart: true, care1: true } } }, { pcSilent: true })
+    return a?.id ?? null
+  }, PROBE_TAG)
+  if (heldId) {
+    p.cleanup(() => deleteWithCards(page, heldId))
+    await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 3 }), { id: heldId, user: viewer.id })
+    /**
+     * Put in a page: `globalThis.__pcHeldView(id)`, her head's Heart Dice as that client draws them, each
+     * box's state as booleans (polled with until on either client, then taken out).
+     */
+    const defineHeldView = () => {
+      globalThis.__pcHeldView = (id) => {
+        const el = document.querySelector(`.pc-sheet[id*="${id}"]`)
+        if (!el) return null
+        const want = game.i18n.localize('PUMPKINCOACH.Tip.heartSpentHeld')
+        const tips = game.settings.get('pumpkin-coach', 'sheet-tooltips') !== false
+        const read = (k) => {
+          const input = el.querySelector(`.pc-head input[name="system.heartDice.${k}"]`)
+          const label = input?.closest('label')
+          if (!input) return null
+          return { disabled: input.disabled, checked: input.checked, held: Boolean(label?.classList.contains('pc-die-held')), tip: label?.dataset.pcTip === 'heartSpentHeld' && (tips ? label.dataset.tooltipText === want : !label.dataset.tooltipText) }
+        }
+        const boxes = [...el.querySelectorAll('.pc-head input[name^="system.heartDice."]')]
+        return {
+          bonus: read('bonusHeart'),
+          care1: read('care1'),
+          care2: read('care2'),
+          level: ['heart1', 'heart2'].map(read),
+          boxes: boxes.length,
+          wrappers: el.querySelectorAll('.pc-head .pc-heart-dice .pc-extra-die').length,
+          held: el.querySelectorAll('.pc-head .pc-die-held').length,
+          disabled: boxes.filter(i => i.disabled).length
+        }
+      }
+    }
+    for (const pg of [page, other]) {
+      await pg.evaluate(defineHeldView)
+      p.cleanup(() => pg.evaluate(() => { delete globalThis.__pcHeldView }).catch(() => {}))
+    }
+    const isHeld = b => Boolean(b) && b.disabled && b.checked && b.held && b.tip
+    const isFree = b => Boolean(b) && !b.disabled && !b.held
+    // Her player's client opens her sheet once it knows she is theirs.
+    await until(other, (id) => game.actors.get(id)?.isOwner || null, heldId, { timeout: 10000 })
+    await other.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), heldId)
+    const heldSheet = other.locator(`.pc-sheet[id*="${heldId}"]`)
+    await heldSheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+    const held = await until(other, (id) => {
+      const v = globalThis.__pcHeldView(id)
+      return v?.bonus && v.care2 ? v : null
+    }, heldId, { timeout: 10000 })
+    p.check(isHeld(held?.bonus) && isHeld(held?.care1) && isFree(held?.care2) && held.level.every(isFree) && held.held === 2 && held.disabled === 2,
+      "the award off, her player's sheet holds her spent Bonus and Self-Care dice: disabled, greyed and tipped; the unspent one and the Level dice, spent or not, are free", held)
+    // The held boxes add no wrapper: two Level dice, the Bonus Die in its own, two Self-Care dice.
+    p.check(held?.boxes === 5 && held.wrappers === 1, 'held dice drawn, her head still has a box for each die she has and no wrapper besides the Bonus Die\'s', held && { boxes: held.boxes, wrappers: held.wrappers })
+    const heartOf = () => page.evaluate((id) => JSON.stringify(game.actors.get(id)._source.system.heartDice), heldId)
+    const heartWas = await heartOf()
+    await heldSheet.locator('.pc-head label.pc-die-held').first().click({ force: true, timeout: scaled(5000) })
+    await other.waitForTimeout(scaled(1200))
+    const clicked = (await heartOf()) === heartWas
+    // A crafted untick: the box made enabled and unticked by hand, then the form's change.
+    await other.evaluate((id) => {
+      const input = document.querySelector(`.pc-sheet[id*="${id}"] .pc-head input[name="system.heartDice.bonusHeart"]`)
+      if (!input) return
+      input.disabled = false
+      input.checked = false
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }, heldId)
+    const crafted = await until(other, (id) => {
+      const v = globalThis.__pcHeldView(id)
+      return v?.bonus?.disabled && v.bonus.checked ? v.bonus : null
+    }, heldId, { timeout: 8000 })
+    p.check(clicked && Boolean(crafted) && (await heartOf()) === heartWas, 'a click on a held die changes nothing, and a crafted untick of it is refused, the box drawn held again', { clicked, crafted })
+    // The award on: her player's sheet redraws by itself with nothing held; off again, the Bonus Die is held again.
+    await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', true))
+    const freed = await until(other, (id) => {
+      const v = globalThis.__pcHeldView(id)
+      return v && v.held === 0 && v.disabled === 0 ? v : null
+    }, heldId, { timeout: 10000 })
+    await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
+    const heldAgain = await until(other, (id) => {
+      const v = globalThis.__pcHeldView(id)
+      return v && v.held > 0 ? v : null
+    }, heldId, { timeout: 10000 })
+    p.check(Boolean(freed) && isHeld(heldAgain?.bonus), 'the award turned on redraws her player\'s sheet with no die held; turned off again, the spent Bonus Die is held again', { freed: Boolean(freed), bonus: heldAgain?.bonus })
+    // The GM's own view, award off: nothing held.
+    await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), heldId)
+    const gmView = await until(page, (id) => {
+      const v = globalThis.__pcHeldView(id)
+      return v?.bonus ? v : null
+    }, heldId, { timeout: 10000 })
+    p.check(Boolean(gmView) && gmView.held === 0 && gmView.disabled === 0 && gmView.bonus.checked, "the GM's own view of her, the award off, holds no die", gmView && { held: gmView.held, disabled: gmView.disabled })
+    await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
+    await other.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
+    await deleteWithCards(page, heldId)
+  } else p.check(false, 'a throwaway Princess for the held Heart Dice', { heldId })
 
   // Heart Dice help (heart-help-card.mjs) on throwaways: A (WITS 10) fails a test on a forced 15; as GM,
   // B adds a Heart Die (a forced 3): its own card, B's die ticked, A's card posted again after it (the old

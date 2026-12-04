@@ -19,11 +19,76 @@ change and the content policy, which every note here assumes ("see Content polic
   `npc` model has no `virtues`; the sheet's SAVE is a test as a Virtue is (`saveTest` in
   `rolls.mjs`, the Virtue test's card). A monster's weapon makes core's own hotbar macro, not the
   attack macro: monsters do not roll to attack (the Princess tests GRACE), and have no Virtue to
-  test. Its sheet takes only things and features (`NPC_TYPES` in `npc-sheet.mjs`), the two lists it
-  draws. Any other dropped type, including a spell or a type added later, is refused with a warning,
-  as a pile refuses what it does not hold, because core would embed it where no row shows it
-  (review #6). Its add buttons are held to the same two types. Whether a monster may hold a spell is
-  left open: the refusal changes nothing an NPC can do.
+  test. Its sheet takes every one of the system's Item types (`NPC_TYPES` in `npc-sheet.mjs`: a
+  thing, a feature, a spell), named one by one so a type added later is not taken unseen. Review #6
+  had refused a dropped spell with a warning, since no row showed one; the maintainer's ruling on
+  NPC magic (next entry) withdrew that refusal, and the things list now shows spells. Its add buttons
+  make a thing or a feature, as the Purse's make a thing and no spell.
+- **Magic for anyone who is no Princess** (the maintainer's ruling, 2026-12-04: "monsters and NPCs
+  should DEFINITELY hold spells and even relics and magic items. As far as magic is concerned they
+  work just like princesses do"; and, asked what a monster rolls for a grimoire's page or a spell it
+  knows, since a Princess uses her own Gift Dice: "GM should be able to just assign gift dice to a
+  character (non Princess)"). What that means here:
+  - **Gift Dice the GM gives, never by level.** `NpcData.giftDiceGiven` (0 to 4, `MAX_GIVEN_GIFT`,
+    initial 0), their spent ticks `giftDice` (her five boxes, so `dice-track.mjs`, `magic.mjs` and
+    the cast card serve both) and `sapped`. `giftKeysOf(type, system)` (pure, `dice-track.mjs`;
+    `rolls.mjs giftKeys` calls it) gives a Princess her boxes by level and anyone else the first
+    `giftDiceGiven` boxes, none at 0 (her `usableKeys` never goes below one die, which a monster
+    with no magic must not get). The three fields are named in the legacy seals
+    (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as unchanged.
+  - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
+    no body armor (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
+    as `extraDice.fromItem`, derived only, the place `hasExtra` reads hers, so one rule serves both.
+    The GM's own grant of the extra die (her sheet's "+") is not offered: the GM's number does that
+    work. An NPC's Armor number is no body armor: only things with Armor count, as for her.
+  - **The GM's number is a GM's alone**: the input shows only to a Game Master, and the submit
+    drops a crafted form's number from anyone else and holds a GM's to 0 to 4. Core's clean has
+    already held a typed 9 to 4 when the guard reads the submit, so the guard compares the box's
+    typed value: at 4, a 9 typed writes nothing and the box is drawn back. The model does not
+    refuse it: whoever owns an NPC may already write every other number on its sheet. Lowered, the
+    ticks of the boxes past it go with it, as her Self-Care dice's do, so a die given again later
+    comes unspent.
+  - **No Rest.** A spent die is given back by unticking its box, by the GM or the NPC's owner.
+    Sapped is her rule (a 3 used up too, on their dice and their things' own; a Magic Mishap that
+    saps ticks it; only a hand unticks it). A thing's own dice come back by its Recharge, as hers.
+  - **Where the block sits**: above the Things list, under the curses. The head of the page stays
+    the book's stat block as it was (SAVE, Heart Points, Armor, level, Ailments, curses), and the
+    dice sit by the list whose cast buttons spend them. It shows to anyone who sees the page's body
+    while they have Gift Dice or are Sapped (Sapped saps a relic's own dice too, so it must show with
+    no Gift Dice of their own), and always to a Game Master, who sets the number. It is plain: the
+    GM's number as the fields above it, the dice and Sapped as the Ailments' ticks (I to IV, and
+    "Extra" with a lock and a tip while Robes & Hats give it).
+  - **The things list is her Purse's**, ported, not invented: things and spells together in their
+    stored order, each row's kind glyph (or the GM's own picture), Air Bladder's "Scroll — " and
+    "Spell — " prefixes, a thing's own dice as a chip (a grimoire's, their own Gift Dice), the cast,
+    the recharge, Into the grimoire, a scroll used up faded with its Spent chip and Throw away, and
+    the pages folded under their thing (Page chip, range, save, text). The row's shared part is one
+    pure module both sheets import, `sheet/item-rows.mjs` (`magicRow`, `KIND_ICONS`, `PREFIX_KEYS`,
+    `diceMarks`), so a magic thing shows alike on both; the Purse renders as before. The NPC page
+    keeps its own look and columns (name, quantity, die, controls): the name stays its chat button
+    and gets no description toggle, which the page never had; the controls column widens to 112px
+    only while a row casts, so a monster with no magic looks as before. A spent scroll's tip is its
+    own (the Purse's speaks of a + a scroll has not got). The chips' tips speak of the character, not
+    of her. A spell dropped onto a grimoire's or a magic thing's row is written in (`writeIn`, with
+    its rules on where the spell may come from), as on her Purse.
+  - **Casting is hers** (`castFrom`, unchanged in its rules): their Gift Dice, Sapped and the
+    `track-dice` setting read as hers; a relic's own dice, a scroll's one die and a goodie behave
+    the same. Three differences: **no Undo record** (`withUndoFor`, for the cast and a goodie eaten:
+    the Undo's ruled scope is a Princess's own cards, and the judge would refuse a record on anyone
+    else, leaving a button that does nothing); **no Mishap follow-ups** (they damage, mark and curse
+    the roller, and damage to anyone but a Princess is not built: `castFrom` keeps `follow` only for
+    a Princess, and `mishap-card.mjs` draws and runs none on a card that speaks for anyone else,
+    even should its flag carry some; the card still names the Magic Mishap and its words); and
+    **their words**: the card's flag carries `npc: true` (a fact, not words), and each reader's card
+    says their dice are used up until the GM gives them back, not until a Rest, and that they are
+    Sapped now; the cast dialog's Sapped line and the warning with no dice left are theirs too, and
+    one the GM has given none is told the GM sets the number, not that their dice are spent.
+  - **Not built**: no Gift Dice roll on their sheet. Hers is for her Gift's abilities and reads her
+    Gift's Mishaps table; they have no Gift, so their dice are spent by casting.
+  - **Unchanged around it**: the change log tells a Princess's changes only, the dashboard lists
+    Princesses only, a spell is not given and an NPC neither gives nor shops, and the load is a
+    Princess's alone (`NpcData` works out no load). The item sheet writes and takes pages on any
+    parent, an NPC's included, and a loose spell on the book's own actor is used up by it there too.
 - **Everything she carries counts as worn; the equip toggle is hidden** (the maintainer's ruling,
   2026-12-04: the toggle was overthinking for this system, hidden "until such time we revisit the
   discussion"). One switch, `EQUIP_TOGGLE = false` in `system-fields.mjs`, and `worn(i)` beside it:
@@ -77,15 +142,21 @@ change and the content policy, which every note here assumes ("see Content polic
   `system.armor.value` alone, as from the Token HUD, had pinned an override for any number above 0
   and lost a 0. A token bar set to Armor is deliberate instead: the system's Actor's
   `modifyTokenAttribute` writes the number, 0 included, as `armor.override`, as the sheet's box does
-  (a change of so many is counted from the Armor she shows). It honours core's
-  `modifyTokenAttribute` hook as core's own method does, and the shield's arrow gives the value
-  back. NPCs keep a plain Armor number: the book gives monsters Armor as a stat. The shield sits
-  right of the word Armor, **between its own − and + steps** (the maintainer's ask, 2026-12-04;
-  `armorStep`): neither sibling steps Armor (Air Bladder's is a bare input, Base Knavery steps HP
-  and wounds), so they copy the in-house Heart Points steps, a sign on a paper-coloured Font Awesome
-  shield, 32px so the row still fits beside Rest and Picnic. A step writes `armor.override` one up
-  or down, never below 0; a step that lands on what she has equipped writes null, back to automatic
-  (the circular arrow goes). Owners only.
+  (a change of so many is counted from the Armor she shows). A number that lands on what she wears
+  clears the override instead (the maintainer's ruling, 2026-12-04, asked after review #6), as the
+  − and + steps do: one rule for both, `armorOverrideFor` in `system-fields.mjs`, pure and tested,
+  which also writes nothing when nothing would change. It honours core's `modifyTokenAttribute`
+  hook as core's own method does, with the write it will make (null when it clears), and the
+  shield's arrow gives the value back. The number typed in the shield's box on the sheet is still
+  kept as typed, even one equal to what she wears: the ruling named the token, and an emptied box is
+  the sheet's own way back. NPCs keep a plain Armor number: the book gives monsters Armor as a
+  stat. The shield sits right of the word Armor, **between its own − and + steps** (the
+  maintainer's ask, 2026-12-04; `armorStep`): neither sibling steps Armor (Air Bladder's is a bare
+  input, Base Knavery steps HP and wounds), so they copy the in-house Heart Points steps, a sign on
+  a paper-coloured Font Awesome shield, 32px so the row still fits beside Rest and Picnic. A step
+  writes `armor.override` one up or down, never below 0; a step that lands on what she has equipped
+  writes null, back to automatic (the circular arrow goes; `armorOverrideFor`, the token's rule
+  too). Owners only.
 - **An emptied number box keeps what it held** (review #3; `sheet/form-numbers.mjs`): the browser
   sends null, and a number field that may not be null cleans null to its initial (Heart Points 5, a
   Virtue 8). All four sheets (the Princess's, an NPC's, a thing's, a pile's) leave such a null out
@@ -533,7 +604,9 @@ change and the content policy, which every note here assumes ("see Content polic
   (`fa-sparkles`), banded with the other things; an enchanted weapon stays a weapon. The Purse's
   controls column is 136px for the extra controls. A spell is not given (giving is for things); the
   change log tells a thing's own dice spent or back, a page written in or taken out, and a scroll's
-  use; the print page lists each page as a purse row under its thing.
+  use; the print page lists each page as a purse row under its thing. Anyone who is no Princess
+  holds and casts magic the same way, with the Gift Dice the GM gives them (the maintainer's ruling,
+  2026-12-04; Magic for anyone who is no Princess, above).
 - **Levelling up, driven by the Game Master** (the maintainer's ask, 2026-12-02; core page 45;
   pure `chargen/level-fields.mjs`, the page `sheet/level-up.mjs`). Only a GM changes her level: the
   head's Level is a 1 to 4 select for a GM and plain text for anyone else, and
@@ -1099,12 +1172,17 @@ change and the content policy, which every note here assumes ("see Content polic
   each a `dev:<name>` script, run as `FOUNDRY_URL=… npm run dev:<name>` against a Foundry the
   maintainer names outside this repository: `setup` (what the others assume: API, settings, the
   sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the GM's
-  edit kept), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme, the
-  creation wand, print, an Observer's view), `items` (the two plain sheets, an NPC's and a thing's:
-  their rolls, number boxes, dice and editors; magic: a grimoire's pages and what each cast spends;
-  a built thing's Rulebook page), `market` (stock, Buy, stacking, Take, the GM's price, a
-  "Market: …" table), `give` (accept, decline and take back between two players' clients, a crafted
-  card refused), `piles` (Drop into the Dropped Item Pile and back, a GM's pile shown to a player
+  edit kept; the book's characters as found still sealed, the fields NPCs gained at their starting
+  values), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme, the
+  creation wand, print, an Observer's view; spent Bonus and Self-Care dice held for her player while
+  the award is off; Armor from a token cleared when it lands on what she wears), `items` (the two
+  plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
+  on an NPC taken and shown; magic: a grimoire's pages and what each cast spends, her cast's Undo and
+  follow-ups; an NPC's magic: the GM's Gift Dice, a cast with no Undo record or follow-ups, a thing's
+  own dice and Recharge, a scroll spent, Into the grimoire and drops onto it, Sapped, the apron's
+  die, a goodie, and a player's number refused; a built thing's Rulebook page), `market` (stock,
+  Buy, stacking, Take, the GM's price, a "Market: …" table), `give` (accept, decline and take back
+  between two players' clients, a crafted card refused), `piles` (Drop into the Dropped Item Pile and back, a GM's pile shown to a player
   only once given Owner, a forged ask and a missing Query Users permission refused, the switch; a
   forged ask to drop a spell, or one with the switch off, refused; a pile token's tracked attributes;
   a chest's unlinked token as its own heap, for a canvas drop and a drop on its sheet; a pile's spell
@@ -1114,9 +1192,10 @@ change and the content policy, which every note here assumes ("see Content polic
   player's cards: a Gift Dice roll, a Rest, damage applied from a card, a value changed since left
   as it is; two writes in one action; a value written over, or the card deleted, while the GM is
   asked; a record the player rewrote refused whole; a Mishap Ailment follow-up's own card and its
-  button back). `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per
-  check, a summary line, a watchdog, `PROBE_TAG` on everything made; `until()` scales its own
-  timeout by the run's time scale, and only Playwright's waits take `scaled(n)`). `settle-world.mjs` readies a
+  button back; the dialog naming the Princesses it changes, as text). `lib.mjs` holds their helpers
+  (Linemap's and Base Knavery's pattern: one line per check, a summary line, a watchdog, `PROBE_TAG`
+  on everything made; `until()` scales its own timeout by the run's time scale, and only
+  Playwright's waits take `scaled(n)`). `settle-world.mjs` readies a
   probe world: it checks that the world runs this system, points each book's setting at the GM's PDF
   in the `pumpkin-coach` data folder, builds the tables, the books' characters and their magic items
   through the import window when any is missing, and the Rulebook compendium when the world has
@@ -1303,8 +1382,20 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   dropped, a count lowered takes the ticks past it, and while the award is off a player may not
   untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before). A refused
   untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
-  says it dropped a change, and the sheet renders when no update did (review #6). The box keeps its
-  look, enabled and with no lock: the controls' looks are the maintainer's.
+  says it dropped a change, and the sheet renders when no update did (review #6). Review #6 left the
+  box enabled, the controls' looks being the maintainer's; asked, the maintainer ruled (2026-12-04)
+  that **a spent Bonus or Self-Care die is drawn disabled for a player while the award is off**:
+  greyed out (`pc-die-held`, no lift on hover) with a tip, `heartSpentHeld`, saying only the GM
+  gives it back. The tip has words of its own: the count's lock tip speaks of the count going back
+  to 0, which a Bonus Die never does. No lock glyph sits on each die, as the Gift's extra die has:
+  five on the Self-Care row would crowd it, and the count box beside them keeps its lock. The
+  disabled box lets the pointer through to its label, which carries the tip. Core's
+  `FormDataExtended` leaves a disabled box out of the submit, so its path is absent rather than
+  false; `#guardHeartDice` still holds a crafted form, over the same list (`HELD_HEART` in the
+  sheet). An unspent die stays as it was (a player may still spend it by hand), and a GM's boxes are
+  never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
+  `main.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes core
+  disables anyway, is greyed the same way: the die is held from every player.
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -1350,7 +1441,8 @@ log keeps display lines, and silent writes are not logged), so the system record
   Wounded roll it brings), Wounded, healing, first aid, a spell cast, a curse rolled, a goodie eaten,
   a Mishap's follow-ups. Not giving, the market, creation or a level raise: each has its own way back,
   and undoing them would reach into other people's things. A monster's roll keeps no record
-  (`withUndoFor`): deleting it is enough.
+  (`withUndoFor`): deleting it is enough. So does a cast or a goodie eaten by anyone who is no
+  Princess (Magic for anyone who is no Princess).
 - **No trace (asked)**: the action's cards are deleted, nothing is posted, and only the GM who
   clicked is told, by a notification.
 - **The recorder** (`chat/undo.mjs` `withUndo`): the action runs with a recording open. While it
@@ -1431,6 +1523,19 @@ log keeps display lines, and silent writes are not logged), so the system record
   that card's Undo refused. The warning says the record would change something its author may not
   change, or something an Undo never touches. The button still shows on such a card; the judging
   happens at the click, where it can be told.
+- **The dialog names whom it changes** (the maintainer's ruling, 2026-12-04, asked after review #6,
+  which had left the dialog as it was): under its question, the confirm dialog names the Princesses
+  the Undo will set back, each once, in the record's order, joined the language's way (core's list
+  formatter, `Intl.ListFormat` in the game's language; commas if it fails). A Princess is named for
+  a write to her, and for a thing of hers set back, deleted or made again. A card (an applied stamp,
+  a help's line) and a document gone name nobody, and neither does a write already left because it
+  changed since, so a Princess whose every recorded value was written over is not named. Which
+  documents is pure (`undo-rules.mjs touchedBy`, over the judge's kinds and the steps `inverseOf`
+  would run); the names are read from the documents, a thing's from its Princess, and two Princesses
+  of one name are both named. A name is the GM's own world data, so the line is escaped whole. The
+  string is plural, one Princess or more, though no count is shown; the changed-since line stays
+  under it. A record that writes no Princess (a roll whose dice are not kept track of) has no names
+  line.
 
 ## The import (2026-11-29)
 
@@ -1696,6 +1801,10 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   or a row of the Curses table), the Wounded roll, a random spell. A face with no spec (a change of
   looks, a story hook for the GM, a ban on speaking) stays words. A table the GM rewrote keeps the
   book's follow-ups: the spec cannot see the words.
+- **A Princess's cards only** (2026-12-04, with NPC magic): the follow-ups damage, mark and curse
+  the roller, and damage to anyone but a Princess is not built. A cast by anyone else keeps no
+  `follow` (`magic.mjs`), and `mishap-card.mjs` draws and runs none on a card that speaks for anyone
+  else, even should its flag carry some; the card still names the Mishap and its words.
 - **Buttons, never automatic.** The table may rule otherwise, and a player should see what happens
   to her. A button is for whoever rolled, when the Princess is theirs, or a Game Master; used, it is
   recorded on the message, a flag of its own for each (`followDone0`, `followDone1`; review #6:

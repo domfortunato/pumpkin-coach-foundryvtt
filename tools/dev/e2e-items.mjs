@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, DragEvent, Event, game, document, foundry, ChatMessage */
+/* global CONFIG, DragEvent, Event, game, document, foundry, ChatMessage, ui */
 // dev:items: the two plain sheets. A character who is no Princess opens in the system's own sheet:
 // it has no Virtues, its SAVE typed is kept, the SAVE's button asks how to roll and posts the test's card, a thing is
 // added from the sheet and opens in the item sheet. The item sheet keeps a quantity, gives the
@@ -7,13 +7,23 @@
 // back). A new item has no die. An emptied number box keeps what it held; a die the list does not
 // offer survives another edit; the editors are the toggled kind (never raw text for a viewer); the
 // character's rows can be dragged. Magic: a grimoire's page under it, the scroll, grimoire and relic
-// casts and what each spends, and the apron's extra Gift Die. A thing built from a book shows the GM
+// casts and what each spends, and the apron's extra Gift Die; her grimoire's cast keeps its Undo record,
+// and a Magic Mishap with Damage and Wounds on brings its follow-ups. A thing built from a book shows the GM
 // its page of the Rulebook compendium, at the page it was read from; a loose thing has no such button.
-// Their sheet refuses a spell dropped on it and takes a thing; an emptied number box on it is drawn again
-// with its number. Invented names only.
-import { PROBE_TAG, closeRulebook, ensureRulebook, probe, rulebookOpenAt, scaled, sweep, systemScript, until } from './lib.mjs'
+// Their sheet takes a spell dropped on it, shown on a row with its prefix and its cast, and takes a thing;
+// an emptied number box on it is drawn again with its number. Their magic, as hers: the GM gives them Gift
+// Dice (held to 0 to 4, a 9 typed at 4 drawn back, the ticks past a lowered number going with it); a spell
+// they know casts one card with no Undo record, worded as theirs, ticking their dice by the 4 to 6 rule,
+// and with none left, or none given, warns in words that say which and posts nothing; a thing's own dice
+// and its Recharge, a scroll spent, Into the grimoire, a spell dropped onto their grimoire's row or page
+// written in (the fold kept open over a render); a Magic Mishap draws no follow-ups on their card, even
+// from a forged flag, and double 3s sap them; the apron gives them the extra die until body armor; a
+// goodie is eaten with no record. A player who owns them sees no number, the block only once they have
+// dice, and their crafted number is dropped. Invented names only.
+import { PROBE_TAG, closeRulebook, dismissChrome, ensureRulebook, forceSetting, probe, probeUser, rulebookOpenAt, scaled, sweep, systemScript, until } from './lib.mjs'
 
-const p = probe('dev:items', { watchdogMs: 240000 })
+// A second client and a dozen casts besides the Princess's: a long run.
+const p = probe('dev:items', { watchdogMs: 420000 })
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -124,26 +134,35 @@ try {
   p.check(npcCurses.under && npcCurses.closed && npcCurses.ticks >= 1 && !npcCurses.chip && Number.isInteger(npcCursed),
     'their curses are a closed fold under the Ailments, and a tick puts the Cursed chip in the head', { npcCurses, npcCursed })
 
-  // What their sheet takes (npc-sheet.mjs _onDropItem): a spell is refused, with a notice, never
-  // embedded where the sheet shows nothing of it; a thing is taken. The thing is deleted after, so the
-  // rows above stay as they were.
-  const dropped = await page.evaluate(async ({ npc, loose, tag }) => {
+  // What their sheet takes (npc-sheet.mjs _onDropItem): a spell is taken and shown on a row of their
+  // things, with the spell's prefix and its cast (the maintainer's ruling, 2026-12-04: monsters and NPCs
+  // hold spells; review #6 had refused it while no row showed one); a thing is taken. Both are deleted
+  // after, so the rows above stay as they were.
+  const dropped = await page.evaluate(async ({ npc, loose, tag, ms }) => {
     const actor = game.actors.get(npc)
     const spell = await foundry.documents.Item.create({ name: `Recipe ${tag}`, type: 'spell' })
     try {
-      const refused = await actor.sheet._onDropItem(new DragEvent('drop'), spell)
+      const got = await actor.sheet._onDropItem(new DragEvent('drop'), spell)
+      const embedded = got instanceof foundry.documents.Item && got.parent === actor
       const spells = actor.items.filter(i => i.type === 'spell').length
+      const rowOf = () => embedded ? document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-npc-item[data-item-id="${got.id}"]`) : null
+      const end = Date.now() + ms
+      while (Date.now() < end && !rowOf()?.querySelector('button[data-action="itemCast"]')) await new Promise(resolve => setTimeout(resolve, 100))
+      const row = rowOf()
+      const shown = { row: Boolean(row), prefix: Boolean(row?.querySelector('.pc-npc-name .pc-item-prefix')), cast: Boolean(row?.querySelector('button[data-action="itemCast"]')) }
+      if (embedded) await got.delete()
       const teapot = game.items.get(loose)
       const before = actor.items.filter(i => i.type === 'item' && i.name === teapot.name).length
       const taken = await actor.sheet._onDropItem(new DragEvent('drop'), teapot)
       const after = actor.items.filter(i => i.type === 'item' && i.name === teapot.name).length
       if (taken?.parent === actor) await taken.delete()
-      return { refused: refused ?? null, spells, taken: taken instanceof foundry.documents.Item && taken.parent === actor, more: after - before }
+      return { embedded, spells, shown, taken: taken instanceof foundry.documents.Item && taken.parent === actor, more: after - before }
     } finally {
       await spell.delete()
     }
-  }, { npc: made.npc, loose: made.loose, tag: PROBE_TAG })
-  p.check(dropped.refused === null && dropped.spells === 0, 'a spell dropped on an NPC sheet is refused, not embedded unseen', { refused: dropped.refused === null, spells: dropped.spells })
+  }, { npc: made.npc, loose: made.loose, tag: PROBE_TAG, ms: scaled(8000) })
+  p.check(dropped.embedded && dropped.spells === 1 && dropped.shown.row && dropped.shown.prefix && dropped.shown.cast,
+    'a spell dropped on an NPC sheet is taken and shown on a row of their things, with its prefix and its cast', { embedded: dropped.embedded, spells: dropped.spells, shown: dropped.shown })
   p.check(dropped.taken && dropped.more === 1, 'a thing dropped on an NPC sheet is taken', { taken: dropped.taken, more: dropped.more })
 
   // An emptied number box on their sheet is drawn again with the number it holds (form-numbers.mjs).
@@ -375,6 +394,445 @@ try {
     return (a.system.sapped && Object.values(a.system.giftDice).filter(Boolean).length === want) || null
   }, { id: mage.id, want: nowSap.faces.length }, { timeout: 8000 })
   p.check(Boolean(nowSpent), "a Gift whose Mishap counts the roll that brings it spends that roll's 3s too", nowSap)
+
+  // Her grimoire's cast keeps the GM's Undo record, and a Magic Mishap with Damage and Wounds on brings its
+  // follow-up buttons (magic.mjs, mishap-card.mjs): her side of what an NPC's cast below leaves out. Two
+  // dice forced to 5s, whose Mishap asks an Ailment; its buttons are left unclicked, the card goes with her.
+  await forceSetting(p, page, 'track-dice', true)
+  await forceSetting(p, page, 'damage', true)
+  /** Core's random source giving these values in turn (a face is ceil((1 - u) * 6): 0.001 a 6, 0.2 a 5, 0.55 a 3, 0.7 a 2); unforce puts it back. */
+  const forceUniform = (values) => page.evaluate((values) => {
+    globalThis.__pcUniform = CONFIG.Dice.randomUniform
+    let i = 0
+    CONFIG.Dice.randomUniform = () => values[i++ % values.length]
+  }, values)
+  await freshDice()
+  await mageSheet.locator('[data-action="tab"][data-tab="purse"]').click()
+  const hersAt = await page.evaluate(() => game.messages.contents.map(m => m.id))
+  let hers = null
+  await forceUniform([0.2])
+  try {
+    await mageSheet.locator('.pc-item', { hasText: 'Cookbook' }).locator('[data-action="itemCast"]').click()
+    const two = page.locator('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="2"]').last()
+    await two.waitFor({ state: 'visible', timeout: scaled(10000) })
+    await two.click()
+    await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
+    hers = await until(page, ({ id, before }) => {
+      const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
+      if (!m) return null
+      const drawn = [...document.querySelectorAll(`[data-message-id="${m.id}"]`)]
+      const out = {
+        faces: m.rolls[0].dice[0].results.map(r => r.result),
+        undo: Boolean(m.getFlag('pumpkin-coach', 'undo')),
+        follow: (m.getFlag('pumpkin-coach', 'follow') ?? []).length,
+        undoButton: drawn.some(li => li.querySelector('button.pc-undo')),
+        buttons: drawn.reduce((n, li) => n + li.querySelectorAll('button.pc-mishap-follow').length, 0)
+      }
+      return out.undo && out.undoButton && out.buttons ? out : null
+    }, { id: mage.id, before: hersAt }, { timeout: 15000 })
+  } finally {
+    await unforce()
+  }
+  p.check(Boolean(hers) && hers.faces.every(f => f === 5) && hers.follow >= 1,
+    "her grimoire's cast keeps the GM's Undo record, its button drawn, and a Magic Mishap with Damage and Wounds on brings its follow-up buttons", hers)
+
+  // Their magic (the maintainer's ruling, 2026-12-04; docs/design.md, Magic for anyone who is no Princess):
+  // a throwaway who is no Princess, with a grimoire of one page, a ladle with two dice of its own, a scroll
+  // and a spell they know. Every window is closed first, so their sheet is the one in front.
+  await dismissChrome(page)
+  const cook = await page.evaluate(async (tag) => {
+    const page = { key: 'kettle-song', name: `Kettle Song ${tag}`, range: '[DICE]', save: 'WITS', text: 'The kettle sings [SUM] notes.' }
+    const actor = await foundry.documents.Actor.create({
+      name: `Scullion ${tag}`,
+      type: 'npc',
+      items: [
+        { name: `Recipe Box ${tag}`, type: 'item', system: { grimoire: true, spells: [page] } },
+        { name: `Ladle ${tag}`, type: 'item', system: { magic: { dice: 2, recharge: 'Stir a soup' } } },
+        { name: `Sugar Rain ${tag}`, type: 'spell', system: { scroll: true, range: 'Nearby', description: '<p>Sugar falls for [DICE] rounds.</p>' } },
+        { name: `Stir ${tag}`, type: 'spell', system: { range: 'Close', description: '<p>The pot stirs itself.</p>' } }
+      ]
+    })
+    await actor.sheet.render({ force: true })
+    const of = (name) => actor.items.find(i => i.name === `${name} ${tag}`)?.id ?? null
+    return { id: actor.id, book: of('Recipe Box'), ladle: of('Ladle'), scroll: of('Sugar Rain'), known: of('Stir') }
+  }, PROBE_TAG)
+  const cookSheet = page.locator(`.pc-npc-sheet[id*="${cook.id}"]`)
+  await cookSheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+
+  // Their Gift Dice block, as the GM sees it: the GM's number at 0, no dice and the hint that none are
+  // given, and the Sapped box. Set to 2 it draws I and II; a number past 4 is held to 4; lowered from 3 to
+  // 2, the third die's tick goes with it.
+  const gift0 = await until(page, (id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift`)
+    const input = el?.querySelector('input[name="system.giftDiceGiven"]')
+    if (!input) return null
+    return {
+      value: input.value,
+      dice: el.querySelectorAll('input[name^="system.giftDice."]').length,
+      none: el.querySelector('.pc-npc-gift-dice .pc-hint')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Npc.NoneGiven'),
+      sapped: Boolean(el.querySelector('input[name="system.sapped"]'))
+    }
+  }, cook.id, { timeout: 10000 })
+  p.check(gift0?.value === '0' && gift0.dice === 0 && gift0.none && gift0.sapped, "the GM sees their Gift Dice block: the GM's number at 0, no dice and the hint that none are given, and the Sapped box", gift0)
+  const givenBox = cookSheet.locator('input[name="system.giftDiceGiven"]')
+  const giveBy = async (n) => {
+    await givenBox.fill(String(n))
+    await givenBox.press('Tab')
+  }
+  await giveBy(2)
+  const gift2 = await until(page, (id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift`)
+    const has = k => Boolean(el?.querySelector(`input[name="system.giftDice.${k}"]`))
+    return game.actors.get(id).system.giftDiceGiven === 2 && has('gift1') && has('gift2') ? { gift3: has('gift3'), extra: has('extraGift'), hint: Boolean(el.querySelector('.pc-npc-gift-hint')) } : null
+  }, cook.id, { timeout: 10000 })
+  p.check(gift2 && !gift2.gift3 && !gift2.extra && gift2.hint, 'set to 2 by the GM, their number is kept and draws two dice, I and II, with the hint of how they are spent', gift2)
+  await giveBy(9)
+  const held4 = await until(page, (id) => {
+    const input = document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDiceGiven"]`)
+    return game.actors.get(id).system.giftDiceGiven === 4 && input?.value === '4' ? { boxes: document.querySelectorAll(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift input[name^="system.giftDice."]`).length } : null
+  }, cook.id, { timeout: 10000 })
+  p.check(held4?.boxes === 4, 'a number past 4 typed is kept as 4, the box reading 4 again', held4)
+  // Past 4 typed again while 4 is kept: core's clean holds the 9 to 4 before the sheet's guard reads it,
+  // so nothing is written, and the box must still be drawn back to 4, not left reading 9.
+  await giveBy(9)
+  const back4 = await until(page, (id) => document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDiceGiven"]`)?.value === '4' || null, cook.id, { timeout: 8000 })
+  const still4 = await page.evaluate((id) => game.actors.get(id)._source.system.giftDiceGiven, cook.id)
+  p.check(Boolean(back4) && still4 === 4, 'typed past 4 again while 4 is kept, nothing is written and the box is drawn back to 4', { back4, still4 })
+  await giveBy(3)
+  await until(page, (id) => game.actors.get(id).system.giftDiceGiven === 3 && Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift3"]`)) && !document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift4"]`), cook.id, { timeout: 10000 })
+  await cookSheet.locator('input[name="system.giftDice.gift3"]').check()
+  const ticked3 = await until(page, (id) => game.actors.get(id).system.giftDice.gift3 === true || null, cook.id, { timeout: 8000 })
+  await giveBy(2)
+  const lowered = await until(page, (id) => { const a = game.actors.get(id); return a.system.giftDiceGiven === 2 ? { gift3: a._source.system.giftDice.gift3 } : null }, cook.id, { timeout: 10000 })
+  p.check(Boolean(ticked3) && lowered?.gift3 === false, 'lowered from 3 to 2, the third die ticked goes unticked with it', { ticked3, lowered })
+
+  /** Their Gift Dice all given back, with `patch` written beside. */
+  const cookDice = (patch = {}) => page.evaluate(({ id, patch }) => game.actors.get(id).update({ ...Object.fromEntries(['gift1', 'gift2', 'gift3', 'gift4', 'extraGift'].map(k => [`system.giftDice.${k}`, false])), ...patch }), { id: cook.id, patch })
+  /**
+   * The spell card spoken by them since `before` (message ids), once drawn: what it keeps and shows, as
+   * counts, keys and booleans. `theirWords`: the spent line is theirs (given back by the GM);
+   * `restWords`: a Princess's (given back by a Rest).
+   */
+  const npcCard = ({ id, before, source }) => {
+    const spells = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'spell')
+    const m = spells.find(x => !source || x.getFlag('pumpkin-coach', 'card').data?.source === source)
+    const drawn = m ? [...document.querySelectorAll(`[data-message-id="${m.id}"]`)].filter(li => li.querySelector('.pc-chat-spell')) : []
+    if (!drawn.length) return null
+    const data = m.getFlag('pumpkin-coach', 'card').data ?? {}
+    const text = drawn.map(li => li.querySelector('.pc-chat-spell').textContent).join(' ')
+    const words = key => text.includes(game.i18n.format(key, { spent: data.spent, kept: data.kept }))
+    return {
+      cards: spells.length,
+      faces: (m.rolls?.[0]?.dice?.[0]?.results ?? []).map(r => r.result),
+      source: data.source ?? null,
+      npc: data.npc === true,
+      spent: data.spent ?? null,
+      kept: data.kept ?? null,
+      doubles: drawn.some(li => li.querySelector('.pc-doubles')),
+      sappedNow: text.includes(game.i18n.localize('PUMPKINCOACH.Magic.NpcSappedNow')),
+      theirWords: words(data.sapped ? 'PUMPKINCOACH.Magic.NpcSpentSapped' : 'PUMPKINCOACH.Magic.NpcSpent'),
+      restWords: words('PUMPKINCOACH.Sheet.Roll.GiftSpent') || words('PUMPKINCOACH.Sheet.Roll.GiftSpentSapped'),
+      undo: Boolean(m.getFlag('pumpkin-coach', 'undo')),
+      follow: (m.getFlag('pumpkin-coach', 'follow') ?? []).length,
+      undoButton: drawn.some(li => li.querySelector('button.pc-undo')),
+      followDrawn: drawn.reduce((n, li) => n + li.querySelectorAll('.pc-mishap-follow').length, 0)
+    }
+  }
+  /**
+   * A cast from one of their rows: `n` dice picked in its dialog (a scroll and a goodie ask nothing),
+   * core's random source forced until its card is drawn when `uniform` is given. Its card read again a
+   * moment later, so an Undo or a follow-up drawn late is seen; null when none came.
+   */
+  const npcCast = async (itemId, { n = 1, uniform = null, dialog = true, source = null } = {}) => {
+    const before = await page.evaluate(() => game.messages.contents.map(m => m.id))
+    if (uniform) await forceUniform(uniform)
+    try {
+      await page.evaluate((id) => game.actors.get(id).sheet.bringToFront(), cook.id)
+      await cookSheet.locator(`[data-item-id="${itemId}"] button[data-action="itemCast"]`).click()
+      if (dialog) {
+        if (n > 1) {
+          const die = page.locator(`.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="${n}"]`).last()
+          await die.waitFor({ state: 'visible', timeout: scaled(10000) })
+          await die.click()
+        }
+        await page.locator('.application.pc-dialog button[data-action="cast"]').last().click()
+      }
+      if (!(await until(page, npcCard, { id: cook.id, before, source }, { timeout: 15000 }))) return null
+    } finally {
+      if (uniform) await unforce()
+    }
+    await page.waitForTimeout(scaled(1000))
+    return page.evaluate(npcCard, { id: cook.id, before, source })
+  }
+
+  // A spell they know, two dice forced to a 6 and a 2: one card spoken by them, keeping no Undo record (no
+  // button even for the GM) and no follow-ups; the 6 ticks one of their Gift Dice, the 2 is kept, and the
+  // card says the GM gives them back, never a Rest.
+  await cookDice({ 'system.sapped': false })
+  const known = await npcCast(cook.known, { n: 2, uniform: [0.001, 0.7], source: 'known' })
+  const knownTicks = known && await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === want || null, { id: cook.id, want: known.faces.filter(f => f >= 4).length }, { timeout: 8000 })
+  p.check(Boolean(known) && known.cards === 1 && known.npc && !known.undo && !known.undoButton && known.follow === 0 && known.followDrawn === 0,
+    'a spell they know casts one card spoken by them, keeping no Undo record (no button even for the GM) and no follow-ups', known)
+  p.check(Boolean(known) && known.faces.join() === '6,2' && known.spent === 1 && known.kept === 1 && Boolean(knownTicks) && known.theirWords && !known.restWords,
+    'with spent dice kept track of, the 6 ticks one of their Gift Dice and the 2 is kept, and the card says the GM gives them back, never a Rest', { known, knownTicks })
+
+  // None left: a warning in their words, and no dialog and no card.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDice.gift1': true, 'system.giftDice.gift2': true }), cook.id)
+  await page.evaluate(() => ui.notifications.clear())
+  const emptyAt = await page.evaluate(() => game.messages.contents.map(m => m.id))
+  await page.evaluate((id) => game.actors.get(id).sheet.bringToFront(), cook.id)
+  await cookSheet.locator(`[data-item-id="${cook.known}"] button[data-action="itemCast"]`).click()
+  const empty = await page.evaluate(async ({ id, before, ms }) => {
+    const want = game.i18n.format('PUMPKINCOACH.Npc.NoGiftDice', { name: game.actors.get(id).name })
+    let warned = false
+    let asked = false
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+      warned ||= [...document.querySelectorAll('#notifications .notification.warning')].some(n => (n.querySelector('p')?.textContent ?? n.textContent).trim() === want)
+      asked ||= Boolean(document.querySelector('.application.pc-dialog .pc-dice-picker'))
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const cards = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'spell').length
+    return { warned, asked, cards }
+  }, { id: cook.id, before: emptyAt, ms: scaled(2500) })
+  if (empty.asked) await page.locator('.application.pc-dialog button[data-action="cancel"]').last().click().catch(() => {})
+  p.check(empty.warned && !empty.asked && empty.cards === 0, 'with none of their Gift Dice left, a spell they know warns in their words and posts nothing', empty)
+
+  // None given at all (the GM's number at 0): the warning says the GM sets the number, not that their
+  // dice are spent; then the two dice come back for the casts below.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDiceGiven': 0 }), cook.id)
+  await until(page, (id) => !document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift1"]`) || null, cook.id, { timeout: 8000 })
+  await page.evaluate(() => ui.notifications.clear())
+  const noneAt = await page.evaluate(() => game.messages.contents.map(m => m.id))
+  await cookSheet.locator(`[data-item-id="${cook.known}"] button[data-action="itemCast"]`).click()
+  const none = await page.evaluate(async ({ id, before, ms }) => {
+    const want = game.i18n.format('PUMPKINCOACH.Npc.NoGiftDiceGiven', { name: game.actors.get(id).name })
+    let warned = false
+    let asked = false
+    const end = Date.now() + ms
+    while (Date.now() < end && !warned) {
+      warned ||= [...document.querySelectorAll('#notifications .notification.warning')].some(n => (n.querySelector('p')?.textContent ?? n.textContent).trim() === want)
+      asked ||= Boolean(document.querySelector('.application.pc-dialog .pc-dice-picker'))
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const cards = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'spell').length
+    return { warned, asked, cards }
+  }, { id: cook.id, before: noneAt, ms: scaled(2500) })
+  if (none.asked) await page.locator('.application.pc-dialog button[data-action="cancel"]').last().click().catch(() => {})
+  p.check(none.warned && !none.asked && none.cards === 0, 'with no Gift Dice given, a spell they know warns that the GM sets the number and posts nothing', none)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDiceGiven': 2 }), cook.id)
+  await until(page, (id) => Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift2"]`)) || null, cook.id, { timeout: 8000 })
+
+  // The ladle's own two dice, forced to a 6 and a 2: its chip reads 2 of 2, then 1 of 2, the 6 ticking one
+  // of its own and none of their Gift Dice; its Recharge, then shown, gives the die back and goes.
+  await cookDice()
+  const chipWords = await page.evaluate(() => [2, 1].map(left => game.i18n.format('PUMPKINCOACH.Magic.OwnDiceChip', { left, max: 2 })))
+  const chipBefore = await until(page, ({ id, item, want }) => {
+    const text = document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"] .pc-own-dice`)?.textContent.trim()
+    return text === want || null
+  }, { id: cook.id, item: cook.ladle, want: chipWords[0] }, { timeout: 8000 })
+  const giftWas = await page.evaluate((id) => JSON.stringify(game.actors.get(id)._source.system.giftDice), cook.id)
+  const ladleCast = await npcCast(cook.ladle, { n: 2, uniform: [0.001, 0.7], source: 'own' })
+  const relicSpent = ladleCast && await until(page, ({ id, item, gift, want }) => {
+    const a = game.actors.get(id)
+    const ticked = ['relic1', 'relic2'].filter(k => a.items.get(item)?.system.relicDice?.[k]).length
+    const row = document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"]`)
+    const recharge = Boolean(row?.querySelector('button[data-action="itemRecharge"]'))
+    return ticked === 1 && recharge && row.querySelector('.pc-own-dice')?.textContent.trim() === want ? { ticked, giftKept: JSON.stringify(a._source.system.giftDice) === gift } : null
+  }, { id: cook.id, item: cook.ladle, gift: giftWas, want: chipWords[1] }, { timeout: 10000 })
+  p.check(Boolean(chipBefore) && ladleCast?.faces.join() === '6,2' && !ladleCast.undo && Boolean(relicSpent?.giftKept),
+    "their ladle's own dice cast as hers do: its chip 2 of 2, the 6 ticks one of its own and none of their Gift Dice, the chip then 1 of 2, and no Undo record", { chipBefore, ladleCast, relicSpent })
+  await cookSheet.locator(`[data-item-id="${cook.ladle}"] button[data-action="itemRecharge"]`).click()
+  const recharged = await until(page, ({ id, item }) => {
+    const dice = game.actors.get(id).items.get(item)?.system.relicDice ?? {}
+    const row = document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"]`)
+    return !dice.relic1 && !dice.relic2 && row && !row.querySelector('button[data-action="itemRecharge"]') ? true : null
+  }, { id: cook.id, item: cook.ladle }, { timeout: 8000 })
+  p.check(Boolean(recharged), "its Recharge gives the ladle's own dice back, and goes", { recharged })
+
+  // The scroll: cast with no dialog and used up, its row faded with the Spent chip and Throw away, no cast left.
+  const scrollCast = await npcCast(cook.scroll, { dialog: false, source: 'scroll' })
+  const spentRow = scrollCast && await until(page, ({ id, item }) => {
+    const row = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-item[data-item-id="${item}"]`)
+    const uses = game.actors.get(id).items.get(item)?.system.uses?.value
+    return uses === 0 && row?.classList.contains('pc-spent') ? { tag: Boolean(row.querySelector('.pc-spent-tag')), throwAway: Boolean(row.querySelector('button.pc-throw-away')), cast: Boolean(row.querySelector('button[data-action="itemCast"]')) } : null
+  }, { id: cook.id, item: cook.scroll }, { timeout: 10000 })
+  p.check(Boolean(scrollCast) && !scrollCast.undo && spentRow?.tag && spentRow.throwAway && !spentRow.cast,
+    'their scroll casts with no dialog and is spent: its row faded, with the Spent chip and Throw away, and no cast left', { scrollCast, spentRow })
+
+  // Into the grimoire: the spell they know written into their grimoire as a page, the loose spell used up.
+  await page.evaluate((id) => game.actors.get(id).sheet.bringToFront(), cook.id)
+  await cookSheet.locator(`[data-item-id="${cook.known}"] button[data-action="itemInto"]`).click()
+  const into = await until(page, ({ id, book, known, tag }) => {
+    const a = game.actors.get(id)
+    const pages = a.items.get(book)?.system.spells ?? []
+    return !a.items.has(known) && pages.some(pg => pg.name === `Stir ${tag}`) ? { pages: pages.length } : null
+  }, { id: cook.id, book: cook.book, known: cook.known, tag: PROBE_TAG }, { timeout: 10000 })
+  p.check(into?.pages === 2, 'Into the grimoire writes the spell they know into their grimoire as a page and uses the loose spell up', into)
+
+  // World spells dropped onto their grimoire (npc-sheet.mjs _onDropItem, magic.mjs writeIn): onto its row,
+  // then onto one of its page folds, each written in as a page and never embedded as a loose spell, the
+  // world's spell copied and kept. A page's fold opened stays open over a render (core's details[data-sync]).
+  const written = await page.evaluate(async ({ id, book, tag, ms }) => {
+    const a = game.actors.get(id)
+    const wait = n => new Promise(resolve => setTimeout(resolve, n))
+    const root = () => document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await wait(100); return Boolean(fn()) }
+    // A drop whose target is inside the row or the fold: the sheet finds the thing it lands on from it.
+    const dropOn = (el, spell) => {
+      const event = new DragEvent('drop')
+      Object.defineProperty(event, 'target', { value: el })
+      return a.sheet._onDropItem(event, spell)
+    }
+    const pages = () => (a.items.get(book)?.system.spells ?? []).map(pg => pg.name)
+    const folds = () => root()?.querySelectorAll(`details.pc-page[data-page-of="${book}"]`).length ?? 0
+    const made = [
+      await foundry.documents.Item.create({ name: `Whisk Charm ${tag}`, type: 'spell', system: { range: 'Close', description: '<p>The whisk hums.</p>' } }),
+      await foundry.documents.Item.create({ name: `Pan Chant ${tag}`, type: 'spell', system: { range: 'Close', description: '<p>The pan rings.</p>' } })
+    ]
+    try {
+      await until(() => folds() === pages().length)
+      const row = root()?.querySelector(`.pc-npc-item[data-item-id="${book}"] .pc-npc-name`)
+      if (row) await dropOn(row, made[0])
+      const onRow = Boolean(row) && await until(() => pages().includes(made[0].name) && folds() === pages().length)
+      const fold = root()?.querySelector(`details.pc-page[data-page-of="${book}"] summary`)
+      if (fold) await dropOn(fold, made[1])
+      const onPage = Boolean(fold) && await until(() => pages().includes(made[1].name) && folds() === pages().length)
+      const loose = a.items.filter(i => i.type === 'spell' && made.some(s => s.name === i.name)).length
+      const kept = made.every(s => game.items.has(s.id))
+      // A fold opened, then the sheet drawn again: it stays open.
+      const open = root()?.querySelector(`details.pc-page[data-page-of="${book}"]`)
+      const key = open?.dataset.sync ?? ''
+      if (open) open.open = true
+      await a.sheet.render()
+      await wait(300)
+      const stays = Boolean(open) && await until(() => root()?.querySelector(`details.pc-page[data-sync="${key}"]`)?.open === true)
+      return { onRow, onPage, loose, kept, stays, pages: pages().length, folds: folds() }
+    } finally {
+      for (const s of made) await s.delete().catch(() => {})
+    }
+  }, { id: cook.id, book: cook.book, tag: PROBE_TAG, ms: scaled(8000) })
+  p.check(written.onRow && written.onPage && written.loose === 0 && written.kept && written.pages === 4,
+    "a world spell dropped onto their grimoire's row, or onto one of its pages, is written in as a page, never a loose spell, and the world's is kept", written)
+  p.check(written.stays, "a page's fold opened under their grimoire stays open when the sheet is drawn again", { stays: written.stays })
+
+  // A Magic Mishap on their grimoire's cast, two dice forced to 5s (whose Mishap would ask a Princess for
+  // an Ailment): the card shows the doubles, keeps no follow-ups and draws no button; both 5s are spent.
+  await cookDice({ 'system.sapped': false })
+  const fives = await npcCast(cook.book, { n: 2, uniform: [0.2], source: 'grimoire' })
+  const fivesSpent = fives && await until(page, (id) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === 2 || null, cook.id, { timeout: 8000 })
+  p.check(Boolean(fives) && fives.faces.join() === '5,5' && fives.doubles && fives.follow === 0 && fives.followDrawn === 0 && !fives.undo && Boolean(fivesSpent),
+    "a Magic Mishap on their grimoire's cast shows the doubles but keeps no follow-ups and draws no button, and both 5s are spent", { fives, fivesSpent })
+  // A card spoken by them that carries follow-ups all the same (a forged flag): none is drawn, and its
+  // follow-up run by hand changes nothing.
+  const forgedFollow = await page.evaluate(async ({ id, mc, ms }) => {
+    const a = game.actors.get(id)
+    const Message = foundry.utils.getDocumentClass('ChatMessage')
+    const was = a._source.system.ailments.weary
+    const m = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }] } } })
+    try {
+      const end = Date.now() + ms
+      while (Date.now() < end && !document.querySelector(`[data-message-id="${m.id}"] .pc-chat-probe`)) await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 300))
+      const drawn = Boolean(document.querySelector(`[data-message-id="${m.id}"] .pc-chat-probe`))
+      const follow = document.querySelectorAll(`[data-message-id="${m.id}"] .pc-mishap-follow`).length
+      const ran = await (await import(mc)).runFollowUp(m, 0)
+      return { drawn, follow, ran: ran === null || ran === undefined ? null : 'ran', weary: a._source.system.ailments.weary === was, done: Boolean(m.getFlag('pumpkin-coach', 'followDone0')) }
+    } finally {
+      await m.delete()
+    }
+  }, { id: cook.id, mc: systemScript('sheet/mishap-card.mjs'), ms: scaled(8000) })
+  p.check(forgedFollow.drawn && forgedFollow.follow === 0 && forgedFollow.ran === null && forgedFollow.weary && !forgedFollow.done,
+    'a card of theirs carrying follow-ups all the same draws none, and running one changes nothing', forgedFollow)
+
+  // Double 3s on their cast (core page 54): the Mishap saps them, the box ticked and the cast's own 3s
+  // spent too, the card saying so in their words, and their ladle's chip sapped with them.
+  await cookDice({ 'system.sapped': false })
+  const threes = await npcCast(cook.book, { n: 2, uniform: [0.55], source: 'grimoire' })
+  const sappedNpc = threes && await until(page, ({ id, item }) => {
+    const a = game.actors.get(id)
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const chip = el?.querySelector(`[data-item-id="${item}"] .pc-own-dice.pc-sapped`)
+    const box = el?.querySelector('.pc-npc-gift input[name="system.sapped"]')?.checked
+    const ticked = Object.values(a.system.giftDice).filter(Boolean).length
+    return a.system.sapped && ticked === 2 && chip && box ? { ticked } : null
+  }, { id: cook.id, item: cook.ladle }, { timeout: 10000 })
+  p.check(Boolean(threes) && threes.faces.join() === '3,3' && threes.sappedNow && threes.theirWords && Boolean(sappedNpc),
+    "double 3s on their cast sap them: the box ticked, both 3s spent, the card says so in their words, and their ladle's chip is sapped", { threes, sappedNpc })
+
+  // An apron that gives a Gift Die, carried while they wear no body armor, gives them the extra die, drawn
+  // with a lock; a lid named a shield takes nothing away, a pan of Armor 1 does.
+  await cookDice({ 'system.sapped': false, 'system.giftDiceGiven': 1 })
+  const apron = await page.evaluate(async ({ id, tag, rolls, ms }) => {
+    const a = game.actors.get(id)
+    const { giftKeys } = await import(rolls)
+    const root = () => document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const until = async fn => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await new Promise(resolve => setTimeout(resolve, 100)); return Boolean(fn()) }
+    const extraBox = () => root()?.querySelector('.pc-npc-gift input[name="system.giftDice.extraGift"]')
+    const rowOf = item => root()?.querySelector(`[data-item-id="${item.id}"]`)
+    const made = []
+    const make = async (name, system) => {
+      const [item] = await a.createEmbeddedDocuments('Item', [{ name, type: 'item', system }])
+      made.push(item)
+      return item
+    }
+    try {
+      const apron = await make(`Apron ${tag}`, { giftDie: true })
+      const given = await until(() => rowOf(apron) && extraBox()?.closest('label')?.querySelector('.fa-lock')) && giftKeys(a).join() === 'gift1,extraGift' && a.system.extraDice?.fromItem === true
+      const lid = await make(`Lid shield ${tag}`, { armor: 1 })
+      const shield = await until(() => rowOf(lid) && extraBox()) && giftKeys(a).join() === 'gift1,extraGift'
+      const pan = await make(`Pan armor ${tag}`, { armor: 1 })
+      const armored = await until(() => rowOf(pan) && !extraBox()) && giftKeys(a).join() === 'gift1' && a.system.extraDice?.fromItem === false
+      return { given, shield, armored }
+    } finally {
+      const left = made.map(i => i.id).filter(x => a.items.has(x))
+      if (left.length) await a.deleteEmbeddedDocuments('Item', left)
+    }
+  }, { id: cook.id, tag: PROBE_TAG, rolls: systemScript('sheet/rolls.mjs'), ms: scaled(8000) })
+  p.check(apron.given && apron.shield && apron.armored, 'an apron that gives a Gift Die gives them the extra die, with a lock, while they wear no body armor: a shield keeps it, armor takes it away', apron)
+
+  // A goodie they carry (goodies.mjs bakeGoodie): its cast eats it, the spell's card posted with no Undo record.
+  const goodieId = await page.evaluate(async ({ id, goodies }) => (await (await import(goodies)).bakeGoodie(game.actors.get(id), { spell: { name: 'Ladle Light', range: '', save: '', text: '' }, sum: 4, dice: 1 }))?.id ?? null, { id: cook.id, goodies: systemScript('sheet/goodies.mjs') })
+  const goodieRow = goodieId && await until(page, ({ id, item }) => Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"] button[data-action="itemCast"]`)) || null, { id: cook.id, item: goodieId }, { timeout: 8000 })
+  const eaten = goodieRow ? await npcCast(goodieId, { dialog: false, source: 'goodie' }) : null
+  const goodieGone = eaten && await until(page, ({ id, item }) => !game.actors.get(id).items.has(item) || null, { id: cook.id, item: goodieId }, { timeout: 8000 })
+  p.check(Boolean(eaten) && !eaten.undo && !eaten.undoButton && Boolean(goodieGone), 'a goodie they carry is eaten: the spell card posted with no Undo record, the goodie gone', { goodieRow, eaten, goodieGone })
+
+  // A player who owns them: no number to set, and no block while they have no dice and are not Sapped;
+  // two boxes once the GM gives two. A number slipped into their form beside a tick is dropped, the tick kept.
+  const cookOwner = await probeUser(p, page, 'npc-owner')
+  await cookDice({ [`ownership.${cookOwner.id}`]: 3, 'system.giftDiceGiven': 0, 'system.sapped': false })
+  const player = await p.pageAs(cookOwner.name)
+  await player.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), cook.id)
+  await player.locator(`.pc-npc-sheet[id*="${cook.id}"]`).waitFor({ state: 'visible', timeout: scaled(15000) })
+  const unshown = await player.evaluate((id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    return { block: Boolean(el?.querySelector('.pc-npc-gift')), number: Boolean(el?.querySelector('input[name="system.giftDiceGiven"]')), editable: Boolean(game.actors.get(id).sheet.isEditable) }
+  }, cook.id)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDiceGiven': 2 }), cook.id)
+  const shownTwo = await until(player, (id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const boxes = el?.querySelectorAll('.pc-npc-gift input[name^="system.giftDice."]').length ?? 0
+    return boxes === 2 ? { boxes, number: Boolean(el.querySelector('input[name="system.giftDiceGiven"]')) } : null
+  }, cook.id, { timeout: 10000 })
+  p.check(unshown.editable && !unshown.block && !unshown.number && Boolean(shownTwo) && !shownTwo.number,
+    "a player who owns them sees no Gift Dice block while they have none, then two boxes once the GM gives two, and never the GM's number", { unshown, shownTwo })
+  await player.evaluate((id) => {
+    const el = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const tick = el?.querySelector('input[name="system.giftDice.gift1"]')
+    const input = document.createElement('input')
+    input.type = 'number'
+    input.name = 'system.giftDiceGiven'
+    input.value = '4'
+    el?.querySelector('.window-content')?.append(input)
+    if (tick) tick.checked = true
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, cook.id)
+  const slipped = await until(page, (id) => {
+    const s = game.actors.get(id)._source.system
+    return s.giftDice.gift1 === true ? { given: s.giftDiceGiven } : null
+  }, cook.id, { timeout: 10000 })
+  p.check(slipped?.given === 2, "a number a player slips into the form is dropped, the GM's kept, while the tick beside it is written", slipped)
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)

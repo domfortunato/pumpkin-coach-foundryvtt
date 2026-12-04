@@ -7,9 +7,11 @@
       Virtues page's: the stylesheet hides it while another page is open; a Limited viewer, who has
       the Story page alone, keeps it (pc-head-always) without the Heart Dice. Under the portrait, her Gift,
       glowing in the theme's colour, opens the Gifts page (the user's ask, 2026-12-01). The dice are on
-      the rail. --}}
-{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die">
-  <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}} aria-label="{{label}}">
+      the rail. A spent Bonus or Self-Care die is held for a player while the GM's Self-Care award is
+      off (the maintainer's ruling, 2026-12-04): disabled, so the form never sends it, greyed, and
+      its tip says only the GM gives it back. --}}
+{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die{{#if held}} pc-die-held{{/if}}"{{#if held}} data-pc-tip="heartSpentHeld"{{/if}}>
+  <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}}{{#if held}} disabled{{/if}} aria-label="{{label}}">
   <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
 </label>{{/inline}}
 <header class="pc-head{{#if limited}} pc-head-always{{/if}}">

@@ -6,11 +6,11 @@
  * and damage roll. The cards are the system's own templates and classes (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { GIFT_DICE, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
+import { hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
 import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
-import { giftSpent, heartGroups, sapsFrom, spendPatch, unspentOf, usableKeys } from './dice-track.mjs'
+import { giftKeysOf, giftSpent, heartGroups, sapsFrom, spendPatch, unspentOf } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
@@ -97,7 +97,8 @@ export const heartSources = system => heartGroups({ level: levelOf(system), gift
 
 /** The boxes of one row of dice she has, in box order; spent from the end (dice-track.mjs). */
 export const heartKeys = actor => Object.values(heartSources(actor.system)).flat()
-export const giftKeys = actor => usableKeys(GIFT_DICE, levelOf(actor.system), hasExtra(actor.system, 'gift'))
+/** Her Gift Dice by her level, anyone else's as the GM gave them (dice-track.mjs giftKeysOf). */
+export const giftKeys = actor => giftKeysOf(actor?.type, actor?.system)
 
 /** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))

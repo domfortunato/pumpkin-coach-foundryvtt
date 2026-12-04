@@ -24,6 +24,14 @@ export const CARE_HEART = ['care1', 'care2', 'care3', 'care4', 'care5']
 export const MAX_SELF_CARE = CARE_HEART.length
 export const HEART_DICE = [...LEVEL_HEART, BONUS_HEART, ...CARE_HEART]
 export const GIFT_DICE = ['gift1', 'gift2', 'gift3', 'gift4', 'extraGift']
+/**
+ * The most Gift Dice a Game Master gives a character who is no Princess (NpcData.giftDiceGiven; the
+ * maintainer's ruling, 2026-12-04; docs/design.md, Magic for anyone who is no Princess): the four
+ * numbered boxes, as a Princess has at level 4. Their extra box is Robes & Hats' alone.
+ */
+export const MAX_GIVEN_GIFT = 4
+/** How many Gift Dice the GM gave a character who is no Princess: `giftDiceGiven`, 0 to 4. */
+export const givenGiftOf = system => Math.max(0, Math.min(MAX_GIVEN_GIFT, Math.round(Number(system?.giftDiceGiven) || 0)))
 export const AILMENTS = ['weary', 'woozy', 'befuddled']
 
 /**
@@ -160,6 +168,23 @@ export const armorFrom = (items, override = null, { gift = '', level = 1 } = {})
   const fromGift = body.length ? 0 : giftArmor(gift, level)
   const value = Math.min(ARMOR_MAX, Math.max(total, fromGift))
   return { value: set ? Math.max(0, Math.trunc(Number(override))) : value, worn: value, overridden: set, fromGift: fromGift > total }
+}
+
+/**
+ * The `armor.override` to write when her Armor is set to a number by the shield's − and + steps or
+ * from a token (docs/design.md, A Princess's Armor): the number, never below 0, or null when it lands
+ * on what she wears (`worn`, armorFrom's), so she goes back to automatic rather than keeping a value
+ * typed over that equals it. Undefined when the write would change nothing (`override`, the stored
+ * one). Pure.
+ * @param {number} next
+ * @param {{worn?: number, override?: number|null}} armor
+ * @returns {number|null|undefined}
+ */
+export const armorOverrideFor = (next, { worn = 0, override = null } = {}) => {
+  const n = Math.max(0, Math.trunc(Number(next)) || 0)
+  const write = n === (Number(worn) || 0) ? null : n
+  const stored = override === null || override === undefined || override === '' ? null : Number(override)
+  return write === stored ? undefined : write
 }
 
 /** A shield, by the plain word in its name: carried, it is no armor worn. */

@@ -152,12 +152,12 @@ test('the digest notices an edit and ignores key order and flags', () => {
 describe('the digest across versions', () => {
   // Invented models: what core would fill in for a missing field.
   const initial = (doc, type) => ({
-    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '', curses: [] },
+    'Actor.npc': { hp: { value: 5, max: 5 }, notes: '', curses: [], giftDiceGiven: 0, giftDice: { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false }, sapped: false },
     'Item.item': { roll: { diceSize: '' }, weight: 0, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [], goodie: { sum: 0, dice: 0 } }
   })[`${doc}.${type}`]
   const old = { name: 'Mug', type: 'npc', img: 'x.svg', system: { hp: { value: 1, max: 1 }, notes: '' }, items: [{ name: 'Slosh', type: 'item', system: { roll: { diceSize: 'd4' }, weight: 0 } }] }
   // The same character once core has filled in the fields added since 0.1.0.
-  const now = { ...old, system: { ...old.system, curses: [] }, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [], goodie: { sum: 0, dice: 0 } } }] }
+  const now = { ...old, system: { ...old.system, curses: [], giftDiceGiven: 0, giftDice: { gift1: false, gift2: false, gift3: false, gift4: false, extraGift: false }, sapped: false }, items: [{ ...old.items[0], system: { ...old.items[0].system, grimoire: false, giftDie: false, magic: { dice: 0, recharge: '' }, spells: [], goodie: { sum: 0, dice: 0 } } }] }
 
   test('a field added at its initial value changes nothing; one set does', () => {
     expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))
@@ -173,5 +173,16 @@ describe('the digest across versions', () => {
     const set = { ...now, items: [{ ...now.items[0], system: { ...now.items[0].system, magic: { dice: 2, recharge: '' } } }] }
     expect(firstActorDigest(set, initial)).not.toBe(sealed)
     expect(firstActorDigest({ ...now, system: { ...now.system, curses: [3] } }, initial)).not.toBe(sealed)
+  })
+
+  test("the Gift Dice a GM gives and Sapped (NPC magic) leave 0.1.0's seal matching until one is set", () => {
+    const sealed = actorDigest(old)
+    expect(firstActorDigest(now, initial)).toBe(sealed)
+    expect(actorDigest(now, initial)).toBe(actorDigest(old, initial))
+    for (const set of [{ giftDiceGiven: 2 }, { giftDice: { ...now.system.giftDice, gift1: true } }, { sapped: true }]) {
+      const changed = { ...now, system: { ...now.system, ...set } }
+      expect(firstActorDigest(changed, initial), JSON.stringify(set)).not.toBe(sealed)
+      expect(actorDigest(changed, initial), JSON.stringify(set)).not.toBe(actorDigest(now, initial))
+    }
   })
 })

@@ -73,18 +73,24 @@ const levelUpView = (data, { L, F, list }) => {
 /** What a meal line says: the food eaten, or that she had none. */
 const mealLine = (meal, { F, L }) => meal ? F('PUMPKINCOACH.Rest.Ate', { food: meal }) : L('PUMPKINCOACH.Rest.NoFood')
 
-/** A kept-track roll's line: what it spent until a Rest, and any it could not tick. */
-const spentLines = (data, { F }, key) => {
+/**
+ * A kept-track roll's line: what it spent until a Rest, and any it could not tick. `shortLine` words
+ * the dice it could not tick for a card of anyone who is no Princess (a count, so a plural string).
+ */
+const spentLines = (data, { F }, key, shortLine = null) => {
   if (data.spent === undefined || data.spent === null) return []
   const lines = [F(key, { spent: data.spent, kept: data.kept ?? 0 })]
-  if (data.short > 0) lines.push(F('PUMPKINCOACH.Sheet.Roll.Short', { short: data.short }))
+  if (data.short > 0) lines.push(shortLine ? shortLine(data.short) : F('PUMPKINCOACH.Sheet.Roll.Short', { short: data.short }))
   return lines
 }
 
-/** A sapped roll's lines (core page 54): a 3 used up too, and, when this roll sapped her, that she is now. */
-const sappedLines = (data, { L }) => [
+/**
+ * A sapped roll's lines (core page 54): a 3 used up too, and, when this roll sapped her, that she is
+ * now; `nowKey` words that for anyone who is no Princess.
+ */
+const sappedLines = (data, { L }, nowKey = 'PUMPKINCOACH.Sheet.Roll.SappedNow') => [
   ...(data.sapped ? [L('PUMPKINCOACH.Sheet.Roll.Sapped')] : []),
-  ...(data.sappedNow ? [L('PUMPKINCOACH.Sheet.Roll.SappedNow')] : [])
+  ...(data.sappedNow ? [L(nowKey)] : [])
 ]
 
 /**
@@ -175,12 +181,15 @@ export const cardView = (name, data, i18n) => {
       return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.GiftDiceN', data.n), ability, goodie: data.goodie ? F('PUMPKINCOACH.Goodie.Baked', { goodie: data.goodie, sum: data.sum ?? 0 }) : '', doubled: doubled.length ? list(doubled) : null, mishaps, unread: mishaps.some(m => !m.mishap), lines: spentLines(data, i18n, data.sapped ? 'PUMPKINCOACH.Sheet.Roll.GiftSpentSapped' : 'PUMPKINCOACH.Sheet.Roll.GiftSpent'), sappedLines: sappedLines(data, i18n) }
     }
     // A spell cast (sheet/magic.mjs): the spell's words are the GM's own, kept as they are; a [DICE]
-    // range is the reader's word for how far the dice cast reach.
+    // range is the reader's word for how far the dice cast reach. A cast by anyone who is no Princess
+    // (`npc`) words their Gift Dice as theirs, given back by the GM, not by a Rest they do not have.
     case 'spell': {
       const doubled = Array.isArray(data.doubled) ? data.doubled : []
       const mishaps = Array.isArray(data.mishaps) ? data.mishaps : []
       const sapped = data.sapped ? 'Sapped' : ''
-      const spentKey = data.source === 'own' ? `PUMPKINCOACH.Magic.OwnSpent${sapped}` : data.source === 'scroll' ? 'PUMPKINCOACH.Magic.ScrollUsed' : `PUMPKINCOACH.Sheet.Roll.GiftSpent${sapped}`
+      const npc = Boolean(data.npc)
+      const giftKey = npc ? `PUMPKINCOACH.Magic.NpcSpent${sapped}` : `PUMPKINCOACH.Sheet.Roll.GiftSpent${sapped}`
+      const spentKey = data.source === 'own' ? `PUMPKINCOACH.Magic.OwnSpent${sapped}` : data.source === 'scroll' ? 'PUMPKINCOACH.Magic.ScrollUsed' : giftKey
       const range = isDiceRange(data.range) ? L(`PUMPKINCOACH.Magic.Range.${diceRangeKey(data.n)}`) : String(data.range ?? '')
       return {
         spell: data.spell ?? '',
@@ -193,8 +202,8 @@ export const cardView = (name, data, i18n) => {
         doubled: doubled.length ? list(doubled) : null,
         mishaps,
         unread: mishaps.some(m => !m.mishap),
-        lines: spentLines(data, i18n, spentKey),
-        sappedLines: sappedLines(data, i18n)
+        lines: spentLines(data, i18n, spentKey, npc ? short => P('PUMPKINCOACH.Magic.NpcShort', short) : null),
+        sappedLines: npc ? sappedLines(data, i18n, 'PUMPKINCOACH.Magic.NpcSappedNow') : sappedLines(data, i18n)
       }
     }
     // A Rest and a Picnic (sheet/rest.mjs): her Heart Points, the dice, the meal, the Ailments.

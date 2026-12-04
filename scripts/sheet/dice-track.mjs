@@ -8,7 +8,7 @@
  * Self-Care dice stay spent; system-fields.mjs LEVEL_HEART).
  */
 import { itemKind, usesOf } from '../chargen/order.mjs'
-import { BONUS_HEART, CARE_HEART, LEVEL_HEART, MAX_SELF_CARE } from '../system-fields.mjs'
+import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasExtra, levelOf } from '../system-fields.mjs'
 
 /** The numbered boxes, before the extra one. */
 const NUMBERED = 4
@@ -23,6 +23,23 @@ const NUMBERED = 4
 export const usableKeys = (keys, level, extra = false) => {
   const numbered = keys.slice(0, NUMBERED).slice(0, Math.max(1, Math.min(NUMBERED, Math.round(Number(level) || 1))))
   return extra ? [...numbered, ...keys.slice(NUMBERED, NUMBERED + 1)] : numbered
+}
+
+/**
+ * The Gift Dice boxes of anyone (rolls.mjs giftKeys), in box order. A Princess's by her level
+ * (usableKeys). Anyone else's by the number the Game Master gave them (the maintainer's ruling,
+ * 2026-12-04: "GM should be able to just assign gift dice to a character"; docs/design.md, Magic for
+ * anyone who is no Princess): never by level, and none at 0. Each has the extra box while they have
+ * it (system-fields.mjs hasExtra: a grant on her sheet, or Robes & Hats worn with no body armor,
+ * worked out by the model's prepareDerivedData), so `system` must be the prepared data, never `_source`.
+ * @param {string} type    the actor's type
+ * @param {object} system  its prepared system data
+ */
+export const giftKeysOf = (type, system) => {
+  const extra = hasExtra(system, 'gift')
+  if (type === 'character') return usableKeys(GIFT_DICE, levelOf(system), extra)
+  const given = GIFT_DICE.slice(0, givenGiftOf(system))
+  return extra ? [...given, GIFT_DICE[NUMBERED]] : given
 }
 
 /**

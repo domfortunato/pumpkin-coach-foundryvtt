@@ -38,7 +38,8 @@ structure that would break on Foundry 15; the module repository is discontinued.
   `foundry.documents.collections.Actors/Items.registerSheet` as each type's default. Core has no v14
   sheet to unregister, and naming the old ones would break when they are removed. The Princess sheet
   (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
-  Princess (the SAVE to test, Heart Points, armor, level, Ailments, things, features, notes);
+  Princess (the SAVE to test, Heart Points, armor, level, Ailments, curses, the Gift Dice the GM
+  gives them, things and spells with the Purse's magic, features, notes);
   `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row);
   `sheet/pile-sheet.mjs` for an Item Pile (what it holds and its notes). The
   plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme, so they are
