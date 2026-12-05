@@ -1,7 +1,7 @@
 /**
- * How the sheet finds a Gift's own tables and reads Gift Dice: pure functions, tested in Node. The
- * tables are the GM's (rulebook/world-tables.mjs flags them `family`, `gift` and `giftKey`); no
- * Gift's text lives here (CLAUDE.md, Content policy).
+ * How the sheet finds a Gift's own tables, reads Gift Dice and picks what a Gift ability's share
+ * posts: pure functions, tested in Node. The tables are the GM's (rulebook/world-tables.mjs flags
+ * them `family`, `gift` and `giftKey`); no Gift's text lives here (CLAUDE.md, Content policy).
  */
 import { markedBlocks } from '../rulebook/marks.mjs'
 
@@ -99,4 +99,21 @@ export const introOf = (description, name) => {
   const head = String(name ?? '').trim()
   if (!head || !text.toLowerCase().startsWith(head.toLowerCase())) return text
   return text.slice(head.length).replace(/^[\s.:;,-]+/, '')
+}
+
+/**
+ * What a share icon on the Gifts page posts (rolls.mjs postAbility), from the Gift's view
+ * (gift-view.mjs) as it stands: `ref` is the icon's `data-ability`, 'intro' for the Gift's own
+ * words, 'innate:N' or 'special:N' for the Nth row of its abilities, a Special Ability only once
+ * unlocked. A row with no name posts its words as the name. `{ name, text, kindKey }`, the kind a
+ * language key; null for no view, a locked or missing row, or a ref of no kind.
+ */
+export const abilityToShare = (view, ref) => {
+  if (!view) return null
+  const [group, at] = String(ref ?? '').split(':')
+  if (group === 'intro') return { name: view.name ?? '', text: view.intro, kindKey: 'PUMPKINCOACH.Sheet.Gift' }
+  const row = (group === 'innate' ? view.innate : group === 'special' ? view.special : [])[Number(at)]
+  if (!row || (group === 'special' && !row.unlocked)) return null
+  const kindKey = group === 'innate' ? 'PUMPKINCOACH.Sheet.Innate' : 'PUMPKINCOACH.Sheet.SpecialAbilities'
+  return { name: row.name || row.text, text: row.name ? (row.marked ?? row.text) : '', kindKey }
 }

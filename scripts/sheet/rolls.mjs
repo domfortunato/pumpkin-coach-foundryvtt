@@ -6,11 +6,11 @@
  * and damage roll. The cards are the system's own templates and classes (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
+import { rollFormula } from '../system-fields.mjs'
 import { D20, attackOutcome, attackVirtue, critFormula, d20Outcome, modeButtons } from './attack.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
-import { giftKeysOf, heartGroups, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
+import { diceUpdate, giftKeys, heartKeys, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
@@ -18,7 +18,7 @@ import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 import { postRollCard, rollCard, speakerOf } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
-import { usesOf } from '../chargen/order.mjs'
+import { usesOf } from './uses-rules.mjs'
 import { plural } from '../i18n.mjs'
 import { withUndo, withUndoFor } from '../chat/undo.mjs'
 
@@ -73,17 +73,6 @@ export const selfCareSettable = (user = game.user) => Boolean(user?.isGM) || sel
 
 /** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
-
-/** Her Heart Dice by source (dice-track.mjs heartGroups): Level, Bonus, Self-Care. */
-export const heartSources = system => heartGroups({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOf(system) })
-
-/** The boxes of one row of dice she has, in box order; spent from the end (dice-track.mjs). */
-export const heartKeys = actor => Object.values(heartSources(actor.system)).flat()
-/** Her Gift Dice by her level, anyone else's as the GM gave them (dice-track.mjs giftKeysOf). */
-export const giftKeys = actor => giftKeysOf(actor?.type, actor?.system)
-
-/** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
-export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
 
 /**
  * A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20

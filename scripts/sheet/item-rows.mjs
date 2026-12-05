@@ -43,7 +43,7 @@ export const diceMarks = (left, max, { own, sapped }) => {
 
 /**
  * The actor's own Gift Dice as a grimoire's row shows them (it casts with them): `keys` the boxes
- * they have (rolls.mjs giftKeys), `system` their data with its ticks and Sapped box.
+ * they have (dice-track.mjs giftKeys), `system` their data with its ticks and Sapped box.
  */
 export const ownerDiceMarks = (system, keys) => diceMarks(unspentOf(system?.giftDice, keys), keys.length, { own: false, sapped: Boolean(system?.sapped) })
 

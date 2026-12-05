@@ -12,11 +12,11 @@
  */
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, LEVEL_HEART } from '../system-fields.mjs'
-import { serial } from '../serial.mjs'
-import { healed, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
+import { diceUpdate, healed, heartKeys, heartSources, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
+import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
-import { diceUpdate, heartKeys, heartSources, pickerField } from './rolls.mjs'
+import { pickerField } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 import { spoilGoodies } from './goodies.mjs'
@@ -83,7 +83,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
+  return hpQueue(actor, () => withUndo(async () => {
     const sys = actor.system
     const hp = Number(sys.hp?.value) || 0
     const max = Number(sys.hp?.max) || 0
@@ -131,7 +131,7 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
+  return hpQueue(actor, () => withUndo(async () => {
     const sys = actor.system
     const left = unspentOf(sys.heartDice, heartKeys(actor))
     const dice = Math.max(0, Math.min(left, Math.round(Number(answer.dice) || 0)))

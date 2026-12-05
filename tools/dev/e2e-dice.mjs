@@ -43,10 +43,10 @@ try {
     input.value = '3'
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  const care = await until(page, async ({ id, rolls }) => {
+  const care = await until(page, async ({ id, diceTrack }) => {
     const a = game.actors.get(id)
     if (a.system.selfCare !== 3) return null
-    const { heartKeys } = await import(rolls)
+    const { heartKeys } = await import(diceTrack)
     const keys = heartKeys(a)
     const drawn = document.querySelectorAll('.pc-sheet .pc-heart-die').length
     if (drawn !== keys.length) return null
@@ -57,7 +57,7 @@ try {
       want: keys.filter(k => !a.system.heartDice?.[k]).length,
       levelLabel: Boolean(document.querySelector('.pc-sheet .pc-heart-level .pc-heart-glabel'))
     }
-  }, { id, rolls: systemScript('sheet/rolls.mjs') }, { timeout: 8000 })
+  }, { id, diceTrack: systemScript('sheet/dice-track.mjs') }, { timeout: 8000 })
   p.check(careInput && Boolean(care) && care.careDrawn === 3 && care.lastThree === 'care1,care2,care3' && care.levelLabel,
     'with the Self-Care award on, a count of 3 draws three Self-Care dice in their own group at the end of her pool', care)
   // The dice an earlier roll spent stay spent: only the die this roll spends counts.

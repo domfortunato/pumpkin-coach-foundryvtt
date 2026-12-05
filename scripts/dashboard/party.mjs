@@ -12,13 +12,14 @@
  * as the sheet's own boxes do not.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, isWorldWriter, mayWriteWorld } from '../constants.mjs'
-import { itemKind, usesOf } from '../chargen/order.mjs'
+import { itemKind } from '../chargen/order.mjs'
+import { usesOf } from '../sheet/uses-rules.mjs'
 import { coinsOf } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { diceUpdate, giftKeys, heartKeys, selfCareOpen } from '../sheet/rolls.mjs'
-import { restPatch } from '../sheet/dice-track.mjs'
+import { selfCareOpen } from '../sheet/rolls.mjs'
+import { diceUpdate, giftKeys, heartKeys, restPatch } from '../sheet/dice-track.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'

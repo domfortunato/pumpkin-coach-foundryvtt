@@ -115,7 +115,7 @@ try {
       }
     }, { pileId: landed.pileId, itemId: landed.itemId }, { timeout: 10000 })
     p.check(seen?.where === 'under the stairs' && !seen.del && !seen.add, 'the player reads the pile, the note beside the thing, and cannot delete from it or add to it', seen)
-    // Their Edit on its row still opens the thing's own sheet, read-only (pile-sheet.mjs: Edit is no owner's
+    // Their Edit on its row still opens the thing's own sheet, read-only (plain-sheet.mjs: Edit is no owner's
     // act, and the render enables it again after core disables every button of a sheet its viewer cannot edit).
     await player.evaluate((id) => game.actors.get(id).sheet.bringToFront(), landed.pileId)
     const editClicked = await player.locator(`.pc-pile-sheet[id*="${landed.pileId}"] [data-item-id="${landed.itemId}"] [data-action="itemEdit"]`)

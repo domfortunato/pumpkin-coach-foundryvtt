@@ -15,19 +15,19 @@
  * scroll), taking a page out, and a thing's recharge.
  *
  * Anyone who is no Princess casts as she does (the maintainer's ruling, 2026-12-04; docs/design.md,
- * Magic for anyone who is no Princess), with the Gift Dice the GM gave them (rolls.mjs giftKeys), but
+ * Magic for anyone who is no Princess), with the Gift Dice the GM gave them (dice-track.mjs giftKeys), but
  * their card keeps no Undo record and carries no Mishap follow-ups, and words their dice as theirs.
  */
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { serial } from '../serial.mjs'
 import { ALL_SPECS } from '../rulebook/catalogue.mjs'
-import { sapOutcome, spendPatch } from './dice-track.mjs'
+import { diceUpdate, giftKeys, sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
 import { postRollCard } from './roll-cards.mjs'
-import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
+import { pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers, pickerValue } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 import { damageOn, traumaHint } from './damage.mjs'

@@ -14,11 +14,11 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { QUERIES, queryUser, registerQueries } from '../give/relay.mjs'
 import { serial } from '../serial.mjs'
-import { spendPatch, unspentOf } from './dice-track.mjs'
+import { diceUpdate, heartKeys, spendPatch, unspentOf } from './dice-track.mjs'
 import { helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
 import { dialogClasses } from './theme.mjs'
 import { postRollCard, rollCard } from './roll-cards.mjs'
-import { diceUpdate, heartKeys, trackDice } from './rolls.mjs'
+import { trackDice } from './rolls.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)

@@ -12,7 +12,7 @@
  * a card naming someone else's item as the gift would otherwise have the GM's Accept move it with
  * the GM's rights. No Accept is drawn for such a card, and every path refuses it.
  */
-import { usesOf } from '../chargen/order.mjs'
+import { usesOf } from '../sheet/uses-rules.mjs'
 import { isGoodie } from '../sheet/goodie-rules.mjs'
 
 export const STATES = ['open', 'accepted', 'settled', 'declined', 'cancelled', 'lapsed']

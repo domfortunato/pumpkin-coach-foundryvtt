@@ -89,15 +89,34 @@ export const flatText = html => String(html ?? '')
   .replace(/\s+/g, ' ')
   .trim()
 
+/** The numerals of the numbered dice boxes and of the Trauma boxes, the sheets' and the page's. */
+export const ROMAN = ['I', 'II', 'III', 'IV']
+
 /**
  * Tick boxes for the Gift Dice: the numbered boxes (one a level) and the extra one, each with its
  * label; a numbered box past the Princess's level is `beyond` (left out), and so is the extra one
- * unless she has it (`extra`). The Heart Dice have three sources of their own (rolls.mjs heartSources).
+ * unless she has it (`extra`). The Heart Dice have three sources of their own (heartBoxes).
  */
-export const diceBoxes = (keys, stored, level, { numerals = ['I', 'II', 'III', 'IV'], extraLabel = '+', extra = false } = {}) => keys.map((key, i) => ({
+export const diceBoxes = (keys, stored, level, { numerals = ROMAN, extraLabel = '+', extra = false } = {}) => keys.map((key, i) => ({
   key,
   checked: Boolean(stored?.[key]),
   label: i < numerals.length ? numerals[i] : extraLabel,
   isExtra: i >= numerals.length,
   beyond: i < numerals.length ? i >= level : !extra
 }))
+
+/**
+ * Her Heart Dice as boxes, in the three groups of their sources (`groups`, dice-track.mjs heartSources;
+ * docs/design.md, Heart Dice from three sources): each `{ key, label, checked }` against `heartDice`,
+ * the stored ticks. Her Level dice are numbered I to IV and her Gift's extra one takes `extraLabel`,
+ * the Bonus Die `bonusLabel`, the Self-Care dice 1 to 5. The sheet passes its words, the print
+ * page + and B.
+ */
+export const heartBoxes = (groups, heartDice, { extraLabel, bonusLabel }) => {
+  const box = (key, label) => ({ key, label, checked: Boolean(heartDice?.[key]) })
+  return {
+    level: groups.level.map((key, i) => box(key, key === 'extraHeart' ? extraLabel : ROMAN[i])),
+    bonus: groups.bonus.map(key => box(key, bonusLabel)),
+    care: groups.care.map((key, i) => box(key, String(i + 1)))
+  }
+}

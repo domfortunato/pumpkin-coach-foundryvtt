@@ -12,9 +12,10 @@
  * character creation is rolled again, picked by hand or taken away.
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
-import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
+import { bySortThenName } from '../chargen/order.mjs'
+import { canHaveUses, usesOf } from './uses-rules.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -22,13 +23,14 @@ import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
 import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rollRest, setMode } from './chargen-mode.mjs'
 import { canLevel, clearLevelStep, finishLevel, levelView, pendingText, rollLevelStep } from './level-up.mjs'
-import { MAX_LEVEL } from '../chargen/level-fields.mjs'
+import { levelChoices } from '../chargen/level-fields.mjs'
 import { giftRows, giftView } from './gift-view.mjs'
+import { abilityToShare } from './gift-lookup.mjs'
 import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
-import { diceBoxes } from './print-layout.mjs'
+import { ROMAN, diceBoxes, heartBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
-import { giftKeys, heartSources, postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
@@ -36,15 +38,16 @@ import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
-import { countPlan, extraTogglePatch } from './dice-track.mjs'
+import { countPlan, extraTogglePatch, giftKeys, heartSources } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
-import { serial } from '../serial.mjs'
+import { proseView } from './plain-sheet.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
 import { bindCurseTicks, cursesView } from './curses.mjs'
+import { bindArmorBox, resetArmor, stepArmor, stepHp } from './number-steps.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
@@ -55,6 +58,7 @@ import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
 import { themeOf } from './theme.mjs'
+import { extraRows, giftSelect, giftTitle, loadNote, talentsLine } from './princess-view.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -65,7 +69,6 @@ const T = `${SYSTEM_PATH}/templates/sheet`
 const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 /** The pages a viewer with Limited permission does not see. */
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
-const ROMAN = ['I', 'II', 'III', 'IV']
 /**
  * The Heart Dice a player may not give back by hand while the GM's Self-Care award is off (the
  * maintainer's ruling, 2026-12-04): spent, they are drawn disabled (#heartGroups), and a crafted
@@ -81,18 +84,6 @@ const TAB_ICONS = {
   gifts: 'fa-solid fa-gift',
   purse: 'fa-solid fa-bag-shopping',
   special: 'fa-solid fa-star'
-}
-
-/**
- * The Purse's encumbrance note as HTML: the language's sentence, escaped, with her RESOLVE and its
- * number set bold in it (the maintainer's ask, 2026-12-04). The sentence names the place as
- * {resolve}, so a translation keeps its own word order.
- */
-const loadNote = ({ limit, max }) => {
-  const esc = foundry.utils.escapeHTML
-  const mark = '@@pc-resolve@@'
-  const resolve = `<strong>${esc(game.i18n.format('PUMPKINCOACH.Load.Resolve', { limit }))}</strong>`
-  return esc(game.i18n.format('PUMPKINCOACH.Load.Note', { resolve: mark, max })).replace(mark, resolve)
 }
 
 export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
@@ -278,7 +269,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const level = levelOf(source)
     const theme = themeOf({ system: source })
     const prose = {}
-    for (const key of PROSE_FIELDS) prose[key] = await this.#prose(source[key])
+    for (const key of PROSE_FIELDS) prose[key] = await proseView(actor, source[key])
     const gift = limited ? null : giftView(actor)
     const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
     const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)
@@ -286,7 +277,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     for (const row of gear) {
       const html = this.actor.items.get(row.id)?.system.description
       if (!plainText(html)) continue
-      row.description = (await this.#prose(html)).enriched
+      row.description = (await proseView(actor, html)).enriched
       row.descOpen = this.#openDesc.has(row.id)
     }
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
@@ -299,16 +290,16 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       source,
       isGM: game.user.isGM,
       limited,
-      chargen: this.#creating ? chargenView(actor) : null,
+      chargen: creating ? chargenView(actor) : null,
       // The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): the gallery, then
       // the GM's folder's loose pictures; the current one ringed.
-      portraitStrip: this.#creating && this.isEditable ? portraitStrip(actor.img) : null,
+      portraitStrip: creating && this.isEditable ? portraitStrip(actor.img) : null,
       levelup: leveling ? levelView(actor) : null,
       // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
-      levelOptions: Object.fromEntries([...Array(Math.max(MAX_LEVEL, level)).keys()].map(i => i + 1).filter(n => n <= MAX_LEVEL || n === level).map(n => [n, String(n)])),
+      levelOptions: levelChoices(level),
       levelPending: limited ? '' : pendingText(actor),
       // The Gift is chosen in creation mode only (the user's ask, 2026-12-01): the Gifts page's select.
-      creating: this.#creating,
+      creating,
       canCreate: canUseMode(actor),
       canShop: canShopFor(actor),
       canGive: giveEnabled() && actor.isOwner,
@@ -318,7 +309,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       tabs: this._prepareTabs('primary'),
       theme,
       themeOptions: THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme })),
-      giftOptions: this.#giftOptions(source.giftChoice?.value ?? ''),
+      // The GM's Gifts rows that match a system key, and a stored key not among them as itself (princess-view.mjs).
+      giftOptions: giftSelect(giftRows(), source.giftChoice?.value ?? '', L('PUMPKINCOACH.Sheet.NoGift')),
       level,
       // What each Virtue is tested for, from the GM's Virtue Examples table (virtue-view.mjs): the tip and the examples.
       virtues: VIRTUES.map(key => {
@@ -352,13 +344,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       },
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
-      extra: Object.fromEntries(['heart', 'gift'].map(row => [row, {
-        has: hasExtra(actor.system, row),
-        fromGift: extraFromGift(source, row),
-        fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(actor.system.extraDice?.fromItem),
-        // Not drawn until granted: a "+" after the row grants it. The Heart Dice's extra is her Gift's alone.
-        give: row === 'gift' && !hasExtra(actor.system, row)
-      }])),
+      extra: extraRows(source, actor.system),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
       giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond),
@@ -373,15 +359,16 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       talents: prose.otherTalents,
       appearance: prose.appearance,
       gift,
-      giftTitle: gift?.name ?? gift?.key ?? '',
+      giftTitle: giftTitle(gift),
       lockedFold: this.#lockedFold(gift?.specialLocked?.length ?? 0),
-      giftTalentsLine: gift?.talents.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(gift.talents) : '',
+      giftTalentsLine: talentsLine(gift, list => game.i18n.getListFormatter({ type: 'conjunction' }).format(list)),
       gear,
       slots: gear.reduce((n, i) => n + i.slots, 0),
       // Her load against her RESOLVE while the GM's encumbrance setting is on (encumbrance.mjs): the
       // Purse's note and count, and the Virtues page's Encumbered chip.
       load: !limited && encumbranceOn() ? (actor.system.load ?? null) : null,
-      loadNote: !limited && encumbranceOn() && actor.system.load ? loadNote(actor.system.load) : '',
+      // Drawn unescaped ({{{loadNote}}}): princess-view.mjs escapes it with core's escapeHTML.
+      loadNote: !limited && encumbranceOn() && actor.system.load ? loadNote(actor.system.load, { format: (k, d) => game.i18n.format(k, d), esc: foundry.utils.escapeHTML }) : '',
       features: this.#items(ITEM_TYPES.feature),
       // Her curses (curses.mjs): the Special page's fold, and the Virtues page's Cursed chip.
       curses: limited ? null : cursesView(actor, { editable: this.isEditable })
@@ -416,26 +403,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         if (!looks.open && !event.target.closest('a, button')) looks.open = true
       })
     }
-    // The shield's number is no form field: typing one sets her Armor by hand (`armor.override`), and an
-    // emptied box gives it back to what she wears (Air Bladder's armor input), as typing what she wears
-    // does: the token's rule and the steps' (armorOverrideFor; the maintainer's ruling, 2026-12-04;
-    // docs/design.md, A Princess's Armor). Any other number is kept as typed. It joins the steps' queue
-    // for her and reads her inside the job, so a step and a typed number land in the order made. A number
-    // that changes nothing writes nothing; no update then draws the sheet again, so the handler puts the
-    // box back to the Armor she shows (a typed 1.5 or 01 would stay in it).
-    el.querySelector('input.pc-armor-input')?.addEventListener('change', event => {
-      event.stopPropagation()
-      if (!this.isEditable) return
-      const input = event.currentTarget
-      const raw = input.value
-      const actor = this.actor
-      serial(`armor:${actor.uuid}`, () => {
-        const armor = actor.system.armor ?? {}
-        const write = armorOverrideTyped(raw, armor)
-        if (write !== undefined) return actor.update({ 'system.armor.override': write })
-        if (input.isConnected) input.value = String(Number(armor.value) || 0)
-      })
-    })
+    // The shield's number is no form field: typing one sets her Armor by hand (number-steps.mjs).
+    bindArmorBox(this)
     // Her curses' ticks have no name: they write through their own handler, never the form.
     bindCurseTicks(this)
     this.#nameWatch?.disconnect()
@@ -571,34 +540,19 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return n ? plural('PUMPKINCOACH.Sheet.LockedFold', n) : ''
   }
 
-  /** A prose field as its stored HTML and its enriched view. */
-  async #prose (value) {
-    const html = String(value ?? '')
-    const enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(html, {
-      secrets: this.actor.isOwner, relativeTo: this.actor, rollData: this.actor.getRollData()
-    })
-    return { value: html, enriched }
-  }
-
   /**
-   * Her Heart Dice boxes in their three groups (rolls.mjs heartSources): each `{ key, checked, label }`,
-   * her Gift's extra Level die marked `fromGift` (drawn with a lock), and a spent Bonus or Self-Care
-   * die marked `held` for a player while the GM's award is off: drawn disabled, greyed, with a tip
-   * saying why (the maintainer's ruling, 2026-12-04). A disabled box is left out of the form's submit,
-   * so it can never send an untick; #guardHeartDice still holds a crafted form.
+   * Her Heart Dice boxes in their three groups (print-layout.mjs heartBoxes, over dice-track.mjs
+   * heartSources): each `{ key, label, checked }`, her Gift's extra Level die marked `fromGift` (drawn
+   * with a lock), and a spent Bonus or Self-Care die marked `held` for a player while the GM's award
+   * is off: drawn disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04). A
+   * disabled box is left out of the form's submit, so it can never send an untick; #guardHeartDice
+   * still holds a crafted form.
    */
   #heartGroups (source) {
-    const groups = heartSources(source)
+    const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
     const holding = !selfCareSettable()
-    const box = (key, label) => {
-      const checked = Boolean(source.heartDice?.[key])
-      return { key, label, checked, fromGift: key === 'extraHeart', held: holding && checked && HELD_HEART.includes(key) }
-    }
-    return {
-      level: groups.level.map((key, i) => box(key, key === 'extraHeart' ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i])),
-      bonus: groups.bonus.map(key => box(key, L('PUMPKINCOACH.Sheet.HeartBonus'))),
-      care: groups.care.map((key, i) => box(key, String(i + 1)))
-    }
+    const mark = b => ({ ...b, fromGift: b.key === 'extraHeart', held: holding && b.checked && HELD_HEART.includes(b.key) })
+    return { level: groups.level.map(mark), bonus: groups.bonus.map(mark), care: groups.care.map(mark) }
   }
 
   /**
@@ -650,8 +604,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * One row of a list: the part the NPC sheet shares (item-rows.mjs magicRow: the kind's glyph, the
    * prefix, the magic), and the Purse's own. A weapon (a gear item with a damage die) gets the
-   * attack's d20; a consumable (order.mjs usesOf) shows its uses as marks in place of a quantity, Air
-   * Bladder's filled and hollow circles, ten at most, else as "value/max".
+   * attack's d20; a consumable (uses-rules.mjs usesOf) shows its uses as marks in place of a
+   * quantity, Air Bladder's filled and hollow circles, ten at most, else as "value/max".
    */
   #itemView (i, type, facts = {}) {
     const kind = rowKind(i, type)
@@ -690,16 +644,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Drop (piles/pile.mjs canDrop): a thing, never her coins, one at least.
       drop: canDrop(i)
     }
-  }
-
-  /**
-   * The Gift select: the GM's Gifts table rows that match a system key, under the GM's names, plus
-   * the stored key by itself when it is not among them (the table not built, or named otherwise).
-   */
-  #giftOptions (current) {
-    const options = giftRows().filter(r => r.key).map(r => ({ value: r.key, label: r.name }))
-    if (current && !options.some(o => o.value === current)) options.push({ value: current, label: current })
-    return [{ value: '', label: L('PUMPKINCOACH.Sheet.NoGift') }, ...options]
   }
 
   /* -------------------------------------------- */
@@ -794,40 +738,19 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return picnicPrincess(this.actor, { from: this })
   }
 
-  /**
-   * The Heart Points bar's steps: one up or down, never below 0 nor above her maximum when she has
-   * one. Queued per Princess and read inside the job, so two quick presses move her by two.
-   */
+  /** The Heart Points bar's steps, one up or down (number-steps.mjs stepHp). */
   static #onHpStep (_event, target) {
-    const step = Number(target.dataset.step) || 0
-    const actor = this.actor
-    return serial(`hp:${actor.uuid}`, () => {
-      const max = Number(actor.system.hp?.max) || 0
-      const next = (Number(actor.system.hp?.value) || 0) + step
-      return actor.update({ 'system.hp.value': Math.max(0, max > 0 ? Math.min(max, next) : next) })
-    })
+    return stepHp(this.actor, Number(target.dataset.step) || 0)
   }
 
-  /**
-   * The shield's steps: her Armor one up or down, never below 0, set by hand over what she has
-   * equipped; a step that lands on what she wears gives it back to it (no circular arrow), the rule a
-   * token's Armor follows too (system-fields.mjs armorOverrideFor). Queued per Princess and read
-   * inside the job, as the Heart Points steps are.
-   */
+  /** The shield's steps, her Armor one up or down (number-steps.mjs stepArmor). */
   static #onArmorStep (_event, target) {
-    const step = Number(target.dataset.step) || 0
-    const actor = this.actor
-    return serial(`armor:${actor.uuid}`, () => {
-      const write = armorOverrideFor((Number(actor.system.armor?.value) || 0) + step, actor.system.armor)
-      if (write === undefined) return
-      return actor.update({ 'system.armor.override': write })
-    })
+    return stepArmor(this.actor, Number(target.dataset.step) || 0)
   }
 
-  /** The circular arrow on the shield: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */
+  /** The circular arrow on the shield: back to what she wears (number-steps.mjs resetArmor). */
   static #onArmorReset () {
-    const actor = this.actor
-    return serial(`armor:${actor.uuid}`, () => actor.update({ 'system.armor.override': null }))
+    return resetArmor(this.actor)
   }
 
   /** The hand on an armor or shield's row: equipped or not, and her Armor follows. */
@@ -836,16 +759,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return toggleEquip(this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId))
   }
 
-  /** A Gift ability, or the Gift's own words, to the chat: from the GM's tables as they stand now. */
+  /** A Gift ability, or the Gift's own words, to the chat: from the GM's tables as they stand now (gift-lookup.mjs abilityToShare). */
   static #onAbilityShare (_event, target) {
-    const view = giftView(this.actor)
-    if (!view) return null
-    const [group, at] = String(target.dataset.ability ?? '').split(':')
-    if (group === 'intro') return postAbility(this.actor, { name: view.name ?? '', text: view.intro, kind: L('PUMPKINCOACH.Sheet.Gift') })
-    const row = (group === 'innate' ? view.innate : group === 'special' ? view.special : [])[Number(at)]
-    if (!row || (group === 'special' && !row.unlocked)) return null
-    const kind = L(group === 'innate' ? 'PUMPKINCOACH.Sheet.Innate' : 'PUMPKINCOACH.Sheet.SpecialAbilities')
-    return postAbility(this.actor, { name: row.name || row.text, text: row.name ? (row.marked ?? row.text) : '', kind })
+    const share = abilityToShare(giftView(this.actor), target.dataset.ability)
+    if (!share) return null
+    return postAbility(this.actor, { name: share.name, text: share.text, kind: L(share.kindKey) })
   }
 
   /** A thing's description opened or closed under its row, in place: no render. */

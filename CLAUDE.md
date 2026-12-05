@@ -34,12 +34,13 @@ structure that would break on Foundry 15; the module repository is discontinued.
   model per type (Actor `character`, `npc`, `pile`; Item `item`, `feature`, `spell`), strict schemas, nothing derived
   stored. Every `HTMLField` is also listed in `system.json` `htmlFields`: the server cleans only what
   the manifest names (`tests/unit/models.test.mjs` holds the two lists together).
-- **Four sheets, all `HandlebarsApplicationMixin(…SheetV2)`**, registered with
-  `foundry.documents.collections.Actors/Items.registerSheet` as each type's default. Core has no v14
-  sheet to unregister, and naming the old ones would break when they are removed. The Princess sheet
-  (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page for anyone who is not a
-  Princess (the SAVE to test, Heart Points, armor, level, Ailments, curses, the Gift Dice the GM
-  gives them, things and spells with the Purse's magic, features, notes);
+- **Four sheets, all `HandlebarsApplicationMixin(…SheetV2)`** (the NPC, item and pile sheets through
+  `PlainSheetMixin`, `sheet/plain-sheet.mjs`, an anonymous class, so the hook names stay the sheets'
+  own), registered with `foundry.documents.collections.Actors/Items.registerSheet` as each type's
+  default. Core has no v14 sheet to unregister, and naming the old ones would break when they are
+  removed. The Princess sheet (`sheet/princess-sheet.mjs`); `sheet/npc-sheet.mjs`, one plain page
+  for anyone who is not a Princess (the SAVE to test, Heart Points, armor, level, Ailments, curses,
+  the Gift Dice the GM gives them, things and spells with the Purse's magic, features, notes);
   `sheet/item-sheet.mjs` for items and features (a consumable's uses stay on its Purse row);
   `sheet/pile-sheet.mjs` for an Item Pile (what it holds and its notes). The
   plain sheets are themed windows (`pc-themed`), an item's in its Princess's theme, so they are

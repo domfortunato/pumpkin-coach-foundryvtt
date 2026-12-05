@@ -1,6 +1,6 @@
 // Levelling up, pure (chargen/level-fields.mjs), and its card (sheet/roll-cards.mjs). Invented Gifts.
 import { describe, expect, test } from 'vitest'
-import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
+import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelChoices, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 
 /** Dice that give these totals in turn. */
@@ -41,6 +41,14 @@ describe('who changes her level, and what it leaves pending', () => {
   test('a level she worked through is not opened again by lowering her and raising her back', () => {
     expect(levelChange({ from: 2, to: 4, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 4, pending: [4], gained: [4] })
     expect(levelChange({ from: 1, to: 3, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 3, pending: [], gained: [] })
+  })
+
+  test('her sheet offers levels 1 to 4, and the level she stands at above that', () => {
+    const upTo4 = { 1: '1', 2: '2', 3: '3', 4: '4' }
+    expect(levelChoices(2)).toEqual(upTo4)
+    expect(levelChoices(4)).toEqual(upTo4)
+    expect(levelChoices(6)).toEqual({ ...upTo4, 6: '6' })
+    expect(Object.keys(levelChoices(6))).toEqual(['1', '2', '3', '4', '6'])
   })
 })
 

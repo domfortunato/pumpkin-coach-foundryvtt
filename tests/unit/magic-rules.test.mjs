@@ -4,7 +4,8 @@
 import { describe, expect, test } from 'vitest'
 import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
 import { giftDieFromItems, hasExtra } from '../../scripts/system-fields.mjs'
-import { itemKind, usesOf } from '../../scripts/chargen/order.mjs'
+import { itemKind } from '../../scripts/chargen/order.mjs'
+import { usesOf } from '../../scripts/sheet/uses-rules.mjs'
 import { itemEntries, lineOf, stashItem } from '../../scripts/changelog/audit.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 

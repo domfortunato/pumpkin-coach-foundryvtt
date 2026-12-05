@@ -32,7 +32,7 @@ change and the content policy, which every note here assumes ("see Content polic
   - **Gift Dice the GM gives, never by level.** `NpcData.giftDiceGiven` (0 to 4, `MAX_GIVEN_GIFT`,
     initial 0), their spent ticks `giftDice` (her five boxes, so `dice-track.mjs`, `magic.mjs` and
     the cast card serve both) and `sapped`. `giftKeysOf(type, system)` (pure, `dice-track.mjs`;
-    `rolls.mjs giftKeys` calls it) gives a Princess her boxes by level and anyone else the first
+    `giftKeys` beside it calls it) gives a Princess her boxes by level and anyone else the first
     `giftDiceGiven` boxes, none at 0 (her `usableKeys` never goes below one die, which a monster
     with no magic must not get). The four fields (with `extraDice`, below) are named in the legacy
     seals (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as
@@ -217,7 +217,11 @@ change and the content policy, which every note here assumes ("see Content polic
   `submitRestoring`, which draws the sheet again when the submit dropped something and no update
   went through. When another field of the same submit did change, the update's own render puts the
   box back, so the sheet never draws twice (review #6). The mark is taken before the update awaits,
-  so a submit that starts meanwhile keeps its own.
+  so a submit that starts meanwhile keeps its own. The three plain sheets share both through
+  `PlainSheetMixin` (`sheet/plain-sheet.mjs`); the Princess sheet runs them itself. A plain sheet
+  reports a change its own rules dropped only through `_refusedSubmit`, asked before the update
+  (the NPC's two Gift Dice guards both run, then combine), and never runs `submitRestoring` itself,
+  which would draw twice; the item sheet folds a scroll's Unused box in after `formNumbers`.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
   (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
   she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. An
@@ -469,9 +473,10 @@ change and the content policy, which every note here assumes ("see Content polic
   out (a mask on the page) and a round down-arrow in the theme's colour bobs over it, above the
   sheet's foot (still under `prefers-reduced-motion`); a click scrolls down most of a page; at the
   bottom both go. It is watched on render, page turn (`changeTab`), scroll, a fold opened and resize.
-  **Every one-page sheet has it too** (the maintainer's ask, 2026-12-04): `watchMore(app, { page,
-  foot })` defaults to the Princess sheet's `.pc-tab` pages and foot; the NPC, item and pile sheets
-  pass their `.pc-doc` and no foot, connect it in `_onRender` and let it go in `_onClose`. Those
+  **Every one-page sheet has it too** (the maintainer's ask, 2026-12-04):
+  `watchMore(app, { page, foot })` defaults to the Princess sheet's `.pc-tab` pages and foot; the
+  NPC, item and pile sheets pass their `.pc-doc` and no foot, their `PlainSheetMixin`
+  (`sheet/plain-sheet.mjs`) connecting it in `_onRender` and letting it go in `_onClose`. Those
   sheets **scroll as a whole**: their window content is core's `overflow: hidden`, and the part root
   (`.pc-doc`, `scrollable: ['']`) had no scroll of its own, so content was squeezed and only the
   100px notes editor scrolled. The part root now scrolls, and the notes or description fill the room
@@ -777,9 +782,9 @@ change and the content policy, which every note here assumes ("see Content polic
   which, and nothing is made.
 - **Consumables have uses, not quantities, Air Bladder's way** (user, 2026-12-01: "uses no
   quantities for consumable things"; Air Bladder's Torch, Rations, Candle and Oil Can carry
-  `uses`, its lantern none). A light's fuel or a food (`order.mjs usesOf`) shows its uses on its
-  Purse row as Air Bladder's filled and hollow circles in the quantity column (ten at most, else
-  "value/max"), with Air Bladder's - and + among the row's controls, one at a time
+  `uses`, its lantern none). A light's fuel or a food (`sheet/uses-rules.mjs usesOf`) shows its
+  uses on its Purse row as Air Bladder's filled and hollow circles in the quantity column (ten at
+  most, else "value/max"), with Air Bladder's - and + among the row's controls, one at a time
   (`#useQueue`). The uses are the module's flag `flags.pumpkin-coach.uses` ({ value, max }; the
   system has no field); until one is spent they are all there, counted from the name: a leading
   number (as the starting kit writes its lights and food), else the book's bundle for one inventory
@@ -788,13 +793,14 @@ change and the content policy, which every note here assumes ("see Content polic
   buying a bundle adds a new row, never refills a spent one); the print page shows
   "value/max"; the change log tells a use spent or restored. There is no bundle rollover: Air
   Bladder's spends a quantity when the uses run out, and here there is no quantity.
-  **The count dialog** (user, 2026-12-01; `scripts/sheet/count-dialog.mjs`, `order.mjs countPatch`):
-  a click on a row's quantity or uses (editors only; never a weapon's, armor's or coins', whose
-  quantity is the item sheet's) sets uses left and most uses (1 to 99), or turns uses off for a
-  quantity (`uses.off`, which beats the name's bundle), or gives uses to any other thing: the book
-  bundles arrows with torches and food. **Spent** (no use left): the row fades, wears a Spent chip,
-  and Throw away (core's delete dialog) takes the -'s place; + still restores. Never deleted by
-  itself: the book says nothing of an empty bundle, and a thing vanishing would surprise a player.
+  **The count dialog** (user, 2026-12-01; `scripts/sheet/count-dialog.mjs`,
+  `uses-rules.mjs countPatch`): a click on a row's quantity or uses (editors only; never a weapon's,
+  armor's or coins', whose quantity is the item sheet's) sets uses left and most uses (1 to 99), or
+  turns uses off for a quantity (`uses.off`, which beats the name's bundle), or gives uses to any
+  other thing: the book bundles arrows with torches and food. **Spent** (no use left): the row
+  fades, wears a Spent chip, and Throw away (core's delete dialog) takes the -'s place; + still
+  restores. Never deleted by itself: the book says nothing of an empty bundle, and a thing vanishing
+  would surprise a player.
 - **Everything the sheet makes wears the Princess's theme** (user, 2026-12-01: "apply the css and
   colors to everything that is produced by the character sheet"; `scripts/sheet/theme.mjs`): its
   dialogs (`dialogClasses`: the Virtue and attack dialogs, the dice counts, the pickers, the give
@@ -1247,47 +1253,62 @@ change and the content policy, which every note here assumes ("see Content polic
   `missingTables`, `createPrincess` and `createBlankPrincess`;
   `generator-app.mjs` and `templates/chargen.hbs`: the Create a Princess window;
   `templates/chargen-card.hbs`: the card.
-- `scripts/sheet/`: the Princess sheet, and the NPC's and the pile's. `princess-sheet.mjs`: the
-  `ActorSheetV2` class (parts: the rails (`tab-rail.mjs`: the pages and the dice, their side and
-  placing), head, Virtues, Gifts, Purse, Story, Special, and the foot (the Theme, the notice and
-  the pumpkin); `templates/sheet/*.hbs`); `npc-sheet.mjs` and `pile-sheet.mjs`: the NPC's and the
-  pile's (`templates/npc-sheet.hbs`, `templates/pile-sheet.hbs`); `sheet-actions.mjs`: the actions
-  the three share (the editable guard, a row's item, Create, Edit, Delete, Post, Roll, Give, the
+- `scripts/sheet/`: the Princess sheet, and the NPC's, an item's and the pile's.
+  `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the rails (`tab-rail.mjs`: the pages and
+  the dice, their side and placing), head, Virtues, Gifts, Purse, Story, Special, and the foot (the
+  Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `npc-sheet.mjs`, `item-sheet.mjs`
+  and `pile-sheet.mjs`: the NPC's, an item's and the pile's (`templates/npc-sheet.hbs`,
+  `item-sheet.hbs`, `pile-sheet.hbs`); `plain-sheet.mjs`: the frame those three share
+  (`PlainSheetMixin`, over `HandlebarsApplicationMixin(…SheetV2)`: the themed window's options, the
+  form's `formNumbers` and `submitRestoring` with a sheet's own refusals through `_refusedSubmit`,
+  a row's Edit left live for a viewer who cannot edit, the more-below watch; the class is anonymous,
+  so it adds no hook names) and `proseView`, a prose field as stored and enriched, which the
+  Princess sheet reads too; `sheet-actions.mjs`: the actions the Princess, NPC and pile sheets
+  share (the editable guard, a row's item, Create, Edit, Delete, Post, Roll, Give, the
   cast, the recharge, Into the grimoire, the d20, the curse roll and the import), each sheet
-  naming them with its own guards; it imports no sheet module, since a sheet reads them as its
-  class is defined; `item-rows.mjs` (pure): the part of a things row the Purse and the NPC sheet
-  share (`magicRow`); `magic.mjs`: casting, a spell written into a thing, a page taken out, a
-  recharge; `magic-rules.mjs` (pure): magic's rules (`castSource`, `takesPages`, the dice left,
-  the refusals, the pages); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
-  GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `curse-view.mjs` (pure) and
-  `curses.mjs`: the curses fold and chip, the tick and the random curse (`templates/sheet/curses.hbs`,
-  a partial both actor sheets draw), and `SHEET_PARTIALS`, the sheets' partials loaded at init: the
-  fold, and the row pieces the Purse, the Special page, the NPC sheet and the pile share
-  (`templates/parts/row-magic.hbs`, `row-edit.hbs`, `own-dice-chip.hbs`, `item-pages.hbs`);
-  `rolls.mjs`: the dice and chat cards (a Virtue test at or under the Virtue, with advantage
-  `2d20kl` and disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an
-  item's card and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML`
-  handler on `data-pc-roll`, and two partials in `templates/parts/` loaded at `init` with the cards
-  (`loadRollCards`): `text-blocks` (the Gifts page draws it too) and `chat-mishaps`, the doubles
-  line and its Mishaps on the Gift Dice and spell cards, called at the start of its line with its
-  lines in the card's indent, since Foundry compiles with `preventIndent`); `roll-cards.mjs`: the
-  cards in each reader's language (`cardView`, drawn again as a message renders by `bindRollCard`)
-  and the posting helpers most cards go through (`speakerOf`; `postCardMessage` for a card with no
-  roll and `postRollCard` for a roll, both in the user's message mode; `whisperCard` for the
-  whispered creation, level-up and market cards; the attack, item and ability cards, the dashboard's
-  damage roll and the Self-Care card are still built where they are posted); `gift-view.mjs`: a
-  Gift's text from the GM's tables; `gift-lookup.mjs` (pure): tables by flags, doubles,
-  placeholders, the default dice count; `host-window.mjs`: opening a dialog or sheet beside a
+  naming them with its own guards; it imports no sheet module, since a sheet reads them as its class
+  is defined; `number-steps.mjs`: the Princess sheet's number controls (the Heart Points bar's
+  steps, the shield's arrow and typed box, Air Bladder's widgets; the shield's steps, which copy the
+  Heart Points steps) and the two queues they write in, `hpQueue` (which damage, healing, first aid,
+  Rest and Picnic share) and `armorQueue`; `item-rows.mjs` (pure): the part of a things row the
+  Purse and the NPC sheet share (`magicRow`); `magic.mjs`: casting, a spell written into a thing, a
+  page taken out, a recharge; `magic-rules.mjs` (pure): magic's rules (`castSource`, `takesPages`,
+  the dice left, the refusals, the pages); `uses-rules.mjs` (pure): a consumable's uses and the
+  count dialog's patch; `virtue-view.mjs` (pure): a Virtue's tip and examples from the GM's Virtue
+  Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row;
+  `curse-view.mjs` (pure) and `curses.mjs`: the curses fold and chip, the tick and the random curse
+  (`templates/sheet/curses.hbs`, a partial both actor sheets draw), and `SHEET_PARTIALS`, the
+  sheets' partials loaded at init: the fold, and the row pieces the Purse, the Special page, the NPC
+  sheet and the pile share (`templates/parts/row-magic.hbs`, `row-edit.hbs`, `own-dice-chip.hbs`,
+  `item-pages.hbs`); `rolls.mjs`: the dice and chat cards (a Virtue test at or under the Virtue,
+  with advantage `2d20kl` and disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with
+  their Mishap; an item's card and die; `templates/chat/*.hbs`, bound by the module's own
+  `renderChatMessageHTML` handler on `data-pc-roll`, and two partials in `templates/parts/` loaded
+  at `init` with the cards (`loadRollCards`): `text-blocks` (the Gifts page draws it too) and
+  `chat-mishaps`, the doubles line and its Mishaps on the Gift Dice and spell cards, called at the
+  start of its line with its lines in the card's indent, since Foundry compiles with
+  `preventIndent`); `roll-cards.mjs`: the cards in each reader's language (`cardView`, drawn again
+  as a message renders by `bindRollCard`) and the posting helpers most cards go through
+  (`speakerOf`; `postCardMessage` for a card with no roll and `postRollCard` for a roll, both in the
+  user's message mode; `whisperCard` for the whispered creation, level-up and market cards; the
+  attack, item and ability cards, the dashboard's damage roll and the Self-Care card are still built
+  where they are posted); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs`
+  (pure): tables by flags, doubles, placeholders, the default dice count, what a Gift ability's
+  share icon posts (`abilityToShare`); `host-window.mjs`: opening a dialog or sheet beside a
   detached window; `tooltips.mjs`: the tips (`data-pc-tip` ids to `PUMPKINCOACH.Tip.*`, the
   `sheet-tooltips` preference); `popout.mjs`: the pop-out on core's detach (the `sheet-popout`
   preference); `print.mjs`: the print page (`printPrincess`, `buildPrintPage`, `printContext`,
-  `markClipped`; `templates/print/princess-print.hbs`); `print-layout.mjs` (pure):
-  the page, the row caps, the portrait's fallback, text out of HTML, absolute URLs, and the dice
-  boxes the sheet draws too; `chargen-mode.mjs`: the creation mode (who may use it, the record on
-  the actor, `applyField`, `rollRest`, `pickField`, `changeGift`, the Creation page's rows;
-  `templates/sheet/chargen.hbs`); `pick-dialog.mjs`: the picker, a `DialogV2` radio list under a
-  filter box; `pick-list.mjs` (pure): its entries and filter. `scripts/system-fields.mjs` (pure):
-  the system's field paths. `styles/princess-sheet.css`.
+  `markClipped`; `templates/print/princess-print.hbs`); `print-layout.mjs` (pure): the page, the row
+  caps, the portrait's fallback, text out of HTML, absolute URLs, and the dice boxes the sheets draw
+  too (`ROMAN`, the numerals of the dice and Trauma boxes; `diceBoxes`, the Gift Dice; `heartBoxes`,
+  the Heart Dice in their three groups, under the sheet's words or the page's + and B);
+  `princess-view.mjs` (pure): the Princess sheet's context rules (each row's extra die, the Gift
+  select, her Gift's title and talents line, which the print page shares, and the Purse's
+  encumbrance note, escaped by core's `escapeHTML` passed in); `chargen-mode.mjs`: the creation mode
+  (who may use it, the record on the actor, `applyField`, `rollRest`, `pickField`, `changeGift`, the
+  Creation page's rows; `templates/sheet/chargen.hbs`); `pick-dialog.mjs`: the picker, a `DialogV2`
+  radio list under a filter box; `pick-list.mjs` (pure): its entries and filter.
+  `scripts/system-fields.mjs` (pure): the system's field paths. `styles/princess-sheet.css`.
 - `scripts/market/`: the marketplace. `prices.mjs` (pure): the tiers, the default price by what an
   item is, the GM's price by name slug, a price named in a row's text or in an item's cost field,
   the legend and its table's name; `stock.mjs` (pure): the aisles out of table rows, a "Market: …"
@@ -1532,7 +1553,7 @@ grants an extra Heart Die; Self-Care is the maintainer's table rule, in place of
 option (a count of 1 to 5 set once a session at the GM's New session), which is gone.
 
 - **The three** (`LEVEL_HEART`, `BONUS_HEART`, `CARE_HEART` in `system-fields.mjs`; `heartGroups` in
-  `dice-track.mjs`, `heartSources` in `rolls.mjs`): her **Level** dice, one a level, with her Gift's
+  `dice-track.mjs`, `heartSources` beside it): her **Level** dice, one a level, with her Gift's
   extra die among them (asked: it is a Level die, so it comes back at a Rest as the book has it); the
   GM's **Bonus Die** (`bonusHeart`, granted by `extraDice.heart`; only a GM's "+" gives it and its
   "−" takes it, its tick with it); and up to five **Self-Care** dice (`care1` to `care5`, as many as
@@ -1580,7 +1601,9 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   label with a rule between them; the numbers under the dice are left out (each die keeps its label
   for a screen reader). The head was 288px tall; with all ten dice it is 259px. A tighter one-row
   layout (221px, smaller dice, an icon-only Roll) was offered and passed over. The print page draws
-  the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care).
+  the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care). The
+  sheet and the page build their boxes with one function (`heartBoxes` in `print-layout.mjs`), each
+  with its own labels; the sheet adds only its lock (`fromGift`) and its `held` mark.
 - Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
   migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
 
@@ -1971,6 +1994,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   Virtue, with a line saying why; the player can still pick another way, since the table may rule
   otherwise. The Gift Dice and casting dialogs remind of a marked Trauma and refuse nothing: the
   system does not know how long ago it was marked.
+- **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
+  a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in
+  one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)
+  and read her inside the job, so two at once land in the order made and neither loses the
+  other's write.
 - Not done here: an unarmed attack row, and healing from a spell's card.
 
 ### Mishap follow-ups (2026-12-04)

@@ -20,6 +20,12 @@ import { VIRTUES } from './rules.mjs'
 
 /** The highest level the sheet sets (the maintainer's ruling, 2026-12-02); past it the book gives magic and training instead. */
 export const MAX_LEVEL = 4
+
+/**
+ * The levels a Game Master may set on her sheet, as its select takes them ({ n: 'n' }): 1 to
+ * MAX_LEVEL, and the level she stands at when it is above that.
+ */
+export const levelChoices = level => Object.fromEntries([...Array(Math.max(MAX_LEVEL, level)).keys()].map(i => i + 1).filter(n => n <= MAX_LEVEL || n === level).map(n => [n, String(n)]))
 /** The dice of the two rolled steps. */
 export const LEVEL_DICE = { hp: '1d4', virtue: '1d20' }
 /** The steps in the book's order; `dice` is done by the level itself. */

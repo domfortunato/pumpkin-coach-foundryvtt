@@ -1,6 +1,6 @@
 // How the sheet finds a Gift's tables and reads the Gift Dice, over invented flags and text.
 import { expect, test } from 'vitest'
-import { doubles, fillTokens, giftTablesFor, introOf, tokenSegments, textBlocks } from '../../scripts/sheet/gift-lookup.mjs'
+import { abilityToShare, doubles, fillTokens, giftTablesFor, introOf, tokenSegments, textBlocks } from '../../scripts/sheet/gift-lookup.mjs'
 
 const tables = [
   { id: 'a', family: 'Innate Abilities', gift: 2, giftKey: 'silvspoon' },
@@ -76,4 +76,26 @@ test('the rules terms in plain words are bold runs; a bold run and a filled toke
   expect(bold('You have advantage on whisking and disadvantage on frying.')).toEqual(['advantage', 'disadvantage'])
   expect(bold('A big pot is an advantage. Wear no armor near the cursed spoon nearby.')).toEqual([])
   expect(textBlocks('**Fold Nearby:** then SAVE [SUM].', { sum: 5, dice: 1 })).toEqual([[{ text: 'Fold Nearby:', bold: true }, { text: ' then ', bold: false }, { text: 'SAVE', bold: true }, { text: ' ', bold: false }, { token: true, value: '5' }, { text: '.', bold: false }]])
+})
+
+test('a share icon posts the Gift\'s own words, an innate ability, or a Special Ability once unlocked', () => {
+  const view = {
+    name: 'Copper Ladle',
+    intro: 'It serves the soup of plenty.',
+    innate: [{ name: 'Spare Crumpet', text: 'Fill one more bowl.', marked: '**Fill** one more bowl.' }, { name: '', text: 'A ladle never drips.' }],
+    special: [{ name: 'Bottomless Pot', text: 'The pot never empties.', unlocked: true }, { name: 'Golden Broth', text: 'The soup shines.', unlocked: false }]
+  }
+  expect(abilityToShare(view, 'intro')).toEqual({ name: 'Copper Ladle', text: 'It serves the soup of plenty.', kindKey: 'PUMPKINCOACH.Sheet.Gift' })
+  expect(abilityToShare({ intro: 'Plain words.' }, 'intro')).toEqual({ name: '', text: 'Plain words.', kindKey: 'PUMPKINCOACH.Sheet.Gift' })
+  // A named row posts its marked words when it has them; an unnamed row posts its words as the name.
+  expect(abilityToShare(view, 'innate:0')).toEqual({ name: 'Spare Crumpet', text: '**Fill** one more bowl.', kindKey: 'PUMPKINCOACH.Sheet.Innate' })
+  expect(abilityToShare(view, 'innate:1')).toEqual({ name: 'A ladle never drips.', text: '', kindKey: 'PUMPKINCOACH.Sheet.Innate' })
+  expect(abilityToShare(view, 'special:0')).toEqual({ name: 'Bottomless Pot', text: 'The pot never empties.', kindKey: 'PUMPKINCOACH.Sheet.SpecialAbilities' })
+  // A locked Special Ability, a row out of range, a ref of no kind, no ref and no view post nothing.
+  expect(abilityToShare(view, 'special:1')).toBeNull()
+  expect(abilityToShare(view, 'innate:5')).toBeNull()
+  expect(abilityToShare(view, 'innate')).toBeNull()
+  expect(abilityToShare(view, 'pantry:0')).toBeNull()
+  expect(abilityToShare(view, undefined)).toBeNull()
+  expect(abilityToShare(null, 'intro')).toBeNull()
 })

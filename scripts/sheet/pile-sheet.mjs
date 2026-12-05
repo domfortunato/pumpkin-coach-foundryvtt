@@ -12,19 +12,15 @@ import { ITEM_TYPES } from '../system-fields.mjs'
 import { canGive, giveEnabled, offerFromDrop } from '../give/offer.mjs'
 import { DROP_NOTE_FLAG, PILE_TYPES } from '../piles/pile-rules.mjs'
 import { isDroppedPile, moveOntoPile, refuseNoSource } from '../piles/pile.mjs'
-import { formNumbers, submitRestoring } from './form-numbers.mjs'
-import { watchMore } from './more-below.mjs'
 import { editable, itemCreateOf, itemDelete, itemEdit, itemGive } from './sheet-actions.mjs'
+import { PlainSheetMixin, proseView } from './plain-sheet.mjs'
 
-const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
 
-export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+export class PileSheet extends PlainSheetMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
-    classes: ['pumpkin-coach', 'pc-pile-sheet', 'pc-themed', 'pc-theme-default', 'themed', 'theme-light'],
+    classes: ['pc-pile-sheet', 'pc-theme-default'],
     position: { width: 480, height: 560 },
-    window: { resizable: true },
-    form: { submitOnChange: true },
     actions: {
       // The row actions the Princess and NPC sheets share (sheet-actions.mjs); Create makes a thing only.
       itemCreate: editable(itemCreateOf([ITEM_TYPES.gear])),
@@ -38,23 +34,9 @@ export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     body: { template: `${SYSTEM_PATH}/templates/pile-sheet.hbs`, scrollable: [''] }
   }
 
-  /** The more-below cue's watch (more-below.mjs). */
-  #more = null
-
-  /** An emptied number box keeps what it held (form-numbers.mjs). */
-  _processFormData (event, form, formData) {
-    return formNumbers(this, super._processFormData(event, form, formData))
-  }
-
-  /** An emptied number box is drawn back when no update redraws the sheet (form-numbers.mjs). */
-  _processSubmitData (event, form, submitData, options) {
-    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
-  }
-
   async _prepareContext (options) {
     const context = await super._prepareContext(options)
     const actor = this.actor
-    const notes = String(actor.system._source.notes ?? '')
     const dropped = isDroppedPile(actor)
     const rows = actor.items.filter(i => PILE_TYPES.includes(i.type)).sort(bySortThenName(game.i18n.lang)).map(i => ({
       id: i.id,
@@ -70,27 +52,8 @@ export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editable: this.isEditable,
       limited: !actor.testUserPermission(game.user, 'OBSERVER'),
       rows,
-      notes: {
-        value: notes,
-        enriched: await foundry.applications.ux.TextEditor.implementation.enrichHTML(notes, {
-          secrets: actor.isOwner, relativeTo: actor, rollData: actor.getRollData()
-        })
-      }
+      notes: await proseView(actor, actor.system._source.notes)
     }
-  }
-
-  async _onRender (context, options) {
-    await super._onRender(context, options)
-    // A viewer who cannot edit still opens a thing's sheet, read-only; core disabled every button.
-    if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
-    this.#more?.disconnect()
-    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
-  }
-
-  _onClose (options) {
-    super._onClose(options)
-    this.#more?.disconnect()
-    this.#more = null
   }
 
   /* -------------------------------------------- */

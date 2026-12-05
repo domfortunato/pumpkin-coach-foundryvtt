@@ -12,23 +12,19 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { sectionOf, specByKey } from '../rulebook/catalogue.mjs'
 import { showRulebookPage } from '../rulebook/world-journal.mjs'
 import { EQUIP_TOGGLE, ITEM_TYPES, MAX_OWN_DICE, dieOptions, rollFormula } from '../system-fields.mjs'
-import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { removePage, writeIn } from './magic.mjs'
 import { ownKeys, pagesOf } from './magic-rules.mjs'
 import { rollItem } from './rolls.mjs'
 import { dressElement } from './theme.mjs'
 import { takeOffReplaced } from './equip.mjs'
-import { watchMore } from './more-below.mjs'
+import { PlainSheetMixin, proseView } from './plain-sheet.mjs'
 
-const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ItemSheetV2 } = foundry.applications.sheets
 
-export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
+export class PumpkinItemSheet extends PlainSheetMixin(ItemSheetV2) {
   static DEFAULT_OPTIONS = {
-    classes: ['pumpkin-coach', 'pc-item-sheet', 'pc-themed', 'themed', 'theme-light'],
+    classes: ['pc-item-sheet'],
     position: { width: 520, height: 520 },
-    window: { resizable: true },
-    form: { submitOnChange: true },
     actions: { rollItem: PumpkinItemSheet.#onRoll, pageRemove: PumpkinItemSheet.#onPageRemove, showPage: PumpkinItemSheet.#onShowPage }
   }
 
@@ -36,14 +32,10 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     body: { template: `${SYSTEM_PATH}/templates/item-sheet.hbs`, scrollable: [''] }
   }
 
-  /** The more-below cue's watch (more-below.mjs). */
-  #more = null
-
   async _prepareContext (options) {
     const context = await super._prepareContext(options)
     const item = this.item
     const system = item.system
-    const description = String(system._source.description ?? '')
     return {
       ...context,
       item,
@@ -58,12 +50,7 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       magic: item.type === ITEM_TYPES.gear ? this.#magicView() : null,
       formula: rollFormula(system.roll),
       dice: dieOptions(system._source.roll?.diceSize, game.i18n.localize('PUMPKINCOACH.Item.NoDie')),
-      description: {
-        value: description,
-        enriched: await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, {
-          secrets: item.isOwner, relativeTo: item, rollData: item.getRollData()
-        })
-      }
+      description: await proseView(item, system._source.description)
     }
   }
 
@@ -79,9 +66,10 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   }
 
   /**
-   * An emptied number box keeps what it held (form-numbers.mjs). A scroll's Unused box is a plain
-   * checkbox that is no field (core sends null for an unticked box that has a value, which a
-   * number field may not hold): ticked, its one use; unticked, none.
+   * An emptied number box keeps what it held (plain-sheet.mjs, form-numbers.mjs). A scroll's Unused
+   * box is a plain checkbox that is no field (core sends null for an unticked box that has a value,
+   * which a number field may not hold): ticked, its one use; unticked, none. It is folded in after
+   * the emptied boxes are left out; being no number field, it is never one of them.
    */
   _processFormData (event, form, formData) {
     const data = super._processFormData(event, form, formData)
@@ -89,16 +77,17 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       foundry.utils.setProperty(data, 'system.uses.value', data.scrollUnused ? 1 : 0)
       delete data.scrollUnused
     }
-    return formNumbers(this, data)
+    return data
   }
 
   /**
-   * Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs).
-   * An emptied number box is drawn back when no update redraws the sheet (form-numbers.mjs).
+   * Put on by its Equipped tick: what it replaces comes off, as from the Purse row's hand (equip.mjs),
+   * whether it was worn read before the update. An emptied number box is drawn back when no update
+   * redraws the sheet (plain-sheet.mjs, form-numbers.mjs).
    */
   async _processSubmitData (event, form, submitData, options) {
     const putOn = EQUIP_TOGGLE && foundry.utils.getProperty(submitData, 'system.equipped') === true && !this.item.system.equipped
-    const result = await submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
+    const result = await super._processSubmitData(event, form, submitData, options)
     if (putOn) await takeOffReplaced(this.item)
     return result
   }
@@ -113,15 +102,6 @@ export class PumpkinItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       permissions: { drop: () => this.isEditable },
       callbacks: { drop: event => this.#onDropPage(event) }
     }).bind(this.element)
-    // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
-    this.#more?.disconnect()
-    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
-  }
-
-  _onClose (options) {
-    super._onClose(options)
-    this.#more?.disconnect()
-    this.#more = null
   }
 
   async #onDropPage (event) {

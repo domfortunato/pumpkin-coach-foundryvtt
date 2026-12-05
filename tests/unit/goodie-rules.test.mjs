@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest'
 import { goodieChoices, goodieFaces, goodieNames, goodieOf, isGoodie } from '../../scripts/sheet/goodie-rules.mjs'
 import { castSource } from '../../scripts/sheet/magic-rules.mjs'
-import { canHaveUses } from '../../scripts/chargen/order.mjs'
+import { canHaveUses } from '../../scripts/sheet/uses-rules.mjs'
 import { GIFT_GOODIES } from '../../scripts/system-fields.mjs'
 import { GIFT_KEYS } from '../../scripts/chargen/rules.mjs'
 

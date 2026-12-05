@@ -64,7 +64,7 @@ export const diceLeft = (boxes, keys, n = keys.length) => {
   return { left, of: counted.length, tone: counted.length && !left ? 'alert' : '' }
 }
 
-/** Uses left across her things of one kind ({ value } from order.mjs usesOf, null when none). */
+/** Uses left across her things of one kind ({ value } from uses-rules.mjs usesOf, null when none). */
 export const usesTotal = uses => uses.reduce((n, u) => n + (u ? u.value : 0), 0)
 
 /* -------------------------------------------- */

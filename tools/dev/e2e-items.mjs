@@ -732,9 +732,9 @@ try {
   // with a lock and no toggle for the GM (the GM's "+" is for a die nothing gives them); a lid named a
   // shield takes nothing away, a pan of Armor 1 does, and the GM's "+" is back.
   await cookDice({ 'system.sapped': false, 'system.giftDiceGiven': 1, 'system.extraDice.gift': false })
-  const apron = await page.evaluate(async ({ id, tag, rolls }) => {
+  const apron = await page.evaluate(async ({ id, tag, diceTrack }) => {
     const a = game.actors.get(id)
-    const { giftKeys } = await import(rolls)
+    const { giftKeys } = await import(diceTrack)
     const root = () => document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
     const until = fn => globalThis.__pcUntil(fn, 8000).then(Boolean)
     const extraBox = () => root()?.querySelector('.pc-npc-gift input[name="system.giftDice.extraGift"]')
@@ -759,7 +759,7 @@ try {
       const left = made.map(i => i.id).filter(x => a.items.has(x))
       if (left.length) await a.deleteEmbeddedDocuments('Item', left)
     }
-  }, { id: cook.id, tag: PROBE_TAG, rolls: systemScript('sheet/rolls.mjs') })
+  }, { id: cook.id, tag: PROBE_TAG, diceTrack: systemScript('sheet/dice-track.mjs') })
   p.check(apron.given && apron.shield && apron.armored, "an apron that gives a Gift Die gives them the extra die, with a lock and no toggle for the GM, while they wear no body armor: a shield keeps it, armor takes it away and the GM's plus returns", apron)
 
   // The GM's grant of the extra die (the maintainer's ruling, 2026-12-04: a GM-only "+" on their row, for
@@ -770,9 +770,9 @@ try {
   /**
    * Their Gift Dice block as the GM sees it, once it reads as `want` ('give': the "+" alone; 'on': the
    * grant with its box and "−"; 'off': the grant gone, the "+" back), with the keys a cast would use
-   * (rolls.mjs giftKeys); null until then.
+   * (dice-track.mjs giftKeys); null until then.
    */
-  const extraState = (want, timeout) => until(page, async ({ id, rolls, want }) => {
+  const extraState = (want, timeout) => until(page, async ({ id, diceTrack, want }) => {
     const a = game.actors.get(id)
     const el = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift`)
     if (!el) return null
@@ -780,7 +780,7 @@ try {
     const s = {
       granted: a._source.system.extraDice?.gift === true,
       tick: a._source.system.giftDice.extraGift === true,
-      keys: (await import(rolls)).giftKeys(a).join(),
+      keys: (await import(diceTrack)).giftKeys(a).join(),
       box: Boolean(box),
       checked: Boolean(box?.checked),
       lock: Boolean(box?.closest('label')?.querySelector('.fa-lock')),
@@ -790,7 +790,7 @@ try {
     const plusAlone = s.plus && !s.box && !s.minus
     const reads = { give: plusAlone, on: s.granted && s.box && s.minus && !s.plus, off: !s.granted && plusAlone }[want]
     return reads ? s : null
-  }, { id: cook.id, rolls: systemScript('sheet/rolls.mjs'), want }, { timeout })
+  }, { id: cook.id, diceTrack: systemScript('sheet/dice-track.mjs'), want }, { timeout })
   const plusFirst = await extraState('give', 8000)
   if (plusFirst) await cookSheet.locator('.pc-npc-gift button.pc-extra-add[data-action="extraToggle"]').click()
   const extraOn = plusFirst && await extraState('on', 10000)

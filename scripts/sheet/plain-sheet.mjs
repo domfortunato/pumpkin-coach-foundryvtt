@@ -1,0 +1,75 @@
+/* global foundry */
+/**
+ * The frame the three plain sheets share (an NPC's, a thing's, a pile's): one themed page, submitted
+ * on change, with the more-below cue over it (docs/design.md, A page with more below says so), its
+ * emptied number boxes left out of the update and drawn back (docs/design.md, An emptied number box
+ * keeps what it held), and a row's Edit left live for a viewer who cannot edit. The Princess sheet
+ * runs the same helpers itself, around its rails, foot and pages; both read a prose field through
+ * `proseView`.
+ */
+import { formNumbers, submitRestoring } from './form-numbers.mjs'
+import { watchMore } from './more-below.mjs'
+
+const { HandlebarsApplicationMixin } = foundry.applications.api
+
+/**
+ * A plain sheet over one of core's document sheets (ActorSheetV2, ItemSheetV2). The class is
+ * anonymous on purpose: core calls a render and a close hook for every named class in a sheet's
+ * chain and skips a class with no name, so the sheets fire the hooks they fired before. Core merges
+ * each class's DEFAULT_OPTIONS along the chain (the classes joined without repeats, window and form
+ * merged), so a sheet names only its own class, theme, position and actions.
+ */
+export const PlainSheetMixin = Base => class extends HandlebarsApplicationMixin(Base) {
+  static DEFAULT_OPTIONS = {
+    classes: ['pumpkin-coach', 'pc-themed', 'themed', 'theme-light'],
+    window: { resizable: true },
+    form: { submitOnChange: true }
+  }
+
+  /** The more-below cue's watch (more-below.mjs). */
+  #more = null
+
+  /** An emptied number box keeps what it held (form-numbers.mjs). */
+  _processFormData (event, form, formData) {
+    return formNumbers(this, super._processFormData(event, form, formData))
+  }
+
+  /**
+   * A change dropped in _processFormData, or by the sheet's own rules (`_refusedSubmit`, asked before
+   * the update), is drawn back when no update redraws the sheet (form-numbers.mjs submitRestoring). A
+   * sheet reports a refusal only through `_refusedSubmit`: one that ran submitRestoring itself as well
+   * would draw twice.
+   */
+  _processSubmitData (event, form, submitData, options) {
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), this._refusedSubmit(form, submitData))
+  }
+
+  /** Whether the sheet's own rules dropped a change the user made from `submitData`: none here. */
+  _refusedSubmit (form, submitData) {
+    return false
+  }
+
+  async _onRender (context, options) {
+    await super._onRender(context, options)
+    // A viewer who cannot edit still opens a row's item, read-only; core disabled every button.
+    if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
+    // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
+    this.#more?.disconnect()
+    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
+  }
+
+  _onClose (options) {
+    super._onClose(options)
+    this.#more?.disconnect()
+    this.#more = null
+  }
+}
+
+/** A prose field of `doc` as its stored HTML and its enriched view, secret blocks for an owner only. */
+export const proseView = async (doc, value) => {
+  const html = String(value ?? '')
+  const enriched = await foundry.applications.ux.TextEditor.implementation.enrichHTML(html, {
+    secrets: doc.isOwner, relativeTo: doc, rollData: doc.getRollData()
+  })
+  return { value: html, enriched }
+}

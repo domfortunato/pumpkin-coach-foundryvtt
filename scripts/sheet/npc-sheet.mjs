@@ -12,18 +12,17 @@
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
-import { formNumbers, submitRestoring } from './form-numbers.mjs'
-import { countPlan, extraTogglePatch } from './dice-track.mjs'
-import { giftKeys, saveTest } from './rolls.mjs'
+import { countPlan, extraTogglePatch, giftKeys } from './dice-track.mjs'
+import { saveTest } from './rolls.mjs'
 import { bindCurseTicks, cursesView } from './curses.mjs'
 import { applyTooltips } from './tooltips.mjs'
-import { watchMore } from './more-below.mjs'
+import { PlainSheetMixin, proseView } from './plain-sheet.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { magicRow, ownerDiceMarks } from './item-rows.mjs'
+import { ROMAN } from './print-layout.mjs'
 import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 
-const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
 
@@ -35,15 +34,10 @@ const L = k => game.i18n.localize(k)
  */
 const NPC_TYPES = [ITEM_TYPES.gear, ITEM_TYPES.feature, ITEM_TYPES.spell]
 
-/** The Gift Dice boxes' labels, as on her sheet. */
-const ROMAN = ['I', 'II', 'III', 'IV']
-
-export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
-    classes: ['pumpkin-coach', 'pc-npc-sheet', 'pc-themed', 'pc-theme-default', 'themed', 'theme-light'],
+    classes: ['pc-npc-sheet', 'pc-theme-default'],
     position: { width: 560, height: 640 },
-    window: { resizable: true },
-    form: { submitOnChange: true },
     actions: {
       rollSave: editable(NpcSheet.#onRollSave),
       rollD20: editable(rollD20),
@@ -65,26 +59,18 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     body: { template: `${SYSTEM_PATH}/templates/npc-sheet.hbs`, scrollable: [''] }
   }
 
-  /** The more-below cue's watch (more-below.mjs). */
-  #more = null
-
-  /** An emptied number box keeps what it held (form-numbers.mjs). */
-  _processFormData (event, form, formData) {
-    return formNumbers(this, super._processFormData(event, form, formData))
-  }
-
   /**
    * The GM's number of Gift Dice is held to 0 to 4 and written only by a Game Master (a crafted form
    * from anyone else is dropped); lowered, the ticks of the boxes past it go with it, as her Self-Care
    * dice's do. The GM's grant of the extra die is a Game Master's alone too: no field of the form
    * carries it (the toggle is an action), so one a crafted form from anyone else carries is dropped.
    * A change dropped here or in _processFormData is drawn back when no update redraws the sheet
-   * (form-numbers.mjs submitRestoring).
+   * (plain-sheet.mjs, form-numbers.mjs submitRestoring). Both guards run, whatever the first found.
    */
-  _processSubmitData (event, form, submitData, options) {
+  _refusedSubmit (form, submitData) {
     const given = this.#guardGiven(form, submitData)
     const extra = this.#guardExtra(submitData)
-    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), given || extra)
+    return given || extra
   }
 
   /**
@@ -127,8 +113,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const context = await super._prepareContext(options)
     const actor = this.actor
     const source = actor.system._source
-    const notes = String(source.notes ?? '')
-    // Their Gift Dice (rolls.mjs giftKeys: the GM's number, and the extra one Robes & Hats give).
+    // Their Gift Dice (dice-track.mjs giftKeys: the GM's number, and the extra one Robes & Hats give).
     const keys = giftKeys(actor)
     const facts = { herDice: ownerDiceMarks(actor.system, keys), sapped: Boolean(actor.system.sapped), grimoire: grimoiresOf(actor).length > 0, word: L }
     const row = i => {
@@ -160,12 +145,7 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         { type: ITEM_TYPES.gear, label: 'PUMPKINCOACH.Npc.Things', add: 'PUMPKINCOACH.Npc.AddThing', rows: things, magic: things.some(r => r.cast || r.recharge || r.into || r.scrollSpent) },
         { type: ITEM_TYPES.feature, label: 'PUMPKINCOACH.Npc.Features', add: 'PUMPKINCOACH.Sheet.Special.Add', rows: rows(ITEM_TYPES.feature), magic: false }
       ],
-      notes: {
-        value: notes,
-        enriched: await foundry.applications.ux.TextEditor.implementation.enrichHTML(notes, {
-          secrets: actor.isOwner, relativeTo: actor, rollData: actor.getRollData()
-        })
-      }
+      notes: await proseView(actor, source.notes)
     }
   }
 
@@ -212,20 +192,9 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   async _onRender (context, options) {
     await super._onRender(context, options)
-    // A viewer who cannot edit still opens an item's sheet, read-only; core disabled every button.
-    if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
     // The curses' tips (the GM's words) and ticks, as on the Princess sheet.
     applyTooltips(this.element)
     bindCurseTicks(this)
-    // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
-    this.#more?.disconnect()
-    this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })
-  }
-
-  _onClose (options) {
-    super._onClose(options)
-    this.#more?.disconnect()
-    this.#more = null
   }
 
   /**

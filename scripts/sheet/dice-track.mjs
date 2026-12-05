@@ -7,8 +7,9 @@
  * gives back only her Level dice (the maintainer's ruling, 2026-12-04: the Bonus Die and the
  * Self-Care dice stay spent; system-fields.mjs LEVEL_HEART).
  */
-import { USES_PATH, itemKind, usesOf } from '../chargen/order.mjs'
-import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasExtra, levelOf } from '../system-fields.mjs'
+import { USES_PATH, itemKind } from '../chargen/order.mjs'
+import { usesOf } from './uses-rules.mjs'
+import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasBonus, hasExtra, levelOf, selfCareOf } from '../system-fields.mjs'
 
 /** The numbered boxes, before the extra one. */
 const NUMBERED = 4
@@ -26,7 +27,7 @@ export const usableKeys = (keys, level, extra = false) => {
 }
 
 /**
- * The Gift Dice boxes of anyone (rolls.mjs giftKeys), in box order. A Princess's by her level
+ * The Gift Dice boxes of anyone (giftKeys, from the actor), in box order. A Princess's by her level
  * (usableKeys). Anyone else's by the number the Game Master gave them (the maintainer's ruling,
  * 2026-12-04: "GM should be able to just assign gift dice to a character"; docs/design.md, Magic for
  * anyone who is no Princess): never by level, and none at 0. Each has the extra box while they have
@@ -42,6 +43,9 @@ export const giftKeysOf = (type, system) => {
   const given = GIFT_DICE.slice(0, givenGiftOf(system))
   return extra ? [...given, GIFT_DICE[NUMBERED]] : given
 }
+
+/** Her Gift Dice by her level, anyone else's as the GM gave them (giftKeysOf). */
+export const giftKeys = actor => giftKeysOf(actor?.type, actor?.system)
 
 /**
  * Her Heart Dice by source (system-fields.mjs): the Level dice (one a level, and her Gift's extra
@@ -60,6 +64,18 @@ export const heartGroups = ({ level, gift = false, bonus = false, care = 0 }) =>
  * maintainer's ruling, 2026-12-04).
  */
 export const heartPool = her => Object.values(heartGroups(her)).flat()
+
+/** What her Heart Dice are drawn from, read off her system data (system-fields.mjs). */
+const heartFacts = system => ({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOf(system) })
+
+/** Her Heart Dice by source (heartGroups): Level, Bonus, Self-Care. */
+export const heartSources = system => heartGroups(heartFacts(system))
+
+/** Her Heart Dice boxes as one pool, in box order (heartPool); spent from the end (spendPatch). */
+export const heartKeys = actor => heartPool(heartFacts(actor.system))
+
+/** A row's patch as an actor update: `system.heartDice.heart1: true` and so on. */
+export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
 
 /**
  * What a count box writes on a submit, for both actor sheets (her Self-Care count, the GM's number of
@@ -181,4 +197,15 @@ export const healed = (hp, max, amount) => {
   const top = Number(max) || 0
   const next = now + Math.max(0, Number(amount) || 0)
   return top > 0 ? Math.max(now, Math.min(top, next)) : next
+}
+
+/**
+ * Heart Points after a step of the sheet's bar (number-steps.mjs stepHp), `step` a number: never
+ * below 0, nor above her maximum when she has one. Not healed's rule: a step goes down too, and
+ * the result is held to her maximum even when she stood above it.
+ */
+export const hpStepValue = (value, max, step) => {
+  const top = Number(max) || 0
+  const next = (Number(value) || 0) + step
+  return Math.max(0, top > 0 ? Math.min(top, next) : next)
 }

@@ -3,10 +3,10 @@
  * How many of a thing she has, set from its Purse row (the user's ask, 2026-12-01): a click on the
  * row's quantity or uses opens this dialog. A thing may have uses (spent one at a time with the
  * row's - and +, as the book has torches, candles, lamp oil, food and arrows bundled), with its uses
- * left and most uses; or no uses and a quantity. Never a weapon, armor or coins (order.mjs
- * canHaveUses): their quantity is the item sheet's.
+ * left and most uses; or no uses and a quantity. Never a weapon, armor or coins
+ * (uses-rules.mjs canHaveUses): their quantity is the item sheet's.
  */
-import { QUANTITY_MAX, USES_MAX, canHaveUses, countPatch, usesFor, usesOf } from '../chargen/order.mjs'
+import { QUANTITY_MAX, USES_MAX, canHaveUses, countPatch, usesFor, usesOf } from './uses-rules.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
 
@@ -32,8 +32,8 @@ const bindFields = form => {
 }
 
 /**
- * Ask how many of `item` she has. Resolves to the update to make (order.mjs countPatch), or null
- * when the dialog is dismissed or the thing may not have uses.
+ * Ask how many of `item` she has. Resolves to the update to make (uses-rules.mjs countPatch),
+ * or null when the dialog is dismissed or the thing may not have uses.
  */
 export const askCount = async (item, { from } = {}) => {
   if (!item || !canHaveUses(item)) return null

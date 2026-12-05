@@ -1,7 +1,7 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { countPlan, extraTogglePatch, giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
-import { CARE_HEART, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT, MAX_SELF_CARE } from '../../scripts/system-fields.mjs'
+import { countPlan, diceUpdate, extraTogglePatch, giftSpent, healed, heartGroups, heartKeys, heartSources, hpStepValue, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { CARE_HEART, EXTRA_HEART_GIFTS, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT, MAX_SELF_CARE } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
@@ -23,6 +23,33 @@ test('the Heart Dice are one pool from three sources: Level, Bonus, Self-Care', 
   const all = heartPool({ level: 4, gift: true, bonus: true, care: 5 })
   expect(all).toHaveLength(11)
   expect(all.every(k => HEART_DICE.includes(k))).toBe(true)
+})
+
+test('her Heart Dice read off her system data: Level, Bonus, Self-Care, in box order', () => {
+  // A Gift whose own ability grants the extra Level die (named by its system key), the GM's Bonus Die, two Self-Care dice.
+  const her = { level: { value: 3 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] }, extraDice: { heart: true }, selfCare: 2 }
+  expect(heartSources(her)).toEqual({ level: ['heart1', 'heart2', 'heart3', 'extraHeart'], bonus: ['bonusHeart'], care: ['care1', 'care2'] })
+  expect(Object.keys(heartSources(her))).toEqual(['level', 'bonus', 'care'])
+  // One pool of the same boxes, Level first and Self-Care last, so a roll spends Self-Care first.
+  expect(heartKeys({ type: 'character', system: her })).toEqual(heartPool({ level: 3, gift: true, bonus: true, care: 2 }))
+  expect(heartKeys({ system: her })).toEqual(['heart1', 'heart2', 'heart3', 'extraHeart', 'bonusHeart', 'care1', 'care2'])
+  // Another Gift gives no extra die; no Bonus Die; Self-Care is held to five, and a level to at least 1.
+  const plain = { level: { value: 0 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: false }, selfCare: 9 }
+  expect(heartSources(plain)).toEqual({ level: ['heart1'], bonus: [], care: CARE_HEART })
+  expect(heartKeys({ system: plain })).toEqual(['heart1', ...CARE_HEART])
+  expect(heartSources({ level: { value: 7 }, selfCare: 2.6 })).toEqual({ level: LEVEL_HEART.slice(0, 4), bonus: [], care: ['care1', 'care2', 'care3'] })
+  expect(heartSources(null)).toEqual({ level: ['heart1'], bonus: [], care: [] })
+  // The Gift's extra die is a Level die and the GM's grant is the Bonus Die: each without the other.
+  expect(heartSources({ level: { value: 2 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] } })).toEqual({ level: ['heart1', 'heart2', 'extraHeart'], bonus: [], care: [] })
+  expect(heartSources({ level: { value: 2 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: true } })).toEqual({ level: ['heart1', 'heart2'], bonus: ['bonusHeart'], care: [] })
+})
+
+test("a row's patch becomes an actor update on that row's fields, in the patch's order", () => {
+  const update = diceUpdate('heartDice', { care2: true, heart1: false })
+  expect(update).toEqual({ 'system.heartDice.care2': true, 'system.heartDice.heart1': false })
+  expect(Object.keys(update)).toEqual(['system.heartDice.care2', 'system.heartDice.heart1'])
+  expect(diceUpdate('giftDice', spendPatch({}, GIFT_DICE.slice(0, 2), 1).patch)).toEqual({ 'system.giftDice.gift2': true })
+  expect(diceUpdate('relicDice', {})).toEqual({})
 })
 
 // The count boxes as the two sheets give them: her Self-Care count, the GM's number on anyone else's.
@@ -178,4 +205,19 @@ test('healing stops at her maximum', () => {
   expect(healed(3, 7, 2)).toBe(5)
   expect(healed(6, 7, 4)).toBe(7)
   expect(healed(0, 0, 3)).toBe(3)
+})
+
+test('a step of the Heart Points bar stays between 0 and her maximum, and goes down too', () => {
+  expect(hpStepValue(3, 7, 1)).toBe(4)
+  expect(hpStepValue(7, 7, 1)).toBe(7)
+  expect(hpStepValue(3, 7, -1)).toBe(2)
+  expect(hpStepValue(0, 7, -1)).toBe(0)
+  // Above her maximum, a step lands on it, either way (healed would leave her there).
+  expect(hpStepValue(9, 7, 1)).toBe(7)
+  expect(hpStepValue(9, 7, -1)).toBe(7)
+  expect(hpStepValue(9, 7, -5)).toBe(4)
+  // With no maximum, only 0 holds it; a stored value or maximum is read as a number.
+  expect(hpStepValue(12, 0, 1)).toBe(13)
+  expect(hpStepValue('5', '6', 1)).toBe(6)
+  expect(hpStepValue(undefined, undefined, -1)).toBe(0)
 })

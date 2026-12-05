@@ -19,6 +19,7 @@ import { D20, d20Outcome, modeButtons } from './attack.mjs'
 import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
+import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
@@ -108,7 +109,7 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
   if (!actor?.isOwner) return null
   // One Undo for the hit and the Wounded roll it brings (chat/undo.mjs: an action inside another joins it).
   return withUndo(async () => {
-    const landed = await serial(`hp:${actor.uuid}`, async () => {
+    const landed = await hpQueue(actor, async () => {
       const hp = Number(actor.system.hp?.value) || 0
       const max = Number(actor.system.hp?.max) || 0
       const hit = damageTaken({ amount, armor: Number(actor.system.armor?.value) || 0, physical, ignoreArmor })
@@ -245,7 +246,7 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
 /** Heal a Princess by an amount, never past her maximum, and say so on a card (what healed her: fromData). */
 export const applyHeal = async (actor, amount, { source = '', sourceKey = '' } = {}) => {
   if (!actor?.isOwner) return null
-  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
+  return hpQueue(actor, () => withUndo(async () => {
     const hp = Number(actor.system.hp?.value) || 0
     const max = Number(actor.system.hp?.max) || 0
     const now = healed(hp, max, amount)
@@ -302,7 +303,7 @@ export const firstAid = async (actor, { from } = {}) => {
     roll = await new Roll(D20[answer.mode]).evaluate()
     success = d20Outcome(roll.total, value).success
   }
-  return serial(`hp:${actor.uuid}`, () => withUndo(async () => {
+  return hpQueue(actor, () => withUndo(async () => {
     const still = canFirstAid({ hp: actor.system.hp?.value, max: actor.system.hp?.max })
     if (success && still) await actor.update({ 'system.hp.value': 1 }, { pcSilent: true })
     const data = { name: actor.name, helper: helper?.name ?? '', kit: Boolean(answer.kit), success, value, mode: answer.mode }

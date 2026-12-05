@@ -5,7 +5,7 @@
 // the rows both sheets share (sheet/item-rows.mjs) and the cast card worded for them (sheet/roll-cards.mjs).
 // Invented kitchen things, never the book's.
 import { beforeAll, describe, expect, test } from 'vitest'
-import { giftKeysOf } from '../../scripts/sheet/dice-track.mjs'
+import { giftKeys, giftKeysOf } from '../../scripts/sheet/dice-track.mjs'
 import { GIFT_DICE, MAX_GIVEN_GIFT, giftDieFromItems, givenGiftOf } from '../../scripts/system-fields.mjs'
 import { KIND_ICONS, diceMarks, isCoreIcon, kindIcon, magicRow, ownerDiceMarks, rowKind } from '../../scripts/sheet/item-rows.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
@@ -72,6 +72,13 @@ describe('the Gift Dice a GM gives anyone who is no Princess', () => {
   test("a Princess's are still by her level, whatever number a stray field holds", () => {
     expect(giftKeysOf('character', { level: { value: 2 }, giftDiceGiven: 4, extraDice: {} })).toEqual(['gift1', 'gift2'])
     expect(giftKeysOf('character', { level: { value: 1 }, extraDice: { gift: true } })).toEqual(['gift1', 'extraGift'])
+  })
+
+  test("an actor's Gift Dice are its type's and prepared system's (giftKeys), and none without one", () => {
+    expect(giftKeys({ type: 'npc', system: npc(2, [robe]) })).toEqual(giftKeysOf('npc', npc(2, [robe])))
+    expect(giftKeys({ type: 'npc', system: npc(2, [robe]) })).toEqual(['gift1', 'gift2', 'extraGift'])
+    expect(giftKeys({ type: 'character', system: { level: { value: 3 }, giftDiceGiven: 1, extraDice: {} } })).toEqual(['gift1', 'gift2', 'gift3'])
+    expect(giftKeys(null)).toEqual([])
   })
 })
 
