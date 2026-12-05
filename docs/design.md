@@ -788,8 +788,12 @@ change and the content policy, which every note here assumes ("see Content polic
   creation step that dealt the Gift's items). Bought, given or hand-made things wear none. **The
   name line's chips wrap** (the maintainer's ask, 2026-12-04: a magic thing's "0 of 2" crowded its
   name): `.pc-item-name` wraps, and the chips (a thing's Gift Dice, Spent, Gift, a goodie's sum) drop
-  to a second line only when the name needs the room; the name is ellipsized only when it alone is
-  wider than its cell, and the row grows from its 29px.
+  to a second line only when the name needs the room, and the row grows from its 29px. **The name is
+  never cut short**: one too long for its line wraps beside its picture, its line keeping room for the
+  picture and the share button (`max-width` on `.pc-item-title`; the maintainer's report, 2026-12-04:
+  a long kit name, ellipsized only past its whole cell, fell to a line of its own under its picture
+  and its Gift chip to a third, since the wrapping line broke before the name could shrink). A name
+  that is a button (a thing with a description) takes the text's height, not a button's 28px.
 - **A thing's description opens under its Purse row** (user, 2026-12-03): a thing whose
   `system.description` holds text has its name as a button (`itemDescribe`, open to anyone who sees
   her) that glows as the row is hovered (the Mishaps head's glow) and opens the enriched description

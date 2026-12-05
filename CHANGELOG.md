@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: a long name on the Purse or Special page wraps beside its picture, whole, instead of falling to a line of its own under the picture with its chips on a third.
+
 - 2026-12-04: a thing bought from the marketplace adds to one your Princess already has only when its name, kind and picture match, as with a gift; a goodie bought is always a thing of its own. An Item linked from a Game Master's "Market:" table no longer arrives as a second coin purse when that Item was made from a Princess's coins.
 
 - 2026-12-04: a spell written into a grimoire, or baked into a goodie, no longer copies the Game Master's secret blocks from its description: they showed on its page and on the cast card for everyone. A secret the Game Master has revealed is still copied. A page written before keeps its text; take the page out and write the spell in again to clear it.
