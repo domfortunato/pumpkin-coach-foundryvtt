@@ -1,14 +1,15 @@
-/* global CONFIG, CONST, Roll, document, game, ui */
+/* global CONFIG, CONST, game, ui */
 /**
  * The generator on Foundry: the GM's world tables and Foundry's dice as the procedure's services
- * (princess.mjs), the record as a Princess actor with its items (fields.mjs), a chat card of every
- * roll whispered to the GM and the owners, and the sheet opened. Everything is written through the
- * Document API, never through a sheet (docs/design.md, Design decisions). A blank Princess
- * is the same actor with nothing rolled, opened in the sheet's creation mode.
+ * (princess.mjs; the services are rulebook/world-rows.mjs), the record as a Princess actor with its
+ * items (fields.mjs), a chat card of every roll whispered to the GM and the owners, and the sheet
+ * opened. Everything is written through the Document API, never through a sheet (docs/design.md,
+ * Design decisions). A blank Princess is the same actor with nothing rolled, opened in the sheet's
+ * creation mode.
  */
 import { orderItems } from './order.mjs'
 import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
-import { worldTable } from '../rulebook/world-tables.mjs'
+import { realRows, worldServices } from '../rulebook/world-rows.mjs'
 import { actorData, blankRecord, itemData } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { ALL_TABLES } from './rules.mjs'
@@ -36,75 +37,8 @@ export const strings = () => ({
   times: d => F('PUMPKINCOACH.Chargen.Times', d)
 })
 
-/** HTML to plain text, whitespace squeezed; one paragraph's end and the next one's start read as a space. */
-export const plainText = html => {
-  const div = document.createElement('div')
-  div.innerHTML = String(html ?? '').replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, '$& ')
-  return div.textContent.replace(/\s+/g, ' ').trim()
-}
-
-/** A TableResult's name: a GM's row with a description but no name reads its description as its name. */
-export const resultName = r => r.name?.trim() || plainText(r.description)
-/** Whether a TableResult is a row at all: one with a name or a description. */
-export const isRealResult = r => Boolean(resultName(r))
-/** A TableResult as the procedure's row. A GM's row with a description but no name reads as its name. */
-export const rowOf = r => {
-  const name = r.name?.trim()
-  return name
-    ? { name, description: plainText(r.description), range: r.range }
-    : { name: plainText(r.description), description: '', range: r.range }
-}
-const realResults = name => {
-  const table = worldTable(name)
-  return table ? [table, table.results.filter(isRealResult)] : [null, []]
-}
-
 /** The tables the generator looks up that this world does not have yet. */
-export const missingTables = () => ALL_TABLES.filter(n => !realResults(n)[1].length)
-
-/**
- * The generator's dice are its own, never the user's manual dice entry (Configure Dice), which
- * would ask for every die of every step.
- */
-export const foundryRoll = async formula => {
-  const r = await new Roll(formula).evaluate({ allowInteractive: false })
-  return { total: r.total, dice: r.dice.flatMap(d => d.results.map(x => x.result)) }
-}
-
-const warnedFormulas = new Set()
-
-/** The table's formula, or one die over its rows when the GM's formula is one the dice cannot read (said once). */
-const formulaOf = (table, real) => {
-  const own = String(table.formula ?? '').trim()
-  if (own && Roll.validate(own)) return own
-  const fallback = `1d${Math.max(...real.map(r => r.range[1]))}`
-  if (own && !warnedFormulas.has(table.id)) {
-    warnedFormulas.add(table.id)
-    ui.notifications.warn('PUMPKINCOACH.Chargen.BadFormula', { format: { table: table.name, formula: own, fallback } })
-  }
-  return fallback
-}
-
-/** The procedure's services over this world's tables. */
-export const worldServices = () => ({
-  roll: foundryRoll,
-  random: n => Math.floor(CONFIG.Dice.randomUniform() * n),
-  rows: name => {
-    const [, real] = realResults(name)
-    return real.length ? real.map(rowOf) : null
-  },
-  // Our own roll on the table's formula rather than RollTable#draw, which posts to chat and marks
-  // results drawn. A roll that lands in a gap of a GM's table takes a row at random.
-  draw: async (name, { value } = {}) => {
-    const [table, real] = realResults(name)
-    if (!real.length) return null
-    const given = Number.isInteger(value)
-    const total = given ? value : (await new Roll(formulaOf(table, real)).evaluate({ allowInteractive: false })).total
-    // By range alone: a row the GM's own Draw marked drawn is still a row of the table.
-    const hit = real.find(r => total >= r.range[0] && total <= r.range[1]) ?? (given ? null : real[Math.floor(CONFIG.Dice.randomUniform() * real.length)])
-    return hit ? { ...rowOf(hit), total } : null
-  }
-})
+export const missingTables = () => ALL_TABLES.filter(n => !realRows(n).length)
 
 /** A note of a skipped step, as the card and the warning say it (sheet/roll-cards.mjs). */
 const noteText = n => noteLine(n, i18nHere())

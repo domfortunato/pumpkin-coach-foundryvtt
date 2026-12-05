@@ -1,4 +1,4 @@
-/* global Roll, foundry, game, ui */
+/* global Roll, game, ui */
 /**
  * A Mishap's follow-ups on the card of the roll that brought it (docs/design.md, Mishap
  * follow-ups): a button for each thing the Mishap asks that the system can do (mishap-rules.mjs),
@@ -12,13 +12,14 @@
  * (docs/design.md, Magic for anyone who is no Princess).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { AILMENTS } from '../system-fields.mjs'
 import { curseName, curseRows, rollCurse, toggleCurse } from './curses.mjs'
 import { tickedRows } from './curse-view.mjs'
-import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, postCard, rollWounded, speakerFor, stamp } from './damage.mjs'
+import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
-import { postedCard, rollCard } from './roll-cards.mjs'
+import { SPELLS_TABLE } from './magic-rules.mjs'
+import { postCardMessage, postRollCard } from './roll-cards.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -39,9 +40,6 @@ export const followDoneKey = index => `${FOLLOW_DONE}${index}`
 /** Whether a message's follow-up was used: its own mark, or, on a card from before, the old object's. */
 export const isFollowDone = (message, index) =>
   Boolean(message.getFlag(FLAG_SCOPE, followDoneKey(index)) || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index])
-
-/** The Spells table, by the catalogue's name. */
-const SPELLS_TABLE = 'Spells'
 
 const ICONS = { damage: 'fa-solid fa-burst', heal: 'fa-solid fa-heart-circle-plus', ailment: 'fa-solid fa-face-dizzy', curse: 'fa-solid fa-skull-crossbones', wounded: 'fa-solid fa-bandage', spell: 'fa-solid fa-hand-sparkles' }
 
@@ -68,12 +66,11 @@ const rollOnto = async (actor, f) => {
   const sourceKey = 'mishap'
   const roll = await new Roll(f.formula).evaluate()
   if (f.kind === 'heal') {
-    const { flavor, flag } = await rollCard('item-roll', { name: source, sourceKey })
-    await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag } } })
+    // No roll flag: the healing is put on her here, so the card draws no Heal (damage.mjs healOfCard).
+    await postRollCard(actor, roll, 'item-roll', { name: source, sourceKey })
     return applyHeal(actor, roll.total, { source, sourceKey })
   }
-  const { flavor, flag } = await rollCard('damage', { source, sourceKey })
-  const message = await roll.toMessage({ speaker: speakerFor(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
+  const message = await postRollCard(actor, roll, 'damage', { source, sourceKey }, { roll: { kind: 'damage' } })
   const landed = await applyDamage(actor, { amount: roll.total, physical: false, source, sourceKey })
   // Hers alone: the card is spent. Those near her too: the Game Master's Apply stays, for the others.
   if (landed && message && !f.nearby) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [{ id: actor.id, taken: landed.taken }] })
@@ -87,11 +84,8 @@ const randomSpell = async (actor, f) => {
     ui.notifications.warn('PUMPKINCOACH.Mishap.SpellsUnbuilt', { localize: true })
     return null
   }
-  const { html, flag } = await postedCard('spell', { spell: hit.name ?? '', source: 'mishap', text: fillTokens(hit.description ?? '', { sum: f.sum, dice: f.dice }), n: f.dice, doubled: [], mishaps: [] })
-  const Message = foundry.utils.getDocumentClass('ChatMessage')
-  const msg = new Message({ author: game.user.id, speaker: speakerFor(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
-  msg.applyMode(game.settings.get('core', 'messageMode'))
-  return Message.create(msg)
+  const data = { spell: hit.name ?? '', source: 'mishap', text: fillTokens(hit.description ?? '', { sum: f.sum, dice: f.dice }), n: f.dice, doubled: [], mishaps: [] }
+  return postCardMessage(actor, 'spell', data)
 }
 
 /**
@@ -103,7 +97,7 @@ const markAilment = async (actor, f) => {
   if (!AILMENTS.includes(f.ailment)) return null
   const had = Boolean(actor.system.ailments?.[f.ailment])
   if (!had) await actor.update({ [`system.ailments.${f.ailment}`]: true }, { pcSilent: true })
-  await postCard(actor, 'mishap-mark', { name: actor.name, ailment: f.ailment, had })
+  await postCardMessage(actor, 'mishap-mark', { name: actor.name, ailment: f.ailment, had })
   return true
 }
 
@@ -117,7 +111,7 @@ const markCurse = async (actor, row) => {
   const had = tickedRows(actor._source.system.curses).includes(row)
   if (!had) await toggleCurse(actor, row, true, { pcSilent: true })
   const hit = (curseRows() ?? []).find(r => Number(r.range?.[0]) === row)
-  await postCard(actor, 'mishap-mark', { name: actor.name, row, curse: String(hit?.name ?? '').trim(), text: String(hit?.description ?? ''), had })
+  await postCardMessage(actor, 'mishap-mark', { name: actor.name, row, curse: String(hit?.name ?? '').trim(), text: String(hit?.description ?? ''), had })
   return true
 }
 

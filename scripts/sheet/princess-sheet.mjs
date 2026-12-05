@@ -13,7 +13,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
-import { plainText, worldServices } from '../chargen/create.mjs'
+import { plainText, worldServices } from '../rulebook/world-rows.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'

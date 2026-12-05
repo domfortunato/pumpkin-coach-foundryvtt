@@ -9,6 +9,9 @@
 /** The book's price tiers, in silver pieces. */
 export const TIERS = [1, 5, 10, 20, 50, 100]
 
+/** The catalogue's name for the book's price tiers, which the shop shows as its legend. */
+export const PRICES_TABLE = 'Gear Prices'
+
 /** A price is whole silver pieces, never below nothing. */
 export const wholePrice = n => Math.max(0, Math.ceil(Number(n) || 0))
 

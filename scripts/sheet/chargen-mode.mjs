@@ -9,7 +9,8 @@
  */
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
-import { chargenEnabled, playersMayCreate, reportSteps, strings, worldServices } from '../chargen/create.mjs'
+import { chargenEnabled, playersMayCreate, reportSteps, strings } from '../chargen/create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom } from '../chargen/fields.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'

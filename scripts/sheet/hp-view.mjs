@@ -11,7 +11,7 @@ export const HP_TABLE = 'Heart Points'
 /** The printed page number a block of a whole page ends with. */
 const PAGE_NUMBER = /\s+\d{1,3}\s*$/
 
-/** The table's rows (create.mjs worldServices().rows: { name, description }) as one line of text; '' when unbuilt. */
+/** The table's rows (rulebook/world-rows.mjs worldServices().rows: { name, description }) as one line of text; '' when unbuilt. */
 export const hpTip = rows => {
   const row = (rows ?? [])[0]
   if (!row) return ''

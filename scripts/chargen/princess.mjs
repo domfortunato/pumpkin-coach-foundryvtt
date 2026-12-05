@@ -1,6 +1,7 @@
 /**
  * Roll a Princess the rulebook's way, step by step, from services the caller supplies, so the same
- * procedure runs on Foundry's dice and the GM's world tables (create.mjs) and on fakes in tests:
+ * procedure runs on Foundry's dice and the GM's world tables (rulebook/world-rows.mjs) and on fakes
+ * in tests:
  *
  *   roll(formula)            -> { total, dice }   Foundry's dice
  *   draw(table, { value })   -> row | null        one row of the GM's table of that name, rolled on

@@ -2,6 +2,15 @@
 import { expect, test } from 'vitest'
 import { ALL_SPECS } from '../../scripts/rulebook/catalogue.mjs'
 import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
+import { PRICES_TABLE } from '../../scripts/market/prices.mjs'
+import { MAKER_TABLES } from '../../scripts/monsters/monster-maker.mjs'
+import { AILMENT_TABLE } from '../../scripts/sheet/ailment-view.mjs'
+import { CURSE_TABLE } from '../../scripts/sheet/curse-view.mjs'
+import { WOUNDED_TABLE } from '../../scripts/sheet/damage-rules.mjs'
+import { HP_TABLE } from '../../scripts/sheet/hp-view.mjs'
+import { MAGIC_MISHAPS_TABLE, SPELLS_TABLE } from '../../scripts/sheet/magic-rules.mjs'
+import { TRAUMA_TABLE } from '../../scripts/sheet/trauma-view.mjs'
+import { VIRTUE_TABLE } from '../../scripts/sheet/virtue-view.mjs'
 
 test('every table the generator looks up is in the catalogue, and every family it knows is a per-Gift one', () => {
   const names = new Set(ALL_SPECS.filter(t => t.name).map(t => t.name))
@@ -9,6 +18,13 @@ test('every table the generator looks up is in the catalogue, and every family i
   expect(new Set(ALL_TABLES).size).toBe(ALL_TABLES.length)
   const families = new Set(ALL_SPECS.filter(t => t.family).map(t => t.family))
   for (const f of Object.values(GIFT_FAMILIES)) expect(families.has(f), f).toBe(true)
+})
+
+test("every other table the system looks up by name is in the catalogue: the sheet's, the market's, magic's and the monster maker's", () => {
+  // A name the catalogue does not have reads as a table not built, and its catalogue structure as none.
+  const names = new Set(ALL_SPECS.filter(t => t.name).map(t => t.name))
+  const looked = [AILMENT_TABLE, CURSE_TABLE, HP_TABLE, TRAUMA_TABLE, VIRTUE_TABLE, WOUNDED_TABLE, MAGIC_MISHAPS_TABLE, SPELLS_TABLE, PRICES_TABLE, ...MAKER_TABLES]
+  for (const n of looked) expect(names.has(n), n).toBe(true)
 })
 
 test('a gift key is the start of each word of the name run together', () => {

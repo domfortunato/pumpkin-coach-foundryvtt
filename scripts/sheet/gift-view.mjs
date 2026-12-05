@@ -8,7 +8,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor, giftTalents } from '../chargen/rules.mjs'
-import { isRealResult, plainText, resultName } from '../chargen/create.mjs'
+import { isRealResult, plainText, resultName } from '../rulebook/world-rows.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
 import { levelOf } from '../system-fields.mjs'
@@ -103,6 +103,9 @@ export const specialAbility = (gift, n) => {
 /** The Gifts of the GM's Gifts table, as level-fields.mjs takes them: [{ key, row, name }]. */
 export const giftList = () => giftRows().map(r => ({ key: r.key, row: r.n, name: r.name }))
 
+/** A Gift's name in the GM's Gifts table, by key or row (`gift` is { key, row }); '' when it has none. */
+export const giftNameOf = (gift, rows = giftRows()) => rows.find(g => sameGift({ key: g.key, row: g.n }, gift))?.name ?? ''
+
 /**
  * Everything the Gifts page shows, or null when the Princess has no Gift yet.
  * @returns {{key, n, name, intro, items, talents, innate, special, mishaps, built, missing}|null}
@@ -127,7 +130,7 @@ export const giftView = actor => {
     if (!t) return { ...s, ...at }
     if (sameGift(t, { key, row: n })) return { ...(ownRows.find(r => r.n === t.n) ?? s), ...at }
     const other = specialAbility(t, t.n)
-    return { n: t.n, name: other?.name ?? '', text: other?.text ?? '', marked: other?.marked ?? '', blocks: other?.blocks ?? [], ...at, from: giftRows().find(g => sameGift({ key: g.key, row: g.n }, t))?.name ?? '' }
+    return { n: t.n, name: other?.name ?? '', text: other?.text ?? '', marked: other?.marked ?? '', blocks: other?.blocks ?? [], ...at, from: giftNameOf(t, rows) }
   })
   return {
     key,
@@ -146,22 +149,26 @@ export const giftView = actor => {
   }
 }
 
-/** Her Gift's number (its spread's, rulebook/gifts.mjs), from the GM's Gifts table or as recorded; null for none. */
-const giftNumberOf = actor => {
-  const gift = giftOf(actor)
-  if (!gift.key && gift.n == null) return null
-  return giftRowFor(giftRows(), gift)?.n ?? gift.n
+/**
+ * Her Gift as level-fields.mjs and specialAbility take it: { key, row }, `row` its number (its
+ * spread's, rulebook/gifts.mjs) from the GM's Gifts table or as recorded. Both are null when she has
+ * no Gift, and then the table is not read.
+ */
+export const ownGift = actor => {
+  const { key, n } = giftOf(actor)
+  if (!key && n == null) return { key: null, row: null }
+  return { key, row: giftRowFor(giftRows(), { key, n })?.n ?? n }
 }
 
 /** Her Gift's Mishap that saps her (rulebook/gifts.mjs `saps`), or null. */
 export const giftSaps = actor => {
-  const n = giftNumberOf(actor)
+  const n = ownGift(actor).row
   return n == null ? null : GIFT_SPREADS.find(s => s.n === Number(n))?.saps ?? null
 }
 
 /** What her Gift's Mishaps ask that the system can do, by doubled face (rulebook/gifts.mjs `mishaps`), or null. */
 export const giftMishaps = actor => {
-  const n = giftNumberOf(actor)
+  const n = ownGift(actor).row
   return n == null ? null : GIFT_SPREADS.find(s => s.n === Number(n))?.mishaps ?? null
 }
 
@@ -170,10 +177,9 @@ export const giftMishaps = actor => {
  * Gift's Mishaps table is not built or has no such row.
  */
 export const mishapFor = (actor, face, { sum, dice }) => {
-  const gift = giftOf(actor)
-  const n = giftNumberOf(actor)
+  const { key, row: n } = ownGift(actor)
   if (n == null) return null
-  const table = giftTables({ key: gift.key, n })[GIFT_FAMILIES.mishaps]?.table
+  const table = giftTables({ key, n })[GIFT_FAMILIES.mishaps]?.table
   const row = realRows(table).find(r => r.range[0] <= face && face <= r.range[1])
   if (!row) return null
   const view = rowView(row)

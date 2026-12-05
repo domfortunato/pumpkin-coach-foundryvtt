@@ -11,7 +11,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
-import { plural } from '../i18n.mjs'
+import { numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
@@ -70,6 +70,17 @@ const levelUpView = (data, { L, F, list }) => {
   lines.push(L('PUMPKINCOACH.Level.DiceValue'))
   return { title: F('PUMPKINCOACH.Level.DoneTitle', { name: data.name ?? '', level: data.level }), lines, actorId: null }
 }
+
+/**
+ * A curse of the GM's Curses table as a random curse's card shows it, and a Mishap's follow-up too
+ * (docs/design.md, Mishap follow-ups): its name and words the GM's table's, kept as they are.
+ */
+const curseView = (data, { L, F }) => ({
+  title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
+  curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
+  text: data.row ? (data.text ?? '') : '',
+  line: !data.row ? F('PUMPKINCOACH.Curse.NoRow', { total: data.total ?? '' }) : L(data.had ? 'PUMPKINCOACH.Curse.Had' : 'PUMPKINCOACH.Curse.Ticked')
+})
 
 /** What a meal line says: the food eaten, or that she had none. */
 const mealLine = (meal, { F, L }) => meal ? F('PUMPKINCOACH.Rest.Ate', { food: meal }) : L('PUMPKINCOACH.Rest.NoFood')
@@ -230,12 +241,7 @@ export const cardView = (name, data, i18n) => {
       ]
     }
     // A random curse (sheet/curses.mjs): the curse's name and text are the GM's table's, kept as they are.
-    case 'curse': return {
-      title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
-      curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
-      text: data.row ? (data.text ?? '') : '',
-      line: !data.row ? F('PUMPKINCOACH.Curse.NoRow', { total: data.total ?? '' }) : data.had ? L('PUMPKINCOACH.Curse.Had') : L('PUMPKINCOACH.Curse.Ticked')
-    }
+    case 'curse': return curseView(data, i18n)
     // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
     // roll (the row's name and words are the GM's table's), first aid, and healing.
     case 'damage': {
@@ -292,13 +298,7 @@ export const cardView = (name, data, i18n) => {
           text: '',
           line: L(data.had ? 'PUMPKINCOACH.Mishap.AilmentHad' : 'PUMPKINCOACH.Mishap.AilmentTicked')
         }
-      : {
-          icon: 'fa-solid fa-skull-crossbones',
-          title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
-          curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
-          text: data.row ? (data.text ?? '') : '',
-          line: L(data.had ? 'PUMPKINCOACH.Curse.Had' : 'PUMPKINCOACH.Curse.Ticked')
-        }
+      : { icon: 'fa-solid fa-skull-crossbones', ...curseView(data, i18n) }
     // A thing's die rolled (sheet/rolls.mjs rollItem), or a Mishap's healing (its row's name, or the system's words).
     case 'item-roll': return { ...data, name: fromWords(data.name, data.sourceKey, i18n) }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
@@ -325,7 +325,7 @@ export const i18nHere = () => ({
   F: (k, d) => game.i18n.format(k, d),
   has: k => game.i18n.has(k),
   P: (k, n, d) => plural(k, n, d),
-  list: numbers => game.i18n.getListFormatter({ type: 'unit', style: 'short' }).format([...numbers].map(String))
+  list: numberList
 })
 
 /* -------------------------------------------- */
@@ -354,6 +354,31 @@ export const postedCard = async (name, data) => {
 export const rollCard = async (name, data) => {
   const { html, flag } = await postedCard(name, data)
   return { flavor: html, flag }
+}
+
+/** Who a card speaks as: the actor, as core's ChatMessage.getSpeaker has it. */
+export const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
+
+/**
+ * Post a card with no roll, spoken by the actor, made as core's Roll#toMessage makes a message, so the
+ * user's message mode applies. `flags` sits beside the card in the system's flags. The message made.
+ */
+export const postCardMessage = async (actor, name, data, flags = {}) => {
+  const { html, flag } = await postedCard(name, data)
+  const Message = CONFIG.ChatMessage.documentClass
+  const msg = new Message({ author: game.user.id, speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
+  msg.applyMode(game.settings.get('core', 'messageMode'))
+  return Message.create(msg)
+}
+
+/**
+ * Post a roll on its card (core's Roll#toMessage, so the user's message mode applies), spoken by the
+ * actor. `flags` sits beside the card in the system's flags: the roll's facts, a Mishap's follow-ups.
+ * The message made.
+ */
+export const postRollCard = async (actor, roll, name, data, flags = {}) => {
+  const { flavor, flag } = await rollCard(name, data)
+  return roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
 }
 
 /**

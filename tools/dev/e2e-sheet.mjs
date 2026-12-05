@@ -19,7 +19,8 @@
 // to its number; her Armor set from a token or typed in the shield's box is the value typed over it, and goes
 // back to what she wears when it lands there (core's hook seeing the cleared value), writing nothing when
 // nothing changes (the box then drawn back to her number); a page
-// coming on in an open sheet (Creation, New level) sits under the head; the picker with no row shown
+// coming on in an open sheet (Creation, New level) sits under the head; an ability taken from another Gift
+// names that Gift on the New level page and above the ability on the Gifts page; the picker with no row shown
 // answers nothing; with Damage and Wounds off the dashboard's damage does nothing. With the GM's Self-Care
 // award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled, greyed, tipped; a click
 // or a crafted untick changes nothing), lets them go when the award comes on and holds them again when it
@@ -1675,6 +1676,59 @@ try {
   if (levelled) await deleteWithCards(page, levelled)
   p.check(Boolean(levelPage) && levelParts.at(-1) === 'footer' && levelParts.indexOf('levelup') === levelParts.indexOf('header') + 1 && levelParts.includes('levelup'),
     'the New level page, coming on in an open sheet, sits under the head and the foot stays last', levelParts)
+
+  // An ability taken from another Gift (Abundant Gifts; sheet/level-up.mjs): a throwaway at level 2 of one
+  // Gift, her level 2 ability another Gift's and that level still to be done. The New level page's ability
+  // step names that Gift, and the Gifts page shows the ability at level 2 with that Gift's name above it.
+  // The names are the GM's tables' (the book's): compared in the page, and only the facts printed.
+  const abundantWas = await forceSetting(p, page, 'abundant-gifts', true)
+  const giftViewJs = systemScript('sheet/gift-view.mjs')
+  const borrowed = await page.evaluate(async ({ tag, js }) => {
+    const { giftList } = await import(js)
+    const [own, other] = giftList().filter(g => g.key)
+    if (!own || !other) return null
+    const taken = { key: other.key, row: other.row, n: 2 }
+    const a = await CONFIG.Actor.documentClass.create({
+      name: `${tag} borrowed`,
+      type: 'character',
+      system: { level: { value: 2 }, giftChoice: { value: own.key } },
+      flags: { 'pumpkin-coach': { abilities: { 2: taken }, levelUp: { pending: [2], steps: { 2: { ability: taken } } } } }
+    }, { pcSilent: true })
+    await a.sheet.render({ force: true })
+    return a.id
+  }, { tag: PROBE_TAG, js: giftViewJs })
+  if (borrowed) p.cleanup(() => deleteWithCards(page, borrowed))
+  // The sheet opens on the New level page, its level pending.
+  const otherStep = borrowed && await until(page, async ({ id, js }) => {
+    const el = game.actors.get(id)?.sheet.element?.querySelector('.pc-tab-levelup.active .pc-step[data-field="ability"] .pc-step-value')
+    if (!el) return null
+    const { giftList, specialAbility } = await import(js)
+    const taken = game.actors.get(id).getFlag('pumpkin-coach', 'abilities')?.[2]
+    const gift = giftList().find(g => g.key === taken?.key)?.name ?? ''
+    return { gift: gift.length > 0, says: el.textContent.trim() === game.i18n.format('PUMPKINCOACH.Level.AbilityOther', { n: 2, name: specialAbility(taken, 2)?.name ?? '', gift }) }
+  }, { id: borrowed, js: giftViewJs }, { timeout: 8000 })
+  if (borrowed) await page.locator(`.pc-sheet[id*="${borrowed}"] nav [data-tab="gifts"]`).first().click()
+  const fromShown = borrowed && await until(page, async ({ id, js }) => {
+    const t = game.actors.get(id)?.sheet.element?.querySelector('.pc-tab-gifts.active')
+    if (!t) return null
+    const { giftList, specialAbility } = await import(js)
+    const taken = game.actors.get(id).getFlag('pumpkin-coach', 'abilities')?.[2]
+    const gift = giftList().find(g => g.key === taken?.key)?.name ?? ''
+    const froms = [...t.querySelectorAll('.pc-special .pc-ability-from')]
+    const card = froms[0]?.closest('.pc-ability')
+    return {
+      one: froms.length === 1,
+      named: gift.length > 0 && froms[0]?.textContent.trim() === gift,
+      unlocked: Boolean(card) && !card.classList.contains('pc-locked'),
+      level: card?.querySelector('.pc-ability-level')?.textContent.trim() === game.i18n.format('PUMPKINCOACH.Sheet.LevelN', { n: 2 }),
+      ability: card?.querySelector('.pc-ability-title')?.textContent.trim().endsWith(specialAbility(taken, 2)?.name ?? '') ?? false
+    }
+  }, { id: borrowed, js: giftViewJs }, { timeout: 8000 })
+  await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), borrowed)
+  if (borrowed) await deleteWithCards(page, borrowed)
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'abundant-gifts', was), abundantWas)
+  p.check(Boolean(otherStep) && Object.values(otherStep).every(Boolean), "an ability taken from another Gift: the New level page's ability step names that Gift", otherStep)
+  p.check(Boolean(fromShown) && Object.values(fromShown).every(Boolean), 'and the Gifts page shows it at level 2, unlocked, with the name of the Gift it came from above it', fromShown)
 
   // The picker (sheet/pick-dialog.mjs) with its filter hiding every row: Choose is off and Enter answers
   // nothing; a filter that shows a row ticks it, and Choose answers with it.

@@ -8,12 +8,13 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { itemData } from '../chargen/fields.mjs'
-import { isRealResult, plainText, rowOf, strings, worldServices } from '../chargen/create.mjs'
+import { strings } from '../chargen/create.mjs'
+import { isRealResult, plainText, rowOf, worldServices } from '../rulebook/world-rows.mjs'
 import { TABLES, kitLine } from '../chargen/rules.mjs'
 import { ITEM_TYPES, slotsOf as slotsOfSystem } from '../system-fields.mjs'
 import { canUseMode, inMode } from '../sheet/chargen-mode.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
-import { priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
+import { PRICES_TABLE, priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
 import { MARKET_PREFIX, boughtItem, stockFromTables } from './stock.mjs'
 import { landingData, stackOnto } from '../give/offer-state.mjs'
 import { whisperCard } from '../sheet/roll-cards.mjs'
@@ -21,8 +22,6 @@ import { whisperCard } from '../sheet/roll-cards.mjs'
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 
-/** The catalogue's name for the book's price tiers, which the shop shows as its legend. */
-export const PRICES_TABLE = 'Gear Prices'
 /** A purchase is told to the GM on its own card, so the change log stays out of its writes (changelog/). */
 const SILENT = () => ({ pcSilent: true })
 

@@ -6,23 +6,20 @@
  * holds it; gone at her Rest.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { spellsOf } from '../rulebook/world-items.mjs'
 import { GIFT_GOODIES, ITEM_TYPES } from '../system-fields.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { goodieChoices, goodieFaces, goodieOf, isGoodie } from './goodie-rules.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
-import { postedCard } from './roll-cards.mjs'
+import { SPELLS_TABLE, pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
+import { postCardMessage } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
-
-/** The Spells table, by the catalogue's name. */
-const SPELLS_TABLE = 'Spells'
 
 /**
  * The world's spells, as { name, range, save, text }: the spell items the import built (or the GM
@@ -85,15 +82,12 @@ export const eatGoodie = async (actor, item) => {
   const made = goodieOf(item)
   const page = pagesOf(item)[0]
   if (!actor?.isOwner || !made || !page) return null
-  const { html, flag } = await postedCard('spell', {
+  const data = {
     spell: page.name, source: 'goodie', sum: made.sum, range: page.range, save: page.save, text: fillTokens(page.text, made), n: made.dice, doubled: [], mishaps: []
-  })
-  const Message = foundry.utils.getDocumentClass('ChatMessage')
-  const msg = new Message({ author: game.user.id, speaker: Message.getSpeaker({ actor }), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
-  msg.applyMode(game.settings.get('core', 'messageMode'))
+  }
   // A goodie carried by anyone who is no Princess is eaten with no Undo record, as their casts (chat/undo.mjs withUndoFor).
   return withUndoFor(actor, async () => {
-    const posted = await Message.create(msg)
+    const posted = await postCardMessage(actor, 'spell', data)
     await item.delete({ pcSilent: true })
     return posted
   })

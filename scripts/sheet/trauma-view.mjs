@@ -9,8 +9,8 @@
 export const TRAUMA_TABLE = 'Trauma'
 
 /**
- * The table's rows (create.mjs worldServices().rows: { name, description, range }) as each step's
- * text by its number (1 to 3); {} when unbuilt.
+ * The table's rows (rulebook/world-rows.mjs worldServices().rows: { name, description, range }) as
+ * each step's text by its number (1 to 3); {} when unbuilt.
  */
 export const traumaTexts = rows => {
   const out = {}

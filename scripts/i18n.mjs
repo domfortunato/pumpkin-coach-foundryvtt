@@ -1,7 +1,7 @@
 /* global game */
 /**
  * Language helpers Foundry's Localization does not give whole: a string in the language's plural
- * form, and a list of numbers joined the language's way.
+ * form, and a list of numbers or names joined the language's way.
  */
 
 /**
@@ -25,3 +25,6 @@ export const plural = (key, n, data = {}) => {
 
 /** Numbers as a list: "1, 2, 3" in English, the language's own separators elsewhere. */
 export const numberList = numbers => game.i18n.getListFormatter({ type: 'unit', style: 'short' }).format([...numbers].map(String))
+
+/** Names as a list: "a, b, and c" in English, the language's own words elsewhere. */
+export const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))

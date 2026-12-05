@@ -15,13 +15,13 @@ import { pickRow } from '../sheet/pick-dialog.mjs'
 import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackOnto } from './offer-state.mjs'
 import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
+import { listOf } from '../i18n.mjs'
 
 const FLAG = 'offer'
 /** A hand-over is on its own card, so the change log stays out of its writes (changelog/). */
 const SILENT = () => ({ pcSilent: true })
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
-const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const docOf = uuid => (uuid ? foundry.utils.fromUuidSync(uuid, { strict: false }) : null)
 
 export const giveEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.give))

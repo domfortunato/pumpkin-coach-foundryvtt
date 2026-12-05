@@ -1,4 +1,4 @@
-/* global CONFIG, Roll, foundry, game, ui */
+/* global foundry, game, ui */
 /**
  * A character's curses at work, on the Princess sheet's Special page and the NPC sheet alike (the
  * user's ask, 2026-12-03): a tick by hand (told by the change log), and a random curse rolled on the
@@ -6,16 +6,13 @@
  * reader's language, so its write is silent, as a Mishap's named curse is (mishap-card.mjs). The
  * words are the GM's table's (curse-view.mjs).
  */
-import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { SYSTEM_PATH } from '../constants.mjs'
+import { rollOnTable, worldServices } from '../rulebook/world-rows.mjs'
 import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
-import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
-import { rollCard } from './roll-cards.mjs'
+import { postRollCard } from './roll-cards.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
-
-const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
 /** The fold both actor sheets draw, a partial named by its path. */
 export const CURSES_PARTIAL = `${SYSTEM_PATH}/templates/sheet/curses.hbs`
@@ -84,32 +81,25 @@ export const toggleCurse = (actor, row, on, options = {}) => {
   return serial(`curses:${actor.uuid}`, () => actor.update({ 'system.curses': withCurse(actor._source.system.curses, row, on) }, options))
 }
 
-/** The table's formula, or one die over its rows when the GM's cannot be rolled. */
-const formulaOf = (table, rows) => {
-  const own = String(table?.formula ?? '').trim()
-  return own && Roll.validate(own) ? own : `1d${Math.max(...rows.map(r => Number(r.range?.[1]) || 1))}`
-}
-
 /**
  * Roll a random curse on the GM's table: the curse it lands on is ticked (already on her, nothing
  * is written) and the card tells it, the roll with it.
  */
 export const rollCurse = async actor => {
   if (!actor?.isOwner) return null
-  const rows = curseRows()
-  if (!rows) {
+  if (!curseRows()) {
     ui.notifications.warn('PUMPKINCOACH.Sheet.CursesUnbuiltWarn', { localize: true })
     return null
   }
   return serial(`curses:${actor.uuid}`, () => withUndoFor(actor, async () => {
-    const roll = await new Roll(formulaOf(worldTable(CURSE_TABLE), rows)).evaluate({ allowInteractive: false })
-    const hit = await worldServices().draw(CURSE_TABLE, { value: roll.total })
-    const row = Number(hit?.range?.[0])
+    // Silent on an unreadable formula: the notice is worded for the GM, and this may be a player's roll.
+    const got = await rollOnTable(CURSE_TABLE, { warn: false })
+    if (!got) return null
+    const { roll, hit, row } = got
     const had = Number.isInteger(row) && tickedRows(actor._source.system.curses).includes(row)
     if (Number.isInteger(row) && !had) await actor.update({ 'system.curses': withCurse(actor._source.system.curses, row, true) }, { pcSilent: true })
     const data = { name: actor.name, total: roll.total, row: Number.isInteger(row) ? row : null, curse: hit?.name ?? '', text: hit?.description ?? '', had }
-    const { flavor, flag } = await rollCard('curse', data)
-    await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'curse' } } } })
+    await postRollCard(actor, roll, 'curse', data, { roll: { kind: 'curse' } })
     return data
   }))
 }

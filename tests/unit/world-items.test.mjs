@@ -1,6 +1,7 @@
 // The books' magic things as items (rulebook/world-items.mjs), Foundry-free: what each table's rows
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
+import { ALL_SPECS, specKey } from '../../scripts/rulebook/catalogue.mjs'
 import { ITEM_TABLES, ROW_MARKS, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
@@ -15,6 +16,11 @@ describe('the tables that build items', () => {
   test('twelve, by key: the magic tables, and the weapons and armor of creation', () => {
     expect(Object.keys(ITEM_TABLES).sort()).toEqual(['adventure-treasure', 'armor', 'enchanted-weapons', 'herbs-mushrooms', 'hoard', 'magic-gear', 'potions', 'potions-of-healing', 'relics', 'spells', 'weapons', 'wondrous-items'])
     expect(Object.keys(ROW_MARKS).every(k => ITEM_TABLES[k])).toBe(true)
+  })
+
+  test("each key is a catalogue table's", () => {
+    const keys = new Set(ALL_SPECS.map(specKey))
+    for (const k of Object.keys(ITEM_TABLES)) expect(keys.has(k), k).toBe(true)
   })
 })
 

@@ -7,11 +7,11 @@
  * card tells them, not the change log. One step at a time per Princess (serial.mjs).
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
-import { foundryRoll } from '../chargen/create.mjs'
+import { foundryRoll } from '../rulebook/world-rows.mjs'
 import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, takeRaise, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { serial } from '../serial.mjs'
-import { giftList, giftOf, giftRowFor, giftRows, specialAbility } from './gift-view.mjs'
+import { giftList, giftNameOf, ownGift, specialAbility } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { whisperCard } from './roll-cards.mjs'
 
@@ -34,24 +34,15 @@ export const pendingLevel = actor => currentLevel(levelState(actor))
 /** Whether this user sees her Level up page: a level pending, and the user owns her (a GM always does). */
 export const canLevel = actor => Boolean(actor?.isOwner) && !actor.limited && pendingLevel(actor) != null
 
-/** Her Gift as level-fields.mjs takes it: { key, row }. */
-const ownGift = actor => {
-  const { key, n } = giftOf(actor)
-  return { key, row: giftRowFor(giftRows(), { key, n })?.n ?? n }
-}
-
 /** The abilities she has taken by level. */
 const abilitiesOf = actor => actor.getFlag(FLAG_SCOPE, 'abilities') ?? {}
-
-/** A Gift's name in the GM's Gifts table, by key or row. */
-const giftName = gift => giftList().find(g => sameGift(g, gift))?.name ?? ''
 
 /** An ability as the page and the card say it: its Gift's name (when not her own), its number and name. */
 const abilityView = (actor, ability) => {
   if (!ability) return null
   const row = specialAbility(ability, ability.n)
   const own = sameGift(ability, ownGift(actor))
-  return { n: ability.n, name: row?.name ?? '', text: row?.text ?? '', gift: own ? '' : giftName(ability) }
+  return { n: ability.n, name: row?.name ?? '', text: row?.text ?? '', gift: own ? '' : giftNameOf(ability) }
 }
 
 /** What the Level up page shows. */

@@ -28,7 +28,7 @@ export const curseEffect = (text, mark) => {
 }
 
 /**
- * The fold's ticks: one per row of the GM's table (create.mjs worldServices().rows:
+ * The fold's ticks: one per row of the GM's table (rulebook/world-rows.mjs worldServices().rows:
  * { name, description, range }), then one per ticked number the table no longer has, named by
  * `unnamed(n)`, all in row order. Each is { row, name, text, tip, checked }: the row's whole text,
  * shown under its tick, and what the curse does (`curseEffect`, by `effects[row]`), its tooltip.

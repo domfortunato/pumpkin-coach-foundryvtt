@@ -316,9 +316,9 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
   const report = { created: [], replaced: [], kept: [], removed: [], rebuilt: [], links: {} }
   // The shield takes the one name every shield takes (chargen/rules.mjs shieldName): from the Gift
   // Items rows being built, else the world's table.
-  // (create.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
+  // (world-rows.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
   const giftRows = tables.find(t => (t.key ?? keyOf(t.name)) === keyOf(TABLES.giftItems))?.rows ??
-    (await import('../chargen/create.mjs')).worldServices().rows(TABLES.giftItems) ?? []
+    (await import('./world-rows.mjs')).worldServices().rows(TABLES.giftItems) ?? []
   const giftTexts = giftRows.map(r => r.text ?? r.name ?? '')
   const words = {
     scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }),

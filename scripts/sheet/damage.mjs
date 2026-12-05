@@ -1,4 +1,4 @@
-/* global CONFIG, Roll, document, foundry, game, ui */
+/* global Roll, document, foundry, game, ui */
 /**
  * Damage, Wounds, healing and first aid at work (damage-rules.mjs holds the rules; docs/design.md,
  * Damage and Wounds). Air Bladder's damage, ported: a damage roll's card carries an Apply control
@@ -11,26 +11,23 @@
  * the Princess who rolled it from its card, and a Princess at 0 is given first aid from her sheet.
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { rollOnTable, worldServices } from '../rulebook/world-rows.mjs'
 import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
-import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
 import { D20, d20Outcome, modeButtons } from './attack.mjs'
-import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
+import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { postedCard, rollCard } from './roll-cards.mjs'
+import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
-const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
-/** The Wounded table, by the catalogue's name, and what each of its rows marks on her. */
-export const WOUNDED_TABLE = 'Wounded'
+/** What each row of the Wounded table (damage-rules.mjs WOUNDED_TABLE) marks on her, by the catalogue. */
 const WOUND_EFFECTS = BOOK_TABLES.find(s => s.name === WOUNDED_TABLE)?.effects ?? {}
 
 /** The message flags: who a damage card was applied to, and that a healing card was used. */
@@ -59,26 +56,9 @@ export const traumaHint = actor => damageOn() && TRAUMA.some(k => actor.system.t
 /** The Princesses, by name. */
 const princesses = () => game.actors.filter(a => a.type === 'character').sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang))
 
-export const speakerFor = speakerOf
-
-/** A card with no roll, made as core's Roll#toMessage makes one, so the user's message mode applies (a Mishap's follow-up's too). */
-export const postCard = async (actor, name, data) => {
-  const { html, flag } = await postedCard(name, data)
-  const Message = foundry.utils.getDocumentClass('ChatMessage')
-  const msg = new Message({ author: game.user.id, speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
-  msg.applyMode(game.settings.get('core', 'messageMode'))
-  return Message.create(msg)
-}
-
 /* -------------------------------------------- */
 /*  Wounded                                      */
 /* -------------------------------------------- */
-
-/** The table's formula, or one die over its rows when the GM's cannot be rolled. */
-const formulaOf = (table, rows) => {
-  const own = String(table?.formula ?? '').trim()
-  return own && Roll.validate(own) ? own : `1d${Math.max(...rows.map(r => Number(r.range?.[1]) || 1))}`
-}
 
 /**
  * Roll on the GM's Wounded table for a Princess who fell to 0: the row's words on a card, and what
@@ -87,12 +67,12 @@ const formulaOf = (table, rows) => {
  */
 export const rollWounded = async actor => {
   if (!actor?.isOwner) return null
-  const rows = worldServices().rows(WOUNDED_TABLE)
-  if (!rows) return postCard(actor, 'wounded', { name: actor.name, unbuilt: true })
+  if (!worldServices().rows(WOUNDED_TABLE)) return postCardMessage(actor, 'wounded', { name: actor.name, unbuilt: true })
   return serial(`wounds:${actor.uuid}`, () => withUndo(async () => {
-    const roll = await new Roll(formulaOf(worldTable(WOUNDED_TABLE), rows)).evaluate({ allowInteractive: false })
-    const hit = await worldServices().draw(WOUNDED_TABLE, { value: roll.total })
-    const row = Number(hit?.range?.[0])
+    // Silent on an unreadable formula: the notice is worded for the GM, and this may be a player's roll.
+    const got = await rollOnTable(WOUNDED_TABLE, { warn: false })
+    if (!got) return null
+    const { roll, hit, row } = got
     const effects = woundEffects(WOUND_EFFECTS, row)
     const ailments = effects.ailments.filter(k => AILMENTS.includes(k) && !actor.system.ailments?.[k])
     const traumaKey = effects.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
@@ -102,8 +82,7 @@ export const rollWounded = async actor => {
     }
     if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
     const data = { name: actor.name, total: roll.total, row: Number.isInteger(row) ? row : null, wound: hit?.name ?? '', text: hit?.description ?? '', ailments, trauma: Boolean(traumaKey) }
-    const { flavor, flag } = await rollCard('wounded', data)
-    await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'wounded' } } } })
+    await postRollCard(actor, roll, 'wounded', data, { roll: { kind: 'wounded' } })
     return data
   }))
 }
@@ -137,7 +116,7 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
       const traumaKey = after.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
       const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
       if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
-      await postCard(actor, 'damage-taken', {
+      await postCardMessage(actor, 'damage-taken', {
         name: actor.name, ...fromData(source, sourceKey), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
       })
       return { taken: hit.taken, ...after }
@@ -271,7 +250,7 @@ export const applyHeal = async (actor, amount, { source = '', sourceKey = '' } =
     const max = Number(actor.system.hp?.max) || 0
     const now = healed(hp, max, amount)
     if (now !== hp) await actor.update({ 'system.hp.value': now }, { pcSilent: true })
-    await postCard(actor, 'healed', { name: actor.name, ...fromData(source, sourceKey), healed: now - hp, hp: now, max })
+    await postCardMessage(actor, 'healed', { name: actor.name, ...fromData(source, sourceKey), healed: now - hp, hp: now, max })
     return { healed: now - hp, hp: now }
   }))
 }
@@ -327,10 +306,9 @@ export const firstAid = async (actor, { from } = {}) => {
     const still = canFirstAid({ hp: actor.system.hp?.value, max: actor.system.hp?.max })
     if (success && still) await actor.update({ 'system.hp.value': 1 }, { pcSilent: true })
     const data = { name: actor.name, helper: helper?.name ?? '', kit: Boolean(answer.kit), success, value, mode: answer.mode }
-    if (roll) {
-      const { flavor, flag } = await rollCard('first-aid', data)
-      await roll.toMessage({ speaker: speakerOf(helper), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'firstAid' } } } })
-    } else await postCard(actor, 'first-aid', data)
+    // The test speaks as the friend who made it; the kit's card, with no roll, as the Princess helped.
+    if (roll) await postRollCard(helper, roll, 'first-aid', data, { roll: { kind: 'firstAid' } })
+    else await postCardMessage(actor, 'first-aid', data)
     return data
   }))
 }

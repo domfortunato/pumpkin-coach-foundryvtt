@@ -5,7 +5,8 @@
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { canGenerate, createBlankPrincess, createPrincess, missingTables, worldServices } from './create.mjs'
+import { canGenerate, createBlankPrincess, createPrincess, missingTables } from './create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { ALL_TABLES, TABLES } from './rules.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api

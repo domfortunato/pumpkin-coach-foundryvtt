@@ -1,4 +1,4 @@
-/* global CONFIG, Roll, foundry, game, ui */
+/* global Roll, foundry, game, ui */
 /**
  * Rest and Picnic, the sheet's two buttons while spent dice are kept track of (the `track-dice`
  * setting; the maintainer's asks, 2026-12-02, by the core book's rules):
@@ -10,13 +10,12 @@
  *   allow it); each may end her Ailments, which the book leaves to the GM, so the dialog asks.
  * Each posts a card of its own in each reader's language, so its writes keep the change log quiet.
  */
-import { FLAG_SCOPE } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, LEVEL_HEART } from '../system-fields.mjs'
 import { serial } from '../serial.mjs'
 import { healed, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { postedCard, rollCard } from './roll-cards.mjs'
+import { postCardMessage, postRollCard } from './roll-cards.mjs'
 import { diceUpdate, heartKeys, heartSources, pickerField } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -26,7 +25,6 @@ import { withUndo } from '../chat/undo.mjs'
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
-const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
 /** Her Ailments, all ended. */
 const ailmentsEnded = () => Object.fromEntries(AILMENTS.map(k => [`system.ailments.${k}`, false]))
@@ -74,15 +72,6 @@ const eatMeal = async actor => {
   return meal.item.name
 }
 
-/** A card with no roll, made as core's Roll#toMessage makes one, so the user's message mode applies. */
-const postCard = async (actor, name, data) => {
-  const { html, flag } = await postedCard(name, data)
-  const Message = foundry.utils.getDocumentClass('ChatMessage')
-  const msg = new Message({ author: game.user.id, speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
-  msg.applyMode(game.settings.get('core', 'messageMode'))
-  return Message.create(msg)
-}
-
 /** A Rest: Heart Points full, spent dice back, a meal eaten, her Ailments ended if asked. */
 export const restPrincess = async (actor, { from } = {}) => {
   if (!actor?.isOwner) return null
@@ -114,7 +103,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     const meal = await eatMeal(actor)
     // The goodies she holds lose their potency (goodies.mjs).
     const spoiled = await spoilGoodies(actor)
-    await postCard(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, spoiled: spoiled.length })
+    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
   }))
 }
@@ -159,10 +148,8 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     }, { pcSilent: true })
     const meal = await eatMeal(actor)
     const data = { name: actor.name, dice, hp: now, max, healed: now - hp, meal, ailments }
-    if (roll) {
-      const { flavor, flag } = await rollCard('picnic', data)
-      await roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'picnic', dice } } } })
-    } else await postCard(actor, 'picnic', data)
+    if (roll) await postRollCard(actor, roll, 'picnic', data, { roll: { kind: 'picnic', dice } })
+    else await postCardMessage(actor, 'picnic', data)
     return { dice, hp: now, meal }
   }))
 }

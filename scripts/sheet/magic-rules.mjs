@@ -13,6 +13,12 @@ import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
 import { giftKeysOf, unspentOf } from './dice-track.mjs'
 import { isGoodie } from './goodie-rules.mjs'
 
+/** The GM's Magic Mishaps table, by the catalogue's name (found by its key: world-tables.mjs). */
+export const MAGIC_MISHAPS_TABLE = 'Magic Mishaps'
+
+/** The Spells table, by the catalogue's name. */
+export const SPELLS_TABLE = 'Spells'
+
 /**
  * How a thing casts, or null when it does not:
  *   'scroll'    a scroll: one die of its own, never back, and the scroll is used up

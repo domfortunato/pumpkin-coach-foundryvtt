@@ -16,7 +16,7 @@ import { characterKeys, characterStatus, writeCharacters } from './world-actors.
 import { itemCount, repairCutCopies, writeItems } from './world-items.mjs'
 import { writeRulebook } from './world-journal.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
-import { numberList, plural } from '../i18n.mjs'
+import { listOf, numberList, plural } from '../i18n.mjs'
 
 /** A Gift family's words in the user's language, by its fixed name (chargen/rules.mjs GIFT_FAMILIES). */
 const FAMILY_KEYS = Object.fromEntries(Object.entries(GIFT_FAMILIES).map(([key, name]) => [name, `PUMPKINCOACH.Import.Family.${key}`]))
@@ -24,7 +24,6 @@ const FAMILY_KEYS = Object.fromEntries(Object.entries(GIFT_FAMILIES).map(([key, 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
-const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const bookName = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Book`)
 /** Books' names by id, as one list in the user's language. */
 const bookNames = ids => listOf(ids.map(bookName))

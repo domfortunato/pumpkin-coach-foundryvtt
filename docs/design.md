@@ -717,15 +717,17 @@ change and the content policy, which every note here assumes ("see Content polic
   the Virtues page** (the user's pick of a live trial, 2026-12-04, over the chip in the head or an opening
   height of 906): the chips wrap to a line of their own under the panels, and at full size (36px, 10px
   gap) that line made the page scroll 8px at the 860 opening height, so there they are 28px tall with
-  16px words, 6px under the panels, which leaves the page a few pixels of air. **Roll a
-  random curse** (the user's reading of "a table of curses": the roll table already existed): the
-  table's formula, the row found by range (`worldServices().draw` with the value, so a player needs
-  no permission on the table), the row ticked with `pcSilent` (already on her, nothing written),
-  and a `curse` roll card with the roll. A tick by hand is in the change log (`curse` entries, the
-  GM's name kept in the entry). Not on the print page (not asked). **On the dashboard's Party page**
-  (the maintainer's ask, 2026-12-04): each ticked curse is a chip after her Ailments in the same cell
-  (headed "Ailments & Curses"), the skull and its name, dashed, what it does as its tooltip
-  (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
+  16px words, 6px under the panels, which leaves the page a few pixels of air. **Roll a random
+  curse** (the user's reading of "a table of curses": the roll table already existed): the table's
+  formula, the row found by its range alone, none in a gap (`rollOnTable` in
+  `rulebook/world-rows.mjs`: the generator's own roll on a world table, which keeps the Roll for the
+  card, so a player needs no permission on the table; an unreadable formula falls back to one die
+  over the rows without the GM's notice), the row ticked with `pcSilent` (already on her, nothing
+  written), and a `curse` roll card with the roll. A tick by hand is in the change log (`curse`
+  entries, the GM's name kept in the entry). Not on the print page (not asked). **On the dashboard's
+  Party page** (the maintainer's ask, 2026-12-04): each ticked curse is a chip after her Ailments in
+  the same cell (headed "Ailments & Curses"), the skull and its name, dashed, what it does as its
+  tooltip (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
 - **The Party folder is there by default** (the maintainer's ask, 2026-12-04; `ensurePartyFolder`
   and `fileNewPrincess` in `dashboard/party.mjs`): at `ready` the active GM who may write settings
   makes it (the system's flagged folder) unless the world has one, and marks the world
@@ -1183,7 +1185,10 @@ change and the content policy, which every note here assumes ("see Content polic
   (`markedBlocks`, `markedToHtml`); `reader.mjs`: the read in the GM's browser with Foundry's pdf.js
   build (it opens the books, names a book that cannot be opened in `failed`, builds one `pageLoader`
   per read and destroys the loading tasks); `world-tables.mjs`: the build into world roll tables and
-  their seal (`digest`); `digest.mjs` (pure): the builders' digests and the never-overwrite rule
+  their seal (`digest`); `world-rows.mjs`: a world table's rows and draws on Foundry's dice
+  (`worldServices`, `rollOnTable`, `foundryRoll`, `realRows`, `plainText`, `rowOf`, `isRealResult`,
+  `resultName`): the generator's services, which the sheet, the market and the monsters read too,
+  kept apart from the build; `digest.mjs` (pure): the builders' digests and the never-overwrite rule
   they share (`buildStatus`, what a Build does to a document it built before; `sealedBy`, whether
   its digest still matches; `escapeBuilt`, the four-character escape (apostrophe left as it is) that
   the item and character builders write descriptions with: kept apart from Foundry's escapeHTML
@@ -1195,11 +1200,12 @@ change and the content policy, which every note here assumes ("see Content polic
   system's gift keys) and the readings of a row (slots, damage dice, a kit line, an armor row, a
   bonus row), pure; `fields.mjs`: the steps as fields (tables, roll, patch, has, clear, text, the
   items' source), the blank record, the record a Princess carries filled out from her flag
-  (`recordFrom`), the procedure's context, the record as actor and item data, pure; `princess.mjs`: the procedure, every field in the book's order over services the caller
-  supplies, pure; `create.mjs`: those services on Foundry (the world tables, Foundry's dice), the
-  language strings the patches need, the chat card and the warning of skipped steps
-  (`reportSteps`, the one report of the generator and the creation mode), `createPrincess` and
-  `createBlankPrincess`;
+  (`recordFrom`), the procedure's context, the record as actor and item data, pure; `princess.mjs`:
+  the procedure, every field in the book's order over services the caller supplies, pure;
+  `create.mjs`: the procedure on Foundry over those services (`rulebook/world-rows.mjs`: the world
+  tables, Foundry's dice), the language strings the patches need, the chat card and the warning of
+  skipped steps (`reportSteps`, the one report of the generator and the creation mode),
+  `missingTables`, `createPrincess` and `createBlankPrincess`;
   `generator-app.mjs` and `templates/chargen.hbs`: the Create a Princess window;
   `templates/chargen-card.hbs`: the card.
 - `scripts/sheet/`: the Princess sheet. `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the
@@ -1211,7 +1217,12 @@ change and the content policy, which every note here assumes ("see Content polic
   the dice and chat cards (a Virtue test at or under the Virtue, with advantage `2d20kl` and
   disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an item's card
   and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML` handler on
-  `data-pc-roll`); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs` (pure):
+  `data-pc-roll`); `roll-cards.mjs`: the cards in each reader's language (`cardView`, drawn again as
+  a message renders by `bindRollCard`) and the posting helpers most cards go through (`speakerOf`;
+  `postCardMessage` for a card with no roll and `postRollCard` for a roll, both in the user's
+  message mode; `whisperCard` for the whispered creation, level-up and market cards; the attack,
+  item and ability cards, the dashboard's damage roll and the Self-Care card are still built where
+  they are posted); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs` (pure):
   tables by flags, doubles, placeholders, the default dice count; `host-window.mjs`: opening a
   dialog or sheet beside a detached window; `tooltips.mjs`: the tips (`data-pc-tip` ids to
   `PUMPKINCOACH.Tip.*`, the `sheet-tooltips` preference); `popout.mjs`: the pop-out on core's detach
@@ -1224,11 +1235,11 @@ change and the content policy, which every note here assumes ("see Content polic
   filter box; `pick-list.mjs` (pure): its entries and filter. `scripts/system-fields.mjs` (pure):
   the system's field paths. `styles/princess-sheet.css`.
 - `scripts/market/`: the marketplace. `prices.mjs` (pure): the tiers, the default price by what an
-  item is, the GM's price by name slug, a price named in a row's text, the legend; `stock.mjs`
-  (pure): the aisles out of table rows, the search, a bought item's record shape; `market.mjs`:
-  who may shop and who takes free, the coin item, the stock from this world's tables (and the
-  "Market: …" tables, linked Items included), `buy`; `market-app.mjs` and `templates/market.hbs`:
-  the window.
+  item is, the GM's price by name slug, a price named in a row's text, the legend and its table's
+  name; `stock.mjs` (pure): the aisles out of table rows, the search, a bought item's record shape;
+  `market.mjs`: who may shop and who takes free, the coin item, the stock from this world's tables
+  (and the "Market: …" tables, linked Items included), `buy`; `market-app.mjs` and
+  `templates/market.hbs`: the window.
 - `scripts/portraits/`: the portrait picker, Air Bladder's ported. `paths.mjs` (pure): the folder's
   prefix, its pictures split into loose ones and subfolders, the die's pool and choice;
   `folder.mjs`: the settings, the folder made and scanned by the active GM, the cached list;
@@ -1555,11 +1566,15 @@ log keeps display lines, and silent writes are not logged), so the system record
   record came back nested, and every field read as changed since). An action inside another (damage bringing a Wounded roll, a whole damage
   card applied to three Princesses) joins the outer recording: one click made it, one Undo takes it
   back. The record is plain data: the rules on it (`undo-rules.mjs`) are pure and tested.
-- **The wrap goes after the dialogs**, round the writes and the card only, so a recording is open
-  for as short a time as can be. The risk accepted: one recording is open on a client at a time, and
-  another action started on the same client while it is open (a second click elsewhere in that
-  instant) joins it. A write a GM's client makes for a player through a query (a pile's Drop) is not
-  this client's and is not recorded; none of the actions in scope relies on one.
+- **The wrap goes after the dialogs**, round the writes and the card only, the card's drawing
+  included (roll-cards.mjs `postRollCard` and `postCardMessage` render its template, loaded at
+  start, inside the wrap: at the sheet's wrapped rolls, a cast, a goodie eaten and a friend's Heart
+  Die help, as at Rest, damage, curses and the Mishap follow-ups before; the attack's card, built by
+  hand, is still drawn before it opens), so a recording is open for as short a time as can be. The
+  risk accepted: one recording is open on a client at a time, and another action started on the same
+  client while it is open (a second click elsewhere in that instant) joins it. A write a GM's client
+  makes for a player through a query (a pile's Drop) is not this client's and is not recorded; none
+  of the actions in scope relies on one.
 - **The button** (`bindUndo`, last in the `renderChatMessageHTML` chain): a small rotate-left glyph
   at the card's foot, right, for a GM only, on a card with a record. Its own class, not
   `pc-card-control`, since `bindDamageCard` stops at a card that has one. Old cards have no record and
@@ -1713,9 +1728,9 @@ feature's switch). A small window (`generator-app.mjs`) takes a title (default "
 (blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table) and whether to
 open the sheet; `api.createPrincess(options)` does the same without the window.
 
-The procedure (`princess.mjs`) follows the book's four steps in order, and is pure: it takes
-`roll`, `draw`, `rows` and `random` services, so the tests run it on fakes and invented tables, and
-Foundry runs it on its dice and the GM's world tables (`create.mjs`). What is a rule is code:
+The procedure (`princess.mjs`) follows the book's four steps in order, and is pure: it takes `roll`,
+`draw`, `rows` and `random` services, so the tests run it on fakes and invented tables, and Foundry
+runs it on its dice and the GM's world tables (`rulebook/world-rows.mjs`). What is a rule is code:
 4d4 per Virtue in order, d4+4 Heart Points, one d20 on each of the three name columns, one on each
 purse column plus the bonus item's column, heavy armor stops 2 and light 1. Every word comes from
 the GM's tables. A missing or empty table skips its step and is noted on the card and in a warning;
@@ -1724,10 +1739,13 @@ both. The bonus item draws again, up to five times, when it repeats an item alre
 
 Draws are the module's own roll on the table's formula and `RollTable#getResultsForRoll`, never
 `RollTable#draw` (which posts to chat and marks results drawn); a roll in a gap of a GM's edited
-table takes a row at random. A row is found by its range alone, so a row the GM's own Draw
-marked drawn is still found (core's `getResultsForRoll` skips those). A formula the dice cannot
-read (`Roll.validate`) is rolled as one die over the rows, and the GM is told once which table
-it was. The actor is created with her items in one write. The generator's dice are its own
+table takes a row at random. A row is found by its range alone, so a row the GM's own Draw marked
+drawn is still found (core's `getResultsForRoll` skips those). A formula the dice cannot read
+(`Roll.validate`) is rolled as one die over the rows, and the GM is told once which table it was.
+The random curse and the Wounded roll use the same roll (`rollOnTable`), but a roll in a gap there
+finds no row (the card names none; nothing is ticked or marked), and an unreadable formula's
+fallback is silent: the notice is worded for the GM, and their roller may be a player. The actor is
+created with her items in one write. The generator's dice are its own
 (`Roll#evaluate({ allowInteractive: false })`), so Foundry's manual dice entry never asks for them.
 
 The record lands where the system's `character` template has a place for it: Virtues, HP (value

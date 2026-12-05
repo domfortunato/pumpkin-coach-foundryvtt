@@ -39,6 +39,9 @@ export const AILMENT_OF = { resolve: 'weary', grace: 'woozy', wits: 'befuddled' 
 /** The first Trauma box not yet marked, or null when all are. */
 export const nextTrauma = (trauma, keys) => keys.find(k => !trauma?.[k]) ?? null
 
+/** The Wounded table, by the catalogue's name. */
+export const WOUNDED_TABLE = 'Wounded'
+
 /**
  * What a row of the Wounded table does that the sheet can mark (rulebook/catalogue.mjs gives the
  * rows' numbers): the Ailments it brings and whether it marks a Trauma. A row not listed changes

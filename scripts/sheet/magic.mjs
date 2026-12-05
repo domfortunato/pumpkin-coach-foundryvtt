@@ -18,16 +18,15 @@
  * Magic for anyone who is no Princess), with the Gift Dice the GM gave them (rolls.mjs giftKeys), but
  * their card keeps no Undo record and carries no Mishap follow-ups, and words their dice as theirs.
  */
-import { FLAG_SCOPE } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { serial } from '../serial.mjs'
 import { ALL_SPECS } from '../rulebook/catalogue.mjs'
 import { sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
-import { rollCard } from './roll-cards.mjs'
+import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
+import { postRollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -40,9 +39,6 @@ import { refuseNoSource } from '../piles/pile.mjs'
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
-
-/** The GM's Magic Mishaps table, by the catalogue's name (found by its key: world-tables.mjs). */
-export const MAGIC_MISHAPS_TABLE = 'Magic Mishaps'
 
 /** The Magic Mishap for a doubled face, from the GM's table, or null when it is not built or has no such row. */
 const magicMishap = (face, { sum, dice }) => {
@@ -146,7 +142,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     spend = { ...tick, spent: used, kept: n - used }
   }
   const text = spell.html ? plainCardText(spell.text) : spell.text
-  const { flavor, flag } = await rollCard('spell', {
+  const data = {
     spell: spell.name,
     item: source === 'known' || source === 'scroll' ? null : live.name,
     source,
@@ -161,18 +157,14 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     // Anyone else's dice are worded as theirs, with no Rest (roll-cards.mjs): a fact, not words.
     ...(castsAsPrincess(actor) ? {} : { npc: true }),
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
-  })
+  }
   // What the Magic Mishaps ask that the system can do, kept on the message for its buttons
   // (mishap-card.mjs). A Princess's alone: they damage, mark and curse the roller, and damage to
   // anyone else is not built, so anyone else's card names the Mishap and its words only.
   const follow = castsAsPrincess(actor) && damageOn() ? rollFollowUps(magicSpec()?.mishaps, mishaps, { sum, dice: n }) : []
   // A Princess's card keeps the GM's Undo record; anyone else's keeps none, as their other rolls (chat/undo.mjs withUndoFor).
   await withUndoFor(actor, async () => {
-    await roll.toMessage({
-      speaker: foundry.utils.getDocumentClass('ChatMessage').getSpeaker({ actor }),
-      flavor,
-      flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) } }
-    })
+    await postRollCard(actor, roll, 'spell', data, { roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) })
     // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
     let hers = sappedNow ? { 'system.sapped': true } : {}
     if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })

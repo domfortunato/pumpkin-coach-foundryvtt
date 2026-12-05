@@ -23,8 +23,9 @@ export const splitVirtueText = text => {
 }
 
 /**
- * The table's rows (create.mjs worldServices().rows: { name, description, range }) as the Virtues'
- * texts by the system's key, row N being the Nth Virtue in the system's order; {} when unbuilt.
+ * The table's rows (rulebook/world-rows.mjs worldServices().rows: { name, description, range }) as
+ * the Virtues' texts by the system's key, row N being the Nth Virtue in the system's order; {} when
+ * unbuilt.
  */
 export const virtueTexts = (rows, keys = VIRTUES) => {
   const out = {}

@@ -16,8 +16,8 @@ const PAGE_NUMBER = /\s+\d{1,3}\s*$/
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * The table's rows (create.mjs worldServices().rows: { name, description, range }) as each Ailment's
- * { effect, cure } by the system's key; {} when unbuilt or when no Ailment is named in it.
+ * The table's rows (rulebook/world-rows.mjs worldServices().rows: { name, description, range }) as
+ * each Ailment's { effect, cure } by the system's key; {} when unbuilt or when no Ailment is named in it.
  */
 export const ailmentTexts = (rows, keys = AILMENTS) => {
   const row = (rows ?? [])[0]

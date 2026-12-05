@@ -14,7 +14,7 @@
  * the dialog stuck with a TypeError (review #5). The hook below still catches every other way in.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { worldServices } from '../chargen/create.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 import { isDefaultName } from '../chargen/fields.mjs'
 import { characterData, characterImg, characterWords, loadIcons } from '../rulebook/world-actors.mjs'
 import { MAKER_TABLES, MONSTER_DICE, monsterRow } from './monster-maker.mjs'
