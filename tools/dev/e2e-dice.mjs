@@ -12,7 +12,10 @@
 // nothing. A Gift's own Armor counts while she carries none. Damage and Wounds: Armor off a hit, one Wounded
 // card at 0, a Trauma, healing up to her maximum, the dashboard's damage applied once; with Damage and Wounds
 // off the dashboard's damage does nothing. A Mishap's follow-up button does it once and posts its own card.
-// With the GM's Self-Care award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled,
+// The sheet's d20 asks the three ways (Advantage 2d20kl, Disadvantage 2d20kh) and, in core's GM-only message
+// mode, whispers its card to the GMs; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
+// her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
+// each done once. With the GM's Self-Care award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled,
 // greyed, tipped; a click or a crafted untick changes nothing), lets them go when the award comes on and holds
 // them again when it goes off, and the GM's view holds none. Heart Dice help, with a second client: a failed
 // test's card offers Add Heart Die, and the GM's help or a player's posts the card again with the roll
@@ -20,7 +23,7 @@
 // it changes are put back as they were found. Counts and the system's own markup only.
 import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sweep, systemScript, until, withDice } from './lib.mjs'
 
-const p = probe('dev:dice', { watchdogMs: 300000 })
+const p = probe('dev:dice', { watchdogMs: 360000 })
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -400,6 +403,288 @@ try {
   p.check(followed.button && followed.ticked && followed.done && followed.gone && followed.line && followed.card && followed.drawn && followed.record,
     "a Mishap's follow-up button ticks her Ailment once, posts its own card carrying the Undo record, and then reads as done", followed)
   p.check(followed.oldDone, 'a card from before keeps its follow-up done', { oldDone: followed.oldDone })
+
+  // A dialog of the system's gone before the next is opened: a closing one's buttons would take the click.
+  const dialogGone = () => until(page, () => !document.querySelector('.application.pc-dialog'), null, { timeout: 8000 })
+  const closeDialogs = () => page.evaluate(async () => {
+    for (const app of [...foundry.applications.instances.values()]) if (app instanceof foundry.applications.api.DialogV2) await app.close()
+  })
+  const herWas = await page.evaluate((id) => {
+    const s = game.actors.get(id)._source.system
+    return { hp: s.hp?.value ?? 0, max: s.hp?.max ?? 0, override: s.armor?.override ?? null }
+  }, id)
+
+  // The sheet's plain d20 (sheet-actions.mjs rollD20, rolls.mjs; attack.mjs D20 and modeButtons): its dialog
+  // asks Advantage, Normal or Disadvantage, Normal the default (the only submit button, so Enter takes it).
+  // Normal posts one card spoken as her with one d20; a roll at or under succeeds, so Advantage rolls 2d20kl
+  // and Disadvantage 2d20kh. The dice are forced (withDice): 0.27 is a 15 and 0.999 a 1, so the pair 15, 1
+  // shows which die was kept. Core's message mode (a setting of this browser's) is public for the first
+  // three and GM-only for the last, whose card goes to the GM users alone; it is put back as it was found.
+  const readD20 = ({ before, id }) => {
+    const fresh = game.messages.contents.filter(x => !before.includes(x.id))
+    const m = fresh.find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'd20')
+    if (!m || !document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-d20`)) return null
+    const r = m.rolls?.[0]
+    const gms = game.users.filter(u => u.isGM).map(u => u.id).sort()
+    const whisper = [...(m.whisper ?? [])].sort()
+    return {
+      speaker: m.speaker?.actor === id,
+      rolls: m.rolls?.length ?? 0,
+      formula: r?.formula ?? null,
+      faces: (r?.dice ?? []).flatMap(d => d.results.map(x => x.result)).join(','),
+      total: r?.total ?? null,
+      mode: m.getFlag('pumpkin-coach', 'card')?.data?.mode ?? null,
+      whispers: whisper.length,
+      toGms: gms.length > 0 && whisper.join(',') === gms.join(','),
+      blind: Boolean(m.blind)
+    }
+  }
+  // One press of the sheet's d20 under forced dice: the dialog's buttons as it asked, and her new card, read.
+  const d20With = async (press, uniform) => {
+    await dialogGone()
+    const before = await markMessages(page)
+    await sheet.locator('.pc-dice-rail button[data-action="rollD20"]').first().click()
+    await page.locator('.application.pc-dialog button[data-action="normal"]').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+    const asked = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('.application.pc-dialog .form-footer button[data-action]')]
+      return {
+        order: buttons.map(b => b.dataset.action).join(','),
+        worded: buttons.length > 0 && buttons.every(b => b.textContent.trim() === game.i18n.localize(`PUMPKINCOACH.Sheet.Roll.${b.dataset.action}`)),
+        preset: buttons.find(b => b.hasAttribute('autofocus'))?.dataset.action ?? null,
+        submits: buttons.filter(b => b.type === 'submit').map(b => b.dataset.action).join(',')
+      }
+    })
+    const card = await withDice(page, uniform, async () => {
+      await page.locator(`.application.pc-dialog button[data-action="${press}"]`).first().click()
+      return until(page, readD20, { before, id }, { timeout: 10000 })
+    })
+    if (!card) await closeDialogs()
+    return { asked, card, before }
+  }
+  const pickD20 = c => c && { formula: c.formula, faces: c.faces, total: c.total, mode: c.mode }
+  const modeWas = await page.evaluate(() => game.settings.get('core', 'messageMode'))
+  p.cleanup(() => page.evaluate((mode) => game.settings.set('core', 'messageMode', mode), modeWas))
+  let plain, plainHers, adv, dis, gmOnly
+  try {
+    await page.evaluate(() => game.settings.set('core', 'messageMode', 'public'))
+    plain = await d20With('normal', 0.27)
+    // Exactly one: a moment for anything else the press might post, then her cards since the mark counted.
+    await page.waitForTimeout(scaled(600))
+    plainHers = await page.evaluate(({ before, id }) => game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id).length, { before: plain.before, id })
+    adv = await d20With('advantage', [0.27, 0.999])
+    dis = await d20With('disadvantage', [0.27, 0.999])
+    await page.evaluate(() => game.settings.set('core', 'messageMode', 'gm'))
+    gmOnly = await d20With('normal', 0.27)
+  } finally {
+    await page.evaluate((mode) => game.settings.set('core', 'messageMode', mode), modeWas)
+  }
+  p.check(plain.asked.order === 'advantage,normal,disadvantage' && plain.asked.worded && plain.asked.preset === 'normal' && plain.asked.submits === 'normal' &&
+    plain.card?.speaker && plain.card.rolls === 1 && plain.card.formula === '1d20' && plain.card.faces === '15' && plain.card.total === 15 && plain.card.mode === 'normal' &&
+    plain.card.whispers === 0 && plainHers === 1,
+  "the sheet's d20 asks Advantage, Normal or Disadvantage, Normal the default; Normal posts one card, spoken as her, with one d20 for all to see",
+  { asked: plain.asked, card: plain.card, hers: plainHers })
+  p.check(adv.card?.formula === '2d20kl' && adv.card.faces === '15,1' && adv.card.total === 1 && adv.card.mode === 'advantage' &&
+    dis.card?.formula === '2d20kh' && dis.card.faces === '15,1' && dis.card.total === 15 && dis.card.mode === 'disadvantage',
+  "the d20's Advantage rolls 2d20kl and keeps the lower die, its Disadvantage 2d20kh and keeps the higher", { advantage: pickD20(adv.card), disadvantage: pickD20(dis.card) })
+  p.check(gmOnly.card?.speaker && gmOnly.card.toGms && gmOnly.card.whispers > 0 && !gmOnly.card.blind,
+    "with core's message mode set to GM-only, the d20's card is whispered to the GM users alone", gmOnly.card && { whispers: gmOnly.card.whispers, toGms: gmOnly.card.toGms, blind: gmOnly.card.blind })
+
+  // First aid (sheet/damage.mjs firstAid; docs/design.md, Damage and Wounds): while she is at 0 Heart Points
+  // her bar's step down gives way to its button, which asks which friend helps and how. The friend tests
+  // WITS: with Advantage on 2d20kl (forced 15 and 1: the 1 kept, a success), the card spoken as the friend,
+  // and she is back at 1; Enter takes Normal, one d20 (a forced 15 over WITS 10, a failure) leaving her at 0;
+  // a healing kit rolls nothing, its card spoken as her, and she is back at 1. The friend is a throwaway with
+  // WITS 10, deleted after with her cards; her Heart Points are put back after the follow-ups below.
+  const helperId = await page.evaluate(async (tag) => {
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} Nutmeg`, type: 'character', system: { virtues: { wits: { value: 10 } } } }, { pcSilent: true })
+    return a?.id ?? null
+  }, PROBE_TAG)
+  if (helperId) {
+    p.cleanup(() => deleteWithCards(page, helperId))
+    const atZero = () => page.evaluate((id) => game.actors.get(id).update({ 'system.hp.max': 6, 'system.hp.value': 0 }, { pcSilent: true }), id)
+    // Her bar as drawn: `aid` her first-aid button, `down` the step down; null until it shows `aid` as wanted.
+    const aidShown = (want) => until(page, ({ id, want }) => {
+      const hp = document.querySelector(`.pc-sheet[id*="${id}"] .pc-hp`)
+      const s = { aid: Boolean(hp?.querySelector('.pc-first-aid[data-action="firstAid"]')), down: Boolean(hp?.querySelector('.pc-hp-step[data-step="-1"]')) }
+      return hp && s.aid === want && s.down === !want ? s : null
+    }, { id, want }, { timeout: 8000 })
+    const readAid = ({ before, id, helper }) => {
+      const fresh = game.messages.contents.filter(x => !before.includes(x.id))
+      const cards = fresh.filter(x => x.getFlag('pumpkin-coach', 'card')?.name === 'first-aid')
+      const m = cards[0]
+      if (!m || !document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-first-aid`)) return null
+      const data = m.getFlag('pumpkin-coach', 'card').data ?? {}
+      const r = m.rolls?.[0]
+      const by = m.speaker?.actor
+      return {
+        cards: cards.length,
+        by: by === helper ? 'friend' : by === id ? 'her' : 'other',
+        rolled: fresh.filter(x => x.rolls?.length).length,
+        formula: r?.formula ?? null,
+        faces: (r?.dice ?? []).flatMap(d => d.results.map(x => x.result)).join(','),
+        total: r?.total ?? null,
+        kind: m.getFlag('pumpkin-coach', 'roll')?.kind ?? null,
+        mode: data.mode ?? null,
+        kit: data.kit,
+        success: data.success,
+        hp: game.actors.get(id).system.hp.value
+      }
+    }
+    // One first aid from her sheet: the friend and the kit set as a script sets them, so the focus stays
+    // where the dialog put it (Enter is the test of its default), then `press` (a button's action, or Enter).
+    const firstAidWith = async ({ press, kit = false, uniform = null }) => {
+      await dialogGone()
+      const before = await markMessages(page)
+      await sheet.locator('.pc-hp .pc-first-aid').first().click()
+      await page.locator('.application.pc-dialog select[name="helper"]').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+      const focus = await page.evaluate(({ helper, kit }) => {
+        const form = document.querySelector('.application.pc-dialog select[name="helper"]').form
+        form.elements.helper.value = helper
+        form.elements.kit.checked = kit
+        return document.activeElement?.dataset?.action ?? document.activeElement?.tagName ?? null
+      }, { helper: helperId, kit })
+      const card = await withDice(page, uniform, async () => {
+        if (press === 'enter') await page.keyboard.press('Enter')
+        else await page.locator(`.application.pc-dialog button[data-action="${press}"]`).first().click()
+        return until(page, readAid, { before, id, helper: helperId }, { timeout: 10000 })
+      })
+      if (!card) await closeDialogs()
+      return { ...card, focus }
+    }
+    await sheet.locator('nav [data-tab="virtues"]').first().click()
+    await atZero()
+    const shownAtZero = await aidShown(true)
+    const aidAdv = shownAtZero ? await firstAidWith({ press: 'advantage', uniform: [0.27, 0.999] }) : null
+    p.check(aidAdv?.cards === 1 && aidAdv.by === 'friend' && aidAdv.formula === '2d20kl' && aidAdv.faces === '15,1' && aidAdv.total === 1 && aidAdv.kind === 'firstAid' &&
+      aidAdv.mode === 'advantage' && aidAdv.kit === false && aidAdv.success === true && aidAdv.hp === 1,
+    'first aid with Advantage: her friend tests WITS on 2d20kl, the card speaks as the friend, and a success brings her back to 1 Heart Point', aidAdv)
+    await atZero()
+    const aidEnter = (await aidShown(true)) ? await firstAidWith({ press: 'enter', uniform: 0.27 }) : null
+    p.check(aidEnter?.cards === 1 && aidEnter.by === 'friend' && aidEnter.formula === '1d20' && aidEnter.total === 15 && aidEnter.mode === 'normal' &&
+      aidEnter.success === false && aidEnter.hp === 0,
+    "first aid's Enter takes Normal: one d20 against her friend's WITS, and a failed test leaves her at 0", aidEnter)
+    // Still at 0 after the failed test (or put there again): the kit.
+    await atZero()
+    const aidKit = (await aidShown(true)) ? await firstAidWith({ press: 'normal', kit: true }) : null
+    p.check(aidKit?.cards === 1 && aidKit.by === 'her' && aidKit.rolled === 0 && aidKit.kit === true && aidKit.success === true && aidKit.hp === 1,
+      'first aid with a healing kit rolls nothing, its card spoken as her, and brings her back to 1 Heart Point', aidKit)
+    const backAtOne = aidKit?.hp === 1 ? await aidShown(false) : null
+    p.check(Boolean(shownAtZero) && Boolean(backAtOne), "at 0 Heart Points first aid takes the place of her bar's step down; back at 1, the step down is back", { shownAtZero, backAtOne })
+    await deleteWithCards(page, helperId)
+  } else p.check(false, 'a throwaway friend for first aid', { helperId })
+
+  // Mishap follow-ups from a real Gift Dice roll (rolls.mjs rollGiftDice, its dialog skipped; mishap-rules.mjs
+  // and rulebook/gifts.mjs MISHAPS; docs/design.md, Mishap follow-ups), where the check above made its card by
+  // hand: her Gift set by its number in the GM's Gifts table (gift-view.mjs giftRows), two Gift Dice forced
+  // to a double. A double 2 is a hurt on every Gift (a d4, no Armor off it: hers is set to 2 to show it); a
+  // double 5 heals a d6 on the sixth Gift and draws a random spell on the fifth. The card's one button is
+  // pressed with the follow-up's own die forced, then the same button element pressed again (a double click,
+  // or a card not yet drawn again): the follow-up done, it must do nothing.
+  // On a d6, core's ceil((1 - u) * 6) makes 0.75 a 2 and 0.25 a 5; 0.001 is any die's top face.
+  const SIX = { 2: 0.75, 5: 0.25 }
+  const followFromRoll = async ({ n, face, hp, die, read }) => {
+    const key = await page.evaluate(async ({ n, giftView }) => {
+      const { giftRows } = await import(giftView)
+      return giftRows().find(r => r.n === n)?.key ?? null
+    }, { n, giftView: systemScript('sheet/gift-view.mjs') })
+    if (!key) return { keyed: false }
+    await page.evaluate(({ id, key, off, hp }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': key, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': hp, 'system.armor.override': 2 }, { pcSilent: true }), { id, key, off: DICE_OFF, hp })
+    const before = await markMessages(page)
+    const rolled = await withDice(page, SIX[face], async () => {
+      await page.evaluate(async ({ id, rolls }) => {
+        const { rollGiftDice } = await import(rolls)
+        await rollGiftDice(game.actors.get(id), { count: 2, ability: null })
+      }, { id, rolls: systemScript('sheet/rolls.mjs') })
+      return until(page, (before) => {
+        const m = game.messages.contents.find(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
+        if (!m || !document.querySelector(`.chat-log [data-message-id="${m.id}"] button.pc-mishap-follow`)) return null
+        // The follow-ups by face, kind and die only: a Mishap's name is the GM's table's words.
+        const follow = (m.getFlag('pumpkin-coach', 'follow') ?? []).map(f => `${f.face}:${f.kind}:${f.formula ?? f.dice ?? ''}${f.nearby ? ':nearby' : ''}`)
+        return { mid: m.id, faces: (m.rolls?.[0]?.dice ?? []).flatMap(d => d.results.map(x => x.result)).join(','), follow: follow.join(' ') }
+      }, before, { timeout: 10000 })
+    })
+    if (!rolled) return { keyed: true, rolled: null }
+    const pressBefore = await markMessages(page)
+    const marked = await withDice(page, die, async () => {
+      await page.evaluate((mid) => {
+        // Kept for the second press below.
+        globalThis.__pcFollowButton = document.querySelector(`.chat-log [data-message-id="${mid}"] button.pc-mishap-follow`)
+        globalThis.__pcFollowButton?.click()
+      }, rolled.mid)
+      // Marked once the follow-up has done its work and posted its cards, the die rolled while still forced.
+      return until(page, (mid) => Boolean(game.messages.get(mid)?.getFlag('pumpkin-coach', 'followDone0')), rolled.mid, { timeout: 10000 })
+    })
+    const did = marked ? await until(page, read, { id, before: pressBefore }, { timeout: 8000 }) : null
+    const againBefore = await markMessages(page)
+    const hpThen = await page.evaluate((id) => game.actors.get(id).system.hp.value, id)
+    await page.evaluate(() => globalThis.__pcFollowButton?.click())
+    await page.waitForTimeout(scaled(1000))
+    const again = await page.evaluate(({ id, before }) => {
+      delete globalThis.__pcFollowButton
+      return { posted: game.messages.contents.filter(x => !before.includes(x.id)).length, hp: game.actors.get(id).system.hp.value }
+    }, { id, before: againBefore })
+    return { keyed: true, rolled: { faces: rolled.faces, follow: rolled.follow }, done: Boolean(marked), did, again: { posted: again.posted, hpKept: again.hp === hpThen } }
+  }
+  // What each follow-up posted since the press, spoken as her, once drawn; counts, numbers and keys only.
+  const readHurt = ({ id, before }) => {
+    const fresh = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id)
+    const named = name => fresh.find(x => x.getFlag('pumpkin-coach', 'card')?.name === name)
+    const roll = named('damage')
+    const hit = named('damage-taken')
+    if (!roll || !hit || !document.querySelector(`.chat-log [data-message-id="${roll.id}"] .pc-chat-damage`)) return null
+    const data = hit.getFlag('pumpkin-coach', 'card').data ?? {}
+    return {
+      cards: fresh.length,
+      formula: roll.rolls?.[0]?.formula ?? null,
+      rolled: roll.rolls?.[0]?.total ?? null,
+      mishap: roll.getFlag('pumpkin-coach', 'card').data?.sourceKey === 'mishap',
+      taken: data.taken ?? null,
+      armor: data.armor ?? null,
+      hp: game.actors.get(id).system.hp.value,
+      applied: (roll.getFlag('pumpkin-coach', 'damageApplied')?.applied ?? []).map(a => `${a.id === id ? 'her' : 'other'}:${a.taken}`).join(' ')
+    }
+  }
+  const readHeal = ({ id, before }) => {
+    const fresh = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id)
+    const named = name => fresh.find(x => x.getFlag('pumpkin-coach', 'card')?.name === name)
+    const roll = named('item-roll')
+    const heal = named('healed')
+    if (!roll || !heal || !document.querySelector(`.chat-log [data-message-id="${roll.id}"] .pc-chat-item-roll`)) return null
+    const data = heal.getFlag('pumpkin-coach', 'card').data ?? {}
+    return {
+      cards: fresh.length,
+      formula: roll.rolls?.[0]?.formula ?? null,
+      rolled: roll.rolls?.[0]?.total ?? null,
+      mishap: roll.getFlag('pumpkin-coach', 'card').data?.sourceKey === 'mishap',
+      healed: data.healed ?? null,
+      hp: game.actors.get(id).system.hp.value,
+      // The healing is put on her by the follow-up: its roll's card offers no Heal of its own.
+      button: Boolean(document.querySelector(`.chat-log [data-message-id="${roll.id}"] .pc-heal-apply`))
+    }
+  }
+  const readSpell = ({ id, before }) => {
+    const fresh = game.messages.contents.filter(x => !before.includes(x.id) && x.speaker?.actor === id)
+    const spell = fresh.find(x => x.getFlag('pumpkin-coach', 'card')?.name === 'spell')
+    if (!spell || !document.querySelector(`.chat-log [data-message-id="${spell.id}"] .pc-chat-spell`)) return null
+    const data = spell.getFlag('pumpkin-coach', 'card').data ?? {}
+    // The spell's name is the GM's table's: only whether it has one.
+    return { cards: fresh.length, source: data.source ?? null, dice: data.n ?? null, named: Boolean(String(data.spell ?? '').trim()) }
+  }
+  const onceOnly = r => r.done && r.again?.posted === 0 && r.again.hpKept
+  const harmed = await followFromRoll({ n: 6, face: 2, hp: 9, die: 0.001, read: readHurt })
+  p.check(harmed.keyed && harmed.rolled?.faces === '2,2' && harmed.rolled.follow === '2:damage:1d4' && harmed.did?.cards === 2 && harmed.did.formula === '1d4' && harmed.did.rolled === 4 &&
+    harmed.did.mishap && harmed.did.taken === 4 && harmed.did.armor === 0 && harmed.did.hp === 5 && harmed.did.applied === 'her:4' && onceOnly(harmed),
+  "a Gift Dice roll's double 2 brings its hurt as a button: pressed, it rolls a d4 to a damage card of hers, takes it off her Heart Points with no Armor off, is marked done, and a second press does nothing", harmed)
+  const mended = await followFromRoll({ n: 6, face: 5, hp: 2, die: 0.25, read: readHeal })
+  p.check(mended.keyed && mended.rolled?.faces === '5,5' && mended.rolled.follow === '5:heal:1d6' && mended.did?.cards === 2 && mended.did.formula === '1d6' && mended.did.rolled === 5 &&
+    mended.did.mishap && mended.did.healed === 5 && mended.did.hp === Math.min(9, 2 + mended.did.rolled) && !mended.did.button && onceOnly(mended),
+  'a double 5 on the sixth Gift brings its healing as a button: pressed, it rolls a d6 to a card of hers, heals her by it up to her maximum, is marked done, and a second press does nothing', mended)
+  const conjured = await followFromRoll({ n: 5, face: 5, hp: 9, die: null, read: readSpell })
+  p.check(conjured.keyed && conjured.rolled?.faces === '5,5' && conjured.rolled.follow === '5:spell:2' && conjured.did?.cards === 1 && conjured.did.source === 'mishap' &&
+    conjured.did.dice === 2 && conjured.did.named && onceOnly(conjured),
+  "a double 5 on the fifth Gift brings a random spell as a button: pressed, it posts a spell's card from the Mishap, is marked done, and a second press does nothing", conjured)
+  await page.evaluate(({ id, was, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift, 'system.hp.max': was.max, 'system.hp.value': was.hp, 'system.armor.override': was.override }, { pcSilent: true }),
+    { id, was: herWas, gift: giftWas, off: DICE_OFF })
 
   // Her player's client joins here, not before: everything above runs with the GM's client alone, and the
   // held dice and the help below need a second one.

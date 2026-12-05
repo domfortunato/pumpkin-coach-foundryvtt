@@ -1,17 +1,95 @@
 #!/usr/bin/env node
-/* global CONFIG, game, foundry */
+/* global CONFIG, Event, game, foundry */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
 // sidebar for the GM and opens its window; Princesses rolled through the API land with every step
 // filled (no table skipped), Virtues and Heart Points in the book's dice ranges, a Gift the system
 // knows, items each flagged with their step, the record on the actor and a card in the chat. A Gift
 // chosen by number (a supplement's) is the one she gets. A blank Princess opens in creation mode with
 // nothing rolled, and "roll the rest" fills her in. Her things are in Air Bladder's order (weapons,
-// armor, the rest) and a thing added later goes to the bottom. Create submitted twice, and "roll the
-// rest" asked twice at once, each do their work once. Counts, keys and ranges only.
-import { PROBE_TAG, deleteWithCards, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
+// armor, the rest) and a thing added later goes to the bottom; things made at once (a batch, or a
+// step rolled again in creation mode) land there in the batch's order, on a Princess only, and a
+// thing named as a shield made with no Armor takes a shield's. Create submitted twice, and "roll the
+// rest" asked twice at once, each do their work once. Two tabs of one GM: a level raise posts its
+// card once (sent with noHook too), and core's Create Actor asks how to make her in the tab that made
+// her only. Counts, keys and ranges only.
+import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
+
+/**
+ * A second page joined as the very Gamemaster the probe's page is: two tabs of one user, the second in
+ * a browser context of its own (a session of its own), watched for errors with the probe's pages and
+ * closed when the probe ends. Core's /join (a `userId` dropdown from 14.369) disables the option of a
+ * user already in the world, so it is enabled again first, as Base Knavery's join helper does; 14.367
+ * and 14.368 take the name typed.
+ */
+async function sameGmPage (p, page) {
+  const me = await page.evaluate(() => ({ id: game.user.id, name: game.user.name }))
+  const context = await page.context().browser().newContext({ viewport: VIEWPORT })
+  p.cleanup(() => context.close())
+  const tab = await context.newPage()
+  watchPage(tab, p.errors, p.warnings)
+  await pageHelpers(tab)
+  await tab.goto(`${FOUNDRY_URL}/join`, { waitUntil: 'networkidle', timeout: scaled(60000) })
+  await tab.waitForSelector('select[name="userid" i] option[value]:not([value=""]), input[name="username"]', { state: 'attached', timeout: scaled(30000) })
+  const picked = await tab.evaluate(({ id, name }) => {
+    const select = document.querySelector('select[name="userid" i]')
+    if (select) {
+      const opt = [...select.options].find(o => o.value === id)
+      if (!opt) return false
+      opt.disabled = false
+      select.value = id
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return select.value === id
+    }
+    const field = document.querySelector('input[name="username"]')
+    if (!field) return false
+    field.value = name
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }, me)
+  if (!picked) throw new Error('join: the second tab found no option for the Gamemaster of the first')
+  await tab.locator('button[type="submit"][name="join"], form#join-game button[type="submit"]').first().click({ timeout: scaled(15000) })
+  await waitReady(tab, 'after the second tab joined')
+  return tab
+}
+
+/** The raise cards about actor `id` in a page's chat log, by the card's flag (sheet/level-up.mjs postRaise). */
+const raiseCount = (id) => game.messages.filter(m => {
+  const card = m.getFlag('pumpkin-coach', 'card')
+  return card?.name === 'level-up' && card.data?.kind === 'raise' && card.data?.actorId === id
+}).length
+
+/**
+ * A new Princess at level 1, raised to 2 from the page `from` (one of the two tabs) with `options`:
+ * waited for in both tabs (each sees her at level 2 and a raise card), then counted in each after a
+ * moment, so a second card, from the tab that did not raise her, would be there too. `preHooked` says
+ * whether a preUpdateActor hook ran in the raising tab (noHook skips the pre-hooks alone).
+ */
+async function raiseIn (p, page, tab, from, name, options = {}) {
+  const id = await page.evaluate(async (name) => (await CONFIG.Actor.documentClass.create({ name, type: 'character', system: { level: { value: 1 } } }, { pcSilent: true })).id, name)
+  p.cleanup(() => deleteWithCards(page, id))
+  await until(tab, (id) => Boolean(game.actors.get(id)), id, { timeout: 10000 })
+  const preHooked = await from.evaluate(async ({ id, options }) => {
+    let called = false
+    const hook = Hooks.on('preUpdateActor', (actor) => { if (actor.id === id) called = true })
+    try {
+      await game.actors.get(id).update({ 'system.level.value': 2 }, options)
+    } finally {
+      Hooks.off('preUpdateActor', hook)
+    }
+    return called
+  }, { id, options })
+  for (const pg of [page, tab]) {
+    await until(pg, (id) => game.actors.get(id)?.system.level.value === 2, id, { timeout: 10000 })
+    await until(pg, raiseCount, id, { timeout: 8000 })
+  }
+  await page.waitForTimeout(scaled(1500))
+  return { preHooked, first: await page.evaluate(raiseCount, id), second: await tab.evaluate(raiseCount, id) }
+}
+
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -98,6 +176,91 @@ try {
   }, { ids, orderJs: systemScript('chargen/order.mjs'), tag: PROBE_TAG })
   p.check(order.banded && order.weaponFirst, "her things are in Air Bladder's order: weapons, armor and shields, the rest, lights, food", order)
   p.check(order.bottom, 'a thing added later goes to the bottom of her list', order.bottom)
+
+  // Things made at once: a batch lands at the bottom of a Princess's list, counting on in its own order
+  // (documents.mjs, PumpkinItem._preCreateOperation, by chargen/order.mjs appendSorts); an NPC's or an
+  // Item Pile's keeps core's sort, 0, the bottom place being a Princess's alone. A thing named as a
+  // shield, made with no Armor, takes a shield's Armor on any of them (PumpkinItem._preCreate).
+  const batch = await page.evaluate(async ({ id, tag, fieldsJs }) => {
+    const { ARMOR_VALUES } = await import(fieldsJs)
+    const things = ['colander', 'ladle', 'trivet shield', 'sieve'].map(n => ({ name: `${tag} ${n}`, type: 'item' }))
+    const shield = (i) => i.name.endsWith('shield')
+    const armored = (made) => made.some(shield) && made.filter(shield).every(i => i.system.armor === ARMOR_VALUES.shield) &&
+      made.filter(i => !shield(i)).every(i => !(Number(i.system.armor) > 0))
+    const a = game.actors.get(id)
+    if (!a) return null
+    const last = Math.max(0, ...a.items.map(i => i.sort ?? 0))
+    const made = await a.createEmbeddedDocuments('Item', things)
+    const sorts = made.map(i => i.sort)
+    const out = {
+      n: made.length,
+      inOrder: made.every((i, k) => i.name === things[k].name),
+      bottom: sorts[0] > last,
+      rising: sorts.every((s, k) => k === 0 || s > sorts[k - 1]),
+      shield: { character: armored(made) },
+      sorts: {}
+    }
+    await a.deleteEmbeddedDocuments('Item', made.map(i => i.id))
+    for (const type of ['npc', 'pile']) {
+      const host = await CONFIG.Actor.documentClass.create({ name: `${tag} pantry ${type}`, type })
+      const placed = await host.createEmbeddedDocuments('Item', things)
+      out.sorts[type] = placed.map(i => i.sort ?? 0)
+      out.shield[type] = armored(placed)
+      await host.delete()
+    }
+    return out
+  }, { id: ids[0], tag: PROBE_TAG, fieldsJs: systemScript('system-fields.mjs') })
+  p.check(batch?.n === 4 && batch.inOrder && batch.bottom && batch.rising, "things made at once on a Princess land at the bottom of her list, rising in the batch's own order", batch)
+  p.check(['npc', 'pile'].every(t => batch?.sorts[t]?.length === 4 && batch.sorts[t].every(s => s === 0)), "on an NPC and an Item Pile things made at once keep core's sort, 0: the bottom place is a Princess's alone", batch?.sorts)
+  p.check(batch && ['character', 'npc', 'pile'].every(t => batch.shield[t] === true), "a thing named as a shield, made with no Armor, takes a shield's Armor on a Princess, an NPC and a pile, and the other things of its batch none", batch?.shield)
+
+  // A step rolled again in creation mode (sheet/chargen-mode.mjs replaceActorItems): its things are made
+  // in one batch, which lands at the bottom of her list in its own order (each read as it is made, by
+  // the createItem hook), then her things are banded once more (reorderInventory), so in each band the
+  // new things come after the older ones, in the batch's order. A thing of her own goes on first, so the
+  // rest has an older thing for certain. Lights aside: a fuel goes straight under the light it feeds.
+  const rerolled = await page.evaluate(async ({ id, tag, orderJs }) => {
+    const { BANDS, orderBand } = await import(orderJs)
+    const api = game.pumpkinCoach
+    const a = game.actors.get(id)
+    if (!a) return null
+    await api.chargen.setMode(a, true)
+    await a.createEmbeddedDocuments('Item', [{ name: `${tag} colander`, type: 'item' }])
+    const before = new Set(a.items.map(i => i.id))
+    const last = Math.max(0, ...a.items.map(i => i.sort ?? 0))
+    const made = []
+    const hook = Hooks.on('createItem', (item) => { if (item.parent?.id === id) made.push({ id: item.id, sort: item.sort }) })
+    try {
+      await api.chargen.applyField(a, 'kit')
+    } finally {
+      Hooks.off('createItem', hook)
+    }
+    const fresh = made.map(m => m.id)
+    const gear = game.actors.get(id).items.filter(i => i.type === 'item').sort((x, y) => x.sort - y.sort)
+    const bands = gear.map(i => orderBand(i))
+    const out = {
+      made: made.length,
+      bottom: made.length > 0 && made[0].sort > last,
+      rising: made.every((m, k) => k === 0 || m.sort > made[k - 1].sort),
+      banded: bands.every((b, k) => k === 0 || b >= bands[k - 1]),
+      shared: 0,
+      afterOld: true,
+      inOrder: true
+    }
+    for (const band of new Set(bands)) {
+      if (band === BANDS.light) continue
+      const row = gear.filter(i => orderBand(i) === band)
+      const old = row.filter(i => before.has(i.id))
+      const mine = row.filter(i => fresh.includes(i.id))
+      if (mine.map(i => i.id).join() !== fresh.filter(f => mine.some(i => i.id === f)).join()) out.inOrder = false
+      if (!old.length || !mine.length) continue
+      out.shared++
+      if (mine[0].sort <= old.at(-1).sort) out.afterOld = false
+    }
+    return out
+  }, { id: ids[1], tag: PROBE_TAG, orderJs: systemScript('chargen/order.mjs') })
+  p.check(rerolled?.made >= 2 && rerolled.bottom && rerolled.rising, "a step rolled again in creation mode makes its things at once, at the bottom of her list in the batch's order", rerolled)
+  p.check(rerolled?.banded && rerolled.shared >= 1 && rerolled.afterOld && rerolled.inOrder, "then her things are banded once more, in each band the step's new things after her older ones, in the batch's order", rerolled)
 
   // A Gift chosen by its number: the tenth, from a supplement.
   const chosen = await page.evaluate(async (name) => {
@@ -228,6 +391,45 @@ try {
   const wantLabels = await page.evaluate(() => ['PUMPKINCOACH.Chargen.HowRoll', 'PUMPKINCOACH.Chargen.HowHand'].map(k => game.i18n.localize(k)))
   p.check(left?.asked && left.inFront && left.rollDefault && JSON.stringify(left.labels) === JSON.stringify(wantLabels), 'the new-Princess dialog opens in front of her sheet, with Randomly Generate (the default) and Choose results', left)
   p.check(left?.marked && left.items === 0 && !left.copyAsked, 'closing the dialog leaves her blank and marked, and her copy is not asked about', left)
+
+  // Two tabs of one Gamemaster (tab-mark.mjs): a document hook's userId is the same in both, and both get
+  // the operation's options, so only the tab whose mark is in them may act. A raise made in one tab
+  // posts its card once. One sent with noHook still posts it, once: core's client backend then skips
+  // the preUpdate hooks alone (the tab-mark pre-hook among them) and still runs updateActor, and the
+  // model's _preUpdate (data/models.mjs) puts the mark in beside the raise. Core's Create Actor asks how
+  // to make her in the tab that made her only. Last, so the second tab disturbs no check above.
+  const tab = await sameGmPage(p, page)
+  const users = await Promise.all([page, tab].map(pg => pg.evaluate(() => ({ id: game.user.id, gm: game.user.isGM }))))
+  const tabbed = [p.check(users[0].id === users[1].id && users[1].gm, 'a second tab joins the world as the same Gamemaster', users)]
+  const raised = await raiseIn(p, page, tab, tab, `${PROBE_TAG} Whisk`)
+  tabbed.push(p.check(raised.first === 1 && raised.second === 1, 'a level raise made in one of two tabs of one GM posts its card once in the world', raised))
+  const quiet = await raiseIn(p, page, tab, page, `${PROBE_TAG} Teacup`, { noHook: true })
+  tabbed.push(p.check(!quiet.preHooked && quiet.first === 1 && quiet.second === 1, 'a raise sent with noHook, which runs no preUpdateActor hook, still posts its card, once', quiet))
+  // The other tab watches the whole while: the dialog waits up to 3 s for her sheet, which a creation
+  // through the API draws nowhere, so one asked there would come as late as the making tab's.
+  const watching = tab.evaluate((ms) => new Promise(resolve => {
+    const end = Date.now() + ms
+    const look = () => {
+      if (document.querySelector('.application.pc-dialog button[data-action="roll"]')) resolve(true)
+      else if (Date.now() > end) resolve(false)
+      else setTimeout(look, 100)
+    }
+    look()
+  }), scaled(8000)).catch(() => null)
+  const inOne = await page.evaluate(async (name) => {
+    const open = () => [...document.querySelectorAll('.application.pc-dialog button[data-action="roll"]')].map(b => b.closest('.application'))
+    const before = open()
+    const a = await CONFIG.Actor.documentClass.create({ name, type: 'character' })
+    const dialog = await globalThis.__pcUntil(() => open().find(d => !before.includes(d)), 8000)
+    dialog?.querySelector('[data-action="close"]')?.click()
+    if (dialog) await globalThis.__pcUntil(() => game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left, 5000)
+    return { id: a.id, asked: Boolean(dialog) }
+  }, `${PROBE_TAG} Saucepan`)
+  if (inOne?.id) p.cleanup(() => deleteWithCards(page, inOne.id))
+  const elsewhere = await watching
+  tabbed.push(p.check(inOne?.asked && elsewhere === false, "core's Create Actor made in one of two tabs of one GM asks how to make her in that tab only", { asked: inOne?.asked, otherTab: elsewhere }))
+  if (elsewhere) await tab.evaluate(() => document.querySelectorAll('.application.pc-dialog [data-action="close"]').forEach(b => b.click()))
+  if (!tabbed.every(Boolean)) await p.shot(tab, 'second-tab')
 } catch (err) {
   await p.threw(err)
 }

@@ -1349,12 +1349,20 @@ change and the content policy, which every note here assumes ("see Content polic
   maintainer names outside this repository: `setup` (what the others assume: API, settings, the
   sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the GM's
   edit kept; the book's characters as found still sealed, the fields NPCs gained at their starting
-  values), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme, the
+  values), `chargen` (rolled and blank Princesses; things made at once, a step rolled again in
+  creation mode too, at the bottom of a Princess's list in the batch's order, never an NPC's or a
+  pile's; a shield made with no Armor taking a shield's; two tabs of one GM: a level raise's card
+  posted once, one sent with `noHook` too, and core's Create Actor asking in the making tab only),
+  `sheet` (pages, rolls, tooltips, theme, the
   creation wand, print, an Observer's view; Armor from a token cleared when it lands on what she
   wears), `dice` (split from `sheet`, 2026-12-05, so that a throw in one hides no check of the
   other: the GM's Self-Care award and its dice, spent dice with Picnic and Rest, the extra die, a
-  Gift's Armor, Damage and Wounds, a Mishap follow-up, spent Bonus and Self-Care dice held for her
-  player while the award is off, and Heart Dice help between two clients), `items` (the two
+  Gift's Armor, Damage and Wounds, a Mishap follow-up, the sheet's d20 (its three ways, Advantage
+  2d20kl and Disadvantage 2d20kh, its card whispered to the GMs in core's GM-only message mode),
+  first aid at 0 (a friend's WITS test with Advantage, Enter taking Normal, a kit), a Gift Dice
+  roll's forced doubles bringing their hurt, healing and random spell as buttons, each done once,
+  spent Bonus and Self-Care dice held for her player while the award is off, and Heart Dice help
+  between two clients), `items` (the two
   plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
   on an NPC taken and shown; an NPC row's Edit for an Observer (the thing's own sheet, read-only; no
   Delete, a forged one asking nothing) and its Post and Delete for the GM; magic: a grimoire's pages
