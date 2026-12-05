@@ -46,12 +46,14 @@ try {
   if (!princessId) throw new Error('the generator made no Princess to drop from')
   const ids = await gm.evaluate(async ({ id, tag }) => {
     const a = game.actors.get(id)
-    const [ladle, sieve] = await a.createEmbeddedDocuments('Item', [
+    const made = await a.createEmbeddedDocuments('Item', [
       { name: `Ladle ${tag}`, type: 'item', system: { quantity: 1 } },
       { name: `Sieve ${tag}`, type: 'item', system: { quantity: 2 } }
     ])
+    // Read by name: the order core hands the made things back in is its own, not the batch's.
+    const named = (word) => made.find(i => i.name === `${word} ${tag}`)
     const coins = a.items.find(i => i.getFlag('pumpkin-coach', 'coins'))
-    return { ladle: ladle.id, sieve: sieve.id, coins: coins?.id ?? null }
+    return { ladle: named('Ladle').id, sieve: named('Sieve').id, coins: coins?.id ?? null }
   }, { id: princessId, tag: PROBE_TAG })
 
   const player = await p.pageAs(playerUser.name)
@@ -181,12 +183,14 @@ try {
 
   // Her things for the chest's token, and a grimoire for the chest's spell, none of them printed.
   const more = await gm.evaluate(async ({ id, tag }) => {
-    const [kettle, spoon, book] = await game.actors.get(id).createEmbeddedDocuments('Item', [
+    const made = await game.actors.get(id).createEmbeddedDocuments('Item', [
       { name: `Kettle ${tag}`, type: 'item', system: { quantity: 1 } },
       { name: `Spoon ${tag}`, type: 'item', system: { quantity: 1 } },
       { name: `Cookbook ${tag}`, type: 'item', system: { grimoire: true, spells: [] } }
     ])
-    return { kettle: kettle.uuid, spoon: spoon.uuid, book: book.id }
+    // By name, as the ladle and the sieve above: core's order is not the batch's.
+    const named = (word) => made.find(i => i.name === `${word} ${tag}`)
+    return { kettle: named('Kettle').uuid, spoon: named('Spoon').uuid, book: named('Cookbook').id }
   }, { id: princessId, tag: PROBE_TAG })
   /** The player's Yes on the confirm a drop asks; whether one came. */
   const confirmYes = async () => {
