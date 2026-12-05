@@ -459,6 +459,10 @@ try {
     const before = await page.evaluate(eyeRead, eyeArg)
     eye = { tied: Boolean(eyeOn.tied), before }
     if (before.pressed !== null) {
+      // A question left open by an earlier step (the how-to-make one of a Princess made as core's
+      // Create Actor makes her) would take the clicks: closed first, answering nothing.
+      await page.evaluate(() => Promise.all([...foundry.applications.instances.values()].filter(a => a.element?.matches?.('.pc-dialog')).map(a => a.close())))
+      await until(page, () => !document.querySelector('.application.pc-dialog'), null, { timeout: 5000 })
       if (!(await win.locator('details.pc-rulebook-shown').evaluate(d => d.open))) await win.locator('details.pc-rulebook-shown > summary').click()
       const eyeButton = win.locator(`.pc-rulebook-page[data-uuid="${eyeOn.target}"]`)
       await eyeButton.click()

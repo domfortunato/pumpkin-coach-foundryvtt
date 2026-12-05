@@ -231,20 +231,30 @@ try {
     await a.createEmbeddedDocuments('Item', [{ name: `${tag} colander`, type: 'item' }])
     const before = new Set(a.items.map(i => i.id))
     const last = Math.max(0, ...a.items.map(i => i.sort ?? 0))
+    // The batch's own order is the names handed to core's create, read by a wrapper on this actor for
+    // the step alone: the order core hands back the made things (and fires createItem) in is its own.
     const made = []
-    const hook = Hooks.on('createItem', (item) => { if (item.parent?.id === id) made.push({ id: item.id, sort: item.sort }) })
+    let batch = null
+    const create = a.createEmbeddedDocuments
+    a.createEmbeddedDocuments = function (name, data, ...rest) {
+      if (name === 'Item' && !batch) batch = data.map(d => d.name)
+      return create.call(this, name, data, ...rest)
+    }
+    const hook = Hooks.on('createItem', (item) => { if (item.parent?.id === id) made.push({ id: item.id, name: item.name, sort: item.sort }) })
     try {
       await api.chargen.applyField(a, 'kit')
     } finally {
       Hooks.off('createItem', hook)
+      delete a.createEmbeddedDocuments
     }
+    made.sort((x, y) => x.sort - y.sort)
     const fresh = made.map(m => m.id)
     const gear = game.actors.get(id).items.filter(i => i.type === 'item').sort((x, y) => x.sort - y.sort)
     const bands = gear.map(i => orderBand(i))
     const out = {
       made: made.length,
       bottom: made.length > 0 && made[0].sort > last,
-      rising: made.every((m, k) => k === 0 || m.sort > made[k - 1].sort),
+      rising: made.every((m, k) => k === 0 || m.sort > made[k - 1].sort) && JSON.stringify(made.map(m => m.name)) === JSON.stringify(batch ?? []),
       banded: bands.every((b, k) => k === 0 || b >= bands[k - 1]),
       shared: 0,
       afterOld: true,
