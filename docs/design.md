@@ -1377,7 +1377,10 @@ change and the content policy, which every note here assumes ("see Content polic
   with the switch off, refused; a pile token's tracked attributes; a chest's unlinked token as its
   own heap, for a canvas drop and a drop on its sheet; a pile's spell written into her grimoire only
   once she owns it), `changelog` (the change log between two clients), `dashboard` (the GM's
-  dashboard: its button, the Party page's rows and bulk acts, the Tables page's rolls and shows) and
+  dashboard: its button, the Party page's rows and bulk acts, and Give back spent dice popped out,
+  its question in the dashboard's own window; the Tables page's rolls and shows, the Rulebook fold
+  and its eye, which shows a page to every player by its default ownership; a Party redraw that
+  reads neither the Rulebook pack nor the tables) and
   `undo` (the GM's Undo on a player's cards: a Gift Dice roll, a Rest, damage applied from a card, a
   value changed since left as it is; two writes in one action; a value written over, or the card
   deleted, while the GM is asked; a record the player rewrote refused whole; a Mishap Ailment

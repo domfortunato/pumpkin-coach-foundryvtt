@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, foundry */
+/* global CONFIG, CONST, game, document, foundry */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
 // on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
@@ -7,11 +7,14 @@
 // unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
 // the table's window and posts a public card; a book's table shows its page of the Rulebook
-// compendium, opening the PDF at the table's own page. Damage and Wounds off takes the Damage page off
+// compendium, opening the PDF at the table's own page. The Rulebook fold lists the Rulebook's pages,
+// and its eye shows a page to the players or hides it (put back as it was found); a Party redraw
+// reads neither the Rulebook pack nor the tables. Damage and Wounds off takes the Damage page off
 // the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted; the
-// dashboard switch off closes it and takes its button. The Self-Care award reaches every Princess: the
+// dashboard switch off closes it and takes its button. Popped out (core's detach), Give back spent
+// dice asks in the dashboard's own browser window. The Self-Care award reaches every Princess: the
 // others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
-import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
+import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
 try {
@@ -315,6 +318,164 @@ try {
   p.check(at === want, "the book's button opens the table's Rulebook page with the PDF at the table's own page", { want, at })
   await closeRulebook(page)
 
+  // A Party redraw draws the Party part alone: it builds none of the Tables page's context (its
+  // panels from the world's tables, the rolls' visibility choices, the Rulebook fold) and reads
+  // nothing of the Rulebook pack (docs/design.md, The Game Master's dashboard). Seen by wrapping, in
+  // this page and only for the two redraws, the pack's reads, the tables' list and the visibility
+  // choices' keys; the Tables redraw after it shows that each wrapper sees its read.
+  const wj = systemScript('rulebook/world-journal.mjs')
+  const redraw = await page.evaluate(async ({ app, wj }) => {
+    const dashboard = (await import(app)).currentDashboard()
+    const pack = (await import(wj)).rulebookPack()
+    if (!dashboard || !pack) return { dashboard: Boolean(dashboard), pack: Boolean(pack) }
+    const reads = { pack: 0, tables: 0, modes: 0 }
+    const kept = []
+    const wrap = (obj, key, desc) => {
+      const prior = Object.getOwnPropertyDescriptor(obj, key)
+      kept.push([obj, key, prior])
+      Object.defineProperty(obj, key, { enumerable: prior?.enumerable ?? false, ...desc, configurable: true })
+    }
+    for (const m of ['getDocuments', 'getIndex']) {
+      const fn = pack[m]
+      wrap(pack, m, { writable: true, value: function (...args) { reads.pack++; return fn.apply(this, args) } })
+    }
+    let proto = Object.getPrototypeOf(game.tables)
+    while (proto && !Object.getOwnPropertyDescriptor(proto, 'contents')) proto = Object.getPrototypeOf(proto)
+    const contents = proto ? Object.getOwnPropertyDescriptor(proto, 'contents').get : null
+    if (contents) wrap(game.tables, 'contents', { get () { reads.tables++; return contents.call(this) } })
+    const modes = CONFIG.ChatMessage.modes
+    wrap(CONFIG.ChatMessage, 'modes', { writable: true, value: new Proxy(modes, { ownKeys (t) { reads.modes++; return Reflect.ownKeys(t) } }) })
+    const part = (cls) => dashboard.element.querySelector(`:scope > .window-content > .${cls}`)
+    try {
+      const before = { party: part('pc-party'), tables: part('pc-tables') }
+      await dashboard.render({ parts: ['party'] })
+      const party = { ...reads, redrawn: Boolean(part('pc-party')) && part('pc-party') !== before.party, tablesKept: part('pc-tables') === before.tables }
+      for (const k of Object.keys(reads)) reads[k] = 0
+      await dashboard.render({ parts: ['tables'] })
+      return { party, tables: { ...reads, redrawn: Boolean(part('pc-tables')) && part('pc-tables') !== before.tables } }
+    } finally {
+      for (const [obj, key, desc] of kept.reverse()) {
+        if (desc) Object.defineProperty(obj, key, desc)
+        else delete obj[key]
+      }
+    }
+  }, { app, wj })
+  p.check(redraw.party?.redrawn && redraw.party.tablesKept && redraw.party.pack === 0 && redraw.party.tables === 0 && redraw.party.modes === 0 &&
+    redraw.tables?.redrawn && redraw.tables.pack > 0 && redraw.tables.tables > 0 && redraw.tables.modes > 0,
+  'a Party redraw draws its part alone, reading neither the Rulebook pack, the tables nor the visibility choices, which a Tables redraw reads', redraw)
+
+  // The Rulebook fold (just drawn again above): every page of the Rulebook pack, in its book's
+  // block, its eye open (pressed) while players read it, slashed while they do not.
+  const foldList = await page.evaluate(async (wj) => {
+    const pages = await (await import(wj)).worldRulebook()
+    const byUuid = new Map(pages.map(pg => [pg.uuid, pg]))
+    const root = document.querySelector('#pumpkin-coach-dashboard .pc-tables details.pc-rulebook-shown')
+    const blocks = [...(root?.querySelectorAll('.pc-rulebook-book') ?? [])].map(block => {
+      const listed = [...block.querySelectorAll('.pc-rulebook-page[data-uuid]')].map(b => ({
+        uuid: b.dataset.uuid, pg: byUuid.get(b.dataset.uuid), pressed: b.getAttribute('aria-pressed'), eye: b.querySelector('i')?.classList.contains('fa-eye')
+      }))
+      const entries = new Set(listed.map(l => l.pg?.entry))
+      return {
+        uuids: listed.map(l => l.uuid),
+        oneBook: entries.size === 1 && !entries.has(undefined) && block.querySelector('.pc-rulebook-name')?.textContent.trim() === listed[0].pg.bookName.trim(),
+        pressed: listed.filter(l => l.pg && l.pressed === String(l.pg.shown) && l.eye === l.pg.shown).length
+      }
+    })
+    const uuids = blocks.flatMap(b => b.uuids)
+    return {
+      fold: Boolean(root),
+      pages: pages.length,
+      books: new Set(pages.map(pg => pg.entry)).size,
+      blocks: blocks.length,
+      listed: uuids.length,
+      distinct: new Set(uuids).size,
+      oneBook: blocks.every(b => b.oneBook),
+      pressed: blocks.reduce((n, b) => n + b.pressed, 0)
+    }
+  }, wj)
+  p.check(foldList.fold && foldList.pages > 0 && foldList.listed === foldList.pages && foldList.distinct === foldList.pages &&
+    foldList.blocks === foldList.books && foldList.oneBook && foldList.pressed === foldList.pages,
+  "the Tables page's Rulebook fold lists every page of the Rulebook pack under its book, its eye open while players read it", foldList)
+
+  // Its eye (world-journal.mjs setPageShown) shows a page to the players or hides it by the page's
+  // own default ownership, OBSERVER or NONE, for every player at once and nobody by name, the pack
+  // locked again after; showing or hiding the core book's adventure does the same to its whole
+  // book. It opens nothing and posts nothing, and the fold is drawn again open. Clicked twice, so
+  // the page is as it was found; each page's default as found is written back when the probe ends,
+  // should a click fail. Whether a player reads a page is core's own test, for a stand-in Player
+  // made in the page and never saved.
+  const eyeOn = await page.evaluate(async (wj) => {
+    const pages = await (await import(wj)).worldRulebook()
+    const adventure = pg => pg.book === 'core' && String(pg.section ?? '').startsWith('adventure:')
+    const target = pages.find(adventure) ?? pages.find(pg => !pg.shown) ?? pages[0]
+    const tied = target && adventure(target) ? pages.find(pg => pg.entry === target.entry && pg.section === 'book') ?? null : null
+    const kept = []
+    for (const pg of [target, tied].filter(Boolean)) kept.push({ uuid: pg.uuid, level: (await foundry.utils.fromUuid(pg.uuid))?._source.ownership?.default ?? null })
+    return { target: target?.uuid ?? null, tied: tied?.uuid ?? null, kept }
+  }, wj)
+  p.cleanup(() => page.evaluate(async ({ wj, kept }) => {
+    const pack = (await import(wj)).rulebookPack()
+    const back = []
+    for (const k of kept) {
+      const doc = await foundry.utils.fromUuid(k.uuid)
+      if (doc && k.level !== null && doc._source.ownership?.default !== k.level) back.push([doc, k.level])
+    }
+    if (!pack || !back.length) return
+    const was = pack.locked
+    if (was) await pack.configure({ locked: false })
+    try {
+      for (const [doc, level] of back) await doc.update({ 'ownership.default': level })
+    } finally {
+      if (was) await pack.configure({ locked: true })
+    }
+  }, { wj, kept: eyeOn.kept }))
+  // The target's state; with `want`, null until its eye is pressed so (the fold drawn again).
+  const eyeRead = async ({ wj, target, tied, mark, player: name, want = null }) => {
+    const pack = (await import(wj)).rulebookPack()
+    const player = new foundry.documents.User({ name, role: CONST.USER_ROLES.PLAYER })
+    const levelName = n => Object.keys(CONST.DOCUMENT_OWNERSHIP_LEVELS).find(k => CONST.DOCUMENT_OWNERSHIP_LEVELS[k] === n) ?? null
+    const of = async (uuid) => {
+      const doc = uuid ? await foundry.utils.fromUuid(uuid) : null
+      if (!doc) return null
+      const { default: level, ...users } = doc._source.ownership ?? {}
+      return { level: levelName(level), users: Object.keys(users).length, reads: doc.testUserPermission(player, 'OBSERVER') }
+    }
+    const button = document.querySelector(`#pumpkin-coach-dashboard .pc-rulebook-page[data-uuid="${target}"]`)
+    const out = {
+      target: await of(target),
+      tied: await of(tied),
+      pressed: button?.getAttribute('aria-pressed') ?? null,
+      eye: button?.querySelector('i')?.classList.contains('fa-eye') ?? null,
+      open: Boolean(button?.closest('details')?.open),
+      locked: pack?.locked ?? null,
+      opened: [...foundry.applications.instances.values()].filter(a => a.rendered && a.document?.pack === pack?.collection).length,
+      posted: game.messages.filter(m => !mark.includes(m.id)).length
+    }
+    return want === null || out.pressed === want ? out : null
+  }
+  let eye = { target: Boolean(eyeOn.target), fold: foldList.fold }
+  if (eyeOn.target && foldList.fold) {
+    const eyeArg = { wj, target: eyeOn.target, tied: eyeOn.tied, mark: await markMessages(page), player: `${PROBE_TAG} scullion` }
+    const before = await page.evaluate(eyeRead, eyeArg)
+    eye = { tied: Boolean(eyeOn.tied), before }
+    if (before.pressed !== null) {
+      if (!(await win.locator('details.pc-rulebook-shown').evaluate(d => d.open))) await win.locator('details.pc-rulebook-shown > summary').click()
+      const eyeButton = win.locator(`.pc-rulebook-page[data-uuid="${eyeOn.target}"]`)
+      await eyeButton.click()
+      eye.flipped = (await until(page, eyeRead, { ...eyeArg, want: String(before.pressed !== 'true') }, { timeout: 10000 })) ?? await page.evaluate(eyeRead, eyeArg)
+      await eyeButton.click()
+      eye.back = (await until(page, eyeRead, { ...eyeArg, want: before.pressed }, { timeout: 10000 })) ?? await page.evaluate(eyeRead, eyeArg)
+    }
+  }
+  // As the eye shows it: pressed and open-eyed exactly while a player reads the page, by its own
+  // default alone, the tied page the same, the pack's lock as it was.
+  const eyeShows = (r, shown) => r?.pressed === String(shown) && r.eye === shown && r.target?.reads === shown &&
+    r.target.level === (shown ? 'OBSERVER' : 'NONE') && r.target.users === eye.before?.target?.users &&
+    (!eye.tied || r.tied?.level === r.target.level) && r.open && r.locked === eye.before?.locked
+  const shownFirst = eye.before?.pressed !== 'true'
+  p.check(Boolean(eye.before) && eyeShows(eye.flipped, shownFirst) && eyeShows(eye.back, !shownFirst) && eye.back.opened === 0 && eye.back.posted === 0,
+    "the fold's eye shows a page to every player by its own default ownership, or hides it, the core adventure's whole book with it, opening and posting nothing", eye)
+
   // The dashboard switch turned off: an open dashboard closes, and its button goes; on, it is back.
   await forceSetting(p, page, 'dashboard', true)
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
@@ -325,6 +486,73 @@ try {
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', true))
   const buttonBack = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')) || null, null, { timeout: 5000 })
   p.check(switchedOff.closed && !switchedOff.button && Boolean(buttonBack), 'the dashboard switch turned off closes an open dashboard and takes its button away; on, the button is back', { ...switchedOff, back: Boolean(buttonBack) })
+
+  // Popped out: the title bar's button is core's detach, which moves the dashboard into a browser
+  // window of its own (window.open; Playwright sees it as a popup of this page, its viewport the size
+  // window.open asked for). The Party page's Give back spent dice asks there: its question is opened
+  // in the dashboard's own window (host-window.mjs dialogBesideOf, the window's id as the dialog's
+  // render option), and it gives back her spent Level, Bonus and Gift dice but not the Self-Care ones.
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({
+    'system.extraDice.heart': true,
+    'system.heartDice.heart1': true,
+    'system.heartDice.bonusHeart': true,
+    'system.giftDice.gift1': true,
+    'system.selfCare': 1,
+    'system.heartDice.care1': true
+  }))), ids)
+  // The Party part redraws for the change, debounced: the rows are ticked once it has.
+  await page.waitForTimeout(scaled(600))
+  for (const id of ids) await win.locator(`#pc-party-pick-${id}`).check()
+  const popupOpened = page.waitForEvent('popup', { timeout: scaled(15000) }).catch(() => null)
+  await win.locator('.window-header button[data-action="detach"]').click()
+  const popup = await popupOpened
+  if (popup) watchPage(popup, p.errors, p.warnings)
+  const poppedOut = await until(page, async (app) => {
+    const d = (await import(app)).currentDashboard()
+    if (!d?.window.windowId || d.element.ownerDocument === document) return null
+    return {
+      own: d.window.windowId === d.id,
+      hidden: d.element.querySelector('.window-header button[data-action="detach"]')?.hidden === true,
+      inGame: Boolean(document.getElementById('pumpkin-coach-dashboard'))
+    }
+  }, app, { timeout: 15000 })
+  p.check(Boolean(popup) && poppedOut?.own && poppedOut.hidden && !poppedOut.inGame,
+    "the dashboard's title bar button pops it out into a browser window of its own, where the button hides", { popup: Boolean(popup), ...poppedOut })
+  // The confirmations open now, wherever they are, null when there is none: how many, whether each
+  // names the dashboard's window as its own, and whether each is drawn in that browser window.
+  const asking = async (app) => {
+    const d = (await import(app)).currentDashboard()
+    const open = [...foundry.applications.instances.values()].filter(a => a.rendered && a.element?.classList.contains('pc-dialog'))
+    if (!open.length) return null
+    return {
+      n: open.length,
+      beside: open.every(a => Boolean(d?.window.windowId) && a.window.windowId === d.window.windowId),
+      there: open.every(a => a.element.ownerDocument === d?.element.ownerDocument && a.element.ownerDocument !== document)
+    }
+  }
+  let givenBack = { popup: Boolean(popup), poppedOut: Boolean(poppedOut) }
+  if (popup && poppedOut) {
+    await popup.locator('#pumpkin-coach-dashboard #pc-party-bulk-restoreDice').click()
+    const asked = await until(page, asking, app, { timeout: 10000 })
+    // Answered where it was drawn, the game window included, so a question misplaced still goes.
+    if (asked) await (asked.there ? popup : page).locator('.application.pc-dialog button[data-action="yes"]').last().click({ timeout: scaled(10000) })
+    const back = await until(page, (ids) => ids.every(id => {
+      const s = game.actors.get(id).system
+      return !s.heartDice.heart1 && !s.heartDice.bonusHeart && !s.giftDice.gift1
+    }), ids, { timeout: 10000 })
+    const care = await page.evaluate((ids) => ids.every(id => {
+      const s = game.actors.get(id).system
+      return s.heartDice.care1 === true && s.selfCare === 1
+    }), ids)
+    givenBack = { asked, back: Boolean(back), care, after: (await page.evaluate(asking, app))?.n ?? 0 }
+  }
+  const givenOk = givenBack.asked?.n === 1 && givenBack.asked.beside && givenBack.asked.there && givenBack.back && givenBack.care && givenBack.after === 0
+  p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice but not the Self-Care ones", givenBack)
+  if (popup && !givenOk) await p.shot(popup, 'popped-out')
+  // Closed where it is: its browser window goes with it.
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.close({ animate: false }), app)
 } catch (err) {
   await p.threw(err)
 }
