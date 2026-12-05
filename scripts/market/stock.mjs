@@ -94,7 +94,8 @@ export const boughtItem = (stock, { cost }) => ({
   quantity: 1,
   slots: stock.slots ?? 0,
   damage: stock.damage ?? null,
-  // A bought armor or shield carries its class, so it gives its Armor once she equips it.
+  // A bought armor or shield carries its class, so it gives its Armor while she carries it
+  // (everything carried counts as worn: EQUIP_TOGGLE in system-fields.mjs).
   armor: stock.armor ?? null,
   source: 'market',
   cost

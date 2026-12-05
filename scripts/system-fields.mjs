@@ -73,7 +73,9 @@ export const MAX_OWN_DICE = 4
  * "bold means equipped" (docs/design.md, Armor). Off since the maintainer's ruling of 2026-12-04:
  * everything she carries counts as worn, "until such time we revisit the discussion". The stored
  * `equipped` field, its writes and equip.mjs stay, unread while this is false, so turning it back on
- * is this one switch.
+ * is this one switch, but for one thing: since the ruling that all items are always equipped, a
+ * thing given, moved or bought keeps the tick it had (give/offer-state.mjs landingData), so how an
+ * arriving thing lands is to be decided again then.
  */
 export const EQUIP_TOGGLE = false
 

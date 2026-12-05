@@ -1,6 +1,6 @@
 // The offer's states and who may do what, over invented names.
 import { expect, test } from 'vitest'
-import { REFUSALS, STATES, accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackOnto, stackableSource } from '../../scripts/give/offer-state.mjs'
+import { REFUSALS, STATES, accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, landingData, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackOnto, stackableSource } from '../../scripts/give/offer-state.mjs'
 
 const offer = () => newOffer({ giverUuid: 'Actor.g', targetUuid: 'Actor.t', itemId: 'i1', item: { name: 'Tin cup', img: 'cup.png', slots: '1' } })
 
@@ -84,6 +84,15 @@ test('nothing stacks across a picture or a kind, onto the coins or a creation st
   // A goodie arriving keeps its own roll
   const goodie = { ...incoming, system: { goodie: { dice: 2, sum: 7 } } }
   expect(stackOnto([{ name: 'Tin cup', type: 'item', img: 'cup.png' }], goodie, { scope })).toBeNull()
+})
+
+test('a thing lands as a copy flagged with its source: no id or place in a list, never the coins flag or a "where" note, its equipped tick as it was', () => {
+  const scope = 'pumpkin-coach'
+  const linked = { _id: 'w1', name: 'Copper ladle', type: 'item', img: 'ladle.png', sort: 900, system: { quantity: 3, equipped: true }, flags: { [scope]: { source: 'kit', coins: true, droppedAt: 'by the oven', extra: 1 }, core: { x: 1 } } }
+  expect(landingData(linked, { scope, source: 'market' })).toEqual({ name: 'Copper ladle', type: 'item', img: 'ladle.png', sort: 0, system: { quantity: 3, equipped: true }, flags: { [scope]: { source: 'market', extra: 1 }, core: { x: 1 } } })
+  expect(linked).toMatchObject({ _id: 'w1', sort: 900, flags: { [scope]: { source: 'kit', coins: true, droppedAt: 'by the oven' } } })
+  // Given or moved unless told otherwise; all items are always equipped, so the tick is never changed.
+  expect(landingData({ name: 'Whisk', system: { equipped: false } }, { scope })).toEqual({ name: 'Whisk', sort: 0, system: { equipped: false }, flags: { [scope]: { source: 'given' } } })
 })
 
 test('the giver judges an answer: in order, the author, the state, a busy offer, the target, the sender, the item', () => {

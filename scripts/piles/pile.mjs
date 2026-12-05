@@ -283,8 +283,8 @@ export const refuseNoSource = () => {
 /**
  * A thing moved onto a pile the user owns, whole: onto a match by giving's rule (same kind, name and
  * picture, not a creation step's, no uses, no goodie), else as a thing of its own, then taken from
- * where it was (`copy`, or a thing of no actor: left where it is). Arrival strips its equipped tick,
- * its "where" note and its creation step.
+ * where it was (`copy`, or a thing of no actor: left where it is). Arrival strips its "where" note
+ * and its creation step.
  */
 export const moveOntoPile = async (item, pile, { copy = false } = {}) => {
   const source = copy ? null : item?.actor

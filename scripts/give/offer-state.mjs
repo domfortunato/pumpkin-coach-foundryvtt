@@ -99,15 +99,15 @@ export const stackOnto = (items, data, { scope }) => {
 }
 
 /**
- * An item's data as it lands on a Princess from another: a copy with no id, no place in a list,
- * unequipped, flagged with `source` (no creation step's), never the coins flag. The input is untouched.
+ * An item's data as it lands on a Princess from elsewhere (given, moved, or bought from a linked
+ * Item, `source` 'market'): a copy with no id, no place in a list, flagged with `source` (no
+ * creation step's), never the coins flag. Its equipped tick is left as it is: all items are always
+ * equipped (EQUIP_TOGGLE in system-fields.mjs). The input is untouched.
  */
-const landingData = (data, { scope, source = 'given' }) => {
+export const landingData = (data, { scope, source = 'given' }) => {
   const out = JSON.parse(JSON.stringify(data))
   delete out._id
   out.sort = 0
-  // Armor arrives in her bag, not on her: she equips it herself.
-  if (out.system && 'equipped' in out.system) out.system.equipped = false
   const own = { ...(out.flags?.[scope] ?? {}), source }
   delete own.coins
   // The Dropped Item Pile's "where" note stays behind (piles/pile-rules.mjs DROP_NOTE_FLAG).

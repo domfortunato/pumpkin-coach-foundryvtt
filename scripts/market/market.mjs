@@ -1,4 +1,4 @@
-/* global foundry, game, ui */
+/* global CONFIG, foundry, game, ui */
 /**
  * The marketplace on Foundry: the stock out of this world's tables (stock.mjs), priced (prices.mjs),
  * and a purchase: a Princess pays in coins from her purse (the kit's coin item), the item lands in
@@ -15,8 +15,7 @@ import { canUseMode, inMode } from '../sheet/chargen-mode.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
 import { MARKET_PREFIX, boughtItem, stockFromTables } from './stock.mjs'
-import { stackableSource } from '../give/offer-state.mjs'
-import { usesOf } from '../chargen/order.mjs'
+import { landingData, stackOnto } from '../give/offer-state.mjs'
 import { whisperCard } from '../sheet/roll-cards.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -152,33 +151,33 @@ export const priceLegend = () => tierLegend(worldServices().rows(PRICES_TABLE) ?
 /** A price as the item's cost field says it. */
 const costText = n => F('PUMPKINCOACH.Market.CostText', { n })
 
-/** The Item data a stock item becomes in the purse: a linked item's own, else one built like the generator's. */
+/**
+ * The Item data a stock item becomes in the purse. A linked item lands as a given one does
+ * (give/offer-state.mjs landingData, flagged 'market': no id, to the bottom of her list, never the
+ * coins flag, no Dropped Item Pile's "where" note), without the world's folder and ownership. A text
+ * row is built like the generator's, with core's default picture written out (the one Foundry would
+ * give it), so giving's stacking rule, which compares pictures, finds the same thing bought before.
+ */
 const purchaseData = stock => {
   if (stock.data) {
-    const data = foundry.utils.deepClone(stock.data)
-    delete data._id
+    const data = landingData(stock.data, { scope: FLAG_SCOPE, source: 'market' })
     delete data.folder
     delete data.ownership
-    // To the bottom of her list (main.mjs preCreateItem), not the place it had among the world's items.
-    data.sort = 0
     data.system = { ...(data.system ?? {}), quantity: 1, cost: costText(stock.price) }
-    data.flags = { ...(data.flags ?? {}), [FLAG_SCOPE]: { ...(data.flags?.[FLAG_SCOPE] ?? {}), source: 'market' } }
-    // A Dropped Item Pile's "where" note never comes with a thing bought (piles/pile-rules.mjs).
-    delete data.flags[FLAG_SCOPE].droppedAt
     return data
   }
-  return itemData([boughtItem(stock, { cost: costText(stock.price) })], strings())[0]
+  const data = itemData([boughtItem(stock, { cost: costText(stock.price) })], strings())[0]
+  return { ...data, img: data.img ?? CONFIG.Item.documentClass.getDefaultArtwork(data).img }
 }
 
 /**
- * The item lands in her purse: one more of a thing she has by that name (bought, given or her own,
- * never a creation step's), else a new one. A consumable is never stacked: it has uses, not a
- * quantity, so each one bought is a thing of its own.
+ * The item lands in her purse: one more of the same thing she has, by giving's rule (give/offer-state.mjs
+ * stackOnto: the same kind, name and picture; bought, given or her own, never a creation step's or
+ * the coins; never a consumable, which has uses, not a quantity, nor a goodie), else a new one.
  */
 const addToPurse = async (actor, stock) => {
   const data = purchaseData(stock)
-  const name = data.name.trim().toLowerCase()
-  const had = usesOf(data) ? null : actor.items.find(i => i.type === 'item' && !i.getFlag(FLAG_SCOPE, 'coins') && stackableSource(i.getFlag(FLAG_SCOPE, 'source')) && !usesOf(i) && i.name.trim().toLowerCase() === name)
+  const had = stackOnto(actor.items, data, { scope: FLAG_SCOPE })
   if (had) return had.update({ 'system.quantity': (Number(had.system.quantity) || 0) + 1 }, SILENT())
   return actor.createEmbeddedDocuments('Item', [data], SILENT())
 }

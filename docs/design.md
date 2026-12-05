@@ -122,12 +122,18 @@ change and the content policy, which every note here assumes ("see Content polic
   replaces, and "bold means equipped" (no row gets `pc-is-equipped`). The stored `equipped` field,
   its model, creation's and the armor upgrade's writes, `equipSwaps`, `sheet/equip.mjs` and the
   `itemEquip` action all stay, unread, so the text below is the state to return to by turning the
-  switch back on. **Her Armor is her best body armor plus her best shield** of all she carries, at
-  most `ARMOR_MAX` 3: a plain sum would let a spare armor in her bag stack, against the ruling that
-  light and heavy are never worn together and she wields one shield. A Gift's own Armor applies
+  switch back on, except how a thing arrives (the end of this entry). **Her Armor is her best
+  body armor plus her best shield** of all she carries, at most `ARMOR_MAX` 3: a plain sum would
+  let a spare armor in her bag stack, against the ruling that light and heavy are never worn
+  together and she wields one shield. A Gift's own Armor applies
   while she carries no body armor (a shield counts toward it, as before); Robes & Hats give their
   Gift Die while she carries no body armor (a shield does not stop it). The change log never sees an
-  equip change, since nothing can make one. NPCs are untouched (a plain Armor number).
+  equip change, since nothing can make one. NPCs are untouched (a plain Armor number). **All items
+  are always equipped** (the maintainer's ruling later the same day, asked how a thing given or
+  bought should land: "I am trying to make this simple"): no path sets or clears the tick for
+  arriving, so a thing given, moved or bought keeps the tick it had, unread. Turning the switch
+  back on would light a worn armor given beside the one she wears, with no swap: how an arriving
+  thing lands is to be decided again then.
 - **A Princess's Armor is worked out from what she has equipped, Air Bladder's way** (the
   maintainer's ask, 2026-12-02, choosing a worn tick over counting all she carries; superseded by
   the entry above while `EQUIP_TOGGLE` is off). A thing has an
@@ -154,8 +160,9 @@ change and the content policy, which every note here assumes ("see Content polic
   Shields): light 1, heavy 2, a shield 1 while properly wielded (`ARMOR_VALUES`). Typing in the shield
   sets `armor.override`, which wins; the shield goes dashed and a circular arrow (`fa-rotate-left`)
   gives it back, as an empty box does. Creation deals its armor, shield and weapon equipped (the
-  armor with its values) and clears an override; the market's armor carries its class, unequipped; a thing given or
-  moved arrives unequipped. A Princess from before keeps her Armor as an override
+  armor with its values) and clears an override; the market's armor carries its class and no
+  tick; a thing given or moved keeps the tick it had (it arrived unequipped until the ruling in the
+  entry above). A Princess from before keeps her Armor as an override
   (`CharacterData.migrateData`), and once per world the active GM's login gives her dealt armor and
   shield their class's Armor and marks them and her dealt weapon equipped, letting go of an override
   that then equals what she wears (`data/armor-upgrade.mjs`, the `armor-upgraded` world record;
@@ -1948,13 +1955,18 @@ The hooks are registered once (`registerMarketHooks`) and draw only a shop that 
 debounced. They never draw during a purchase, whose own render follows it. They also wait while the
 search box, a price box or the select has focus, because a redraw would lose the typing; the redraw
 runs when the focus leaves, as the dashboard's Party page waits for a note. A purchase (`market.mjs`
-`buy`) takes the coins, then adds the item: one more of a thing she already has by that name (never
-the coins), else a new item with `system.cost` set to its price and `source: 'market'`; then
+`buy`) takes the coins, then adds the item: one more of the same thing she already has (giving's
+rule, below), else a new item with `system.cost` set to its price and `source: 'market'`; then
 whispers the GM and her owners. Entry points: the Purse page's shop button, the foot of the Actors
 sidebar, `api.openMarket(actor)`. The Gear Prices table (catalogue kind `amounts`: unnumbered
 entries that open with an amount and a colon, in two columns under the heading) is optional and only
 feeds the legend. A row linking an Item is fetched with `fromUuid`, since a compendium Item resolves
-synchronously only to its index entry.
+synchronously only to its index entry. Bought, it lands as a given thing does
+(`give/offer-state.mjs` `landingData`, flagged `market`): never the coins flag, which would make it a
+second purse beside her coins, and never a Dropped Item Pile's "where" note; the world's folder and
+ownership stay behind too. A text row's item is given core's default picture as it is built, the
+one Foundry would give it, so the picture check of giving's rule matches it to the same thing bought
+before.
 
 **Stacking and creation's sources.** "One more of the same" (a purchase, a gift) stacks only
 onto an item that is no creation step's: one bought (`source: 'market'`), given (`'given'`) or
@@ -1965,7 +1977,8 @@ piles share one rule (`give/offer-state.mjs` `stackOnto`): one more of a thing s
 thing of the same kind, the same name (case and outer spaces aside) and the same picture, never the
 coins and never a creation step's. Nothing stacks when either side has uses or when the arriving
 thing is a goodie, and the piles stack only gear. A purchase (`market.mjs` `addToPurse`) stacks by
-name alone, with no check of the picture or for a goodie.
+the same rule (the maintainer's ruling, 2026-12-04, "use giving's rule"; it had stacked by name
+alone): a thing bought whose picture differs from hers, or a goodie, is a thing of its own.
 
 ## Giving (2026-11-30)
 
@@ -1975,8 +1988,8 @@ and whether one is online) and posts the card (`templates/chat/offer.hbs`, the o
 `flags.pumpkin-coach.offer`: state, the giver's and target's uuids, the item's id, name, picture
 and slots, the acceptor). Every render of the card redraws its state line and buttons from the
 flag. Accept on the receiver's side: the GM, or the author when they own the target, run the whole
-hand-over locally (accepted → create one of the item on the target, one more of a thing she has
-by that name → the giver's one fewer, or gone → settled; a failed creation reopens); anyone else
+hand-over locally (accepted → create one of the item on the target, one more of the same thing she
+has (`stackOnto`, Stacking and creation's sources) → the giver's one fewer, or gone → settled; a failed creation reopens); anyone else
 asks the author's elected tab (`offerAccept`: judged, marked accepted with the asker as acceptor,
 one of the item returned), creates it, then reports (`offerDone` with the created id: the giver's
 client checks the item is on the target, takes its own away and settles, else reopens). Decline
