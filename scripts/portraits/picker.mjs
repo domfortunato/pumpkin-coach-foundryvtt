@@ -10,12 +10,11 @@ import { SYSTEM_PATH } from '../constants.mjs'
 import { ART_URL, galleryPool, galleryPortraits } from './gallery.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { mayScan, portraitFolder, portraitPaths, refreshPortraits } from './folder.mjs'
-import { clientPathPrefix, foldersOf, pickFrom, poolFor, withCurrent } from './paths.mjs'
+import { clientPathPrefix, foldersOf, pickFrom, pictureName, poolFor, withCurrent } from './paths.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 
 const TEMPLATE = `${SYSTEM_PATH}/templates/portrait-picker.hbs`
 const L = k => game.i18n.localize(k)
-const nameOf = p => decodeURIComponent(String(p).split('/').pop()).replace(/\.[^.]+$/, '')
 
 /** The template's data from the cached list. */
 const pickerData = (paths, current) => {
@@ -25,8 +24,8 @@ const pickerData = (paths, current) => {
   const prefix = clientPathPrefix(root)
   return {
     // The drawings that come with the system first, then the GM's own.
-    gallery: gallery.map(src => ({ src, label: nameOf(src), selected: src === current })),
-    loose: loose.map(src => ({ src, label: nameOf(src), selected: src === current })),
+    gallery: gallery.map(src => ({ src, label: pictureName(src), selected: src === current })),
+    loose: loose.map(src => ({ src, label: pictureName(src), selected: src === current })),
     folders: folders.map(f => ({ ...f, face: `${prefix}${f.key}/${f.names[0]}` })),
     count: paths.length,
     // One string with the artist's name in it, so a language may put the name where it belongs (review #5).
@@ -43,7 +42,7 @@ const cell = (src, current) => {
   img.className = `pc-portrait-choice${src === current ? ' selected' : ''}`
   img.src = src
   img.dataset.src = src
-  img.title = img.alt = nameOf(src)
+  img.title = img.alt = pictureName(src)
   return img
 }
 
@@ -132,7 +131,7 @@ export const pickPortrait = async ({ current, onPick, from }) => {
  */
 export const portraitStrip = current => {
   const { gallery, loose } = pickerData(portraitPaths(), current)
-  return withCurrent([...gallery, ...loose], current, nameOf(current ?? ''))
+  return withCurrent([...gallery, ...loose], current, pictureName(current))
 }
 
 /** The die on the portrait: another of the system's gallery, or of the current picture's subfolder of the GM's folder (else the folder). */

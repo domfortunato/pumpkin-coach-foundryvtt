@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-05: a portrait whose file name has a stray % in it (such as 100%.png) no longer stops a Princess's sheet drawing while she is in Creation, nor the portrait picker opening the folder that holds it: its label shows the file name as it is.
+
 - 2026-12-04: a long name on the Purse or Special page wraps beside its picture, whole, instead of falling to a line of its own under the picture with its chips on a third.
 
 - 2026-12-04: a thing bought from the marketplace adds to one your Princess already has only when its name, kind and picture match, as with a gift; a goodie bought is always a thing of its own. An Item linked from a Game Master's "Market:" table no longer arrives as a second coin purse when that Item was made from a Princess's coins.

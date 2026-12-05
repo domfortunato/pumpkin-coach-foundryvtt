@@ -1267,13 +1267,14 @@ change and the content policy, which every note here assumes ("see Content polic
   filter box; `pick-list.mjs` (pure): its entries and filter. `scripts/system-fields.mjs` (pure):
   the system's field paths. `styles/princess-sheet.css`.
 - `scripts/market/`: the marketplace. `prices.mjs` (pure): the tiers, the default price by what an
-  item is, the GM's price by name slug, a price named in a row's text, the legend and its table's
-  name; `stock.mjs` (pure): the aisles out of table rows, the search, a bought item's record shape;
-  `market.mjs`: who may shop and who takes free, the coin item, the stock from this world's tables
-  (and the "Market: …" tables, linked Items included), `buy`; `market-app.mjs` and
-  `templates/market.hbs`: the window.
+  item is, the GM's price by name slug, a price named in a row's text or in an item's cost field,
+  the legend and its table's name; `stock.mjs` (pure): the aisles out of table rows, a "Market: …"
+  table's aisle name, the search, a bought item's record shape; `market.mjs`: who may shop and who
+  takes free, the coin item, the stock from this world's tables (and the "Market: …" tables, linked
+  Items included), `buy`; `market-app.mjs` and `templates/market.hbs`: the window.
 - `scripts/portraits/`: the portrait picker, Air Bladder's ported. `paths.mjs` (pure): the folder's
-  prefix, its pictures split into loose ones and subfolders, the die's pool and choice;
+  prefix, its pictures split into loose ones and subfolders, a picture's name, the die's pool and
+  choice;
   `folder.mjs`: the settings, the folder made and scanned by the active GM, the cached list;
   `picker.mjs` and `templates/portrait-picker.hbs`: the dialog and the die.
 - `scripts/give/`: giving. `relay.mjs`: the user queries (the claim and the election of one tab,
@@ -1531,13 +1532,17 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   dropped, a count lowered takes the ticks past it, and while the award is off a player may not
   untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before). A refused
   untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
-  says it dropped a change, and the sheet renders when no update did (review #6). Review #6 left the
-  box enabled, the controls' looks being the maintainer's; asked, the maintainer ruled (2026-12-04)
-  that **a spent Bonus or Self-Care die is drawn disabled for a player while the award is off**:
-  greyed out (`pc-die-held`, no lift on hover) with a tip, `heartSpentHeld`, saying only the GM
-  gives it back. The tip has words of its own: the count's lock tip speaks of the count going back
-  to 0, which a Bonus Die never does. No lock glyph sits on each die, as the Gift's extra die has:
-  five on the Self-Care row would crowd it, and the count box beside them keeps its lock. The
+  says it dropped a change, and the sheet renders when no update did (review #6). The count's rule
+  is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets' extra-die toggles
+  share `extraTogglePatch` there), but her sheet passes the submit's count as the typed one (typed =
+  sent), so she keeps her behaviour from before: a count core's clean has already held (a 7 typed at
+  5) is not drawn back as the NPC's is; whether it should be is the maintainer's call. Review #6
+  left the box enabled, the controls' looks being the maintainer's; asked, the maintainer ruled
+  (2026-12-04) that **a spent Bonus or Self-Care die is drawn disabled for a player while the award
+  is off**: greyed out (`pc-die-held`, no lift on hover) with a tip, `heartSpentHeld`, saying only
+  the GM gives it back. The tip has words of its own: the count's lock tip speaks of the count going
+  back to 0, which a Bonus Die never does. No lock glyph sits on each die, as the Gift's extra die
+  has: five on the Self-Care row would crowd it, and the count box beside them keeps its lock. The
   disabled box lets the pointer through to its label, which carries the tip. Core's
   `FormDataExtended` leaves a disabled box out of the submit, so its path is absent rather than
   false; `#guardHeartDice` still holds a crafted form, over the same list (`HELD_HEART` in the

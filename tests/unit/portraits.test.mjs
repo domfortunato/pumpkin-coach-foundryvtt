@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { GALLERY, galleryPool, galleryPortraits, galleryToken } from '../../scripts/portraits/gallery.mjs'
-import { clientPathPrefix, folderLabel, foldersOf, isDefaultPicture, pickFrom, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
+import { clientPathPrefix, folderLabel, foldersOf, isDefaultPicture, pickFrom, pictureName, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
 
 const enc = s => encodeURI(s)
 
@@ -25,6 +25,19 @@ test('the scanned paths split into loose pictures and subfolders, by label', () 
   expect(folders.map(f => f.key)).toEqual(['cups/tall%20mugs', 'spoons'])
   expect(folders[1].names).toEqual(['ladle.png', 'whisk.png'])
   expect(folderLabel('cups/tall%20mugs')).toBe('Cups / Tall Mugs')
+})
+
+test("a picture's name is its file name, decoded when it can be, without its extension", () => {
+  expect(pictureName('kitchen%20faces/tea%20pot.webp')).toBe('tea pot')
+  expect(pictureName('kitchen/spoons/ladle.big.png')).toBe('ladle.big')
+  expect(pictureName('kitchen/whisk')).toBe('whisk')
+  expect(pictureName('kitchen/spoons/')).toBe('')
+  // A stray "%" keeps the raw name rather than throwing, as folderLabel does.
+  expect(pictureName('cups/100%.png')).toBe('100%')
+  expect(pictureName('cups/50%off%20mugs.webp')).toBe('50%off%20mugs')
+  expect(pictureName(null)).toBe('')
+  expect(pictureName(undefined)).toBe('')
+  expect(pictureName('')).toBe('')
 })
 
 test("the die rolls from the current picture's own subfolder, else the whole folder", () => {

@@ -12,6 +12,7 @@ import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
+import { countPlan, extraTogglePatch } from './dice-track.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { giftKeys, postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
@@ -106,20 +107,26 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * The guard above: whether it dropped a change the user made (a number not a GM's, or past 4). It
    * compares what was typed in the box, not the submit's number: core's clean has already held that
    * to 0 to 4 (a 9 arrives as 4), so at 4 a typed 9 would otherwise look unchanged and stay drawn.
+   * The rule is the one both sheets share (dice-track.mjs countPlan); the number never unticks the
+   * extra box, which stands apart from it.
    */
   #guardGiven (form, submitData) {
     const sent = foundry.utils.getProperty(submitData, 'system.giftDiceGiven')
-    if (sent === undefined) return false
-    const typed = Number(form?.elements?.['system.giftDiceGiven']?.value ?? sent)
-    const stored = givenGiftOf(this.actor._source.system)
-    const n = givenGiftOf({ giftDiceGiven: sent })
-    if (!game.user.isGM || n === stored) {
-      foundry.utils.deleteProperty(submitData, 'system.giftDiceGiven')
-      return typed !== stored
+    const plan = countPlan({
+      sent,
+      typed: form?.elements?.['system.giftDiceGiven']?.value ?? sent,
+      stored: givenGiftOf(this.actor._source.system),
+      max: MAX_GIVEN_GIFT,
+      allowed: game.user.isGM,
+      keys: GIFT_DICE.slice(0, MAX_GIVEN_GIFT)
+    })
+    if (!plan) return false
+    if (plan.drop) foundry.utils.deleteProperty(submitData, 'system.giftDiceGiven')
+    else {
+      foundry.utils.setProperty(submitData, 'system.giftDiceGiven', plan.write)
+      for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.giftDice.${k}`, false)
     }
-    foundry.utils.setProperty(submitData, 'system.giftDiceGiven', n)
-    for (const k of GIFT_DICE.slice(n, MAX_GIVEN_GIFT)) foundry.utils.setProperty(submitData, `system.giftDice.${k}`, false)
-    return typed !== n
+    return plan.refused
   }
 
   async _prepareContext (options) {
@@ -309,13 +316,12 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * for anyone who is no Princess), her sheet's extraToggle ported: a Game Master's alone, so a forged
    * button pressed by anyone else does nothing. Given unspent; taken away, its tick goes with it, as
    * the ticks past a lowered number do, so a die given again later comes unspent. While Robes & Hats
-   * still give the box, it stays through the change, and so does its tick.
+   * still give the box, it stays through the change, and so does its tick (dice-track.mjs
+   * extraTogglePatch, her toggle's too).
    */
   static #onExtraToggle () {
     if (!game.user.isGM) return undefined
-    const extra = this.actor.system.extraDice
-    const tick = extra?.fromItem ? {} : { [`system.giftDice.${GIFT_DICE[MAX_GIVEN_GIFT]}`]: false }
-    return this.actor.update({ 'system.extraDice.gift': !extra?.gift, ...tick })
+    return this.actor.update(extraTogglePatch(this.actor.system.extraDice, 'gift'))
   }
 
   static #onOpenImport () {

@@ -1,7 +1,7 @@
 // The shop's stock out of invented tables in the book's shape. No book text here.
 import { expect, test } from 'vitest'
 import { itemData } from '../../scripts/chargen/fields.mjs'
-import { AISLES, MARKET_PREFIX, armorStock, boughtItem, filterStock, giftStock, kitStock, marketRowStock, purseStock, stockFromTables, weaponStock } from '../../scripts/market/stock.mjs'
+import { AISLES, MARKET_PREFIX, armorStock, boughtItem, filterStock, giftStock, kitStock, marketLabel, marketRowStock, purseStock, stockFromTables, weaponStock } from '../../scripts/market/stock.mjs'
 
 const rows = lines => lines.map((l, i) => {
   const [name, description = ''] = l.split('|')
@@ -31,6 +31,13 @@ test('the book\'s aisles come in the shop\'s order, less the coins', () => {
   const gifts = giftStock(TABLES.giftItems, TABLES.giftNames)
   expect(gifts.map(a => [a.id, a.label, a.items.map(i => i.name)])).toEqual([['gift-1', 'Silver Spoon', ['Trusty ladle', 'Tin of biscuits']], ['gift-3', 'Copper Pot', ['Cup stand']]])
   expect(marketRowStock(TABLES.market[0].rows, 't1').map(i => [i.name, i.price])).toEqual([['Healing draught', 25], ['Odd tonic', null]])
+})
+
+test('a Market table\'s aisle is named by what follows the prefix, else by its whole name', () => {
+  expect(marketLabel('Market: Jams and jellies')).toBe('Jams and jellies')
+  expect(marketLabel('Market:Pickles  ')).toBe('Pickles')
+  expect(marketLabel('Market:')).toBe('Market:')
+  expect(marketLabel('Market:   ')).toBe('Market:   ')
 })
 
 test('armor from a row of armor and a shield with no text of its own takes the class text from another row', () => {

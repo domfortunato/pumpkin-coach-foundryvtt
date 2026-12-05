@@ -15,6 +15,9 @@ export const AISLES = ['kit', 'purse', 'weapons', 'armor']
 /** The name a GM's own aisle table starts with: "Market: Potions". */
 export const MARKET_PREFIX = 'Market:'
 
+/** A Market table's aisle name, its prefix left off: "Market: Potions" -> "Potions"; the whole name when nothing follows. */
+export const marketLabel = name => String(name ?? '').slice(MARKET_PREFIX.length).trim() || name
+
 const item = (aisle, index, fields) => ({ key: `${aisle}:${index}`, aisle, quantity: 1, slots: 0, description: '', damage: null, armor: null, price: null, ...fields })
 const unique = items => {
   const seen = new Set()

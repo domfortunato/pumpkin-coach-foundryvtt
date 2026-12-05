@@ -56,6 +56,17 @@ export const priceInText = text => {
 }
 
 /**
+ * A price in an item's own cost field (a linked Market item's): the whole number it opens with
+ * ("2.5" reads 2), else the number before "sp" in it; null when it names none.
+ */
+export const priceInCost = raw => {
+  const s = String(raw ?? '').trim()
+  if (!s) return null
+  const lead = s.match(/^(\d+)/)
+  return lead ? wholePrice(lead[1]) : priceInText(s).price
+}
+
+/**
  * The legend from the GM's Gear Prices rows ({ name: "5sp", description }): [{ amount, text }],
  * lowest first; a row whose name opens with no number is left out.
  */

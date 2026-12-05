@@ -1,6 +1,6 @@
-// What things cost: the system's reading of the tiers, the GM's prices, a price in a row's text. Invented text.
+// What things cost: the system's reading of the tiers, the GM's prices, a price in a row's text or an item's cost field. Invented text.
 import { expect, test } from 'vitest'
-import { TIERS, defaultPrice, priceInText, priceOf, slugOf, tierLegend, wholePrice } from '../../scripts/market/prices.mjs'
+import { TIERS, defaultPrice, priceInCost, priceInText, priceOf, slugOf, tierLegend, wholePrice } from '../../scripts/market/prices.mjs'
 
 test('the tiers are whole silver, lowest first', () => {
   expect(TIERS).toEqual([1, 5, 10, 20, 50, 100])
@@ -50,6 +50,28 @@ test('a price in a row\'s text comes out of it', () => {
   expect(priceInText('Rope 5 silver pieces')).toEqual({ text: 'Rope', price: 5 })
   expect(priceInText('Spoon')).toEqual({ text: 'Spoon', price: null })
   expect(priceInText('')).toEqual({ text: '', price: null })
+})
+
+test('a price in an item\'s cost field is the number it opens with, else the one before "sp"', () => {
+  expect(priceInCost('12 sp')).toBe(12)
+  expect(priceInCost('  7  ')).toBe(7)
+  expect(priceInCost(7)).toBe(7)
+  expect(priceInCost('2.5')).toBe(2)
+  expect(priceInCost('costs 3sp')).toBe(3)
+  expect(priceInCost('about 4 silver pieces')).toBe(4)
+  expect(priceInCost('')).toBe(null)
+  expect(priceInCost('   ')).toBe(null)
+  expect(priceInCost(null)).toBe(null)
+  expect(priceInCost(undefined)).toBe(null)
+  expect(priceInCost('free')).toBe(null)
+})
+
+test('a linked Market item is priced by the same rule: the GM\'s price, else its cost, else 5', () => {
+  const jar = { name: 'Jam jar', aisle: 'market', damage: null, armor: null }
+  expect(priceOf({ ...jar, price: priceInCost('') })).toBe(5)
+  expect(priceOf({ ...jar, price: priceInCost('7 sp') })).toBe(7)
+  expect(priceOf({ ...jar, price: priceInCost('7 sp') }, { 'jam-jar': 2 })).toBe(2)
+  expect(priceOf({ ...jar, price: null }, { 'jam-jar': '' })).toBe(5)
 })
 
 test('the legend reads the tiers off the GM\'s rows, lowest first', () => {

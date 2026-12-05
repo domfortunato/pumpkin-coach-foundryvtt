@@ -14,8 +14,8 @@ import { TABLES, kitLine } from '../chargen/rules.mjs'
 import { ITEM_TYPES, slotsOf } from '../system-fields.mjs'
 import { canUseMode, inMode } from '../sheet/chargen-mode.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
-import { PRICES_TABLE, priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
-import { MARKET_PREFIX, boughtItem, stockFromTables } from './stock.mjs'
+import { PRICES_TABLE, priceInCost, priceOf, slugOf, tierLegend, wholePrice } from './prices.mjs'
+import { MARKET_PREFIX, boughtItem, marketLabel, stockFromTables } from './stock.mjs'
 import { landingData, stackOnto } from '../give/offer-state.mjs'
 import { whisperCard } from '../sheet/roll-cards.mjs'
 
@@ -81,14 +81,6 @@ const giftNames = () => {
   return names
 }
 
-/** A price in an item's own cost field: its leading number, or the number before "sp"; null when none. */
-const costOf = item => {
-  const raw = String(item?.system?.cost ?? '').trim()
-  if (!raw) return null
-  const lead = raw.match(/^(\d+)/)
-  return lead ? wholePrice(lead[1]) : priceInText(raw).price
-}
-
 /**
  * A GM's "Market: <aisle>" table as an aisle: a text row is read like a purse entry (a price named
  * in it taken out); a row that links an Item sells that item, at its cost. Only gear is sold: a
@@ -111,12 +103,12 @@ const marketAisle = async table => {
         damage: null,
         armor: null,
         quantity: 1,
-        price: costOf(item),
+        price: priceInCost(item.system?.cost),
         data: item.toObject()
       })
     } else if (isRealResult(r)) rows.push(rowOf(r))
   }
-  return { id: table.id, label: table.name.slice(MARKET_PREFIX.length).trim() || table.name, rows, linked }
+  return { id: table.id, label: marketLabel(table.name), rows, linked }
 }
 
 /** The shop's stock out of this world's tables, as aisles, priced. */
@@ -138,8 +130,7 @@ export const marketStock = async () => {
     if (!m.linked.length) continue
     const id = `market-${m.id}`
     const aisle = aisles.find(a => a.id === id) ?? aisles[aisles.push({ id, label: m.label, items: [] }) - 1]
-    const own = overrides
-    aisle.items.push(...m.linked.map(i => ({ ...i, price: own[slugOf(i.name)] != null && own[slugOf(i.name)] !== '' ? wholePrice(own[slugOf(i.name)]) : wholePrice(i.price ?? 5) })))
+    aisle.items.push(...m.linked.map(i => ({ ...i, price: priceOf(i, overrides) })))
   }
   return aisles
 }

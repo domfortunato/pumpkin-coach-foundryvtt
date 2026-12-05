@@ -38,6 +38,7 @@ import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
+import { countPlan, extraTogglePatch } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { serial } from '../serial.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
@@ -613,21 +614,27 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * award is off is dropped (a crafted form included). A count lowered takes the ticks past it with
    * it. While the award is off, a player may not untick a spent Bonus or Self-Care die. Returns
    * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
-   * out that differs from hers, or a refused untick.
+   * out that differs from hers, or a refused untick. The count follows the rule both sheets share
+   * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
+   * clean, not as typed, as the NPC sheet compares it (docs/design.md, Heart Dice from three
+   * sources); a count written redraws the sheet, so only a dropped count's refusal is kept.
    */
   #guardHeartDice (submitData) {
     const stored = this.actor._source.system
     let refused = false
-    const sent = foundry.utils.getProperty(submitData, 'system.selfCare')
-    if (sent !== undefined) {
-      const n = Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(sent) || 0)))
-      if (n === selfCareOf(stored) || !selfCareSettable()) {
-        foundry.utils.deleteProperty(submitData, 'system.selfCare')
-        refused = Number(sent) !== selfCareOf(stored)
-      } else {
-        foundry.utils.setProperty(submitData, 'system.selfCare', n)
-        for (const k of CARE_HEART.slice(n)) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
-      }
+    const plan = countPlan({
+      sent: foundry.utils.getProperty(submitData, 'system.selfCare'),
+      stored: selfCareOf(stored),
+      max: MAX_SELF_CARE,
+      allowed: selfCareSettable(),
+      keys: CARE_HEART
+    })
+    if (plan?.drop) {
+      foundry.utils.deleteProperty(submitData, 'system.selfCare')
+      refused = plan.refused
+    } else if (plan) {
+      foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
+      for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
     }
     if (game.user.isGM || selfCareOpen()) return refused
     for (const k of HELD_HEART) {
@@ -784,18 +791,14 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * The toggle on a granted die: the extra Gift Die (a magic item, the GM's word) or the Bonus Heart
    * Die (row "heart": the GM's alone). Given unspent; taken away, its tick goes with it, unless Robes
-   * & Hats still give her the extra Gift Die's box (the NPC sheet's toggle does the same).
+   * & Hats still give her the extra Gift Die's box (dice-track.mjs extraTogglePatch, the NPC sheet's
+   * toggle's too).
    */
   static #onExtraToggle (_event, target) {
     const row = target.dataset.row
     if (!['heart', 'gift'].includes(row)) return
     if (row === 'heart' && !game.user.isGM) return
-    const extra = this.actor.system.extraDice
-    const on = !extra?.[row]
-    const tick = row === 'heart'
-      ? { [`system.heartDice.${BONUS_HEART}`]: false }
-      : (extra?.fromItem ? {} : { [`system.giftDice.${GIFT_DICE[GIFT_DICE.length - 1]}`]: false })
-    return this.actor.update({ [`system.extraDice.${row}`]: on, ...tick })
+    return this.actor.update(extraTogglePatch(this.actor.system.extraDice, row))
   }
 
   /** Rest and Picnic, while spent dice are kept track of (rest.mjs). */

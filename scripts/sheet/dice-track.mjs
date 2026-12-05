@@ -61,6 +61,41 @@ export const heartGroups = ({ level, gift = false, bonus = false, care = 0 }) =>
  */
 export const heartPool = her => Object.values(heartGroups(her)).flat()
 
+/**
+ * What a count box writes on a submit, for both actor sheets (her Self-Care count, the GM's number of
+ * Gift Dice on anyone else's; docs/design.md, Heart Dice from three sources, and Magic for anyone who
+ * is no Princess): null when the submit carries no count. Otherwise the count is held to 0 to `max`.
+ * It is dropped (`drop`) when it is the stored one already or the user may not write it, else written
+ * (`write`) with the boxes of `keys` past it to untick, so a die given again comes unspent. `refused`
+ * says whether the box shows something other than the count kept, so the sheet draws it back
+ * (form-numbers.mjs submitRestoring). `typed` is the box's value as typed, which core's clean has not
+ * held to the field's range (a 9 typed at 4 arrives as 4 in `sent`); left out, it is `sent`.
+ * @param {{ sent: *, typed?: *, stored: number, max: number, allowed: boolean, keys: string[] }} box
+ * @returns {?({ drop: true, refused: boolean }|{ write: number, untick: string[], refused: boolean })}
+ */
+export const countPlan = ({ sent, typed = sent, stored, max, allowed, keys }) => {
+  if (sent === undefined) return null
+  const n = Math.max(0, Math.min(max, Math.round(Number(sent) || 0)))
+  if (!allowed || n === stored) return { drop: true, refused: Number(typed) !== stored }
+  return { write: n, untick: keys.slice(n), refused: Number(typed) !== n }
+}
+
+/**
+ * The update a granted die's toggle makes, on both actor sheets (docs/design.md, Magic for anyone who
+ * is no Princess, The GM's grant of the extra die): the grant of `row` turned over (`heart`, her Bonus
+ * Heart Die; `gift`, the extra Gift Die), and its tick cleared, given or taken away, so the die comes
+ * unspent. The extra Gift Die keeps its tick while Robes & Hats give its box (`fromItem`, derived, so
+ * `extraDice` must be the prepared data).
+ * @param {object} extraDice  the actor's prepared `system.extraDice`
+ * @param {string} row        'heart' or 'gift'
+ */
+export const extraTogglePatch = (extraDice, row) => {
+  const tick = row === 'heart'
+    ? { [`system.heartDice.${BONUS_HEART}`]: false }
+    : (row === 'gift' && !extraDice?.fromItem ? { [`system.giftDice.${GIFT_DICE[NUMBERED]}`]: false } : {})
+  return { [`system.extraDice.${row}`]: !extraDice?.[row], ...tick }
+}
+
 /** How many of `keys` are not ticked. */
 export const unspentOf = (boxes, keys) => keys.filter(k => !boxes?.[k]).length
 

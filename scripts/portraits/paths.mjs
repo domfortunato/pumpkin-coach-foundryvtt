@@ -32,6 +32,13 @@ export const folderLabel = key => {
     .map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ')).join(' / ')
 }
 
+/** A picture's display name: its file name, percent-decoded when it can be, without its extension. */
+export const pictureName = src => {
+  let name = String(src ?? '').split('/').pop()
+  try { name = decodeURIComponent(name) } catch { /* keep it as it is */ }
+  return name.replace(/\.[^.]+$/, '')
+}
+
 /**
  * The scanned paths split into the images loose in the folder and its subfolders (each a key, the
  * path under the folder, and its images' names), the subfolders by their label.

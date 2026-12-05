@@ -1,7 +1,7 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
-import { HEART_DICE, LEVEL_HEART } from '../../scripts/system-fields.mjs'
+import { countPlan, extraTogglePatch, giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { CARE_HEART, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT, MAX_SELF_CARE } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
@@ -23,6 +23,71 @@ test('the Heart Dice are one pool from three sources: Level, Bonus, Self-Care', 
   const all = heartPool({ level: 4, gift: true, bonus: true, care: 5 })
   expect(all).toHaveLength(11)
   expect(all.every(k => HEART_DICE.includes(k))).toBe(true)
+})
+
+// The count boxes as the two sheets give them: her Self-Care count, the GM's number on anyone else's.
+const care = (sent, stored, extra = {}) => countPlan({ sent, stored, max: MAX_SELF_CARE, allowed: true, keys: CARE_HEART, ...extra })
+const given = (sent, typed, stored, extra = {}) => countPlan({ sent, typed, stored, max: MAX_GIVEN_GIFT, allowed: true, keys: GIFT_DICE.slice(0, MAX_GIVEN_GIFT), ...extra })
+
+test('a submit with no count has nothing to plan', () => {
+  expect(care(undefined, 3)).toBeNull()
+  expect(given(undefined, '2', 2)).toBeNull()
+})
+
+test('a count that is the stored one is dropped, and nothing was refused', () => {
+  expect(care(3, 3)).toEqual({ drop: true, refused: false })
+  expect(given(0, '0', 0)).toEqual({ drop: true, refused: false })
+})
+
+test('her count is compared as the submit sends it: a count core held to 5 is dropped unrefused', () => {
+  // Core's clean has already held a typed 7 to 5 and a typed 2.4 to 2, so she sends what she has.
+  expect(care(5, 5)).toEqual({ drop: true, refused: false })
+  expect(care(2, 2)).toEqual({ drop: true, refused: false })
+  // Sent as it was typed, a count past 5 at 5, or a part of a die, is refused.
+  expect(care(7, 5)).toEqual({ drop: true, refused: true })
+  expect(care(2.4, 2)).toEqual({ drop: true, refused: true })
+})
+
+test('the GM’s number is compared as typed: a 9 typed at 4 arrives as 4 and is refused', () => {
+  expect(given(4, '9', 4)).toEqual({ drop: true, refused: true })
+  expect(given(3, '3.4', 3)).toEqual({ drop: true, refused: true })
+  expect(given(4, '4', 4)).toEqual({ drop: true, refused: false })
+})
+
+test('a count the user may not write is dropped, refused only when the box shows another', () => {
+  expect(care(4, 2, { allowed: false })).toEqual({ drop: true, refused: true })
+  expect(care(2, 2, { allowed: false })).toEqual({ drop: true, refused: false })
+  expect(given(3, '3', 1, { allowed: false })).toEqual({ drop: true, refused: true })
+  expect(given(3, '1', 1, { allowed: false })).toEqual({ drop: true, refused: false })
+})
+
+test('a count changed is written, held to the range, and unticks the boxes past it', () => {
+  expect(care(2, 4)).toEqual({ write: 2, untick: ['care3', 'care4', 'care5'], refused: false })
+  expect(care(5, 1)).toEqual({ write: 5, untick: [], refused: false })
+  expect(care(0, 3)).toEqual({ write: 0, untick: CARE_HEART, refused: false })
+  expect(care(-2, 3)).toEqual({ write: 0, untick: CARE_HEART, refused: true })
+  expect(care(9, 3).write).toBe(5)
+  expect(care('', 3).write).toBe(0)
+  expect(given(1, '1', 3)).toEqual({ write: 1, untick: ['gift2', 'gift3', 'gift4'], refused: false })
+  // Typed past 4 from 2: written as 4, and the box is drawn back to it.
+  expect(given(4, '9', 2)).toEqual({ write: 4, untick: [], refused: true })
+})
+
+test('the GM’s number never unticks the extra box', () => {
+  for (let n = 0; n <= MAX_GIVEN_GIFT; n++) expect(given(n, String(n), n === 0 ? 1 : 0).untick).not.toContain('extraGift')
+})
+
+test('the Bonus Heart Die’s toggle gives or takes it, and its tick goes either way', () => {
+  expect(extraTogglePatch({ heart: false, gift: true }, 'heart')).toEqual({ 'system.extraDice.heart': true, 'system.heartDice.bonusHeart': false })
+  expect(extraTogglePatch({ heart: true }, 'heart')).toEqual({ 'system.extraDice.heart': false, 'system.heartDice.bonusHeart': false })
+  expect(extraTogglePatch(undefined, 'heart')).toEqual({ 'system.extraDice.heart': true, 'system.heartDice.bonusHeart': false })
+})
+
+test('the extra Gift Die’s toggle gives or takes it and its tick, unless a worn thing gives the box', () => {
+  expect(extraTogglePatch({ gift: false }, 'gift')).toEqual({ 'system.extraDice.gift': true, 'system.giftDice.extraGift': false })
+  expect(extraTogglePatch({ gift: true, heart: true }, 'gift')).toEqual({ 'system.extraDice.gift': false, 'system.giftDice.extraGift': false })
+  expect(extraTogglePatch({ gift: true, fromItem: true }, 'gift')).toEqual({ 'system.extraDice.gift': false })
+  expect(extraTogglePatch({ fromItem: true }, 'gift')).toEqual({ 'system.extraDice.gift': true })
 })
 
 test('spent from the end of the pool: Self-Care first, then the Bonus Die, then the Level dice', () => {

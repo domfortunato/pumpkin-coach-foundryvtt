@@ -14,7 +14,7 @@
  * title bar's button, as the sheet does.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { MARKET_PREFIX } from '../market/stock.mjs'
+import { MARKET_PREFIX, marketLabel } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
 import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './party.mjs'
@@ -137,7 +137,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
         head: g.head == null ? null : (HEADS[g.head] ? L(HEADS[g.head]) : g.head),
         tables: g.tables.map(t => ({
           id: t.id,
-          label: id === 'market' ? t.name.slice(MARKET_PREFIX.length).trim() || t.name : t.name,
+          label: id === 'market' ? marketLabel(t.name) : t.name,
           icon: TAB_ICONS[id],
           // A book's table shows its page of the Rulebook compendium (rulebook/world-journal.mjs).
           book: Boolean(t.flags?.[FLAG_SCOPE]?.rulebook?.source)
