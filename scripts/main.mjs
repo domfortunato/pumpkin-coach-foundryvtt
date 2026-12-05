@@ -19,7 +19,7 @@ import { PileSheet } from './sheet/pile-sheet.mjs'
 import { handlePileDrop, onCanvasDropPile, stripPlantedPileFlags } from './piles/pile.mjs'
 import { QUERIES, registerQueries } from './give/relay.mjs'
 import { PumpkinItemSheet } from './sheet/item-sheet.mjs'
-import { PumpkinActor, PumpkinItem } from './documents.mjs'
+import { PumpkinActor, PumpkinItem, PumpkinJournalEntryPage } from './documents.mjs'
 import { ACTOR_DATA_MODELS, ITEM_DATA_MODELS } from './data/models.mjs'
 import { buildPrintPage, printPrincess } from './sheet/print.mjs'
 import { bindChatCard } from './sheet/rolls.mjs'
@@ -74,6 +74,7 @@ Hooks.once('init', () => {
   // The system's documents and their data (documents.mjs, data/models.mjs).
   CONFIG.Actor.documentClass = PumpkinActor
   CONFIG.Item.documentClass = PumpkinItem
+  CONFIG.JournalEntryPage.documentClass = PumpkinJournalEntryPage
   CONFIG.Actor.dataModels = ACTOR_DATA_MODELS
   CONFIG.Item.dataModels = ITEM_DATA_MODELS
   // A pile and a random monster track nothing. Their entries must be there and empty: a type with no

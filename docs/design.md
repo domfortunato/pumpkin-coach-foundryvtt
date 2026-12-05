@@ -997,7 +997,11 @@ change and the content policy, which every note here assumes ("see Content polic
   adventure starts at the page its title is read from), named in the user's language (an adventure by
   its title read). **Players see the pack, page by page** (the maintainer's ruling, 2026-12-04; it was `PLAYER:
   NONE`): the pack is `PLAYER: OBSERVER` and core caps an embedded page's level by its pack's
-  (`getUserLevel`), so each page's own default ownership decides. A new page takes `defaultShown`
+  (`getUserLevel`), so each page's own default ownership decides. Core does so from 14.370; 14.368
+  and 14.369 read the pack's level alone, so every player read every page there, a hidden one too
+  (found by the `dashboard` probe's eye check, 2026-12-05). The system's page class
+  (`documents.mjs` `PumpkinJournalEntryPage`) reads a Rulebook page as 14.370's core does, on every
+  build, and leaves every other page to core. A new page takes `defaultShown`
   (`book-pages.mjs`): the core book's sections OBSERVER; its whole book and its adventure (an
   `adventure:` section, by catalogue key) NONE, the whole book holding the adventure's pages; every
   page of every other book NONE. A Build never touches an existing page's ownership (not in the

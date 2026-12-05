@@ -6,7 +6,8 @@
  * page's own sheet, rulebook-sheet.mjs, adds `#page=N` to the viewer's address, the book's offset
  * read as it opens). **Players see the pack** (`PLAYER: OBSERVER`, the maintainer's ruling,
  * 2026-12-04) **and, page by page, what the GM lets them**: core caps an embedded page's level by its
- * pack's, so each page's own default ownership decides. A new page takes book-pages.mjs defaultShown
+ * pack's (from 14.370; on 14.368 and 14.369 the system's page class does, documents.mjs
+ * PumpkinJournalEntryPage), so each page's own default ownership decides. A new page takes book-pages.mjs defaultShown
  * (the core book's sections, but not its whole book or its adventure; no page of another book); the
  * GM's own choice after that is never overwritten, and the dashboard's Tables page shows or hides each
  * page (`setPageShown`). The GM still shows any page at the moment, from core's Show Players on the

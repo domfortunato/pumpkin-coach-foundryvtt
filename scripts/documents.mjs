@@ -4,12 +4,14 @@ import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
 import { ARMOR_VALUES, armorOverrideFor, shieldLacksArmor } from './system-fields.mjs'
 import { appendSorts } from './chargen/order.mjs'
+import { PACK_ID } from './rulebook/world-journal.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
  * Armor is worked out from what she wears, never stored: review #5), an item's also its owner's as
  * `@actor`. Their creation defaults are theirs too: an actor's token and a pile's picture, an item's
- * shield Armor and its place at the bottom of a Princess's list.
+ * shield Armor and its place at the bottom of a Princess's list. A journal page's is who reads a page
+ * of the Rulebook compendium.
  */
 export class PumpkinActor extends foundry.documents.Actor {
   /** A Princess's token is her own: linked, so a change on the canvas is a change to her. */
@@ -118,5 +120,24 @@ export class PumpkinItem extends foundry.documents.Item {
     const data = { ...this.system }
     if (this.actor) data.actor = this.actor.getRollData()
     return data
+  }
+}
+
+/**
+ * A journal page. One thing is its own: a page of the Rulebook compendium is read at its own level
+ * capped by the pack's (docs/design.md, The Rulebook compendium), as core reads every embedded
+ * compendium page from 14.370 (the base Document#getUserLevel). Before that, 14.368 and 14.369 read
+ * the pack's level alone, so a page the GM hid was still read by every player of the pack, which they
+ * all see. On 14.370 and later this is core's own answer; a page that inherits, a Gamemaster and
+ * every other page are core's.
+ */
+export class PumpkinJournalEntryPage extends foundry.documents.JournalEntryPage {
+  getUserLevel (user) {
+    user ||= game.user
+    if (this.pack !== PACK_ID || !user) return super.getUserLevel(user)
+    const { INHERIT, NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS
+    const own = this.ownership?.[user.id] ?? this.ownership?.default ?? NONE
+    if (own === INHERIT) return super.getUserLevel(user)
+    return Math.min(own, this.compendium?.getUserLevel(user) ?? NONE)
   }
 }

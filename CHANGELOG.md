@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-05: on Foundry 14.368 and 14.369, a Rulebook page the Game Master hides is hidden from the players. Those builds let every player read every page of the Rulebook, hidden or not.
+
 - 2026-12-05: a portrait whose file name has a stray % in it (such as 100%.png) no longer stops a Princess's sheet drawing while she is in Creation, nor the portrait picker opening the folder that holds it: its label shows the file name as it is.
 
 - 2026-12-04: a long name on the Purse or Special page wraps beside its picture, whole, instead of falling to a line of its own under the picture with its chips on a third.
