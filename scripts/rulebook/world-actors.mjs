@@ -98,10 +98,11 @@ export const actorDigest = (source, initial = noDefaults) => {
  * The fields each item model has gained since version 0.1.0, whose characters were sealed with a
  * digest of the whole system data (`firstDigest`). Every later field is left out by `actorDigest`,
  * but each item or actor field added later must be named here, or 0.1.0's seals stop matching (found
- * by the fleet, 2026-12-03, when `curses` was added).
+ * by the fleet, 2026-12-03, when `curses` was added). tests/unit/models.test.mjs holds both lists to
+ * the models.
  */
-const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells', 'goodie'] }
-const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses', 'giftDiceGiven', 'giftDice', 'extraDice', 'sapped'] }
+export const ADDED_SINCE_FIRST = { [ITEM_TYPES.gear]: ['grimoire', 'giftDie', 'magic', 'spells', 'goodie'] }
+export const ACTOR_ADDED_SINCE_FIRST = { npc: ['curses', 'giftDiceGiven', 'giftDice', 'extraDice', 'sapped'] }
 
 /** Version 0.1.0's digest: the whole system data, keys in a stable order. */
 const firstDigest = source => {

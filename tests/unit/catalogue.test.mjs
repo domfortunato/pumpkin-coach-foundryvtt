@@ -1,7 +1,7 @@
 // The catalogue's own consistency: structure, not the books.
 import { expect, test } from 'vitest'
 import { listLike } from '../../scripts/rulebook/tables.mjs'
-import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, RULEBOOK, SECTION_KEYS, SOURCES, TABLES, cataloguePage, refsOf, resolveSpec, sectionInRoot, sectionOf, sectionOrder, sectionParent, specKey, tableSpec } from '../../scripts/rulebook/catalogue.mjs'
+import { ALL_SPECS, BOOK_TABLES, MONSTER_SPECS, SECTION_KEYS, SOURCES, TABLES, refsOf, resolveSpec, sectionInRoot, sectionOf, sectionOrder, sectionParent, specKey, tableSpec } from '../../scripts/rulebook/catalogue.mjs'
 
 const KINDS = new Set([undefined, 'either', 'gift', 'named', 'weapon', 'list', 'paragraphs', 'headed', 'colon', 'amounts', 'blocks', 'item', 'magic-weapon', 'spell', 'titled', 'run'])
 
@@ -27,8 +27,7 @@ test('every spec has a unique key and pages inside its book', () => {
   }
 })
 
-test('the core book is the one rulebook the first callers knew', () => {
-  expect(RULEBOOK).toBe(SOURCES.core)
+test('the character-creation tables are all in the core book', () => {
   for (const t of TABLES) expect(refsOf(t).every(r => r.source === 'core'), t.name).toBe(true)
 })
 
@@ -113,9 +112,7 @@ test('resolveSpec adds PDF indexes from each book\'s offset', () => {
 
 test('lookups', () => {
   expect(refsOf(tableSpec('Weapons')).map(r => r.page)).toEqual([38, 39])
-  expect(cataloguePage('Gifts')).toBe(13)
-  expect(cataloguePage('Gift Items')).toBe(14)
-  expect(cataloguePage('No Such Table')).toBeNull()
+  expect(refsOf(tableSpec('Gift Items'))[0].page).toBe(14)
   expect(specKey(tableSpec('Purse Column One'))).toBe('purse-column-one')
 })
 

@@ -46,8 +46,6 @@ export const SOURCES = {
   bog: { name: 'Bog Wisdom v1.0, one page', pdfPages: 1, offset: 0, lang: 'Bog', settings: { pdf: 'bog-pdf', offset: 'bog-page-offset' } }
 }
 export const SOURCE_IDS = Object.keys(SOURCES)
-/** The core book, which the first callers knew as the one rulebook. */
-export const RULEBOOK = SOURCES.core
 
 const d20 = (name, extra) => ({ name, first: 1, last: 20, formula: '1d20', ...extra })
 const d6 = (name, extra) => ({ name, first: 1, last: 6, formula: '1d6', ...extra })
@@ -304,9 +302,3 @@ export const resolveSpec = (spec, offsets) => {
 /** A table's spec by name, or undefined. Per-Gift tables have no fixed name: find those by key. */
 export const tableSpec = name => ALL_SPECS.find(t => t.name === name)
 export const specByKey = key => ALL_SPECS.find(t => specKey(t) === key)
-
-/** The printed page a catalogued table starts on, or null. */
-export const cataloguePage = name => {
-  const spec = tableSpec(name)
-  return spec ? refsOf(spec)[0]?.page ?? null : null
-}

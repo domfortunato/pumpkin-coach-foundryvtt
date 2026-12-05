@@ -6,6 +6,7 @@
  * Entries are data, never text, so each reader's card is written in the reader's own language
  * (changelog.mjs). No Foundry here.
  */
+import { FLAG_SCOPE } from '../constants.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, PATHS, RELIC_DICE, TRAUMA, VIRTUES } from '../system-fields.mjs'
 
 /** The tracked fields of a Princess: the source path, the label's id, and whether it is a tick box. */
@@ -30,13 +31,14 @@ export const TRACKED = [
   ...['heart', 'gift'].map(row => ({ path: `system.extraDice.${row}`, id: `extra.${row}`, tick: true, grant: true }))
 ]
 
-/** An item's tracked fields. */
 /** A consumable's uses (sheet: the Purse's - and +), kept in the system's flag. */
-const USES = 'flags.pumpkin-coach.uses.value'
+const USES_FLAG = `flags.${FLAG_SCOPE}.uses`
+const USES = `${USES_FLAG}.value`
 /** Magic (sheet/magic.mjs): a thing's own Gift Dice ticked or given back, its pages, a scroll's one use. */
 const OWN_DICE = RELIC_DICE.map(k => `system.relicDice.${k}`)
 const PAGES = 'system.spells'
 const SCROLL_USE = 'system.uses.value'
+/** An item's tracked fields. */
 export const ITEM_TRACKED = ['system.quantity', 'name', USES, 'system.equipped', ...OWN_DICE, PAGES, SCROLL_USE]
 
 /** The names of a list of pages, for what an update wrote in or took out. */
@@ -95,7 +97,7 @@ export const itemEntries = (before, source) => {
   }
   if (USES in before && !same(before[USES], get(source, USES))) {
     // Uses never stored before were all there: their maximum.
-    entries.push({ k: 'uses', name: source.name, from: before[USES] ?? get(source, 'flags.pumpkin-coach.uses.max') ?? null, to: get(source, USES) ?? null })
+    entries.push({ k: 'uses', name: source.name, from: before[USES] ?? get(source, `${USES_FLAG}.max`) ?? null, to: get(source, USES) ?? null })
   }
   if (SCROLL_USE in before && !same(before[SCROLL_USE], get(source, SCROLL_USE))) {
     entries.push({ k: 'uses', name: source.name, from: before[SCROLL_USE], to: get(source, SCROLL_USE) ?? null })

@@ -787,8 +787,8 @@ change and the content policy, which every note here assumes ("see Content polic
   picker's Refresh (a breadth-first scan, 200 folders and six levels at most), so a player who may
   not browse files still sees the pictures; the picker, a dialog beside the sheet with the loose
   pictures, a tile per subfolder, a picture's address and core's file picker for a user allowed
-  to browse; the portrait's click and Air Bladder's list button open it, and its die (shown while
-  the folder has pictures) rolls one from the current picture's own subfolder. A pick sets the
+  to browse; the portrait's click and Air Bladder's list button open it, and its die (shown only in
+  creation mode, below) rolls one from the current picture's own subfolder. A pick sets the
   prototype token's picture too, and her placed tokens still wearing the old one (Air Bladder's
   `_setPortrait`; the GM's pictures are their own tokens). Not ported: Air Bladder's reserved
   category folders. **Portraits in creation** (the maintainer's ask, 2026-12-04;
@@ -986,7 +986,10 @@ change and the content policy, which every note here assumes ("see Content polic
   character read as the GM's); characters sealed by 0.1.0 still match by its own digest less the
   fields added since (`firstActorDigest`, `ADDED_SINCE_FIRST` for items and
   `ACTOR_ADDED_SINCE_FIRST` for the character's own data: **every field added to the `npc` or gear
-  model must be named there**, since 0.1.0's seal hashed the whole data; found by the fleet,
+  model must be named there** (`tests/unit/models.test.mjs` holds them, and `ADDED_SINCE_WHOLE`'s
+  gear list, to the models, leaf by leaf, against frozen baselines; a key added inside a field a seal
+  hashed cannot be named, so `withoutAdded` would first have to learn nested paths), since 0.1.0's
+  seal hashed the whole data; found by the fleet,
   2026-12-03, when `curses` made every sealed character read as the GM's), and items by the
   whole-data form; an unlinked
   prototype token, its texture the picture; placed tokens never touched. **A rebuild keeps what the digest does not cover** (review #4): an
@@ -1241,7 +1244,11 @@ change and the content policy, which every note here assumes ("see Content polic
   leftovers. **The probes need the GM's PDFs on the server they run against, and print counts and
   keys only, never a row** (Content policy); invented rows (kitchen things) where a probe makes a
   table of its own.
-- `tests/unit/`: vitest on invented fixtures (`npm test`). On Windows, run it from a working
+- `tests/unit/`: vitest on invented fixtures (`npm test`). `tests/unit/stand-ins.mjs` holds what
+  several suites share: the invented chargen world and fake services, enough of Foundry's fields to
+  build the data models (`loadModels()`, which sets `foundry` only when it is called, so importing
+  the module leaves a pure module's test without it), and the marked stand-in language. Vitest does
+  not collect it, since it is no `*.test.mjs`. On Windows, run it from a working
   directory whose drive letter is upper case: a lower-case one makes vitest load two copies of
   itself and fail to find its suite.
 

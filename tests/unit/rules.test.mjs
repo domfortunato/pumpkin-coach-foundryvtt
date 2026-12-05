@@ -1,7 +1,7 @@
 // The generator's readings of table rows, over invented text in the book's shape. No book text here.
 import { expect, test } from 'vitest'
 import { ALL_SPECS } from '../../scripts/rulebook/catalogue.mjs'
-import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftIndexForKey, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
+import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
 
 test('every table the generator looks up is in the catalogue, and every family it knows is a per-Gift one', () => {
   const names = new Set(ALL_SPECS.filter(t => t.name).map(t => t.name))
@@ -21,10 +21,6 @@ test('a gift key is the start of each word of the name run together', () => {
   expect(giftKeyFor('', keys)).toBeNull()
   expect(giftKeyFor('Some Invented Gift', GIFT_KEYS)).toBeNull()
   expect(GIFT_KEYS.every(k => /^[a-z]+$/.test(k))).toBe(true)
-  const rows = [{ name: 'Gold Cup', range: [1, 1] }, { name: 'Silver Spoon', range: [2, 2] }]
-  expect(giftIndexForKey(rows, 'silvspoon', keys)).toBe(2)
-  expect(giftIndexForKey(rows, 'copotlid', keys)).toBeNull()
-  expect(giftIndexForKey(null, 'goldcup')).toBeNull()
 })
 
 test('slot markers and damage dice come out of an entry', () => {

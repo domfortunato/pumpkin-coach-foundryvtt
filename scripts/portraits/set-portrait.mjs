@@ -6,10 +6,8 @@
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { galleryToken } from './gallery.mjs'
+import { isDefaultPicture } from './paths.mjs'
 import { randomPortrait } from './picker.mjs'
-
-/** Whether a picture is no one's choice: none, or one of Foundry's own icons (the default mystery figure). */
-export const isDefaultPortrait = img => !img || String(img).startsWith('icons/svg/')
 
 /** A picture's token: a drawing of the system's gallery brings its own round token; any other picture is its own token. */
 export const tokenFor = img => galleryToken(img, SYSTEM_PATH) ?? img
@@ -44,7 +42,7 @@ export const randomPortraitData = () => {
 
 /** Give a Princess made at random a portrait while hers is still the default; the picture set, or null. */
 export const portraitIfDefault = async actor => {
-  if (!actor || !isDefaultPortrait(actor.img)) return null
+  if (!actor || !isDefaultPicture(actor.img)) return null
   const img = randomPortrait(null)
   if (img) await setPortrait(actor, img)
   return img ?? null

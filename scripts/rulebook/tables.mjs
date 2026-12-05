@@ -760,9 +760,6 @@ export const markedToHtml = marked => markedBlocks(marked)
   .map(runs => `<p>${runs.map(r => (r.bold ? `<strong>${escapeHtml(r.text)}</strong>` : escapeHtml(r.text))).join('')}</p>`)
   .join('')
 
-/** Marked text without its marks: a paragraph's start reads as a space. */
-export const unmarked = marked => markedBlocks(marked).map(runs => runs.map(r => r.text).join('')).join(' ').replace(/\s+/g, ' ').trim()
-
 /** The key of a table's name: lower case, accents dropped, runs of anything else one "-". */
 export const keyOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
@@ -826,11 +823,6 @@ const isEntryName = name => {
   return words.every((w, i) => /^[A-Z]/.test(w) || (i > 0 && NAME_GLUE.has(w.toLowerCase())))
 }
 
-/**
- * A paragraph that opens with its name and a colon: "Tinker: You can mend …" ->
- * { name: "Tinker", rest: "You can mend …" }. A line whose text before the first colon does not
- * read as a name is no entry: { name: "", rest: text }.
- */
 /** An amount as an entry's name: a number and a short unit, with a few words after ("5sp", "100sp or more"). */
 const AMOUNT_NAME = /^\d+\s*[a-z]{1,4}(?:\s+[a-z]+){0,3}$/i
 

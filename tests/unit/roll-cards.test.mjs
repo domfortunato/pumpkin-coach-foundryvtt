@@ -1,15 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { CARD_NAMES, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+import { markedI18n } from './stand-ins.mjs'
 
 // A stand-in language: every key comes back marked, so a test sees which key was asked for.
 const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
-const i18n = {
-  L: k => `«${k.split('.').pop()}»`,
-  F: (k, d) => `«${k.split('.').pop()}»${JSON.stringify(d)}`,
-  P: (k, n) => `${n} «${k.split('.').pop()}»`,
-  has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.'),
-  list: ns => ns.join(' & ')
-}
+const i18n = markedI18n({ has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.') })
 
 describe('cardView', () => {
   test('a Virtue test names the Virtue and the way the d20 was rolled in the reader\'s words', () => {

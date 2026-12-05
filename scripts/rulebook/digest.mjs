@@ -1,6 +1,7 @@
 /**
  * Digests of what the import built, to tell later whether the GM has changed it (world-actors.mjs,
- * world-items.mjs; the tables hash named row fields of their own, world-tables.mjs).
+ * world-items.mjs; the tables and the Rulebook pages hash named fields of their own with this
+ * hashText, world-tables.mjs and world-journal.mjs).
  *
  * A document's stored system data holds every field of its model: core fills a missing one with its
  * initial value when the document loads. So a field the system adds in a later version appears in

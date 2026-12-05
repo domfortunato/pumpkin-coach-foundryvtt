@@ -29,10 +29,6 @@ export const sourceOffset = id => {
   const n = Number(game.settings.get(SYSTEM_ID, SOURCES[id].settings.offset))
   return Number.isFinite(n) ? n : SOURCES[id].offset
 }
-/** The core book, for the callers that know only the one rulebook. */
-export const rulebookPath = () => sourcePath('core')
-export const hasRulebook = () => hasSource('core')
-export const pageOffset = () => sourceOffset('core')
 
 /** Every book's path and offset as the world has them, by id. */
 export const sourceSettings = () => Object.fromEntries(SOURCE_IDS.map(id => [id, { path: sourcePath(id), offset: sourceOffset(id) }]))

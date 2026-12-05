@@ -36,7 +36,6 @@ const ailmentBox = actor => AILMENTS.some(k => actor.system.ailments?.[k])
   ? `<div class="form-group"><label class="checkbox"><input type="checkbox" name="ailments"> ${esc(L('PUMPKINCOACH.Rest.EndAilments'))}</label></div>`
   : ''
 
-/** Ask, beside the sheet and in her theme; the form's values, or null when dismissed. */
 /**
  * The Princesses with a Rest or Picnic dialog open on this client: one at a time each, so a double click
  * opens one dialog, not two that would each eat a meal and post a card (review #5). A second press while
@@ -44,6 +43,7 @@ const ailmentBox = actor => AILMENTS.some(k => actor.system.ailments?.[k])
  */
 const asking = new Set()
 
+/** Ask, beside the sheet and in her theme; the form's values, or null when dismissed. */
 const ask = async (actor, { title, content, label, icon, from }) => {
   if (asking.has(actor.uuid)) return null
   asking.add(actor.uuid)

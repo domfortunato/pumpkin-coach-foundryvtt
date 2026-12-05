@@ -4,55 +4,10 @@ import { expect, test } from 'vitest'
 import { FIELDS, ORDER, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
 import { TABLES, VIRTUES } from '../../scripts/chargen/rules.mjs'
+import { chargenFakes, chargenWorld, rows } from './stand-ins.mjs'
 
-const rows = lines => lines.map(l => {
-  const [, n, rest] = l.match(/^(\d+)\s+(.*)$/)
-  const [name, description = ''] = rest.split('|')
-  return { name, description, range: [Number(n), Number(n)] }
-})
-
-const WORLD = {
-  [TABLES.first]: rows(['1 Alba or Bran', '2 Cress or Dun']),
-  [TABLES.adjective]: rows(['1 Umber', '2 Pale']),
-  [TABLES.place]: rows(['1 Tarn', '2 Scarp']),
-  [TABLES.godmother]: rows(['1 A tall LAMPLIGHTER who hums.', '2 A patient TORTOISE.']),
-  [TABLES.gift]: rows(['1 Silver Spoon|You have a SILVER SPOON. It stirs.', '2 Gold Cup|You have a GOLD CUP. It shines.']),
-  [TABLES.giftItems]: rows(['1 Trusty ladle (1); Tin of biscuits with d6 uses', '2 Polishing cloth; Cup stand (1)']),
-  [TABLES.giftTalents]: rows(['1 Stirring, Tasting', '2 Polishing; Gleaming']),
-  [TABLES.appearance]: rows(['1 freckles', '2 boots']),
-  [TABLES.reputation]: rows(['1 stubborn', '2 kind']),
-  [TABLES.secret]: rows(['1 am afraid of geese', '2 love geese']),
-  [TABLES.motivation]: rows(['1 Finding the geese', '2 Feeding the geese']),
-  [TABLES.talent]: rows(['1 Whittling or Whistling', '2 Juggling or Jam-making']),
-  [TABLES.kit]: rows(['1 3d6 copper buttons', '2 4 candles (1)', '3 A blanket (1)']),
-  [TABLES.clothing]: rows(['1 A Tinker|Patched coat, brass buttons', '2 A Baker|Floury apron']),
-  [TABLES.armor]: rows(['1 Heavy (2) with a Shield (2)|Pots and pans.', '2 Light (1)|Quilted.']),
-  [TABLES.purse[0]]: rows(['1 Tin cup (1)', '2 Ball of string']),
-  [TABLES.purse[1]]: rows(['1 Blue thread', '2 Red thread']),
-  [TABLES.purse[2]]: rows(['1 Lucky pebble', '2 Odd button']),
-  [TABLES.bonus]: rows(['1 One more from column two.', '2 One more from any column.']),
-  [TABLES.weapon]: rows(['1 Ladle|Ladle (1) d4 damage. Long reach.', '2 Rolling pin|Rolling pin (2) d6 damage. Held high.'])
-}
-
-/** Fake services, as princess.test.mjs has them: every die shows 2; a table's rows come in turn, or the row at `value`. */
-const fakes = (world = WORLD) => {
-  const turn = {}
-  return {
-    roll: async formula => {
-      const [, n, , bonus] = formula.replace(/\s+/g, '').match(/^(\d+)d(\d+)(([+-]\d+))?$/)
-      const dice = Array.from({ length: Number(n) }, () => 2)
-      return { total: dice.reduce((a, b) => a + b, 0) + Number(bonus ?? 0), dice }
-    },
-    draw: async (table, { value } = {}) => {
-      const list = world[table]
-      if (!list?.length) return null
-      const row = Number.isInteger(value) ? list.find(r => r.range[0] === value) : list[(turn[table] = (turn[table] ?? -1) + 1) % list.length]
-      return row ? { ...row, total: row.range[0] } : null
-    },
-    rows: async table => world[table] ?? null,
-    random: () => 0
-  }
-}
+const WORLD = chargenWorld()
+const fakes = (world = WORLD) => chargenFakes(world)
 
 /** The language file's texts, as create.mjs would give them. */
 const STRINGS = {

@@ -3,6 +3,7 @@
  * its cells carry, and the Tables page's tabs and groups. Air Bladder's Warden's Dashboard and Party
  * sheet are the model (the user's ask, 2026-12-01); the rules are Perils & Princesses' own.
  */
+import { FLAG_SCOPE } from '../constants.mjs'
 import { ALL_SPECS, sectionOf, sectionOrder, specByKey } from '../rulebook/catalogue.mjs'
 import { loadState } from '../encumbrance.mjs'
 
@@ -94,12 +95,12 @@ export const tableGroups = (tables, { giftName = n => `Gift ${n}`, sectionName =
   const market = []
   const yours = []
   const at = t => {
-    const spec = specByKey(t.flags?.['pumpkin-coach']?.key)
+    const spec = specByKey(t.flags?.[FLAG_SCOPE]?.key)
     const i = spec ? ALL_SPECS.indexOf(spec) : -1
     return i < 0 ? 9999 : i
   }
   for (const t of tables) {
-    const f = t.flags?.['pumpkin-coach'] ?? {}
+    const f = t.flags?.[FLAG_SCOPE] ?? {}
     if (f.rulebook) {
       if (f.gift != null) {
         if (!perGift.has(f.gift)) perGift.set(f.gift, [])

@@ -239,6 +239,3 @@ export const GIFT_FAMILIES = { innate: 'Innate Abilities', special: 'Special Abi
 
 /** A Gift's talents paragraph as a list: entries set apart by commas or semicolons. */
 export const giftTalents = text => String(text ?? '').split(/[,;]/).map(s => s.trim().replace(/[.]+$/, '')).filter(Boolean)
-
-/** The number of the Gifts row whose name maps to a system key, or null. */
-export const giftIndexForKey = (rows, key, keys = GIFT_KEYS) => (rows ?? []).find(r => giftKeyFor(r.name, keys) === key)?.range?.[0] ?? null

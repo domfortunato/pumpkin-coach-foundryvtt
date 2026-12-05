@@ -1,27 +1,16 @@
-// The data models against the field map the sheets write through, and against system.json: the
-// server cleans only the HTML fields the manifest names, so the two lists must be the same.
+// The data models against the field map the sheets write through, against system.json (the
+// server cleans only the HTML fields the manifest names, so the two lists must be the same), and
+// against the legacy seals' lists of fields added since (docs/design.md, The books' stat blocks are
+// built as characters, in Other Characters).
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { ALL_PATHS } from '../../scripts/system-fields.mjs'
-
-/** Enough of Foundry's fields for the schemas to be built and walked: each keeps its options. */
-class Field { constructor (options = {}) { this.options = options } }
-class SchemaField extends Field { constructor (fields) { super(); this.fields = fields } }
-class StringField extends Field {}
-class HTMLField extends StringField {}
-class NumberField extends Field {}
-class BooleanField extends Field {}
-class ArrayField extends Field { constructor (element, options) { super(options); this.element = element } }
-class SetField extends ArrayField {}
+import { ALL_PATHS, ITEM_TYPES } from '../../scripts/system-fields.mjs'
+import { ACTOR_ADDED_SINCE_FIRST, ADDED_SINCE_FIRST } from '../../scripts/rulebook/world-actors.mjs'
+import { ADDED_SINCE_WHOLE } from '../../scripts/rulebook/world-items.mjs'
+import { ArrayField, Field, HTMLField, NumberField, SchemaField, SetField, loadModels } from './stand-ins.mjs'
 
 let models
-beforeAll(async () => {
-  globalThis.foundry = {
-    data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField, SetField } },
-    abstract: { TypeDataModel: class { static migrateData (source) { return source } } }
-  }
-  models = await import('../../scripts/data/models.mjs')
-})
+beforeAll(async () => { models = await loadModels() })
 
 const manifest = JSON.parse(readFileSync(new URL('../../system.json', import.meta.url), 'utf8'))
 const fieldAt = (schema, path) => path.split('.').reduce((f, k) => (f instanceof SchemaField ? f.fields[k] : f?.[k]), schema)
@@ -80,5 +69,49 @@ describe('the data models', () => {
         expect([...manifest.documentTypes[doc][type].htmlFields].sort(), `${doc}.${type}`).toEqual(models.htmlFieldsOf(model).sort())
       }
     }
+  })
+})
+
+/** Every leaf of a schema as a path: into each SchemaField, and into a list of them as `name[].key`. */
+const leafPaths = (schema, prefix = '') => Object.entries(schema).flatMap(([k, f]) => {
+  if (f instanceof SchemaField) return leafPaths(f.fields, `${prefix}${k}.`)
+  if (f instanceof ArrayField && f.element instanceof SchemaField) return leafPaths(f.element.fields, `${prefix}${k}[].`)
+  return [`${prefix}${k}`]
+})
+const topOf = path => path.split(/[.[]/)[0]
+
+// What each legacy seal hashed, frozen as written then (read from git, never from today's constants):
+// a 0.1.0 character's own data and her items', and an item sealed over its whole data.
+const NPC_AT_0_1_0 = ['hp.value', 'hp.max', 'armor.value', 'level.value', 'ailments.weary', 'ailments.woozy',
+  'ailments.befuddled', 'trauma.box1', 'trauma.box2', 'trauma.box3', 'save.value', 'notes']
+const GEAR_AT_0_1_0 = ['description', 'quantity', 'weight', 'cost', 'armor', 'equipped', 'relicDice.relic1',
+  'relicDice.relic2', 'relicDice.relic3', 'relicDice.relic4', 'relicDice.extraRelic', 'roll.diceNum',
+  'roll.diceSize', 'roll.diceBonus']
+const GEAR_AT_WHOLE = [...GEAR_AT_0_1_0, 'grimoire', 'giftDie', 'magic.dice', 'magic.recharge', 'spells[].key',
+  'spells[].name', 'spells[].range', 'spells[].save', 'spells[].text']
+
+/**
+ * A model against a legacy seal: every name on the seal's list is a field of it, and the model less
+ * those fields is still, leaf by leaf, what the seal hashed.
+ */
+const expectSealHolds = (where, list, model, added, baseline) => {
+  const schema = model.defineSchema()
+  for (const name of added) expect(Object.keys(schema), `${where}: ${list} names ${name}, which is no field of the model`).toContain(name)
+  const left = leafPaths(schema).filter(p => !added.includes(topOf(p)))
+  const tops = new Set(baseline.map(topOf))
+  const extra = left.filter(p => !baseline.includes(p))
+  expect(extra.filter(p => !tops.has(topOf(p))), `${where}: name each new field in ${list}, or every such seal stops matching`).toEqual([])
+  expect(extra.filter(p => tops.has(topOf(p))), `${where}: a key added inside a field the seal hashed cannot be fixed by naming it in ${list}: withoutAdded (rulebook/digest.mjs) must first learn nested paths`).toEqual([])
+  expect(baseline.filter(p => !left.includes(p)), `${where}: a field the seal hashed is gone, so every such seal stops matching`).toEqual([])
+}
+
+describe('the legacy seals against the models', () => {
+  test("a character sealed by 0.1.0, her own data and her items': every field added since is named", () => {
+    expectSealHolds('npc', 'ACTOR_ADDED_SINCE_FIRST', models.NpcData, ACTOR_ADDED_SINCE_FIRST.npc, NPC_AT_0_1_0)
+    expectSealHolds('gear', 'ADDED_SINCE_FIRST', models.GearData, ADDED_SINCE_FIRST[ITEM_TYPES.gear], GEAR_AT_0_1_0)
+  })
+
+  test('an item sealed over its whole data: every field added since is named', () => {
+    expectSealHolds('gear', 'ADDED_SINCE_WHOLE', models.GearData, ADDED_SINCE_WHOLE[ITEM_TYPES.gear], GEAR_AT_WHOLE)
   })
 })

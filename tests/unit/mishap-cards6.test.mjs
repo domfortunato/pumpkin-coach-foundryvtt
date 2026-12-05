@@ -3,15 +3,10 @@
 import { describe, expect, test } from 'vitest'
 import { CARD_NAMES, cardView, fromWords } from '../../scripts/sheet/roll-cards.mjs'
 import { absentTop, conflictsOf, inverseOf } from '../../scripts/chat/undo-rules.mjs'
+import { markedI18n } from './stand-ins.mjs'
 
 // A stand-in language: every key comes back marked, so a test sees which key was asked for.
-const i18n = {
-  L: k => `«${k.split('.').pop()}»`,
-  F: (k, d) => `«${k.split('.').pop()}»${JSON.stringify(d)}`,
-  P: (k, n) => `${n} «${k.split('.').pop()}»`,
-  has: () => false,
-  list: ns => ns.join(' & ')
-}
+const i18n = markedI18n()
 
 describe('what a card is from', () => {
   test("the words kept win; with none, a 'mishap' key is worded by the reader; else nothing", () => {

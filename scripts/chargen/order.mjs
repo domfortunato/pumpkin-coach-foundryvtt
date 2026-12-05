@@ -12,7 +12,11 @@
  * English), never a list of the book's own things; the source and the die come first, so a weapon
  * called a torch is still a weapon.
  */
+import { FLAG_SCOPE } from '../constants.mjs'
 import { SHIELD_RE, rollFormula } from '../system-fields.mjs'
+
+/** A consumable's uses, { value, max, off }: the dotted path of the system's flag, for Document#update. */
+export const USES_PATH = `flags.${FLAG_SCOPE}.uses`
 
 /** Foundry's spacing between sort values (CONST.SORT_INTEGER_DENSITY), so a first drag has room. */
 export const SORT_DENSITY = 100000
@@ -39,7 +43,7 @@ const fuelOf = name => FUEL.find(f => f.re.test(name)) ?? null
  */
 export const itemKind = item => {
   if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'spell'
-  const flags = item?.flags?.['pumpkin-coach'] ?? {}
+  const flags = item?.flags?.[FLAG_SCOPE] ?? {}
   // A thing of uses (a potion that heals by its die) is no weapon for its die alone.
   const used = Number(flags.uses?.max) > 0 && !flags.uses?.off
   if (flags.source === 'weapon' || (rollFormula(item?.system?.roll) && !used)) return 'weapon'
@@ -77,7 +81,7 @@ export const usesFor = name => {
  * quantity (the user: "uses no quantities for consumable things"). Never a weapon, armor or coins.
  */
 export const usesOf = item => {
-  const flags = item?.flags?.['pumpkin-coach'] ?? {}
+  const flags = item?.flags?.[FLAG_SCOPE] ?? {}
   const kind = itemKind(item)
   if (kind !== 'light' && kind !== 'food' && kind !== 'other') return null
   const stored = flags.uses
@@ -107,10 +111,10 @@ const whole = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0
 export const countPatch = (item, { hasUses, value, max, quantity }) => {
   if (hasUses && canHaveUses(item)) {
     const most = whole(max, 1, USES_MAX)
-    return { 'flags.pumpkin-coach.uses': { value: whole(value, 0, most), max: most, off: false } }
+    return { [USES_PATH]: { value: whole(value, 0, most), max: most, off: false } }
   }
   const patch = { 'system.quantity': whole(quantity, 0, QUANTITY_MAX) }
-  if (item?.flags?.['pumpkin-coach']?.uses || usesFor(item?.name)) patch['flags.pumpkin-coach.uses'] = { off: true }
+  if (item?.flags?.[FLAG_SCOPE]?.uses || usesFor(item?.name)) patch[USES_PATH] = { off: true }
   return patch
 }
 

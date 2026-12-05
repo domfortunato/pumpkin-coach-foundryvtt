@@ -10,6 +10,7 @@ import { GIFT_DICE, MAX_GIVEN_GIFT, giftDieFromItems, givenGiftOf } from '../../
 import { KIND_ICONS, diceMarks, isCoreIcon, kindIcon, magicRow, ownerDiceMarks, rowKind } from '../../scripts/sheet/item-rows.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 import { actorDigest, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
+import { BooleanField, NumberField, SchemaField, loadModels, markedI18n } from './stand-ins.mjs'
 
 const robe = { type: 'item', name: 'Apron of Many Pockets', system: { giftDie: true, armor: 0 } }
 const mail = { type: 'item', name: 'Padded Oven Mitt', system: { armor: 1 } }
@@ -74,25 +75,9 @@ describe('the Gift Dice a GM gives anyone who is no Princess', () => {
   })
 })
 
-/** Enough of Foundry's fields for the schemas to be built: each keeps its options. */
-class Field { constructor (options = {}) { this.options = options } }
-class SchemaField extends Field { constructor (fields) { super(); this.fields = fields } }
-class StringField extends Field {}
-class HTMLField extends StringField {}
-class NumberField extends Field {}
-class BooleanField extends Field {}
-class ArrayField extends Field { constructor (element, options) { super(options); this.element = element } }
-class SetField extends ArrayField {}
-
 describe('their model (NpcData)', () => {
   let models
-  beforeAll(async () => {
-    globalThis.foundry = {
-      data: { fields: { SchemaField, StringField, HTMLField, NumberField, BooleanField, ArrayField, SetField } },
-      abstract: { TypeDataModel: class { static migrateData (source) { return source } prepareDerivedData () {} } }
-    }
-    models = await import('../../scripts/data/models.mjs')
-  })
+  beforeAll(async () => { models = await loadModels() })
 
   test('the GM gives 0 to 4 Gift Dice, none at first; the ticks are her boxes; Sapped starts off', () => {
     const schema = models.NpcData.defineSchema()
@@ -208,13 +193,7 @@ describe('the rows the Purse and the NPC sheet share', () => {
 })
 
 describe('a cast card of anyone who is no Princess', () => {
-  const i18n = {
-    L: k => `«${k.split('.').pop()}»`,
-    F: (k, d) => `«${k.split('.').pop()}»${JSON.stringify(d)}`,
-    P: (k, n) => `${n} «${k.split('.').pop()}»`,
-    has: () => false,
-    list: ns => ns.join(' & ')
-  }
+  const i18n = markedI18n()
 
   test('words their Gift Dice as given back by the GM, with no Rest, and their Sapped as theirs', () => {
     const card = cardView('spell', { spell: 'Kettle Song', source: 'grimoire', item: 'Recipe Book', n: 2, doubled: [3], mishaps: [], sapped: true, sappedNow: true, spent: 2, kept: 0, short: 1, npc: true }, i18n)

@@ -13,21 +13,15 @@
  */
 import { keyOf } from './tables.mjs'
 
-/**
- * Printed pages of each Gift's first and second page, in the d8's order, then the supplements.
- * `saps`: the doubled face whose Mishap saps her as the Magic Mishap does (sheet/dice-track.mjs
- * sapsFrom): every Gift has one, on the same face. `now`: that Mishap says the roll that brings it
- * counts too; without it she is sapped from her next roll on (docs/design.md, Sapped).
- */
 /** The core Gifts, by number, whose sapping Mishap counts the roll that brings it. */
 const SAPS_NOW = new Set([1, 2, 3, 4, 6, 7, 8])
 const SAPS = { face: 3 }
+const HURT = { damage: 'd4' }
 /**
  * What each Gift's Mishaps ask that the system can do for her, by Gift number and doubled face
  * (sheet/mishap-rules.mjs; the maintainer's reading, 2026-12-04; numbers and keys only). Face 2 is
  * the same on every Gift; face 3 is `saps`; a face not listed is a matter for the table.
  */
-const HURT = { damage: 'd4' }
 const MISHAPS = {
   1: { 2: HURT, 4: { ailment: 'weary' } },
   2: { 2: HURT, 4: { ailment: 'woozy' }, 6: { ailment: 'befuddled' } },
@@ -41,6 +35,12 @@ const MISHAPS = {
   10: { 2: HURT, 4: { ailment: 'weary' }, 5: { curse: 11 }, 6: { wounded: true } },
   11: { 2: HURT, 4: { ailment: 'weary' } }
 }
+/**
+ * Printed pages of each Gift's first and second page, in the d8's order, then the supplements.
+ * `saps`: the doubled face whose Mishap saps her as the Magic Mishap does (sheet/dice-track.mjs
+ * sapsFrom): every Gift has one, on the same face. `now`: that Mishap says the roll that brings it
+ * counts too; without it she is sapped from her next roll on (docs/design.md, Sapped).
+ */
 export const GIFT_SPREADS = [
   ...[14, 16, 18, 20, 22, 24, 26, 28].map((p, i) => ({ n: i + 1, source: 'core', first: { page: p }, second: { page: p + 1 }, saps: SAPS_NOW.has(i + 1) ? { ...SAPS, now: true } : { ...SAPS }, mishaps: MISHAPS[i + 1] })),
   { n: 9, source: 'dragon', first: { page: 60 }, second: { page: 61 }, saps: { ...SAPS }, mishaps: MISHAPS[9] },

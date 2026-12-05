@@ -19,11 +19,10 @@
  */
 import { FLAG_SCOPE, mayWriteWorld } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
+import { hashText } from './digest.mjs'
 import { GIFT_PARTS } from './gifts.mjs'
 import { plural } from '../i18n.mjs'
 import { keyOf, markedToHtml, shapeRow } from './tables.mjs'
-
-export { keyOf }
 
 const L = k => game.i18n.localize(k)
 
@@ -50,12 +49,6 @@ export const worldTable = name => worldTableByKey(keyOf(name)) ?? (game.tables ?
 
 /** The world table for a spec ({ key?, name }) or a name: by its key, else by its name. */
 export const worldTableFor = t => worldTableByKey(keyFor(t)) ?? (typeof t === 'string' ? worldTable(t) : t.name ? worldTable(t.name) : null)
-
-const hashText = key => {
-  let h = 5381
-  for (let i = 0; i < key.length; i++) h = ((h << 5) + h + key.charCodeAt(i)) | 0
-  return (h >>> 0).toString(36)
-}
 
 /**
  * A digest of a table, to tell whether the GM has edited it since it was built: every row field a

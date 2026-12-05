@@ -1,4 +1,4 @@
-/* global CONFIG, Hooks, document, foundry, fromUuidSync, game, ui */
+/* global CONFIG, Hooks, document, foundry, game, ui */
 /**
  * A GM's Undo on a Princess's own cards (the maintainer's ask, 2026-12-04; docs/design.md, Undo on a
  * card): what the card's action changed is put back and its cards are deleted, as though it never
@@ -135,7 +135,7 @@ const resolve = uuid => {
   try {
     const parsed = foundry.utils.parseUuid(uuid)
     if (!parsed?.id || !parsed.collection || parsed.collection instanceof foundry.documents.collections.CompendiumCollection) return { kind: 'other', doc: null }
-    const doc = fromUuidSync(uuid, { strict: false })
+    const doc = foundry.utils.fromUuidSync(uuid, { strict: false })
     return doc ? { kind: kindOfDoc(doc), doc } : { kind: 'gone', doc: null }
   } catch {
     return { kind: 'other', doc: null }

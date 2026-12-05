@@ -1,6 +1,6 @@
 // The parser over invented pages laid out the way the books lay out their tables. No book text here.
 import { expect, test } from 'vitest'
-import { HEAD_SEPARATOR, choices, colonParts, fontNames, giftName, isBoldFace, itemParts, keyOf, magicWeaponParts, markedBlocks, markedToHtml, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, unmarked, weaponParts } from '../../scripts/rulebook/tables.mjs'
+import { HEAD_SEPARATOR, choices, colonParts, fontNames, giftName, isBoldFace, itemParts, keyOf, magicWeaponParts, markedBlocks, markedToHtml, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 5 points per character, unless a width is given; 9-point text. */
@@ -462,11 +462,10 @@ test('rich paragraphs that open with a name: a bold name is the name, and a wide
   expect(rows.map(r => r.text)).toEqual(['Tinker: You can mend with string. // Even kettles.', 'Quick Feet: Off you go.'])
 })
 
-test('marked text as paragraphs of runs, as stored HTML, and without its marks', () => {
+test('marked text as paragraphs of runs, as stored HTML', () => {
   const marked = 'Stir <the> pot. // **Taste:** Add salt & pepper. // • Serve'
   expect(markedBlocks(marked)).toEqual([[{ text: 'Stir <the> pot.', bold: false }], [{ text: 'Taste:', bold: true }, { text: ' Add salt & pepper.', bold: false }], [{ text: '• Serve', bold: false }]])
   expect(markedToHtml(marked)).toBe('<p>Stir &lt;the&gt; pot.</p><p><strong>Taste:</strong> Add salt &amp; pepper.</p><p>• Serve</p>')
-  expect(unmarked(marked)).toBe('Stir <the> pot. Taste: Add salt & pepper. • Serve')
   // Words without marks are one paragraph; a mark with no partner is plain text; nothing gives nothing.
   expect(markedToHtml('Boil water.')).toBe('<p>Boil water.</p>')
   expect(markedBlocks('Two ** stars alone')).toEqual([[{ text: 'Two ** stars alone', bold: false }]])

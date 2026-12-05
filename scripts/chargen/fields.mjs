@@ -33,7 +33,6 @@ const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personali
 /** How many times the bonus item is drawn again when it repeats an item already in the purse. */
 const BONUS_TRIES = 5
 
-/** A record with nothing rolled yet. */
 /**
  * Whether a name is only a default one: core names a new actor after its type ("Princess", or
  * "Princess (2)" when one exists) and the system calls an unnamed one "New Princess". Such a name is
@@ -45,6 +44,7 @@ export const isDefaultName = (name, defaults) => {
   return !plain || defaults.some(d => String(d ?? '').trim().toLowerCase() === plain)
 }
 
+/** A record with nothing rolled yet. */
 export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}) => ({
   honorific,
   pronouns,

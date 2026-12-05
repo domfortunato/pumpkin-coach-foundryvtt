@@ -7,7 +7,7 @@
  * gives back only her Level dice (the maintainer's ruling, 2026-12-04: the Bonus Die and the
  * Self-Care dice stay spent; system-fields.mjs LEVEL_HEART).
  */
-import { itemKind, usesOf } from '../chargen/order.mjs'
+import { USES_PATH, itemKind, usesOf } from '../chargen/order.mjs'
 import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasExtra, levelOf } from '../system-fields.mjs'
 
 /** The numbered boxes, before the extra one. */
@@ -114,7 +114,7 @@ export const mealOf = items => {
     if (itemKind(item) !== 'food') continue
     const uses = usesOf(item)
     if (uses) {
-      if (uses.value > 0) return { item, patch: { 'flags.pumpkin-coach.uses': { value: uses.value - 1, max: uses.max } } }
+      if (uses.value > 0) return { item, patch: { [USES_PATH]: { value: uses.value - 1, max: uses.max } } }
       continue
     }
     const quantity = Math.round(Number(item?.system?.quantity) || 0)

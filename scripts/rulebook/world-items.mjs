@@ -232,8 +232,9 @@ export const itemDigest = (source, initial = noDefaults) => hashText(JSON.string
  * The fields each item model has gained since items were last sealed over their whole system data
  * (`wholeItemDigest`). Each field added later must be named here, or those seals stop matching and
  * every such item reads as the GM's (found by the fleet, 2026-12-04, when `goodie` was added).
+ * tests/unit/models.test.mjs holds the gear list to the model.
  */
-const ADDED_SINCE_WHOLE = { [ITEM_TYPES.gear]: ['goodie'] }
+export const ADDED_SINCE_WHOLE = { [ITEM_TYPES.gear]: ['goodie'] }
 
 /** The first digest's form, over the whole system data, as the item was stored then: without the fields added since while they are at their initial values. */
 export const wholeItemDigest = (source, initial = noDefaults) => itemDigest({

@@ -147,7 +147,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       // who is no Princess): the Gift Dice the GM gives them, 0 to 4, never by level; their spent
       // ticks, the same boxes as hers, so the dice code serves both (sheet/dice-track.mjs giftKeysOf);
       // and Sapped, her rule. Every field added to this model joins the legacy seals
-      // (rulebook/world-actors.mjs ACTOR_ADDED_SINCE_FIRST).
+      // (rulebook/world-actors.mjs ACTOR_ADDED_SINCE_FIRST), or tests/unit/models.test.mjs fails.
       giftDiceGiven: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_GIVEN_GIFT, initial: 0 }),
       giftDice: ticks(GIFT_DICE),
       // The extra Gift Die by the GM's word, her sheet's grant (the maintainer's ruling, 2026-12-04:

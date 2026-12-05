@@ -380,9 +380,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       appearance: prose.appearance,
       gift,
       giftTitle: gift?.name ?? gift?.key ?? '',
-      // The die on the portrait shows while the GM's folder has pictures to roll.
-      // The die on the portrait: the system's gallery is always there to roll from.
-      hasPortraits: true,
       lockedFold: this.#lockedFold(gift?.specialLocked?.length ?? 0),
       giftTalentsLine: gift?.talents.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(gift.talents) : '',
       gear,
@@ -413,7 +410,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     await super._onRender(context, options)
     const el = this.element
     el.dataset.theme = context.theme
-    this._dragDrop.bind(el)
     // A viewer who cannot edit her still opens her items' sheets, read-only; core disabled every button.
     // So does the rail: turning a page is reading.
     if (!this.isEditable) for (const b of el.querySelectorAll('[data-action="itemEdit"], [data-always-live]')) b.disabled = false
@@ -590,7 +586,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return { value: html, enriched }
   }
 
-  /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
   /**
    * Her Heart Dice boxes in their three groups (rolls.mjs heartSources): each `{ key, checked, label }`,
    * her Gift's extra Level die marked `fromGift` (drawn with a lock), and a spent Bonus or Self-Care
@@ -645,6 +640,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return refused
   }
 
+  /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
   #items (...types) {
     const herDice = ownerDiceMarks(this.actor.system, giftKeys(this.actor))
     const facts = { herDice, sapped: Boolean(this.actor.system.sapped), grimoire: grimoiresOf(this.actor).length > 0, word: L }
@@ -846,8 +842,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     })
   }
 
-  /** The circular arrow on the shield: her Armor goes back to what she wears. */
-  /** The circular arrow: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */
+  /** The circular arrow on the shield: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */
   static #onArmorReset () {
     const actor = this.actor
     return serial(`armor:${actor.uuid}`, () => actor.update({ 'system.armor.override': null }))

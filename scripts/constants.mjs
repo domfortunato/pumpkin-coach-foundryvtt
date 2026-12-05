@@ -5,9 +5,8 @@ export const SYSTEM_PATH = `systems/${SYSTEM_ID}`
 export const FLAG_SCOPE = SYSTEM_ID
 /** Where a PDF chosen from the GM's computer is uploaded: a folder at the user data root. */
 export const RULEBOOK_DIR = 'pumpkin-coach'
+/** The world and client setting keys. Each book's path and page offset keys are in rulebook/catalogue.mjs, SOURCES[id].settings. */
 export const SETTINGS = {
-  pdf: 'rulebook-pdf',
-  offset: 'rulebook-page-offset',
   /** The generator's own switch, and whether players may use it (docs/design.md: one setting per feature). */
   chargen: 'chargen',
   playerChargen: 'player-chargen',
