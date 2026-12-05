@@ -8,7 +8,7 @@
  * that now equals what she wears (her Gift's own Armor counted) is let go. The world's record is set
  * once every Princess went through; one whose update failed is tried again at the next login. Things bought, given or made by hand are not touched.
  */
-import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, isWorldWriter } from '../constants.mjs'
 import { armorParts } from '../chargen/rules.mjs'
 import { ARMOR_VALUES, armorFrom, shieldLacksArmor } from '../system-fields.mjs'
 
@@ -31,7 +31,7 @@ export const upgradeUpdates = items => (items ?? []).flatMap(i => {
 })
 
 export const upgradeArmor = async () => {
-  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (!isWorldWriter()) return
   if (game.settings.get(SYSTEM_ID, SETTINGS.armorUpgraded)) return
   // The record is set only once every Princess went through: one refused stays for the next login.
   let failed = 0
@@ -63,7 +63,7 @@ export const shieldUpdates = items => (items ?? []).filter(shieldLacksArmor).map
  * left alone. The record is set once every actor went through.
  */
 export const upgradeShields = async () => {
-  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (!isWorldWriter()) return
   if (game.settings.get(SYSTEM_ID, SETTINGS.shieldsUpgraded)) return
   let failed = 0
   for (const actor of game.actors) {

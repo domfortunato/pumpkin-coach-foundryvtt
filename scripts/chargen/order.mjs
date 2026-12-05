@@ -4,9 +4,9 @@
  * Bladder's module/gear.js GRANT_BANDS, grantBand, orderGrantedItems): creation writes it, weapons
  * first, then armor and shields, then everything else in the order it was made, then the lights
  * (each fuel straight under the light it feeds), then the food; a thing added later goes to the
- * bottom (main.mjs, preCreateItem); a drag on the sheet moves anything anywhere, and only a step
- * rolled again in creation mode bands her things once more. The same test names the icon each row
- * of the sheet shows (itemKind). Pure: item data or Item documents alike.
+ * bottom (documents.mjs, PumpkinItem, by appendSorts); a drag on the sheet moves anything anywhere,
+ * and only a step rolled again in creation mode bands her things once more. The same test names the
+ * icon each row of the sheet shows (itemKind). Pure: item data or Item documents alike.
  *
  * The light and food tests are plain English words read from a thing's name (the books are in
  * English), never a list of the book's own things; the source and the die come first, so a weapon
@@ -144,6 +144,28 @@ export const orderItems = (items, density = SORT_DENSITY) => {
   }
   bands[BANDS.light] = [...paired, ...fuels.filter(f => !placed.has(f))]
   return bands.flat().map((item, i) => ({ item, sort: (i + 1) * density }))
+}
+
+/**
+ * Things added to a Princess at the bottom of her list, as Air Bladder's land (its module/item/item.js
+ * #appendSort; documents.mjs, PumpkinItem's _preCreateOperation, calls this for a whole batch):
+ * counting on by `density` from the highest sort among `existing` (0 when there is none, and never
+ * below 0), each `pending` thing with no sort of its own takes the next value, in the batch's order.
+ * A sort of 0 is none (the field's default, and what a given or bought thing lands with); one of its
+ * own is kept and counts nothing. `existing` is any iterable, an actor's items collection included.
+ * @returns {{ item: object, sort: number }[]} the pending things that need a sort, each with its
+ *   new one, in orderItems' shape
+ */
+export const appendSorts = (existing, pending, density = SORT_DENSITY) => {
+  let next = 0
+  for (const item of existing ?? []) next = Math.max(next, item?.sort ?? 0)
+  const out = []
+  for (const item of pending ?? []) {
+    if (item?.sort) continue
+    next += density
+    out.push({ item, sort: next })
+  }
+  return out
 }
 
 /** The lists' order: the stored sort, then the name in the reader's language. */

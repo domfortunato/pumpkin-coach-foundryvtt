@@ -149,13 +149,13 @@ change and the content policy, which every note here assumes ("see Content polic
   after its own), and a notice names what came off. **A thing named as a shield with no damage die is
   armor** (`itemKind`), so it always has the hand: a Gift's shield came with Armor 0 and none (the
   maintainer's report, 2026-12-04); one made with no Armor takes a shield's (`shieldLacksArmor`,
-  `preCreateItem` in `main.mjs`), and once per world the active GM gives owned ones theirs
-  (`upgradeShields`, the `shields-upgraded` record; names left alone). **Every shield the system
-  makes takes one name** (the maintainer's ask, 2026-12-04: the market said one word, the Gift
-  another): the first shield among the GM's Gift Items rows, title-cased, else the Armor table's
-  own word (`shieldName` in `chargen/rules.mjs`), chosen as the game runs, never written in code; the
-  market's Armor aisle, creation's dealt shield, the built world Item (key `armor:shield`, so a
-  rebuild renames an unchanged one) and the Gift's own shield (`giftItems`) all take it. Owned
+  `PumpkinItem._preCreate` in `documents.mjs`), and once per world the active GM gives owned ones
+  theirs (`upgradeShields`, the `shields-upgraded` record; names left alone). **Every shield the
+  system makes takes one name** (the maintainer's ask, 2026-12-04: the market said one word, the
+  Gift another): the first shield among the GM's Gift Items rows, title-cased, else the Armor
+  table's own word (`shieldName` in `chargen/rules.mjs`), chosen as the game runs, never written in
+  code; the market's Armor aisle, creation's dealt shield, the built world Item (key `armor:shield`,
+  so a rebuild renames an unchanged one) and the Gift's own shield (`giftItems`) all take it. Owned
   shields keep their names. The values are the book's (Armor &
   Shields): light 1, heavy 2, a shield 1 while properly wielded (`ARMOR_VALUES`). Typing in the shield
   sets `armor.override`, which wins; the shield goes dashed and a circular arrow (`fa-rotate-left`)
@@ -209,8 +209,13 @@ change and the content policy, which every note here assumes ("see Content polic
   so a submit that starts meanwhile keeps its own.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
   (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
-  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. Initiative sets the formula only (`1d20`):
-  the books' own order of play is not automated.
+  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. An
+  item's creation defaults are the Item class's too, as Air Bladder keeps them in its own (refactor,
+  2026-12-05; they were a `preCreateItem` hook in `main.mjs`): a shield's Armor in `_preCreate`, per
+  document, before the hooks; the place at the bottom of a Princess's list in `_preCreateOperation`,
+  for the whole batch at once, after every `preCreateItem` hook (Air Bladder's `#appendSort`; the
+  pure `appendSorts` in `chargen/order.mjs`), so no counter rides in the batch's options. Initiative
+  sets the formula only (`1d20`): the books' own order of play is not automated.
 - **The API is `game.pumpkinCoach`** (it was the module's `api`); a weapon's hotbar macro calls
   `game.pumpkinCoach.attack(...)`. Any other item dropped on the hotbar is core's own macro.
 - **A posted item card never stores a secret block** (review #3; `sheet/rolls.mjs`): its text is
@@ -327,9 +332,12 @@ change and the content policy, which every note here assumes ("see Content polic
   `RATIONS_RE`, food widened to meals and provisions), never from a list of the book's things;
   source and die come first; a step rolled again in creation mode bands her things
   once more (`reorderInventory`); a thing added later (bought, given, dropped, made) goes to the
-  bottom (`preCreateItem` in `main.mjs`); the lists read `sort`, then the name; a drag moves
-  anything anywhere, and both lists say so under them. It is not a display sort: the player's own
-  order wins after creation; Princesses made before it keep their order (the user's call).
+  bottom, a batch in its own order (`appendSorts`, from `PumpkinItem._preCreateOperation` in
+  `documents.mjs`: Air Bladder's `_preCreateOperation` and `#appendSort`; a sort of 0 counts as
+  none; only on a Princess, where Air Bladder's places them on any actor); the lists read `sort`,
+  then the name; a drag moves anything anywhere, and both lists say so under them. It is not a
+  display sort: the player's own order wins after creation; Princesses made before it keep their
+  order (the user's call).
 - **A row's picture is its kind's icon** (user, 2026-11-30: Foundry's white default bag could not
   be read on the sheet): where an item's picture is one of Foundry's own (`icons/svg/…`), the Purse
   shows the icon of its kind (`itemKind` in `order.mjs`: weapon, armor, light, food, coins, other;
@@ -550,7 +558,7 @@ change and the content policy, which every note here assumes ("see Content polic
   her sheet's first render (3 s at most: a creation that draws no sheet still asks), then opens beside
   it (its detached window too) and in front of it. A copy made by core's Duplicate or from a compendium (`_stats.duplicateSource`,
   `compendiumSource`) is never asked about, and only the tab that created her asks (a mark set in
-  `preCreateActor`, kept by that tab alone). **A default name is no
+  `preCreateActor`, kept by that tab alone, `scripts/tab-mark.mjs`). **A default name is no
   name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the
   system's "New Princess" do not become her first name; she gets the honorific and a name to roll.
   It was "Princess" kept as her first name, so Roll the rest skipped the name.
@@ -680,10 +688,12 @@ change and the content policy, which every note here assumes ("see Content polic
   review #4): Done adds it to `levelUp.done`, and a GM who lowers her and raises her again opens only
   levels not in it, so no Heart Points or Virtue rolls are gained twice; a raise that opens none
   posts no card. The raise card is keyed by actor in the update's options (shared by a batch) and
-  posted only by the tab that wrote it (a mark kept by that tab, `markRaise`). A rolled step is
-  looked at again after its dice (the GM and the owner may both press Roll) and its patch worked
-  out from her data as it then is. Keys are deleted with core's `ForcedDeletion` operator, never
-  the `-=key` form (deprecated from 14 until 16). Writes pass `pcSilent`: the cards tell them. The ability taken is
+  posted only by the tab that wrote it (the tab's mark, `scripts/tab-mark.mjs`, which the model's
+  `_preUpdate` also puts in beside the raise, so a raise sent with `noHook`, which runs no pre-hook,
+  still posts its card). A rolled step is looked at again after its dice (the GM and the owner may
+  both press Roll) and its patch worked out from her data as it then is. Keys are deleted with
+  core's `ForcedDeletion` operator, never the `-=key` form (deprecated from 14 until 16). Writes
+  pass `pcSilent`: the cards tell them. The ability taken is
   `flags.pumpkin-coach.abilities[level] = { key, row, n }` (a level with none is her own Gift's
   ability of that number); the Gifts page and the print page show each level's ability from it,
   one of another Gift with that Gift's name above it. The book's optional rule on page 45 is the
@@ -844,11 +854,12 @@ change and the content policy, which every note here assumes ("see Content polic
   see her; it was Observer or better until then). Only the client that made the change posts, so a
   change is told once: **the very tab**, by a mark its pre-hooks put in the operation's options
   (`scripts/tab-mark.mjs`; review #5: another tab of the same user receives the same options and the
-  same `userId`, so a user logged in twice posted every card twice; encumbrance uses the same mark);
-  writes in the same moment make one card. The module's own writes that post
-  cards of their own (creation mode, the market, giving) pass `{ pcSilent: true }`. The card's
-  entries are data in its flag and each reader's card is written again in the reader's language;
-  no roll is attached. One switch, `change-log` (world, on by default).
+  same `userId`, so a user logged in twice posted every card twice; encumbrance, core's Create Actor
+  dialog and the level raise's card use the same mark); writes in the same moment make one card. The
+  module's own writes that post cards of their own (creation mode, the market, giving) pass
+  `{ pcSilent: true }`. The card's entries are data in its flag and each reader's card is written
+  again in the reader's language; no roll is attached. One switch, `change-log` (world, on by
+  default).
 - **Roll cards are in each reader's language** (the user's ruling, 2026-12-01, after Foundry review
   #2; `scripts/sheet/roll-cards.mjs`): a Virtue test, d20, pool, Heart Dice, Gift Dice, attack or
   item roll keeps its facts in `flags.pumpkin-coach.card` (`{ name, data }`: the template and keys
@@ -914,18 +925,25 @@ change and the content policy, which every note here assumes ("see Content polic
   sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
   each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`, a resize kept
   for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
-  **Party** (`party.mjs`, `templates/dashboard/party.hbs`): the roster is the Actors folder named Party
-  (the user's pick of Air Bladder's way), the module's flagged folder first, then one named Party;
-  when Princesses with a player are outside it, the page offers to make or fill it (asks once, naming
-  them). Rows in the marching order (the internal world setting `party-marching-order`, ids leader
-  first; a stale id is skipped), dragged to reorder; an item dropped on a row is copied to her. Every
-  cell reads what her sheet shows; Carried is her load as the sheet counts it (things and spells,
-  `encumbrance.mjs`) of double her RESOLVE, amber past her RESOLVE and red past double, as the
-  sheet's Purse shows it since encumbrance (2026-12-04; it was amber only at double). Colour does the warning: red at no Heart Points, no dice
+  Each page's own context (the Tables page's panels, the rolls' visibility choices and the Rulebook
+  fold; the Damage page's ticks) is built only when the render draws its part (`options.parts`),
+  still in `_prepareContext`, so the Rulebook read ends before core marks the window as rendering
+  (the refresh hooks skip a window that is not rendered) and a Party redraw neither reads the
+  Rulebook pack nor rebuilds the tables (2026-12-05; Air Bladder builds its panels in
+  `_prepareContext`, on every render). **Party** (`party.mjs`, `templates/dashboard/party.hbs`): the
+  roster is the Actors folder named Party (the user's pick of Air Bladder's way), the module's
+  flagged folder first, then one named Party; when Princesses with a player are outside it, the page
+  offers to make or fill it (asks once, naming them). Rows in the marching order (the internal world
+  setting `party-marching-order`, ids leader first; a stale id is skipped), dragged to reorder; an
+  item dropped on a row is copied to her. Every cell reads what her sheet shows; Carried is her load
+  as the sheet counts it (things and spells, `encumbrance.mjs`) of double her RESOLVE, amber past
+  her RESOLVE and red past double, as the sheet's Purse shows it since encumbrance (2026-12-04; it
+  was amber only at double). Colour does the warning: red at no Heart Points, no dice
   left, no meals, no light uses, any Trauma; amber below her most Heart Points. The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
-  (asks, naming who changes) or cleared (does not ask), and every spent Heart Die and Gift Die given
-  back (asks). The GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
+  (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
+  Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
+  GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
   secret. The part redraws on actor, item, folder and user changes, debounced, and waits for a focused
   note to blur. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
   every world roll table on five tabs (the user's pick, the fifth added with the book's other
@@ -1033,12 +1051,13 @@ change and the content policy, which every note here assumes ("see Content polic
   in a notice; one the GM changed stays. `game.pumpkinCoach
   .worldCharacters()` lists them. Settle builds them, so a probe box's pristine holds them.
 - **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,
-  2026-12-01; one check, `mayWriteWorld` in `constants.mjs`): the portrait scan (its list is a
-  world setting), the market's prices, the dashboard's marching order (rows drag only for such a
-  GM; any GM may still drop an item on a row), the import window's book paths and offsets (shown
-  read-only, with a line saying why; tables can still be read and built) and the welcome's memory
-  of the version seen. An Assistant GM whose role may not write settings sees no control that would
-  be refused.
+  2026-12-01; one check, `mayWriteWorld` in `constants.mjs`, and `isWorldWriter` beside it for the
+  one GM who writes the world's records, the active one or any when none is active): the portrait
+  scan (its list is a world setting), the market's prices, the dashboard's marching order (rows drag
+  only for such a GM; any GM may still drop an item on a row), the import window's book paths and
+  offsets (shown read-only, with a line saying why; tables can still be read and built) and the
+  welcome's memory of the version seen. An Assistant GM whose role may not write settings sees no
+  control that would be refused.
 - **The settings menus open their windows through `open()`** (review #3; `menu-launcher.mjs`):
   core's settings window builds `new type()` for a menu, which for a window with a fixed id would
   replace an open import (its tables read, not built) with a blank one. The menus' type is a

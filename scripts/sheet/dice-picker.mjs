@@ -18,7 +18,7 @@ export const PICKER_MAX = 12
 /** The glyph of each die the pickers draw (Font Awesome's, as the sheet's rows). */
 export const PICKER_DICE = { d4: 'fa-dice-d4', d6: 'fa-dice-d6' }
 
-/** The count a picker starts on: `value` held within 0 (with `zero`) or 1, and `max`. */
+/** A picker's count (its start or its answer): `value`, rounded, held within 0 (with `zero`) or 1, and `max` as pickerMax holds it. */
 export const pickerValue = ({ max, value = 1, zero = false } = {}) => {
   const top = pickerMax(max)
   const low = zero ? 0 : 1

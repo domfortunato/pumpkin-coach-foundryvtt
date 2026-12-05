@@ -11,7 +11,7 @@ import { itemData } from '../chargen/fields.mjs'
 import { strings } from '../chargen/create.mjs'
 import { isRealResult, plainText, rowOf, worldServices } from '../rulebook/world-rows.mjs'
 import { TABLES, kitLine } from '../chargen/rules.mjs'
-import { ITEM_TYPES, slotsOf as slotsOfSystem } from '../system-fields.mjs'
+import { ITEM_TYPES, slotsOf } from '../system-fields.mjs'
 import { canUseMode, inMode } from '../sheet/chargen-mode.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { PRICES_TABLE, priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
@@ -107,7 +107,7 @@ const marketAisle = async table => {
         aisle: 'market',
         name: item.name,
         description: plainText(item.system?.description),
-        slots: slotsOfSystem(item.system),
+        slots: slotsOf(item.system),
         damage: null,
         armor: null,
         quantity: 1,

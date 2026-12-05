@@ -2,12 +2,14 @@
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
 import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
-import { armorOverrideFor } from './system-fields.mjs'
+import { ARMOR_VALUES, armorOverrideFor, shieldLacksArmor } from './system-fields.mjs'
+import { appendSorts } from './chargen/order.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
  * Armor is worked out from what she wears, never stored: review #5), an item's also its owner's as
- * `@actor`.
+ * `@actor`. Their creation defaults are theirs too: an actor's token and a pile's picture, an item's
+ * shield Armor and its place at the bottom of a Princess's list.
  */
 export class PumpkinActor extends foundry.documents.Actor {
   /** A Princess's token is her own: linked, so a change on the canvas is a change to her. */
@@ -86,6 +88,31 @@ export class PumpkinActor extends foundry.documents.Actor {
 }
 
 export class PumpkinItem extends foundry.documents.Item {
+  /**
+   * A thing named as a shield, made with no Armor and no damage die, takes a shield's Armor
+   * (system-fields.mjs shieldLacksArmor; docs/design.md, A Princess's Armor). Per document, before
+   * any preCreateItem hook.
+   */
+  async _preCreate (data, options, user) {
+    if ((await super._preCreate(data, options, user)) === false) return false
+    if (shieldLacksArmor(this._source)) this.updateSource({ 'system.armor': ARMOR_VALUES.shield })
+  }
+
+  /**
+   * A thing added to a Princess goes to the bottom of her list, as Air Bladder's do (its
+   * module/item/item.js _preCreateOperation and #appendSort; chargen/order.mjs appendSorts;
+   * docs/design.md, A Princess's things are in Air Bladder's order): without a sort it would arrive
+   * at 0, above everything. The whole batch at once, after every preCreateItem hook, so a batch
+   * counts on in its own order. Only on a Princess, never an NPC or an Item Pile: Pumpkin Coach's own
+   * choice, where Air Bladder places them on any actor.
+   */
+  static async _preCreateOperation (documents, operation, user) {
+    if ((await super._preCreateOperation(documents, operation, user)) === false) return false
+    const parent = operation.parent
+    if (parent?.documentName !== 'Actor' || parent.type !== 'character') return
+    for (const { item, sort } of appendSorts(parent.items, documents, CONST.SORT_INTEGER_DENSITY)) item.updateSource({ sort })
+  }
+
   /** The prepared system data, as core's own, with the owner's as `@actor`; a copy, so `actor` is not added to the item. */
   getRollData () {
     const data = { ...this.system }

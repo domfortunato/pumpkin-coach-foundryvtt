@@ -17,7 +17,7 @@
  * carries `family`, `gift` (the Gift's number) and `giftKey` (the system's key for that Gift, when
  * its name matched one), so the sheet finds a Gift's tables by flags, never by name.
  */
-import { FLAG_SCOPE, mayWriteWorld } from '../constants.mjs'
+import { FLAG_SCOPE, isWorldWriter } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
 import { buildStatus, hashText } from './digest.mjs'
 import { GIFT_PARTS } from './gifts.mjs'
@@ -117,7 +117,7 @@ export const staleRichTables = () => staleRich((game.tables ?? []).filter(t => t
  * 0.2.0 showed no bold and nothing said why). Nothing is read or written by itself.
  */
 export const noticeStaleRich = () => {
-  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return 0
+  if (!isWorldWriter()) return 0
   const stale = staleRichTables()
   if (stale.length) ui.notifications.warn(plural('PUMPKINCOACH.Import.Stale', stale.length), { permanent: true })
   return stale.length

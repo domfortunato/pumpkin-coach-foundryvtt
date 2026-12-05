@@ -10,10 +10,11 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, MAX_SELF_CARE, RELIC_DICE, STORY, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, MAX_SELF_CARE, PROSE_FIELDS, RELIC_DICE, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
-import { levelChange, markRaise } from '../chargen/level-fields.mjs'
+import { levelChange } from '../chargen/level-fields.mjs'
+import { markTab } from '../tab-mark.mjs'
 
 const fields = foundry.data.fields
 
@@ -71,9 +72,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       // Sapped (core page 54; the user's ask, 2026-12-03): while ticked, a Gift Die showing 3 is used
       // up too, hers and her magic things' own alike. A Mishap that saps her ticks it; only a hand unticks it.
       sapped: bool(),
-      ...Object.fromEntries(STORY.map(s => [s.key, html()])),
-      otherTalents: html(),
-      appearance: html()
+      ...Object.fromEntries(PROSE_FIELDS.map(k => [k, html()]))
     }
   }
 
@@ -110,12 +109,15 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     }
     foundry.utils.setProperty(changes, 'system.level.value', change.value)
     foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.levelUp.pending`, change.pending)
-    // The raise's card is posted once the update lands, by this client alone (main.mjs, updateActor),
+    // The raise's card is posted once the update lands, by this very tab alone (main.mjs, updateActor),
     // and only when it opened a level. Options are shared by every document of a batch: keyed by actor.
+    // The tab's mark is put here too (tab-mark.mjs): an update sent with noHook runs no preUpdateActor
+    // hook, but its updateActor still runs, so the raise keeps its card.
     const from = Math.max(1, Math.floor(Number(this.level?.value) || 1))
     if (change.value > from && change.gained.length && this.parent?.id) {
       options.pcLevelRaise ??= {}
-      options.pcLevelRaise[this.parent.id] = { from, to: change.value, mark: markRaise() }
+      options.pcLevelRaise[this.parent.id] = { from, to: change.value }
+      markTab(options)
     }
     return undefined
   }

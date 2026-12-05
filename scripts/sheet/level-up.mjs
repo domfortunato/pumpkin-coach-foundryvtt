@@ -8,7 +8,7 @@
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { foundryRoll } from '../rulebook/world-rows.mjs'
-import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, takeRaise, withDone, withoutLevel } from '../chargen/level-fields.mjs'
+import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { serial } from '../serial.mjs'
 import { giftList, giftNameOf, ownGift, specialAbility } from './gift-view.mjs'
@@ -197,10 +197,10 @@ export const finishLevel = actor => serial(actor?.uuid, async () => {
 })
 
 /**
- * The card a raise posts, on the client of the Game Master who raised her (main.mjs, updateActor):
+ * The card a raise posts, in the very tab of the Game Master who raised her (main.mjs, updateActor):
  * whispered to her owners and the Game Masters, with a button that opens her sheet.
  */
-export const postRaise = (actor, raise) => raise && takeRaise(raise.mark) && postLevelCard(actor, { kind: 'raise', name: actor.name, actorId: actor.id, from: raise.from, to: raise.to })
+export const postRaise = (actor, raise) => raise && postLevelCard(actor, { kind: 'raise', name: actor.name, actorId: actor.id, from: raise.from, to: raise.to })
   .catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
 
 /** The raise card's button: her sheet, which opens on its Level up page while a level is pending. */

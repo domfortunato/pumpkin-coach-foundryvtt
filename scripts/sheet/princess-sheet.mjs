@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -54,7 +54,7 @@ import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker
 import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
-import { dialogClasses } from './theme.mjs'
+import { dialogClasses, themeOf } from './theme.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -282,9 +282,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.#wasCreating = creating
     this.#wasLeveling = leveling
     const level = levelOf(source)
-    const theme = THEMES.includes(source.princessTheme?.value) ? source.princessTheme.value : THEMES[0]
+    const theme = themeOf({ system: source })
     const prose = {}
-    for (const key of [...STORY.map(s => s.key), 'otherTalents', 'appearance']) prose[key] = await this.#prose(source[key])
+    for (const key of PROSE_FIELDS) prose[key] = await this.#prose(source[key])
     const gift = limited ? null : giftView(actor)
     const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
     const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)

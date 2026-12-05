@@ -69,7 +69,7 @@ const capitalise = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
  * The inventory slots an entry marks, "(1)" or "(2)", taken out of its text: "Button tin (1)" ->
  * { text: "Button tin", slots: 1 }. The first marker counts; an unmarked entry takes no slot.
  */
-export const slotsOf = text => {
+export const splitSlots = text => {
   let n = null
   const clean = String(text ?? '').replace(/\s*\((\d)\)/g, (_, d) => {
     n ??= Number(d)
@@ -94,7 +94,7 @@ const CLAUSE = /,| with | including | decorated | containing /i
  * out, named by its first clause when it runs on, with the whole entry kept as its description then.
  */
 export const itemFromText = raw => {
-  const { text: unslotted, slots } = slotsOf(raw)
+  const { text: unslotted, slots } = splitSlots(raw)
   const { text, damage } = damageOf(unslotted)
   const full = text.replace(/[.;,]+$/, '').trim()
   const cut = full.search(CLAUSE)
@@ -180,10 +180,10 @@ export const shieldName = (giftTexts, fallback) => {
 export const kitLine = text => {
   const dice = String(text ?? '').match(/^(\d+d\d+(?:\s*[+-]\s*\d+)?)\s+(.+)$/i)
   if (dice) {
-    const { text: name } = slotsOf(dice[2])
+    const { text: name } = splitSlots(dice[2])
     return { name: capitalise(name), formula: dice[1].replace(/\s+/g, ''), quantity: null, slots: 0 }
   }
-  const { text: name, slots } = slotsOf(text)
+  const { text: name, slots } = splitSlots(text)
   return { name: capitalise(name), formula: null, quantity: 1, slots }
 }
 

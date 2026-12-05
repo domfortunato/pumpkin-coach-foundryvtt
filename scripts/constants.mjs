@@ -61,3 +61,10 @@ export const SETTINGS = {
  * asks of every world setting written; an Assistant's role may lack it (review #2, #3).
  */
 export const mayWriteWorld = () => Boolean(game.user?.isGM && game.user.can('SETTINGS_MODIFY'))
+
+/**
+ * The one client that writes the world's records: a GM who may write settings (mayWriteWorld) and is
+ * the active GM, or any such GM when none is active; two GMs writing at once would race the setting
+ * (review #2, #3).
+ */
+export const isWorldWriter = () => mayWriteWorld() && (!game.users.activeGM || game.users.activeGM === game.user)

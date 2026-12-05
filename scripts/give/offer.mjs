@@ -136,7 +136,7 @@ export const offerFromDrop = async (target, item, { from = null } = {}) => {
 
 /**
  * An item as it arrives whole on another Princess (moved, or copied by a drop): no id, at the bottom
- * of her list (main.mjs preCreateItem), and no creation step's, so a re-roll there cannot take it
+ * of her list (documents.mjs, PumpkinItem), and no creation step's, so a re-roll there cannot take it
  * away. Null for coins, which are paid, not handed over: a second coin item would split her purse.
  */
 export const arrivalData = item => (item ? arrivalOf(item.toObject(), { scope: FLAG_SCOPE }) : null)

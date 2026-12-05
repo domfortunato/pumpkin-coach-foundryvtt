@@ -3,8 +3,8 @@
  * A Princess made with core's Create Actor (the Actors sidebar's button, type Princess) is asked how
  * to be made (the maintainer's ask, 2026-12-02: "why wasn't I prompted to randomly gen a princess or
  * create one manually"): randomly generated from the rulebook's tables, or her results chosen by hand
- * in creation mode. Only the very tab that made her asks (a mark in the creation's options, kept by that tab
- * alone: another tab of the same user receives the same options), and only for a new Princess with
+ * in creation mode. Only the very tab that made her asks (the tab's mark in the creation's options, tab-mark.mjs:
+ * another tab of the same user receives the same options), and only for a new Princess with
  * no creation record of her own (the generator's and a blank Princess carry one, the probes are made
  * by another path, and one whose dialog was closed carries `chargen.left`) who is no copy (core's
  * Duplicate and an import from a compendium stamp their source), while the creation feature is on and
@@ -17,20 +17,12 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { canUseMode, recordOf, rollRest, setMode } from '../sheet/chargen-mode.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
+import { fromThisTab } from '../tab-mark.mjs'
 
 const L = k => game.i18n.localize(k)
 
-/** The creations this tab made (preCreateActor runs on the creating client only). */
-const ownCreations = new Set()
-const markCreation = options => {
-  if (options.pcCreateMark) return
-  options.pcCreateMark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  ownCreations.add(options.pcCreateMark)
-}
-
 /** Whether this creation is one to ask about. */
-export const asksHowToMake = (actor, options, userId) => userId === game.user.id &&
-  ownCreations.has(options?.pcCreateMark) &&
+export const asksHowToMake = (actor, options, userId) => fromThisTab(options, userId) &&
   actor?.type === 'character' && !actor.pack && !options?.pcSilent &&
   !actor._stats?.duplicateSource && !actor._stats?.compendiumSource &&
   !actor.getFlag(FLAG_SCOPE, 'chargen') && canUseMode(actor)
@@ -87,9 +79,6 @@ export const howToMake = async actor => {
 
 /** The hook, registered at init. */
 export const registerCoreCreate = () => {
-  Hooks.on('preCreateActor', (actor, _data, options) => {
-    if (actor?.type === 'character') markCreation(options)
-  })
   Hooks.on('createActor', (actor, options, userId) => {
     if (asksHowToMake(actor, options, userId)) howToMake(actor).catch(err => console.error('Pumpkin Coach | making a Princess failed', err))
   })

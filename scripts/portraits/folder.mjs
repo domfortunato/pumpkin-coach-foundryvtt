@@ -7,7 +7,7 @@
  * and caches the list in a second world setting, so a player, who may not browse files, still sees
  * the pictures. The picker (picker.mjs) and the die on the portrait read the cache.
  */
-import { SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { SYSTEM_ID, SETTINGS, isWorldWriter, mayWriteWorld } from '../constants.mjs'
 import { IMAGE_RE } from './paths.mjs'
 import { plural } from '../i18n.mjs'
 
@@ -34,7 +34,7 @@ export const portraitPaths = () => {
 export const mayScan = () => mayWriteWorld()
 
 /** Only the active GM writes the cache: two GMs scanning at once would race the setting. */
-const isScanner = () => mayScan() && (!game.users.activeGM || game.users.activeGM === game.user)
+const isScanner = () => isWorldWriter()
 
 /** The folder made if it is not there yet; a refusal leaves it absent, said nowhere. */
 export const ensurePortraitFolder = async () => {

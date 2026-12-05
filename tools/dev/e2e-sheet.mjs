@@ -1670,12 +1670,16 @@ try {
   if (levelled) p.cleanup(() => deleteWithCards(page, levelled))
   const levelPage = await until(page, (id) => Boolean(game.actors.get(id)?.sheet.element?.querySelector('.pc-tab-levelup')) || null, levelled, { timeout: 8000 })
   const levelParts = await page.evaluate((id) => [...(game.actors.get(id)?.sheet.element?.querySelector('.window-content')?.querySelectorAll(':scope > [data-application-part]') ?? [])].map(e => e.dataset.applicationPart), levelled)
-  // The raise card follows the update a moment later: waited for, so it goes with her (spoken as her).
+  // The raise card follows the update a moment later: waited for, so it goes with her (spoken as her),
+  // then counted a moment after: the tab that raised her posts it once (tab-mark.mjs).
   await until(page, (id) => game.messages.some(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up') || null, levelled, { timeout: 5000 })
+  await page.waitForTimeout(scaled(500))
+  const raiseCards = await page.evaluate((id) => game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length, levelled)
   await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), levelled)
   if (levelled) await deleteWithCards(page, levelled)
   p.check(Boolean(levelPage) && levelParts.at(-1) === 'footer' && levelParts.indexOf('levelup') === levelParts.indexOf('header') + 1 && levelParts.includes('levelup'),
     'the New level page, coming on in an open sheet, sits under the head and the foot stays last', levelParts)
+  p.check(raiseCards === 1, "a GM's raise posts one raise card", { raiseCards })
 
   // An ability taken from another Gift (Abundant Gifts; sheet/level-up.mjs): a throwaway at level 2 of one
   // Gift, her level 2 ability another Gift's and that level still to be done. The New level page's ability

@@ -1,9 +1,8 @@
-/* global CONFIG, CONST, Hooks, foundry, game, ui, HTMLElement, document */
+/* global CONFIG, Hooks, foundry, game, ui, HTMLElement, document */
 // Pumpkin Coach: the system's entry point. Registers its documents, data models and sheets, the
 // settings, the import window's menu, the buttons at the foot of the Rollable Tables and Actors
 // sidebars, and a small API at game.pumpkinCoach.
 import { SYSTEM_ID, SETTINGS } from './constants.mjs'
-import { ARMOR_VALUES, shieldLacksArmor } from './system-fields.mjs'
 import { canGenerate, createBlankPrincess, createPrincess } from './chargen/create.mjs'
 import { GeneratorApp } from './chargen/generator-app.mjs'
 import { SOURCES } from './rulebook/catalogue.mjs'
@@ -39,7 +38,7 @@ import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
 import { registerEncumbrance } from './encumbrance-hooks.mjs'
-import { registerTabMarks } from './tab-mark.mjs'
+import { fromThisTab, registerTabMarks } from './tab-mark.mjs'
 import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
@@ -274,7 +273,7 @@ Hooks.once('init', () => {
       refreshDamagePage()
     }
   })
-  // Before any hook that asks which tab made a change (the change log, encumbrance).
+  // Before any hook that asks which tab made a change (the change log, encumbrance, core's Create Actor).
   registerTabMarks()
   registerEncumbrance()
   game.settings.registerMenu(SYSTEM_ID, 'import', {
@@ -509,24 +508,12 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 })
 
 // A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):
-// the card to her owners, posted once, by the client (the very tab) that raised her. The options are
-// shared by a batch's documents, so each raise is keyed by its actor's id.
+// the card to her owners, posted once, by the very tab that raised her (tab-mark.mjs; the model marks
+// the raise's options itself). The options are shared by a batch's documents, so each raise is keyed by
+// its actor's id.
 Hooks.on('updateActor', (actor, _changed, options, userId) => {
   const raise = options?.pcLevelRaise?.[actor.id]
-  if (raise && userId === game.user.id) postRaise(actor, raise)
-})
-
-// A thing added to a Princess goes to the bottom of her list, as Air Bladder's do (chargen/order.mjs):
-// without a sort it would arrive at 0, above everything. A batch counts on from the shared options.
-Hooks.on('preCreateItem', (item, _data, options) => {
-  // A thing named as a shield, made with no Armor and no die, takes a shield's Armor (system-fields.mjs).
-  if (shieldLacksArmor(item._source)) item.updateSource({ 'system.armor': ARMOR_VALUES.shield })
-  const actor = item.parent
-  if (actor?.documentName !== 'Actor' || actor.type !== 'character' || item._source.sort) return
-  options.pcNextSort ??= {}
-  const last = options.pcNextSort[actor.id] ?? actor.items.reduce((max, i) => Math.max(max, i.sort ?? 0), 0)
-  options.pcNextSort[actor.id] = last + CONST.SORT_INTEGER_DENSITY
-  item.updateSource({ sort: options.pcNextSort[actor.id] })
+  if (raise && fromThisTab(options, userId)) postRaise(actor, raise)
 })
 
 // An item dropped on an Item Pile's token: moved onto it, or offered to its owner (piles/pile.mjs); first,

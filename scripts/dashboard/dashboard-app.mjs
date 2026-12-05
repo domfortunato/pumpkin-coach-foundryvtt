@@ -105,7 +105,25 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   async _prepareContext (options) {
     const context = await super._prepareContext(options)
     context.pageTabs = this._prepareTabs('page')
-    const tableTabs = this._prepareTabs('tables')
+    context.tableTabs = this._prepareTabs('tables')
+    // Each page's own context only when the render draws its part, the Tables page's here so its
+    // Rulebook read ends before core marks the window as rendering (docs/design.md, The Game
+    // Master's dashboard).
+    if (options.parts.includes('tables')) Object.assign(context, await this.#tablesContext(context.tableTabs))
+    if (options.parts.includes('damage')) context.damageTargets = damageTargets()
+    return context
+  }
+
+  /**
+   * The Tables page's own context: its panels, the rolls' visibility choices and the Rulebook fold.
+   * Built in `_prepareContext` only when the render draws that part (`options.parts`), before core
+   * marks the window as rendering, so a Party redraw neither reads the Rulebook pack nor rebuilds the
+   * tables (docs/design.md, The Game Master's dashboard).
+   * @param {object} tableTabs   The `tables` tab group, as `_prepareContext` prepared it.
+   * @returns {Promise<{tablePanels: object[], modes: object[], rulebook: object[], rulebookOpen: boolean}>}
+   */
+  async #tablesContext (tableTabs) {
+    const context = {}
     const names = Object.fromEntries(giftRows().map(r => [r.n, r.name]))
     const giftName = n => names[n] ? F('PUMPKINCOACH.Import.GiftTitle', { n, gift: names[n] }) : F('PUMPKINCOACH.Import.GiftN', { n })
     const groups = tableGroups(game.tables.contents, { giftName, sectionName: section => sectionLabel(section), prefix: MARKET_PREFIX, lang: game.i18n.lang })
@@ -137,7 +155,6 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
     context.rulebook = [...books.values()]
     context.rulebookOpen = this.#rulebookOpen
-    context.damageTargets = damageTargets()
     return context
   }
 

@@ -1,7 +1,7 @@
 // The generator's readings of table rows, over invented text in the book's shape. No book text here.
 import { expect, test } from 'vitest'
 import { ALL_SPECS } from '../../scripts/rulebook/catalogue.mjs'
-import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, slotsOf } from '../../scripts/chargen/rules.mjs'
+import { ALL_TABLES, GIFT_FAMILIES, GIFT_KEYS, armorParts, armorText, bonusColumn, damageOf, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, splitSlots } from '../../scripts/chargen/rules.mjs'
 import { PRICES_TABLE } from '../../scripts/market/prices.mjs'
 import { MAKER_TABLES } from '../../scripts/monsters/monster-maker.mjs'
 import { AILMENT_TABLE } from '../../scripts/sheet/ailment-view.mjs'
@@ -40,9 +40,9 @@ test('a gift key is the start of each word of the name run together', () => {
 })
 
 test('slot markers and damage dice come out of an entry', () => {
-  expect(slotsOf('Tin cup (1)')).toEqual({ text: 'Tin cup', slots: 1 })
-  expect(slotsOf('Big drum (2) with sticks (1)')).toEqual({ text: 'Big drum with sticks', slots: 2 })
-  expect(slotsOf('Lucky pebble')).toEqual({ text: 'Lucky pebble', slots: 0 })
+  expect(splitSlots('Tin cup (1)')).toEqual({ text: 'Tin cup', slots: 1 })
+  expect(splitSlots('Big drum (2) with sticks (1)')).toEqual({ text: 'Big drum with sticks', slots: 2 })
+  expect(splitSlots('Lucky pebble')).toEqual({ text: 'Lucky pebble', slots: 0 })
   expect(damageOf('Ladle (d6 damage) for soup')).toEqual({ text: 'Ladle for soup', damage: 'd6' })
   expect(damageOf('Ladle d4 damage. Long.')).toEqual({ text: 'Ladle Long.', damage: 'd4' })
   expect(damageOf('Ladle')).toEqual({ text: 'Ladle', damage: null })

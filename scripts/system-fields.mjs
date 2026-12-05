@@ -88,9 +88,9 @@ export const worn = i => !EQUIP_TOGGLE || Boolean(i?.system?.equipped)
  * Pure: `items` are item data or Item documents.
  */
 export const giftDieFromItems = items => {
-  const on = (items ?? []).filter(i => i?.type === 'item' && worn(i))
+  const on = (items ?? []).filter(i => i?.type === ITEM_TYPES.gear && worn(i))
   if (!on.some(i => i.system?.giftDie)) return false
-  return !on.some(i => (Number(i.system?.armor) || 0) > 0 && !SHIELD_RE.test(String(i.name ?? '')))
+  return !on.some(isBodyArmor)
 }
 export const TRAUMA = ['box1', 'box2', 'box3']
 
@@ -162,10 +162,10 @@ export const ARMOR_MAX = 3
 export const armorFrom = (items, override = null, { gift = '', level = 1 } = {}) => {
   const set = override !== null && override !== undefined && override !== '' && Number.isFinite(Number(override))
   const armorOf = i => Math.max(0, Math.trunc(Number(i.system.armor)) || 0)
-  const on = (items ?? []).filter(i => i?.type === 'item' && worn(i) && armorOf(i) > 0)
+  const on = (items ?? []).filter(i => i?.type === ITEM_TYPES.gear && worn(i) && armorOf(i) > 0)
   const best = list => list.reduce((n, i) => Math.max(n, armorOf(i)), 0)
-  const shields = on.filter(i => SHIELD_RE.test(String(i.name ?? '')))
-  const body = on.filter(i => !SHIELD_RE.test(String(i.name ?? '')))
+  const shields = on.filter(isShield)
+  const body = on.filter(i => !isShield(i))
   const total = best(body) + best(shields)
   // A Gift's own Armor while she wears no body armor (her shield counts toward it): GIFT_ARMOR.
   const fromGift = body.length ? 0 : giftArmor(gift, level)
@@ -214,7 +214,7 @@ export const isShield = item => item?.type === ITEM_TYPES.gear && SHIELD_RE.test
 /**
  * Whether a thing named as a shield lacks its Armor: no Armor and no damage die (the maintainer's
  * report, 2026-12-04: a shield from her Gift had Armor 0, so it was no armor and had no hand to
- * equip it). Such a thing gets ARMOR_VALUES.shield when made (main.mjs preCreateItem) and once in
+ * equip it). Such a thing gets ARMOR_VALUES.shield when made (documents.mjs, PumpkinItem) and once in
  * old worlds (data/armor-upgrade.mjs upgradeShields).
  */
 export const shieldLacksArmor = item => isShield(item) && !(Number(item.system?.armor) > 0) && !rollFormula(item.system?.roll)

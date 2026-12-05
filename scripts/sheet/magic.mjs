@@ -28,7 +28,7 @@ import { dialogBesideOf } from './host-window.mjs'
 import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
 import { postRollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
-import { bindDicePickers } from './dice-picker.mjs'
+import { bindDicePickers, pickerValue } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
 import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
@@ -122,7 +122,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const leftNow = castDiceLeft(actor, live, source)
   const whyNow = castRefusal(actor, live, source, leftNow)
   if (whyNow) return stop(whyNow)
-  const n = Math.max(1, Math.min(castMax(source, leftNow), Math.round(answer.dice) || 1))
+  const n = pickerValue({ max: castMax(source, leftNow), value: answer.dice })
   const spell = castSpell(live, source, answer.page)
   const roll = await new Roll(`${n}d6`).evaluate()
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))

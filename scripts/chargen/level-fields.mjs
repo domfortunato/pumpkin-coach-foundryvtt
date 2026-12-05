@@ -142,18 +142,5 @@ export const abilityChoices = ({ abilities, own, gifts = [], level, abundant }) 
 /** Her pending levels once `level` is done. */
 export const withoutLevel = (pending, level) => sorted(pending ?? []).filter(l => l !== whole(level))
 
-/**
- * The raises this client wrote: the writing client puts a mark in the update's options
- * (data/models.mjs) and posts the raise's card only for a mark of its own, so another tab of the same
- * user, which receives the same options, posts nothing. `takeRaise` is true once per mark.
- */
-const ownRaises = new Set()
-export const markRaise = () => {
-  const mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  ownRaises.add(mark)
-  return mark
-}
-export const takeRaise = mark => ownRaises.delete(mark)
-
 /** The levels she has worked through once `level` is done. */
 export const withDone = (done, level) => sorted([...(done ?? []), level])

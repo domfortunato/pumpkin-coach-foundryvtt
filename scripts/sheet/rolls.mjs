@@ -9,7 +9,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
 import { D20, attackOutcome, attackVirtue, critFormula, d20Outcome, modeButtons } from './attack.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
-import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
+import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
 import { giftKeysOf, heartGroups, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
@@ -51,7 +51,7 @@ export const pickerField = ({ label, name = 'count', max, value = 1, die = 'd6',
  * Asks how many dice to roll (1 to `max`, 12 at most) on the dice picker, one die picked at first
  * unless `value` says otherwise (the maintainer's ask, 2026-12-04); the count, or null when dismissed.
  */
-export const askCount = async ({ title, label, value = 1, from, max = 12, die = 'd6' } = {}) => {
+const askDice = async ({ title, label, value = 1, from, max = 12, die = 'd6' } = {}) => {
   const top = pickerMax(max)
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(title, from),
@@ -62,7 +62,7 @@ export const askCount = async ({ title, label, value = 1, from, max = 12, die = 
     ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
   })
   if (!result) return null
-  return Math.max(1, Math.min(top, Math.round(Number(result.count) || 1)))
+  return pickerValue({ max: top, value: result.count })
 }
 
 /** Whether the GM's Self-Care award is on (the `self-care-award` world setting): players may set their Self-Care dice. */
@@ -142,7 +142,7 @@ export const rollD20 = async (actor, { from } = {}) => {
 /** A pool of one die size (d4 or d6), as many as asked. */
 export const rollPool = async (actor, die, { count = 1, from } = {}) => {
   if (!/^d\d+$/.test(die)) return null
-  const n = await askCount({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, die, from })
+  const n = await askDice({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, die, from })
   if (!n) return null
   const roll = await new Roll(`${n}${die}`).evaluate()
   await withUndoFor(actor, () => postRollCard(actor, roll, 'pool', { formula: roll.formula }))
@@ -160,7 +160,7 @@ export const rollHeartDice = async (actor, { count, from } = {}) => {
     return null
   }
   const value = Math.min(left, count ?? 1)
-  const n = await askCount({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.HeartDiceAskLeft', { left }), value, max: left, die: 'd4', from })
+  const n = await askDice({ title: L('PUMPKINCOACH.Sheet.Roll.HeartDiceTitle'), label: F('PUMPKINCOACH.Sheet.Roll.HeartDiceAskLeft', { left }), value, max: left, die: 'd4', from })
   if (!n) return null
   const roll = await new Roll(`${n}d4`).evaluate()
   // Kept track of: the dice rolled are spent until a Rest; the card says so, and the change log keeps quiet.
@@ -215,7 +215,7 @@ const askGiftDice = async (actor, { value, max, from }) => {
   })
   if (!result) return null
   const picked = abilities.find(a => a.id === result.ability)
-  return { count: Math.max(1, Math.min(top, Math.round(Number(result.count) || 1))), ability: picked ? { name: picked.name, text: picked.text } : null }
+  return { count: pickerValue({ max: top, value: result.count }), ability: picked ? { name: picked.name, text: picked.text } : null }
 }
 
 /**

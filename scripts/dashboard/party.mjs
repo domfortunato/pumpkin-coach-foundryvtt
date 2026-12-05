@@ -7,18 +7,21 @@
  * things and spells as the sheet does (encumbrance.mjs), against double her RESOLVE, the most she may carry.
  *
  * Bulk buttons act on the ticked rows (the user's pick): an Ailment marked or cleared, and spent
- * Heart Dice and Gift Dice given back. Marking and restoring ask once, naming those they change;
- * clearing does not ask, as the sheet's own boxes do not.
+ * Heart Dice and Gift Dice given back, all but the Self-Care dice (docs/design.md, Heart Dice from
+ * three sources). Marking and restoring ask once, naming those they change; clearing does not ask,
+ * as the sheet's own boxes do not.
  */
-import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, isWorldWriter, mayWriteWorld } from '../constants.mjs'
 import { itemKind, usesOf } from '../chargen/order.mjs'
 import { coinsOf } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { giftKeys, heartKeys, selfCareOpen } from '../sheet/rolls.mjs'
+import { diceUpdate, giftKeys, heartKeys, selfCareOpen } from '../sheet/rolls.mjs'
+import { restPatch } from '../sheet/dice-track.mjs'
+import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
-import { AILMENTS, CARE_HEART, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
+import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
@@ -49,7 +52,7 @@ const makePartyFolder = () => foundry.documents.Folder.create({
  * marked, and a folder the GM deletes later is not made again (the dashboard still offers to).
  */
 export const ensurePartyFolder = async () => {
-  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return null
+  if (!isWorldWriter()) return null
   if (game.settings.get(SYSTEM_ID, SETTINGS.partyFolderMade)) return partyFolder()
   const folder = partyFolder() ?? await makePartyFolder()
   await game.settings.set(SYSTEM_ID, SETTINGS.partyFolderMade, true)
@@ -140,8 +143,14 @@ export const BULK = {
   restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm' }
 }
 
-/** The Heart Dice the bulk "Give back spent dice" gives back: all but the Self-Care dice. */
-const RESTORED = HEART_DICE.filter(k => !CARE_HEART.includes(k))
+/** The Heart Dice the bulk "Give back spent dice" gives back: the Level dice and the Bonus Die, not the Self-Care dice. */
+const RESTORED = [...LEVEL_HEART, BONUS_HEART]
+
+/** What "Give back spent dice" writes to a Princess: her spent RESTORED and Gift Dice unticked; {} when none is spent. */
+const givenBack = system => ({
+  ...diceUpdate('heartDice', restPatch(system.heartDice, RESTORED).patch),
+  ...diceUpdate('giftDice', restPatch(system.giftDice, GIFT_DICE).patch)
+})
 
 const nameList = actors => game.i18n.getListFormatter({ type: 'conjunction' }).format(actors.map(a => a.name))
 
@@ -174,7 +183,7 @@ const confirmIn = (app, title, text) => foundry.applications.api.DialogV2.confir
   classes: ['pumpkin-coach', 'pc-dialog'],
   content: `<p>${foundry.utils.escapeHTML(text)}</p>`,
   rejectClose: false,
-  ...(app.window?.windowId ? { renderOptions: { window: { windowId: app.window.windowId } } } : {})
+  ...dialogBesideOf(app)
 }).then(answer => answer === true)
 
 /**
@@ -296,9 +305,8 @@ export class PartyPage {
     const picked = marchingOrder().filter(a => this.picks.has(a.id))
     const ailment = this.ailment
     // Self-Care dice are left alone: only the GM's next award resets them (the maintainer's ruling, 2026-12-04).
-    const spent = a => [...RESTORED.map(k => a.system.heartDice?.[k]), ...GIFT_DICE.map(k => a.system.giftDice?.[k])].some(Boolean)
     const targets = picked.filter(a => {
-      if (id === 'restoreDice') return spent(a)
+      if (id === 'restoreDice') return Object.keys(givenBack(a.system)).length > 0
       const has = Boolean(a.system.ailments?.[ailment])
       return id === 'markAilment' ? !has : has
     })
@@ -311,12 +319,8 @@ export class PartyPage {
       if (!await confirmIn(this.app, L(spec.label), text)) return 0
     }
     for (const a of targets) {
-      if (id === 'restoreDice') {
-        await a.update(Object.fromEntries([
-          ...RESTORED.map(k => [`system.heartDice.${k}`, false]),
-          ...GIFT_DICE.map(k => [`system.giftDice.${k}`, false])
-        ]))
-      } else await a.update({ [`system.ailments.${ailment}`]: id === 'markAilment' })
+      if (id === 'restoreDice') await a.update(givenBack(a.system))
+      else await a.update({ [`system.ailments.${ailment}`]: id === 'markAilment' })
     }
     return targets.length
   }

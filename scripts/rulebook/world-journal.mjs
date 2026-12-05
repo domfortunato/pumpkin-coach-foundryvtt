@@ -23,7 +23,7 @@
  * the start page for that page's sheet, then opens it as core's own show socket does
  * (`Journal._showEntry` with force: a temporary Observer for that page alone, nothing written).
  */
-import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
+import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, isWorldWriter } from '../constants.mjs'
 import { SOURCES, SOURCE_IDS } from './catalogue.mjs'
 import { WHOLE_BOOK, bookPages, defaultShown, pageFor, pagesTiedTo, pdfPageOf } from './book-pages.mjs'
 import { hashText, sealedBy, stable } from './digest.mjs'
@@ -188,7 +188,7 @@ export const setPageShown = async (uuid, shown) => {
  * (`rulebook-shown`) is set once done, or at once when there is no pack yet (a new pack is made so).
  */
 export const upgradeRulebookShown = async () => {
-  if (!mayWriteWorld() || (game.users.activeGM && game.users.activeGM !== game.user)) return
+  if (!isWorldWriter()) return
   if (game.settings.get(SYSTEM_ID, SETTINGS.rulebookShown)) return
   const pack = rulebookPack()
   if (pack) {
