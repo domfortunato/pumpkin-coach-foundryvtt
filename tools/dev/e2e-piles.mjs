@@ -4,7 +4,8 @@
 // kitchen things; from her Purse they press Drop on one, write where it was left, and confirm: the
 // GM's client moves it into the Dropped Item Pile (made on that first drop, seen by everyone, with the
 // note, in the Party folder), her change log names the player, and the player sees it in the pile,
-// the note beside it, with no Delete; deleting the pile says how many things go with it. Her coins
+// the note beside it, with no Delete, its Edit opening the thing's own sheet, read-only; deleting the
+// pile says how many things go with it. Her coins
 // have no Drop. Given back by the GM, the note stays behind. A pile the GM makes has the stack picture
 // and shows a player only its head; the player cannot take from it, nor drop its things by a forged
 // ask, until the GM gives them Owner, and then a thing taken moves, not copied. Without Query Users a
@@ -114,6 +115,18 @@ try {
       }
     }, { pileId: landed.pileId, itemId: landed.itemId }, { timeout: 10000 })
     p.check(seen?.where === 'under the stairs' && !seen.del && !seen.add, 'the player reads the pile, the note beside the thing, and cannot delete from it or add to it', seen)
+    // Their Edit on its row still opens the thing's own sheet, read-only (pile-sheet.mjs: Edit is no owner's
+    // act, and the render enables it again after core disables every button of a sheet its viewer cannot edit).
+    await player.evaluate((id) => game.actors.get(id).sheet.bringToFront(), landed.pileId)
+    const editClicked = await player.locator(`.pc-pile-sheet[id*="${landed.pileId}"] [data-item-id="${landed.itemId}"] [data-action="itemEdit"]`)
+      .click({ timeout: scaled(10000) }).then(() => true, () => false)
+    const thingSheet = editClicked && await until(player, ({ pileId, itemId }) => {
+      const item = game.actors.get(pileId)?.items.get(itemId)
+      const name = document.querySelector(`.pc-item-sheet[id*="${itemId}"] input[name="name"]`)
+      return item?.sheet?.rendered && name && (item.sheet.isEditable || name.disabled) ? { editable: item.sheet.isEditable, disabled: name.disabled } : null
+    }, { pileId: landed.pileId, itemId: landed.itemId }, { timeout: 10000 })
+    p.check(Boolean(thingSheet) && !thingSheet.editable && thingSheet.disabled, "the player's Edit on the pile's row opens the thing's own sheet, read-only", { editClicked, thingSheet })
+    await player.evaluate(({ pileId, itemId }) => game.actors.get(pileId)?.items.get(itemId)?.sheet.close({ animate: false }), { pileId: landed.pileId, itemId: landed.itemId })
     await player.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), landed.pileId)
 
     // Deleting the pile says how many things go with it; No keeps it.

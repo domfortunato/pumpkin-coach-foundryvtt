@@ -1312,38 +1312,40 @@ change and the content policy, which every note here assumes ("see Content polic
   Gift's Armor, Damage and Wounds, a Mishap follow-up, spent Bonus and Self-Care dice held for her
   player while the award is off, and Heart Dice help between two clients), `items` (the two
   plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
-  on an NPC taken and shown; magic: a grimoire's pages and what each cast spends, her cast's Undo and
-  follow-ups; an NPC's magic: the GM's Gift Dice, a cast with no Undo record or follow-ups, a thing's
-  own dice and Recharge, a scroll spent, Into the grimoire and drops onto it, Sapped, the apron's
-  die, a goodie, and a player's number refused; a built thing's Rulebook page), `market` (stock,
-  Buy, stacking, Take, the GM's price, a "Market: …" table), `give` (accept, decline and take back
-  between two players' clients, a crafted card refused), `piles` (Drop into the Dropped Item Pile and back, a GM's pile shown to a player
-  only once given Owner, a forged ask and a missing Query Users permission refused, the switch; a
-  forged ask to drop a spell, or one with the switch off, refused; a pile token's tracked attributes;
-  a chest's unlinked token as its own heap, for a canvas drop and a drop on its sheet; a pile's spell
-  written into her grimoire only once she owns it),
-  `changelog` (the change log between two clients), `dashboard` (the GM's dashboard: its button, the
-  Party page's rows and bulk acts, the Tables page's rolls and shows) and `undo` (the GM's Undo on a
-  player's cards: a Gift Dice roll, a Rest, damage applied from a card, a value changed since left
-  as it is; two writes in one action; a value written over, or the card deleted, while the GM is
-  asked; a record the player rewrote refused whole; a Mishap Ailment follow-up's own card and its
-  button back; the dialog naming the Princesses it changes, as text). `lib.mjs` holds their helpers
-  (Linemap's and Base Knavery's pattern: one line per check, a summary line, a watchdog, `PROBE_TAG`
-  on everything made; `until()` and `watchWithin()` scale their own timeouts by the run's time
-  scale, as `globalThis.__pcUntil` does for code inside `page.evaluate`, which cannot reach Node's
-  helpers (`pageHelpers`, installed on every page by `joinAs`); only Playwright's waits take
-  `scaled(n)`, so a caller of the others passes a bare number; a poll for the card an action posts
-  tests message ids against a mark of the log taken on the polling page before the action
-  (`markMessages()`, or the same id list taken inline), not a time, which the server stamps by its
-  own clock; only a cleanup's backstop goes by time, and the hotbar attack's poll and a read in the
-  same evaluate as its action still count cards or read the log's tail). `settle-world.mjs` readies
-  a probe world: it checks that the world runs this system, points each book's setting at the GM's
-  PDF in the `pumpkin-coach` data folder, builds the tables, the books' characters and their magic
-  items through the import window when any is missing, and the Rulebook compendium when the world
-  has none, then waits until the world stops changing. It refuses a world that still holds a probe's
-  leftovers. **The probes need the GM's PDFs on the server they run against, and print counts and
-  keys only, never a row** (Content policy); invented rows (kitchen things) where a probe makes a
-  table of its own.
+  on an NPC taken and shown; an NPC row's Edit for an Observer (the thing's own sheet, read-only; no
+  Delete, a forged one asking nothing) and its Post and Delete for the GM; magic: a grimoire's pages
+  and what each cast spends, her cast's Undo and follow-ups; an NPC's magic: the GM's Gift Dice, a
+  cast with no Undo record or follow-ups, a thing's own dice and Recharge, a scroll spent, Into the
+  grimoire and drops onto it, Sapped, the apron's die, a goodie, and a player's number refused; a
+  built thing's Rulebook page), `market` (stock, Buy, stacking, Take, the GM's price, a "Market: …"
+  table), `give` (accept, decline and take back between two players' clients, a crafted card
+  refused), `piles` (Drop into the Dropped Item Pile and back, a player's Edit on its row opening
+  the thing's own sheet read-only, a GM's pile shown to a player only once given Owner, a forged ask
+  and a missing Query Users permission refused, the switch; a forged ask to drop a spell, or one
+  with the switch off, refused; a pile token's tracked attributes; a chest's unlinked token as its
+  own heap, for a canvas drop and a drop on its sheet; a pile's spell written into her grimoire only
+  once she owns it), `changelog` (the change log between two clients), `dashboard` (the GM's
+  dashboard: its button, the Party page's rows and bulk acts, the Tables page's rolls and shows) and
+  `undo` (the GM's Undo on a player's cards: a Gift Dice roll, a Rest, damage applied from a card, a
+  value changed since left as it is; two writes in one action; a value written over, or the card
+  deleted, while the GM is asked; a record the player rewrote refused whole; a Mishap Ailment
+  follow-up's own card and its button back; the dialog naming the Princesses it changes, as text).
+  `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per check, a summary
+  line, a watchdog, `PROBE_TAG` on everything made; `until()` and `watchWithin()` scale their own
+  timeouts by the run's time scale, as `globalThis.__pcUntil` does for code inside `page.evaluate`,
+  which cannot reach Node's helpers (`pageHelpers`, installed on every page by `joinAs`); only
+  Playwright's waits take `scaled(n)`, so a caller of the others passes a bare number; a poll for
+  the card an action posts tests message ids against a mark of the log taken on the polling page
+  before the action (`markMessages()`, or the same id list taken inline), not a time, which the
+  server stamps by its own clock; only a cleanup's backstop goes by time, and the hotbar attack's
+  poll and a read in the same evaluate as its action still count cards or read the log's tail).
+  `settle-world.mjs` readies a probe world: it checks that the world runs this system, points each
+  book's setting at the GM's PDF in the `pumpkin-coach` data folder, builds the tables, the books'
+  characters and their magic items through the import window when any is missing, and the Rulebook
+  compendium when the world has none, then waits until the world stops changing. It refuses a world
+  that still holds a probe's leftovers. **The probes need the GM's PDFs on the server they run
+  against, and print counts and keys only, never a row** (Content policy); invented rows (kitchen
+  things) where a probe makes a table of its own.
 - `tests/unit/`: vitest on invented fixtures (`npm test`). `tests/unit/stand-ins.mjs` holds what
   several suites share: the invented chargen world and fake services, enough of Foundry's fields to
   build the data models (`loadModels()`, which sets `foundry` only when it is called, so importing

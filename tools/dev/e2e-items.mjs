@@ -20,7 +20,10 @@
 // from a forged flag, and double 3s sap them; the apron gives them the extra die until body armor; the
 // GM's "+" gives them the extra die and its "−" takes it away, its tick with it; a goodie is eaten with no
 // record. A player who owns them sees no number and no toggle, the block only once they have dice, and
-// their crafted number and grant are dropped, a forged toggle doing nothing. Invented names only.
+// their crafted number and grant are dropped, a forged toggle doing nothing. An Observer of theirs opens
+// a thing's own sheet, read-only, from its row's Edit, and has no Delete or Post (a Delete forged asks
+// nothing); the GM's Post on a row speaks that thing's card as them, and the GM's Delete asks, then takes
+// that thing away and no other. Invented names only.
 import { PROBE_TAG, closeRulebook, dismissChrome, ensureRulebook, forceSetting, markMessages, messagesSince, probe, probeUser, rulebookOpenAt, scaled, sweep, systemScript, until, watchWithin, withDice } from './lib.mjs'
 
 // A second client and a dozen casts besides the Princess's: a long run.
@@ -880,6 +883,95 @@ try {
   }, cook.id, { timeout: 10000 })
   p.check(playerExtra?.boxes === 3 && !playerExtra.toggle && !playerExtra.lock && extraHeld?.granted === true,
     "a player who owns them sees the GM's extra die as a box of theirs with no toggle; a toggle forged and pressed does nothing, and a grant slipped into their form is dropped while the tick beside it is written", { playerExtra, extraHeld })
+
+  // A row's Edit, Post and Delete (npc-sheet.mjs): a throwaway who is no Princess with two things, the
+  // player above given Observer on them. Their sheet is read-only for that player: a row's Edit still
+  // opens the thing's own sheet, read-only, and there is no Delete or Post (row-edit.hbs draws Delete
+  // for an editor only); a Delete forged into the row and pressed asks nothing. The GM's Post speaks
+  // the thing's card as them; the GM's Delete asks first, and its Yes takes that thing away, no other.
+  const pantry = await page.evaluate(async ({ tag, user }) => {
+    const actor = await foundry.documents.Actor.create({
+      name: `Pantry Maid ${tag}`,
+      type: 'npc',
+      ownership: { [user]: foundry.CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
+      items: [{ name: `Butter Knife ${tag}`, type: 'item' }, { name: `Pie Tin ${tag}`, type: 'item' }]
+    })
+    const of = (name) => actor.items.find(i => i.name === `${name} ${tag}`)?.id ?? null
+    return { id: actor.id, knife: of('Butter Knife'), tin: of('Pie Tin') }
+  }, { tag: PROBE_TAG, user: cookOwner.id })
+  const pantryReached = await until(player, (id) => Boolean(game.actors.get(id)) || null, pantry.id, { timeout: 10000 })
+  if (pantryReached) await player.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), pantry.id)
+  const viewed = await until(player, ({ id, knife }) => {
+    const root = document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
+    const row = root?.querySelector(`.pc-npc-item[data-item-id="${knife}"]`)
+    // Core disables every field of a sheet its viewer cannot edit as the render ends, and the sheet then
+    // enables its Edit buttons again: the name box disabled says both have run.
+    if (!row || !root.querySelector('input[name="name"]')?.disabled) return null
+    const edit = row.querySelector('[data-action="itemEdit"]')
+    const del = row.querySelector('[data-action="itemDelete"]')
+    return {
+      editable: game.actors.get(id).sheet.isEditable,
+      edit: Boolean(edit) && !edit.disabled,
+      del: del ? (del.disabled ? 'disabled' : 'live') : 'none',
+      post: Boolean(row.querySelector('[data-action="itemPost"]'))
+    }
+  }, { id: pantry.id, knife: pantry.knife }, { timeout: 10000 })
+  p.check(viewed && !viewed.editable && viewed.edit, "an Observer of an NPC has a live Edit on a thing's row, the sheet read-only for them", { pantryReached, viewed })
+  p.check(viewed && viewed.del !== 'live' && !viewed.post, "an Observer of an NPC has no live Delete and no Post on a thing's row", viewed)
+  const forgedDelete = await player.evaluate(async ({ id, knife }) => {
+    const row = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-item[data-item-id="${knife}"]`)
+    if (!row) return null
+    const dialogs = () => document.querySelectorAll('.application.dialog').length
+    const had = dialogs()
+    const forged = document.createElement('button')
+    forged.type = 'button'
+    forged.dataset.action = 'itemDelete'
+    row.append(forged)
+    forged.click()
+    const asked = Boolean(await globalThis.__pcUntil(() => dialogs() > had, 2000))
+    forged.remove()
+    return { asked, kept: game.actors.get(id).items.has(knife) }
+  }, { id: pantry.id, knife: pantry.knife })
+  if (forgedDelete?.asked) await player.locator('.application.dialog button[data-action="no"]').last().click().catch(() => {})
+  p.check(forgedDelete && !forgedDelete.asked && forgedDelete.kept, "a Delete forged into an Observer's row of an NPC and pressed asks nothing and deletes nothing", forgedDelete)
+  if (pantryReached) await player.evaluate((id) => game.actors.get(id).sheet.bringToFront(), pantry.id)
+  const editClicked = await player.locator(`.pc-npc-sheet[id*="${pantry.id}"] [data-item-id="${pantry.knife}"] [data-action="itemEdit"]`)
+    .click({ timeout: scaled(10000) }).then(() => true, () => false)
+  const knifeSheet = editClicked && await until(player, ({ id, knife }) => {
+    const item = game.actors.get(id)?.items.get(knife)
+    const name = document.querySelector(`.pc-item-sheet[id*="${knife}"] input[name="name"]`)
+    return item?.sheet?.rendered && name && (item.sheet.isEditable || name.disabled) ? { editable: item.sheet.isEditable, disabled: name.disabled } : null
+  }, { id: pantry.id, knife: pantry.knife }, { timeout: 10000 })
+  p.check(Boolean(knifeSheet) && !knifeSheet.editable && knifeSheet.disabled, "an Observer's Edit on an NPC's row opens the thing's own sheet, read-only", { editClicked, knifeSheet })
+  await player.evaluate(async ({ id, knife }) => {
+    const a = game.actors.get(id)
+    await a?.items.get(knife)?.sheet.close({ animate: false })
+    await a?.sheet.close({ animate: false })
+  }, { id: pantry.id, knife: pantry.knife })
+
+  await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), pantry.id)
+  const pantrySheet = page.locator(`.pc-npc-sheet[id*="${pantry.id}"]`)
+  await pantrySheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+  const postMark = await markMessages(page)
+  await pantrySheet.locator(`[data-item-id="${pantry.knife}"] [data-action="itemPost"]`).click()
+  const posted = await until(page, ({ id, knife, mark }) => {
+    const m = game.messages.contents.find(x => !mark.includes(x.id) && x.getFlag('pumpkin-coach', 'item'))
+    return m ? { speaker: m.speaker?.actor === id, item: m.getFlag('pumpkin-coach', 'item') === game.actors.get(id)?.items.get(knife)?.uuid } : null
+  }, { id: pantry.id, knife: pantry.knife, mark: postMark }, { timeout: 10000 })
+  p.check(posted?.speaker && posted.item, "the GM's Post on an NPC's row posts that thing's card, spoken as them", posted)
+  await pantrySheet.locator(`[data-item-id="${pantry.tin}"] [data-action="itemDelete"]`).click()
+  const yes = page.locator('.application.dialog button[data-action="yes"]').last()
+  const asked = await yes.waitFor({ state: 'visible', timeout: scaled(10000) }).then(() => true, () => false)
+  const heldWhileAsked = await page.evaluate(({ id, tin }) => game.actors.get(id).items.has(tin), { id: pantry.id, tin: pantry.tin })
+  if (asked) await yes.click()
+  const deleted = asked && await until(page, ({ id, knife, tin }) => {
+    const a = game.actors.get(id)
+    const row = (item) => Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"]`))
+    return a && !a.items.has(tin) && !row(tin) ? { knife: a.items.has(knife), knifeRow: row(knife) } : null
+  }, { id: pantry.id, knife: pantry.knife, tin: pantry.tin }, { timeout: 10000 })
+  p.check(asked && heldWhileAsked && Boolean(deleted) && deleted.knife && deleted.knifeRow,
+    "the GM's Delete on an NPC's row asks first, and its Yes takes that thing away, its row with it, and no other", { asked, heldWhileAsked, deleted })
+  await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), pantry.id)
 
   // A thing built from a book: the title bar's book shows its Rulebook page at its own page.
   const pages = await ensureRulebook(page)
