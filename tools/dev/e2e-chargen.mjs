@@ -191,12 +191,15 @@ try {
     if (!a) return null
     const last = Math.max(0, ...a.items.map(i => i.sort ?? 0))
     const made = await a.createEmbeddedDocuments('Item', things)
-    const sorts = made.map(i => i.sort)
+    // Read by name in the batch's order: the order core hands the made things back in is its own.
+    const sorts = things.map(t => made.find(i => i.name === t.name)?.sort)
     const out = {
       n: made.length,
-      inOrder: made.every((i, k) => i.name === things[k].name),
+      returned: made.map(i => i.name.slice(tag.length + 1)),
+      all: sorts.every(s => typeof s === 'number'),
       bottom: sorts[0] > last,
       rising: sorts.every((s, k) => k === 0 || s > sorts[k - 1]),
+      byBatch: sorts,
       shield: { character: armored(made) },
       sorts: {}
     }
@@ -210,7 +213,7 @@ try {
     }
     return out
   }, { id: ids[0], tag: PROBE_TAG, fieldsJs: systemScript('system-fields.mjs') })
-  p.check(batch?.n === 4 && batch.inOrder && batch.bottom && batch.rising, "things made at once on a Princess land at the bottom of her list, rising in the batch's own order", batch)
+  p.check(batch?.n === 4 && batch.all && batch.bottom && batch.rising, "things made at once on a Princess land at the bottom of her list, rising in the batch's own order", batch)
   p.check(['npc', 'pile'].every(t => batch?.sorts[t]?.length === 4 && batch.sorts[t].every(s => s === 0)), "on an NPC and an Item Pile things made at once keep core's sort, 0: the bottom place is a Princess's alone", batch?.sorts)
   p.check(batch && ['character', 'npc', 'pile'].every(t => batch.shield[t] === true), "a thing named as a shield, made with no Armor, takes a shield's Armor on a Princess, an NPC and a pile, and the other things of its batch none", batch?.shield)
 
