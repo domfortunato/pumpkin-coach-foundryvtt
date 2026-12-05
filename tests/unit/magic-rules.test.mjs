@@ -2,7 +2,7 @@
 // kinds (chargen/order.mjs), the change log's magic entries (changelog/audit.mjs) and the spell card
 // (sheet/roll-cards.mjs). Invented kitchen spells, never the book's.
 import { describe, expect, test } from 'vitest'
-import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
+import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
 import { giftDieFromItems, hasExtra } from '../../scripts/system-fields.mjs'
 import { itemKind, usesOf } from '../../scripts/chargen/order.mjs'
 import { itemEntries, lineOf, stashItem } from '../../scripts/changelog/audit.mjs'
@@ -27,6 +27,18 @@ describe('how a thing casts', () => {
 
   test('own dice win over a grimoire: a relic that is also a book casts with its own', () => {
     expect(castSource(thing({ grimoire: true, magic: { dice: 1 } }))).toBe('own')
+  })
+
+  test('a grimoire and a thing with its own dice hold pages; a goodie, a spell, a plain thing or nothing does not', () => {
+    expect(takesPages(thing({ grimoire: true }))).toBe(true)
+    expect(takesPages(thing({ magic: { dice: 2 } }))).toBe(true)
+    expect(takesPages(thing({ grimoire: true, magic: { dice: 1 } }))).toBe(true)
+    expect(takesPages(thing({ goodie: { dice: 2, sum: 7 } }, 'Honey Bun'))).toBe(false)
+    expect(takesPages(spell('Whisk Away'))).toBe(false)
+    expect(takesPages(spell('Whisk Away', { scroll: true }))).toBe(false)
+    expect(takesPages(thing())).toBe(false)
+    expect(takesPages({ type: 'feature', system: { grimoire: true } })).toBe(false)
+    expect(takesPages(null)).toBe(false)
   })
 
   test('a thing has 0 to 4 dice of its own, ticked in the first boxes', () => {

@@ -25,7 +25,7 @@ import { ALL_SPECS } from '../rulebook/catalogue.mjs'
 import { sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
+import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
 import { postRollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers, pickerValue } from './dice-picker.mjs'
@@ -113,7 +113,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const left = castDiceLeft(actor, item, source)
   const why = castRefusal(actor, item, source, left)
   if (why) return stop(why)
-  const pages = source === 'grimoire' || source === 'own' ? pagesOf(item) : []
+  const pages = takesPages(item) ? pagesOf(item) : []
   const answer = await askCast(actor, item, { source, pages, max: castMax(source, left), from })
   if (!answer) return null
   // The dialog is not modal: read the thing again, and what it has left.

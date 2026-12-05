@@ -9,21 +9,15 @@
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
-import { canGive, giveEnabled, offerFromDrop, offerItem } from '../give/offer.mjs'
+import { canGive, giveEnabled, offerFromDrop } from '../give/offer.mjs'
 import { DROP_NOTE_FLAG, PILE_TYPES } from '../piles/pile-rules.mjs'
 import { isDroppedPile, moveOntoPile, refuseNoSource } from '../piles/pile.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
-import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
-import { dialogClasses } from './theme.mjs'
 import { watchMore } from './more-below.mjs'
+import { editable, itemCreateOf, itemDelete, itemEdit, itemGive } from './sheet-actions.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
-
-const editable = fn => function (event, target) {
-  if (!this.isEditable) return undefined
-  return fn.call(this, event, target)
-}
 
 export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
@@ -32,10 +26,11 @@ export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     window: { resizable: true },
     form: { submitOnChange: true },
     actions: {
-      itemCreate: editable(PileSheet.#onItemCreate),
-      itemEdit: PileSheet.#onItemEdit,
-      itemDelete: editable(PileSheet.#onItemDelete),
-      itemGive: editable(PileSheet.#onItemGive)
+      // The row actions the Princess and NPC sheets share (sheet-actions.mjs); Create makes a thing only.
+      itemCreate: editable(itemCreateOf([ITEM_TYPES.gear])),
+      itemEdit,
+      itemDelete: editable(itemDelete),
+      itemGive: editable(itemGive)
     }
   }
 
@@ -124,30 +119,5 @@ export class PileSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     // A thing on a compendium actor is copied, never moved out of the pack.
     if (this.actor.isOwner) return moveOntoPile(item, this.actor, { copy: Boolean(from?.pack) })
     return canGive(item) ? offerFromDrop(this.actor, item, { from: this }) : null
-  }
-
-  #itemOf (target) {
-    return this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId)
-  }
-
-  static async #onItemCreate () {
-    const name = game.i18n.format('DOCUMENT.New', { type: game.i18n.localize(`TYPES.Item.${ITEM_TYPES.gear}`) })
-    const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type: ITEM_TYPES.gear }])
-    if (item) renderSheetFrom(item, this)
-  }
-
-  static #onItemEdit (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) renderSheetFrom(item, this)
-  }
-
-  static #onItemDelete (_event, target) {
-    return this.#itemOf(target)?.deleteDialog({ classes: dialogClasses(this.actor), ...dialogBesideOf(this) })
-  }
-
-  /** Give: the GM hands a thing back to a Princess (give/offer.mjs). */
-  static #onItemGive (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return offerItem(item, { from: this })
   }
 }

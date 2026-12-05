@@ -104,7 +104,7 @@ export const refreshPortraits = async () => {
   }
 }
 
-/** The settings, registered with the system's sheet (main.mjs). */
+/** The settings, registered among the system's own (settings.mjs), between the sheet's and Abundant Gifts. */
 export const registerPortraitSettings = () => {
   game.settings.register(SYSTEM_ID, SETTINGS.portraitFolder, {
     name: 'PUMPKINCOACH.Settings.PortraitFolder',

@@ -99,7 +99,11 @@ change and the content policy, which every note here assumes ("see Content polic
     only while a row casts, so a monster with no magic looks as before. A spent scroll's tip is its
     own (the Purse's speaks of a + a scroll has not got). The chips' tips speak of the character, not
     of her. A spell dropped onto a grimoire's or a magic thing's row is written in (`writeIn`, with
-    its rules on where the spell may come from), as on her Purse.
+    its rules on where the spell may come from), as on her Purse; which rows take one is one pure
+    rule, `takesPages` (`magic-rules.mjs`), which the cast's page picker reads too. Both sheets name
+    the same action handlers (`sheet/sheet-actions.mjs`, refactor, 2026-12-05: the row's Create,
+    Edit, Delete, Post, Roll, cast, recharge and Into the grimoire, the d20, the curse roll and the
+    import), each with the guard it had; her extra-die toggle and the NPC's stay each sheet's own.
   - **Casting is hers** (`castFrom`, unchanged in its rules): their Gift Dice, Sapped and the
     `track-dice` setting read as hers; a relic's own dice, a scroll's one die and a goodie behave
     the same. Three differences: **no Undo record** (`withUndoFor`, for the cast and a goodie eaten:
@@ -1190,9 +1194,18 @@ change and the content policy, which every note here assumes ("see Content polic
 - `system.json`: the manifest (types and their HTML fields); `scripts/data/models.mjs`: the data
   models; `scripts/documents.mjs`: the Actor and Item classes; `fonts/`, `art/lydia-comer/`,
   `assets/compatible/`: the faces, the portraits, the publisher's compatibility logos.
-- `scripts/main.mjs`: entry; the documents, models and sheets; the world settings (a path and a page offset per book, the generator's
-  two switches), the settings menu and the button at the foot of the Rollable Tables sidebar that
-  open the import window; `game.pumpkinCoach`
+- `scripts/main.mjs`: entry; the documents, models and sheets; at `init`, the settings
+  (`settings.mjs`) and then each feature's hooks and queries (the tab marks first, before the hooks
+  that ask which tab made a change); at `ready`, the one-time upgrades and `game.pumpkinCoach`; the
+  chat cards' bindings, the canvas and hotbar drops, and the buttons at the foot of the Rollable
+  Tables sidebar (the import window) and the Actors sidebar (the generator, the marketplace)
+- `scripts/settings.mjs`: the world and client settings and the two settings menus (the import,
+  the guide), registered in the order the settings window lists them, with the switches' redraws
+  (`redrawSheets`, `redrawFeature`) and the `i18nInit` fill of the giving and piles hints. A world
+  switch goes through `toggle` and a hidden record through `record`, each language key written
+  out whole so `tests/unit/lang.test.mjs` checks it; a key a setting does not have is left out
+  rather than set to undefined, since core keeps the object as given. The portrait settings stay
+  in `portraits/folder.mjs` (Air Bladder's, ported), called at their place in the order.
 - `scripts/rulebook/catalogue.mjs`: the books (`SOURCES`) and where the eighteen character-creation
   tables are (structure only, see Content policy), plus `ALL_SPECS`, which adds the Gifts' own
   tables from `gifts.mjs` (the eleven spreads, the two shared tables and the three per-Gift
@@ -1234,9 +1247,18 @@ change and the content policy, which every note here assumes ("see Content polic
   `missingTables`, `createPrincess` and `createBlankPrincess`;
   `generator-app.mjs` and `templates/chargen.hbs`: the Create a Princess window;
   `templates/chargen-card.hbs`: the card.
-- `scripts/sheet/`: the Princess sheet. `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the
-  rails (`tab-rail.mjs`: the pages and the dice, their side and placing), head, Virtues, Gifts,
-  Purse, Story, Special, and the foot (the Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
+- `scripts/sheet/`: the Princess sheet, and the NPC's and the pile's. `princess-sheet.mjs`: the
+  `ActorSheetV2` class (parts: the rails (`tab-rail.mjs`: the pages and the dice, their side and
+  placing), head, Virtues, Gifts, Purse, Story, Special, and the foot (the Theme, the notice and
+  the pumpkin); `templates/sheet/*.hbs`); `npc-sheet.mjs` and `pile-sheet.mjs`: the NPC's and the
+  pile's (`templates/npc-sheet.hbs`, `templates/pile-sheet.hbs`); `sheet-actions.mjs`: the actions
+  the three share (the editable guard, a row's item, Create, Edit, Delete, Post, Roll, Give, the
+  cast, the recharge, Into the grimoire, the d20, the curse roll and the import), each sheet
+  naming them with its own guards; it imports no sheet module, since a sheet reads them as its
+  class is defined; `item-rows.mjs` (pure): the part of a things row the Purse and the NPC sheet
+  share (`magicRow`); `magic.mjs`: casting, a spell written into a thing, a page taken out, a
+  recharge; `magic-rules.mjs` (pure): magic's rules (`castSource`, `takesPages`, the dice left,
+  the refusals, the pages); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
   GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `curse-view.mjs` (pure) and
   `curses.mjs`: the curses fold and chip, the tick and the random curse (`templates/sheet/curses.hbs`,
   a partial both actor sheets draw), and `SHEET_PARTIALS`, the sheets' partials loaded at init: the
@@ -1548,8 +1570,8 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   false; `#guardHeartDice` still holds a crafted form, over the same list (`HELD_HEART` in the
   sheet). An unspent die stays as it was (a player may still spend it by hand), and a GM's boxes are
   never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
-  `main.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes core
-  disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
+  `settings.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes
+  core disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
   whether that look should change (a live trial of a lock on each die, or the plain spent look,
   was offered), the maintainer kept it as built (2026-12-04).
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
@@ -2156,6 +2178,13 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
   on its Fatigue route).
 - **One switch**, "Item piles and Drop" (one setting per feature), on by default; its hint names
   Query Users as Giving's does.
+- **The pile sheet's row actions are the actor sheets'** (refactor, 2026-12-05): the editable
+  guard, a row's item, and Create, Edit, Delete and Give come from `sheet/sheet-actions.mjs`, as Air
+  Bladder's one actor sheet class serves its container too: Edit unguarded (an Observer opens a
+  thing's sheet read-only), Create, Delete and Give for an owner, and Create makes a thing only.
+  Its rows draw no pages, so the shared row lookup, which reads a page's `data-page-of` too, finds
+  the same rows. Its drop and drag rules (`_onDropItem`, `_canDragStart`, `_canDragDrop`) and
+  their reasons above stay its own.
 
 ## Releasing
 

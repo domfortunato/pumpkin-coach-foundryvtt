@@ -148,7 +148,7 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#filterRows()
     })
     for (const input of el.querySelectorAll('input.pc-market-price-input')) {
-      // The setting's onChange draws every open shop again (main.mjs), this one too; the box keeps focus by its name.
+      // The setting's onChange draws every open shop again (settings.mjs), this one too; the box keeps focus by its name.
       input.addEventListener('change', () => setPrice(input.dataset.name, input.value))
     }
   }

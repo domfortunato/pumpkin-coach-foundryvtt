@@ -36,6 +36,13 @@ export const castSource = item => {
   return null
 }
 
+/**
+ * Whether a thing holds pages: a grimoire, or a thing with Gift Dice of its own (castSource names
+ * those for the `item` type only), so a spell dropped onto its row is written in and a cast from it
+ * picks one.
+ */
+export const takesPages = item => ['grimoire', 'own'].includes(castSource(item))
+
 /** How many Gift Dice of its own a thing has: 0 to 4. */
 export const ownDiceOf = item => Math.max(0, Math.min(MAX_OWN_DICE, Math.round(Number(item?.system?.magic?.dice) || 0)))
 

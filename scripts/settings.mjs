@@ -1,0 +1,200 @@
+/* global foundry, game, ui, Hooks */
+/**
+ * The system's settings and its two settings menus, registered at init (main.mjs) in the order the
+ * Configure Settings window lists them: the world's switches, one per feature (docs/design.md, One
+ * on/off setting per feature), the GM's books, each user's own preferences for the sheet, and the
+ * records the system keeps for itself. A switch's onChange draws again what reads it.
+ */
+import { SYSTEM_ID, SETTINGS } from './constants.mjs'
+import { SOURCES } from './rulebook/catalogue.mjs'
+import { ImportApp } from './rulebook/import-app.mjs'
+import { POPOUT } from './sheet/popout.mjs'
+import { PrincessSheet } from './sheet/princess-sheet.mjs'
+import { DEFAULT_RAIL_SIDE, RAIL, placeEveryRail } from './sheet/tab-rail.mjs'
+import { syncTooltips } from './sheet/tooltips.mjs'
+import { redrawOfferCards } from './give/offer.mjs'
+import { MARKET_ID } from './market/market-app.mjs'
+import { mayShop } from './market/market.mjs'
+import { GuideApp } from './welcome/guide-app.mjs'
+import { launcher } from './menu-launcher.mjs'
+import { registerPortraitSettings } from './portraits/folder.mjs'
+import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshParty } from './dashboard/dashboard-app.mjs'
+
+// The giving switch's hint names core's permission in the user's language, once the languages are loaded.
+Hooks.once('i18nInit', () => {
+  for (const key of [SETTINGS.give, SETTINGS.piles]) {
+    const setting = game.settings.settings.get(`${SYSTEM_ID}.${key}`)
+    if (setting) setting.hint = game.i18n.format(setting.hint, { permission: game.i18n.localize('PERMISSION.QueryUser') })
+  }
+})
+
+/** Open Princess sheets draw again: a switch they read has changed. */
+const redrawSheets = () => {
+  for (const app of foundry.applications.instances.values()) if (app instanceof PrincessSheet) app.render()
+}
+
+/**
+ * A switch the sheets' buttons, the Actors sidebar and the shop read has changed: all draw again, and an
+ * open shop that this user may no longer use closes (review #5: open sheets kept a dead wand or shop
+ * button until something else drew them).
+ */
+const redrawFeature = () => {
+  ui.actors?.render()
+  redrawSheets()
+  const market = foundry.applications.instances.get(MARKET_ID)
+  if (market && mayShop()) market.render()
+  else market?.close()
+}
+
+/**
+ * A world switch in the settings window, under its name and hint (each key written out whole, so
+ * tests/unit/lang.test.mjs checks it). Core keeps the object as given, so a key a switch does not
+ * have is left out rather than set to undefined.
+ */
+const toggle = (key, name, hint, { initial = true, restricted, onChange } = {}) => {
+  const config = { name, hint, scope: 'world', config: true, type: Boolean, default: initial }
+  if (restricted !== undefined) config.restricted = restricted
+  if (onChange) config.onChange = onChange
+  game.settings.register(SYSTEM_ID, key, config)
+}
+
+/** A world value kept out of the settings window, with an onChange only where it has one. */
+const record = (key, type, initial, onChange) => {
+  const config = { scope: 'world', config: false, type, default: initial }
+  if (onChange) config.onChange = onChange
+  game.settings.register(SYSTEM_ID, key, config)
+}
+
+export const registerSettings = () => {
+  // The generator (chargen/create.mjs): its switch, and whether players may use it.
+  toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: redrawFeature })
+  toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', { initial: false, onChange: redrawFeature })
+  // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
+  for (const source of Object.values(SOURCES)) {
+    game.settings.register(SYSTEM_ID, source.settings.pdf, {
+      name: `PUMPKINCOACH.Settings.${source.lang}Pdf`,
+      hint: `PUMPKINCOACH.Settings.${source.lang}PdfHint`,
+      scope: 'world',
+      config: true,
+      type: String,
+      filePicker: 'text',
+      default: ''
+    })
+    game.settings.register(SYSTEM_ID, source.settings.offset, {
+      name: `PUMPKINCOACH.Settings.${source.lang}Offset`,
+      hint: 'PUMPKINCOACH.Settings.OffsetHint',
+      scope: 'world',
+      config: true,
+      type: Number,
+      range: { min: 0, max: 20, step: 1 },
+      default: source.offset
+    })
+  }
+  // Each user's own: the sheet's tooltips (sheet/tooltips.mjs), its pop-out (sheet/popout.mjs) and its rail's side (sheet/tab-rail.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.sheetTooltips, {
+    name: 'PUMPKINCOACH.Settings.SheetTooltips',
+    hint: 'PUMPKINCOACH.Settings.SheetTooltipsHint',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: syncTooltips
+  })
+  game.settings.register(SYSTEM_ID, SETTINGS.sheetPopout, {
+    name: 'PUMPKINCOACH.Settings.SheetPopout',
+    hint: 'PUMPKINCOACH.Settings.SheetPopoutHint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: Object.fromEntries(Object.values(POPOUT).map(v => [v, `PUMPKINCOACH.Settings.SheetPopoutChoice.${v}`])),
+    default: POPOUT.never
+  })
+  game.settings.register(SYSTEM_ID, SETTINGS.sheetRail, {
+    name: 'PUMPKINCOACH.Settings.SheetRail',
+    hint: 'PUMPKINCOACH.Settings.SheetRailHint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: Object.fromEntries(Object.values(RAIL).map(v => [v, `PUMPKINCOACH.Settings.SheetRailChoice.${v}`])),
+    default: DEFAULT_RAIL_SIDE,
+    // Nothing re-renders: the open rails move to the new side (a class on the frame).
+    onChange: placeEveryRail
+  })
+  // The GM's portrait folder for the sheet's portrait picker (portraits/; Air Bladder's, ported).
+  registerPortraitSettings()
+  // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
+  toggle(SETTINGS.abundantGifts, 'PUMPKINCOACH.Settings.AbundantGifts', 'PUMPKINCOACH.Settings.AbundantGiftsHint', { initial: false, restricted: true, onChange: redrawSheets })
+  // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): switched on the dashboard's Party
+  // page, not in the settings menu. While on, players set their Princesses' Self-Care Heart Dice.
+  record(SETTINGS.selfCareAward, Boolean, false, () => {
+    redrawSheets()
+    refreshParty()
+  })
+  // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that
+  // showed 4 to 6, a Heart Dice roll the dice rolled, and the sheet gains Rest and Picnic.
+  toggle(SETTINGS.trackDice, 'PUMPKINCOACH.Settings.TrackDice', 'PUMPKINCOACH.Settings.TrackDiceHint', { restricted: true, onChange: redrawSheets })
+  // Encumbrance (the maintainer's ask, 2026-12-04; encumbrance.mjs): the Purse's note and count against
+  // her RESOLVE, the Encumbered chip, and Weary ticked and unticked by her load.
+  toggle(SETTINGS.encumbrance, 'PUMPKINCOACH.Settings.Encumbrance', 'PUMPKINCOACH.Settings.EncumbranceHint', { restricted: true, onChange: redrawSheets })
+  // Damage and Wounds (the maintainer's ask, 2026-12-04; sheet/damage.mjs): the Game Master applies a
+  // damage card to Princesses, a fall to 0 rolls on the Wounded table, healing and first aid change
+  // Heart Points, and an Ailment sets its Virtue's tests to disadvantage.
+  toggle(SETTINGS.damage, 'PUMPKINCOACH.Settings.Damage', 'PUMPKINCOACH.Settings.DamageHint', {
+    restricted: true,
+    onChange: () => {
+      redrawSheets()
+      ui.chat?.render()
+      // An open dashboard gains or loses its Damage page (dashboard/dashboard-app.mjs).
+      refreshDamagePage()
+    }
+  })
+  game.settings.registerMenu(SYSTEM_ID, 'import', {
+    name: 'PUMPKINCOACH.Import.MenuName',
+    label: 'PUMPKINCOACH.Import.MenuLabel',
+    hint: 'PUMPKINCOACH.Import.MenuHint',
+    icon: 'fa-solid fa-table-list',
+    type: launcher(ImportApp),
+    restricted: true
+  })
+  // The marketplace (market/market.mjs): its switch, whether players may shop, and the GM's prices by item.
+  toggle(SETTINGS.market, 'PUMPKINCOACH.Settings.Market', 'PUMPKINCOACH.Settings.MarketHint', { onChange: redrawFeature })
+  toggle(SETTINGS.playerMarket, 'PUMPKINCOACH.Settings.PlayerMarket', 'PUMPKINCOACH.Settings.PlayerMarketHint', { onChange: redrawFeature })
+  // Every client's open shop shows the GM's new price, the GM's own included.
+  record(SETTINGS.marketPrices, Object, {}, () => foundry.applications.instances.get(MARKET_ID)?.render())
+  // Giving items (give/offer.mjs): its switch. Cards already posted show or lose their Accept and
+  // Decline on every client.
+  toggle(SETTINGS.give, 'PUMPKINCOACH.Settings.Give', 'PUMPKINCOACH.Settings.GiveHint', { onChange: () => redrawOfferCards() })
+  // Item Piles and Drop (piles/pile.mjs): one switch.
+  toggle(SETTINGS.piles, 'PUMPKINCOACH.Settings.Piles', 'PUMPKINCOACH.Settings.PilesHint', { onChange: () => redrawFeature() })
+  // The change log (changelog/): its switch.
+  toggle(SETTINGS.changeLog, 'PUMPKINCOACH.Settings.ChangeLog', 'PUMPKINCOACH.Settings.ChangeLogHint')
+  // The Game Master's dashboard (dashboard/): its switch, and the party's marching order.
+  toggle(SETTINGS.dashboard, 'PUMPKINCOACH.Settings.Dashboard', 'PUMPKINCOACH.Settings.DashboardHint', {
+    // Off, the button goes and an open dashboard closes with it.
+    onChange: () => {
+      placeDashboardButton()
+      if (!dashboardEnabled()) closeDashboard()
+    }
+  })
+  record(SETTINGS.marchingOrder, Array, [], () => refreshParty())
+  // The guide (welcome/guide-app.mjs), for anyone; and whether the welcome opens at each GM's login.
+  game.settings.registerMenu(SYSTEM_ID, 'guide', {
+    name: 'PUMPKINCOACH.Guide.MenuName',
+    label: 'PUMPKINCOACH.Guide.MenuLabel',
+    hint: 'PUMPKINCOACH.Guide.MenuHint',
+    icon: 'fa-solid fa-book-open',
+    type: launcher(GuideApp),
+    restricted: false
+  })
+  // Air Bladder's way (the maintainer's ask, 2026-12-01): on by default; its one switch is the box
+  // in the welcome's own foot, so it sits in no settings group.
+  record(SETTINGS.welcomeOnStart, Boolean, true)
+  // A record, not configuration: the Party folder was made once (dashboard/party.mjs).
+  record(SETTINGS.partyFolderMade, Boolean, false)
+  // A record, not configuration: the one-time armor upgrade has run (data/armor-upgrade.mjs).
+  record(SETTINGS.armorUpgraded, Boolean, false)
+  // A record too: the one-time shield upgrade has run (data/armor-upgrade.mjs upgradeShields).
+  record(SETTINGS.shieldsUpgraded, Boolean, false)
+  // A record: the Rulebook pack shows players its pages page by page (rulebook/world-journal.mjs).
+  record(SETTINGS.rulebookShown, Boolean, false)
+}

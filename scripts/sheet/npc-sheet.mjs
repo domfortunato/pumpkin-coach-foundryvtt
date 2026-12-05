@@ -6,23 +6,22 @@
  * and can do, and notes. Its rolls and cards are the Princess sheet's (rolls.mjs). Their magic works
  * as hers (the maintainer's ruling, 2026-12-04; docs/design.md, Magic for anyone who is no Princess):
  * their things list holds things and spells together, each row as her Purse draws it (item-rows.mjs),
- * cast, recharged and written into a grimoire by the same code (magic.mjs).
+ * cast, recharged and written into a grimoire by the same code (magic.mjs), through the same actions
+ * (sheet-actions.mjs).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { countPlan, extraTogglePatch } from './dice-track.mjs'
-import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
-import { giftKeys, postItem, rollD20, rollItem, saveTest } from './rolls.mjs'
-import { dialogClasses } from './theme.mjs'
-import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
+import { giftKeys, saveTest } from './rolls.mjs'
+import { bindCurseTicks, cursesView } from './curses.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchMore } from './more-below.mjs'
-import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
-import { castSource } from './magic-rules.mjs'
+import { grimoiresOf, writeIn } from './magic.mjs'
+import { takesPages } from './magic-rules.mjs'
 import { magicRow, ownerDiceMarks } from './item-rows.mjs'
-import { ImportApp } from '../rulebook/import-app.mjs'
+import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -39,11 +38,6 @@ const NPC_TYPES = [ITEM_TYPES.gear, ITEM_TYPES.feature, ITEM_TYPES.spell]
 /** The Gift Dice boxes' labels, as on her sheet. */
 const ROMAN = ['I', 'II', 'III', 'IV']
 
-const editable = fn => function (event, target) {
-  if (!this.isEditable) return undefined
-  return fn.call(this, event, target)
-}
-
 export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
     classes: ['pumpkin-coach', 'pc-npc-sheet', 'pc-themed', 'pc-theme-default', 'themed', 'theme-light'],
@@ -52,18 +46,18 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     form: { submitOnChange: true },
     actions: {
       rollSave: editable(NpcSheet.#onRollSave),
-      rollD20: editable(NpcSheet.#onRollD20),
-      itemCreate: editable(NpcSheet.#onItemCreate),
-      itemEdit: NpcSheet.#onItemEdit,
-      itemDelete: editable(NpcSheet.#onItemDelete),
-      itemPost: editable(NpcSheet.#onItemPost),
-      itemRoll: editable(NpcSheet.#onItemRoll),
-      itemCast: editable(NpcSheet.#onItemCast),
-      itemRecharge: editable(NpcSheet.#onItemRecharge),
-      itemInto: editable(NpcSheet.#onItemInto),
-      curseRoll: editable(NpcSheet.#onCurseRoll),
+      rollD20: editable(rollD20),
+      itemCreate: editable(itemCreateOf(NPC_TYPES)),
+      itemEdit,
+      itemDelete: editable(itemDelete),
+      itemPost: editable(itemPost),
+      itemRoll: editable(itemRoll),
+      itemCast: editable(itemCast),
+      itemRecharge: editable(itemRecharge),
+      itemInto: editable(itemInto),
+      curseRoll: editable(curseRoll),
       extraToggle: editable(NpcSheet.#onExtraToggle),
-      openImport: NpcSheet.#onOpenImport
+      openImport
     }
   }
 
@@ -242,73 +236,15 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    */
   async _onDropItem (event, item) {
     if (!this.actor.isOwner) return null
-    const onto = this.#itemOf(event?.target)
-    if (item.type === ITEM_TYPES.spell && onto && onto.type === ITEM_TYPES.gear && ['grimoire', 'own'].includes(castSource(onto))) return writeIn(onto, item)
+    const onto = rowItem(this.actor, event?.target)
+    if (item.type === ITEM_TYPES.spell && takesPages(onto)) return writeIn(onto, item)
     if (this.actor.uuid === item.parent?.uuid) return super._onDropItem(event, item)
     if (!NPC_TYPES.includes(item.type)) return null
     return super._onDropItem(event, item)
   }
 
-  /**
-   * The item of a row, or of one of its pages (a page fold names its thing by `data-page-of`, not
-   * `data-item-id`, so core's sorting counts each thing once), as on her Purse.
-   */
-  #itemOf (target) {
-    const el = target?.closest?.('[data-item-id], [data-page-of]')
-    const id = el?.dataset.itemId ?? el?.dataset.pageOf
-    return id ? this.actor.items.get(id) ?? null : null
-  }
-
   static #onRollSave () {
     return saveTest(this.actor, { from: this })
-  }
-
-  static #onRollD20 () {
-    return rollD20(this.actor, { from: this })
-  }
-
-  static async #onItemCreate (_event, target) {
-    const type = NPC_TYPES.includes(target.dataset.type) ? target.dataset.type : ITEM_TYPES.gear
-    const name = game.i18n.format('DOCUMENT.New', { type: L(`TYPES.Item.${type}`) })
-    const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type }])
-    if (item) renderSheetFrom(item, this)
-  }
-
-  static #onItemEdit (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) renderSheetFrom(item, this)
-  }
-
-  static #onItemDelete (_event, target) {
-    return this.#itemOf(target)?.deleteDialog({ classes: dialogClasses(this.actor), ...dialogBesideOf(this) })
-  }
-
-  static #onItemPost (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return postItem(this.actor, item)
-  }
-
-  /** Cast from a thing: a grimoire's page, a scroll, a spell they know, a thing's own power (magic.mjs). */
-  static #onItemCast (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return castFrom(this.actor, item, { from: this })
-  }
-
-  /** A thing's own Gift Dice back, by its own recharge (core page 59). */
-  static #onItemRecharge (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return recharge(item)
-  }
-
-  /** A spell of theirs written into their grimoire (Air Bladder's Transmute; asks which when they carry more). */
-  static #onItemInto (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return intoGrimoire(this.actor, item, { from: this })
-  }
-
-  /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
-  static #onCurseRoll () {
-    return rollCurse(this.actor)
   }
 
   /**
@@ -322,14 +258,5 @@ export class NpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onExtraToggle () {
     if (!game.user.isGM) return undefined
     return this.actor.update(extraTogglePatch(this.actor.system.extraDice, 'gift'))
-  }
-
-  static #onOpenImport () {
-    ImportApp.open({ from: this })
-  }
-
-  static #onItemRoll (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return rollItem(item)
   }
 }

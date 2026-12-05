@@ -1,4 +1,4 @@
-/* global CONFIG, foundry, game */
+/* global foundry, game */
 /**
  * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (docs/design.md,
  * Design decisions). Five pages (Virtues, Gifts, Purse, Story, Special) on a thumb rail, the Virtues
@@ -14,9 +14,8 @@
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName, canHaveUses, usesOf } from '../chargen/order.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
-import { ImportApp } from '../rulebook/import-app.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, armorOverrideFor, armorOverrideTyped, extraFromGift, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
-import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, offerItem, refuseCoins } from '../give/offer.mjs'
+import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
@@ -25,12 +24,11 @@ import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rol
 import { canLevel, clearLevelStep, finishLevel, levelView, pendingText, rollLevelStep } from './level-up.mjs'
 import { MAX_LEVEL } from '../chargen/level-fields.mjs'
 import { giftRows, giftView } from './gift-view.mjs'
-import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { diceBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
-import { giftKeys, heartSources, postAbility, postItem, rollD20, rollGiftDice, rollHeartDice, rollItem, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { giftKeys, heartSources, postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
@@ -46,21 +44,21 @@ import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
-import { bindCurseTicks, cursesView, rollCurse } from './curses.mjs'
-import { castFrom, grimoiresOf, intoGrimoire, recharge, writeIn } from './magic.mjs'
-import { castSource } from './magic-rules.mjs'
+import { bindCurseTicks, cursesView } from './curses.mjs'
+import { grimoiresOf, writeIn } from './magic.mjs'
+import { takesPages } from './magic-rules.mjs'
+import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 import { magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
 import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
-import { dialogClasses, themeOf } from './theme.mjs'
+import { themeOf } from './theme.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
-const F = (k, d) => game.i18n.format(k, d)
 const T = `${SYSTEM_PATH}/templates/sheet`
 
 /** The pages, in the user's order (2026-12-01): Virtues, Gifts, Purse, Story, Special. A sheet opens on Virtues. */
@@ -85,12 +83,6 @@ const TAB_ICONS = {
   special: 'fa-solid fa-star'
 }
 
-/** A guard: the action needs the sheet to be editable by this user. */
-const editable = fn => function (event, target) {
-  if (!this.isEditable) return undefined
-  return fn.call(this, event, target)
-}
-
 /**
  * The Purse's encumbrance note as HTML: the language's sentence, escaped, with her RESOLVE and its
  * number set bold in it (the maintainer's ask, 2026-12-04). The sentence names the place as
@@ -112,8 +104,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     window: { resizable: true, contentClasses: ['pc-sheet-content'] },
     form: { submitOnChange: true },
     actions: {
+      // The actions named without PrincessSheet.# come from sheet-actions.mjs, which the NPC and pile sheets wire too.
       rollVirtue: editable(PrincessSheet.#onRollVirtue),
-      rollD20: editable(PrincessSheet.#onRollD20),
+      rollD20: editable(rollD20),
       rollPool: editable(PrincessSheet.#onRollPool),
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
@@ -125,26 +118,26 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       armorReset: editable(PrincessSheet.#onArmorReset),
       armorStep: editable(PrincessSheet.#onArmorStep),
       itemEquip: editable(PrincessSheet.#onItemEquip),
-      itemCreate: editable(PrincessSheet.#onItemCreate),
-      itemEdit: PrincessSheet.#onItemEdit,
-      itemDelete: editable(PrincessSheet.#onItemDelete),
-      itemPost: editable(PrincessSheet.#onItemPost),
+      itemCreate: editable(itemCreateOf(Object.values(ITEM_TYPES))),
+      itemEdit,
+      itemDelete: editable(itemDelete),
+      itemPost: editable(itemPost),
       // The hover icon that shows a thing or a Gift ability in the chat (the maintainer's ask, 2026-12-04).
-      itemShare: editable(PrincessSheet.#onItemPost),
+      itemShare: editable(itemPost),
       abilityShare: editable(PrincessSheet.#onAbilityShare),
       // A thing's description, opened and closed on the line under its row: anyone who can see her may read it.
       itemDescribe: PrincessSheet.#onItemDescribe,
-      itemRoll: editable(PrincessSheet.#onItemRoll),
+      itemRoll: editable(itemRoll),
       itemAttack: editable(PrincessSheet.#onItemAttack),
       itemUse: editable(PrincessSheet.#onItemUse),
       itemCount: editable(PrincessSheet.#onItemCount),
-      itemGive: PrincessSheet.#onItemGive,
+      itemGive,
       itemDrop: editable(PrincessSheet.#onItemDrop),
       // Magic (magic.mjs): cast, a thing's recharge, a spell written into a grimoire.
-      itemCast: editable(PrincessSheet.#onItemCast),
-      itemRecharge: editable(PrincessSheet.#onItemRecharge),
-      itemInto: editable(PrincessSheet.#onItemInto),
-      openImport: PrincessSheet.#onOpenImport,
+      itemCast: editable(itemCast),
+      itemRecharge: editable(itemRecharge),
+      itemInto: editable(itemInto),
+      openImport,
       openMarket: PrincessSheet.#onOpenMarket,
       openWelcome: PrincessSheet.#onOpenWelcome,
       openGifts: PrincessSheet.#onOpenGifts,
@@ -152,7 +145,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       openSpecial: PrincessSheet.#onOpenSpecial,
       // Its Encumbered chip opens the Purse, where her things are (encumbrance.mjs).
       openPurse: PrincessSheet.#onOpenPurse,
-      curseRoll: editable(PrincessSheet.#onCurseRoll),
+      curseRoll: editable(curseRoll),
       // The portrait picker and its die (portraits/; Air Bladder's, ported).
       editPortrait: editable(PrincessSheet.#onEditPortrait),
       rollPortrait: editable(PrincessSheet.#onRollPortrait),
@@ -723,7 +716,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   _onDragStart (event) {
-    const item = this.#itemOf(event.currentTarget)
+    const item = rowItem(this.actor, event.currentTarget)
     if (!item) return
     event.dataTransfer.setData('text/plain', JSON.stringify(item.toDragData()))
   }
@@ -737,8 +730,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const from = item.actor
     if (!this.actor.isOwner) return canGive(item) ? offerFromDrop(this.actor, item, { from: this }) : null
     // A spell dropped onto a grimoire's or a magic thing's row is written into its pages (magic.mjs).
-    const onto = this.#itemOf(event.target)
-    if (item.type === ITEM_TYPES.spell && onto && onto.type === ITEM_TYPES.gear && ['grimoire', 'own'].includes(castSource(onto))) return writeIn(onto, item)
+    const onto = rowItem(this.actor, event.target)
+    if (item.type === ITEM_TYPES.spell && takesPages(onto)) return writeIn(onto, item)
     // From a sheet the user may not change (an NPC an Observer sees, a pile not yet theirs): refused, not
     // copied (Air Bladder's rule; it had made a second of the thing).
     if (from && from !== this.actor && !from.pack && !from.isOwner) return refuseNoSource()
@@ -757,23 +750,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /*  Actions                                     */
   /* -------------------------------------------- */
 
-  /**
-   * The item of a row, or of one of its pages (a page fold names its thing by `data-page-of`, not
-   * `data-item-id`, so core's sorting counts each thing once).
-   */
-  #itemOf (target) {
-    const el = target?.closest?.('[data-item-id], [data-page-of]')
-    const id = el?.dataset.itemId ?? el?.dataset.pageOf
-    return id ? this.actor.items.get(id) ?? null : null
-  }
-
   static #onRollVirtue (_event, target) {
     if (!VIRTUES.includes(target.dataset.virtue)) return
     return virtueTest(this.actor, target.dataset.virtue, { from: this })
-  }
-
-  static #onRollD20 () {
-    return rollD20(this.actor, { from: this })
   }
 
   static #onRollPool (_event, target) {
@@ -857,13 +836,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return toggleEquip(this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId))
   }
 
-  static async #onItemCreate (_event, target) {
-    const type = Object.values(ITEM_TYPES).includes(target.dataset.type) ? target.dataset.type : ITEM_TYPES.gear
-    const name = F('DOCUMENT.New', { type: L(CONFIG.Item.typeLabels?.[type] ?? type) })
-    const [item] = await this.actor.createEmbeddedDocuments('Item', [{ name, type }])
-    if (item) renderSheetFrom(item, this)
-  }
-
   /** A Gift ability, or the Gift's own words, to the chat: from the GM's tables as they stand now. */
   static #onAbilityShare (_event, target) {
     const view = giftView(this.actor)
@@ -876,24 +848,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return postAbility(this.actor, { name: row.name || row.text, text: row.name ? (row.marked ?? row.text) : '', kind })
   }
 
-  static #onItemEdit (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) renderSheetFrom(item, this)
-  }
-
-  static #onItemDelete (_event, target) {
-    const item = this.#itemOf(target)
-    return item?.deleteDialog({ classes: dialogClasses(this.actor), ...dialogBesideOf(this) })
-  }
-
-  static #onItemPost (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return postItem(this.actor, item)
-  }
-
   /** A thing's description opened or closed under its row, in place: no render. */
   static #onItemDescribe (_event, target) {
-    const id = this.#itemOf(target)?.id
+    const id = rowItem(this.actor, target)?.id
     const box = id && this.element.querySelector(`.pc-item-desc[data-page-of="${id}"]`)
     if (!box) return
     const open = box.hidden
@@ -903,14 +860,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     else this.#openDesc.delete(id)
   }
 
-  static #onItemRoll (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return rollItem(item)
-  }
-
   /** A weapon's attack: the Virtue test, and on a hit its damage (rolls.mjs weaponAttack). */
   static #onItemAttack (_event, target) {
-    const item = this.#itemOf(target)
+    const item = rowItem(this.actor, target)
     if (item) return weaponAttack(this.actor, item, { from: this })
   }
 
@@ -936,7 +888,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * left and most uses, or no uses and a quantity. Written in the same queue as the - and +.
    */
   static async #onItemCount (_event, target) {
-    const item = this.#itemOf(target)
+    const item = rowItem(this.actor, target)
     const patch = item ? await askCount(item, { from: this }) : null
     if (!patch) return
     const id = item.id
@@ -944,38 +896,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return this.#useQueue
   }
 
-  /** Cast from a thing: a grimoire's page, a scroll, a spell she knows, a thing's own power (magic.mjs). */
-  static #onItemCast (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return castFrom(this.actor, item, { from: this })
-  }
-
-  /** A thing's own Gift Dice back, by its own recharge (core page 59), never a Rest. */
-  static #onItemRecharge (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return recharge(item)
-  }
-
-  /** A spell of hers written into her grimoire (Air Bladder's Transmute; asks which when she carries more). */
-  static #onItemInto (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return intoGrimoire(this.actor, item, { from: this })
-  }
-
-  /** Give the item to another Princess (give/offer.mjs). */
-  static #onItemGive (_event, target) {
-    const item = this.#itemOf(target)
-    if (item) return offerItem(item, { from: this })
-  }
-
   /** Drop the item into the party's Dropped Item Pile, for the GM to hand back (piles/pile.mjs). */
   static #onItemDrop (_event, target) {
-    const item = this.#itemOf(target)
+    const item = rowItem(this.actor, target)
     if (item) return confirmDrop(item, { from: this })
-  }
-
-  static #onOpenImport () {
-    ImportApp.open({ from: this })
   }
 
   /** The marketplace (market/market-app.mjs), for this Princess, beside the sheet. */
@@ -998,11 +922,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** The Encumbered chip opens the Purse. */
   static #onOpenPurse () {
     this.changeTab('purse', 'primary')
-  }
-
-  /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
-  static #onCurseRoll () {
-    return rollCurse(this.actor)
   }
 
   /** The portrait, or its list button, opens the picker (portraits/picker.mjs). */

@@ -431,7 +431,7 @@ export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rende
 export const refreshDamageTargets = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.syncDamageTargets() }, 150)
 
 /**
- * The Damage and Wounds switch has changed (main.mjs; Foundry review #6): an open dashboard's rail
+ * The Damage and Wounds switch has changed (settings.mjs; Foundry review #6): an open dashboard's rail
  * gains or loses the Damage page. Switched off while that page is shown, the window turns to Party
  * first, taking Party's size as a turn of the page does. Every client runs it; a player has no dashboard.
  */
@@ -441,7 +441,7 @@ export const refreshDamagePage = () => {
   dashboard.render({ parts: ['rail'] })
 }
 
-/** The dashboard switch is off (main.mjs): an open dashboard closes, as its button goes. */
+/** The dashboard switch is off (settings.mjs): an open dashboard closes, as its button goes. */
 export const closeDashboard = () => dashboard?.rendered ? dashboard.close() : null
 
 export const DASHBOARD_BUTTON_ID = 'pumpkin-coach-dashboard-button'
