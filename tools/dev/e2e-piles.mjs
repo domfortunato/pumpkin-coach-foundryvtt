@@ -235,7 +235,12 @@ try {
         return { heap: n(game.scenes.get(sid)?.tokens.get(tid)?.actor), world: n(game.actors.get(chestId)), her: n(game.actors.get(id)) }
       }
       const where = { sid: heap.scene, tid: heap.token, chestId: chest.id, id: princessId }
-      await until(gm, (where) => game.scenes.get(where.sid)?.tokens.get(where.tid)?.actor?.items.some(i => i.name.startsWith('Kettle')) || null, where, { timeout: 10000 })
+      // The hand-over writes the heap's one first and takes hers after: wait for both, or a count
+      // between the two writes reads her as still holding it (a fleet run caught that once).
+      await until(gm, (where) => {
+        const has = (a) => Boolean(a?.items.some(i => i.name.startsWith('Kettle')))
+        return (has(game.scenes.get(where.sid)?.tokens.get(where.tid)?.actor) && !has(game.actors.get(where.id))) || null
+      }, where, { timeout: 10000 })
       const landedHeap = await gm.evaluate(count, where)
       p.check(landedHeap.heap === 1 && landedHeap.world === 0 && landedHeap.her === 0, "accepted by the GM, the thing lands in the token's heap, not the world's chest, and leaves her", landedHeap)
     }
