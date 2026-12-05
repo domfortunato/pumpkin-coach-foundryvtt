@@ -173,7 +173,7 @@ try {
   const railPages = () => page.evaluate(() => [...document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]')].map(b => b.dataset.tab))
   await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('damage', 'page'), app)
-  // Core makes a turn asked during a redraw only when the redraw ends: the page must be showing first.
+  // A turn asked during a redraw is made only when the redraw ends: the page must be showing first.
   const damageOpen = await until(page, async (app) => (await import(app)).currentDashboard()?.tabGroups.page === 'damage' || null, app, { timeout: 5000 })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
   await page.waitForTimeout(scaled(500))
@@ -185,9 +185,10 @@ try {
   p.check(damageOpen && damageOff.page === 'party' && damageOff.rail.length === 2 && !damageOff.rail.includes('damage') && damageOn.length === 3,
     'Damage and Wounds turned off with its page open turns the dashboard to Party and takes the page off the rail; on, it is back', { damageOpen, damageOff, damageOn })
 
-  // A turn asked during a redraw is queued by core: the window keeps its page and size until the turn
-  // lands, then takes the page's size. One to the Damage page landing after the switch went off goes
-  // nowhere and leaves the size alone.
+  // A turn asked during a redraw is queued by the dashboard (core queues it too from 14.370, earlier
+  // builds made it at once): the window keeps its page and size until the turn lands, then takes the
+  // page's size. One to the Damage page landing after the switch went off goes nowhere and leaves the
+  // size alone.
   const sameSize = (a, b) => a.width === b.width && a.height === b.height
   const queuedOn = await page.evaluate(async (app) => {
     const dashboard = (await import(app)).currentDashboard()
@@ -209,7 +210,7 @@ try {
     const dashboard = (await import(app)).currentDashboard()
     const now = () => ({ page: dashboard.tabGroups.page, width: dashboard.position.width, height: dashboard.position.height })
     const before = now()
-    // What core runs when a queued turn lands (ApplicationV2#changeTab, its _deferred option).
+    // What runs when a queued turn lands (the dashboard's queue, or core's with its _deferred option).
     let error = null
     try { dashboard.changeTab('damage', 'page', { _deferred: true }) } catch (err) { error = err.message }
     await new Promise(resolve => setTimeout(resolve, 100))
@@ -461,7 +462,11 @@ try {
     if (before.pressed !== null) {
       // A question left open by an earlier step (the how-to-make one of a Princess made as core's
       // Create Actor makes her) would take the clicks: closed first, answering nothing.
-      await page.evaluate(() => Promise.all([...foundry.applications.instances.values()].filter(a => a.element?.matches?.('.pc-dialog')).map(a => a.close())))
+      const strayAtEye = await page.evaluate(() => {
+        const open = [...foundry.applications.instances.values()].filter(a => a.element?.matches?.('.pc-dialog'))
+        return Promise.all(open.map(a => a.close())).then(() => open.length)
+      })
+      if (strayAtEye) console.log(`  note  ${strayAtEye} question(s) left open by an earlier step closed before the eye`)
       await until(page, () => !document.querySelector('.application.pc-dialog'), null, { timeout: 5000 })
       if (!(await win.locator('details.pc-rulebook-shown').evaluate(d => d.open))) await win.locator('details.pc-rulebook-shown > summary').click()
       const eyeButton = win.locator(`.pc-rulebook-page[data-uuid="${eyeOn.target}"]`)
@@ -538,6 +543,15 @@ try {
   }
   let givenBack = { popup: Boolean(popup), poppedOut: Boolean(poppedOut) }
   if (popup && poppedOut) {
+    // A question still open from an earlier step (a how-to-make one) is counted, then closed, so that
+    // only Give back's own is read.
+    const stray = await page.evaluate(() => {
+      const open = [...foundry.applications.instances.values()].filter(a => a.rendered && a.element?.classList.contains('pc-dialog'))
+      const howTo = open.filter(a => a.element.querySelector('button[data-action="roll"]')).length
+      return Promise.all(open.map(a => a.close())).then(() => ({ n: open.length, howTo }))
+    })
+    if (stray.n) console.log(`  note  ${stray.n} question(s) (${stray.howTo} how-to-make) left open closed before Give back`)
+    await until(page, () => ![...foundry.applications.instances.values()].some(a => a.rendered && a.element?.classList.contains('pc-dialog')), null, { timeout: 5000 })
     await popup.locator('#pumpkin-coach-dashboard #pc-party-bulk-restoreDice').click()
     const asked = await until(page, asking, app, { timeout: 10000 })
     // Answered where it was drawn, the game window included, so a question misplaced still goes.
@@ -550,7 +564,7 @@ try {
       const s = game.actors.get(id).system
       return s.heartDice.care1 === true && s.selfCare === 1
     }), ids)
-    givenBack = { asked, back: Boolean(back), care, after: (await page.evaluate(asking, app))?.n ?? 0 }
+    givenBack = { stray, asked, back: Boolean(back), care, after: (await page.evaluate(asking, app))?.n ?? 0 }
   }
   const givenOk = givenBack.asked?.n === 1 && givenBack.asked.beside && givenBack.asked.there && givenBack.back && givenBack.care && givenBack.after === 0
   p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice but not the Self-Care ones", givenBack)
