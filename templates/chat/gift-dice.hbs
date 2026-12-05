@@ -11,17 +11,6 @@
   {{/if}}
   {{#if goodie}}<p class="pc-chat-line pc-goodie-baked"><i class="fa-solid fa-cookie-bite" inert></i> {{goodie}}</p>{{/if}}
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
-  {{#if doubled}}
-  <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Sheet.Roll.Doubles" faces=doubled}}</p>
-  {{#each mishaps}}
-    {{#if mishap}}
-    <div class="pc-mishap">
-      <span class="pc-mishap-n">{{localize "PUMPKINCOACH.Sheet.Doubled" n=face}}</span>
-      <div class="pc-mishap-body"><strong>{{mishap.name}}</strong>{{#if mishap.text}}<span class="pc-mishap-text">{{mishap.text}}</span>{{/if}}</div>
-    </div>
-    {{/if}}
-  {{/each}}
-  {{#if unread}}<p class="pc-chat-line pc-hint">{{localize "PUMPKINCOACH.Sheet.Roll.MishapNoTable"}}</p>{{/if}}
-  {{/if}}
+{{> "systems/pumpkin-coach/templates/parts/chat-mishaps.hbs" doubles=(localize "PUMPKINCOACH.Sheet.Roll.Doubles" faces=doubled) noTable=(localize "PUMPKINCOACH.Sheet.Roll.MishapNoTable")}}
   {{#each sappedLines}}<p class="pc-chat-line pc-chat-sapped">{{this}}</p>{{/each}}
 </div>

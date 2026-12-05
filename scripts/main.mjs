@@ -33,7 +33,7 @@ import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard } from './sheet/damage.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
-import { loadCursePartial } from './sheet/curses.mjs'
+import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
@@ -128,8 +128,8 @@ Hooks.once('init', () => {
   registerRulebookSheet()
   // The roll cards' templates, so each client can draw a card again in its own language (sheet/roll-cards.mjs).
   loadRollCards()
-  // The curses fold, a partial both actor sheets draw (sheet/curses.mjs).
-  loadCursePartial()
+  // The partials the actor sheets draw: the curses fold and the shared pieces of a thing's row (sheet/curses.mjs).
+  loadSheetPartials()
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
   game.settings.register(SYSTEM_ID, SETTINGS.chargen, {
     name: 'PUMPKINCOACH.Settings.Chargen',

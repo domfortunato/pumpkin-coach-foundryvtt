@@ -1,0 +1,16 @@
+{{!-- On doubles, for the Gift Dice and spell cards: the doubles line and each doubled face's Mishap from the GM's table (or a note
+      that it is not built), `doubles` and `noTable` passed in each card's own words. All escaped: the words are the GM's. The cards
+      call it at the start of a line and its lines carry the card's indent, so a card comes out as it did with the block inline (an
+      indented call would write its spaces even with no doubles). --}}
+  {{#if doubled}}
+  <p class="pc-chat-line pc-doubles">{{doubles}}</p>
+  {{#each mishaps}}
+    {{#if mishap}}
+    <div class="pc-mishap">
+      <span class="pc-mishap-n">{{localize "PUMPKINCOACH.Sheet.Doubled" n=face}}</span>
+      <div class="pc-mishap-body"><strong>{{mishap.name}}</strong>{{#if mishap.text}}<span class="pc-mishap-text">{{mishap.text}}</span>{{/if}}</div>
+    </div>
+    {{/if}}
+  {{/each}}
+  {{#if unread}}<p class="pc-chat-line pc-hint">{{noTable}}</p>{{/if}}
+  {{/if}}

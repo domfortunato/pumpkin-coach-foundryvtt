@@ -86,7 +86,14 @@ change and the content policy, which every note here assumes ("see Content polic
     the recharge, Into the grimoire, a scroll used up faded with its Spent chip and Throw away, and
     the pages folded under their thing (Page chip, range, save, text). The row's shared part is one
     pure module both sheets import, `sheet/item-rows.mjs` (`magicRow`, `KIND_ICONS`, `PREFIX_KEYS`,
-    `diceMarks`), so a magic thing shows alike on both; the Purse renders as before. The NPC page
+    `diceMarks`), so a magic thing shows alike on both; the Purse renders as before. Its markup is
+    shared too (refactor, 2026-12-05): partials in `templates/parts/` draw the magic controls
+    (`row-magic.hbs`), Edit and Delete (`row-edit.hbs`, the Special page's and the pile's too), the
+    own-dice chip (`own-dice-chip.hbs`) and the page folds (`item-pages.hbs`). A `btn` parameter
+    gives the Purse's buttons their `pc-icon` class and leaves the NPC page's and the pile's plain;
+    `npc=true` picks the chip's NPC tips. Foundry compiles templates with `preventIndent`, so a
+    partial of several lines carries its own indent, and the page folds are called from the start
+    of their line: a row with no pages then draws nothing, as before. The NPC page
     keeps its own look and columns (name, quantity, die, controls): the name stays its chat button
     and gets no description toggle, which the page never had; the controls column widens to 112px
     only while a row casts, so a monster with no magic looks as before. A spent scroll's tip is its
@@ -1232,21 +1239,27 @@ change and the content policy, which every note here assumes ("see Content polic
   Purse, Story, Special, and the foot (the Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `virtue-view.mjs` (pure): a Virtue's tip and examples from the
   GM's Virtue Examples rows; `ailment-view.mjs` (pure): an Ailment's tip from the GM's Ailments row; `curse-view.mjs` (pure) and
   `curses.mjs`: the curses fold and chip, the tick and the random curse (`templates/sheet/curses.hbs`,
-  a partial both actor sheets draw); `rolls.mjs`:
-  the dice and chat cards (a Virtue test at or under the Virtue, with advantage `2d20kl` and
-  disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an item's card
-  and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML` handler on
-  `data-pc-roll`); `roll-cards.mjs`: the cards in each reader's language (`cardView`, drawn again as
-  a message renders by `bindRollCard`) and the posting helpers most cards go through (`speakerOf`;
-  `postCardMessage` for a card with no roll and `postRollCard` for a roll, both in the user's
-  message mode; `whisperCard` for the whispered creation, level-up and market cards; the attack,
-  item and ability cards, the dashboard's damage roll and the Self-Care card are still built where
-  they are posted); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs` (pure):
-  tables by flags, doubles, placeholders, the default dice count; `host-window.mjs`: opening a
-  dialog or sheet beside a detached window; `tooltips.mjs`: the tips (`data-pc-tip` ids to
-  `PUMPKINCOACH.Tip.*`, the `sheet-tooltips` preference); `popout.mjs`: the pop-out on core's detach
-  (the `sheet-popout` preference); `print.mjs`: the print page (`printPrincess`, `buildPrintPage`,
-  `printContext`, `markClipped`; `templates/print/princess-print.hbs`); `print-layout.mjs` (pure):
+  a partial both actor sheets draw), and `SHEET_PARTIALS`, the sheets' partials loaded at init: the
+  fold, and the row pieces the Purse, the Special page, the NPC sheet and the pile share
+  (`templates/parts/row-magic.hbs`, `row-edit.hbs`, `own-dice-chip.hbs`, `item-pages.hbs`);
+  `rolls.mjs`: the dice and chat cards (a Virtue test at or under the Virtue, with advantage
+  `2d20kl` and disadvantage `2d20kh`; a plain d20; d4/d6 pools; the Gift Dice with their Mishap; an
+  item's card and die; `templates/chat/*.hbs`, bound by the module's own `renderChatMessageHTML`
+  handler on `data-pc-roll`, and two partials in `templates/parts/` loaded at `init` with the cards
+  (`loadRollCards`): `text-blocks` (the Gifts page draws it too) and `chat-mishaps`, the doubles
+  line and its Mishaps on the Gift Dice and spell cards, called at the start of its line with its
+  lines in the card's indent, since Foundry compiles with `preventIndent`); `roll-cards.mjs`: the
+  cards in each reader's language (`cardView`, drawn again as a message renders by `bindRollCard`)
+  and the posting helpers most cards go through (`speakerOf`; `postCardMessage` for a card with no
+  roll and `postRollCard` for a roll, both in the user's message mode; `whisperCard` for the
+  whispered creation, level-up and market cards; the attack, item and ability cards, the dashboard's
+  damage roll and the Self-Care card are still built where they are posted); `gift-view.mjs`: a
+  Gift's text from the GM's tables; `gift-lookup.mjs` (pure): tables by flags, doubles,
+  placeholders, the default dice count; `host-window.mjs`: opening a dialog or sheet beside a
+  detached window; `tooltips.mjs`: the tips (`data-pc-tip` ids to `PUMPKINCOACH.Tip.*`, the
+  `sheet-tooltips` preference); `popout.mjs`: the pop-out on core's detach (the `sheet-popout`
+  preference); `print.mjs`: the print page (`printPrincess`, `buildPrintPage`, `printContext`,
+  `markClipped`; `templates/print/princess-print.hbs`); `print-layout.mjs` (pure):
   the page, the row caps, the portrait's fallback, text out of HTML, absolute URLs, and the dice
   boxes the sheet draws too; `chargen-mode.mjs`: the creation mode (who may use it, the record on
   the actor, `applyField`, `rollRest`, `pickField`, `changeGift`, the Creation page's rows;
@@ -1811,8 +1824,8 @@ user's words, 2026-12-02: no adjectives; Market gold was dropped the same day an
 darker, `#c09a4a` in place of the washed-out `#cec58e`) and a pumpkin in its accent; the
 Gift (a select of the GM's Gifts rows that match a system key, under the GM's names; a stored key
 not among them is offered as itself) is on the Gifts page; the d20/d6/d4 buttons are the
-dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (the boxes
-past the Princess's level, or past her set count under the GM's option, dimmed). Virtues: the
+dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (only the dice
+she has, since 2026-12-03: The extra die, and Heart Dice from three sources). Virtues: the
 three Virtues in rings with a banner each that runs the test, Heart Points, Armor, then the
 Ailments (each with its tip from the GM's Ailments table) and Trauma on one line. Story: six `<prose-mirror>` editors under the headings the
 fields are named for (see the upstream quirk above). Gifts: the Gift select (in creation mode only), the Gift's name and introduction, the Gift Dice and

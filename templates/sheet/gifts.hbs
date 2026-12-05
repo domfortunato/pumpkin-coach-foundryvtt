@@ -36,7 +36,7 @@
       <div class="pc-boxes pc-face-boxes">
         {{#each giftDice}}
         {{#if isExtra}}<span class="pc-extra-die">{{/if}}
-        <label class="pc-box pc-face-die pc-gift-die{{#if beyond}} pc-beyond{{/if}}">
+        <label class="pc-box pc-face-die pc-gift-die">
           <input type="checkbox" name="system.giftDice.{{key}}" {{checked checked}}>
           <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span>
           <span class="pc-box-label">{{label}}</span>

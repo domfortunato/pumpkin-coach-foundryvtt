@@ -4,7 +4,8 @@
  * user's ask, 2026-12-03): a tick by hand (told by the change log), and a random curse rolled on the
  * GM's own Curses table, which ticks the curse it lands on and posts a card of its own in each
  * reader's language, so its write is silent, as a Mishap's named curse is (mishap-card.mjs). The
- * words are the GM's table's (curse-view.mjs).
+ * words are the GM's table's (curse-view.mjs). Also the list of partials the actor sheets draw, the
+ * curses fold among them, loaded at init.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { rollOnTable, worldServices } from '../rulebook/world-rows.mjs'
@@ -17,8 +18,21 @@ import { withUndoFor } from '../chat/undo.mjs'
 /** The fold both actor sheets draw, a partial named by its path. */
 export const CURSES_PARTIAL = `${SYSTEM_PATH}/templates/sheet/curses.hbs`
 
-/** Loaded at init, so the sheets' templates find the partial. */
-export const loadCursePartial = () => foundry.applications.handlebars.loadTemplates([CURSES_PARTIAL])
+/**
+ * The partials the actor sheets draw, each named by its path: the curses fold, and the pieces of a
+ * thing's row the Purse, the Special page, the NPC sheet and the pile share (docs/design.md, Magic for
+ * anyone who is no Princess): its magic controls, its Edit and Delete, its own dice chip and its pages.
+ */
+export const SHEET_PARTIALS = [
+  CURSES_PARTIAL,
+  `${SYSTEM_PATH}/templates/parts/row-magic.hbs`,
+  `${SYSTEM_PATH}/templates/parts/row-edit.hbs`,
+  `${SYSTEM_PATH}/templates/parts/own-dice-chip.hbs`,
+  `${SYSTEM_PATH}/templates/parts/item-pages.hbs`
+]
+
+/** Loaded at init, so the sheets' templates find the partials. */
+export const loadSheetPartials = () => foundry.applications.handlebars.loadTemplates(SHEET_PARTIALS)
 
 /** The catalogue's reading of which sentences of each book row say what the curse does. */
 const EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}

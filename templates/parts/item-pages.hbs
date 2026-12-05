@@ -1,0 +1,9 @@
+{{!-- A grimoire's or a relic's pages, each a fold under its thing's row (sheet/item-rows.mjs magicRow), on the
+      Purse and the NPC sheet alike. Drawn from the start of a line, carrying its own indent: Foundry compiles templates
+      with preventIndent, which writes a call's indent even for a row with no pages. --}}
+    {{#each pages}}
+    <details class="pc-page" data-page-of="{{../id}}" data-page-key="{{key}}" data-sync="page-{{../id}}-{{key}}">
+      <summary class="pc-page-head"><span class="pc-chip pc-page-tag">{{localize "PUMPKINCOACH.Magic.Page"}}</span> <span class="pc-page-name">{{name}}</span>{{#if range}} <span class="pc-page-range">{{range}}</span>{{/if}}</summary>
+      <div class="pc-page-body">{{#if save}}<p class="pc-page-save">{{localize "PUMPKINCOACH.Magic.SaveLine" save=save}}</p>{{/if}}{{#if text}}<p>{{text}}</p>{{/if}}</div>
+    </details>
+    {{/each}}

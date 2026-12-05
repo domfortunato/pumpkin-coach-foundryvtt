@@ -26,11 +26,14 @@
 .pc-import .pc-count.pc-short { color: var(--color-level-error); font-weight: bold; }
 .pc-import .pc-keep .pc-status { color: var(--color-level-warning); }
 .pc-import .pc-table textarea { width: 100%; margin: 2px 0 6px; font-family: var(--font-monospace, monospace); font-size: var(--font-size-12); resize: vertical; }
+.pc-import .pc-group { list-style: none; margin-top: 8px; }
+.pc-import .pc-group h3 { margin: 4px 0 2px; font-size: var(--font-size-14); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
+.pc-import .pc-unset .pc-name { color: var(--color-text-secondary); }
 .pc-import .pc-foot { display: flex; justify-content: flex-end; flex: 0 0 auto; }
 .pc-import .pc-foot button { width: auto; }
 
-/* ---- The Rollable Tables sidebar's button (scripts/main.mjs) ---- */
-.pumpkin-coach-import-open { width: 100%; }
+/* ---- The sidebar buttons (scripts/main.mjs): the import under Rollable Tables; Create a Princess and the marketplace under Actors ---- */
+.pumpkin-coach-import-open, .pumpkin-coach-chargen-open, .pumpkin-coach-market-open { width: 100%; }
 
 /* ---- The Create a Princess window (scripts/chargen/generator-app.mjs) ---- */
 .pc-chargen .window-content { padding: 8px 12px; }
@@ -55,15 +58,6 @@
 .pc-card .pc-label::after { content: ":"; }
 .pc-card .pc-dice { color: var(--color-text-secondary); font-size: var(--font-size-11); }
 .pc-card .pc-notes { margin-top: 6px; color: var(--color-level-warning); list-style: none; padding-left: 0; }
-
-/* ---- The Actors sidebar's button (scripts/main.mjs) ---- */
-.pumpkin-coach-chargen-open { width: 100%; }
-
-/* The import's books and groups */
-.pc-import .pc-book .pc-offset { flex: 0 0 4.5em; }
-.pc-import .pc-group { list-style: none; margin-top: 8px; }
-.pc-import .pc-group h3 { margin: 4px 0 2px; font-size: var(--font-size-14); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
-.pc-import .pc-unset .pc-name { color: var(--color-text-secondary); }
 
 /* ---- The picker (scripts/sheet/pick-dialog.mjs): one row of a table, under a filter box ---- */
 .pc-pick-dialog .pc-pick { display: flex; flex-direction: column; gap: 6px; }
@@ -111,6 +105,7 @@
 .pc-welcome .pc-foot .pc-welcome-onstart { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; }
 .pc-welcome .pc-foot .pc-welcome-onstart input { flex: 0 0 auto; margin: 0; }
 .pc-welcome .pc-foot button { flex: 0 0 auto; width: auto; }
+.pc-welcome .pc-art-credit { margin: 8px 0 0; font-size: 13px; }
 
 /* ---- The guide (scripts/welcome/guide-app.mjs) ---- */
 .pc-guide .window-content { padding: 0; }
@@ -155,7 +150,6 @@
 .pc-market .pc-market-price-input { width: 4em; text-align: right; }
 .pc-market .pc-market-actions { display: flex; gap: 4px; }
 .pc-market .pc-market-actions button { width: auto; padding: 0 8px; line-height: 1.8; font-size: var(--font-size-12); }
-.pumpkin-coach-market-open { width: 100%; }
 .pc-market-note { margin: 0; }
 
 /* The portrait picker (scripts/portraits/picker.mjs), Air Bladder's art picker's looks. */
@@ -175,8 +169,6 @@
 .pc-portrait-dialog .pc-portrait-url { display: flex; gap: 6px; align-items: center; }
 .pc-portrait-dialog .pc-portrait-url-input { flex: 1 1 auto; min-width: 0; }
 .pc-portrait-dialog .pc-portrait-url-set, .pc-portrait-dialog .pc-portrait-refresh, .pc-portrait-dialog .pc-portrait-browse { flex: 0 0 auto; width: auto; }
-
-.pc-welcome .pc-art-credit { margin: 8px 0 0; font-size: 13px; }
 .pc-portrait-dialog .pc-portrait-head { margin: 6px 0 4px; font-weight: 600; }
 .pc-portrait-dialog .pc-portrait-licence { font-weight: 400; font-size: 12px; opacity: 0.75; }
 .pc-portrait-dialog .pc-portrait-shipped { max-height: 240px; }

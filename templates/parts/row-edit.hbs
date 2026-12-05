@@ -1,0 +1,5 @@
+{{!-- A row's Edit and Delete, on the Purse, the Special page, the NPC sheet and the pile alike. `btn` the buttons'
+      class, "pc-icon" on the Princess sheet; the NPC sheet's and the pile's stay classless. Drawn at the rows' eight-space
+      indent, which its second line carries itself: Foundry compiles templates with preventIndent. --}}
+<button type="button"{{#if btn}} class="{{btn}}"{{/if}} data-action="itemEdit" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}"><i class="fa-solid fa-feather-pointed" inert></i></button>
+        {{#if @root.editable}}<button type="button"{{#if btn}} class="{{btn}}"{{/if}} data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}

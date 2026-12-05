@@ -16,8 +16,7 @@
       <span class="pc-npc-num">{{quantity}}</span>
       <span class="pc-npc-controls">
         {{#if (and @root.editable give)}}<button type="button" data-action="itemGive" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Give'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Give'}}"><i class="fa-solid fa-hand-holding-heart" inert></i></button>{{/if}}
-        <button type="button" data-action="itemEdit" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Edit'}}"><i class="fa-solid fa-feather-pointed" inert></i></button>
-        {{#if @root.editable}}<button type="button" data-action="itemDelete" aria-label="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Purse.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+        {{> "systems/pumpkin-coach/templates/parts/row-edit.hbs"}}
       </span>
     </div>
     {{else}}

@@ -400,8 +400,11 @@ export const whisperCard = async (actor, name, data, flags = {}) => {
 /** The partial that draws words in paragraphs of runs (gift-lookup.mjs textBlocks), on the cards, the Gifts page and the ability card. */
 export const TEXT_BLOCKS_PARTIAL = `${SYSTEM_PATH}/templates/parts/text-blocks.hbs`
 
+/** The partial that draws the doubles line and its Mishaps on the Gift Dice and spell cards, in each card's own words. */
+export const CHAT_MISHAPS_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-mishaps.hbs`
+
 /** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
-export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL])
+export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL, CHAT_MISHAPS_PARTIAL])
 
 /**
  * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,

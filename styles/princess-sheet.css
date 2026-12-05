@@ -37,17 +37,29 @@
   --pc-body: "PC Body", "Segoe UI", sans-serif;
   --pc-success: #4a5d4e;
   --pc-failure: #8e444a;
+  /* Amber, the warning tone: a load past RESOLVE (the Purse's foot and the dashboard's carry), and Heart
+     Points below her most on the dashboard. */
+  --pc-warn: #9a6a1c;
   --pc-rule: rgba(51, 40, 40, 0.22);
   --pc-rule-strong: var(--pc-accent);
   --pc-wash: var(--pc-soft);
   --pc-hp-fill: var(--pc-accent);
+  /* The glows in the accent, stacked text-shadows: the heads' glow (and the Gift chip's), the bright one
+     of the Gift chip or a Virtue hovered, and the soft one of the Cursed chip and a described Purse
+     name; and the ink of the dice and marks, the accent mixed into the ink. A value made from the
+     accent is worked out where it is declared, so these sit here, on every element that sets the
+     accent, and each theme's are its own. */
+  --pc-glow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent);
+  --pc-glow-bright: 0 0 4px var(--pc-accent), 0 0 8px var(--pc-accent), 0 0 16px var(--pc-accent), 0 0 26px var(--pc-accent), 0 0 36px var(--pc-accent);
+  --pc-glow-soft: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent);
+  --pc-mark-ink: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink));
 }
 .pc-sheet[data-theme="candy"], .pc-theme-candy { --pc-accent: #9d8fcc; }
 .pc-sheet[data-theme="dragon"], .pc-theme-dragon { --pc-accent: #9cc2ab; }
 /* Gold, back and a step deeper than the first one (#cec58e), which read washed out on the parchment. */
 .pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #c09a4a; }
-/* The border ink of a card or window: the accent deepened toward the ink, so a pastel still shows on paper. */
-.pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
+/* The border ink of a card, a window or the Princess sheet's more-below cue: the accent deepened toward the ink, so a pastel still shows on paper. */
+.pc-sheet, .pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
 
 /* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
    the head (with the Virtues page), the open page, which scrolls itself (so core keeps its place over
@@ -82,7 +94,6 @@
 .pc-sheet .pc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); white-space: nowrap; }
 .pc-sheet .pc-colhead { font-family: var(--pc-body); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 14px; color: var(--pc-ink-soft); }
 .pc-sheet .pc-hint, .pc-npc .pc-hint { margin: 0; font-size: 14px; font-style: italic; font-weight: 400; line-height: 1.35; color: var(--pc-ink-soft); }
-.pc-sheet .pc-text { margin: 0; font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-tiny { font-size: 12px; font-weight: 600; }
 .pc-sheet p { margin: 0; }
 
@@ -180,7 +191,7 @@
   text-align: center;
   white-space: normal;
   cursor: pointer;
-  text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent);
+  text-shadow: var(--pc-glow);
   transition: text-shadow 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .pc-sheet .pc-gift-chip-label { display: block; text-shadow: none; }
@@ -190,7 +201,7 @@
   background: var(--pc-field);
   transform: translateY(-1px);
   box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent);
-  text-shadow: 0 0 4px var(--pc-accent), 0 0 8px var(--pc-accent), 0 0 16px var(--pc-accent), 0 0 26px var(--pc-accent), 0 0 36px var(--pc-accent);
+  text-shadow: var(--pc-glow-bright);
 }
 .pc-sheet .pc-portrait-img {
   display: block;
@@ -243,7 +254,6 @@
 .pc-sheet .pc-pronouns-field { flex: 1 1 auto; }
 .pc-sheet .pc-pronouns-field input[type="text"] { flex: 1 1 auto; width: 0; }
 .pc-sheet .pc-level-field { flex: 0 0 auto; }
-.pc-sheet .pc-level-field input[type="number"] { width: 56px; text-align: center; }
 .pc-sheet .pc-level-field select { width: 56px; }
 .pc-sheet .pc-ability-from { font-size: var(--font-size-11); font-variant: small-caps; color: var(--pc-ink-soft); }
 .pc-sheet .pc-level-field .pc-level-text { display: inline-block; min-width: 2em; text-align: center; font-weight: bold; }
@@ -405,7 +415,7 @@
 .pc-sheet button.pc-roll:hover, .pc-sheet button.pc-roll:focus-visible {
   outline: none;
   box-shadow: none;
-  text-shadow: 0 0 4px var(--pc-accent), 0 0 8px var(--pc-accent), 0 0 16px var(--pc-accent), 0 0 26px var(--pc-accent), 0 0 36px var(--pc-accent);
+  text-shadow: var(--pc-glow-bright);
 }
 .pc-sheet .pc-d20-icon { flex: 0 0 auto; width: 32px; height: 32px; margin: 0; font-size: 28px; line-height: 32px; text-align: center; color: inherit; opacity: 0.85; transition: filter 0.15s, opacity 0.15s, transform 0.15s; }
 .pc-sheet button.pc-roll:hover .pc-d20-icon, .pc-sheet button.pc-roll:focus-visible .pc-d20-icon {
@@ -422,7 +432,6 @@
 .pc-sheet .pc-boxes { display: flex; align-items: flex-start; gap: 10px; }
 .pc-sheet .pc-box { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; cursor: pointer; }
 .pc-sheet .pc-box-label { font-size: 12px; font-weight: 600; line-height: 12px; color: var(--pc-ink); }
-.pc-sheet .pc-box.pc-beyond { opacity: 0.45; }
 /* The Ailments and the Trauma, each in a panel washed in the theme's colour, their words as large as
    the Heart Points' (the user's ask, 2026-12-02): the heading 24px, each box's name 20px under it. */
 .pc-sheet .pc-states { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 12px; margin-top: 8px; }
@@ -450,7 +459,7 @@
 .pc-sheet .pc-heart-dice .pc-dice-title { font-size: 22px; line-height: 28px; }
 /* The Gifts page's section heads and the dice titles: larger, glowing in the theme's colour (the
    user's ask, 2026-12-01); left-aligned over their left-aligned text. */
-.pc-sheet .pc-dice-title, .pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title) { text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
+.pc-sheet .pc-dice-title, .pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title) { text-shadow: var(--pc-glow); }
 .pc-sheet .pc-tab-gifts .pc-block > .pc-label:not(.pc-gift-title):not(.pc-dice-title) { font-size: 24px; line-height: 28px; }
 /* The Purse, Special and Story pages' heads as large as the Gifts page's (the user's ask, 2026-12-01). */
 .pc-sheet .pc-tab-purse .pc-items-top > .pc-label,
@@ -458,7 +467,7 @@
 .pc-sheet .pc-tab-story .pc-prose > .pc-label { font-size: 24px; line-height: 28px; }
 .pc-sheet .pc-tab-gifts .pc-block > .pc-label + * { margin-top: 2px; }
 .pc-sheet .pc-face-boxes { gap: 8px; }
-.pc-sheet .pc-face-die { position: relative; gap: 3px; }
+.pc-sheet .pc-face-die { position: relative; }
 .pc-sheet .pc-face-die input[type="checkbox"] {
   position: absolute;
   left: 0;
@@ -474,7 +483,6 @@
    the d6 for the Gift Dice, plain; one heart or gift ends the row (.pc-dice-emblem). Spent: the die
    in outline, faded. */
 .pc-sheet .pc-die-face {
-  --pc-die-ink: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink));
   position: relative;
   display: block;
   width: 32px;
@@ -482,9 +490,9 @@
   transition: opacity 0.12s, transform 0.12s, filter 0.12s;
 }
 .pc-sheet .pc-die-face i { position: absolute; left: 50%; top: 50%; margin: 0; line-height: 1; transform: translate(-50%, -50%); pointer-events: none; }
-.pc-sheet .pc-die-shape { font-size: 32px; color: var(--pc-die-ink); }
+.pc-sheet .pc-die-shape { font-size: 32px; color: var(--pc-mark-ink); }
 /* The row's emblem: one heart (the Heart Dice) or gift (the Gift Dice) before the title (the user's ask, 2026-12-01). */
-.pc-sheet .pc-dice-emblem { --pc-die-ink: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); align-self: center; margin: 0; font-size: 26px; line-height: 26px; color: var(--pc-die-ink); }
+.pc-sheet .pc-dice-emblem { align-self: center; margin: 0; font-size: 26px; line-height: 26px; color: var(--pc-mark-ink); }
 .pc-sheet .pc-face-die:hover .pc-die-face { transform: translateY(-1px); filter: drop-shadow(0 0 3px var(--pc-accent)); }
 .pc-sheet .pc-face-die .pc-face-spent { display: none; }
 .pc-sheet .pc-face-die input:checked + .pc-die-face { opacity: 0.6; }
@@ -493,7 +501,6 @@
 .pc-sheet .pc-face-die input:focus-visible + .pc-die-face { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 2px var(--pc-ink)); }
 .pc-sheet .pc-face-die { gap: 2px; }
 .pc-sheet .pc-face-die .pc-box-label { font-size: 12px; line-height: 12px; }
-.pc-sheet .pc-face-die.pc-beyond { opacity: 0.35; }
 /* A spent Bonus or Self-Care die held for a player while the GM's award is off (the maintainer's ruling,
    2026-12-04; docs/design.md, Heart Dice from three sources): greyed out, no lift on hover. The pointer
    passes through the disabled box to its label, which carries the tip. */
@@ -528,15 +535,14 @@
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
 .pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
 
-/* The rest's widgets, Air Bladder's: the shield and the Heart Points bar. */
-.pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 4px; height: 56px; }
-.pc-sheet .pc-armor-row > .pc-label { margin-right: 4px; }
+/* The rest's widgets, Air Bladder's: the shield and the Heart Points bar. The armor row spans its
+   column, so Rest and Picnic sit at its end. */
+.pc-sheet .pc-armor-row { display: flex; align-items: center; gap: 4px; height: 56px; align-self: stretch; }
 /* The word as large as the Heart Points' (the user's ask, 2026-12-02). */
-.pc-sheet .pc-armor-row > .pc-label { font-size: 24px; font-weight: 700; line-height: 28px; }
+.pc-sheet .pc-armor-row > .pc-label { margin-right: 4px; font-size: 24px; font-weight: 700; line-height: 28px; }
 /* Armor level with the Heart Points bar, not with the heading above it (the user's ask, 2026-12-01). */
 .pc-sheet .pc-under-col:has(> .pc-armor-row) { justify-content: flex-end; }
 /* Rest and Picnic, stacked at the row's end while spent dice are kept track of (sheet/rest.mjs). */
-.pc-sheet .pc-armor-row { align-self: stretch; }
 .pc-sheet .pc-rest-buttons { display: flex; flex-direction: column; gap: 4px; margin-left: auto; }
 /* Larger than the other inline buttons (the user's ask, 2026-12-02): 30px each, stacked, still clear of the Ailments below. */
 .pc-sheet .pc-rest-buttons .pc-button.pc-inline { height: 30px; min-height: 30px; padding: 0 12px; font-size: 17px; gap: 8px; }
@@ -559,28 +565,11 @@
 .pc-sheet .pc-armor-reset:hover { background: var(--pc-accent); box-shadow: none; }
 /* The shield's steps (the maintainer's ask, 2026-12-04), the Heart Points steps' look: a sign floating on
    a Font Awesome shield in the paper's colour, stacked in one grid cell; 32px, so the row still fits
-   beside Rest and Picnic. */
-.pc-sheet .pc-armor-step {
-  --button-size: 32px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  gap: 0;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--pc-ink);
-  line-height: 1;
-  cursor: pointer;
-}
-.pc-sheet .pc-armor-step > i { grid-area: 1 / 1; line-height: 1; }
-.pc-sheet .pc-armor-step .pc-step-shield { font-size: 28px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
-.pc-sheet .pc-armor-step .pc-step-sign { font-size: 12px; color: var(--pc-ink); transform: translateY(-1px); }
-.pc-sheet .pc-armor-step:hover { background: transparent; box-shadow: none; }
+   beside Rest and Picnic. The shared look is set with the hearts' steps below; here only the shield's own
+   sizes, and its glow in the accent on the paper. */
+.pc-sheet .pc-armor-step { --button-size: 32px; width: 32px; height: 32px; min-height: 32px; }
+.pc-sheet .pc-armor-step .pc-step-shield { font-size: 28px; }
+.pc-sheet .pc-armor-step .pc-step-sign { font-size: 12px; transform: translateY(-1px); }
 .pc-sheet .pc-armor-step:hover .pc-step-shield, .pc-sheet .pc-armor-step:focus-visible .pc-step-shield { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-accent)); }
 /* Air Bladder's equip hand: faded while not equipped, in ink while it is. */
 .pc-sheet .pc-icon.pc-equip { opacity: 0.4; }
@@ -610,16 +599,14 @@
 .pc-sheet .pc-hp-word { width: min-content; margin: 0; font-family: var(--pc-display); font-size: 24px; font-weight: 700; line-height: 24px; text-align: center; }
 /* The steps are a sign floating on a heart (the user's asks, 2026-12-02: then bigger, the sign centred):
    Font Awesome's heart in the paper's colour and the sign in ink, stacked in one grid cell so both
-   centre on the same point; the sign rides 2px high, where a heart's weight sits. */
-.pc-sheet .pc-hp-step {
-  --button-size: 40px;
+   centre on the same point; the sign rides 2px high, where a heart's weight sits. The shield's steps
+   share this look (docs/design.md, A Princess's Armor), each keeping its own sizes and glow: the hearts
+   glow in the paper's colour on the accent label. */
+.pc-sheet .pc-hp-step, .pc-sheet .pc-armor-step {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
   gap: 0;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
   padding: 0;
   border: none;
   background: transparent;
@@ -628,10 +615,13 @@
   line-height: 1;
   cursor: pointer;
 }
-.pc-sheet .pc-hp-step > i { grid-area: 1 / 1; line-height: 1; }
-.pc-sheet .pc-hp-step .pc-step-heart { font-size: 38px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
-.pc-sheet .pc-hp-step .pc-step-sign { font-size: 15px; color: var(--pc-ink); transform: translateY(-2px); }
-.pc-sheet .pc-hp-step:hover { background: transparent; box-shadow: none; }
+.pc-sheet .pc-hp-step > i, .pc-sheet .pc-armor-step > i { grid-area: 1 / 1; line-height: 1; }
+.pc-sheet .pc-hp-step .pc-step-heart, .pc-sheet .pc-armor-step .pc-step-shield { color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
+.pc-sheet .pc-hp-step .pc-step-sign, .pc-sheet .pc-armor-step .pc-step-sign { color: var(--pc-ink); }
+.pc-sheet .pc-hp-step:hover, .pc-sheet .pc-armor-step:hover { background: transparent; box-shadow: none; }
+.pc-sheet .pc-hp-step { --button-size: 40px; width: 40px; height: 40px; min-height: 40px; }
+.pc-sheet .pc-hp-step .pc-step-heart { font-size: 38px; }
+.pc-sheet .pc-hp-step .pc-step-sign { font-size: 15px; transform: translateY(-2px); }
 .pc-sheet .pc-hp-step:hover .pc-step-heart, .pc-sheet .pc-hp-step:focus-visible .pc-step-heart { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-paper-color)); }
 .pc-sheet .pc-hp-values { position: relative; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .pc-sheet .pc-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pc-hp-fill); opacity: 0.45; pointer-events: none; }
@@ -683,8 +673,8 @@
 .pc-sheet .pc-locked-fold[open] > summary { margin-bottom: 2px; }
 .pc-sheet .pc-mishaps { display: flex; flex-direction: column; }
 /* The Mishaps fold (the user's ask, 2026-12-01): its heading is the summary, as large and glowing as
-   the page's other heads, closed until opened. */
-.pc-sheet .pc-mishaps-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
+   the page's other heads, closed until opened; the curses fold's heading below glows the same. */
+.pc-sheet .pc-mishaps-fold > summary, .pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: var(--pc-glow); }
 .pc-sheet .pc-mishaps-fold[open] > summary { margin-bottom: 4px; }
 .pc-sheet .pc-mishap { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-mishap ~ .pc-mishap { border-top: 1px solid var(--pc-rule); }
@@ -694,7 +684,6 @@
    as the Mishaps fold's; one curse a row, the Mishaps' hairline between them, each a box and the GM's
    name for the curse, the row's whole text under the name; then the random curse's button. Closed, the
    ticked curses follow it as chips, hidden while it is open. */
-.pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent), 0 0 18px var(--pc-accent); }
 .pc-sheet .pc-curses-fold[open] > summary { margin-bottom: 6px; }
 .pc-curses { display: flex; flex-direction: column; }
 .pc-curse { padding: 6px 0; }
@@ -731,7 +720,7 @@
   font-weight: 700;
   line-height: 24px;
   white-space: nowrap;
-  text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent);
+  text-shadow: var(--pc-glow-soft);
 }
 .pc-sheet button.pc-cursed-chip { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
 .pc-sheet button.pc-cursed-chip:hover, .pc-sheet button.pc-cursed-chip:focus-visible { outline: none; background: var(--pc-soft); transform: translateY(-1px); box-shadow: 0 0 6px var(--pc-accent), 0 0 14px var(--pc-accent); }
@@ -822,7 +811,7 @@
 .pc-sheet .pc-head-link:hover { color: var(--pc-failure); box-shadow: none; }
 .pc-sheet .pc-items-head, .pc-sheet .pc-item { display: grid; grid-template-columns: minmax(0, 1fr) 56px 96px 76px 136px; align-items: center; column-gap: 4px; }
 /* A consumable's uses (Air Bladder's marks): a filled circle a use left, a hollow one a use spent. */
-.pc-sheet .pc-uses { display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 9px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
+.pc-sheet .pc-uses { display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 9px; color: var(--pc-mark-ink); }
 .pc-sheet .pc-uses i { margin: 0; }
 /* The quantity or uses as a button that opens the count dialog (count-dialog.mjs): the number as it was, a dotted underline on hover. */
 /* Centred in its cell, as a plain number is: core's buttons are block-level flex boxes as wide as
@@ -908,7 +897,7 @@
    that looks like the name. */
 .pc-sheet .pc-desc-toggle { flex: 0 1 auto; width: auto; min-width: 0; height: auto; min-height: 0; margin: 0; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
 .pc-sheet .pc-desc-toggle:hover, .pc-sheet .pc-desc-toggle:focus-visible { background: none; box-shadow: none; outline: none; }
-.pc-sheet .pc-item.pc-has-desc:hover .pc-desc-toggle, .pc-sheet .pc-desc-toggle:focus-visible, .pc-sheet .pc-desc-toggle[aria-expanded="true"] { text-shadow: 0 0 4px var(--pc-accent), 0 0 10px var(--pc-accent); }
+.pc-sheet .pc-item.pc-has-desc:hover .pc-desc-toggle, .pc-sheet .pc-desc-toggle:focus-visible, .pc-sheet .pc-desc-toggle[aria-expanded="true"] { text-shadow: var(--pc-glow-soft); }
 .pc-sheet .pc-item-desc { margin-left: 18px; padding: 2px 8px 8px 12px; border-bottom: 1px solid var(--pc-rule); font-size: 14px; line-height: 1.4; }
 .pc-sheet .pc-item-desc[hidden] { display: none; }
 .pc-sheet .pc-item-desc p { margin: 0 0 4px; }
@@ -921,10 +910,9 @@
    a fold that opens its range, save and text. The NPC sheet's things list draws them the same
    (.pc-npc; docs/design.md, Magic for anyone who is no Princess). */
 .pc-sheet .pc-item-prefix, .pc-npc .pc-item-prefix { opacity: 0.7; }
-.pc-sheet .pc-own-dice, .pc-npc .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; }
+.pc-sheet .pc-own-dice, .pc-npc .pc-own-dice { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; color: var(--pc-ink); font-size: 12px; line-height: 16px; display: inline-flex; align-items: center; gap: 4px; }
 /* Its dice as marks (the maintainer's ask, 2026-12-04): filled for each left, hollow for each spent. */
-.pc-sheet .pc-own-dice, .pc-npc .pc-own-dice { display: inline-flex; align-items: center; gap: 4px; }
-.pc-sheet .pc-dice-marks, .pc-npc .pc-dice-marks { display: inline-flex; gap: 1px; font-size: 11px; color: color-mix(in srgb, var(--pc-accent) 55%, var(--pc-ink)); }
+.pc-sheet .pc-dice-marks, .pc-npc .pc-dice-marks { display: inline-flex; gap: 1px; font-size: 11px; color: var(--pc-mark-ink); }
 .pc-sheet .pc-dice-marks i, .pc-npc .pc-dice-marks i { margin: 0; }
 /* Sapped (core page 54): her magic things' own dice are sapped with her. */
 .pc-sheet .pc-own-dice.pc-sapped, .pc-npc .pc-own-dice.pc-sapped { border-style: dashed; opacity: 0.75; }
@@ -945,7 +933,7 @@
 .pc-sheet .pc-items-foot { display: flex; align-items: baseline; gap: 8px; padding: 8px 4px 2px; }
 .pc-sheet .pc-items-foot .pc-slots { margin-left: auto; font-size: 14px; color: var(--pc-ink-soft); }
 /* Her load against her RESOLVE: amber past it, red past double (the dashboard's tones). */
-.pc-sheet .pc-items-foot .pc-slots.pc-tone-warn { color: #9a6a1c; font-weight: 700; }
+.pc-sheet .pc-items-foot .pc-slots.pc-tone-warn { color: var(--pc-warn); font-weight: 700; }
 .pc-sheet .pc-items-foot .pc-slots.pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
 /* The note at the rows' own size and in the full ink (the maintainer's ask, 2026-12-04: it was a
    hint's 14px in the soft ink); RESOLVE stays bold. */
@@ -1002,8 +990,8 @@
   line-height: 1.1;
   letter-spacing: 0.5px;
 }
-.pc-chat .pc-success { color: #4a5d4e; }
-.pc-chat .pc-failure { color: #8e444a; }
+.pc-chat .pc-success { color: var(--pc-success); }
+.pc-chat .pc-failure { color: var(--pc-failure); }
 .pc-chat .pc-doubles { font-weight: 700; }
 .pc-chat .pc-chat-sapped { font-style: italic; }
 /* A natural 1 or 20 (roll-cards.mjs critView): a chip under the result, in the outcome's colour. */
@@ -1016,10 +1004,10 @@
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--pc-paper-color, #fff);
+  color: var(--pc-paper-color);
 }
-.pc-chat .pc-crit-success { background: var(--pc-success, #4a5d4e); }
-.pc-chat .pc-crit-failure { background: var(--pc-failure, #8e444a); }
+.pc-chat .pc-crit-success { background: var(--pc-success); }
+.pc-chat .pc-crit-failure { background: var(--pc-failure); }
 /* A Gift ability's words, set off on a panel tinted with the theme's accent (the paper is a picture, so
    the tint is mixed with transparent). */
 .pc-chat .pc-gift-ability { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--pc-accent) 18%, transparent); }
@@ -1066,8 +1054,8 @@
 .pc-sheet .pc-step-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The New level page's values (three Virtues in one line) wrap rather than cut off. */
 .pc-sheet .pc-tab-levelup .pc-step-value { white-space: normal; overflow: visible; }
-/* A list row is a fixed 29px; a wrapped value grows its row instead of running into the next. */
-.pc-sheet .pc-tab-levelup .pc-steps .pc-item { height: auto; min-height: 29px; line-height: 1.35; padding: 4px 0; }
+/* A wrapped value's lines are spaced at 1.35, not a list row's 28px, and the row grows to hold them. */
+.pc-sheet .pc-tab-levelup .pc-steps .pc-item { line-height: 1.35; padding: 4px 0; }
 .pc-sheet .pc-step-empty { border-bottom-style: dashed; }
 .pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
 
@@ -1123,7 +1111,6 @@
 .pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-session, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
 .pc-dashboard .pc-party-bulk select { width: auto; }
 .pc-dashboard .pc-party-bulk .pc-button { height: 28px; padding: 0 10px; font-size: 14px; }
-.pc-dashboard .pc-party-bulk .pc-button:disabled { opacity: 0.45; cursor: default; }
 .pc-dashboard .pc-party-drop-hint { margin-left: auto; font-size: 13px; }
 .pc-dashboard .pc-party-scroll { flex: 1; min-height: 0; overflow: auto; }
 .pc-dashboard .pc-party-table { width: 100%; margin: 0; border-collapse: collapse; background: none; border: none; font-size: 15px; }
@@ -1154,8 +1141,7 @@
 /* The name in the body face, bold, so it reads at the 15px of the cells around it. */
 .pc-dashboard .pc-party-name { min-width: 210px; max-width: 280px; }
 .pc-dashboard .pc-party-name a { display: flex; align-items: center; gap: 6px; font-family: var(--pc-body); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: normal; cursor: pointer; }
-.pc-dashboard .pc-party-name img { flex: 0 0 28px; }
-.pc-dashboard .pc-party-name img { width: 28px; height: 28px; object-fit: cover; border: 1px solid var(--pc-accent); border-radius: 4px; }
+.pc-dashboard .pc-party-name img { flex: 0 0 28px; width: 28px; height: 28px; object-fit: cover; border: 1px solid var(--pc-accent); border-radius: 4px; }
 .pc-dashboard .pc-party-wrap { min-width: 70px; }
 .pc-dashboard .pc-party-notes { min-width: 180px; }
 .pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
@@ -1163,7 +1149,7 @@
 /* A curse beside the Ailments: the sheet's skull, dashed so the two read apart. */
 .pc-dashboard .pc-party-curse { border-style: dashed; cursor: help; }
 .pc-dashboard .pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
-.pc-dashboard .pc-tone-warn { color: #9a6a1c; font-weight: 700; }
+.pc-dashboard .pc-tone-warn { color: var(--pc-warn); font-weight: 700; }
 
 /* The Tables page: the visibility, the tabs, then the pairs in a grid of two columns, the glyph in a
    fixed box and the label left-aligned and wrapping. */
@@ -1215,12 +1201,10 @@
 .pc-doc .pc-doc-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--pc-ink-soft); }
 .pc-doc .pc-doc-field input, .pc-doc .pc-doc-field select { width: 96px; height: 28px; background: var(--pc-field); color: var(--pc-ink); border: 1px solid var(--pc-rule); font-size: 15px; font-variant: normal; letter-spacing: 0; }
 .pc-doc .pc-doc-field input[type="text"] { width: 150px; }
-.pc-doc .pc-doc-roll { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
-.pc-doc .pc-doc-roll legend, .pc-doc .pc-doc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
+/* The die's box; a thing's Magic block (item-sheet.mjs) is drawn as it, with its pages under it, a drop target. */
+.pc-doc .pc-doc-roll, .pc-doc .pc-doc-magic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
+.pc-doc .pc-doc-roll legend, .pc-doc .pc-doc-magic legend, .pc-doc .pc-doc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
 .pc-doc .pc-doc-rollbtn { flex: 0 0 auto; width: auto; height: 28px; padding: 0 10px; }
-/* A thing's Magic block (item-sheet.mjs): as the die's box, with its pages under it, a drop target. */
-.pc-doc .pc-doc-magic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; flex: 1 1 100%; margin: 0; padding: 6px 10px 10px; border: 1px solid var(--pc-rule); border-radius: 6px; }
-.pc-doc .pc-doc-magic legend { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
 .pc-doc .pc-doc-field input[type="checkbox"] { width: 20px; height: 20px; }
 .pc-doc .pc-doc-ticks { display: flex; gap: 6px; }
 .pc-doc .pc-doc-wide input[type="text"] { width: 320px; }
@@ -1312,7 +1296,7 @@
   padding: 0;
   display: grid;
   place-items: center;
-  border: 2px solid color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink));
+  border: 2px solid var(--pc-edge);
   border-radius: 50%;
   background: var(--pc-accent);
   color: var(--pc-ink);
@@ -1335,9 +1319,8 @@
 
 /* Damage and Wounds (sheet/damage.mjs): a card's Apply and Heal, its spent line, the alerts on a hit's
    card; the dialogs' reminder of an Ailment or a Trauma; the sheet's First aid; the dashboard's Damage page. */
-.pc-chat button.pc-card-control { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
+.pc-chat button.pc-card-control { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; height: auto; min-height: 30px; white-space: normal; line-height: 1.25; padding: 4px 8px; }
 .pc-chat .pc-card-applied { margin-top: 4px; font-style: italic; }
-.pc-chat button.pc-card-control { height: auto; min-height: 30px; white-space: normal; line-height: 1.25; padding: 4px 8px; }
 .pc-chat .pc-chat-alert { margin-top: 2px; font-weight: 600; color: var(--pc-failure); }
 /* The Game Master's Undo on a Princess's own card (chat/undo.mjs): a small glyph at the card's foot, right. */
 .pc-chat button.pc-undo { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-height: 0; margin: 6px 0 0 auto; padding: 0; font-size: 12px; line-height: 1; }

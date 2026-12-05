@@ -8,17 +8,6 @@
   {{#if save}}<p class="pc-chat-line pc-spell-save">{{save}}</p>{{/if}}
   {{#if text}}<p class="pc-chat-line pc-spell-text">{{text}}</p>{{/if}}
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
-  {{#if doubled}}
-  <p class="pc-chat-line pc-doubles">{{localize "PUMPKINCOACH.Magic.Doubles" faces=doubled}}</p>
-  {{#each mishaps}}
-    {{#if mishap}}
-    <div class="pc-mishap">
-      <span class="pc-mishap-n">{{localize "PUMPKINCOACH.Sheet.Doubled" n=face}}</span>
-      <div class="pc-mishap-body"><strong>{{mishap.name}}</strong>{{#if mishap.text}}<span class="pc-mishap-text">{{mishap.text}}</span>{{/if}}</div>
-    </div>
-    {{/if}}
-  {{/each}}
-  {{#if unread}}<p class="pc-chat-line pc-hint">{{localize "PUMPKINCOACH.Magic.MishapNoTable"}}</p>{{/if}}
-  {{/if}}
+{{> "systems/pumpkin-coach/templates/parts/chat-mishaps.hbs" doubles=(localize "PUMPKINCOACH.Magic.Doubles" faces=doubled) noTable=(localize "PUMPKINCOACH.Magic.MishapNoTable")}}
   {{#each sappedLines}}<p class="pc-chat-line pc-chat-sapped">{{this}}</p>{{/each}}
 </div>
