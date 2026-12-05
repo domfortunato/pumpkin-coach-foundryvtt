@@ -23,6 +23,17 @@ export const hashText = text => {
   return (h >>> 0).toString(36)
 }
 
+/**
+ * Text as the HTML a built thing's or character's description stores (world-items.mjs,
+ * world-actors.mjs): & < > " escaped, an apostrophe left as it is. It must stay these four: the
+ * stored descriptions are hashed (itemDigest, actorDigest), and writeCharacters leaves alone a
+ * character whose fresh digest matches the stored one, so another escape would change the stored
+ * bytes of every description that holds an apostrophe and rewrite each such character on the next
+ * Build (docs/design.md, The import). Not Foundry's escapeHTML table, which marks.mjs's escapeHtml
+ * follows.
+ */
+export const escapeBuilt = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 /** Keys in a stable order, so a digest does not depend on the order a server stored them in. */
 export const stable = value => {
   if (Array.isArray(value)) return value.map(stable)

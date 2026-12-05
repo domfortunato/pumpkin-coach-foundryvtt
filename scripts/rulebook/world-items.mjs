@@ -36,8 +36,8 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
-import { buildStatus, changedFrom, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
-import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './tables.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './row-shapes.mjs'
 import { flaggedFolder, replaceWhole } from './world-build.mjs'
 import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
 
@@ -70,8 +70,7 @@ export const ROW_MARKS = {
 /** The folder flag of the scrolls made from the Spells rows. */
 const SCROLLS = 'spells-scrolls'
 
-const escape = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const para = text => (String(text ?? '').trim() ? `<p>${escape(String(text).trim())}</p>` : '')
+const para = text => (String(text ?? '').trim() ? `<p>${escapeBuilt(String(text).trim())}</p>` : '')
 const reEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The Spells rows as spells: { name, range, save, text }, those that read. */

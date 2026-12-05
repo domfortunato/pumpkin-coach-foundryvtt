@@ -290,7 +290,7 @@ export const postItem = async (actor, item) => {
 /**
  * A Gift ability, or a Gift's own words, shown in the chat (the maintainer's ask, 2026-12-04): its
  * kind, name and words, the GM's tables' as they stand now; `text` may carry the tables' marks
- * (rulebook/tables.mjs BOLD, PARA), drawn as paragraphs and bold runs. A public card: no
+ * (rulebook/marks.mjs BOLD, PARA), drawn as paragraphs and bold runs. A public card: no
  * message mode is applied, as an item's card.
  */
 export const postAbility = async (actor, { name, text = '', kind = '' }) => {

@@ -18,7 +18,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec, specKey } from '../../scripts/rulebook/catalogue.mjs'
-import { fontNames, listLike, markedBlocks, pageItems, pageKey, parseTable, shapeRow } from '../../scripts/rulebook/tables.mjs'
+import { markedBlocks } from '../../scripts/rulebook/marks.mjs'
+import { shapeRow } from '../../scripts/rulebook/row-shapes.mjs'
+import { PDF_OPTIONS, listLike, pageLoader, readTable } from '../../scripts/rulebook/tables.mjs'
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {
@@ -58,36 +60,20 @@ pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(path.join(pdfjsDir, 'pdf.wor
 const tasks = {}
 const docs = {}
 for (const [id, file] of Object.entries(paths)) {
-  tasks[id] = pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), fontExtraProperties: true })
+  tasks[id] = pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), ...PDF_OPTIONS })
   docs[id] = await tasks[id].promise
   console.log(`${id}: ${docs[id].numPages} pages (the catalogue was read from ${SOURCES[id].pdfPages}), offset ${offsets[id]}`)
 }
 console.log(`pdf.js ${pdfjs.version ?? '?'}`)
 const loaded = new Set(Object.keys(docs))
 
-const cache = {}
-const page = async (ref, rich = false) => {
-  const doc = docs[ref.source]
-  if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
-  const key = pageKey(ref)
-  if (!cache[key] || (rich && !cache[key].rich)) {
-    const p = await doc.getPage(ref.pdfIndex)
-    const vp = p.getViewport({ scale: 1 })
-    const content = await p.getTextContent()
-    cache[key] = { items: pageItems(content, vp.height, rich ? await fontNames(p, content) : null), width: vp.width, rich }
-  }
-  return cache[key]
-}
+// The pages read and parsed as the GM's browser reads them (tables.mjs pageLoader, readTable).
+const load = pageLoader(docs)
 
 let bad = 0
 for (const raw of ALL_SPECS) {
   const spec = resolveSpec(raw, offsets)
-  const pages = {}
-  for (const ref of [...spec.refs, ...spec.append.map(a => a.ref)]) {
-    const p = await page(ref, Boolean(spec.rich))
-    if (p) pages[pageKey(ref)] = p
-  }
-  const { rows, missing, duplicates, unread } = parseTable(spec, pages, { loaded })
+  const { rows, missing, duplicates, unread } = await readTable(spec, load, loaded)
   const label = spec.name ?? `${spec.family}: Gift ${spec.gift}`
   const total = listLike(spec) ? spec.count : spec.last - spec.first + 1
   const want = total - unread.length
@@ -114,12 +100,7 @@ for (const raw of ALL_SPECS) {
 // page gave a title. Names and stats print only under --show with the spec's key (or all).
 for (const raw of MONSTER_SPECS) {
   const spec = resolveSpec(raw, offsets)
-  const pages = {}
-  for (const ref of [...spec.refs, ...(spec.titleRef ? [spec.titleRef] : [])]) {
-    const p = await page(ref)
-    if (p) pages[pageKey(ref)] = p
-  }
-  const { rows, missing, unread, title } = parseTable(spec, pages, { loaded })
+  const { rows, missing, unread, title } = await readTable(spec, load, loaded)
   const unset = !rows.length && unread.length > 0
   const ok = unset || !missing.length
   if (!ok) bad++

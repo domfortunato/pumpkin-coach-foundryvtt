@@ -8,7 +8,7 @@
  */
 import { SYSTEM_ID } from '../constants.mjs'
 import { ALL_SPECS, MONSTER_SPECS, SOURCES, SOURCE_IDS, resolveSpec } from './catalogue.mjs'
-import { fontNames, pageItems, pageKey, parseTable } from './tables.mjs'
+import { PDF_OPTIONS, pageLoader, readTable, readsPerRef } from './tables.mjs'
 
 let pdfjs = null
 /** Foundry's own pdf.js build, loaded once. */
@@ -57,9 +57,8 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
       // its rows unread, and the other books still are; the import window names it.
       try {
         // The loading task is what gets destroyed: pdf.js 6 (Foundry 14.371) dropped the document's own destroy().
-        // fontExtraProperties: without it the browser's pdf.js keeps a face's real name in its worker,
-        // and no run could be told bold (tables.mjs fontNames).
-        tasks[id] = lib.getDocument({ url, fontExtraProperties: true })
+        // The book is opened as the check tool opens it (tables.mjs PDF_OPTIONS: its faces' names kept).
+        tasks[id] = lib.getDocument({ url, ...PDF_OPTIONS })
         docs[id] = await tasks[id].promise
         read[id] = { pages: docs[id].numPages }
       } catch (err) {
@@ -70,32 +69,11 @@ export const readRulebookTables = async ({ sources = sourceSettings() } = {}) =>
     }
     const loaded = new Set(Object.keys(docs))
     const offsets = Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.offset]))
-    const cache = {}
-    // A page read for a `rich` table also has its faces named, so bold runs are known (the faces
-    // load with the page's drawing, which costs time: only those pages pay it).
-    const page = async (ref, rich = false) => {
-      const doc = docs[ref.source]
-      if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
-      const key = pageKey(ref)
-      if (!cache[key] || (rich && !cache[key].rich)) {
-        const p = await doc.getPage(ref.pdfIndex)
-        const vp = p.getViewport({ scale: 1 })
-        const content = await p.getTextContent()
-        cache[key] = { items: pageItems(content, vp.height, rich ? await fontNames(p, content) : null), width: vp.width, rich }
-      }
-      return cache[key]
-    }
+    // One page cache for this read, over the books opened (tables.mjs pageLoader).
+    const load = pageLoader(docs)
     const readAll = async specs => {
       const out = []
-      for (const raw of specs) {
-        const spec = resolveSpec(raw, offsets)
-        const pages = {}
-        for (const ref of [...spec.refs, ...spec.append.map(a => a.ref), ...(spec.titleRef ? [spec.titleRef] : [])]) {
-          const p = await page(ref, Boolean(spec.rich))
-          if (p) pages[pageKey(ref)] = p
-        }
-        out.push({ ...spec, ...parseTable(spec, pages, { loaded }) })
-      }
+      for (const raw of specs) out.push(await readTable(resolveSpec(raw, offsets), load, loaded))
       return out
     }
     return { tables: await readAll(ALL_SPECS), characters: await readAll(MONSTER_SPECS), sources: read, failed }
@@ -117,7 +95,7 @@ export const unreadBySource = (t, loaded) => {
   const out = {}
   const notRead = id => Boolean(id) && !loaded.has(id)
   const ownBook = new Map((t?.append ?? []).map(a => [a.n, a.ref?.source]))
-  const perRef = t?.kind === 'paragraphs' || t?.kind === 'blocks'
+  const perRef = readsPerRef(t)
   const tableBooks = [...new Set((t?.refs ?? []).map(r => r.source).filter(notRead))]
   for (const n of t?.unread ?? []) {
     const own = ownBook.get(n) ?? (perRef ? t.refs?.[n - 1]?.source : null)

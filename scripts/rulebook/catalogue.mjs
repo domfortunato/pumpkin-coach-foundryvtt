@@ -37,7 +37,7 @@ its subject in its first words), both read as "Name: text", the first `skip` dro
  * and its heading on the dashboard; SECTIONS gives their order.
  */
 import { CORE_GIFTS, GIFT_COUNT, giftHeads, giftSpecs } from './gifts.mjs'
-import { keyOf } from './tables.mjs'
+import { keyOf } from './row-shapes.mjs'
 
 /** The books, by id. `lang` names each one's settings in the language file. */
 export const SOURCES = {

@@ -22,7 +22,8 @@ import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './ca
 import { buildStatus, hashText } from './digest.mjs'
 import { GIFT_PARTS } from './gifts.mjs'
 import { plural } from '../i18n.mjs'
-import { keyOf, markedToHtml, shapeRow } from './tables.mjs'
+import { markedToHtml } from './marks.mjs'
+import { keyOf, shapeRow } from './row-shapes.mjs'
 import { flaggedFolder } from './world-build.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -134,7 +135,7 @@ export const resultData = (kind, rows, links = {}) => rows.map(r => {
     type: uuid ? CONST.TABLE_RESULT_TYPES.DOCUMENT : CONST.TABLE_RESULT_TYPES.TEXT,
     ...(uuid ? { documentUuid: uuid } : {}),
     name: s.name,
-    // Marked text (tables.mjs BOLD, PARA) becomes paragraphs and bold runs; text without marks, one paragraph.
+    // Marked text (marks.mjs BOLD, PARA) becomes paragraphs and bold runs; text without marks, one paragraph.
     description: s.description ? markedToHtml(s.description) : '',
     range: [r.range[0], r.range[1]],
     weight: r.range[1] - r.range[0] + 1

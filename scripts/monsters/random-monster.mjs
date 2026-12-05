@@ -16,8 +16,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { worldServices } from '../chargen/create.mjs'
 import { isDefaultName } from '../chargen/fields.mjs'
-import { ICON_DIR, characterData, loadIcons } from '../rulebook/world-actors.mjs'
-import { iconFor } from '../rulebook/monster-icons.mjs'
+import { characterData, characterImg, characterWords, loadIcons } from '../rulebook/world-actors.mjs'
 import { MAKER_TABLES, MONSTER_DICE, monsterRow } from './monster-maker.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -75,14 +74,8 @@ export const makeRandomMonster = async ({ name = '', folder = null, render = tru
   const row = monsterRow(drawn, stats, words)
   if (name && !isDefaultName(name, defaultNames())) row.name = name.trim()
   row.name ||= L(`TYPES.Actor.${RANDOM_MONSTER}`)
-  const icons = await loadIcons().catch(err => {
-    console.warn('Pumpkin Coach | the icon list could not be read; the monster gets the fallback', err)
-    return { fallback: 'monster-grasp.svg', icons: [] }
-  })
-  const data = characterData(row, {
-    img: `${ICON_DIR}/${iconFor(row, icons)}`,
-    words: { attack: L('PUMPKINCOACH.Import.Attack'), unnamed: L('PUMPKINCOACH.Import.Attack'), damage: n => F('PUMPKINCOACH.Import.Damage', { n }) }
-  })
+  const icons = await loadIcons()
+  const data = characterData(row, { img: characterImg(row, icons), words: characterWords() })
   const actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder || null, flags: { [FLAG_SCOPE]: { randomMonster: true } } })
   if (render) actor?.sheet?.render({ force: true })
   return actor

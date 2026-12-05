@@ -14,13 +14,13 @@ import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
 import { levelOf } from '../system-fields.mjs'
 import { sameGift } from '../chargen/level-fields.mjs'
 import { fillTokens, giftTablesFor, introOf, textBlocks } from './gift-lookup.mjs'
-import { BOLD, PARA } from '../rulebook/tables.mjs'
+import { BOLD, PARA } from '../rulebook/marks.mjs'
 
 const flagsOf = t => t.flags?.[FLAG_SCOPE] ?? {}
 const realRows = table => (table ? [...table.results].filter(isRealResult).sort((a, b) => a.range[0] - b.range[0]) : [])
 const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
 /**
- * A row's stored words as marked text (rulebook/tables.mjs BOLD, PARA): each paragraph, list item
+ * A row's stored words as marked text (rulebook/marks.mjs BOLD, PARA): each paragraph, list item
  * or line break starts a paragraph, and <strong> or <b> is a bold run. So the bold and the paragraphs
  * the import read out of the book are kept, and so are the ones a GM types into the table.
  */

@@ -21,9 +21,10 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
-import { buildStatus, changedFrom, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
-import { attackParts, keyOf } from './tables.mjs'
+import { keyOf } from './row-shapes.mjs'
+import { attackParts } from './tables.mjs'
 import { flaggedFolder, replaceWhole } from './world-build.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -32,14 +33,31 @@ const F = (k, d) => game.i18n.format(k, d)
 /** Where the icons are, as an actor's `img` stores a path (from the data root, no route prefix). */
 export const ICON_DIR = `${SYSTEM_PATH}/art/game-icons`
 
-const escape = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** icons.json's own `fallback` (tests/unit/monsters.test.mjs holds the two together). */
+export const FALLBACK_ICON = 'monster-grasp.svg'
+/** The icon list when icons.json cannot be read: every character gets the fallback. */
+const FALLBACK_ICONS = { fallback: FALLBACK_ICON, icons: [] }
 
 let iconList = null
-/** art/game-icons/icons.json, fetched once. */
+/**
+ * art/game-icons/icons.json, fetched once. It never rejects: when the list cannot be read, the
+ * fallback alone is returned and not kept, so a later build tries the fetch again.
+ */
 export const loadIcons = async () => {
-  iconList ??= await foundry.utils.fetchJsonWithTimeout(foundry.utils.getRoute(`${ICON_DIR}/icons.json`))
-  return iconList
+  try {
+    iconList ??= await foundry.utils.fetchJsonWithTimeout(foundry.utils.getRoute(`${ICON_DIR}/icons.json`))
+    return iconList
+  } catch (err) {
+    console.warn('Pumpkin Coach | the icon list could not be read; the fallback icon is used', err)
+    return FALLBACK_ICONS
+  }
 }
+
+/** The labels characterData writes, in the user's language (the books' characters and the Random Monster). */
+export const characterWords = () => ({ attack: L('PUMPKINCOACH.Import.Attack'), unnamed: L('PUMPKINCOACH.Import.Attack'), damage: n => F('PUMPKINCOACH.Import.Damage', { n }) })
+
+/** A character's picture as its `img` stores it: the icon its words match, from loadIcons' list. */
+export const characterImg = (row, icons) => `${ICON_DIR}/${iconFor(row, icons)}`
 
 /**
  * The keys of an adventure's characters, in order: "<adventure>:<slug>", and "-2", "-3" for a second
@@ -62,8 +80,8 @@ export const characterKeys = (adventure, rows) => {
 export const characterData = (row, { img, words }) => {
   const paragraphs = String(row.description ?? '').split('\n').map(s => s.trim()).filter(Boolean)
   const notes = [
-    row.attack ? `<p><strong>${escape(words.attack)}:</strong> ${escape(row.attack)}</p>` : '',
-    ...paragraphs.map(p => `<p>${escape(p)}</p>`)
+    row.attack ? `<p><strong>${escapeBuilt(words.attack)}:</strong> ${escapeBuilt(row.attack)}</p>` : '',
+    ...paragraphs.map(p => `<p>${escapeBuilt(p)}</p>`)
   ].join('')
   const items = attackParts(row.attack).map(a => {
     const die = /^d\d+$/.test(a.die) ? a.die : ''
@@ -71,7 +89,7 @@ export const characterData = (row, { img, words }) => {
     return {
       name: a.name || words.unnamed,
       type: ITEM_TYPES.gear,
-      system: { description: text ? `<p>${escape(text)}</p>` : '', equipped: true, roll: { diceNum: 1, diceSize: die, diceBonus: '' } }
+      system: { description: text ? `<p>${escapeBuilt(text)}</p>` : '', equipped: true, roll: { diceNum: 1, diceSize: die, diceBonus: '' } }
     }
   })
   return {
@@ -188,11 +206,8 @@ const placed = actor => (game.scenes ?? []).some(s => s.tokens.some(t => t.actor
  */
 export const writeCharacters = async adventures => {
   const report = { created: [], replaced: [], kept: [], removed: [] }
-  const icons = await loadIcons().catch(err => {
-    console.warn('Pumpkin Coach | the icon list could not be read; characters get the fallback', err)
-    return { fallback: 'monster-grasp.svg', icons: [] }
-  })
-  const words = { attack: L('PUMPKINCOACH.Import.Attack'), unnamed: L('PUMPKINCOACH.Import.Attack'), damage: n => F('PUMPKINCOACH.Import.Damage', { n }) }
+  const icons = await loadIcons()
+  const words = characterWords()
   let root = null
   for (const adv of adventures) {
     const rows = adv.rows.filter(r => r.name)
@@ -210,7 +225,7 @@ export const writeCharacters = async adventures => {
         continue
       }
       folder ??= await flaggedFolder('Actor', { adventure: adv.key }, adv.title, root)
-      const data = characterData(row, { img: `${ICON_DIR}/${iconFor(row, icons)}`, words })
+      const data = characterData(row, { img: characterImg(row, icons), words })
       const flags = { [FLAG_SCOPE]: { key, adventure: adv.key, rulebook: { source: adv.source ?? null, page: row.page ?? null, kind: 'monsters', built: game.system?.version ?? null } } }
       if (actor) {
         // Unchanged in the book and in the world: nothing to write.

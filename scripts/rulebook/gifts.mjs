@@ -11,7 +11,7 @@
  * order; The Princess and the Dragon adds two; Bog Wisdom is one landscape page with the two
  * halves side by side.
  */
-import { keyOf } from './tables.mjs'
+import { keyOf } from './row-shapes.mjs'
 
 /** The core Gifts, by number, whose sapping Mishap counts the roll that brings it. */
 const SAPS_NOW = new Set([1, 2, 3, 4, 6, 7, 8])
@@ -55,7 +55,7 @@ export const CORE_GIFTS = 8
  * The tables on every spread. A part with a `name` is one table whose row N comes from Gift N's
  * spread; a part with a `family` is one table per Gift ("Mishaps: <the Gift's name>", named at
  * build time from the Gifts table). `side` is which page of the spread it stands on. `rich` keeps
- * the bold runs and paragraphs the book sets inside an entry (tables.mjs BOLD, PARA).
+ * the bold runs and paragraphs the book sets inside an entry (marks.mjs BOLD, PARA).
  */
 export const GIFT_PARTS = [
   { name: 'Gift Items', side: 'first', kind: 'paragraphs', label: 'ITEMS:', until: 'TALENTS:' },

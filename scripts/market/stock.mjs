@@ -5,7 +5,7 @@
  * uses (chargen/rules.mjs), so an item bought is the item a Princess would have rolled. Every word
  * comes from the GM's tables at run time (CLAUDE.md, Content policy).
  */
-import { weaponParts } from '../rulebook/tables.mjs'
+import { weaponParts } from '../rulebook/row-shapes.mjs'
 import { armorParts, armorText, giftItems, itemFromText, kitLine, shieldName } from '../chargen/rules.mjs'
 import { priceInText, priceOf } from './prices.mjs'
 

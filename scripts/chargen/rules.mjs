@@ -4,7 +4,7 @@
  * rulebook's character-creation procedure; every word a Princess ends up with comes from the GM's
  * own tables at run time, never from here (CLAUDE.md, Content policy).
  */
-import { choices } from '../rulebook/tables.mjs'
+import { choices } from '../rulebook/row-shapes.mjs'
 
 /** The system's Virtues, in the order the book rolls them. */
 export const VIRTUES = ['resolve', 'grace', 'wits']

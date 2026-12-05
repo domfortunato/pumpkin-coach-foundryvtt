@@ -59,6 +59,11 @@ describe('things', () => {
     expect(ladle.data).toMatchObject({ name: 'Ladle', type: 'item', system: { weight: 2, roll: { diceNum: 1, diceSize: 'd8' }, magic: { dice: 1 }, armor: 0, description: '<p>Clangs on pots &amp; pans.</p>' } })
   })
 
+  test('a description escapes & < > " and keeps an apostrophe as it is: built descriptions are hashed (digest.mjs escapeBuilt)', () => {
+    const [whisk] = itemsFromRows('hoard', [row(5, 'Whisk: The cook\'s "best" whisk & <bowl>.')], { words })
+    expect(whisk.data.system.description).toBe('<p>The cook\'s &quot;best&quot; whisk &amp; &lt;bowl&gt;.</p>')
+  })
+
   test('a shield by the plain word gives a shield\'s Armor', () => {
     const [tray] = itemsFromRows('wondrous-items', [row(1, 'Tray Shield: Shines like new.')], { words })
     expect(tray.data.system.armor).toBe(1)

@@ -3,7 +3,7 @@
  * tables are the GM's (rulebook/world-tables.mjs flags them `family`, `gift` and `giftKey`); no
  * Gift's text lives here (CLAUDE.md, Content policy).
  */
-import { markedBlocks } from '../rulebook/tables.mjs'
+import { markedBlocks } from '../rulebook/marks.mjs'
 
 /**
  * The per-Gift tables that belong to a Gift, one per family: a table whose `giftKey` is the Gift's
@@ -78,7 +78,7 @@ export const boldTerms = run => {
 }
 
 /**
- * Marked words (rulebook/tables.mjs BOLD, PARA) as what a page or a card draws: paragraphs of runs,
+ * Marked words (rulebook/marks.mjs BOLD, PARA) as what a page or a card draws: paragraphs of runs,
  * each `{ text, bold }`; with `tokens` ({ sum, dice }), each [SUM] and [DICE] a `{ token, value }`
  * run of its own, as tokenSegments gives them. Words without marks are one paragraph. The rules'
  * terms in the plain words are bold runs too (boldTerms).

@@ -1,6 +1,8 @@
 // The parser over invented pages laid out the way the books lay out their tables. No book text here.
 import { expect, test } from 'vitest'
-import { HEAD_SEPARATOR, choices, colonParts, fontNames, giftName, isBoldFace, itemParts, keyOf, magicWeaponParts, markedBlocks, markedToHtml, namedParts, pageItems, pageKey, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, rowsToText, shapeRow, spellParts, subjectName, titleCase, weaponParts } from '../../scripts/rulebook/tables.mjs'
+import { markedBlocks, markedToHtml } from '../../scripts/rulebook/marks.mjs'
+import { HEAD_SEPARATOR, choices, colonParts, giftName, itemParts, keyOf, magicWeaponParts, namedParts, shapeRow, spellParts, titleCase, weaponParts } from '../../scripts/rulebook/row-shapes.mjs'
+import { fontNames, isBoldFace, pageItems, pageKey, pageLoader, parseBlock, parseGiftHead, parseHeaded, parseList, parseParagraph, parseRegion, parseRows, parseRun, parseTable, parseTitled, readTable, readsPerRef, rowsToText, specRefs, subjectName } from '../../scripts/rulebook/tables.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 5 points per character, unless a width is given; 9-point text. */
@@ -222,6 +224,34 @@ test('row shapes', () => {
   expect(keyOf('  Déjà Vu! ')).toBe('deja-vu')
 })
 
+test('row shapes: a run and an enchanted weapon keep the whole row; a row a kind cannot read is its own name', () => {
+  const run = 'Plain Strawberry Jam: Plain strawberry jams are sweet and mend 1d4 HP.'
+  expect(shapeRow('run', { range: [1, 1], text: run })).toEqual({ range: [1, 1], name: 'Plain Strawberry Jam', description: run })
+  const weapon = 'LADLE OF DOOM (2) : (d8 damage, 2 GD) Stirs the soup.'
+  expect(shapeRow('magic-weapon', { range: [4, 4], text: weapon })).toEqual({ range: [4, 4], name: 'Ladle of Doom', description: weapon })
+  expect(shapeRow('amounts', { range: [3, 3], text: '10sp: A copper pan.' })).toEqual({ range: [3, 3], name: '10sp', description: 'A copper pan.' })
+  // Each kind's fallback: the text as the name, no description.
+  const plain = (kind, text) => expect(shapeRow(kind, { range: [2, 2], text })).toEqual({ range: [2, 2], name: text, description: '' })
+  plain('gift', 'you stir the pot until it thickens.')
+  plain('named', 'no capitals here')
+  plain('headed', 'just a line of text')
+  plain('amounts', 'Kettle: not an amount.')
+  plain('item', 'no name at all')
+  plain('titled', 'a teapot with no name')
+  plain('run', 'a run with no name')
+  plain('magic-weapon', 'A spoon with no die')
+  plain('spell', 'No range here')
+  plain('list', 'Whisk: a list keeps its row whole.')
+  plain('constructor', 'a kind no table has')
+})
+
+test('only paragraphs and blocks read one row per ref', () => {
+  expect(readsPerRef({ kind: 'paragraphs' })).toBe(true)
+  expect(readsPerRef({ kind: 'blocks' })).toBe(true)
+  expect(['list', 'headed', 'colon', 'monsters', undefined].map(kind => readsPerRef({ kind }))).toEqual([false, false, false, false, false])
+  expect(readsPerRef(null)).toBe(false)
+})
+
 test('the review text round trip', () => {
   const rows = [{ range: [1, 1], text: 'Alpha' }, { range: [2, 5], text: 'Bravo: with, punctuation.' }, { range: [6, 6], text: 'Charlie' }]
   const text = rowsToText(rows)
@@ -415,6 +445,69 @@ test('a face is bold by its real name, the subset prefix dropped; pageItems mark
   expect(await fontNames({ getOperatorList: async () => { throw new Error('no') } }, content)).toEqual({})
 })
 
+/** A pdf.js book of `numPages` pages, each one item set in a bold face; `reads` lists each page read. */
+const pdfBook = (numPages = 2) => {
+  const reads = []
+  const getPage = async n => {
+    reads.push(n)
+    return {
+      getViewport: () => ({ width: WIDTH, height: 600 }),
+      getTextContent: async () => ({ items: [{ str: `Whisk ${n}`, fontName: 'f1', transform: [9, 0, 0, 9, 20, 500], width: 35 }] }),
+      getOperatorList: async () => ({}),
+      commonObjs: { get: () => ({ name: 'ABCDEF+KettleHeavyface' }) }
+    }
+  }
+  return { doc: { numPages, getPage }, reads }
+}
+
+test('the page loader reads a page once, and again only to name its faces for a rich table', async () => {
+  const { doc, reads } = pdfBook()
+  const load = pageLoader({ core: doc })
+  // A book not open, and a page the book does not have: nothing is read.
+  expect(await load(ref(1, 'bog'))).toBeNull()
+  expect(await load(ref(0))).toBeNull()
+  expect(await load(ref(3))).toBeNull()
+  expect(reads).toEqual([])
+  // A plain read names no face; the same page again is the one already read.
+  const plain = await load(ref(1))
+  expect(plain).toEqual({ items: [{ str: 'Whisk 1', x: 20, y: 100, w: 35, size: 9, bold: false }], width: WIDTH, rich: false })
+  expect(await load(ref(1))).toBe(plain)
+  expect(reads).toEqual([1])
+  // A rich table reads it again with its faces named; a plain read after that keeps the rich page.
+  const rich = await load(ref(1), true)
+  expect(rich).toMatchObject({ rich: true, width: WIDTH })
+  expect(rich.items.map(i => i.bold)).toEqual([true])
+  expect(await load(ref(1))).toBe(rich)
+  expect(reads).toEqual([1, 1])
+  // A page read rich first is read once.
+  await load(ref(2), true)
+  expect((await load(ref(2))).rich).toBe(true)
+  expect(reads).toEqual([1, 1, 2])
+  // Each loader keeps its own cache.
+  await pageLoader({ core: doc })(ref(1))
+  expect(reads).toEqual([1, 1, 2, 1])
+})
+
+test('a table read loads its pages, its appended rows\' and its title page in turn, rich when the table is', async () => {
+  const calls = []
+  const items = [it('The cupboard holds:', 30, 100), it('A sieve', 30, 112), it('Two jars', 30, 124)]
+  const load = async (r, rich) => {
+    calls.push([pageKey(r), rich])
+    return r.pdfIndex === 9 ? null : { items, width: WIDTH, rich }
+  }
+  const spec = { name: 'Cupboard', kind: 'list', count: 3, below: 'The cupboard holds:', refs: [ref(3)], append: [{ n: 4, ref: ref(1, 'bog') }], titleRef: ref(9), rich: true }
+  expect(specRefs(spec).map(pageKey)).toEqual(['core:3', 'bog:1', 'core:9'])
+  expect(specRefs({ refs: [ref(5)] }).map(pageKey)).toEqual(['core:5'])
+  const table = await readTable(spec, load, new Set(['core', 'bog']))
+  expect(calls).toEqual([['core:3', true], ['bog:1', true], ['core:9', true]])
+  // The spec comes back with parseTable's reading of the pages loaded (a page not found is left out).
+  expect(table).toMatchObject({ name: 'Cupboard', refs: spec.refs, missing: [3], duplicates: [], unread: [] })
+  expect(table.rows.map(r => r.text)).toEqual(['A sieve', 'Two jars'])
+  calls.length = 0
+  await readTable({ kind: 'list', count: 1, refs: [ref(3)], append: [] }, load, new Set(['core']))
+  expect(calls).toEqual([['core:3', false]])
+})
+
 test('a rich entry keeps its paragraphs: a wide gap, a bold lead-in at a line\'s start, a bullet', () => {
   const items = [
     it('Special things', 139, 32, 160, 26),
@@ -471,4 +564,6 @@ test('marked text as paragraphs of runs, as stored HTML', () => {
   expect(markedBlocks('Two ** stars alone')).toEqual([[{ text: 'Two ** stars alone', bold: false }]])
   expect(markedBlocks('')).toEqual([])
   expect(markedToHtml(null)).toBe('')
+  // Foundry's escapeHTML table, an apostrophe as &#x27;: the stored row HTML is hashed (world-tables.mjs).
+  expect(markedToHtml('The cook\'s **"best"** pot.')).toBe('<p>The cook&#x27;s <strong>&quot;best&quot;</strong> pot.</p>')
 })

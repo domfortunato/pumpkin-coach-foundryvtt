@@ -25,7 +25,8 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES } from '../system-fields.mjs'
-import { weaponParts } from '../rulebook/tables.mjs'
+import { escapeHtml } from '../rulebook/marks.mjs'
+import { weaponParts } from '../rulebook/row-shapes.mjs'
 import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName, tidySpaces } from './rules.mjs'
 
 /** The four personality rows, and the sheet's question each one answers. */
@@ -129,10 +130,8 @@ export const context = ({ roll, draw, rows, random }, record, { steps = [], note
 export const itemsOf = (record, source) => (record?.items ?? []).filter(i => i.source === source)
 const dropItems = (record, source) => { record.items = record.items.filter(i => i.source !== source) }
 
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }
-const esc = s => String(s).replace(/[&<>"']/g, c => ESCAPES[c])
 /** A text as one paragraph of HTML, or nothing. */
-const para = s => (s ? `<p>${esc(s)}</p>` : '')
+const para = s => (s ? `<p>${escapeHtml(s)}</p>` : '')
 /** Items as one line, in the language's words when `s` (create.mjs strings) is given. */
 const names = (items, s = {}) => (s.list ?? (a => a.join(', ')))(items.map(i => (i.quantity > 1 ? (s.times?.({ name: i.name, n: i.quantity }) ?? `${i.name} ×${i.quantity}`) : i.name)))
 /** A field whose value is its items alone (the kit, the purse, the weapon). */

@@ -9,7 +9,8 @@ import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constant
 import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
 import { MONSTER_SPECS, SOURCES, SOURCE_IDS, sectionOf, sectionOrder, specKey } from './catalogue.mjs'
 import { readRulebookTables, sourceOffset, sourcePath, unreadBySource } from './reader.mjs'
-import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText, shapeRow } from './tables.mjs'
+import { shapeRow } from './row-shapes.mjs'
+import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText } from './tables.mjs'
 import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
 import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
 import { itemCount, repairCutCopies, writeItems } from './world-items.mjs'
@@ -25,8 +26,22 @@ const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).format([...items].map(String))
 const bookName = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Book`)
+/** Books' names by id, as one list in the user's language. */
+const bookNames = ids => listOf(ids.map(bookName))
 /** A book's plain title, for a folder named after it: a string of its own, so a translation words it whole. */
 const bookTitle = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Title`)
+
+/**
+ * One of Build's reports: how many were made, replaced and kept; the kept by name; and, given a
+ * `removed` key, the removed by name (docs/design.md, The import). Made and replaced are names, or
+ * counts in the Rulebook's report (world-journal.mjs).
+ */
+const announce = (report, { done, kept, removed = null }) => {
+  const n = v => (Array.isArray(v) ? v.length : v)
+  ui.notifications.info(done, { format: { created: n(report.created), replaced: n(report.replaced), kept: report.kept.length } })
+  if (report.kept.length) ui.notifications.warn(kept, { format: { names: listOf(report.kept) } })
+  if (removed && report.removed.length) ui.notifications.info(removed, { format: { names: listOf(report.removed) } })
+}
 
 export const IMPORT_ID = 'pumpkin-coach-import'
 
@@ -129,8 +144,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const bySource = unreadBySource(t, this.#loaded)
     const books = this.#splitUnread(Object.keys(bySource))
     const rowsOf = ids => numberList([...new Set(ids.flatMap(id => bySource[id]))].sort((a, b) => a - b))
-    const namesOf = ids => listOf(ids.map(bookName))
     const partly = t.unread.length && !unset
+    // No box to tick: not read, made the GM's own, or no rows.
+    const locked = unset || status === 'keep' || !t.rows.length
     return {
       index,
       name,
@@ -140,18 +156,18 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       complete,
       missing: numberList(t.missing),
       doubled: numberList(t.duplicates),
-      unread: partly && books.unset.length ? plural('PUMPKINCOACH.Import.UnreadLine', books.unset.length, { rows: rowsOf(books.unset), books: namesOf(books.unset) }) : '',
-      unreadFailed: partly && books.failed.length ? plural('PUMPKINCOACH.Import.UnreadFailedLine', books.failed.length, { rows: rowsOf(books.failed), books: namesOf(books.failed) }) : '',
+      unread: partly && books.unset.length ? plural('PUMPKINCOACH.Import.UnreadLine', books.unset.length, { rows: rowsOf(books.unset), books: bookNames(books.unset) }) : '',
+      unreadFailed: partly && books.failed.length ? plural('PUMPKINCOACH.Import.UnreadFailedLine', books.failed.length, { rows: rowsOf(books.failed), books: bookNames(books.failed) }) : '',
       // Not read at all, for want of its books: their names in place of its count, and no box.
       notRead: Boolean(unset && (books.unset.length || books.failed.length)),
-      unsetBooks: unset ? namesOf(books.unset) : '',
-      failedBooks: unset ? namesOf(books.failed) : '',
+      unsetBooks: unset ? bookNames(books.unset) : '',
+      failedBooks: unset ? bookNames(books.failed) : '',
       rich: Boolean(t.rich),
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
       items: things ? plural('PUMPKINCOACH.Import.BuildsItems', things) : '',
-      checked: !(unset || status === 'keep' || !t.rows.length) && (this.#ticks.get(String(index)) ?? true),
-      disabled: unset || status === 'keep' || !t.rows.length,
+      checked: !locked && (this.#ticks.get(String(index)) ?? true),
+      disabled: locked,
       text: this.#drafts.get(String(index)) ?? rowsToText(t.rows),
       lines: Math.min(12, Math.max(4, t.rows.length))
     }
@@ -174,10 +190,10 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const unset = !c.rows.length && c.unread.length > 0
     const loaded = this.#loaded
     const books = this.#splitUnread([...new Set(c.refs.filter(r => !loaded.has(r.source)).map(r => r.source))])
-    const namesOf = ids => listOf(ids.map(bookName))
     const counts = { new: 0, replace: 0, keep: 0 }
     for (const key of characterKeys(c.key, c.rows)) counts[characterStatus(key)]++
     const allKept = c.rows.length > 0 && counts.keep === c.rows.length
+    const locked = unset || allKept || !c.rows.length
     return {
       index,
       name: this.#adventureTitle(c),
@@ -187,12 +203,12 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       complete: !unset && !c.missing.length,
       short: c.missing.length ? F('PUMPKINCOACH.Import.CharactersShort', { n: c.rows.length, expected: c.count }) : '',
       notRead: Boolean(unset && (books.unset.length || books.failed.length)),
-      unsetBooks: unset ? namesOf(books.unset) : '',
-      failedBooks: unset ? namesOf(books.failed) : '',
+      unsetBooks: unset ? bookNames(books.unset) : '',
+      failedBooks: unset ? bookNames(books.failed) : '',
       status: unset ? 'unset' : allKept ? 'keep' : counts.replace || counts.keep ? 'replace' : 'new',
       statusLabel: F('PUMPKINCOACH.Import.CharactersStatus', counts),
-      checked: !(unset || allKept || !c.rows.length) && (this.#ticks.get(index) ?? true),
-      disabled: unset || allKept || !c.rows.length,
+      checked: !locked && (this.#ticks.get(index) ?? true),
+      disabled: locked,
       text: this.#drafts.get(index) ?? monstersToText(c.rows),
       lines: Math.min(12, Math.max(4, c.rows.length))
     }
@@ -353,7 +369,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // none opened at all, an error, though the window shows every table as not read.
       const failedIds = Object.keys(failed)
       if (failedIds.length) {
-        const text = plural('PUMPKINCOACH.Import.BooksFailed', failedIds.length, { books: listOf(failedIds.map(bookName)) })
+        const text = plural('PUMPKINCOACH.Import.BooksFailed', failedIds.length, { books: bookNames(failedIds) })
         if (Object.keys(sources).length) ui.notifications.warn(text)
         else ui.notifications.error(text)
       }
@@ -443,31 +459,14 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } finally {
       if (button) button.disabled = false
     }
-    if (chosen.length) {
-      ui.notifications.info('PUMPKINCOACH.Import.Done', {
-        format: { created: report.created.length, replaced: report.replaced.length, kept: report.kept.length }
-      })
-      if (report.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.KeptList', { format: { names: listOf(report.kept) } })
-    }
-    if (things.created.length + things.replaced.length + things.kept.length) {
-      ui.notifications.info('PUMPKINCOACH.Import.ItemsDone', {
-        format: { created: things.created.length, replaced: things.replaced.length, kept: things.kept.length }
-      })
-      if (things.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.ItemsKept', { format: { names: listOf(things.kept) } })
-    }
+    if (chosen.length) announce(report, { done: 'PUMPKINCOACH.Import.Done', kept: 'PUMPKINCOACH.Import.KeptList' })
+    if (things.created.length + things.replaced.length + things.kept.length) announce(things, { done: 'PUMPKINCOACH.Import.ItemsDone', kept: 'PUMPKINCOACH.Import.ItemsKept' })
     if (repaired) ui.notifications.info(plural('PUMPKINCOACH.Import.CopiesRepaired', repaired))
+    // Where it stood: after the copies repaired, on a guard of its own.
     if (things.removed.length) ui.notifications.info('PUMPKINCOACH.Import.ItemsRemoved', { format: { names: listOf(things.removed) } })
-    if (adventures.length) {
-      ui.notifications.info('PUMPKINCOACH.Import.CharactersDone', {
-        format: { created: people.created.length, replaced: people.replaced.length, kept: people.kept.length }
-      })
-      if (people.kept.length) ui.notifications.warn('PUMPKINCOACH.Import.CharactersKept', { format: { names: listOf(people.kept) } })
-      if (people.removed.length) ui.notifications.info('PUMPKINCOACH.Import.CharactersRemoved', { format: { names: listOf(people.removed) } })
-    }
-    if (book?.books) {
-      ui.notifications.info('PUMPKINCOACH.Rulebook.Done', { format: { created: book.created, replaced: book.replaced, kept: book.kept.length } })
-      if (book.kept.length) ui.notifications.warn('PUMPKINCOACH.Rulebook.Kept', { format: { names: listOf(book.kept) } })
-    }
+    if (adventures.length) announce(people, { done: 'PUMPKINCOACH.Import.CharactersDone', kept: 'PUMPKINCOACH.Import.CharactersKept', removed: 'PUMPKINCOACH.Import.CharactersRemoved' })
+    // The Rulebook's removed is a count, never announced.
+    if (book?.books) announce(book, { done: 'PUMPKINCOACH.Rulebook.Done', kept: 'PUMPKINCOACH.Rulebook.Kept' })
     // The rows as built stay in the window: a correction made in a box is what the next Build writes too.
     // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build.
     this.#keepForm()

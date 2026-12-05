@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
 import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
 import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
-import { actorDigest, characterData, characterKeys, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
+import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
@@ -113,6 +113,8 @@ test('icons: every listed file is there, credited, and drawn in ink with no grou
     expect(credits).toContain(`\`${icon.file}\``)
   }
   expect(icons.icons.some(i => i.file === icons.fallback)).toBe(true)
+  // The fallback used when icons.json cannot be read is the list's own.
+  expect(FALLBACK_ICON).toBe(icons.fallback)
 })
 
 test('icons are matched by the name from its last word, then the description, else the fallback', () => {
@@ -135,6 +137,11 @@ test('a stat block as an NPC: stats, notes, one weapon per attack, an unlinked t
   expect(data.system.notes).toBe('<p><strong>Attack:</strong> Attacks twice: Spout (d4) and Nudge (1)</p><p>Pours &lt;hot&gt; tea.</p><p>Chips easily.</p>')
   expect(data.items.map(i => [i.name, i.system.roll.diceSize, i.system.description])).toEqual([['Spout', 'd4', ''], ['Nudge', '', '<p>Damage 1</p>']])
   expect(characterData({ ...row, attack: '' }, { img: '', words }).items).toEqual([])
+})
+
+test('a character\'s notes keep an apostrophe as it is: built notes are hashed (digest.mjs escapeBuilt)', () => {
+  const row = { name: 'Mug', hp: 1, save: 5, armor: 0, attack: 'Slosh (d4)', description: 'The cook\'s "own" mug.' }
+  expect(characterData(row, { img: '', words }).system.notes).toBe('<p><strong>Attack:</strong> Slosh (d4)</p><p>The cook\'s &quot;own&quot; mug.</p>')
 })
 
 test('character keys: the adventure and the name, a second of the same name numbered', () => {

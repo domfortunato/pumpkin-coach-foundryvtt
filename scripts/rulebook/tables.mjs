@@ -3,8 +3,10 @@
  *
  * Pure functions over pdf.js text content (items with a string and a position), with no Foundry
  * dependency, so the same code runs in the GM's browser (the import) and in Node for development
- * (tools/dev/catalogue-check.mjs, against local PDFs; its output is never committed). Nothing here
- * holds the books' text: only how their tables are laid out.
+ * (tools/dev/catalogue-check.mjs, against local PDFs; its output is never committed). The two also
+ * share how a book is opened, its pages cached and a table read (PDF_OPTIONS, pageLoader,
+ * readTable), so the check tool reads the books as the import does. Nothing here holds the books'
+ * text: only how their tables are laid out.
  *
  * Ported from Base Knavery's rulebook-tables.js and extended for these books: entries numbered with
  * a period ("7. Something") or as doubles ("3s–Something"), range entries ("3-5:" with the text on
@@ -13,10 +15,17 @@
  * paragraphs that open with a name and a colon, a Gift's name set large over its introduction,
  * and the small "(1)" slot markers the book sets a little above or below a weapon's name.
  *
+ * The file began as Base Knavery's single rulebook-tables.js. Two parts of it now stand beside it,
+ * pure as it is and importing nothing, so the code that needs only them does not import the parser:
+ * the row shapes (row-shapes.mjs: a row's name and parts, keyOf) and the marks a `rich` table's
+ * text carries (marks.mjs: BOLD, PARA and their drawing).
+ *
  * A table is a numbered list in a region of one or more pages. Entries may stand in several
  * sub-columns and may wrap over several lines; a line without a number joins the entry above it in
  * its sub-column. Text above the table's first entry and bare page numbers are dropped.
  */
+import { BOLD, PARA } from './marks.mjs'
+import { HEAD_SEPARATOR, colonParts, opensWithName, titleCase } from './row-shapes.mjs'
 
 /** Items closer than this (PDF points) on one line join into one segment. */
 const JOIN_GAP = 7
@@ -33,14 +42,14 @@ const MARKER_DY = 8
 const MARKER_GAP = 12
 /** Text set at least this fraction of the largest size above a Gift's items is its name. */
 const TITLE_SIZE = 0.9
-
 /**
- * The marks a `rich` table's text carries (docs/design.md, Bold and paragraphs in Gift text): a run
- * the book sets in a bold face stands between two BOLD marks, and PARA stands where a paragraph
- * begins. One row stays one line, so the review's text box and parseRows read it as any other.
+ * Text set larger than this many times the body's size is a name, not body text, and a gap wider
+ * than PARAGRAPH body sizes between two lines starts a new paragraph: parseRun and monsterBlocks
+ * share both.
  */
-export const BOLD = '**'
-export const PARA = ' // '
+const NAME_SCALE = 1.08
+const PARAGRAPH = 1.8
+
 /** A face whose name says it is a bold one ("ABCDEF+SomethingHeavyface"); the subset prefix is dropped. */
 const BOLD_FACE = /heavy|bold|black/i
 export const isBoldFace = name => BOLD_FACE.test(String(name ?? '').replace(/^[A-Z]{6}\+/, ''))
@@ -99,6 +108,39 @@ export const fontNames = async (page, textContent) => {
   return names
 }
 
+/**
+ * How a book is opened, by the GM's browser (reader.mjs) and the check tool alike.
+ * fontExtraProperties: without it the browser's pdf.js keeps a face's real name in its worker, and
+ * no run could be told bold (fontNames; docs/design.md, Bold and paragraphs in Gift text).
+ */
+export const PDF_OPTIONS = Object.freeze({ fontExtraProperties: true })
+
+/**
+ * A page reader over the open books, with its own cache: `load(ref, rich)` gives a ref's page as
+ * the parsers take it, { items, width, rich }, or null when its book is not open or has no such
+ * page. A page read for a `rich` table also has its faces named, so bold runs are known (the faces
+ * load with the page's drawing, which costs time: only those pages pay it). A page read plain
+ * before is read again for a rich table; a page read rich serves a plain read as it is. Build one
+ * per read: the books it reads are open only for that read.
+ * @param {Object<string, object>} docs  pdf.js documents, by book id
+ * @returns {(ref: {source: string, pdfIndex: number}, rich?: boolean) => Promise<{items: object[], width: number, rich: boolean}|null>}
+ */
+export const pageLoader = docs => {
+  const cache = {}
+  return async (ref, rich = false) => {
+    const doc = docs[ref.source]
+    if (!doc || ref.pdfIndex < 1 || ref.pdfIndex > doc.numPages) return null
+    const key = pageKey(ref)
+    if (!cache[key] || (rich && !cache[key].rich)) {
+      const p = await doc.getPage(ref.pdfIndex)
+      const vp = p.getViewport({ scale: 1 })
+      const content = await p.getTextContent()
+      cache[key] = { items: pageItems(content, vp.height, rich ? await fontNames(p, content) : null), width: vp.width, rich }
+    }
+    return cache[key]
+  }
+}
+
 /** Whether an item starts inside a region: 'full', 'left', 'right', or { x: [from, to] } as fractions. */
 const inRegion = (it, region, pageWidth) => {
   if (!region || region === 'full') return true
@@ -119,6 +161,13 @@ const SPLIT_NUMBER = /^(\d) (\d)\.(?!\d)/
 /** Lines of one entry joined: a hyphen at a line's end carries the word over. */
 const joinLines = (acc, text) => (!text ? acc : !acc ? text : acc.endsWith('-') ? acc + text : `${acc} ${text}`)
 const byPosition = (a, b) => a.y - b.y || a.x - b.x
+
+/** Typographic clean-up: spaces, and the PDF's ligature forms. */
+const tidy = text => text
+  .replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
+  .replace(/\s+([,.;:)])/g, '$1')
+  .replace(/\s+/g, ' ')
+  .trim()
 
 /** A "(1)" set a little off its line joins the segment that ends just before it. */
 const attachMarkers = segs => {
@@ -227,27 +276,19 @@ const plainQuotes = s => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').t
 const opens = (s, text) => plainQuotes(s.text).startsWith(plainQuotes(text))
 const sameColumn = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP
 
-/** A heading's baseline anywhere on the page: the first segment that starts with it, case-insensitive. */
-const headingY = (items, { pageWidth, text }) => {
-  const hit = segments(items, { pageWidth }).find(s => opens(s, text))
-  return hit ? hit.y : null
-}
-
-/** Both baselines a table lies between, or null when a named heading is not on the page. */
-const bounds = (items, { pageWidth, below, above }) => {
-  let belowY = -Infinity
-  let aboveY = Infinity
-  if (below) {
-    const y = headingY(items, { pageWidth, text: below })
-    if (y === null) return null
-    belowY = y
-  }
-  if (above) {
-    const y = headingY(items, { pageWidth, text: above })
-    if (y === null) return null
-    aboveY = y
-  }
-  return { belowY, aboveY }
+/**
+ * The segments of a region that lie between two headings (`below` starts it, `above` ends it), or
+ * null when a named heading is not on the page. Both headings are looked for on the whole page, in
+ * its plain segments, whatever the region and however the table's own lines are read: a heading is
+ * the first segment that starts with it, case-insensitive (docs/design.md, The parser, and what the
+ * book taught it).
+ */
+const between = (items, { pageWidth, region = 'full', below = null, above = null, rich = false }) => {
+  const page = below || above ? segments(items, { pageWidth }) : []
+  const low = below ? page.find(s => opens(s, below)) : null
+  const high = above ? page.find(s => opens(s, above)) : null
+  if ((below && !low) || (above && !high)) return null
+  return segments(items, { pageWidth, region, belowY: low ? low.y : -Infinity, aboveY: high ? high.y : Infinity, rich })
 }
 
 /**
@@ -266,9 +307,8 @@ const bounds = (items, { pageWidth, below, above }) => {
  * @returns {{n:number, to:number, text:string}[]}
  */
 export const parseRegion = (items, { pageWidth, region = 'full', below = null, above = null, first = 1, last = 100, wraps = false, entry = 'numbered', named = false, columns = 0, nested = false, fence = false, headSeparator = null, rich = false }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return []
-  const segs = segments(items, { pageWidth, region, ...span, rich })
+  const segs = between(items, { pageWidth, region, below, above, rich })
+  if (!segs) return []
   const inRange = (n, to) => n >= first && to <= last && n <= to
   const doubles = entry === 'doubles'
 
@@ -381,10 +421,10 @@ export const parseRegion = (items, { pageWidth, region = 'full', below = null, a
  * @returns {{n:number, to:number, text:string}[]}
  */
 export const parseList = (items, { pageWidth, region = 'full', below = null, above = null }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return []
+  const segs = between(items, { pageWidth, region, below, above })
+  if (!segs) return []
   const lines = []
-  for (const s of segments(items, { pageWidth, region, ...span })) {
+  for (const s of segs) {
     const line = lines.find(l => Math.abs(l.y - s.y) < LINE_TOLERANCE)
     if (line) line.text += ` ${s.text}`
     else lines.push({ y: s.y, text: s.text })
@@ -399,17 +439,17 @@ export const parseList = (items, { pageWidth, region = 'full', below = null, abo
  * @returns {{n:number, to:number, text:string}[]}
  */
 export const parseHeaded = (items, { pageWidth, region = 'full', below = null, above = null, entry = 'name', rich = false }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return []
+  const segs = between(items, { pageWidth, region, below, above, rich })
+  if (!segs) return []
   const entries = []
-  for (const s of segments(items, { pageWidth, region, ...span, rich }).sort(byPosition)) {
+  for (const s of segs.sort(byPosition)) {
     if (BARE.test(s.text)) continue
     // A name the book sets bold is the entry's name all the same: its marks are taken off.
     const text = rich ? unbold(s.text) : s.text
     const { name } = colonParts(text, entry)
     if (name) entries.push({ x: s.x, y: s.y, parts: [text], lines: [{ y: s.y, text, size: s.size }] })
     else {
-      const owner = entries.filter(e => Math.abs(e.x - s.x) <= COLUMN_GAP).at(-1)
+      const owner = entries.filter(e => sameColumn(s, e)).at(-1)
       if (owner) {
         owner.parts.push(s.text)
         owner.lines.push({ y: s.y, text: s.text, size: s.size })
@@ -419,7 +459,7 @@ export const parseHeaded = (items, { pageWidth, region = 'full', below = null, a
   // Entries set in columns are read down each column in turn, left to right, not across.
   const columns = []
   for (const e of [...entries].sort((a, b) => a.x - b.x)) {
-    const column = columns.find(c => Math.abs(c.x - e.x) <= COLUMN_GAP)
+    const column = columns.find(c => sameColumn(e, c))
     if (column) column.entries.push(e)
     else columns.push({ x: e.x, entries: [e] })
   }
@@ -473,9 +513,9 @@ export const parseGiftHead = (items, { pageWidth, region = 'full', label }) => {
  * @returns {string|null}
  */
 export const parseBlock = (items, { pageWidth, region = 'full', below = null, above = null }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return null
-  const text = segments(items, { pageWidth, region, ...span }).sort(byPosition).map(s => s.text).reduce(joinLines, '')
+  const segs = between(items, { pageWidth, region, below, above })
+  if (!segs) return null
+  const text = segs.sort(byPosition).map(s => s.text).reduce(joinLines, '')
   return text || null
 }
 
@@ -524,9 +564,8 @@ const inColumnOf = (s, head) => Math.abs(s.x - head.x) <= COLUMN_GAP ||
  * @returns {{n:number, to:number, text:string}[]}
  */
 export const parseTitled = (items, { pageWidth, region = 'full', below = null, above = null, skip = 0, count = Infinity }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return []
-  const segs = segments(items, { pageWidth, region, ...span }).filter(s => !BARE.test(s.text)).sort(byPosition)
+  const segs = between(items, { pageWidth, region, below, above })?.filter(s => !BARE.test(s.text)).sort(byPosition)
+  if (!segs) return []
   const body = bodySize(segs)
   if (!body) return []
   const heads = []
@@ -587,9 +626,8 @@ export const subjectName = text => {
  * @returns {{n:number, to:number, text:string}[]}
  */
 export const parseRun = (items, { pageWidth, region = 'full', below = null, above = null, skip = 0, count = Infinity }) => {
-  const span = bounds(items, { pageWidth, below, above })
-  if (!span) return []
-  const all = segments(items, { pageWidth, region, ...span }).filter(s => !BARE.test(s.text))
+  const all = between(items, { pageWidth, region, below, above })?.filter(s => !BARE.test(s.text))
+  if (!all) return []
   const body = bodySize(all)
   const paragraphs = []
   let prev = null
@@ -607,9 +645,6 @@ export const parseRun = (items, { pageWidth, region = 'full', below = null, abov
 /** The kinds whose entries open with a name: "Name: text", or a short name over its text. */
 const NAMED_KINDS = new Set(['colon', 'item'])
 
-/** What keeps a spell's first line (name, range, save) apart from its text in a row. */
-export const HEAD_SEPARATOR = ' — '
-
 /** What a parser's pages are keyed by: a ref's source and PDF index, "core:16". */
 export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
 
@@ -619,6 +654,8 @@ export const pageKey = ref => `${ref.source}:${ref.pdfIndex}`
  * 'titled' entries under names set large, and a 'run' of paragraphs.
  */
 export const listLike = spec => ['list', 'headed', 'amounts', 'titled', 'run'].includes(spec.kind)
+/** The kinds that read one row per ref, each off its own page: 'paragraphs' and 'blocks'. */
+export const readsPerRef = spec => spec?.kind === 'paragraphs' || spec?.kind === 'blocks'
 const PARSERS = { list: parseList, headed: parseHeaded, amounts: parseHeaded, titled: parseTitled, run: parseRun }
 const parserFor = spec => PARSERS[spec.kind] ?? parseRegion
 
@@ -634,6 +671,8 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   const refs = spec.refs ?? []
   const isLoaded = ref => !loaded || loaded.has(ref.source)
   const pageOf = ref => pages[pageKey(ref)] ?? null
+  // Every number from `from` to `to`, none when `to` is lower.
+  const numbers = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
   const unread = []
   if (spec.kind === 'monsters') {
     // Stat blocks, read page by page in order; `count` is how many the catalogue expects.
@@ -647,13 +686,12 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
         rows.push({ ...row, page: ref.page ?? null })
       }
     }
-    const missing = []
-    for (let n = rows.length + 1; n <= (spec.count ?? 0); n++) missing.push(n)
+    const missing = numbers(rows.length + 1, spec.count ?? 0)
     const titlePage = spec.titleRef ? pageOf(spec.titleRef) : null
     const title = titlePage ? parseTitle(titlePage.items, { pageWidth: titlePage.width, region: spec.titleRef.region }) : null
     return { rows, missing, duplicates: [], unread, title }
   }
-  if (spec.kind === 'paragraphs' || spec.kind === 'blocks') {
+  if (readsPerRef(spec)) {
     const rows = []
     const missing = []
     refs.forEach((ref, i) => {
@@ -673,10 +711,7 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   const first = spec.first ?? 1
   const last = listLike(spec) ? (spec.count ?? 0) : (spec.last ?? 100)
   // A table whose every page is in a book not read is unread as a whole.
-  if (refs.length && refs.every(r => !isLoaded(r))) {
-    for (let n = first; n <= last; n++) unread.push(n)
-    return { rows: [], missing: [], duplicates: [], unread }
-  }
+  if (refs.length && refs.every(r => !isLoaded(r))) return { rows: [], missing: [], duplicates: [], unread: numbers(first, last) }
   const all = []
   refs.forEach((ref, i) => {
     const page = pageOf(ref)
@@ -702,9 +737,7 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   })
   if (listLike(spec)) {
     const rows = all.map((e, i) => ({ range: [i + 1, i + 1], text: tidy(e.text) }))
-    const missing = []
-    for (let n = rows.length + 1; n <= last; n++) missing.push(n)
-    return { rows, missing, duplicates: [], unread }
+    return { rows, missing: numbers(rows.length + 1, last), duplicates: [], unread }
   }
   const byN = new Map()
   const duplicates = []
@@ -732,224 +765,23 @@ export const parseTable = (spec, pages, { loaded = null } = {}) => {
   return { rows, missing, duplicates, unread }
 }
 
-/** Typographic clean-up: spaces, and the PDF's ligature forms. */
-const tidy = text => text
-  .replace(/ﬁ/g, 'fi').replace(/ﬂ/g, 'fl')
-  .replace(/\s+([,.;:)])/g, '$1')
-  .replace(/\s+/g, ' ')
-  .trim()
-
-const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
+/** The pages a resolved spec reads, in the order they are read: its refs, its appended rows' refs, then its title page. */
+export const specRefs = spec => [...(spec.refs ?? []), ...(spec.append ?? []).map(a => a.ref), ...(spec.titleRef ? [spec.titleRef] : [])]
 
 /**
- * Marked text as paragraphs of runs: [[{ text, bold }]]. A BOLD mark with no partner is plain text.
- * @param {string} marked
+ * Read one resolved table (catalogue.mjs resolveSpec) off the books: its pages (specRefs) loaded in
+ * turn with `load` (a pageLoader), their faces named when the table is `rich`, then parsed.
+ * `loaded` holds the ids of the books opened. The GM's browser (reader.mjs) and the check tool
+ * both read a table this way, so the check tool reads the books as the import does.
+ * @returns {Promise<object>} the spec with parseTable's rows, missing, duplicates and unread (and a stat block table's title)
  */
-export const markedBlocks = marked => String(marked ?? '').split(/\s+\/\/\s+/).map(part => {
-  const runs = []
-  const pieces = part.trim().split(BOLD)
-  // An odd count of pieces is balanced marks: every second piece is bold.
-  const balanced = pieces.length % 2 === 1
-  if (!balanced) return part.trim() ? [{ text: part.trim(), bold: false }] : []
-  pieces.forEach((text, i) => { if (text) runs.push({ text, bold: i % 2 === 1 }) })
-  return runs
-}).filter(runs => runs.length)
-
-/** Marked text as the HTML a table's row stores: a <p> for each paragraph, <strong> for each bold run. */
-export const markedToHtml = marked => markedBlocks(marked)
-  .map(runs => `<p>${runs.map(r => (r.bold ? `<strong>${escapeHtml(r.text)}</strong>` : escapeHtml(r.text))).join('')}</p>`)
-  .join('')
-
-/** The key of a table's name: lower case, accents dropped, runs of anything else one "-". */
-export const keyOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
-  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
-
-/* -------------------------------------------- */
-/*  Row shapes                                   */
-/* -------------------------------------------- */
-
-const GLUE = new Set(['and', 'a', 'an', 'of', 'the', 'or'])
-/** Small words a paragraph's name may hold inside it ("Song of the Sea", "Light in the Dark"). */
-const NAME_GLUE = new Set([...GLUE, '&', 'is', 'in', 'on', 'to', 'for', 'with', 'at', 'by', 'from', 'up'])
-const CAPS_WORD = /^[A-Z][A-Z'’-]*[,.]?$/
-const SLOTS = /^\(\d\)$/
-/** "Name: text", the name at most this many words. */
-const NAME_WORDS = 6
-const COLON_ENTRY = /^([^:]{1,60}):\s+(\S.*)$/
-
-/** "A TAILOR" -> "A Tailor"; "(2)" and "&" stay; glue words stay lower unless first. */
-export const titleCase = s => s.split(/\s+/).map((w, i) => {
-  if (SLOTS.test(w) || w === '&') return w
-  const lower = w.toLowerCase()
-  if (GLUE.has(lower) && i > 0) return lower
-  return lower[0].toUpperCase() + lower.slice(1)
-}).join(' ')
-
-/** "X or Y": the two choices a row offers; a row without "or" is one choice. */
-export const choices = text => text.split(/\s+or\s+/i).map(s => s.trim()).filter(Boolean)
-
-/**
- * The name a gift paragraph sets in capitals ("… a WILD HEART. Because …" -> "Wild Heart"): the first
- * run of two or more capitalised words, else the first capitalised word, else null.
- */
-export const giftName = text => {
-  const m = text.match(/\b([A-Z]{2,}(?:\s+[A-Z]{2,})+)\b/) ?? text.match(/\b([A-Z]{2,})\b/)
-  return m ? titleCase(m[1]) : null
-}
-
-/**
- * A row that opens with a name in capitals, then its description: "A TAILOR Thimble hat" ->
- * { name: "A Tailor", rest: "Thimble hat" }. "(2)", "&" and glue words may sit inside the name
- * ("HELM (1) and a CLOAK (1)"), but the name never ends on a glue word.
- */
-export const namedParts = text => {
-  const words = text.split(/\s+/)
-  let end = 0
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i]
-    if (CAPS_WORD.test(w) || SLOTS.test(w) || w === '&') end = i + 1
-    else if (!GLUE.has(w.toLowerCase())) break
+export const readTable = async (spec, load, loaded) => {
+  const pages = {}
+  for (const ref of specRefs(spec)) {
+    const p = await load(ref, Boolean(spec.rich))
+    if (p) pages[pageKey(ref)] = p
   }
-  if (!end) return { name: '', rest: text }
-  return { name: titleCase(words.slice(0, end).join(' ').replace(/[,.]$/, '')), rest: words.slice(end).join(' ') }
-}
-
-/** Whether a run of words reads as a paragraph's name: short, each word capitalised or a small word. */
-const isEntryName = name => {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  // A thing's slots may follow its name: "Kettle (1)".
-  if (words.length > 1 && SLOTS.test(words.at(-1))) words.pop()
-  if (!words.length || words.length > NAME_WORDS || !/^[A-Z]/.test(words[0])) return false
-  return words.every((w, i) => /^[A-Z]/.test(w) || (i > 0 && NAME_GLUE.has(w.toLowerCase())))
-}
-
-/** An amount as an entry's name: a number and a short unit, with a few words after ("5sp", "100sp or more"). */
-const AMOUNT_NAME = /^\d+\s*[a-z]{1,4}(?:\s+[a-z]+){0,3}$/i
-
-/**
- * The name before the first ": " and the rest, or no name when the text does not open with one.
- * `entry` is 'name' (a short capitalised name) or 'amount' (a number with its unit).
- */
-export const colonParts = (text, entry = 'name') => {
-  const m = String(text ?? '').match(COLON_ENTRY)
-  const ok = m && (entry === 'amount' ? AMOUNT_NAME.test(m[1].trim()) : isEntryName(m[1]))
-  if (!ok) return { name: '', rest: String(text ?? '') }
-  return { name: m[1].trim(), rest: m[2].trim() }
-}
-
-/** Whether an entry's first line opens with its name: "Name: text", or a short name on its own. */
-const opensWithName = text => Boolean(colonParts(text).name) || isEntryName(text)
-
-/**
- * A weapon row: "Ladle (1) d4 damage. Hot soup …" ->
- * { name: "Ladle", slots: 1, damage: "d4", description: "Hot soup …" }; null when the row
- * has no "dN damage".
- */
-export const weaponParts = text => {
-  const m = text.match(/^(.+?)\s*(?:\((\d)\))?\s+d(\d+)\s+damage\.?\s*(.*)$/s)
-  if (!m) return null
-  return { name: m[1].trim(), slots: m[2] ? Number(m[2]) : null, damage: `d${m[3]}`, description: m[4].trim() }
-}
-
-/** A Gift Die count in brackets: "(3 GD)", "(d12 damage, 3 GD)". */
-const GD_COUNT = /(\d+)\s*GD\b/i
-
-/**
- * A magic thing's row: "Name (1): (2 GD) text" or "Name: text" ->
- * { name: "Name", slots: 1, gd: 2, die: null, text: "text" }; the slots, Gift Dice and die null when
- * not given. Brackets right after the colon are read when every one of them is slots (a lone
- * number), a Gift Dice count, or a damage die with or without a Gift Dice count after a comma, a
- * colon after them dropped; otherwise the text keeps them all.
- */
-export const itemParts = text => {
-  const { name, rest } = colonParts(text)
-  if (!name) return null
-  const slot = name.match(/\s*\((\d)\)$/)
-  const parts = { name: slot ? name.slice(0, slot.index).trim() : name, slots: slot ? Number(slot[1]) : null, gd: null, die: null, text: rest }
-  const found = { slots: parts.slots, gd: null, die: null }
-  let body = rest
-  let read = false
-  for (let lead = body.match(/^\(([^)]*)\)\s*:?\s*/); lead; lead = body.match(/^\(([^)]*)\)\s*:?\s*/)) {
-    const inner = lead[1].trim()
-    const gd = inner.match(GD_COUNT)
-    const die = inner.match(/^(\d*d\d+)\s+damage\b/i)
-    if (/^\d$/.test(inner) && found.slots === null) found.slots = Number(inner)
-    else if (die) {
-      found.die = die[1].toLowerCase().replace(/^1d/, 'd')
-      if (gd) found.gd = Number(gd[1])
-    } else if (gd && inner === gd[0].trim()) found.gd = Number(gd[1])
-    else return parts
-    body = body.slice(lead[0].length)
-    read = true
-  }
-  return read ? { ...parts, ...found, text: body.trim() } : parts
-}
-
-/**
- * An enchanted weapon's row: "LADLE OF DOOM (2) : (d12 damage, 3 GD) text" ->
- * { name: "Ladle of Doom", slots: 2, die: "d12", gd: 3, text: "text" }; null without a damage die.
- */
-export const magicWeaponParts = text => {
-  const m = String(text ?? '').match(/^(.+?)\s*(?:\((\d)\))?\s*:\s*\(\s*(\d*d\d+)\s+damage\s*(?:,\s*([^)]*))?\)\s*(.*)$/is)
-  if (!m) return null
-  const gd = (m[4] ?? '').match(GD_COUNT)
-  return { name: titleCase(m[1].trim()), slots: m[2] ? Number(m[2]) : null, die: m[3].toLowerCase().replace(/^1d/, 'd'), gd: gd ? Number(gd[1]) : null, text: m[5].trim() }
-}
-
-/**
- * A spell's row: its first line, then HEAD_SEPARATOR, then its text:
- * "Soup Storm Range: Nearby, Save: WITS — A cloud of soup …" ->
- * { name: "Soup Storm", range: "Nearby", save: "WITS", text: "A cloud of soup …" }; null when the
- * row has no "Range:". A row typed without the separator reads its range as the first word.
- */
-export const spellParts = text => {
-  const t = String(text ?? '')
-  const cut = t.indexOf(HEAD_SEPARATOR.trim())
-  const head = cut >= 0 ? t.slice(0, cut).trim() : t
-  const body = cut >= 0 ? t.slice(cut + 1).trim() : ''
-  const m = head.match(/^(.+?)\s+Range\s*:\s*(.+?)(?:\s*,\s*Save\s*:\s*([A-Za-z]+))?\s*$/)
-  if (cut >= 0 && m) return { name: m[1].trim(), range: m[2].trim(), save: m[3] ? m[3].toUpperCase() : null, text: body }
-  const loose = t.match(/^(.+?)\s+Range\s*:\s*(\S+)(?:\s*,\s*Save\s*:\s*([A-Za-z]+))?\s*(.*)$/)
-  if (!loose) return null
-  return { name: loose[1].trim(), range: loose[2].replace(/,$/, ''), save: loose[3] ? loose[3].toUpperCase() : null, text: loose[4].trim() }
-}
-
-/**
- * Shape a parsed row for its table's kind, into what the roll table stores: a short `name` (what a
- * roll shows) and, for the kinds that carry more, the full text as `description`.
- *   gift            the name set in capitals; the paragraph
- *   named           the name in capitals; what follows it
- *   colon, headed   the name before the colon; what follows it
- *   amounts         the amount before the colon ("5sp"); what follows it
- *   weapon          the weapon's name; the whole row, so its slots and damage stay readable
- *   item, titled, run  the thing's name without its slots; the whole row (slots, Gift Dice, text)
- *   magic-weapon    the weapon's name; the whole row
- *   spell           the spell's name; the whole row (range, save, text)
- *   else            the text as the name, no description
- */
-export const shapeRow = (kind, row) => {
-  const base = { range: row.range }
-  if (kind === 'gift') {
-    const name = giftName(row.text)
-    return name ? { ...base, name, description: row.text } : { ...base, name: row.text, description: '' }
-  }
-  if (kind === 'named') {
-    const { name, rest } = namedParts(row.text)
-    return name ? { ...base, name, description: rest } : { ...base, name: row.text, description: '' }
-  }
-  if (kind === 'colon' || kind === 'headed' || kind === 'amounts') {
-    const { name, rest } = colonParts(row.text, kind === 'amounts' ? 'amount' : 'name')
-    return name ? { ...base, name, description: rest } : { ...base, name: row.text, description: '' }
-  }
-  if (kind === 'weapon') {
-    const w = weaponParts(row.text)
-    return w ? { ...base, name: w.name, description: row.text } : { ...base, name: row.text, description: '' }
-  }
-  if (kind === 'item' || kind === 'titled' || kind === 'run' || kind === 'magic-weapon' || kind === 'spell') {
-    const parts = kind === 'item' || kind === 'titled' || kind === 'run' ? itemParts(row.text) : kind === 'spell' ? spellParts(row.text) : magicWeaponParts(row.text)
-    return parts ? { ...base, name: parts.name, description: row.text } : { ...base, name: row.text, description: '' }
-  }
-  return { ...base, name: row.text, description: '' }
+  return { ...spec, ...parseTable(spec, pages, { loaded }) }
 }
 
 /* -------------------------------------------- */
@@ -996,14 +828,11 @@ export const parseRows = raw => {
 const STAT_LINE = /^HP:?\s*(\d{1,3})\s*,?\s*SAVE:?\s*(\d{1,2})\s*,?\s*Armor:?\s*(\d{1,2})\b\s*(.*)$/i
 /** An attack line holds a die or a flat amount in brackets: "Spout (d4)", "Kick (1)". */
 const ATTACK_MARK = /\(\s*(?:\d*d\d+|\d+)\b/i
-/** A name sits at most this far above its stat line, and is set at least this much larger. */
+/** A name sits at most this far above its stat line, and is set larger than the body (NAME_SCALE). */
 const NAME_REACH = 30
-const NAME_SCALE = 1.08
 /** The attack line follows its stat line within this; a block's text ends at a gap wider than this. */
 const NEXT_LINE = 15
 const BLOCK_GAP = 40
-/** A gap wider than this many body sizes between two lines starts a new paragraph. */
-const PARAGRAPH = 1.8
 /** How much two segments must overlap, as a share of the narrower, to stand in one column. */
 const OVERLAP = 0.3
 
@@ -1024,9 +853,8 @@ const overlapShare = ([a0, a1], [b0, b1]) => {
  * @returns {{name:string, hp:number, save:number, armor:number, attack:string, description:string, y:number}[]}
  */
 export const monsterBlocks = (items, { pageWidth, region = 'full', below = null, above = null }) => {
-  const bound = bounds(items, { pageWidth, below, above })
-  if (!bound) return []
-  const segs = segments(items, { pageWidth, region, ...bound }).sort(byPosition)
+  const segs = between(items, { pageWidth, region, below, above })?.sort(byPosition)
+  if (!segs) return []
   const used = new Set()
   const blocks = []
   for (const stat of segs) {

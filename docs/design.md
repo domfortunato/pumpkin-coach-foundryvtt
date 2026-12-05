@@ -740,7 +740,8 @@ change and the content policy, which every note here assumes ("see Content polic
   78, its seven tables `Monster Maker 1` to `7`, drawn with `worldServices().draw`): the name from
   the first two, notes of the attack and of its lair (tables 3 and 4), what it wants (5) and its lore
   (7) under the system's own labels, an attack from table 6 as a weapon item (`characterData`, the
-  books' built monsters' path), an icon by plain words, an unlinked token, the flag
+  books' built monsters' path, its picture and labels from world-actors.mjs: `characterImg`,
+  `characterWords`), an icon by plain words, an unlinked token, the flag
   `randomMonster`, its sheet opened. **The page leaves the numbers blank, so the system rolls its
   own** (the maintainer's ruling, 2026-12-03), fitted to the spread of the book's 24 monsters:
   `MONSTER_DICE`, Heart Points 2d6, SAVE 2d6+3, Armor d4−1 (0 to 3, the book's range for a monster),
@@ -1171,13 +1172,25 @@ change and the content policy, which every note here assumes ("see Content polic
   `BOOK_TABLES`, the book's other tables (48: Wrinkles, Wounds, magic, monsters, Monster Maker,
   curses, strangers, treasure, and each adventure's): 106 tables in all, each with a section
   (`SECTIONS`, `sectionOf`); `scripts/rulebook/tables.mjs`: pure functions that read them out of
-  pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
-  in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
-  `world-tables.mjs`: the build into world roll tables and their seal (`digest`); `digest.mjs`
-  (pure): the builders' digests and the never-overwrite rule they share (`buildStatus`, what a
-  Build does to a document it built before; `sealedBy`, whether its digest still matches);
-  `world-build.mjs`: what the builders share on Foundry (`replaceWhole`, `flaggedFolder`);
-  `import-app.mjs` and `templates/import.hbs`: the import window.
+  pdf.js text items, with no Foundry dependency, so they run in the browser and in Node alike (it
+  began as Base Knavery's single `rulebook-tables.js`), and the page loader and per-table read the
+  browser's reader and the check tool share (`PDF_OPTIONS`, how a book is opened; `pageLoader`, the
+  page cache, a page read plain read again with its faces named when a rich table needs it;
+  `readTable`), so the check tool reads the books exactly as the import does; beside it, pure and
+  importing nothing, `row-shapes.mjs`: how a row is shaped (`shapeRow`; `weaponParts`, `itemParts`,
+  `magicWeaponParts` and `spellParts`, the parts the build, the generator and the market read;
+  `keyOf`) and `marks.mjs`: the marks a rich table's text carries (`BOLD`, `PARA`) and their drawing
+  (`markedBlocks`, `markedToHtml`); `reader.mjs`: the read in the GM's browser with Foundry's pdf.js
+  build (it opens the books, names a book that cannot be opened in `failed`, builds one `pageLoader`
+  per read and destroys the loading tasks); `world-tables.mjs`: the build into world roll tables and
+  their seal (`digest`); `digest.mjs` (pure): the builders' digests and the never-overwrite rule
+  they share (`buildStatus`, what a Build does to a document it built before; `sealedBy`, whether
+  its digest still matches; `escapeBuilt`, the four-character escape (apostrophe left as it is) that
+  the item and character builders write descriptions with: kept apart from Foundry's escapeHTML
+  table, which `rulebook/marks.mjs` `escapeHtml` follows for table rows and a created Princess's
+  paragraphs, because both outputs are hashed and must not change); `world-build.mjs`: what the
+  builders share on Foundry (`replaceWhole`, `flaggedFolder`); `import-app.mjs` and
+  `templates/import.hbs`: the import window.
 - `scripts/chargen/`: the generator. `rules.mjs`: the mechanics (the dice, the table names, the
   system's gift keys) and the readings of a row (slots, damage dice, a kit line, an armor row, a
   bonus row), pure; `fields.mjs`: the steps as fields (tables, roll, patch, has, clear, text, the
@@ -1405,7 +1418,9 @@ stored as one `<p>`, and the sheet read it back as plain text.
   the first browser read saw none).
 - **The marks, the maintainer's pick**: a bold run stands between two `**`, and ` // ` starts a
   paragraph (the mark the stat blocks' review already used). One row stays one line, so the review
-  and `parseRows` did not change; the review says what the marks mean above a rich table.
+  and `parseRows` did not change; the review says what the marks mean above a rich table. The marks
+  and their drawing are `marks.mjs` (`BOLD`, `PARA`, `markedBlocks`, `markedToHtml`), pure and
+  importing nothing: the parser, the build and the sheet share them.
 - **A paragraph starts** at a line gap over 1.3 line pitches (the pitch is the gap most of the
   entry's lines keep) or over 1.75 body sizes; or at a line that opens with a bold run ending in a
   colon; or at a bullet. The second rule is the one the report needed: the books set such parts
