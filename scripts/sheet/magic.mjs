@@ -23,10 +23,10 @@ import { worldServices } from '../chargen/create.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { serial } from '../serial.mjs'
 import { ALL_SPECS } from '../rulebook/catalogue.mjs'
-import { giftSpent, sapsFrom, spendPatch, unspentOf } from './dice-track.mjs'
+import { sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { castMax, castSource, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
+import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, withPage, withoutPage } from './magic-rules.mjs'
 import { rollCard } from './roll-cards.mjs'
 import { diceUpdate, giftKeys, pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
@@ -50,29 +50,12 @@ const magicMishap = (face, { sum, dice }) => {
   return row ? { name: row.name, text: fillTokens(row.description, { sum, dice }) } : null
 }
 
-/** The Magic Mishap that saps her (rulebook/catalogue.mjs `saps`), or null. */
-const magicSaps = () => ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.saps ?? null
+/** The catalogue's spec of the Magic Mishaps table: its Mishap that saps her (`saps`) and its follow-ups (`mishaps`). */
+const magicSpec = () => ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)
 
-/** How many dice a cast from `item` has left: hers, the thing's own, or the scroll's one. */
-const diceLeft = (actor, item, source) => {
-  if (source === 'own') return unspentOf(item.system.relicDice, ownKeys(item))
-  if (source === 'scroll') return Number(item.system.uses?.value) > 0 ? 1 : 0
-  return unspentOf(actor.system.giftDice, giftKeys(actor))
-}
-
-/** Whether the caster is a Princess: anyone else's card keeps no Undo record and no follow-ups, and words their dice apart. */
-const isPrincess = actor => actor?.type === 'character'
-
-/** Why a cast cannot happen, as a warning, or null. */
-const refusal = (actor, item, source, left) => {
-  if (!source) return null
-  if (source === 'grimoire' && !pagesOf(item).length) return { key: 'PUMPKINCOACH.Magic.NoPages', format: { item: item.name } }
-  if (source === 'scroll' && !left) return { key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: item.name } }
-  if (source === 'own' && !left) return { key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: item.name } }
-  // Hers come back at a Rest; anyone else's when the GM gives them, by unticking (they have no Rest),
-  // and one the GM has given no dice at all is told so, not that they are spent.
-  if (!left && isPrincess(actor)) return { key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: actor.name } }
-  if (!left) return { key: giftKeys(actor).length ? 'PUMPKINCOACH.Npc.NoGiftDice' : 'PUMPKINCOACH.Npc.NoGiftDiceGiven', format: { name: actor.name } }
+/** A cast refused (magic-rules.mjs castRefusal): the warning, and null for castFrom to give. */
+const stop = why => {
+  ui.notifications.warn(why.key, { format: why.format })
   return null
 }
 
@@ -88,7 +71,7 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
     : ''
   // The dice picker, one die at first (the maintainer's ask, 2026-12-04), and above it, while she is
   // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (docs/design.md, Magic).
-  const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L(isPrincess(actor) ? 'PUMPKINCOACH.Magic.CastSapped' : 'PUMPKINCOACH.Magic.CastSappedNpc'))}</p>` : ''
+  const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L(castsAsPrincess(actor) ? 'PUMPKINCOACH.Magic.CastSapped' : 'PUMPKINCOACH.Magic.CastSappedNpc'))}</p>` : ''
   const diceSelect = sappedLine + pickerField({ label: F('PUMPKINCOACH.Magic.DicePick', { max }), name: 'dice', max, value: 1, die: 'd6' })
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.Magic.CastTitle', { item: item.name }), icon: 'fa-solid fa-hand-sparkles' },
@@ -113,16 +96,6 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
   return answer && typeof answer === 'object' ? answer : null
 }
 
-/** What a cast casts: the page picked, the spell item itself, or the thing's own power (its name and description). */
-const spellOf = (item, source, pageKey) => {
-  if (source === 'scroll' || source === 'known') {
-    return { name: item.name, range: item.system.range ?? '', save: item.system.save ?? '', text: item.system.description ?? '', html: true }
-  }
-  const page = pagesOf(item).find(p => p.key === pageKey)
-  if (page) return { name: page.name, range: page.range, save: page.save, text: page.text, html: false }
-  return { name: item.name, range: '', save: '', text: item.system.description ?? '', html: true }
-}
-
 /** HTML as the card's plain text: a card keeps no markup of a thing's description, and no secret block. */
 const plainCardText = html => {
   const box = globalThis.document?.createElement?.('div')
@@ -141,39 +114,30 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   if (!actor || !source) return null
   // A goodie is eaten: no dialog, no dice (goodies.mjs).
   if (source === 'goodie') return eatGoodie(actor, item)
-  const left = diceLeft(actor, item, source)
-  const why = refusal(actor, item, source, left)
-  if (why) {
-    ui.notifications.warn(why.key, { format: why.format })
-    return null
-  }
+  const left = castDiceLeft(actor, item, source)
+  const why = castRefusal(actor, item, source, left)
+  if (why) return stop(why)
   const pages = source === 'grimoire' || source === 'own' ? pagesOf(item) : []
   const answer = await askCast(actor, item, { source, pages, max: castMax(source, left), from })
   if (!answer) return null
   // The dialog is not modal: read the thing again, and what it has left.
   const live = actor.items.get(item.id)
   if (!live) return null
-  const leftNow = diceLeft(actor, live, source)
-  const whyNow = refusal(actor, live, source, leftNow)
-  if (whyNow) {
-    ui.notifications.warn(whyNow.key, { format: whyNow.format })
-    return null
-  }
+  const leftNow = castDiceLeft(actor, live, source)
+  const whyNow = castRefusal(actor, live, source, leftNow)
+  if (whyNow) return stop(whyNow)
   const n = Math.max(1, Math.min(castMax(source, leftNow), Math.round(answer.dice) || 1))
-  const spell = spellOf(live, source, answer.page)
+  const spell = castSpell(live, source, answer.page)
   const roll = await new Roll(`${n}d6`).evaluate()
   const faces = roll.dice.flatMap(d => d.results.map(r => r.result))
   const sum = roll.total
   const doubled = doubles(faces)
   const mishaps = doubled.map(face => ({ face, mishap: magicMishap(face, { sum, dice: n }) }))
   // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too, her own dice and a
-  // thing's own alike. The Magic Mishap that saps her ticks the box and saps this cast too; a
-  // scroll's one die is spent whatever it shows.
-  const hit = source === 'scroll' ? { sapped: false, now: false } : sapsFrom(magicSaps(), doubled)
-  const wasSapped = Boolean(actor.system.sapped)
-  const sapped = source !== 'scroll' && (wasSapped || hit.now)
-  const sappedNow = !wasSapped && hit.sapped
-  const used = giftSpent(faces, { sapped })
+  // thing's own alike. The Magic Mishap that saps her (rulebook/catalogue.mjs `saps`) ticks the box
+  // and saps this cast too; a scroll's one die is spent whatever it shows (dice-track.mjs
+  // sapOutcome, which the Gift Dice roll shares).
+  const { sapped, sappedNow, used } = sapOutcome({ faces, doubled, saps: magicSpec()?.saps ?? null, wasSapped: actor.system.sapped, immune: source === 'scroll' })
   // What is spent: a scroll's die always (it never comes back); otherwise, kept track of, the 4 to 6.
   let spend = null
   if (source === 'scroll') spend = { spent: 1, kept: 0, short: 0 }
@@ -195,13 +159,13 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     sapped,
     sappedNow,
     // Anyone else's dice are worded as theirs, with no Rest (roll-cards.mjs): a fact, not words.
-    ...(isPrincess(actor) ? {} : { npc: true }),
+    ...(castsAsPrincess(actor) ? {} : { npc: true }),
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})
   })
   // What the Magic Mishaps ask that the system can do, kept on the message for its buttons
   // (mishap-card.mjs). A Princess's alone: they damage, mark and curse the roller, and damage to
   // anyone else is not built, so anyone else's card names the Mishap and its words only.
-  const follow = isPrincess(actor) && damageOn() ? rollFollowUps(ALL_SPECS.find(s => s.name === MAGIC_MISHAPS_TABLE)?.mishaps, mishaps, { sum, dice: n }) : []
+  const follow = castsAsPrincess(actor) && damageOn() ? rollFollowUps(magicSpec()?.mishaps, mishaps, { sum, dice: n }) : []
   // A Princess's card keeps the GM's Undo record; anyone else's keeps none, as their other rolls (chat/undo.mjs withUndoFor).
   await withUndoFor(actor, async () => {
     await roll.toMessage({

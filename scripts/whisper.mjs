@@ -19,3 +19,6 @@ export const whisperTo = ids => whisperable(ids, {
   isGM: id => Boolean(game.users.get(id)?.isGM),
   mayWhisper: game.user.can('MESSAGE_WHISPER')
 })
+
+/** The GMs and her owners, within core's whisper rule. */
+export const whisperToOwners = actor => whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id))

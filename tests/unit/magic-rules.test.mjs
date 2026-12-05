@@ -2,7 +2,7 @@
 // kinds (chargen/order.mjs), the change log's magic entries (changelog/audit.mjs) and the spell card
 // (sheet/roll-cards.mjs). Invented kitchen spells, never the book's.
 import { describe, expect, test } from 'vitest'
-import { castMax, castSource, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
+import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
 import { giftDieFromItems, hasExtra } from '../../scripts/system-fields.mjs'
 import { itemKind, usesOf } from '../../scripts/chargen/order.mjs'
 import { itemEntries, lineOf, stashItem } from '../../scripts/changelog/audit.mjs'
@@ -10,6 +10,10 @@ import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 
 const thing = (system = {}, name = 'Butter Dish') => ({ type: 'item', name, system: { relicDice: {}, spells: [], magic: { dice: 0 }, ...system } })
 const spell = (name, system = {}) => ({ type: 'spell', name, system: { description: '', range: '', save: '', scroll: false, uses: { value: 1, max: 1 }, ...system } })
+/** A Princess at `level`, her prepared system; `ticked` her spent Gift Dice boxes. */
+const princess = (level, ticked = {}) => ({ type: 'character', name: 'Princess Marmalade', system: { level: { value: level }, giftDice: ticked, extraDice: {} } })
+/** Anyone who is no Princess, with the Gift Dice the GM gave them. */
+const cook = (given, ticked = {}) => ({ type: 'npc', name: 'Head Cook', system: { giftDiceGiven: given, giftDice: ticked, extraDice: {} } })
 
 describe('how a thing casts', () => {
   test('a scroll, a spell she knows, a thing with its own dice, a grimoire, or nothing', () => {
@@ -35,6 +39,51 @@ describe('how a thing casts', () => {
     expect(castMax('scroll', 1)).toBe(1)
     expect(castMax('scroll', 0)).toBe(0)
     expect(castMax('grimoire', 3)).toBe(3)
+  })
+})
+
+describe('dice left, refusals and what is cast', () => {
+  const ledger = thing({ grimoire: true, spells: [{ key: 'kettle-song', name: 'Kettle Song', range: 'Nearby', save: 'WITS', text: 'The kettle sings.' }] }, 'Candle Ledger')
+
+  test('the caster is a Princess, or anyone else', () => {
+    expect(castsAsPrincess(princess(1))).toBe(true)
+    expect(castsAsPrincess(cook(2))).toBe(false)
+    expect(castsAsPrincess(null)).toBe(false)
+  })
+
+  test("the dice left: hers by her level, anyone else's as given, a thing's own, or the scroll's one", () => {
+    expect(castDiceLeft(princess(2, { gift2: true }), ledger, 'grimoire')).toBe(1)
+    expect(castDiceLeft(princess(3), spell('Whisk Away'), 'known')).toBe(3)
+    expect(castDiceLeft(cook(3, { gift1: true }), ledger, 'grimoire')).toBe(2)
+    expect(castDiceLeft(cook(0), spell('Whisk Away'), 'known')).toBe(0)
+    expect(castDiceLeft(princess(1), thing({ magic: { dice: 3 }, relicDice: { relic3: true } }), 'own')).toBe(2)
+    expect(castDiceLeft(princess(1), spell('Whisk Away', { scroll: true }), 'scroll')).toBe(1)
+    expect(castDiceLeft(princess(1), spell('Whisk Away', { scroll: true, uses: { value: 0, max: 1 } }), 'scroll')).toBe(0)
+  })
+
+  test('refused in order: a grimoire with no pages, a scroll spent, a thing with no dice of its own, then the Gift Dice', () => {
+    expect(castRefusal(princess(1), thing(), null, 0)).toBeNull()
+    // An empty grimoire is told so before her spent dice are.
+    expect(castRefusal(princess(1), thing({ grimoire: true }, 'Blank Ledger'), 'grimoire', 0)).toEqual({ key: 'PUMPKINCOACH.Magic.NoPages', format: { item: 'Blank Ledger' } })
+    expect(castRefusal(princess(1), spell('Whisk Away', { scroll: true }), 'scroll', 0)).toEqual({ key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: 'Whisk Away' } })
+    expect(castRefusal(princess(1), thing({ magic: { dice: 1 } }, 'Rolling Pin'), 'own', 0)).toEqual({ key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: 'Rolling Pin' } })
+    expect(castRefusal(princess(1), ledger, 'grimoire', 0)).toEqual({ key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: 'Princess Marmalade' } })
+    expect(castRefusal(princess(1), spell('Whisk Away'), 'known', 1)).toBeNull()
+  })
+
+  test("anyone else's dice: spent ones are told apart from none given", () => {
+    expect(castRefusal(cook(2, { gift1: true, gift2: true }), ledger, 'grimoire', 0)).toEqual({ key: 'PUMPKINCOACH.Npc.NoGiftDice', format: { name: 'Head Cook' } })
+    expect(castRefusal(cook(0), spell('Whisk Away'), 'known', 0)).toEqual({ key: 'PUMPKINCOACH.Npc.NoGiftDiceGiven', format: { name: 'Head Cook' } })
+    expect(castRefusal(cook(2), ledger, 'grimoire', 2)).toBeNull()
+  })
+
+  test("what it casts: the spell itself, the page picked, or the thing's own power", () => {
+    const whisk = spell('Whisk Away', { range: 'Close', save: 'GRACE', description: '<p>Stirs [SUM] times.</p>' })
+    expect(castSpell(whisk, 'known')).toEqual({ name: 'Whisk Away', range: 'Close', save: 'GRACE', text: '<p>Stirs [SUM] times.</p>', html: true })
+    expect(castSpell({ ...whisk, system: { ...whisk.system, scroll: true } }, 'scroll').html).toBe(true)
+    expect(castSpell(ledger, 'grimoire', 'kettle-song')).toEqual({ name: 'Kettle Song', range: 'Nearby', save: 'WITS', text: 'The kettle sings.', html: false })
+    const pin = thing({ magic: { dice: 2 }, description: '<p>Flattens anything.</p>' }, 'Rolling Pin')
+    expect(castSpell(pin, 'own', '')).toEqual({ name: 'Rolling Pin', range: '', save: '', text: '<p>Flattens anything.</p>', html: true })
   })
 })
 

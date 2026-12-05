@@ -104,7 +104,8 @@ change and the content policy, which every note here assumes ("see Content polic
     **their words**: the card's flag carries `npc: true` (a fact, not words), and each reader's card
     says their dice are used up until the GM gives them back, not until a Rest, and that they are
     Sapped now; the cast dialog's Sapped line and the warning with no dice left are theirs too, and
-    one the GM has given none is told the GM sets the number, not that their dice are spent.
+    one the GM has given none is told the GM sets the number, not that their dice are spent
+    (`castRefusal`, pure, in `sheet/magic-rules.mjs`, with `castDiceLeft` beside it).
   - **Not built, and ruled so**: no Gift Dice roll on their sheet. Hers is for her Gift's abilities
     and reads her Gift's Mishaps table; they have no Gift, so their dice are spent by casting. Asked
     whether a plain roll (or a GM-only one) should be added, the maintainer kept casting only
@@ -615,7 +616,9 @@ change and the content policy, which every note here assumes ("see Content polic
   and it had been set for one). Seven of the core Gifts' say the roll that brings it counts too
   (`now: true`, Gifts 1 to 4 and 6 to 8); the other four do not, so those sap from the next roll
   (the user's ruling for Gift 10, 2026-12-03, kept for the three like it). The Gift Dice roll
-  honours `now` as a cast does. Read by the pure `sapsFrom`. The box's tooltip no longer gives
+  honours `now` as a cast does. Read by the pure `sapsFrom`, through `sapOutcome`
+  (`sheet/dice-track.mjs`): one sap rule, which the Gift Dice roll and a cast share (a scroll's cast
+  passes `immune`, never sapped and sapping no one). The box's tooltip no longer gives
   only the magic end: a Gift's own Mishap says what ends it. **Only a
   hand unticks it** (the user's ruling): a Rest and a thing's Recharge leave it, though the book ends
   it with time spent meditating or the thing recharging. The tick a roll makes is `pcSilent` (the
@@ -876,9 +879,13 @@ change and the content policy, which every note here assumes ("see Content polic
   are answered and gone).
 - **Cards are whispered within core's whisper rule** (Foundry review #2, 2026-12-01;
   `scripts/whisper.mjs`): core refuses a whispered message from a user whose role lacks
-  `MESSAGE_WHISPER` unless every recipient is a GM or the user, so the creation card, the market's
-  note and the change log's card go to the GMs and the user alone for such a user. The user is
-  always a recipient (an empty whisper list is a public message). A card refused anyway never
+  `MESSAGE_WHISPER` unless every recipient is a GM or the user, so the creation card, the level-up
+  card, the market's note and the change log's card go to the GMs and the user alone for such a
+  user. The user is always a recipient (an empty whisper list is a public message). All four are
+  addressed to the GMs and her owners by one function, `whisperToOwners` (`whisper.mjs`), and the
+  three the Princess speaks (the creation card, the level-up card, the market's note) are posted by
+  `whisperCard` (`sheet/roll-cards.mjs`), so who receives them is changed in one place
+  (2026-12-04). A card refused anyway never
   reads as the work failing: the Princess, the step or the purchase is already written, so the
   refusal goes to the console.
 - **One creation step at a time per Princess** (Foundry review #2, 2026-12-01; `scripts/serial.mjs`):
@@ -1155,15 +1162,20 @@ change and the content policy, which every note here assumes ("see Content polic
   (`SECTIONS`, `sectionOf`); `scripts/rulebook/tables.mjs`: pure functions that read them out of
   pdf.js text items and shape the rows, with no Foundry dependency, so they run in the browser and
   in Node alike; `reader.mjs`: the read in the GM's browser with Foundry's pdf.js build;
-  `world-tables.mjs`: the build into world roll tables and the never-overwrite rule;
+  `world-tables.mjs`: the build into world roll tables and their seal (`digest`); `digest.mjs`
+  (pure): the builders' digests and the never-overwrite rule they share (`buildStatus`, what a
+  Build does to a document it built before; `sealedBy`, whether its digest still matches);
+  `world-build.mjs`: what the builders share on Foundry (`replaceWhole`, `flaggedFolder`);
   `import-app.mjs` and `templates/import.hbs`: the import window.
 - `scripts/chargen/`: the generator. `rules.mjs`: the mechanics (the dice, the table names, the
   system's gift keys) and the readings of a row (slots, damage dice, a kit line, an armor row, a
   bonus row), pure; `fields.mjs`: the steps as fields (tables, roll, patch, has, clear, text, the
-  items' source), the blank record, the procedure's context, the record as actor and item data,
-  pure; `princess.mjs`: the procedure, every field in the book's order over services the caller
+  items' source), the blank record, the record a Princess carries filled out from her flag
+  (`recordFrom`), the procedure's context, the record as actor and item data, pure; `princess.mjs`: the procedure, every field in the book's order over services the caller
   supplies, pure; `create.mjs`: those services on Foundry (the world tables, Foundry's dice), the
-  language strings the patches need, the chat card, `createPrincess` and `createBlankPrincess`;
+  language strings the patches need, the chat card and the warning of skipped steps
+  (`reportSteps`, the one report of the generator and the creation mode), `createPrincess` and
+  `createBlankPrincess`;
   `generator-app.mjs` and `templates/chargen.hbs`: the Create a Princess window;
   `templates/chargen-card.hbs`: the card.
 - `scripts/sheet/`: the Princess sheet. `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the
@@ -1199,7 +1211,8 @@ change and the content policy, which every note here assumes ("see Content polic
   `picker.mjs` and `templates/portrait-picker.hbs`: the dialog and the die.
 - `scripts/give/`: giving. `relay.mjs`: the user queries (the claim and the election of one tab,
   `queryUser`, `registerQueries`); `offer-state.mjs` (pure): the states, the buttons a viewer
-  gets, the giver's judgement of an answer and of "done", the targets' order, the gift's data;
+  gets, the giver's judgement of an answer and of "done", the targets' order, the gift's data, the
+  stacking rule that giving and the piles share (`stackOnto`);
   `offer.mjs`: the picker and the card (`offerItem`, `createOffer`, `bindOfferCard`), the answers
   and the hand-over on both sides, the drops (`offerFromDrop`, `moveItem`, `onCanvasDrop`);
   `templates/chat/offer.hbs`.
@@ -1208,7 +1221,8 @@ change and the content policy, which every note here assumes ("see Content polic
   acts, `PartyPage`); `tables.mjs`: a roll, a table shown, its window and query; `dashboard-app.mjs`:
   the window, its button and hooks; `templates/dashboard/`.
 - `scripts/chargen/order.mjs` (pure): the bands of a Princess's things and the lists' order.
-- `scripts/changelog/`: `audit.mjs` (pure: the tracked fields, the entries, their lines) and
+- `scripts/changelog/`: `audit.mjs` (pure: the tracked fields, the entries, their lines, the
+  fields' names) and
   `changelog.mjs` (the hooks, the card, its rebuild for each reader).
 - `scripts/welcome/`: `welcome-app.mjs` (the welcome, `openIfDue` on ready, `welcomeDue`, the shop links;
   `templates/welcome.hbs`) and `guide-app.mjs` (the guide, a settings menu entry for anyone;
@@ -1946,7 +1960,12 @@ synchronously only to its index entry.
 onto an item that is no creation step's: one bought (`source: 'market'`), given (`'given'`) or
 made by hand (no source). A step rolled again in creation mode takes away the items of its
 source, so a bought or given thing stacked onto a rolled one would go with it. An item moved
-between two of the user's own Princesses arrives as `given` for the same reason.
+between two of the user's own Princesses arrives as `given` for the same reason. Giving and the
+piles share one rule (`give/offer-state.mjs` `stackOnto`): one more of a thing stacks only onto a
+thing of the same kind, the same name (case and outer spaces aside) and the same picture, never the
+coins and never a creation step's. Nothing stacks when either side has uses or when the arriving
+thing is a goodie, and the piles stack only gear. A purchase (`market.mjs` `addToPurse`) stacks by
+name alone, with no check of the picture or for a goodie.
 
 ## Giving (2026-11-30)
 

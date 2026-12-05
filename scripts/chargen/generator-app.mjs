@@ -5,8 +5,7 @@
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { worldTable } from '../rulebook/world-tables.mjs'
-import { canGenerate, createBlankPrincess, createPrincess, missingTables, plainText } from './create.mjs'
+import { canGenerate, createBlankPrincess, createPrincess, missingTables, worldServices } from './create.mjs'
 import { ALL_TABLES, TABLES } from './rules.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -38,11 +37,8 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext () {
-    const gifts = worldTable(TABLES.gift)
-    const giftOptions = gifts
-      ? gifts.results.filter(r => r.name?.trim() || plainText(r.description))
-        .map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name?.trim() || plainText(r.description)}` }))
-      : []
+    // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
+    const giftOptions = (worldServices().rows(TABLES.gift) ?? []).map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}` }))
     const missing = missingTables()
     return {
       honorific: L('PUMPKINCOACH.Chargen.Honorific'),

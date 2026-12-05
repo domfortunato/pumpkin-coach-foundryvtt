@@ -1,4 +1,4 @@
-/* global CONFIG, CONST, foundry, game, ui */
+/* global CONFIG, CONST, game, ui */
 /**
  * The sheet's creation mode: a Princess whose `flags.pumpkin-coach.chargen.mode` is on shows a
  * Creation page with every step of the rulebook's character creation (chargen/fields.mjs), to roll
@@ -9,8 +9,8 @@
  */
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
-import { chargenEnabled, noteText, playersMayCreate, postCard, strings, worldServices } from '../chargen/create.mjs'
-import { FIELDS, ORDER, blankRecord, context, isDefaultName, itemData, itemsOf, merge } from '../chargen/fields.mjs'
+import { chargenEnabled, playersMayCreate, reportSteps, strings, worldServices } from '../chargen/create.mjs'
+import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom } from '../chargen/fields.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
@@ -35,24 +35,12 @@ export const defaultNames = () => {
   return [type, game.i18n.format('DOCUMENT.New', { type }), game.i18n.localize('PUMPKINCOACH.Chargen.Unnamed'), game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')]
 }
 
-/**
- * The record the Princess carries, whole: the stored one filled out to the blank record's shape,
- * or, for a Princess made before the mode or by hand, a blank one that keeps her name as it is. A
- * default name (core's "Princess" from Create Actor) is no name: she is a Princess with a name to roll.
- */
-export const recordOf = actor => {
-  const stored = actor.getFlag(FLAG_SCOPE, 'chargen')?.record
-  if (!stored) {
-    const name = actor.name?.trim() ?? ''
-    return isDefaultName(name, defaultNames())
-      ? blankRecord({ honorific: game.i18n.localize('PUMPKINCOACH.Chargen.Honorific') })
-      : blankRecord({ first: name || null })
-  }
-  const record = merge(blankRecord(), foundry.utils.deepClone(stored))
-  if (!Array.isArray(record.items)) record.items = []
-  if (!Array.isArray(record.notes)) record.notes = []
-  return record
-}
+/** The record the Princess carries, whole (fields.mjs recordFrom), over her flag, her name and this reader's default names. */
+export const recordOf = actor => recordFrom(actor.getFlag(FLAG_SCOPE, 'chargen')?.record, {
+  name: actor.name?.trim() ?? '',
+  defaults: defaultNames(),
+  honorific: L('PUMPKINCOACH.Chargen.Honorific')
+})
 
 /** The mode's own writes post their own card, so the change log stays out of them (changelog/). A fresh
  *  object each time: Foundry writes into the options it is given (an embedded create sets `parent`). */
@@ -86,18 +74,12 @@ const replaceActorItems = async (actor, sources, items) => {
 
 const stepLabel = key => L(`PUMPKINCOACH.Chargen.Step.${key}`)
 
-/** What a roll gave: the card, whispered, and a warning for the steps a missing table skipped. */
-const report = async (actor, steps, notes) => {
-  if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
-  // The step is written by now: a card the server refuses must not read as the step failing.
-  if (steps.length) await postCard(actor, { notes }, steps, { mode: true }).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
-}
-
 /** Write what some fields now hold: their items first, then the record and their patches in one update, so the record never claims items she lacks. */
 const commit = async (actor, record, keys) => {
+  const s = strings()
   const sources = [...new Set(keys.map(k => FIELDS[k].itemSource).filter(Boolean))]
-  if (sources.length) await replaceActorItems(actor, sources, itemData(sources.flatMap(s => itemsOf(record, s)), strings()))
-  await writeRecord(actor, record, keys.reduce((p, k) => merge(p, FIELDS[k].patch(record, strings())), {}))
+  if (sources.length) await replaceActorItems(actor, sources, itemData(sources.flatMap(source => itemsOf(record, source)), s))
+  await writeRecord(actor, record, actorPatch(record, s, keys))
 }
 
 /**
@@ -121,7 +103,7 @@ const applyFieldNow = async (actor, key, options) => {
   if (options.clear) field.clear(record)
   else await field.roll(ctx, options)
   await commit(actor, record, [key])
-  await report(actor, ctx.steps, notes)
+  await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
 }
 
@@ -140,7 +122,7 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
   await commit(actor, record, keys)
   // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
   await portraitIfDefault(actor).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
-  await report(actor, ctx.steps, notes)
+  await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
 })
 

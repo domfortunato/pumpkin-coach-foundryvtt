@@ -19,10 +19,11 @@
  */
 import { FLAG_SCOPE, mayWriteWorld } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
-import { hashText } from './digest.mjs'
+import { buildStatus, hashText } from './digest.mjs'
 import { GIFT_PARTS } from './gifts.mjs'
 import { plural } from '../i18n.mjs'
 import { keyOf, markedToHtml, shapeRow } from './tables.mjs'
+import { flaggedFolder } from './world-build.mjs'
 
 const L = k => game.i18n.localize(k)
 
@@ -67,10 +68,7 @@ export const digest = table => {
  *   replace  built from the book and unchanged since
  *   keep     made by hand, or edited since it was built
  */
-export const tableStatus = t => {
-  const table = worldTableFor(t)
-  return table ? statusOf(table) : 'new'
-}
+export const tableStatus = t => buildStatus(worldTableFor(t), tableSealed)
 
 /**
  * The name a rebuild gives a world table it replaces: the name offered (the catalogue's, or a
@@ -83,13 +81,11 @@ export const tableStatus = t => {
  */
 export const rebuiltName = ({ current, stamp = null, offered }) => ((stamp ? current === stamp : current === offered) ? offered : null)
 
-/** tableStatus of a world table itself: replace or keep. */
-export const statusOf = table => {
-  const flag = table.getFlag(FLAG_SCOPE, 'rulebook')
-  // Built from the book but never sealed with its digest: a Build that was cut off, so built again.
-  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
-  return flag.hash === digest(table) ? 'replace' : 'keep'
-}
+/** Whether a world table's rows still match its digest (asked by buildStatus only of a table that has one). */
+const tableSealed = table => table.getFlag(FLAG_SCOPE, 'rulebook')?.hash === digest(table)
+
+/** tableStatus of a world table itself: replace or keep (digest.mjs buildStatus). */
+export const statusOf = table => buildStatus(table, tableSealed)
 
 /**
  * The read format a `rich` table is built in, stamped as `rulebook.format` (docs/design.md, Bold and
@@ -145,15 +141,9 @@ export const resultData = (kind, rows, links = {}) => rows.map(r => {
   }
 })
 
-const flaggedFolder = async (flag, name, parent = null) => {
-  const existing = game.folders.find(f => f.type === 'RollTable' && f.getFlag(FLAG_SCOPE, flag))
-  if (existing) return existing
-  return CONFIG.Folder.documentClass.create({ name, type: 'RollTable', folder: parent?.id ?? null, flags: { [FLAG_SCOPE]: { [flag]: true } } })
-}
-
 /** The world folder the books' tables go in, made on the first build; and its Gifts subfolder. */
-const tableFolder = () => flaggedFolder('rulebookFolder', L('PUMPKINCOACH.Import.Folder'))
-const giftsFolder = parent => flaggedFolder('rulebookGiftsFolder', L('PUMPKINCOACH.Import.GiftsFolder'), parent)
+const tableFolder = () => flaggedFolder('RollTable', { rulebookFolder: true }, L('PUMPKINCOACH.Import.Folder'))
+const giftsFolder = parent => flaggedFolder('RollTable', { rulebookGiftsFolder: true }, L('PUMPKINCOACH.Import.GiftsFolder'), parent)
 
 /** The roll-table folder of a section, found by its flag (`rulebookSection`), or null. */
 export const sectionFolderOf = section => game.folders.find(f => f.type === 'RollTable' && f.getFlag(FLAG_SCOPE, 'rulebookSection') === section) ?? null
@@ -213,9 +203,9 @@ export const writeTables = async (tables, { links = {} } = {}) => {
     const home = t.gift ? null : await sectionFolder(section, folder, t.sectionTitle ?? null)
     // Left in the root by an older build, or never filed: its section's folder. A GM's own folder stays.
     const homeFor = table => (!home || (table.folder && table.folder.id !== folder.id) ? table.folder?.id ?? folder.id : home.id)
-    if (tableStatus(t) === 'keep') {
-      const kept = worldTableFor(t)
-      if (kept && home && homeFor(kept) !== (kept.folder?.id ?? null)) await kept.update({ folder: homeFor(kept) })
+    let table = worldTableFor(t)
+    if (buildStatus(table, tableSealed) === 'keep') {
+      if (home && homeFor(table) !== (table.folder?.id ?? null)) await table.update({ folder: homeFor(table) })
       report.kept.push(t.name)
       continue
     }
@@ -232,7 +222,6 @@ export const writeTables = async (tables, { links = {} } = {}) => {
         rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, kind: t.kind ?? null, section, built: game.system?.version ?? null, name: t.name, ...(t.rich ? { format: RICH_FORMAT } : {}) }
       }
     }
-    let table = worldTableFor(t)
     if (table) {
       const name = rebuiltName({ current: table.name, stamp: table.getFlag(FLAG_SCOPE, 'rulebook')?.name ?? null, offered: t.name })
       // The digest goes first, so a replace cut off part way reads as unfinished and is built again.

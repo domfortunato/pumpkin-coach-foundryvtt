@@ -1,6 +1,7 @@
-// The change log's pure half: what is tracked, the entries a change makes, and their lines.
+// The change log's pure half: what is tracked, the entries a change makes, their lines and the fields' names.
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { TRACKED, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from '../../scripts/changelog/audit.mjs'
+import { TRACKED, actorEntries, escapeHTML, itemAdded, itemEntries, labelOf, lineOf, stashActor, stashItem } from '../../scripts/changelog/audit.mjs'
 
 const princess = (over = {}) => ({
   system: {
@@ -77,6 +78,39 @@ test('lines come from the language and the labels; an unknown entry gives nothin
   expect(lineOf(itemAdded('Ladle', false), opts)).toBe('ItemRemoved|name=Ladle')
   expect(lineOf({ k: 'script', html: '<b>' }, opts)).toBeNull()
   expect(escapeHTML('<b>"a" & \'b\'</b>')).toBe('&lt;b&gt;&quot;a&quot; &amp; &#39;b&#39;&lt;/b&gt;')
+})
+
+test("every tracked field's name is a language string, never the raw key (old cards' extra ticks too)", () => {
+  const lang = JSON.parse(readFileSync(new URL('../../lang/en.json', import.meta.url), 'utf8'))
+  const lookup = key => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), lang)
+  const named = id => {
+    const keys = []
+    const ns = []
+    const localize = k => { keys.push(k); return `L(${k})` }
+    const format = (k, d) => { keys.push(k); ns.push(d?.n); return `F(${k}|${d?.n})` }
+    return { text: labelOf(id, { localize, format }), keys, ns }
+  }
+  // Curses (rows) are named by the GM's table, never through a label.
+  const ids = TRACKED.filter(t => !t.rows).map(t => t.id)
+  expect(ids).toEqual(expect.arrayContaining(['heart.care1', 'heart.bonusHeart', 'heart.extraHeart', 'selfCare', 'trauma.box2', 'gift.extraGift']))
+  for (const id of [...ids, 'extra.heart', 'extra.gift']) {
+    const { text, keys, ns } = named(id)
+    const sub = id.split('.')[1]
+    expect(text, id).not.toBe(id)
+    expect(keys.length, id).toBeGreaterThan(0)
+    for (const key of keys) expect(typeof lookup(key), `${key} for ${id}`).toBe('string')
+    for (const n of ns) {
+      expect(n, id).toBeDefined()
+      if (sub) expect(n, id).not.toBe(sub)
+    }
+  }
+  expect(named('extra.heart').keys).toEqual(['PUMPKINCOACH.ChangeLog.ExtraHeart'])
+  expect(named('extra.gift').keys).toEqual(['PUMPKINCOACH.ChangeLog.ExtraGift'])
+  expect(named('heart.heart3').ns).toEqual(['III'])
+  expect(named('heart.care4').ns).toEqual(['4'])
+  expect(named('trauma.box1').ns).toEqual(['I'])
+  // An id of no group it knows shows as itself.
+  expect(labelOf('teapot.spout', { localize: k => k, format: k => k })).toBe('teapot.spout')
 })
 
 test("a consumable's uses spent: from the stored value, or from all of them when none was stored", () => {

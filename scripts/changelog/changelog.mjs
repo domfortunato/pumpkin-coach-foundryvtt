@@ -13,13 +13,12 @@
  * `change-log` world setting, on by default.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
-import { MAX_LINES, actorEntries, escapeHTML, itemAdded, itemEntries, lineOf, stashActor, stashItem } from './audit.mjs'
-import { whisperTo } from '../whisper.mjs'
+import { MAX_LINES, actorEntries, escapeHTML, itemAdded, itemEntries, labelOf, lineOf, stashActor, stashItem } from './audit.mjs'
+import { whisperToOwners } from '../whisper.mjs'
 import { curseName } from '../sheet/curses.mjs'
 import { fromThisTab } from '../tab-mark.mjs'
 
 const NS = 'pumpkinCoach'
-const ROMAN = ['I', 'II', 'III', 'IV']
 
 export const changeLogEnabled = () => {
   try { return game.settings.get(SYSTEM_ID, SETTINGS.changeLog) !== false } catch { return false }
@@ -28,35 +27,9 @@ export const changeLogEnabled = () => {
 /** A Princess whose changes are told: a world character, not one in a compendium. */
 const told = actor => actor?.documentName === 'Actor' && actor.type === 'character' && !actor.pack
 
-/** A field's name, in this reader's language. */
-const label = id => {
-  const L = k => game.i18n.localize(k)
-  const F = (k, d) => game.i18n.format(k, d)
-  const [group, key] = id.split('.')
-  switch (group) {
-    case 'hp': return L('PUMPKINCOACH.Sheet.HeartPoints')
-    case 'hpMax': return L('PUMPKINCOACH.ChangeLog.MaxHp')
-    case 'armor': return L('PUMPKINCOACH.Sheet.Armor')
-    case 'armorSet': return L('PUMPKINCOACH.ChangeLog.ArmorSet')
-    case 'level': return L('PUMPKINCOACH.ChangeLog.Level')
-    case 'virtue': return L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
-    case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
-    case 'sapped': return L('PUMPKINCOACH.Sheet.Sapped')
-    case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
-    // The Heart Dice's three sources (system-fields.mjs): Level I to IV and her Gift's extra, the Bonus Die, Self-Care 1 to 5.
-    case 'heart':
-      if (/^extra/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: L('PUMPKINCOACH.ChangeLog.Extra') })
-      if (/^bonus/.test(key)) return L('PUMPKINCOACH.ChangeLog.HeartBonus')
-      if (/^care/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartCare', { n: key.slice(4) })
-      return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: ROMAN[Number(key.slice(5)) - 1] ?? key })
-    case 'selfCare': return L('PUMPKINCOACH.Sheet.HeartCareCount')
-    case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })
-    case 'extra': return L(key === 'heart' ? 'PUMPKINCOACH.ChangeLog.ExtraHeart' : 'PUMPKINCOACH.ChangeLog.ExtraGift')
-    default: return id
-  }
-}
-
 const format = (k, d) => game.i18n.format(k, d)
+/** A field's name, in this reader's language (audit.mjs labelOf). */
+const label = id => labelOf(id, { localize: k => game.i18n.localize(k), format })
 const linesOf = entries => entries.slice(0, MAX_LINES).map(e => lineOf(e, { format, label })).filter(Boolean)
 const byLine = name => format('PUMPKINCOACH.ChangeLog.By', { user: name })
 
@@ -91,7 +64,7 @@ const flush = async key => {
   pending.delete(key)
   if (!job?.entries.length || !changeLogEnabled()) return
   const actor = job.actor
-  const whisper = whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id))
+  const whisper = whisperToOwners(actor)
   const data = { user: job.by.id, userName: job.by.name, entries: job.entries }
   try {
     const ChatMessage = CONFIG.ChatMessage.documentClass

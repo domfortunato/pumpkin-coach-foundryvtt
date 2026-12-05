@@ -26,8 +26,9 @@
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
 import { SOURCES, SOURCE_IDS } from './catalogue.mjs'
 import { WHOLE_BOOK, bookPages, defaultShown, pageFor, pagesTiedTo, pdfPageOf } from './book-pages.mjs'
-import { hashText, stable } from './digest.mjs'
+import { hashText, sealedBy, stable } from './digest.mjs'
 import { hasSource, sourceOffset, sourcePath } from './reader.mjs'
+import { replaceWhole } from './world-build.mjs'
 import { sectionLabel } from './world-tables.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -49,10 +50,7 @@ export const rulebookPack = () => game.packs?.get(PACK_ID) ?? null
 export const pageDigest = source => hashText(JSON.stringify(stable([source.name ?? '', source.src ?? '', source.title?.level ?? 1])))
 
 /** Whether a built page still matches its digest. */
-const pageSealed = page => {
-  const hash = page.getFlag(FLAG_SCOPE, 'rulebook')?.hash
-  return Boolean(hash) && hash === pageDigest(page.toObject())
-}
+const pageSealed = page => sealedBy(page, pageDigest)
 
 const bookTitle = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Title`)
 
@@ -61,9 +59,6 @@ const pageName = (section, titles = {}) => {
   const own = { [WHOLE_BOOK]: 'PUMPKINCOACH.Rulebook.WholeBook', creation: 'PUMPKINCOACH.Dashboard.Group.creation', sheet: 'PUMPKINCOACH.Dashboard.Group.sheet', gifts: 'PUMPKINCOACH.Dashboard.Tab.gifts' }[section]
   return own ? L(own) : sectionLabel(section, titles[section] ?? null)
 }
-
-/** Core's operator that sets a field whole, without merging into what it held. */
-const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
 
 /**
  * Build the Rulebook pack: one entry per book whose PDF is set, a page per section. `titles` are

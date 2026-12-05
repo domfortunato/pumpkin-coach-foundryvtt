@@ -16,7 +16,7 @@ import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { serial } from '../serial.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
-import { d20Outcome } from './attack.mjs'
+import { D20, d20Outcome, modeButtons } from './attack.mjs'
 import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
@@ -298,7 +298,6 @@ export const firstAid = async (actor, { from } = {}) => {
   // Any other Princess may help: the test is her friend's, whoever plays her.
   const helpers = princesses().filter(a => a.id !== actor.id)
   const options = helpers.map(a => `<option value="${a.id}">${esc(F('PUMPKINCOACH.FirstAid.Helper', { name: a.name, value: Number(a.system.virtues?.wits?.value) || 0 }))}</option>`).join('')
-  const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
   const read = (mode, _event, button) => ({ mode, helper: button.form?.elements?.helper?.value ?? '', kit: Boolean(button.form?.elements?.kit?.checked) })
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.FirstAid.Title', { name: actor.name }) },
@@ -308,7 +307,7 @@ export const firstAid = async (actor, { from } = {}) => {
       (helpers.length ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.FirstAid.Who'))}</label><div class="form-fields"><select name="helper">${options}</select></div></div>` : `<p class="pc-hint">${esc(L('PUMPKINCOACH.FirstAid.NoHelper'))}</p>`) +
       `<div class="form-group"><label class="checkbox"><input type="checkbox" name="kit"> ${esc(L('PUMPKINCOACH.FirstAid.Kit'))}</label></div>`,
     rejectClose: false,
-    buttons: Object.keys(D20).map(mode => ({ action: mode, label: `PUMPKINCOACH.Sheet.Roll.${mode}`, default: mode === 'normal', type: mode === 'normal' ? 'submit' : 'button', callback: (event, button) => read(mode, event, button) }))
+    buttons: modeButtons(read)
   })
   if (!answer || typeof answer !== 'object') return null
   const helper = game.actors.get(answer.helper) ?? null

@@ -2,6 +2,9 @@
  * A weapon's attack (the user's ask, 2026-12-01), by the book's rule: a test of RESOLVE for an attack
  * at hand, of GRACE for a ranged one; a success rolls the weapon's damage, a roll of 1 is a
  * critical hit, two damage dice added, and a 20 always misses. Pure: rolls.mjs rolls the dice.
+ *
+ * It also holds the d20's rules shared by every d20 dialog (a Virtue test, a SAVE, a plain d20, an
+ * attack, first aid): its three ways, their dialog buttons and the test's outcome.
  */
 import { flatText } from './print-layout.mjs'
 
@@ -13,6 +16,24 @@ export const isRanged = ({ name, description } = {}) => RANGED_RE.test(`${name ?
 
 /** The Virtue a weapon tests by default: GRACE when ranged, else RESOLVE. */
 export const attackVirtue = weapon => (isRanged(weapon) ? 'grace' : 'resolve')
+
+/** The three ways to roll the d20: with advantage, plain, with disadvantage. */
+export const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
+export const D20_MODES = Object.keys(D20)
+
+/**
+ * A dialog button for each way, in that order. Only the plain roll submits the form: Enter in a
+ * dialog's field submits with its first submit button, which would otherwise be advantage. The
+ * other two are plain buttons, which DialogV2 still answers by their action on a click. `preset`
+ * is the way Enter takes; with a `callback`, each button answers `callback(mode, event, button)`.
+ */
+export const modeButtons = (callback = null, preset = 'normal') => D20_MODES.map(mode => ({
+  action: mode,
+  label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
+  default: mode === preset,
+  type: mode === preset ? 'submit' : 'button',
+  ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
+}))
 
 /**
  * A d20 test's outcome by the book's rule (core quick start and pages 50-51): a natural 1 always

@@ -1,6 +1,6 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { giftSpent, healed, heartGroups, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
 import { HEART_DICE, LEVEL_HEART } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
@@ -57,6 +57,26 @@ test('a Mishap saps her only on its own doubled face; `now` saps the roll that b
   expect(sapsFrom({ face: 3, now: true }, [4])).toEqual({ sapped: false, now: false })
   expect(sapsFrom({ face: 3, now: true }, [])).toEqual({ sapped: false, now: false })
   expect(sapsFrom(null, [3])).toEqual({ sapped: false, now: false })
+})
+
+test('one roll, Gift Dice or a cast: already sapped, a 3 is used up and her box is not ticked again', () => {
+  expect(sapOutcome({ faces: [3, 5, 1], doubled: [], saps: { face: 3, now: true }, wasSapped: true })).toEqual({ sapped: true, sappedNow: false, used: 2 })
+  expect(sapOutcome({ faces: [3, 3], doubled: [3], saps: { face: 3, now: true }, wasSapped: true })).toEqual({ sapped: true, sappedNow: false, used: 2 })
+})
+
+test('one roll: the Mishap that saps her ticks her box, and with `now` saps the roll that brings it', () => {
+  expect(sapOutcome({ faces: [3, 3, 2], doubled: [3], saps: { face: 3, now: true } })).toEqual({ sapped: true, sappedNow: true, used: 2 })
+  // Without `now`, only the next roll is sapped: this one spends its 3s as any day's.
+  expect(sapOutcome({ faces: [3, 3, 2], doubled: [3], saps: { face: 3, now: false }, wasSapped: false })).toEqual({ sapped: false, sappedNow: true, used: 0 })
+  // Other doubles, or no table, sap no one.
+  expect(sapOutcome({ faces: [5, 5, 3], doubled: [5], saps: { face: 3, now: true } })).toEqual({ sapped: false, sappedNow: false, used: 2 })
+  expect(sapOutcome({ faces: [3, 3], doubled: [3], saps: null })).toEqual({ sapped: false, sappedNow: false, used: 0 })
+})
+
+test("one roll: a scroll's cast is never sapped and saps no one, whatever her box says", () => {
+  expect(sapOutcome({ faces: [3], doubled: [], saps: { face: 3, now: true }, wasSapped: true, immune: true })).toEqual({ sapped: false, sappedNow: false, used: 0 })
+  expect(sapOutcome({ faces: [3, 3], doubled: [3], saps: { face: 3, now: true }, immune: true })).toEqual({ sapped: false, sappedNow: false, used: 0 })
+  expect(sapOutcome({ faces: [5], doubled: [], saps: null, wasSapped: true, immune: true })).toEqual({ sapped: false, sappedNow: false, used: 1 })
 })
 
 test('a Rest gives back every spent die of the keys it is given', () => {

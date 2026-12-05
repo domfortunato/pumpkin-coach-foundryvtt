@@ -36,8 +36,9 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
-import { changedFrom, hashText, noDefaults, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './tables.mjs'
+import { flaggedFolder, replaceWhole } from './world-build.mjs'
 import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -245,37 +246,20 @@ export const wholeItemDigest = (source, initial = noDefaults) => itemDigest({
 /**
  * Whether a built item's digest still matches it: unchanged since its build. Items built before
  * the digest left out initial values were sealed over the whole system data (`wholeItemDigest`).
+ * One argument only: probes pass it to Array.filter.
  */
-export const itemSealed = item => {
-  const hash = item.getFlag(FLAG_SCOPE, 'rulebook')?.hash
-  if (!hash) return false
-  const source = item.toObject()
-  return hash === itemDigest(source, systemDefaults) || hash === wholeItemDigest(source, systemDefaults)
-}
+export const itemSealed = item => sealedBy(item, s => itemDigest(s, systemDefaults), s => wholeItemDigest(s, systemDefaults))
 
 /** The world item built for this key, or null (the oldest, should a copy carry it too). */
 export const worldItem = key => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'key') === key)
   .sort((a, b) => (a._stats?.createdTime ?? 0) - (b._stats?.createdTime ?? 0))[0] ?? null
 
 /** What a build would do to the item of this key: new, replace (built and unchanged, or cut off) or keep. */
-export const itemStatus = key => {
-  const item = worldItem(key)
-  if (!item) return 'new'
-  const flag = item.getFlag(FLAG_SCOPE, 'rulebook')
-  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
-  return itemSealed(item) ? 'replace' : 'keep'
-}
+export const itemStatus = key => buildStatus(worldItem(key), itemSealed)
 
 /** Every item built from the books, for probes: { name, key, type, table, folder }. */
 export const worldItems = () => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'rulebook'))
   .map(i => ({ name: i.name, key: i.getFlag(FLAG_SCOPE, 'key'), type: i.type, table: i.getFlag(FLAG_SCOPE, 'rulebook')?.table ?? null, folder: i.folder?.name ?? null }))
-
-const itemFolder = async (flags, name, parent = null) => {
-  const [flag, value] = Object.entries(flags)[0]
-  const existing = game.folders.find(f => f.type === 'Item' && f.getFlag(FLAG_SCOPE, flag) === value)
-  if (existing) return existing
-  return CONFIG.Folder.documentClass.create({ name, type: 'Item', folder: parent?.id ?? null, flags: { [FLAG_SCOPE]: flags } })
-}
 
 /** How many items a table's rows build: the import window's "builds N items". */
 export const itemCount = (tableKey, rows) => (ITEM_TABLES[tableKey] ? itemsFromRows(tableKey, rows, { words: { scroll: n => n, armorItem: d => d.kind } }).length : 0)
@@ -321,9 +305,6 @@ export const repairCutCopies = async rebuilt => {
   return n
 }
 
-/** Core's operator that sets a field whole, without merging into what it held. */
-const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
-
 /**
  * Build the items of the tables given (each { key, name, rows, source? }) into the world, honouring
  * itemStatus. `spells` are the Spells rows the relics' pages are matched against. A built item of a
@@ -352,17 +333,17 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
     if (!ITEM_TABLES[tableKey] || !t.rows?.length) continue
     const built = itemsFromRows(tableKey, t.rows, { spells: spellList, words })
     if (!built.length) continue
-    root ??= await itemFolder({ rulebookItemsFolder: true }, L('PUMPKINCOACH.Import.Folder'))
+    root ??= await flaggedFolder('Item', { rulebookItemsFolder: true }, L('PUMPKINCOACH.Import.Folder'))
     const folders = {}
     const folderOf = async flag => {
-      folders[flag] ??= await itemFolder({ rulebookItems: flag }, flag === SCROLLS ? L('PUMPKINCOACH.Import.ScrollsFolder') : t.name, root)
+      folders[flag] ??= await flaggedFolder('Item', { rulebookItems: flag }, flag === SCROLLS ? L('PUMPKINCOACH.Import.ScrollsFolder') : t.name, root)
       return folders[flag]
     }
     const links = report.links[tableKey] = {}
     for (const b of built) {
-      if (itemStatus(b.key) === 'keep') {
-        const kept = worldItem(b.key)
-        if (kept && b.n !== null) links[b.n] = kept.uuid
+      let item = worldItem(b.key)
+      if (buildStatus(item, itemSealed) === 'keep') {
+        if (b.n !== null) links[b.n] = item.uuid
         report.kept.push(b.data.name)
         continue
       }
@@ -370,7 +351,6 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       const flags = foundry.utils.mergeObject(b.data.flags ?? {}, {
         [FLAG_SCOPE]: { key: b.key, rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, table: tableKey, built: game.system?.version ?? null } }
       }, { inplace: false })
-      let item = worldItem(b.key)
       if (item) {
         // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
         // The system data and this system's flags are set whole (a field the row no longer gives

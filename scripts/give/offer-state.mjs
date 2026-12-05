@@ -12,6 +12,8 @@
  * a card naming someone else's item as the gift would otherwise have the GM's Accept move it with
  * the GM's rights. No Accept is drawn for such a card, and every path refuses it.
  */
+import { usesOf } from '../chargen/order.mjs'
+import { isGoodie } from '../sheet/goodie-rules.mjs'
 
 export const STATES = ['open', 'accepted', 'settled', 'declined', 'cancelled', 'lapsed']
 
@@ -82,17 +84,31 @@ export const orderTargets = targets => [...(targets ?? [])].sort((a, b) =>
 export const stackableSource = source => !source || source === 'market' || source === 'given'
 
 /**
- * An item as it arrives whole on another Princess (moved, or copied by a drop): no id, no place in
- * a list, flagged as given (no creation step's), never the coins flag. Null for coins themselves.
+ * The thing among `items` (Item documents or plain item data) that `data` arriving takes one more
+ * of, else null (docs/design.md, Stacking and creation's sources): the same kind, name (case and
+ * outer spaces aside) and picture, never the coins, never a creation step's (stackableSource).
+ * A consumable (uses, not a quantity) arrives as a thing of its own, its uses with it, so neither
+ * side may have uses. Nor does a goodie stack: each keeps the roll that baked it (sheet/goodie-rules.mjs).
+ * Giving and the piles stack by it.
  */
-export const arrivalData = (data, { scope }) => {
-  if (!data || typeof data !== 'object' || data.flags?.[scope]?.coins) return null
+export const stackOnto = (items, data, { scope }) => {
+  if (!data || usesOf(data) || isGoodie(data)) return null
+  const name = String(data.name ?? '').trim().toLowerCase()
+  return items?.find(i => i.type === data.type && String(i.name ?? '').trim().toLowerCase() === name && i.img === data.img &&
+    !i.flags?.[scope]?.coins && stackableSource(i.flags?.[scope]?.source) && !usesOf(i)) ?? null
+}
+
+/**
+ * An item's data as it lands on a Princess from another: a copy with no id, no place in a list,
+ * unequipped, flagged with `source` (no creation step's), never the coins flag. The input is untouched.
+ */
+const landingData = (data, { scope, source = 'given' }) => {
   const out = JSON.parse(JSON.stringify(data))
   delete out._id
   out.sort = 0
   // Armor arrives in her bag, not on her: she equips it herself.
   if (out.system && 'equipped' in out.system) out.system.equipped = false
-  const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
+  const own = { ...(out.flags?.[scope] ?? {}), source }
   delete own.coins
   // The Dropped Item Pile's "where" note stays behind (piles/pile-rules.mjs DROP_NOTE_FLAG).
   delete own.droppedAt
@@ -100,18 +116,16 @@ export const arrivalData = (data, { scope }) => {
   return out
 }
 
+/**
+ * An item as it arrives whole on another Princess (moved, or copied by a drop): no id, no place in
+ * a list, flagged as given (no creation step's), never the coins flag. Null for coins themselves.
+ */
+export const arrivalData = (data, { scope }) =>
+  (!data || typeof data !== 'object' || data.flags?.[scope]?.coins) ? null : landingData(data, { scope })
+
 /** The item as it is handed over: one of it, no id, no place in a list, flagged as given, never the coins. */
 export const giftData = (data, { scope, type }) => {
   if (!data || typeof data !== 'object' || data.type !== type) return null
-  const out = JSON.parse(JSON.stringify(data))
-  delete out._id
-  out.sort = 0
-  // One of it, and armor arrives in her bag, not on her: she equips it herself.
-  out.system = { ...(out.system ?? {}), quantity: 1, ...('equipped' in (out.system ?? {}) ? { equipped: false } : {}) }
-  const own = { ...(out.flags?.[scope] ?? {}), source: 'given' }
-  delete own.coins
-  // The Dropped Item Pile's "where" note stays behind (piles/pile-rules.mjs DROP_NOTE_FLAG).
-  delete own.droppedAt
-  out.flags = { ...(out.flags ?? {}), [scope]: own }
-  return out
+  const landed = landingData(data, { scope })
+  return { ...landed, system: { ...(landed.system ?? {}), quantity: 1 } }
 }

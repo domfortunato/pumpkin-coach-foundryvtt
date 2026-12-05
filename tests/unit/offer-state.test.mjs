@@ -1,6 +1,6 @@
 // The offer's states and who may do what, over invented names.
 import { expect, test } from 'vitest'
-import { REFUSALS, STATES, accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from '../../scripts/give/offer-state.mjs'
+import { REFUSALS, STATES, accepted, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackOnto, stackableSource } from '../../scripts/give/offer-state.mjs'
 
 const offer = () => newOffer({ giverUuid: 'Actor.g', targetUuid: 'Actor.t', itemId: 'i1', item: { name: 'Tin cup', img: 'cup.png', slots: '1' } })
 
@@ -49,6 +49,41 @@ test('the buttons: answer for the target\'s owner or the GM on a card whose auth
 test('only an item bought, given or made by hand takes one more of the same; a creation step\'s never', () => {
   for (const s of [undefined, null, '', 'market', 'given']) expect(stackableSource(s), String(s)).toBe(true)
   for (const s of ['kit', 'purse', 'weapon', 'armor', 'gift', 'clothing']) expect(stackableSource(s), s).toBe(false)
+})
+
+test('one more of the same stacks onto a thing of the same kind, name and picture, bought, given or her own', () => {
+  const scope = 'pumpkin-coach'
+  const cup = { name: 'Tin cup', type: 'item', img: 'cup.png', flags: { [scope]: { source: 'given' } } }
+  const own = { name: 'Copper kettle', type: 'item', img: 'kettle.png' }
+  const spoon = { name: 'Wooden spoon', type: 'item', img: 'spoon.png', flags: { [scope]: { source: 'market' } } }
+  const items = [own, cup, spoon]
+  expect(stackOnto(items, { name: 'Tin cup', type: 'item', img: 'cup.png' }, { scope })).toBe(cup)
+  // Case and outer spaces aside
+  expect(stackOnto(items, { name: '  tin CUP ', type: 'item', img: 'cup.png' }, { scope })).toBe(cup)
+  expect(stackOnto(items, { name: 'Copper kettle', type: 'item', img: 'kettle.png' }, { scope })).toBe(own)
+  expect(stackOnto(items, { name: 'Wooden spoon', type: 'item', img: 'spoon.png' }, { scope })).toBe(spoon)
+  expect(stackOnto(items, { name: 'Pepper mill', type: 'item', img: 'mill.png' }, { scope })).toBeNull()
+  expect(stackOnto([], { name: 'Tin cup', type: 'item', img: 'cup.png' }, { scope })).toBeNull()
+  expect(stackOnto(null, { name: 'Tin cup', type: 'item', img: 'cup.png' }, { scope })).toBeNull()
+  expect(stackOnto(items, null, { scope })).toBeNull()
+})
+
+test('nothing stacks across a picture or a kind, onto the coins or a creation step\'s, with uses on either side, or as a goodie', () => {
+  const scope = 'pumpkin-coach'
+  const incoming = { name: 'Tin cup', type: 'item', img: 'cup.png' }
+  const one = item => stackOnto([{ name: 'Tin cup', type: 'item', img: 'cup.png', ...item }], incoming, { scope })
+  expect(one({})).not.toBeNull()
+  expect(one({ img: 'mug.png' })).toBeNull()
+  expect(one({ type: 'feature' })).toBeNull()
+  expect(one({ flags: { [scope]: { coins: true } } })).toBeNull()
+  for (const source of ['kit', 'purse', 'gift']) expect(one({ flags: { [scope]: { source } } }), source).toBeNull()
+  // A consumable on her side, or arriving: each one is a thing of its own
+  expect(one({ flags: { [scope]: { uses: { value: 1, max: 3 } } } })).toBeNull()
+  const withUses = { ...incoming, flags: { [scope]: { uses: { value: 2, max: 3 } } } }
+  expect(stackOnto([{ name: 'Tin cup', type: 'item', img: 'cup.png' }], withUses, { scope })).toBeNull()
+  // A goodie arriving keeps its own roll
+  const goodie = { ...incoming, system: { goodie: { dice: 2, sum: 7 } } }
+  expect(stackOnto([{ name: 'Tin cup', type: 'item', img: 'cup.png' }], goodie, { scope })).toBeNull()
 })
 
 test('the giver judges an answer: in order, the author, the state, a busy offer, the target, the sender, the item', () => {

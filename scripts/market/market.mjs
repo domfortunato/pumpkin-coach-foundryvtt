@@ -1,4 +1,4 @@
-/* global CONFIG, foundry, game, ui */
+/* global foundry, game, ui */
 /**
  * The marketplace on Foundry: the stock out of this world's tables (stock.mjs), priced (prices.mjs),
  * and a purchase: a Princess pays in coins from her purse (the kit's coin item), the item lands in
@@ -8,7 +8,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { itemData } from '../chargen/fields.mjs'
-import { plainText, strings, worldServices } from '../chargen/create.mjs'
+import { isRealResult, plainText, rowOf, strings, worldServices } from '../chargen/create.mjs'
 import { TABLES, kitLine } from '../chargen/rules.mjs'
 import { ITEM_TYPES, slotsOf as slotsOfSystem } from '../system-fields.mjs'
 import { canUseMode, inMode } from '../sheet/chargen-mode.mjs'
@@ -17,8 +17,7 @@ import { priceInText, slugOf, tierLegend, wholePrice } from './prices.mjs'
 import { MARKET_PREFIX, boughtItem, stockFromTables } from './stock.mjs'
 import { stackableSource } from '../give/offer-state.mjs'
 import { usesOf } from '../chargen/order.mjs'
-import { whisperTo } from '../whisper.mjs'
-import { postedCard } from '../sheet/roll-cards.mjs'
+import { whisperCard } from '../sheet/roll-cards.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -117,9 +116,7 @@ const marketAisle = async table => {
         price: costOf(item),
         data: item.toObject()
       })
-    } else if (r.name?.trim() || plainText(r.description)) {
-      rows.push({ name: r.name?.trim() || plainText(r.description), description: r.name?.trim() ? plainText(r.description) : '', range: r.range })
-    }
+    } else if (isRealResult(r)) rows.push(rowOf(r))
   }
   return { id: table.id, label: table.name.slice(MARKET_PREFIX.length).trim() || table.name, rows, linked }
 }
@@ -187,16 +184,7 @@ const addToPurse = async (actor, stock) => {
 }
 
 /** A note to the GM and her owners, which each reader reads in their own language (sheet/roll-cards.mjs). */
-const tell = async (actor, item, { free, cost }) => {
-  const { html, flag } = await postedCard('market-note', { kind: free ? 'took' : 'bought', name: actor.name, item: item.name, cost })
-  const Message = CONFIG.ChatMessage.documentClass
-  return Message.create({
-    speaker: Message.getSpeaker({ actor }),
-    whisper: whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id)),
-    content: html,
-    flags: { [FLAG_SCOPE]: { card: flag, market: { actorId: actor.id, item: item.name, key: item.key } } }
-  })
-}
+const tell = async (actor, item, { free, cost }) => whisperCard(actor, 'market-note', { kind: free ? 'took' : 'bought', name: actor.name, item: item.name, cost }, { market: { actorId: actor.id, item: item.name, key: item.key } })
 
 /**
  * Buy a stock item for a Princess, or with `free` take it. The coins go first, so an item handed

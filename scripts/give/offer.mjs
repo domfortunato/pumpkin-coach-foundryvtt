@@ -12,9 +12,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { pickRow } from '../sheet/pick-dialog.mjs'
-import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackableSource } from './offer-state.mjs'
-import { usesOf } from '../chargen/order.mjs'
-import { isGoodie } from '../sheet/goodie-rules.mjs'
+import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judgeAnswer, judgeDone, lapsed, newOffer, offerButtons, orderTargets, reopened, settled, stackOnto } from './offer-state.mjs'
 import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 
@@ -27,8 +25,6 @@ const listOf = items => game.i18n.getListFormatter({ type: 'conjunction' }).form
 const docOf = uuid => (uuid ? foundry.utils.fromUuidSync(uuid, { strict: false }) : null)
 
 export const giveEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.give))
-
-const stackable = item => stackableSource(item?.getFlag?.(FLAG_SCOPE, 'source'))
 
 /** An item a user may give: one of this user's Princess's things, never her coins. */
 export const canGive = item => giveEnabled() && item?.type === ITEM_TYPES.gear && Boolean(item.actor?.isOwner) && !item.getFlag(FLAG_SCOPE, 'coins') &&
@@ -290,16 +286,13 @@ const onCancel = async message => {
 
 /**
  * One of the item for the receiver: one more of the same thing when she has it already (bought,
- * given or her own, never a creation step's), else a new item.
+ * given or her own, never a creation step's; offer-state.mjs stackOnto), else a new item.
  * @returns {Promise<{item: Item, stacked: boolean}|null>}
  */
 const deliver = async (target, raw) => {
   const data = giftData(raw, { scope: FLAG_SCOPE, type: ITEM_TYPES.gear })
   if (!data || !canReceive(target)) return null
-  const name = String(data.name ?? '').trim().toLowerCase()
-  // A consumable (uses, not a quantity) arrives as a thing of its own, its uses with it.
-  // Nor does a goodie stack: each keeps the roll that baked it (sheet/goodie-rules.mjs).
-  const stack = usesOf(data) || isGoodie(data) ? null : target.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img && !i.getFlag(FLAG_SCOPE, 'coins') && stackable(i) && !usesOf(i))
+  const stack = stackOnto(target.items, data, { scope: FLAG_SCOPE })
   if (stack) {
     await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + 1 }, SILENT())
     return { item: stack, stacked: true }

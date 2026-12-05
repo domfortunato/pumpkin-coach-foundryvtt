@@ -1,4 +1,4 @@
-/* global CONFIG, foundry, game, ui */
+/* global foundry, game, ui */
 /**
  * The sheet's Level up page (core page 45; the rules are chargen/level-fields.mjs): while a Princess
  * has a level pending (a Game Master raised her), her owners and the Game Master see a page with the
@@ -11,10 +11,9 @@ import { foundryRoll } from '../chargen/create.mjs'
 import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, takeRaise, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { serial } from '../serial.mjs'
-import { whisperTo } from '../whisper.mjs'
 import { giftList, giftOf, giftRowFor, giftRows, specialAbility } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
-import { rollCard } from './roll-cards.mjs'
+import { whisperCard } from './roll-cards.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -187,16 +186,7 @@ const doneFacts = (actor, level, steps) => {
 }
 
 /** Whisper a level-up card to the Game Masters and her owners. */
-const postLevelCard = async (actor, data) => {
-  const { flavor, flag } = await rollCard('level-up', data)
-  const Message = CONFIG.ChatMessage.documentClass
-  return Message.create({
-    speaker: Message.getSpeaker({ actor }),
-    whisper: whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id)),
-    content: flavor,
-    flags: { [FLAG_SCOPE]: { card: flag } }
-  })
-}
+const postLevelCard = (actor, data) => whisperCard(actor, 'level-up', data)
 
 /** Done: the level comes off her pending list, and its card is posted; the next pending level opens. */
 export const finishLevel = actor => serial(actor?.uuid, async () => {

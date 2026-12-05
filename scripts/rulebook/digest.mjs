@@ -9,7 +9,12 @@
  * the one written at build time: every built thing would read as the GM's. A digest therefore leaves
  * out each value still at its model's initial (`changedFrom`), and a field added later changes
  * nothing until someone sets it.
+ *
+ * It also holds the never-overwrite rule the four builders share (docs/design.md, The import): what
+ * a build would do to a built document (`buildStatus`) and whether its digest still matches it
+ * (`sealedBy`). Each builder keeps its own digests and its own way of writing.
  */
+import { FLAG_SCOPE } from '../constants.mjs'
 
 /** A short hash of a text (djb2, base 36). */
 export const hashText = text => {
@@ -78,3 +83,31 @@ export const withoutAdded = (system, added, start = {}) => {
 
 /** No defaults known: every value counts (pure callers, tests). */
 export const noDefaults = () => undefined
+
+/**
+ * What a build would do to the document it built before (null: none), by its
+ * flags.pumpkin-coach.rulebook:
+ *   new      no document
+ *   replace  built from the book and unchanged since (`sealed(doc)`), or a build cut off
+ *   keep     made by hand, or changed since it was built
+ * `sealed` is asked only of a document that carries a digest.
+ */
+export const buildStatus = (doc, sealed) => {
+  if (!doc) return 'new'
+  const flag = doc.getFlag(FLAG_SCOPE, 'rulebook')
+  // Built from the book but never sealed with its digest: a Build that was cut off, so built again.
+  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
+  return sealed(doc) ? 'replace' : 'keep'
+}
+
+/**
+ * Whether a built document's digest (flags.pumpkin-coach.rulebook.hash) still matches its stored
+ * data (`toObject`) by any of `digests`, each a function of that data: the current form first, then
+ * any older form whose seals still count. No digest, no match.
+ */
+export const sealedBy = (doc, ...digests) => {
+  const hash = doc.getFlag(FLAG_SCOPE, 'rulebook')?.hash
+  if (!hash) return false
+  const source = doc.toObject()
+  return digests.some(d => d(source) === hash)
+}

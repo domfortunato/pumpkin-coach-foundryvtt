@@ -61,7 +61,8 @@ export const giftKeyFor = (name, keys = GIFT_KEYS) => {
   return keys.find(k => consumes(k, words)) ?? null
 }
 
-const tidySpaces = s => String(s ?? '').replace(/\s+/g, ' ').trim()
+/** A text with every run of whitespace made one space, and trimmed. */
+export const tidySpaces = s => String(s ?? '').replace(/\s+/g, ' ').trim()
 const capitalise = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
 /**

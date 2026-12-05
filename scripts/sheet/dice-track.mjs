@@ -94,6 +94,23 @@ export const sapsFrom = (saps, doubled) => {
 }
 
 /**
+ * What Sapped does to one roll of Gift Dice, a Gift Dice roll's and a cast's alike (docs/design.md,
+ * Magic, Air Bladder's cast flow in this book's rules: the Gift Dice roll honours `now` as a cast
+ * does): `sapped`, whether a 3 is used up on this roll (she was sapped, or the Mishap it brings saps
+ * it `now`); `sappedNow`, whether the roll ticks her box; `used`, how many dice it uses up
+ * (giftSpent). `doubled` is the doubled faces (gift-lookup.mjs doubles), `saps` the table's
+ * `{ face, now }` (sapsFrom), `wasSapped` her box as it stood when the dice landed. `immune`, a
+ * scroll's cast: its one die is spent whatever it shows, so it is never sapped and saps no one.
+ * @param {{ faces: number[], doubled: number[], saps: ?{ face: number, now?: boolean }, wasSapped?: boolean, immune?: boolean }} roll
+ */
+export const sapOutcome = ({ faces, doubled, saps, wasSapped = false, immune = false }) => {
+  const hit = immune ? { sapped: false, now: false } : sapsFrom(saps, doubled)
+  const sapped = !immune && (Boolean(wasSapped) || hit.now)
+  const sappedNow = !wasSapped && hit.sapped
+  return { sapped, sappedNow, used: giftSpent(faces, { sapped }) }
+}
+
+/**
  * What a Rest gives back of one row of dice: the patch (box key to false) and how many came back:
  * every spent box of `keys` (the Gift Dice's whole row; of the Heart Dice, LEVEL_HEART only).
  * @param {Record<string, boolean>} boxes

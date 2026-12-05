@@ -21,9 +21,10 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
-import { changedFrom, hashText, noDefaults, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { attackParts, keyOf } from './tables.mjs'
+import { flaggedFolder, replaceWhole } from './world-build.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -124,13 +125,11 @@ export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
   })
 })
 
-/** Whether a built character's digest still matches her: unchanged since her build, in either form. */
-export const characterSealed = actor => {
-  const hash = actor.getFlag(FLAG_SCOPE, 'rulebook')?.hash
-  if (!hash) return false
-  const source = actor.toObject()
-  return hash === actorDigest(source, systemDefaults) || hash === firstActorDigest(source, systemDefaults)
-}
+/**
+ * Whether a built character's digest still matches her: unchanged since her build, in either form.
+ * One argument only: probes pass it to Array.filter.
+ */
+export const characterSealed = actor => sealedBy(actor, s => actorDigest(s, systemDefaults), s => firstActorDigest(s, systemDefaults))
 
 /** The world character built for this key, or null (the oldest, should a copy carry it too). */
 export const worldCharacter = key => (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'key') === key)
@@ -140,27 +139,11 @@ export const worldCharacter = key => (game.actors ?? []).filter(a => a.getFlag(F
  * What a build would do to the character of this key: new (none), replace (built from the book and
  * unchanged since, or a build cut off) or keep (made by hand, or changed since).
  */
-export const characterStatus = key => {
-  const actor = worldCharacter(key)
-  if (!actor) return 'new'
-  const flag = actor.getFlag(FLAG_SCOPE, 'rulebook')
-  if (!flag?.hash) return flag?.built ? 'replace' : 'keep'
-  return characterSealed(actor) ? 'replace' : 'keep'
-}
+export const characterStatus = key => buildStatus(worldCharacter(key), characterSealed)
 
 /** Every character built from the books, for probes: { name, key, adventure, folder }. */
 export const worldCharacters = () => (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'rulebook'))
   .map(a => ({ name: a.name, key: a.getFlag(FLAG_SCOPE, 'key'), adventure: a.getFlag(FLAG_SCOPE, 'adventure'), folder: a.folder?.name ?? null }))
-
-const actorFolder = async (flags, name, parent = null) => {
-  const [flag, value] = Object.entries(flags)[0]
-  const existing = game.folders.find(f => f.type === 'Actor' && f.getFlag(FLAG_SCOPE, flag) === value)
-  if (existing) return existing
-  return CONFIG.Folder.documentClass.create({ name, type: 'Actor', folder: parent?.id ?? null, flags: { [FLAG_SCOPE]: flags } })
-}
-
-/** Core's operator that sets a field whole, without merging into what it held. */
-const replaceWhole = value => new foundry.data.operators.ForcedReplacement(value)
 
 /**
  * Her things made again in place: each built attack updates one she has (by name first, then in
@@ -214,19 +197,21 @@ export const writeCharacters = async adventures => {
   for (const adv of adventures) {
     const rows = adv.rows.filter(r => r.name)
     if (!rows.length) continue
-    root ??= await actorFolder({ charactersFolder: true }, L('PUMPKINCOACH.Import.CharactersFolder'))
+    root ??= await flaggedFolder('Actor', { charactersFolder: true }, L('PUMPKINCOACH.Import.CharactersFolder'))
     let folder = null
     const keys = characterKeys(adv.key, rows)
     for (const [i, row] of rows.entries()) {
       const key = keys[i]
-      if (characterStatus(key) === 'keep') {
+      let actor = worldCharacter(key)
+      // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
+      const sealed = Boolean(actor) && characterSealed(actor)
+      if (buildStatus(actor, () => sealed) === 'keep') {
         report.kept.push(row.name)
         continue
       }
-      folder ??= await actorFolder({ adventure: adv.key }, adv.title, root)
+      folder ??= await flaggedFolder('Actor', { adventure: adv.key }, adv.title, root)
       const data = characterData(row, { img: `${ICON_DIR}/${iconFor(row, icons)}`, words })
       const flags = { [FLAG_SCOPE]: { key, adventure: adv.key, rulebook: { source: adv.source ?? null, page: row.page ?? null, kind: 'monsters', built: game.system?.version ?? null } } }
-      let actor = worldCharacter(key)
       if (actor) {
         // Unchanged in the book and in the world: nothing to write.
         const { Actor: { documentClass: ActorClass }, Item: { documentClass: ItemClass } } = CONFIG
@@ -234,7 +219,7 @@ export const writeCharacters = async adventures => {
           ...new ActorClass({ ...data, items: [] }).toObject(),
           items: data.items.map(i => new ItemClass(i).toObject())
         }
-        if (characterSealed(actor) && actorDigest(fresh, systemDefaults) === actorDigest(actor.toObject(), systemDefaults)) {
+        if (sealed && actorDigest(fresh, systemDefaults) === actorDigest(actor.toObject(), systemDefaults)) {
           report.replaced.push(row.name)
           continue
         }

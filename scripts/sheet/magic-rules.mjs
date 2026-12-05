@@ -1,7 +1,8 @@
 /**
  * Magic's rules, pure (the core book's, pages 54-59; Air Bladder's cast flow, in this book's terms):
- * which dice a cast spends, the pages a thing holds, a page made from a spell, and the range a spell
- * cast with [DICE] reaches. No Foundry: the items are plain objects or documents.
+ * which dice a cast spends and how many it has left, why a cast is refused, what it casts, the pages
+ * a thing holds, a page made from a spell, and the range a spell cast with [DICE] reaches. No
+ * Foundry: the actors and items are plain objects or documents (sheet/magic.mjs casts on them).
  *
  * The book's rules: a spell rolls [DICE] Gift Dice and fills [SUM]; 4 to 6 are used up and 1 to 3
  * come back; doubles bring a Magic Mishap. A grimoire casts its spells with her own Gift Dice; a
@@ -9,6 +10,7 @@
  * recharge; a sigil (a scroll) holds one Gift Die that never comes back, and is used up.
  */
 import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
+import { giftKeysOf, unspentOf } from './dice-track.mjs'
 import { isGoodie } from './goodie-rules.mjs'
 
 /**
@@ -123,3 +125,47 @@ export const diceRangeKey = dice => {
 
 /** The most dice a cast may roll: what is left, and one only for a scroll. */
 export const castMax = (source, left) => (source === 'scroll' ? Math.min(1, left) : left)
+
+/** Whether the caster is a Princess: anyone else's card keeps no Undo record and no follow-ups, and words their dice apart. */
+export const castsAsPrincess = actor => actor?.type === 'character'
+
+/**
+ * How many dice a cast from `item` has left: hers (dice-track.mjs giftKeysOf, by her level or, for
+ * anyone else, the number the GM gave them), the thing's own, or the scroll's one.
+ */
+export const castDiceLeft = (actor, item, source) => {
+  if (source === 'own') return unspentOf(item.system.relicDice, ownKeys(item))
+  if (source === 'scroll') return Number(item.system.uses?.value) > 0 ? 1 : 0
+  return unspentOf(actor.system.giftDice, giftKeysOf(actor.type, actor.system))
+}
+
+/**
+ * Why a cast cannot happen, as a warning (its i18n key and format data), or null; `left` is
+ * castDiceLeft's count. The checks go in this order: a grimoire with no pages, a scroll spent, a
+ * thing's own dice spent, then the caster's Gift Dice (docs/design.md, Magic for anyone who is no
+ * Princess).
+ */
+export const castRefusal = (actor, item, source, left) => {
+  if (!source) return null
+  if (source === 'grimoire' && !pagesOf(item).length) return { key: 'PUMPKINCOACH.Magic.NoPages', format: { item: item.name } }
+  if (source === 'scroll' && !left) return { key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: item.name } }
+  if (source === 'own' && !left) return { key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: item.name } }
+  // Hers come back at a Rest; anyone else's when the GM gives them, by unticking (they have no Rest),
+  // and one the GM has given no dice at all is told so, not that they are spent.
+  if (!left && castsAsPrincess(actor)) return { key: 'PUMPKINCOACH.Sheet.Roll.NoGiftDice', format: { name: actor.name } }
+  if (!left) return { key: giftKeysOf(actor.type, actor.system).length ? 'PUMPKINCOACH.Npc.NoGiftDice' : 'PUMPKINCOACH.Npc.NoGiftDiceGiven', format: { name: actor.name } }
+  return null
+}
+
+/**
+ * What a cast casts: the page picked (by its `key`), the spell item itself, or the thing's own power
+ * (its name and description). `html`: the text is a description's HTML, not a page's plain words.
+ */
+export const castSpell = (item, source, key) => {
+  if (source === 'scroll' || source === 'known') {
+    return { name: item.name, range: item.system.range ?? '', save: item.system.save ?? '', text: item.system.description ?? '', html: true }
+  }
+  const page = pagesOf(item).find(p => p.key === key)
+  if (page) return { name: page.name, range: page.range, save: page.save, text: page.text, html: false }
+  return { name: item.name, range: '', save: '', text: item.system.description ?? '', html: true }
+}

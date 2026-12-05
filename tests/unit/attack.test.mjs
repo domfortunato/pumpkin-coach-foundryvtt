@@ -1,5 +1,29 @@
 import { expect, test } from 'vitest'
-import { attackOutcome, attackVirtue, critFormula, d20Outcome, isRanged, weaponIcon } from '../../scripts/sheet/attack.mjs'
+import { D20, D20_MODES, attackOutcome, attackVirtue, critFormula, d20Outcome, isRanged, modeButtons, weaponIcon } from '../../scripts/sheet/attack.mjs'
+
+test("the d20's three ways, in order: advantage keeps the lower die, disadvantage the higher", () => {
+  expect(D20).toEqual({ advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' })
+  expect(D20_MODES).toEqual(['advantage', 'normal', 'disadvantage'])
+})
+
+test('only the preset way submits, so Enter never takes advantage', () => {
+  const plain = modeButtons()
+  expect(plain.map(b => b.action)).toEqual(['advantage', 'normal', 'disadvantage'])
+  expect(plain.map(b => b.label)).toEqual(['PUMPKINCOACH.Sheet.Roll.advantage', 'PUMPKINCOACH.Sheet.Roll.normal', 'PUMPKINCOACH.Sheet.Roll.disadvantage'])
+  expect(plain.map(b => [b.type, b.default])).toEqual([['button', false], ['submit', true], ['button', false]])
+  expect(plain.some(b => 'callback' in b)).toBe(false)
+  const ailing = modeButtons(null, 'disadvantage')
+  expect(ailing.map(b => [b.type, b.default])).toEqual([['button', false], ['button', false], ['submit', true]])
+})
+
+test("with a callback, each way's button answers it with its own mode", () => {
+  const seen = []
+  const buttons = modeButtons((mode, event, button) => { seen.push([mode, event, button]); return { mode } })
+  const event = { type: 'click' }
+  const button = { name: 'kettle' }
+  expect(buttons.map(b => b.callback(event, button))).toEqual([{ mode: 'advantage' }, { mode: 'normal' }, { mode: 'disadvantage' }])
+  expect(seen).toEqual([['advantage', event, button], ['normal', event, button], ['disadvantage', event, button]])
+})
 
 test('a ranged weapon is read from its name or its range note', () => {
   expect(isRanged({ name: 'Pea shooter', description: '<p>d4 damage. Range: across the kitchen.</p>' })).toBe(true)

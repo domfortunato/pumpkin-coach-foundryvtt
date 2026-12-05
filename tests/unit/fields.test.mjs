@@ -1,7 +1,7 @@
 // The fields of character creation: one at a time, as the sheet's creation mode uses them, and all
 // together, as the generator does. Invented tables in the book's shape; no book text here.
 import { expect, test } from 'vitest'
-import { FIELDS, ORDER, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf } from '../../scripts/chargen/fields.mjs'
+import { FIELDS, ORDER, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf, recordFrom } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
 import { TABLES, VIRTUES } from '../../scripts/chargen/rules.mjs'
 import { chargenFakes, chargenWorld, rows } from './stand-ins.mjs'
@@ -220,6 +220,32 @@ test('a default name is no name: core\'s type name, with or without its number, 
   expect(isDefaultName('', defaults)).toBe(true)
   expect(isDefaultName('Princess Marmalade', defaults)).toBe(false)
   expect(isDefaultName('Clementine', defaults)).toBe(false)
+})
+
+test('the record she carries: a stored one filled out to the blank shape, its lists made lists, her name left alone', () => {
+  const stored = { first: 'Nutmeg', virtues: { [VIRTUES[0]]: 3 }, items: { 0: { name: 'Ladle', source: 'kit' } }, notes: null }
+  expect(recordFrom(stored, { name: 'Princess Saffron', defaults: ['Princess'], honorific: 'Princess' }))
+    .toEqual({ ...blankRecord(), first: 'Nutmeg', virtues: { [VIRTUES[0]]: 3 }, items: [], notes: [] })
+})
+
+test('the stored record is cloned: a step changing the record leaves the flag it came from untouched', () => {
+  const stored = { first: 'Nutmeg', virtues: { [VIRTUES[0]]: 2 }, items: [{ name: 'Whisk', quantity: 1, source: 'kit' }], notes: [] }
+  const before = JSON.parse(JSON.stringify(stored))
+  const record = recordFrom(stored)
+  record.items.push({ name: 'Colander', quantity: 1, source: 'purse' })
+  record.items[0].quantity = 3
+  record.notes.push({ key: 'kit', table: 'Pantry' })
+  record.virtues[VIRTUES[0]] = 5
+  expect(stored).toEqual(before)
+})
+
+test('no stored record: a default name gives the honorific and a name to roll; a real one is her first name', () => {
+  const defaults = ['Princess', 'New Princess']
+  expect(recordFrom(undefined, { name: 'Princess (2)', defaults, honorific: 'Princess' })).toEqual(blankRecord({ honorific: 'Princess' }))
+  expect(recordFrom(null, { name: '', defaults, honorific: 'Princess' })).toEqual(blankRecord({ honorific: 'Princess' }))
+  const named = recordFrom(undefined, { name: 'Saffron', defaults, honorific: 'Princess' })
+  expect(named).toEqual(blankRecord({ first: 'Saffron' }))
+  expect(named.honorific).toBe('')
 })
 
 test('armor dealt from a row of armor and a shield with no text takes the class text from another row', async () => {

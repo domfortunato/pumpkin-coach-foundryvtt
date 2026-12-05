@@ -8,7 +8,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor, giftTalents } from '../chargen/rules.mjs'
-import { plainText } from '../chargen/create.mjs'
+import { isRealResult, plainText, resultName } from '../chargen/create.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
 import { levelOf } from '../system-fields.mjs'
@@ -17,9 +17,7 @@ import { fillTokens, giftTablesFor, introOf, textBlocks } from './gift-lookup.mj
 import { BOLD, PARA } from '../rulebook/tables.mjs'
 
 const flagsOf = t => t.flags?.[FLAG_SCOPE] ?? {}
-const isReal = r => Boolean(r.name?.trim() || plainText(r.description))
-const realRows = table => (table ? [...table.results].filter(isReal).sort((a, b) => a.range[0] - b.range[0]) : [])
-const textOf = r => r.name?.trim() || plainText(r.description)
+const realRows = table => (table ? [...table.results].filter(isRealResult).sort((a, b) => a.range[0] - b.range[0]) : [])
 const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
 /**
  * A row's stored words as marked text (rulebook/tables.mjs BOLD, PARA): each paragraph, list item
@@ -68,7 +66,7 @@ const rowView = r => {
 
 /** The Gifts table's rows: [{ n, name, intro, key }], `key` the system's key for the name or null. */
 export const giftRows = () => realRows(worldTable(TABLES.gift)).map(r => {
-  const name = textOf(r)
+  const name = resultName(r)
   return { n: r.range[0], name, intro: r.name?.trim() ? introOf(plainText(r.description), name) : '', key: giftKeyFor(name) }
 })
 
@@ -80,7 +78,7 @@ export const giftRowFor = (rows, { key = null, n = null } = {}) =>
 const sharedRow = (name, n) => {
   if (n == null) return ''
   const row = realRows(worldTable(name)).find(r => r.range[0] <= n && n <= r.range[1])
-  return row ? textOf(row) : ''
+  return row ? resultName(row) : ''
 }
 
 /** The Gift a Princess has: her system key, and the Gifts row number her creation recorded. */

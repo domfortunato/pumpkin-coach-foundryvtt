@@ -7,13 +7,12 @@
  * is the same actor with nothing rolled, opened in the sheet's creation mode.
  */
 import { orderItems } from './order.mjs'
-import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from '../constants.mjs'
+import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { worldTable } from '../rulebook/world-tables.mjs'
 import { actorData, blankRecord, itemData } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { ALL_TABLES } from './rules.mjs'
-import { whisperTo } from '../whisper.mjs'
-import { i18nHere, noteLine, postedCard } from '../sheet/roll-cards.mjs'
+import { i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -44,9 +43,12 @@ export const plainText = html => {
   return div.textContent.replace(/\s+/g, ' ').trim()
 }
 
-const isReal = r => Boolean(r.name?.trim() || plainText(r.description))
+/** A TableResult's name: a GM's row with a description but no name reads its description as its name. */
+export const resultName = r => r.name?.trim() || plainText(r.description)
+/** Whether a TableResult is a row at all: one with a name or a description. */
+export const isRealResult = r => Boolean(resultName(r))
 /** A TableResult as the procedure's row. A GM's row with a description but no name reads as its name. */
-const rowOf = r => {
+export const rowOf = r => {
   const name = r.name?.trim()
   return name
     ? { name, description: plainText(r.description), range: r.range }
@@ -54,7 +56,7 @@ const rowOf = r => {
 }
 const realResults = name => {
   const table = worldTable(name)
-  return table ? [table, table.results.filter(isReal)] : [null, []]
+  return table ? [table, table.results.filter(isRealResult)] : [null, []]
 }
 
 /** The tables the generator looks up that this world does not have yet. */
@@ -105,7 +107,7 @@ export const worldServices = () => ({
 })
 
 /** A note of a skipped step, as the card and the warning say it (sheet/roll-cards.mjs). */
-export const noteText = n => noteLine(n, i18nHere())
+const noteText = n => noteLine(n, i18nHere())
 
 /** A step's facts as the card keeps them: keys, numbers and the GM's own words, never the system's. */
 const stepFacts = s => ({ key: s.key, text: s.text ?? null, roll: s.roll ?? null, formula: s.formula ?? null, dice: s.dice ?? [], chosen: s.chosen ?? null, table: s.table ?? null })
@@ -115,20 +117,21 @@ const stepFacts = s => ({ key: s.key, text: s.text ?? null, roll: s.roll ?? null
  * to fewer); `mode` titles it as creation mode's. It keeps its facts and each reader draws it in
  * their own language (sheet/roll-cards.mjs).
  */
-export const postCard = async (actor, { notes = [] }, steps, { mode = false } = {}) => {
-  const { html, flag } = await postedCard('chargen-card', {
-    title: mode ? 'mode' : 'card',
-    name: actor.name,
-    steps: steps.map(stepFacts),
-    notes: notes.map(n => ({ key: n.key, table: n.table ?? null }))
-  })
-  const Message = CONFIG.ChatMessage.documentClass
-  return Message.create({
-    speaker: Message.getSpeaker({ actor }),
-    whisper: whisperTo(game.users.filter(u => u.isGM || actor.testUserPermission(u, 'OWNER')).map(u => u.id)),
-    content: html,
-    flags: { [FLAG_SCOPE]: { card: flag, chargen: { actorId: actor.id } } }
-  })
+const postCard = async (actor, { notes = [] }, steps, { mode = false } = {}) => whisperCard(actor, 'chargen-card', {
+  title: mode ? 'mode' : 'card',
+  name: actor.name,
+  steps: steps.map(stepFacts),
+  notes: notes.map(n => ({ key: n.key, table: n.table ?? null }))
+}, { chargen: { actorId: actor.id } })
+
+/**
+ * What a roll gave, for the generator and the sheet's creation mode alike: a warning for the steps a
+ * missing table skipped, then the card of the steps, whispered (`mode` titles it as creation mode's).
+ */
+export const reportSteps = async (actor, notes, steps, { mode = false } = {}) => {
+  if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
+  // The step is written by now: a card the server refuses must not read as the step failing.
+  if (steps.length) await postCard(actor, { notes }, steps, { mode }).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
 }
 
 /** Whether this user may create at all, said in a notice when not. */
@@ -168,8 +171,7 @@ export const createPrincess = async (options = {}) => {
     // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
     actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
     // She is made: a card the server refuses is said in the console, not as a failure to create her.
-    await postCard(actor, record, steps).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
-    if (record.notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: record.notes.map(noteText).join(' ') } })
+    await reportSteps(actor, record.notes, steps)
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })

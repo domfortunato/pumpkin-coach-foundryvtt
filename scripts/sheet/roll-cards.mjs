@@ -1,4 +1,4 @@
-/* global Handlebars, document, foundry, game */
+/* global CONFIG, Handlebars, document, foundry, game */
 /**
  * The system's chat cards in each reader's language (the user's rulings, 2026-12-01: the roll cards,
  * then the creation card and the market note). A card's facts are kept in its flag
@@ -12,6 +12,7 @@ import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
 import { plural } from '../i18n.mjs'
+import { whisperToOwners } from '../whisper.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
 export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
@@ -353,6 +354,22 @@ export const postedCard = async (name, data) => {
 export const rollCard = async (name, data) => {
   const { html, flag } = await postedCard(name, data)
   return { flavor: html, flag }
+}
+
+/**
+ * Post a card whispered to the GMs and the actor's owners (whisper.mjs says when to fewer), spoken
+ * by the actor: the creation card, the level-up card and the market note. `flags` sits beside the
+ * card in the system's flags.
+ */
+export const whisperCard = async (actor, name, data, flags = {}) => {
+  const { html, flag } = await postedCard(name, data)
+  const Message = CONFIG.ChatMessage.documentClass
+  return Message.create({
+    speaker: Message.getSpeaker({ actor }),
+    whisper: whisperToOwners(actor),
+    content: html,
+    flags: { [FLAG_SCOPE]: { card: flag, ...flags } }
+  })
 }
 
 /** The partial that draws words in paragraphs of runs (gift-lookup.mjs textBlocks), on the cards, the Gifts page and the ability card. */

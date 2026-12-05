@@ -26,7 +26,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES } from '../system-fields.mjs'
 import { weaponParts } from '../rulebook/tables.mjs'
-import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName } from './rules.mjs'
+import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName, tidySpaces } from './rules.mjs'
 
 /** The four personality rows, and the sheet's question each one answers. */
 const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personalityQuestion2', secret: 'personalityQuestion3', motivation: 'personalityQuestion4' }
@@ -63,6 +63,21 @@ export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}
   items: [],
   notes: []
 })
+
+/**
+ * The record a Princess carries, whole: the stored one filled out to the blank record's shape, or,
+ * for a Princess made before the mode or by hand, a blank one that keeps her name as it is. A
+ * default name (core's "Princess" from Create Actor; isDefaultName against `defaults`) is no name:
+ * she is a Princess with the `honorific` and a name to roll. The stored record is cloned first:
+ * merge shares arrays, and a step pushing into the record's items must not change the actor's flags.
+ */
+export const recordFrom = (stored, { name = '', defaults = [], honorific = '' } = {}) => {
+  if (!stored) return isDefaultName(name, defaults) ? blankRecord({ honorific }) : blankRecord({ first: name || null })
+  const record = merge(blankRecord(), JSON.parse(JSON.stringify(stored)))
+  if (!Array.isArray(record.items)) record.items = []
+  if (!Array.isArray(record.notes)) record.notes = []
+  return record
+}
 
 /** A row number given by the caller, or undefined to roll. */
 const wanted = value => {
@@ -114,18 +129,25 @@ export const context = ({ roll, draw, rows, random }, record, { steps = [], note
 export const itemsOf = (record, source) => (record?.items ?? []).filter(i => i.source === source)
 const dropItems = (record, source) => { record.items = record.items.filter(i => i.source !== source) }
 
-const squeeze = s => String(s ?? '').replace(/\s+/g, ' ').trim()
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }
 const esc = s => String(s).replace(/[&<>"']/g, c => ESCAPES[c])
 /** A text as one paragraph of HTML, or nothing. */
 const para = s => (s ? `<p>${esc(s)}</p>` : '')
 /** Items as one line, in the language's words when `s` (create.mjs strings) is given. */
 const names = (items, s = {}) => (s.list ?? (a => a.join(', ')))(items.map(i => (i.quantity > 1 ? (s.times?.({ name: i.name, n: i.quantity }) ?? `${i.name} ×${i.quantity}`) : i.name)))
+/** A field whose value is its items alone (the kit, the purse, the weapon). */
+const itemsField = source => ({
+  itemSource: source,
+  patch: () => ({}),
+  has: r => itemsOf(r, source).length > 0,
+  clear: r => dropItems(r, source),
+  text: (r, s) => names(itemsOf(r, source), s)
+})
 
 /** The Princess's name: her title and first name, "of" her realm when she has one; unnamed until she has a first name. */
 export const nameOf = (record, strings) => {
   const named = record.first ? [record.honorific, record.first].filter(Boolean).join(' ') : strings.unnamed
-  return squeeze(record.realm ? strings.nameForm({ name: named, realm: record.realm }) : named)
+  return tidySpaces(record.realm ? strings.nameForm({ name: named, realm: record.realm }) : named)
 }
 const realm = record => { record.realm = record.adjective && record.place ? `${record.adjective} ${record.place}` : null }
 
@@ -168,7 +190,7 @@ export const FIELDS = {
   first: {
     ...namePart('first', TABLES.first, { offers: true }),
     roll: async (ctx, { typed, value, offer } = {}) => {
-      const name = squeeze(typed)
+      const name = tidySpaces(typed)
       if (name) {
         ctx.record.first = name
         return
@@ -244,9 +266,9 @@ export const FIELDS = {
 
   // 5. Stuff: the kit everyone packs, clothes, armor, the purse and a weapon.
   kit: {
+    ...itemsField('kit'),
     tables: [TABLES.kit],
     list: true,
-    itemSource: 'kit',
     roll: async ctx => {
       const kit = await ctx.rows(TABLES.kit)
       dropItems(ctx.record, 'kit')
@@ -259,11 +281,7 @@ export const FIELDS = {
         else items.push({ name: line.name, quantity: 1, slots: line.slots, source: 'kit' })
       }
       ctx.replaceItems('kit', items)
-    },
-    patch: () => ({}),
-    has: r => itemsOf(r, 'kit').length > 0,
-    clear: r => dropItems(r, 'kit'),
-    text: (r, s) => names(itemsOf(r, 'kit'), s)
+    }
   },
   clothing: tableField('clothing', TABLES.clothing, {
     set: (r, v, row) => { r.clothing = row ? { name: row.name, description: row.description } : null },
@@ -309,8 +327,8 @@ export const FIELDS = {
     text: r => r.armor?.name ?? ''
   },
   purse: {
+    ...itemsField('purse'),
     tables: [...TABLES.purse, TABLES.bonus],
-    itemSource: 'purse',
     roll: async ctx => {
       const purse = []
       const items = []
@@ -339,16 +357,12 @@ export const FIELDS = {
         }
       }
       ctx.replaceItems('purse', items)
-    },
-    patch: () => ({}),
-    has: r => itemsOf(r, 'purse').length > 0,
-    clear: r => dropItems(r, 'purse'),
-    text: (r, s) => names(itemsOf(r, 'purse'), s)
+    }
   },
   weapon: {
+    ...itemsField('weapon'),
     tables: [TABLES.weapon],
     pick: true,
-    itemSource: 'weapon',
     roll: async (ctx, { value } = {}) => {
       const row = await ctx.take('weapon', TABLES.weapon, value)
       dropItems(ctx.record, 'weapon')
@@ -364,11 +378,7 @@ export const FIELDS = {
         // Dealt in her hand (Air Bladder's equip).
         equipped: true
       }])
-    },
-    patch: () => ({}),
-    has: r => itemsOf(r, 'weapon').length > 0,
-    clear: r => dropItems(r, 'weapon'),
-    text: (r, s) => names(itemsOf(r, 'weapon'), s)
+    }
   }
 }
 

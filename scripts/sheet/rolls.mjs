@@ -7,10 +7,10 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { hasBonus, hasExtra, levelOf, rollFormula, selfCareOf } from '../system-fields.mjs'
-import { attackOutcome, attackVirtue, critFormula, d20Outcome } from './attack.mjs'
+import { D20, attackOutcome, attackVirtue, critFormula, d20Outcome, modeButtons } from './attack.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax } from './dice-picker.mjs'
-import { giftKeysOf, giftSpent, heartGroups, sapsFrom, spendPatch, unspentOf } from './dice-track.mjs'
+import { giftKeysOf, heartGroups, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
@@ -27,23 +27,6 @@ const F = (k, d) => game.i18n.format(k, d)
 const render = (name, data) => foundry.applications.handlebars.renderTemplate(`${SYSTEM_PATH}/templates/chat/${name}.hbs`, data)
 const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 const dialogWindow = (title, from) => ({ window: { title }, ...dialogBesideOf(from) })
-
-/** The three ways to roll the d20: with advantage, plain, with disadvantage. */
-export const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
-export const D20_MODES = Object.keys(D20)
-
-/**
- * A dialog button for each way, in that order. Only the plain roll submits the form: Enter in a
- * dialog's field submits with its first submit button, which would otherwise be advantage. The
- * other two are plain buttons, which DialogV2 still answers by their action on a click.
- */
-const modeButtons = (callback = null, preset = 'normal') => D20_MODES.map(mode => ({
-  action: mode,
-  label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
-  default: mode === preset,
-  type: mode === preset ? 'submit' : 'button',
-  ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
-}))
 
 /**
  * Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. `preset` is the
@@ -268,13 +251,10 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
   const baked = await pickGoodie(actor, goodiesFor(actor, { ability: abilityNo, text: asked.ability?.text ?? '', dice: faces }), { from })
   // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too. Her Gift's own Mishap
   // that saps her (rulebook/gifts.mjs `saps`) ticks the box, and where it says so (`now`) saps
-  // this roll too, as a cast's Magic Mishap does (magic.mjs castFrom).
-  const hit = sapsFrom(giftSaps(actor), doubled)
-  const wasSapped = Boolean(actor.system.sapped)
-  const sapped = wasSapped || hit.now
-  const sappedNow = !wasSapped && hit.sapped
+  // this roll too, as a cast's Magic Mishap does (dice-track.mjs sapOutcome, which magic.mjs
+  // castFrom shares).
+  const { sapped, sappedNow, used } = sapOutcome({ faces, doubled, saps: giftSaps(actor), wasSapped: actor.system.sapped })
   // Kept track of: the dice showing 4 to 6 (3 to 6, sapped) are used up until a Rest, the others stay.
-  const used = giftSpent(faces, { sapped })
   const spend = trackDice() ? spendPatch(actor.system.giftDice, giftKeys(actor), used) : null
   // A Mishap's words are the GM's table's, kept as they are; the card's own words follow each reader's language.
   const { flavor, flag } = await rollCard('gift-dice', { n, sum: roll.total, ...(asked.ability ? { ability: asked.ability } : {}), ...(baked ? { goodie: goodieName(baked.spell.name) } : {}), doubled, mishaps, sapped, sappedNow, ...(spend ? { spent: used, kept: n - used, short: spend.short } : {}) })

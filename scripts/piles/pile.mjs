@@ -12,9 +12,7 @@
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
-import { arrivalData as arrivalOf, stackableSource } from '../give/offer-state.mjs'
-import { usesOf } from '../chargen/order.mjs'
-import { isGoodie } from '../sheet/goodie-rules.mjs'
+import { arrivalData as arrivalOf, stackOnto } from '../give/offer-state.mjs'
 import { serial } from '../serial.mjs'
 import { ensurePartyFolder, partyFolder } from '../dashboard/party.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
@@ -297,12 +295,8 @@ export const moveOntoPile = async (item, pile, { copy = false } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Offer.CannotGive', { localize: true })
     return null
   }
-  const name = String(data.name ?? '').trim().toLowerCase()
   const count = data.type === ITEM_TYPES.gear ? Math.max(1, Number(data.system?.quantity) || 1) : 1
-  const stack = data.type !== ITEM_TYPES.gear || usesOf(data) || isGoodie(data)
-    ? null
-    : pile.items.find(i => i.type === data.type && i.name.trim().toLowerCase() === name && i.img === data.img &&
-      !i.getFlag(FLAG_SCOPE, 'coins') && stackableSource(i.getFlag(FLAG_SCOPE, 'source')) && !usesOf(i))
+  const stack = data.type === ITEM_TYPES.gear ? stackOnto(pile.items, data, { scope: FLAG_SCOPE }) : null
   let landed = null
   if (stack) {
     await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + count }, SILENT)

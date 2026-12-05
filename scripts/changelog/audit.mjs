@@ -1,6 +1,6 @@
 /**
  * The change log's pure half (Air Bladder's change log, ported at the user's ask, 2026-11-30): what
- * is tracked on a Princess, the entries a change makes, and their lines. Numbers (Heart Points and
+ * is tracked on a Princess, the entries a change makes, their lines and the fields' names. Numbers (Heart Points and
  * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Curses, Heart and Gift Dice) and her
  * things (added, removed, quantity, a consumable's uses, renamed); never story text, descriptions or the list's order.
  * Entries are data, never text, so each reader's card is written in the reader's own language
@@ -132,6 +132,38 @@ export const itemEntries = (before, source) => {
 export const itemAdded = (name, added) => ({ k: 'item', name: String(name ?? ''), added: Boolean(added) })
 
 const shown = v => (v === null || v === undefined || v === '' ? '—' : String(v))
+
+const ROMAN = ['I', 'II', 'III', 'IV']
+
+/**
+ * A field's name (a TRACKED id's), through `localize(key)` and `format(key, data)` (the reader's
+ * language). `extra.heart` and `extra.gift` are kept for older cards, whose flags hold them as ticks;
+ * an id of no group it knows shows as itself.
+ */
+export const labelOf = (id, { localize: L, format: F }) => {
+  const [group, key] = id.split('.')
+  switch (group) {
+    case 'hp': return L('PUMPKINCOACH.Sheet.HeartPoints')
+    case 'hpMax': return L('PUMPKINCOACH.ChangeLog.MaxHp')
+    case 'armor': return L('PUMPKINCOACH.Sheet.Armor')
+    case 'armorSet': return L('PUMPKINCOACH.ChangeLog.ArmorSet')
+    case 'level': return L('PUMPKINCOACH.ChangeLog.Level')
+    case 'virtue': return L(`PUMPKINCOACH.Sheet.Virtue.${key}`)
+    case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
+    case 'sapped': return L('PUMPKINCOACH.Sheet.Sapped')
+    case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
+    // The Heart Dice's three sources (system-fields.mjs): Level I to IV and her Gift's extra, the Bonus Die, Self-Care 1 to 5.
+    case 'heart':
+      if (/^extra/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: L('PUMPKINCOACH.ChangeLog.Extra') })
+      if (/^bonus/.test(key)) return L('PUMPKINCOACH.ChangeLog.HeartBonus')
+      if (/^care/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartCare', { n: key.slice(4) })
+      return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: ROMAN[Number(key.slice(5)) - 1] ?? key })
+    case 'selfCare': return L('PUMPKINCOACH.Sheet.HeartCareCount')
+    case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })
+    case 'extra': return L(key === 'heart' ? 'PUMPKINCOACH.ChangeLog.ExtraHeart' : 'PUMPKINCOACH.ChangeLog.ExtraGift')
+    default: return id
+  }
+}
 
 /**
  * One entry's line, through `format(key, data)` (the language's) and `label(id)` (a field's name).
