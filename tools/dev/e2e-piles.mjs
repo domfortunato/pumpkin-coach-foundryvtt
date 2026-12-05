@@ -14,7 +14,7 @@
 // canvas, or on the sheet the token opens) is offered for that heap and lands there. A spell in a pile
 // not hers is not written into her grimoire; given Owner, it is, and leaves the pile. Item names are
 // never printed.
-import { PROBE_TAG, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
+import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:piles', { watchdogMs: 300000 })
 try {
@@ -38,9 +38,7 @@ try {
     const ids = dropped.filter(id => pile.items.has(id))
     if (ids.length) await pile.deleteEmbeddedDocuments('Item', ids)
   }, { pileJs, hadPile, dropped }))
-  const wasOn = await gm.evaluate(() => game.settings.get('pumpkin-coach', 'piles'))
-  p.cleanup(() => gm.evaluate((on) => game.settings.set('pumpkin-coach', 'piles', on), wasOn))
-  if (!wasOn) await gm.evaluate(() => game.settings.set('pumpkin-coach', 'piles', true))
+  await forceSetting(p, gm, 'piles', true)
 
   const playerUser = await probeUser(p, gm, 'dropper')
   const princessId = await rolledPrincess(p, gm, 'dropping', { owner: playerUser.id })

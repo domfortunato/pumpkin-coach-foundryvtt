@@ -12,7 +12,7 @@
 //
 // It refuses a world that still holds a probe's leftovers (a document named with PROBE_TAG), since a
 // snapshot of it would hand them to every later run. It prints counts only, never the books' text.
-import { PROBE_TAG, SYSTEM_ID, VIEWPORT, dismissChrome, joinAs, systemScript, scaled, until, watchPage } from './lib.mjs'
+import { PROBE_TAG, SYSTEM_ID, VIEWPORT, dismissChrome, ensureRulebook, joinAs, systemScript, scaled, until, watchPage } from './lib.mjs'
 import { chromium } from 'playwright'
 
 const QUIET_MS = 5000
@@ -126,11 +126,7 @@ try {
   if (!tables.items) throw new Error("the books' magic items are still not built")
   // The Rulebook compendium (rulebook/world-journal.mjs): a world built before it has none; it needs
   // no Read, only the books' paths.
-  const rulebook = await page.evaluate(async (wj) => {
-    const { worldRulebook, writeRulebook } = await import(wj)
-    if (!(await worldRulebook()).length) await writeRulebook()
-    return (await worldRulebook()).length
-  }, systemScript('rulebook/world-journal.mjs'))
+  const rulebook = await ensureRulebook(page)
   console.log(`  note  ${rulebook} pages in the Rulebook compendium`)
   if (!rulebook) throw new Error('the Rulebook compendium is still not built')
 

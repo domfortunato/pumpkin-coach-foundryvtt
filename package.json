@@ -13,6 +13,7 @@
     "dev:import": "node tools/dev/e2e-import.mjs",
     "dev:chargen": "node tools/dev/e2e-chargen.mjs",
     "dev:sheet": "node tools/dev/e2e-sheet.mjs",
+    "dev:dice": "node tools/dev/e2e-dice.mjs",
     "dev:market": "node tools/dev/e2e-market.mjs",
     "dev:give": "node tools/dev/e2e-give.mjs",
     "dev:changelog": "node tools/dev/e2e-changelog.mjs",

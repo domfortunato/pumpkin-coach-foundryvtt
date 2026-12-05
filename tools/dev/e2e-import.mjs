@@ -17,7 +17,7 @@
 // A table the GM renamed, built again, keeps the GM's name and the catalogue's stamp. A book whose PDF
 // cannot be opened is named (on its row and in a warning) and the others are still read.
 // Counts and keys only: nothing read from the books is printed.
-import { PROBE_TAG, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
+import { PROBE_TAG, forceSetting, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
 // Three reads of the books beside the window's own (a whole one, and two with a book missing): a long run.
 const p = probe('dev:import', { watchdogMs: 720000 })
@@ -417,9 +417,7 @@ try {
   // In the window, Read names it on its row and in a warning. The browser's failed fetch of that one
   // file is the only console error forgiven.
   const missingName = `missing-${PROBE_TAG.replace(/\W+/g, '')}.pdf`
-  const dragonWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'dragon-pdf'))
-  p.cleanup(() => page.evaluate((was) => game.settings.set('pumpkin-coach', 'dragon-pdf', was), dragonWas))
-  await page.evaluate((path) => game.settings.set('pumpkin-coach', 'dragon-pdf', path), `pumpkin-coach/${missingName}`)
+  const dragonWas = await forceSetting(p, page, 'dragon-pdf', `pumpkin-coach/${missingName}`)
   const lost = await page.evaluate(async () => {
     try {
       const { tables, sources, failed } = await game.pumpkinCoach.readRulebookTables()

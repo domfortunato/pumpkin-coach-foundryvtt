@@ -1,4 +1,4 @@
-/* global game, ui, foundry, document, globalThis, location, Event */
+/* global CONFIG, game, ui, foundry, document, globalThis, location, Event */
 // Helpers for the browser probes in tools/dev (e2e-*.mjs): each is a `dev:<name>` script in
 // package.json, run against a Foundry world on this system
 // enabled and the GM's books set and built (tools/dev/settle-world.mjs does both):
@@ -12,7 +12,8 @@
 //
 // A probe that hangs is stopped by its watchdog, which says "exceeded <n>ms: treating as a hang".
 // MB_TIME_SCALE (a number, default 1) stretches every wait and the watchdog, for slow machines: `until`
-// scales its own timeout, and a Playwright wait takes scaled(n).
+// scales its own timeout, as `globalThis.__pcUntil` does inside a page (pageHelpers), and a Playwright
+// wait takes scaled(n).
 // MB_SHOTS is where screenshots of a failure go (default tools/dev/out).
 //
 // The rules every probe keeps:
@@ -213,8 +214,10 @@ export const systemWarnings = (warnings, since = 0) =>
  * Join as the Gamemaster (the role-4 user), or as the user named, whichever join form this build
  * draws: a typed `username` on 14.367 and 14.368, a `userId` dropdown from 14.369 (which disables a
  * user already in the world: that is waited out, since a parked session would skew the probe).
+ * It installs the in-page helpers first (pageHelpers), so every page joined has them from its first load.
  */
 export async function joinAs (page, name = null) {
+  await pageHelpers(page)
   await page.goto(`${FOUNDRY_URL}/join`, { waitUntil: 'networkidle', timeout: scaled(60000) })
   const deadline = Date.now() + scaled(20000)
   for (;;) {
@@ -265,11 +268,6 @@ export async function waitReady (page, when) {
   await dismissChrome(page)
 }
 
-export async function reload (page) {
-  await page.reload({ waitUntil: 'networkidle', timeout: scaled(60000) })
-  await waitReady(page, 'after a reload')
-}
-
 /** Tours, notifications and framed windows (the system's welcome) cover the page; clear them. */
 export async function dismissChrome (page) {
   // The welcome opens by itself at each GM's login (a moment after ready): wait for it while it is
@@ -278,7 +276,9 @@ export async function dismissChrome (page) {
     try {
       if (!globalThis.game?.pumpkinCoach?.welcomeDue?.()) return
       const get = () => foundry.applications.instances.get('pumpkin-coach-welcome')
-      for (let i = 0; i < 80 && !get(); i++) await new Promise(resolve => setTimeout(resolve, 100))
+      // joinAs installed __pcUntil (pageHelpers) before the page's first load; a page made another way
+      // has none, and does not wait for the welcome.
+      await globalThis.__pcUntil?.(get, 8000)
       await get()?.close({ animate: false })
     } catch { /* the setup page has no game */ }
   }).catch(() => {})
@@ -308,6 +308,49 @@ export async function until (page, fn, arg, { timeout = 15000, every = 150 } = {
   } while (Date.now() < end)
   return v
 }
+
+const helped = new WeakSet()
+
+/**
+ * until() for code inside page.evaluate, which cannot reach Node's helpers: installed once per page (a
+ * WeakSet keeps the pages done), every document the page loads from then on, reloads included, has
+ * `globalThis.__pcUntil(fn, ms = 5000, every = 100)`. It awaits fn every `every` ms until fn gives a truthy
+ * value or `ms` runs out, and returns the last value fn gave (a DOM node, say: wrap it in Boolean before it
+ * goes into what evaluate returns). `ms` is nominal, as until's timeout is: scaled by MB_TIME_SCALE in the
+ * page, so a caller passes a bare number, never scaled(n). joinAs calls this before its first load, so
+ * every page gmPage, pageAs and settle-world make has it.
+ */
+export async function pageHelpers (page) {
+  if (helped.has(page)) return
+  helped.add(page)
+  await page.addInitScript((scale) => {
+    globalThis.__pcUntil = async (fn, ms = 5000, every = 100) => {
+      const end = Date.now() + ms * scale
+      let v
+      while (!(v = await fn()) && Date.now() < end) await new Promise(resolve => setTimeout(resolve, every))
+      return v
+    }
+  }, TIME_SCALE)
+}
+
+/**
+ * Watch the page for `ms` for a notice of `type` whose words are game.i18n.format(key, data), and for
+ * anything matching the `dialog` selector; returns { warned, asked }, each true if it was there at any
+ * moment. It watches the whole window, stopping at neither, so a dialog that comes after the notice still
+ * counts. `ms` is nominal, scaled here as until scales its timeout: a caller passes a bare number.
+ */
+export const watchWithin = (page, { notice: { type = 'warning', key, data = {} }, dialog }, ms) => page.evaluate(async ({ type, key, data, dialog, ms }) => {
+  const want = game.i18n.format(key, data)
+  let warned = false
+  let asked = false
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    warned ||= [...document.querySelectorAll(`#notifications .notification.${type}`)].some(n => (n.querySelector('p')?.textContent ?? n.textContent).trim() === want)
+    asked ||= Boolean(document.querySelector(dialog))
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  return { warned, asked }
+}, { type, key, data, dialog, ms: scaled(ms) })
 
 /**
  * Delete every chat message, Actor, world Item, Scene and User a probe made (PROBE_TAG in its name, or in
@@ -399,6 +442,30 @@ export async function forceSetting (p, page, key, value) {
 }
 
 /**
+ * Run fn with core's random source in `page` forced to give `values` in turn (one number, or an array
+ * cycled through), put back when fn ends, however it ends; returns what fn returns. With `values` null
+ * nothing is forced. Core's mapRandomFace makes a face ceil((1 - u) * faces), so 0.999 is a 1 and
+ * 0.001 the top face (a 20 on a d20, a 6 on a d6). Never nest one call in another: the inner one would
+ * put the real source back while the outer one still wants its values.
+ */
+export async function withDice (page, values, fn) {
+  if (values == null) return fn()
+  await page.evaluate((values) => {
+    globalThis.__pcUniform ??= CONFIG.Dice.randomUniform
+    let i = 0
+    CONFIG.Dice.randomUniform = () => values[i++ % values.length]
+  }, [values].flat())
+  try {
+    return await fn()
+  } finally {
+    await page.evaluate(() => {
+      if (globalThis.__pcUniform) CONFIG.Dice.randomUniform = globalThis.__pcUniform
+      delete globalThis.__pcUniform
+    })
+  }
+}
+
+/**
  * A temporary Player user named with PROBE_TAG, deleted when the probe ends (its page, opened later
  * with pageAs, is logged out first). Returns { id, name }.
  */
@@ -410,10 +477,21 @@ export async function probeUser (p, page, name) {
   return { id, name: full }
 }
 
-/** The ids of chat messages posted from now on: `const fresh = await messagesSince(page)`, later `await fresh()`. */
+/**
+ * The ids of every chat message in `page`'s log now: a mark taken before a click, for a poll on the same
+ * page to find what the click posted with `!mark.includes(m.id)` (the mark passed in as the argument).
+ * Ids, not a count or a time: a message deleted meanwhile shifts a count, and the server stamps a
+ * message's time by its own clock, not the browser's.
+ */
+export const markMessages = (page) => page.evaluate(() => game.messages.map(m => m.id))
+
+/**
+ * The ids of chat messages posted from now on: `const fresh = await messagesSince(page)`, later
+ * `await fresh()`; `fresh.mark` is the mark it took (markMessages), for a poll of its own.
+ */
 export async function messagesSince (page) {
-  const before = await page.evaluate(() => game.messages.map(m => m.id))
-  return () => page.evaluate((before) => game.messages.filter(m => !before.includes(m.id)).map(m => m.id), before)
+  const mark = await markMessages(page)
+  return Object.assign(() => page.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id)).map(m => m.id), mark), { mark })
 }
 
 /**

@@ -13,7 +13,7 @@
 // language's way and as text (a name with markup is not drawn): her for a write to her things too, both
 // Princesses a damage card hit, nobody when her only write was written over, and above the changed-since
 // line when there is one. Counts, keys, values and the probe's own names only.
-import { PROBE_TAG, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
+import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, watchWithin } from './lib.mjs'
 
 const p = probe('dev:undo', { watchdogMs: 300000 })
 try {
@@ -23,11 +23,7 @@ try {
   const owner = await probeUser(p, gm, 'undo-owner')
   const id = await rolledPrincess(p, gm, 'undone', { owner: owner.id })
   if (!id) throw new Error('the generator made no Princess to undo on')
-  for (const [key, value] of [['track-dice', true], ['damage', true], ['change-log', false]]) {
-    const was = await gm.evaluate((k) => game.settings.get('pumpkin-coach', k), key)
-    p.cleanup(() => gm.evaluate(({ k, v }) => game.settings.set('pumpkin-coach', k, v), { k: key, v: was }))
-    await gm.evaluate(({ k, v }) => game.settings.set('pumpkin-coach', k, v), { k: key, v: value })
-  }
+  for (const [key, value] of [['track-dice', true], ['damage', true], ['change-log', false]]) await forceSetting(p, gm, key, value)
   // Every die back and her Heart Points at most, to start from a known place.
   await gm.evaluate((id) => {
     const a = game.actors.get(id)
@@ -100,17 +96,7 @@ try {
   const undoRefused = async (messageId) => {
     await clearNotices()
     await gm.locator(`.chat-log [data-message-id="${messageId}"] button.pc-undo`).first().click()
-    const seen = await gm.evaluate(async ({ want, ms }) => {
-      let asked = false
-      let warned = false
-      const end = Date.now() + ms
-      while (Date.now() < end) {
-        asked ||= Boolean(document.querySelector('.application.dialog button[data-action="yes"]'))
-        warned ||= [...document.querySelectorAll('#notifications .notification.warning')].some(n => (n.querySelector('p')?.textContent ?? n.textContent).trim() === game.i18n.localize(want))
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
-      return { asked, warned }
-    }, { want: 'PUMPKINCOACH.Undo.Refused', ms: scaled(3000) })
+    const seen = await watchWithin(gm, { notice: { key: 'PUMPKINCOACH.Undo.Refused' }, dialog: '.application.dialog button[data-action="yes"]' }, 3000)
     if (seen.asked) await gm.locator('.application.dialog button[data-action="no"]').first().click().catch(() => {})
     return seen
   }
@@ -148,12 +134,12 @@ try {
     await a.update({ 'system.hp.value': Math.max(0, a.system.hp.max - 1), 'system.heartDice.heart1': true, 'system.giftDice.gift1': true }, { pcSilent: true })
   }, { id, goodies: systemScript('sheet/goodies.mjs') })
   const beforeRest = await state()
-  const restBefore = await gm.evaluate(() => game.messages.contents.length)
+  const restBefore = await markMessages(gm)
   await player.evaluate(async ({ id, rest }) => { (await import(rest)).restPrincess(game.actors.get(id)) }, { id, rest: systemScript('sheet/rest.mjs') })
   const ok = player.locator('.application.pc-dialog button[data-action="ok"]').first()
   await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
   await ok.click()
-  const restId = await until(gm, (n) => game.messages.contents.length > n && game.messages.contents.at(-1)?.getFlag('pumpkin-coach', 'undo') ? game.messages.contents.at(-1).id : null, restBefore, { timeout: 10000 })
+  const restId = await until(gm, (mark) => game.messages.contents.find(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'undo'))?.id ?? null, restBefore, { timeout: 10000 })
   const rested = await state()
   p.check(Boolean(restId) && !same(rested, beforeRest), 'the Rest changed her and keeps its record', Boolean(restId))
   const restText = await undo(restId)
@@ -284,13 +270,11 @@ try {
     p.check(out.same && out.told, 'a card deleted while the GM is asked: nothing is put back, and the GM is told it is gone', out)
   } else p.check(false, 'a Heart Dice card to delete while the GM is asked', h6)
 
-  // 7. Two writes to her in one action, as damage and the Wounded roll it brings: both undone, none told as changed since.
-  await gm.evaluate((id) => {
-    const a = game.actors.get(id)
-    return a.update({ 'system.hp.value': Math.max(1, a.system.hp.max), 'system.sapped': false }, { pcSilent: true })
-  }, id)
-  const twoBefore = await gm.evaluate((id) => { const a = game.actors.get(id); return { hp: a._source.system.hp.value, sapped: a._source.system.sapped } }, id)
-  const twoId = await player.evaluate(async ({ id, undoUrl }) => {
+  /**
+   * One action of the player's writing to her twice, her Heart Points down one and Sapped ticked, then
+   * posting a card: the card's id, or null.
+   */
+  const twoWrites = () => player.evaluate(async ({ id, undoUrl }) => {
     const { withUndo } = await import(undoUrl)
     const a = game.actors.get(id)
     const Message = CONFIG.ChatMessage.documentClass
@@ -300,6 +284,14 @@ try {
       return (await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pumpkin-coach pc-chat">probe</div>' }))?.id ?? null
     })
   }, { id, undoUrl: systemScript('chat/undo.mjs') })
+
+  // 7. Two writes to her in one action, as damage and the Wounded roll it brings: both undone, none told as changed since.
+  await gm.evaluate((id) => {
+    const a = game.actors.get(id)
+    return a.update({ 'system.hp.value': Math.max(1, a.system.hp.max), 'system.sapped': false }, { pcSilent: true })
+  }, id)
+  const twoBefore = await gm.evaluate((id) => { const a = game.actors.get(id); return { hp: a._source.system.hp.value, sapped: a._source.system.sapped } }, id)
+  const twoId = await twoWrites()
   const twoRecord = twoId && await until(gm, (mid) => game.messages.get(mid)?.getFlag('pumpkin-coach', 'undo')?.ops.filter(o => o.type === 'update').length ?? null, twoId, { timeout: 8000 })
   p.check(twoRecord >= 2, 'one action writing to her twice keeps both writes in its record', { ops: twoRecord })
   if (twoRecord) {
@@ -323,16 +315,7 @@ try {
     await a.update({ 'system.hp.max': max, 'system.hp.value': max, 'system.sapped': false }, { pcSilent: true })
     return max
   }, id)
-  const partId = await player.evaluate(async ({ id, undoUrl }) => {
-    const { withUndo } = await import(undoUrl)
-    const a = game.actors.get(id)
-    const Message = CONFIG.ChatMessage.documentClass
-    return withUndo(async () => {
-      await a.update({ 'system.hp.value': a.system.hp.value - 1 }, { pcSilent: true })
-      await a.update({ 'system.sapped': true }, { pcSilent: true })
-      return (await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pumpkin-coach pc-chat">probe</div>' }))?.id ?? null
-    })
-  }, { id, undoUrl: systemScript('chat/undo.mjs') })
+  const partId = await twoWrites()
   const partRecord = partId && await until(gm, (mid) => (game.messages.get(mid)?.getFlag('pumpkin-coach', 'undo')?.ops.filter(o => o.type === 'update').length ?? 0) >= 2 && Boolean(document.querySelector(`.chat-log [data-message-id="${mid}"] button.pc-undo`)), partId, { timeout: 8000 })
   if (partRecord) {
     await gm.evaluate(({ id, hp }) => game.actors.get(id).update({ 'system.hp.value': hp }, { pcSilent: true }), { id, hp: partStart - 2 })

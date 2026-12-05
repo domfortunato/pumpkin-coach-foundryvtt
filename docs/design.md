@@ -1293,8 +1293,11 @@ change and the content policy, which every note here assumes ("see Content polic
   sheet, served files and PDFs, every table built), `import` (Read and Build in the window, the GM's
   edit kept; the book's characters as found still sealed, the fields NPCs gained at their starting
   values), `chargen` (rolled and blank Princesses), `sheet` (pages, rolls, tooltips, theme, the
-  creation wand, print, an Observer's view; spent Bonus and Self-Care dice held for her player while
-  the award is off; Armor from a token cleared when it lands on what she wears), `items` (the two
+  creation wand, print, an Observer's view; Armor from a token cleared when it lands on what she
+  wears), `dice` (split from `sheet`, 2026-12-05, so that a throw in one hides no check of the
+  other: the GM's Self-Care award and its dice, spent dice with Picnic and Rest, the extra die, a
+  Gift's Armor, Damage and Wounds, a Mishap follow-up, spent Bonus and Self-Care dice held for her
+  player while the award is off, and Heart Dice help between two clients), `items` (the two
   plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
   on an NPC taken and shown; magic: a grimoire's pages and what each cast spends, her cast's Undo and
   follow-ups; an NPC's magic: the GM's Gift Dice, a cast with no Undo record or follow-ups, a thing's
@@ -1313,12 +1316,18 @@ change and the content policy, which every note here assumes ("see Content polic
   asked; a record the player rewrote refused whole; a Mishap Ailment follow-up's own card and its
   button back; the dialog naming the Princesses it changes, as text). `lib.mjs` holds their helpers
   (Linemap's and Base Knavery's pattern: one line per check, a summary line, a watchdog, `PROBE_TAG`
-  on everything made; `until()` scales its own timeout by the run's time scale, and only
-  Playwright's waits take `scaled(n)`). `settle-world.mjs` readies a
-  probe world: it checks that the world runs this system, points each book's setting at the GM's PDF
-  in the `pumpkin-coach` data folder, builds the tables, the books' characters and their magic items
-  through the import window when any is missing, and the Rulebook compendium when the world has
-  none, then waits until the world stops changing. It refuses a world that still holds a probe's
+  on everything made; `until()` and `watchWithin()` scale their own timeouts by the run's time
+  scale, as `globalThis.__pcUntil` does for code inside `page.evaluate`, which cannot reach Node's
+  helpers (`pageHelpers`, installed on every page by `joinAs`); only Playwright's waits take
+  `scaled(n)`, so a caller of the others passes a bare number; a poll for the card an action posts
+  tests message ids against a mark of the log taken on the polling page before the action
+  (`markMessages()`, or the same id list taken inline), not a time, which the server stamps by its
+  own clock; only a cleanup's backstop goes by time, and the hotbar attack's poll and a read in the
+  same evaluate as its action still count cards or read the log's tail). `settle-world.mjs` readies
+  a probe world: it checks that the world runs this system, points each book's setting at the GM's
+  PDF in the `pumpkin-coach` data folder, builds the tables, the books' characters and their magic
+  items through the import window when any is missing, and the Rulebook compendium when the world
+  has none, then waits until the world stops changing. It refuses a world that still holds a probe's
   leftovers. **The probes need the GM's PDFs on the server they run against, and print counts and
   keys only, never a row** (Content policy); invented rows (kitchen things) where a probe makes a
   table of its own.

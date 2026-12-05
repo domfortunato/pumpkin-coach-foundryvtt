@@ -11,7 +11,7 @@
 // the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted; the
 // dashboard switch off closes it and takes its button. The Self-Care award reaches every Princess: the
 // others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
-import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
+import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
 try {
@@ -48,9 +48,7 @@ try {
     if (back.length) await foundry.documents.Actor.updateDocuments(back)
     if (folderId) await game.folders.get(folderId)?.delete()
   }, { folderId, others }))
-  const orderWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'party-marching-order'))
-  p.cleanup(() => page.evaluate((v) => game.settings.set('pumpkin-coach', 'party-marching-order', v), orderWas))
-  await page.evaluate((ids) => game.settings.set('pumpkin-coach', 'party-marching-order', ids), ids)
+  await forceSetting(p, page, 'party-marching-order', ids)
 
   await page.locator('#pumpkin-coach-dashboard-button').click()
   const win = page.locator('#pumpkin-coach-dashboard')
@@ -116,12 +114,16 @@ try {
   // count and marks are kept first and written back (silently, as the award writes them) when the
   // probe ends, the award's own state is put back as it was found, and its two cards go.
   await forceSetting(p, page, 'self-care-award', false)
-  const careKeys = await page.evaluate((ids) => game.actors.filter(a => a.type === 'character' && !ids.includes(a.id)).map(a => {
-    const s = a._source.system
-    const keys = { 'system.selfCare': s.selfCare }
-    for (const k of ['care1', 'care2', 'care3', 'care4', 'care5']) keys[`system.heartDice.${k}`] = s.heartDice?.[k]
-    return { _id: a.id, ...Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)) }
-  }), ids)
+  // Only the Self-Care boxes (system-fields.mjs CARE_HEART): the rest of her Heart Dice may be spent meanwhile.
+  const careKeys = await page.evaluate(async ({ ids, fieldsJs }) => {
+    const { CARE_HEART } = await import(fieldsJs)
+    return game.actors.filter(a => a.type === 'character' && !ids.includes(a.id)).map(a => {
+      const s = a._source.system
+      const keys = { 'system.selfCare': s.selfCare }
+      for (const k of CARE_HEART) keys[`system.heartDice.${k}`] = s.heartDice?.[k]
+      return { _id: a.id, ...Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)) }
+    })
+  }, { ids, fieldsJs: systemScript('system-fields.mjs') })
   p.cleanup(() => page.evaluate(async (kept) => {
     const back = kept.filter(k => game.actors.get(k._id))
     if (back.length) await foundry.documents.Actor.updateDocuments(back, { pcSilent: true })
@@ -132,21 +134,21 @@ try {
     if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
   }, awardSince))
   await win.locator('#pc-party-self-care[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
-  const awardBefore = await page.evaluate(() => game.messages.contents.length)
+  const awardBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
-  const awarded = await until(page, ({ ids, n }) => {
+  const awarded = await until(page, ({ ids, before }) => {
     if (!game.settings.get('pumpkin-coach', 'self-care-award')) return null
     const reset = ids.every(id => { const s = game.actors.get(id).system; return s.selfCare === 0 && !s.heartDice.care1 })
-    const card = game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care'))
+    const card = game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care'))
     return reset && card ? { reset, card } : null
-  }, { ids, n: awardBefore }, { timeout: 10000 })
+  }, { ids, before: awardBefore }, { timeout: 10000 })
   p.check(Boolean(awarded), "the Self-Care award on, asked once, sets every Princess's Self-Care dice back to 0 and posts its card", awarded)
   await win.locator('#pc-party-self-care[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
-  const offBefore = await page.evaluate(() => game.messages.contents.length)
+  const offBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
-  const ended = await until(page, (n) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
-    game.messages.contents.slice(n).some(m => String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
+  const ended = await until(page, (before) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
+    game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
   p.check(ended, 'the Self-Care award off, with no question, posts its card', ended)
 
   // The marching order, and a note.
@@ -274,18 +276,20 @@ try {
   }, before))
   const first = win.locator('.pc-tables-body > .tab[data-tab="creation"] .pc-tables-pair').first()
   const tableId = await first.getAttribute('data-table')
+  // The cards the roll and the eye post are found by id: the time above is the cleanup's alone.
+  const cardsBefore = await markMessages(page)
   await first.locator('button[data-action="rollTable"]').click()
-  const drawn = await until(page, (since) => {
-    const m = game.messages.contents.findLast(m => m.timestamp >= since && m.getFlag('pumpkin-coach', 'tableDraw'))
+  const drawn = await until(page, (mark) => {
+    const m = game.messages.contents.findLast(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'tableDraw'))
     return m ? { whispered: m.whisper.length > 0, core: Boolean(m.getFlag('core', 'RollTable')) } : null
-  }, before, { timeout: 10000 })
+  }, cardsBefore, { timeout: 10000 })
   p.check(drawn?.core && drawn.whispered === (tables?.mode !== 'public'), "a table's button posts core's draw card at the chosen visibility", { drawn, mode: tables?.mode })
   await first.locator('button[data-action="showTable"]').click()
-  const shown = await until(page, ({ since, tableId }) => {
-    const card = game.messages.contents.findLast(m => m.timestamp >= since && m.content.includes('pc-shown-table'))
+  const shown = await until(page, ({ mark, tableId }) => {
+    const card = game.messages.contents.findLast(m => !mark.includes(m.id) && m.content.includes('pc-shown-table'))
     const open = Boolean(document.getElementById(`pumpkin-coach-shown-${tableId}`))
     return card && open ? { public: card.whisper.length === 0, rows: (card.content.match(/pc-shown-row/g) ?? []).length } : null
-  }, { since: before, tableId }, { timeout: 10000 })
+  }, { mark: cardsBefore, tableId }, { timeout: 10000 })
   p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
 

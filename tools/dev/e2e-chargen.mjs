@@ -140,9 +140,7 @@ try {
     if (!a) return null
     const before = JSON.stringify(api.chargen.recordOf(a))
     const asked = api.chargen.pickField(a, 'armor')
-    const end = Date.now() + 8000
-    let cancel = null
-    while (Date.now() < end && !(cancel = document.querySelector('.application.pc-pick-dialog button[data-action="cancel"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+    const cancel = await globalThis.__pcUntil(() => document.querySelector('.application.pc-pick-dialog button[data-action="cancel"]'), 8000)
     cancel?.click()
     const result = await asked
     const after = game.actors.get(a.id)
@@ -154,9 +152,7 @@ try {
   // Generate rolls every step, her name included (a default name is no name).
   const coreMade = await page.evaluate(async () => {
     const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
-    const end = Date.now() + 8000
-    let roll = null
-    while (Date.now() < end && !(roll = document.querySelector('.application.pc-dialog button[data-action="roll"]'))) await new Promise(resolve => setTimeout(resolve, 100))
+    const roll = await globalThis.__pcUntil(() => document.querySelector('.application.pc-dialog button[data-action="roll"]'), 8000)
     roll?.click()
     return { id: a.id, asked: Boolean(roll) }
   })
@@ -181,9 +177,7 @@ try {
     const a = await game.pumpkinCoach.createBlankPrincess({ name, sheet: false })
     const look = async () => {
       await a.sheet.render({ force: true })
-      const end = Date.now() + 8000
-      let row = null
-      while (Date.now() < end && !(row = a.sheet.element?.querySelector('.pc-strip-row'))) await new Promise(resolve => setTimeout(resolve, 100))
+      const row = await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.pc-strip-row'), 8000)
       await new Promise(resolve => setTimeout(resolve, 300))
       const chosen = row?.querySelector('.pc-strip-choice.pc-selected')
       const r = row?.getBoundingClientRect()
@@ -211,12 +205,7 @@ try {
   const left = await page.evaluate(async () => {
     // Only a dialog that was not open before counts: one left over from an earlier check is not hers.
     const open = () => [...document.querySelectorAll('.application.pc-dialog button[data-action="roll"]')].map(b => b.closest('.application'))
-    const wait = async (ms, seen) => {
-      const end = Date.now() + ms
-      let el = null
-      while (Date.now() < end && !(el = open().find(d => !seen.includes(d)))) await new Promise(resolve => setTimeout(resolve, 100))
-      return el
-    }
+    const wait = (ms, seen) => globalThis.__pcUntil(() => open().find(d => !seen.includes(d)), ms)
     const before = open()
     const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' }, { renderSheet: false })
     a.sheet.render(true)
@@ -228,8 +217,7 @@ try {
     const rollDefault = Boolean(dialog?.querySelector('button[data-action="roll"]')?.classList.contains('default') || dialog?.querySelector('button[data-action="roll"]')?.autofocus)
     const inFront = Boolean(dialog && sheetEl && a.sheet.rendered && z(dialog) > z(sheetEl))
     dialog?.querySelector('[data-action="close"]')?.click()
-    const end = Date.now() + 5000
-    while (Date.now() < end && !game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left) await new Promise(resolve => setTimeout(resolve, 100))
+    await globalThis.__pcUntil(() => game.actors.get(a.id)?.getFlag('pumpkin-coach', 'chargen')?.left, 5000)
     await a.sheet.close()
     const copy = await game.actors.get(a.id).clone({ name: 'Princess (copy)' }, { save: true, addSource: true })
     const again = await wait(4000, open())
