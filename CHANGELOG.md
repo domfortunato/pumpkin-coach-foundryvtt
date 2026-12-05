@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-04: a spell written into a grimoire, or baked into a goodie, no longer copies the Game Master's secret blocks from its description: they showed on its page and on the cast card for everyone. A secret the Game Master has revealed is still copied. A page written before keeps its text; take the page out and write the spell in again to clear it.
+
 - 2026-12-04: the dashboard no longer shows an error when its Damage page is asked for just as Damage and Wounds is turned off, and a page asked for while the window is being redrawn takes its size when it shows, not before.
 
 - 2026-12-04: a Game Master can give a monster or another character who is not a Princess the extra Gift Die by hand: a round + after their last die, and a − on that die to take it away; only the Game Master sees them, and the die comes unspent. Typing the Armor a Princess wears into her shield gives her Armor back to what she wears, as her token and the - and + do; a number that changes nothing leaves the box showing her Armor, and an emptied box no longer stays blank. Taking a Princess's extra Gift Die away clears its tick, so given again it comes unspent.

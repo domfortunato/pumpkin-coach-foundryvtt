@@ -49,8 +49,39 @@ export const pageKey = (name, pages = []) => {
   return key
 }
 
-/** HTML as plain text, for a page (a page holds plain strings): tags gone, the common entities read. */
-export const plainOf = html => String(html ?? '')
+const SECTION = /<(\/?)section\b([^>]*)>/gi
+const CLASS = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+
+/** Whether a section's attributes make it a secret not yet revealed (core's `section.secret:not(.revealed)`). */
+const hidesSecret = attrs => {
+  const m = CLASS.exec(attrs)
+  const names = String(m?.[1] ?? m?.[2] ?? m?.[3] ?? '').split(/\s+/)
+  return names.includes('secret') && !names.includes('revealed')
+}
+
+/**
+ * HTML without its secret blocks not yet revealed, and any section inside one; a secret left open
+ * hides the rest. Core's enrichHTML drops the same blocks when secrets are off (docs/design.md, A
+ * page never holds a secret block).
+ */
+export const withoutSecrets = html => {
+  const text = String(html ?? '')
+  let out = ''
+  let at = 0
+  let depth = 0
+  for (const m of text.matchAll(SECTION)) {
+    if (!depth) out += text.slice(at, m.index)
+    at = m.index + m[0].length
+    const closing = m[1] === '/'
+    if (depth) depth += closing ? -1 : 1
+    else if (!closing && hidesSecret(m[2])) depth = 1
+    else out += m[0]
+  }
+  return depth ? out : out + text.slice(at)
+}
+
+/** HTML as plain text, for a page (a page holds plain strings): its secret blocks dropped, tags gone, the common entities read. */
+export const plainOf = html => withoutSecrets(html)
   .replace(/<(br|\/p|\/div|\/li|\/h\d)\s*\/?>/gi, ' ')
   .replace(/<[^>]*>/g, '')
   .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')

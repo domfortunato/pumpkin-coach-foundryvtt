@@ -208,6 +208,16 @@ change and the content policy, which every note here assumes ("see Content polic
 - **A posted item card never stores a secret block** (review #3; `sheet/rolls.mjs`): its text is
   enriched with `secrets: false`, since core only hides a secret on screen and the message's source
   would still carry it to every reader.
+- **A page never holds a secret block** (2026-12-04; found by the refactor survey and seen live: a
+  spell's secret, written into a grimoire, showed on the public cast card). A page is plain text,
+  shown to whoever sees the thing and cast onto a card for everyone, so nothing later could hide a
+  secret in it: `plainOf` (`sheet/magic-rules.mjs`, `withoutSecrets`) drops the secret blocks not
+  yet revealed, and any section inside one, before it flattens a spell's description, as core's
+  `enrichHTML` does with secrets off (`section.secret:not(.revealed)`); a secret left open hides the
+  rest. It serves a spell written in and a goodie's spell from the world's spell items. Pages
+  written before keep their text: taking the page out and writing the spell in again clears it. A
+  cast card from a spell item itself (`plainCardText`, `sheet/magic.mjs`) drops every secret block,
+  revealed or not, as before.
 - **A generated thing with no damage has no `roll` written** (review #3; `chargen/fields.mjs`): the
   model's own (one die, no size) applies, so a die chosen later on its sheet rolls at once. The old
   `diceNum: 0` dated from the module's host, which gave every item a d4.

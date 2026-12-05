@@ -63,6 +63,22 @@ describe('pages', () => {
   test('plain text drops tags and reads the common entities', () => {
     expect(plainOf('<p>One</p><p>Two&nbsp;&lt;three&gt;</p>')).toBe('One Two <three>')
   })
+
+  test('a spell written in leaves its secret blocks behind', () => {
+    const page = pageFromSpell(spell('Kettle Song', { description: '<p>The kettle sings.</p><section class="secret" id="secret-ab12"><p>It is really the teapot.</p></section><p>Then it stops.</p>' }))
+    expect(page.text).toBe('The kettle sings. Then it stops.')
+  })
+
+  test('plain text keeps a revealed secret and a plain section, as core does with secrets off', () => {
+    expect(plainOf('<section class="secret revealed" id="secret-cd34"><p>Shown now.</p></section>')).toBe('Shown now.')
+    expect(plainOf('<section class="note"><p>Stir well.</p></section>')).toBe('Stir well.')
+    expect(plainOf("<p>Pour.</p><section class='secret'><p>Hidden.</p></section>")).toBe('Pour.')
+  })
+
+  test('a section inside a secret goes with it, and a secret left open hides the rest', () => {
+    expect(plainOf('<p>A</p><section class="secret"><section class="note"><p>B</p></section><p>C</p></section><p>D</p>')).toBe('A D')
+    expect(plainOf('<p>A</p><section class="secret"><p>B</p>')).toBe('A')
+  })
 })
 
 describe('the [DICE] range', () => {
