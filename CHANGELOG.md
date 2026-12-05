@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-05: on Foundry 14.368 and 14.369, a page of the Game Master's dashboard asked for while the dashboard is being redrawn waits for the redraw, as it does on later builds, instead of turning at once and coming back marked with the old page.
+
 - 2026-12-05: on Foundry 14.368 and 14.369, a Rulebook page the Game Master hides is hidden from the players. Those builds let every player read every page of the Rulebook, hidden or not.
 
 - 2026-12-05: a portrait whose file name has a stray % in it (such as 100%.png) no longer stops a Princess's sheet drawing while she is in Creation, nor the portrait picker opening the folder that holds it: its label shows the file name as it is.

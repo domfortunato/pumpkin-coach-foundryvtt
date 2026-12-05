@@ -175,13 +175,42 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     return context
   }
 
+  /** The draws under way (`render` calls not yet settled), and the turn asked meanwhile, by tab group. */
+  #drawing = 0
+  #queuedTurns = new Map()
+
   /**
-   * Turning a page hands the window that page's size; popped out, every page fills the window. Core
-   * queues a turn asked during a redraw and makes it when the redraw ends: the size goes with the turn
-   * when it lands, and a turn to the Damage page that lands after Damage and Wounds went off goes
-   * nowhere, since the rail has no tab for it.
+   * Each draw is counted until it settles, so a turn asked meanwhile waits for the last draw to end
+   * (`changeTab`); the turns land as it ends, before its promise resolves.
+   */
+  async render (options, _options) {
+    this.#drawing++
+    try {
+      return await super.render(options, _options)
+    } finally {
+      this.#drawing--
+      if (!this.#drawing && this.#queuedTurns.size) {
+        const turns = [...this.#queuedTurns]
+        this.#queuedTurns.clear()
+        if (this.rendered) for (const [group, turn] of turns) this.changeTab(turn.tab, group, turn.options)
+      }
+    }
+  }
+
+  /**
+   * Turning a page hands the window that page's size; popped out, every page fills the window. A turn
+   * asked while the window draws waits until its draws end (`render`), the last one asked in each
+   * group winning: core queues such a turn behind its render semaphore only from 14.370, and earlier
+   * builds made it at once, so a part drawn from the context read before it could come back marked
+   * with the old page (docs/design.md, The Game Master's dashboard).
+   * The size goes with the turn when it lands, and a turn to the Damage page that lands after Damage
+   * and Wounds went off goes nowhere, since the rail has no tab for it.
    */
   changeTab (tab, group, options = {}) {
+    if (this.#drawing) {
+      this.#queuedTurns.set(group, { tab, options })
+      return
+    }
     if (group !== 'page' || !this.rendered) return super.changeTab(tab, group, options)
     if (tab === 'damage' && !damageOn()) return
     const from = this.tabGroups.page

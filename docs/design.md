@@ -980,10 +980,15 @@ change and the content policy, which every note here assumes ("see Content polic
   closes an open dashboard as its button goes. The `damage` switch adds or removes the Damage page's
   tab on the rail (only the rail part is drawn again). If the Damage page is showing when the switch
   goes off, the window turns to Party first and takes Party's size, and `openDashboard` opens on
-  Party a window that was left on the Damage page. **A page turn asked during a redraw** is queued by
-  core (`ApplicationV2#changeTab` defers behind its render semaphore) and lands when the redraw ends,
-  so `Dashboard#changeTab` hands the window its page's size only once `tabGroups.page` shows the turn
-  landed (it had resized at once, and left the old page in the new size when the turn failed). A
+  Party a window that was left on the Damage page. **A turn asked during a redraw** (of the page, or
+  of the Tables tabs) waits until the window's draws end: `Dashboard#render` counts the draws under
+  way, `Dashboard#changeTab` keeps the last turn asked in each group, and the turns land as the last
+  draw ends, before its promise resolves. Core queues such a turn behind its render semaphore only
+  from 14.370 (`ApplicationV2#changeTab`); 14.368 and 14.369 made it at once, so a part drawn from
+  the context read before the turn could come back marked with the old page (a probe on those builds
+  caught the page turning at once, 2026-12-05). `Dashboard#changeTab` hands the window its page's
+  size only once `tabGroups.page` shows the turn landed (it had resized at once, and left the old
+  page in the new size when the turn failed; core still defers a turn behind a detach or a close). A
   turn to the Damage page that lands after the switch went off goes nowhere: the rail has no tab for
   it, and core threw "No matching tab element" (a probe run caught it, 2026-12-04).
 - **The Rulebook compendium** (the user's ask, 2026-12-03; `rulebook/world-journal.mjs`,
