@@ -287,7 +287,15 @@ try {
       // A caster's spells: a copy of each world spell its block names, in its order (world-actors.mjs spellsOfBlock).
       spelled: built.filter(a => spellNames(a) === named(a)).length,
       spellCasters: built.filter(a => a._source.system.giftDiceGiven > 0 && spellNames(a)).length,
-      spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && spellNames(a)).length
+      spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && spellNames(a)).length,
+      // How a character that differs differs, in counts only (no name from the books is printed).
+      odd: built.filter(a => spellNames(a) !== named(a)).map(a => {
+        const have = spellNames(a).split('|').filter(Boolean)
+        const want = named(a).split('|').filter(Boolean)
+        const known = new Set(world.map(s => s.name))
+        return { gd: a._source.system.giftDiceGiven, have: have.length, want: want.length, sameSet: have.length === want.length && have.every(n => want.includes(n)), haveInWorld: have.filter(n => known.has(n)).length }
+      }),
+      worldSpells: world.length
     }
   }, wa)
   p.check(people === read.blocks && cast.npc, `Build makes every stat block a character (${people})`, { people, blocks: read.blocks })
@@ -297,7 +305,7 @@ try {
   p.check(cast.sealed === people, "every character's digest matches what was written", cast.sealed)
   p.check(cast.dice === people && cast.casters >= 1, 'Build gives each caster the Gift Dice its block tells, and the rest none', { casters: cast.casters, dice: cast.dice, people })
   p.check(cast.spelled === people && cast.spellCasters >= 1 && cast.spellsBare === 0, "Build gives each caster a copy of the world's spells its block names, and the rest none",
-    { spelled: cast.spelled, spellCasters: cast.spellCasters, spellsBare: cast.spellsBare, people })
+    { spelled: cast.spelled, spellCasters: cast.spellCasters, spellsBare: cast.spellsBare, people, odd: cast.odd, worldSpells: cast.worldSpells })
   if (charsBefore.length) p.check(cast.ids.join() === charsBefore.join(), 'a rebuild replaced the characters in place, creating none', { before: charsBefore.length, after: cast.ids.length })
 
   // A GM's edit to one character survives a rebuild; with the edit undone, it is the book's again.
