@@ -12,9 +12,9 @@
   </div>
   {{/if}}
   {{#if selfCare.can}}
-  {{!-- The GM's Self-Care award (the maintainer's ruling, 2026-12-04): on resets every Princess's Self-Care Heart Dice to 0 and lets players set them; off locks them. --}}
+  {{!-- Self-Care Dice, Unlocked or Locked (the maintainer's ruling, 2026-12-04; the words the user's, 2026-12-05): unlocking resets every Princess's Self-Care Heart Dice to 0 and lets players set them; locked, nobody changes them, the GM included. --}}
   <div class="pc-party-session">
-    <button type="button" id="pc-party-self-care" class="pc-button{{#if selfCare.on}} pc-on{{/if}}" data-action="selfCare" aria-pressed="{{#if selfCare.on}}true{{else}}false{{/if}}"><i class="fa-solid {{#if selfCare.on}}fa-toggle-on{{else}}fa-toggle-off{{/if}}" inert></i> {{localize "PUMPKINCOACH.SelfCare.Label"}}</button>
+    <button type="button" id="pc-party-self-care" class="pc-button{{#if selfCare.on}} pc-on{{/if}}" data-action="selfCare" aria-pressed="{{#if selfCare.on}}true{{else}}false{{/if}}"><i class="fa-solid {{#if selfCare.on}}fa-lock-open{{else}}fa-lock{{/if}}" inert></i> {{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.LabelOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.LabelOff"}}{{/if}}</button>
     <span class="pc-hint">{{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.TipOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.TipOff"}}{{/if}}</span>
   </div>
   {{/if}}
@@ -73,7 +73,7 @@
           <td class="pc-party-num pc-tone-{{row.giftDice.tone}}" data-col="giftDice" data-tone="{{row.giftDice.tone}}">{{row.giftDice.left}}/{{row.giftDice.of}}</td>
           <td class="pc-party-num{{#if row.light}} pc-tone-{{row.light.tone}}{{/if}}" data-col="light"{{#if row.light}} data-tone="{{row.light.tone}}" data-tooltip-text="{{row.light.tip}}"{{/if}}>{{#if row.light}}{{row.light.uses}}{{/if}}</td>
           <td class="pc-party-num pc-tone-{{row.meals.tone}}" data-col="meals" data-tone="{{row.meals.tone}}">{{row.meals.n}}</td>
-          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}{{#each row.curses}}<span class="pc-party-ailment pc-party-curse" data-curse="{{this.row}}"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}><i class="fa-solid fa-skull-crossbones" inert></i> {{name}}</span>{{/each}}</td>
+          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}{{#each row.curses}}<button type="button" class="pc-party-ailment pc-party-curse" data-action="postCurse" data-curse="{{this.row}}"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}} aria-label="{{localize 'PUMPKINCOACH.Curse.PostChip' name=name}}"><i class="fa-solid fa-skull-crossbones" inert></i> {{name}}</button>{{/each}}</td>
           <td class="pc-party-num pc-tone-{{row.trauma.tone}}" data-col="trauma" data-tone="{{row.trauma.tone}}">{{row.trauma.n}}/{{row.trauma.of}}</td>
           <td class="pc-party-notes" data-col="notes"><input type="text" id="pc-party-note-{{row.id}}" data-note value="{{row.note}}" maxlength="{{@root.noteMax}}" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.Notes'}}"></td>
         </tr>

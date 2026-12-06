@@ -36,7 +36,13 @@ change and the content policy, which every note here assumes ("see Content polic
     `giftDiceGiven` boxes, none at 0 (her `usableKeys` never goes below one die, which a monster
     with no magic must not get). The four fields (with `extraDice`, below) are named in the legacy
     seals (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as
-    unchanged.
+    unchanged. **A caster built from the books gets the Gift Dice its block gives** (the user's ask,
+    2026-12-05): a paragraph of its description opening with a count and "GD" sets `giftDiceGiven`
+    (`giftDiceOfBlock` in `rulebook/world-actors.mjs`, held to four); a count further into a
+    paragraph is not read, being as often a thing it carries. Every character's count is written,
+    0 when none; a 0 is the field's initial, which the digest leaves out, so only a caster's digest
+    changes, and a caster built before the reader, still the book's, gets its dice at the next Build
+    (one the GM edited is kept, as ever). The spells it can cast are not made (not asked).
   - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
     no body armor (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
     as `extraDice.fromItem`, derived only, the place `hasExtra` reads hers, so one rule serves both.
@@ -754,6 +760,25 @@ change and the content policy, which every note here assumes ("see Content polic
   Party page** (the maintainer's ask, 2026-12-04): each ticked curse is a chip after her Ailments in
   the same cell (headed "Ailments & Curses"), the skull and its name, dashed, what it does as its
   tooltip (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
+- **A curse never changes a roll; a cursed character's rolls say so** (the user's asks, 2026-12-05,
+  after a Princess cursed with a curse that speaks of disadvantage rolled without it). The curses do
+  different things, and few touch a roll, so the system applies none: **every card with a die
+  rolled by a cursed character carries a fold, "Cursed: …"**, the curses by name, and under it each
+  curse with what it does (its tooltip's words, `curseEffect`). A name the table prints in capitals
+  is shown as a word ("Burnt Toast", `asWord`). The cards with a die: Virtue test, d20, pool, Heart
+  Dice, Gift Dice, attack, a thing's roll, spell, first aid, Picnic and a friend's Heart Die
+  (`CURSED_CARDS` in `roll-cards.mjs`); the curse card itself and the cards with no die have none.
+  The curses are read once, when the card is made (`withCursed`, from `cursesOn` in `sheet/cursed.mjs`,
+  the dashboard chips' reading), and kept in the card's facts, so a card stays as it was rolled
+  after a curse ends; an NPC's rolls carry it too. The fold is a closed `details`
+  (`templates/parts/chat-cursed.hbs`), so the card stays its size until a reader opens it.
+- **A curse shown in the chat** (the user's ask, 2026-12-05: "Can players or GMs share a curse's
+  text?"): a ticked curse has a speech button at the right of its row in the fold, for her owner and
+  the GM (`curseShare`, both sheets; outside the tick's label, so a click never flips it), and the
+  GM clicks a curse chip on the dashboard's Party page (the chips are buttons now). Either posts the
+  `curse-shared` card, the curse's name and whole text from the GM's table, spoken as her, at the
+  poster's message mode (`postCurse` in `sheet/curses.mjs`; only a curse ticked on her, only while the
+  table has its row).
 - **The Party folder is there by default** (the maintainer's ask, 2026-12-04; `ensurePartyFolder`
   and `fileNewPrincess` in `dashboard/party.mjs`): at `ready` the active GM who may write settings
   makes it (the system's flagged folder) unless the world has one, and marks the world
@@ -812,7 +837,10 @@ change and the content policy, which every note here assumes ("see Content polic
   wear their speaker's theme, put on at every render (`themeChatCard` in `renderChatMessageHTML`),
   so a card follows a theme changed later. The print page stays ink on white, for paper. The
   theme's colours are one block for all of them in `princess-sheet.css`. In the foot the Theme
-  select keeps its whole width (it ran under the notice, which now wraps to three lines).
+  select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
+  dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box
+  in the light scheme draws its tick layer over its box layer, which showed as two ticks in the Rest
+  and Picnic dialogs (the user's report and pick of a live trial, 2026-12-05).
 - **A thing from her Gift wears a Gift chip** (user, 2026-12-01): on its Purse row, after its
   name, a small chip saying Gift, for an item whose `flags.pumpkin-coach.source` is `gift` (the
   creation step that dealt the Gift's items). Bought, given or hand-made things wear none. **The
@@ -972,7 +1000,10 @@ change and the content policy, which every note here assumes ("see Content polic
   `rulebook` flag, never its name. Each is a roll button, an eye and an open link. A roll posts core's
   own card (`draw` without chat, then `toMessage`, the table as speaker, never a selected token) at the
   visibility chosen above the tabs (kept across the part's redraw), and its flavor line is rewritten in
-  each reader's language (`bindDrawCard`, flag `tableDraw`). The eye is public whatever the choice: each
+  each reader's language (`bindDrawCard`, flag `tableDraw`), **only for a reader who may see it**: to
+  anyone else core shows a private draw as rolled privately, by its author's name, and writing the
+  line over that named the table drawn (found answering the user's question, 2026-12-05, how to draw
+  for the GM alone: "Rolls go to" Private to Gamemasters, the default, or Self Only; never the eye). The eye is public whatever the choice: each
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
   the rows. Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
@@ -1370,7 +1401,10 @@ change and the content policy, which every note here assumes ("see Content polic
   2d20kl and Disadvantage 2d20kh, its card whispered to the GMs in core's GM-only message mode),
   first aid at 0 (a friend's WITS test with Advantage, Enter taking Normal, a kit), a Gift Dice
   roll's forced doubles bringing their hurt, healing and random spell as buttons, each done once,
-  spent Bonus and Self-Care dice held for her player while the award is off, and Heart Dice help
+  spent Bonus and Self-Care dice held for her player while Self-Care Dice are locked, the GM's count
+  and spent Self-Care die held too, the reason line of an ailing roll's dialog, the Cursed fold on
+  a cursed Princess's card and none on an uncursed one, a curse shown in the chat from her sheet,
+  and Heart Dice help
   between two clients), `items` (the two
   plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
   on an NPC taken and shown; an NPC row's Edit for an Observer (the thing's own sheet, read-only; no
@@ -1585,15 +1619,21 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
 - **Only the Level dice come back at a Rest** (`restPatch` over `LEVEL_HEART`); the Rest card says
   how many Bonus and Self-Care dice stay spent. The dashboard's "Give back spent dice" gives back the
   Level dice and the Bonus Die, not the Self-Care ones.
-- **The GM's Self-Care award** (`self-care-award`, a world setting off the settings menu, switched by
-  a toggle on the dashboard's Party page, `toggleSelfCare`): turned on, it asks, then sets every
+- **Self-Care Dice: Unlocked / Locked** (`self-care-award`, a world setting off the settings menu,
+  switched by a toggle on the dashboard's Party page, `toggleSelfCare`; first built as "Award
+  Self-Care Dice", on or off, and renamed by the user, 2026-12-05). Unlocking asks, then sets every
   Princess's Self-Care dice back to 0 and unticks them (every `character` actor, filed in the Party
-  folder or not; `pcSilent`, the public card tells it), and players may set theirs, 0 to 5. Turned
-  off, a public card says so and the count is locked for a player, with a lock; a GM may always set
-  it. The only way to reset a spent Self-Care die is the award's next turn on. `_processSubmitData`
-  (`#guardHeartDice`) holds it on a crafted form too: a player's count while the award is off is
-  dropped, a count lowered takes the ticks past it, and while the award is off a player may not
-  untick a spent Bonus or Self-Care die (Level dice may be unticked by hand, as before). A refused
+  folder or not; `pcSilent`, the public card tells it), and players may set theirs, 0 to 5. Locking
+  posts a public card, and **the count is locked for everyone, the GM included**, with a lock, and a
+  spent Self-Care die stays spent for everyone (the user's ruling, 2026-12-05: playing, the user
+  found the count still open as GM, which read as the lock not working; a GM-only Princess showed
+  it). The only way to reset a spent Self-Care die is the next unlock. The setting's key keeps its
+  first name, so no world needs a migration. The Bonus Die is not part of it: the GM still gives and
+  takes it with "+" and "−" and gives it back by hand while locked. `_processSubmitData`
+  (`#guardHeartDice`) holds it on a crafted form too: anyone's count while locked is dropped, a count
+  lowered takes the ticks past it, and while locked nobody unticks a spent Self-Care die and a
+  player not a spent Bonus Die (`heldHeart` in the sheet; Level dice may be unticked by hand, as
+  before). A refused
   untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
   says it dropped a change, and the sheet renders when no update did (review #6). The count's rule
   is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets' extra-die toggles
@@ -1603,14 +1643,15 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   left the box enabled, the controls' looks being the maintainer's; asked, the maintainer ruled
   (2026-12-04) that **a spent Bonus or Self-Care die is drawn disabled for a player while the award
   is off**: greyed out (`pc-die-held`, no lift on hover) with a tip, `heartSpentHeld`, saying only
-  the GM gives it back. The tip has words of its own: the count's lock tip speaks of the count going
+  the GM gives it back; since the GM is held too (2026-12-05), a Self-Care die's tip is
+  `careSpentHeld`, saying the next unlock does (`held` carries the tip's key). The tip has words of its own: the count's lock tip speaks of the count going
   back to 0, which a Bonus Die never does. No lock glyph sits on each die, as the Gift's extra die
   has: five on the Self-Care row would crowd it, and the count box beside them keeps its lock. The
   disabled box lets the pointer through to its label, which carries the tip. Core's
   `FormDataExtended` leaves a disabled box out of the submit, so its path is absent rather than
-  false; `#guardHeartDice` still holds a crafted form, over the same list (`HELD_HEART` in the
-  sheet). An unspent die stays as it was (a player may still spend it by hand), and a GM's boxes are
-  never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
+  false; `#guardHeartDice` still holds a crafted form, over the same list (`heldHeart` in the
+  sheet). An unspent die stays as it was (anyone may still spend it by hand), and a GM's Bonus Die
+  is never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
   `settings.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes
   core disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
   whether that look should change (a live trial of a lock on each die, or the plain spent look,
@@ -2012,7 +2053,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   is rolled (talents and kits are not modelled, so it is the table's word). Success puts her at 1.
 - **An Ailment sets disadvantage as the default** of a Virtue test and of an attack with that
   Virtue, with a line saying why; the player can still pick another way, since the table may rule
-  otherwise. The Gift Dice and casting dialogs remind of a marked Trauma and refuse nothing: the
+  otherwise. **The line says it plainly** (the user's ask, 2026-12-05, after a Weary Princess's
+  player rolled Normal; asked first for no choice, the user chose the default and its reason
+  instead): "RESOLVE rolls default to disadvantage because she is Weary. You may still pick another
+  way.", and a Weary that came from her load (the encumbrance setting's) names it: what she carries
+  against her RESOLVE (`ailmentHint` in `sheet/damage.mjs`). The Gift Dice and casting dialogs remind of a marked Trauma and refuse nothing: the
   system does not know how long ago it was marked.
 - **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
   a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in

@@ -3,7 +3,8 @@
       Curses table, the row's whole text under it and what the curse does as the tick's tooltip, then a
       random curse rolled on that table. Closed, the ticked curses show after it as chips (the stylesheet
       hides them while the fold is open). The ticks have no name: the sheets write them through their
-      own change handler, never the form. --}}
+      own change handler, never the form. A ticked curse has a button that shows it in the chat, its
+      whole text (the user's ask, 2026-12-05; outside the label, so a click never flips the tick). --}}
 <details class="pc-curses-fold" data-sync="curses">
   <summary class="pc-label" data-pc-tip="curses">{{curses.summary}}</summary>
   {{#if curses.list.length}}
@@ -14,6 +15,7 @@
         <input type="checkbox" class="pc-curse-tick" data-row="{{row}}" {{checked checked}}{{#unless ../curses.editable}} disabled{{/unless}}>
         <span class="pc-box-label">{{name}}</span>
       </label>
+      {{#if checked}}{{#if ../curses.editable}}<button type="button" class="pc-curse-share" data-action="curseShare" data-row="{{row}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}{{/if}}
       {{#if text}}<p class="pc-curse-text">{{text}}</p>{{/if}}
     </div>
     {{/each}}

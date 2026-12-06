@@ -20,7 +20,7 @@
  * picture is a game-icons.net icon matched by plain words (monster-icons.mjs).
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
-import { ITEM_TYPES } from '../system-fields.mjs'
+import { ITEM_TYPES, givenGiftOf } from '../system-fields.mjs'
 import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { keyOf } from './row-shapes.mjs'
@@ -73,9 +73,29 @@ export const characterKeys = (adventure, rows) => {
   })
 }
 
+const COUNT_WORDS = { one: 1, two: 2, three: 3, four: 4 }
+
 /**
- * A stat block as Actor data, Foundry-free (tests/unit/world-actors.test.mjs). `words` are the labels
- * in the user's language: { attack: 'Attack', damage: n => 'Damage n', unnamed: 'Attack' }.
+ * The Gift Dice a stat block gives its caster (the user's ask, 2026-12-05): a paragraph of its
+ * description that opens with a count and "GD" (or "Gift Dice"), as "2 GD, can cast Whisk" would,
+ * held to the most a GM gives (givenGiftOf); 0 when none does. A count further into a paragraph is
+ * not read: it is as often a thing the character carries. `text` is the description, a paragraph a
+ * line.
+ */
+export const giftDiceOfBlock = text => {
+  for (const line of String(text ?? '').split('\n')) {
+    const m = line.trim().match(/^(\d|one|two|three|four)\s*(?:GD|Gift\s+Di(?:ce|e))\b/i)
+    if (m) return givenGiftOf({ giftDiceGiven: COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1]) })
+  }
+  return 0
+}
+
+/**
+ * A stat block as Actor data, Foundry-free (tests/unit/monsters.test.mjs). `words` are the labels
+ * in the user's language: { attack: 'Attack', damage: n => 'Damage n', unnamed: 'Attack' }. A caster
+ * gets the Gift Dice the block gives (giftDiceOfBlock); every character's count is written, 0 when
+ * none, so a later Build gives a caster built before the reader its dice (a 0 is the field's initial,
+ * which a digest leaves out, so a character with none still reads as the book's).
  */
 export const characterData = (row, { img, words }) => {
   const paragraphs = String(row.description ?? '').split('\n').map(s => s.trim()).filter(Boolean)
@@ -96,7 +116,7 @@ export const characterData = (row, { img, words }) => {
     name: row.name,
     type: 'npc',
     img,
-    system: { hp: { value: row.hp, max: row.hp }, save: { value: row.save }, armor: { value: row.armor }, notes },
+    system: { hp: { value: row.hp, max: row.hp }, save: { value: row.save }, armor: { value: row.armor }, giftDiceGiven: giftDiceOfBlock(row.description), notes },
     prototypeToken: { name: row.name, actorLink: false, texture: { src: img } },
     items
   }

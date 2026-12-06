@@ -38,10 +38,15 @@ export const rollTable = async (table, messageMode) => {
   })
 }
 
-/** A dashboard draw card's flavor line in this reader's language (the `renderChatMessageHTML` hook). */
+/**
+ * A dashboard draw card's flavor line in this reader's language (the `renderChatMessageHTML` hook).
+ * Only for a reader who may see the draw: to anyone else core shows a private draw as rolled
+ * privately, by its author, and the table's name written over that line told which table was drawn
+ * (the user's question, 2026-12-05).
+ */
 export const bindDrawCard = (message, html) => {
   const draw = message.getFlag?.(FLAG_SCOPE, DRAW_FLAG)
-  const line = draw && html?.querySelector?.('.flavor-text')
+  const line = draw && message.isContentVisible && html?.querySelector?.('.flavor-text')
   if (!line) return
   line.textContent = game.i18n.format(`TABLE.DrawFlavor${draw.n > 1 ? 'Plural' : ''}`, { number: draw.n, name: draw.name })
 }

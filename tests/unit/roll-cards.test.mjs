@@ -7,6 +7,18 @@ const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
 const i18n = markedI18n({ has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.') })
 
 describe('cardView', () => {
+  test('a die roll by a cursed character carries the Cursed fold, each curse a word with what it does; no curse, no fold', () => {
+    const cursed = [{ row: 2, name: 'BURNT TOAST', tip: 'Everything tastes of smoke.' }, { row: 5, name: 'Soggy Crust', tip: '' }]
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed }, i18n).cursed).toEqual({
+      label: '«Cursed»{"names":"Burnt Toast & Soggy Crust"}',
+      list: [{ name: 'Burnt Toast', tip: 'Everything tastes of smoke.' }, { name: 'Soggy Crust', tip: '' }]
+    })
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal' }, i18n).cursed).toBeUndefined()
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed: [] }, i18n).cursed).toBeUndefined()
+    // A card with no die says nothing of curses, whatever its facts hold.
+    expect(cardView('curse-shared', { name: 'Princess Tansy', row: 2, curse: 'Burnt Toast', text: 'Smoke.', cursed }, i18n).cursed).toBeUndefined()
+  })
+
   test('a Virtue test names the Virtue and the way the d20 was rolled in the reader\'s words', () => {
     expect(cardView('virtue-test', { virtue: 'grace', value: 11, success: true, mode: 'advantage' }, i18n))
       .toEqual({ virtue: '«grace»', value: 11, success: true, crit: null, critHint: null, mode: 'advantage', modeLabel: '«advantage»', plain: false })

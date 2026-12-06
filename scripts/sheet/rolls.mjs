@@ -16,7 +16,7 @@ import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
-import { postRollCard, rollCard, speakerOf } from './roll-cards.mjs'
+import { postRollCard, rollCard, speakerOf, withCursed } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from './uses-rules.mjs'
 import { plural } from '../i18n.mjs'
@@ -65,11 +65,12 @@ const askDice = async ({ title, label, value = 1, from, max = 12, die = 'd6' } =
   return pickerValue({ max: top, value: result.count })
 }
 
-/** Whether the GM's Self-Care award is on (the `self-care-award` world setting): players may set their Self-Care dice. */
+/**
+ * Whether the GM has Self-Care Dice unlocked (the `self-care-award` world setting): while unlocked,
+ * players set their Princesses' Self-Care dice; while locked, nobody does, the GM included, and a
+ * spent one stays spent (the user's ruling, 2026-12-05; docs/design.md, Heart Dice from three sources).
+ */
 export const selfCareOpen = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.selfCareAward))
-
-/** Whether this user may set her Self-Care dice: a GM always, a player while the award is on. */
-export const selfCareSettable = (user = game.user) => Boolean(user?.isGM) || selfCareOpen()
 
 /** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
@@ -325,9 +326,9 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
   const { success, critical, fumble } = attackOutcome(attack.total, v.value)
   const damageFormula = success ? (critical ? critFormula(formula) : formula) : null
   const damage = damageFormula ? await new Roll(damageFormula, item.getRollData()).evaluate() : null
-  const { flavor, flag } = await rollCard('attack', {
+  const { flavor, flag } = await rollCard('attack', withCursed(actor, 'attack', {
     weapon: item.name, virtue: v.key, value: v.value, success, critical, fumble, damage: damage?.total ?? null, damageFormula, mode: choice.mode
-  })
+  }))
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({
     author: game.user.id,

@@ -35,9 +35,10 @@ try {
   const sheet = page.locator('.pc-sheet').first()
   await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
 
-  // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): while it is on, the count box sets
-  // her Self-Care Heart Dice, drawn after her Level dice in a group of their own, spent first, and the
-  // roll offers them with the rest of her pool. Off, the count is locked for a player, never for a GM.
+  // Self-Care Dice (the maintainer's ruling, 2026-12-04): while unlocked, the count box sets her
+  // Self-Care Heart Dice, drawn after her Level dice in a group of their own, spent first, and the roll
+  // offers them with the rest of her pool. Locked, the count is locked for everyone, the GM too (the
+  // user's ruling, 2026-12-05).
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   await forceSetting(p, page, 'self-care-award', true)
   const careInput = await until(page, () => Boolean(document.querySelector('.pc-sheet input[name="system.selfCare"]:not([readonly])')), null, { timeout: 8000 })
@@ -83,11 +84,25 @@ try {
   p.check(careFirst?.spent === 'care3', 'a Heart Dice roll spends a Self-Care die first, from the end of the row', careFirst)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
   const locked = await until(page, async (rolls) => {
-    const { selfCareSettable } = await import(rolls)
-    const gmBox = document.querySelector('.pc-sheet input[name="system.selfCare"]')
-    return { player: selfCareSettable({ isGM: false }), gm: selfCareSettable(game.user), gmBox: Boolean(gmBox) && !gmBox.readOnly }
+    const { selfCareOpen } = await import(rolls)
+    const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
+    if (!box?.readOnly) return null
+    const spent = document.querySelector('.pc-sheet .pc-heart-care input[name="system.heartDice.care3"]')
+    return { open: selfCareOpen(), lockTip: box.closest('label')?.dataset.pcTip, spent: Boolean(spent?.disabled && spent.checked), spentTip: spent?.closest('label')?.dataset.pcTip }
   }, systemScript('sheet/rolls.mjs'), { timeout: 8000 })
-  p.check(locked && !locked.player && locked.gm && locked.gmBox, 'the award off, the count is locked for a player and never for the GM', locked)
+  // The GM's count typed anyway (the box made writable by hand, as a crafted form would) is dropped and drawn back.
+  await page.evaluate(() => {
+    const input = document.querySelector('.pc-sheet input[name="system.selfCare"]')
+    input.readOnly = false
+    input.value = '1'
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  const kept = await until(page, (id) => {
+    const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
+    return box?.readOnly && box.value === '3' && game.actors.get(id).system.selfCare === 3 ? { count: 3 } : null
+  }, id, { timeout: 8000 })
+  p.check(Boolean(locked) && !locked.open && locked.lockTip === 'heartCareLocked' && locked.spent && locked.spentTip === 'careSpentHeld' && Boolean(kept),
+    'Self-Care Dice locked hold the GM too: the count read-only and a count typed anyway dropped, a spent Self-Care die held with its own tip', { locked, kept })
 
   // Spent dice kept track of (the track-dice setting, on by default): a Gift Dice roll ticks a box for each
   // face of 4 to 6, a Heart Dice roll one for each die; Picnic heals by its roll, ticks those dice and eats a
@@ -489,6 +504,72 @@ try {
   p.check(gmOnly.card?.speaker && gmOnly.card.toGms && gmOnly.card.whispers > 0 && !gmOnly.card.blind,
     "with core's message mode set to GM-only, the d20's card is whispered to the GM users alone", gmOnly.card && { whispers: gmOnly.card.whispers, toGms: gmOnly.card.toGms, blind: gmOnly.card.blind })
 
+  // An ailing, cursed test (the user's asks, 2026-12-05; docs/design.md, Damage and Wounds and Curses):
+  // Woozy (GRACE) and her Curses table's first row ticked, her GRACE test's dialog offers all three ways,
+  // Disadvantage the default, with a line saying why; its card carries the closed Cursed fold naming the
+  // curse with what it does. With the curse gone, a d20's card has no fold. From the curse fold of her
+  // Special page, the ticked curse's button shows it in the chat, spoken as her. Her state is put back
+  // after; the cards go with her.
+  const ailWas = await page.evaluate((id) => {
+    const s = game.actors.get(id)._source.system
+    return { woozy: s.ailments.woozy, curses: [...(s.curses ?? [])] }
+  }, id)
+  p.cleanup(() => page.evaluate(({ id, was }) => game.actors.get(id)?.update({ 'system.ailments.woozy': was.woozy, 'system.curses': was.curses }), { id, was: ailWas }))
+  await forceSetting(p, page, 'damage', true)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.ailments.woozy': true, 'system.curses': [1] }), id)
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  await until(page, (id) => game.actors.get(id).system.ailments.woozy && document.querySelector('.pc-sheet .pc-cursed-chip') ? true : null, id, { timeout: 8000 })
+  await dialogGone()
+  const ailBefore = await markMessages(page)
+  await sheet.locator('[data-action="rollVirtue"][data-virtue="grace"]').first().click()
+  await page.locator('.application.pc-dialog button[data-action="disadvantage"]').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+  const ailAsked = await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('.application.pc-dialog .form-footer button[data-action]')]
+    const want = game.i18n.format('PUMPKINCOACH.Sheet.Roll.Ailing', { ailment: game.i18n.localize('PUMPKINCOACH.Sheet.Ailment.woozy'), virtue: game.i18n.localize('PUMPKINCOACH.Sheet.Virtue.grace') })
+    return {
+      order: buttons.map(b => b.dataset.action).join(','),
+      preset: buttons.find(b => b.hasAttribute('autofocus'))?.dataset.action ?? null,
+      reason: document.querySelector('.application.pc-dialog .pc-ailing')?.textContent.trim() === want
+    }
+  })
+  const cursedCard = await withDice(page, 0.27, async () => {
+    await page.locator('.application.pc-dialog button[data-action="disadvantage"]').first().click()
+    return until(page, ({ before, id }) => {
+      const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
+      const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-cursed`)
+      if (!el) return null
+      return { closed: !el.open, label: el.querySelector('summary')?.textContent.trim() ?? '', items: el.querySelectorAll('li').length, mode: m.getFlag('pumpkin-coach', 'card')?.data?.mode }
+    }, { before: ailBefore, id }, { timeout: 10000 })
+  })
+  if (!cursedCard) await closeDialogs()
+  p.check(ailAsked.order === 'advantage,normal,disadvantage' && ailAsked.preset === 'disadvantage' && ailAsked.reason,
+    'a Woozy Princess\'s GRACE test offers all three ways, Disadvantage the default, and says why', ailAsked)
+  p.check(Boolean(cursedCard) && cursedCard.closed && cursedCard.items === 1 && cursedCard.label.length > 0 && cursedCard.mode === 'disadvantage',
+    'a cursed Princess\'s test card carries the closed Cursed fold, the curse named with what it does', cursedCard)
+  // From the curse fold of her Special page, the ticked curse's button.
+  await sheet.locator('nav [data-tab="special"]').first().click()
+  await page.evaluate(() => { const d = document.querySelector('.pc-sheet details.pc-curses-fold'); if (d) d.open = true })
+  const shareBefore = await markMessages(page)
+  await sheet.locator('.pc-curses-fold button.pc-curse-share[data-row="1"]').first().click({ timeout: scaled(8000) }).catch(() => {})
+  const shared = await until(page, ({ before, id }) => {
+    const m = game.messages.contents.find(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'curse-shared')
+    if (!m) return null
+    const box = document.createElement('div')
+    box.innerHTML = m.content
+    return { speaker: m.speaker?.actor === id, named: Boolean(box.querySelector('.pc-chat-curse-shared strong')?.textContent.trim()), oneButton: document.querySelectorAll('.pc-sheet .pc-curse-share').length === 1 }
+  }, { before: shareBefore, id }, { timeout: 10000 })
+  p.check(shared?.speaker && shared.named && shared.oneButton, 'a ticked curse\'s button in her curse fold shows it in the chat, spoken as her; only a ticked curse has one', shared)
+  // The curse gone, a d20's card carries no fold.
+  await page.evaluate(({ id, was }) => game.actors.get(id).update({ 'system.ailments.woozy': was.woozy, 'system.curses': was.curses }), { id, was: ailWas })
+  await sheet.locator('nav [data-tab="virtues"]').first().click()
+  const uncursed = await d20With('normal', 0.27)
+  const noFold = await page.evaluate(({ before, id }) => {
+    const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'd20')
+    const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
+    return el ? { card: Boolean(el.querySelector('.pc-chat-d20')), fold: Boolean(el.querySelector('.pc-chat-cursed')), stamped: Boolean(m.getFlag('pumpkin-coach', 'card')?.data?.cursed) } : null
+  }, { before: uncursed.before, id })
+  p.check(noFold?.card && !noFold.fold && !noFold.stamped, 'with no curse on her, a d20\'s card has no Cursed fold', noFold)
+
   // First aid (sheet/damage.mjs firstAid; docs/design.md, Damage and Wounds): while she is at 0 Heart Points
   // her bar's step down gives way to its button, which asks which friend helps and how. The friend tests
   // WITS: with Advantage on 2d20kl (forced 15 and 1: the 1 kept, a success), the card spoken as the friend,
@@ -690,13 +771,14 @@ try {
   // held dice and the help below need a second one.
   const other = await p.pageAs(viewer.name)
 
-  // A spent Bonus or Self-Care die held for a player while the GM's Self-Care award is off (the
+  // A spent Bonus or Self-Care die held for a player while Self-Care Dice are locked (the
   // maintainer's ruling, 2026-12-04; docs/design.md, Heart Dice from three sources), on a throwaway at
   // level 2 that player owns: the Bonus Die and the first Self-Care die spent, the second not, and a Level
   // die spent. The two held boxes are disabled, greyed and tipped; the others are not; a click on one
   // changes nothing, and a crafted untick is still refused. The award turned on (the setting itself, never
   // the dashboard's switch, which would reset every Princess's Self-Care) redraws her sheet with nothing
-  // held; off again, the Bonus Die is held again. The GM's own view holds nothing. She is deleted after.
+  // held; off again, the Bonus Die is held again. The GM's own view holds her spent Self-Care die, never
+  // the Bonus Die (the user's ruling, 2026-12-05). She is deleted after.
   await forceSetting(p, page, 'self-care-award', false)
   const heldId = await page.evaluate(async (tag) => {
     const a = await CONFIG.Actor.documentClass.create({ name: `${tag} held`, type: 'character', system: { level: { value: 2 }, extraDice: { heart: true }, selfCare: 2, heartDice: { heart1: true, bonusHeart: true, care1: true } } }, { pcSilent: true })
@@ -713,13 +795,15 @@ try {
       globalThis.__pcHeldView = (id) => {
         const el = document.querySelector(`.pc-sheet[id*="${id}"]`)
         if (!el) return null
-        const want = game.i18n.localize('PUMPKINCOACH.Tip.heartSpentHeld')
         const tips = game.settings.get('pumpkin-coach', 'sheet-tooltips') !== false
         const read = (k) => {
           const input = el.querySelector(`.pc-head input[name="system.heartDice.${k}"]`)
           const label = input?.closest('label')
           if (!input) return null
-          return { disabled: input.disabled, checked: input.checked, held: Boolean(label?.classList.contains('pc-die-held')), tip: label?.dataset.pcTip === 'heartSpentHeld' && (tips ? label.dataset.tooltipText === want : !label.dataset.tooltipText) }
+          // A held Self-Care die's tip says the next unlock gives it back; the Bonus Die's, the GM.
+          const tipId = k.startsWith('care') ? 'careSpentHeld' : 'heartSpentHeld'
+          const want = game.i18n.localize(`PUMPKINCOACH.Tip.${tipId}`)
+          return { disabled: input.disabled, checked: input.checked, held: Boolean(label?.classList.contains('pc-die-held')), tip: label?.dataset.pcTip === tipId && (tips ? label.dataset.tooltipText === want : !label.dataset.tooltipText) }
         }
         const boxes = [...el.querySelectorAll('.pc-head input[name^="system.heartDice."]')]
         return {
@@ -783,13 +867,14 @@ try {
       return v && v.held > 0 ? v : null
     }, heldId, { timeout: 10000 })
     p.check(Boolean(freed) && isHeld(heldAgain?.bonus), 'the award turned on redraws her player\'s sheet with no die held; turned off again, the spent Bonus Die is held again', { freed: Boolean(freed), bonus: heldAgain?.bonus })
-    // The GM's own view, award off: nothing held.
+    // The GM's own view, locked: her spent Self-Care die held, the Bonus Die free.
     await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), heldId)
     const gmView = await until(page, (id) => {
       const v = globalThis.__pcHeldView(id)
       return v?.bonus ? v : null
     }, heldId, { timeout: 10000 })
-    p.check(Boolean(gmView) && gmView.held === 0 && gmView.disabled === 0 && gmView.bonus.checked, "the GM's own view of her, the award off, holds no die", gmView && { held: gmView.held, disabled: gmView.disabled })
+    p.check(Boolean(gmView) && isHeld(gmView.care1) && isFree(gmView.bonus) && gmView.bonus.checked && gmView.held === 1 && gmView.disabled === 1,
+      "the GM's own view of her, locked, holds her spent Self-Care die and not the Bonus Die", gmView && { care1: gmView.care1, bonus: gmView.bonus, held: gmView.held, disabled: gmView.disabled })
     await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
     await other.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
     await deleteWithCards(page, heldId)

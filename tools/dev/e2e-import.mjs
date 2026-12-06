@@ -59,12 +59,13 @@ try {
   // The characters as found, before the Build below writes them again: fields an NPC gained since they
   // were built (their Gift Dice, its ticks, Sapped) sit at their starting values, and the characters still
   // read as the book's (rulebook/world-actors.mjs, the legacy seals; docs/design.md, Magic for anyone who
-  // is no Princess).
+  // is no Princess). A caster's Gift Dice are 0 if built before the import read them, else the block's.
   if (charsBefore.length) {
     const asFound = await page.evaluate(async (wa) => {
-      const { characterSealed } = await import(wa)
+      const { characterSealed, giftDiceOfBlock } = await import(wa)
       const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
-      const starting = a => a._source.system.giftDiceGiven === 0 && a._source.system.sapped === false && Object.values(a._source.system.giftDice ?? {}).every(v => v === false)
+      const told = a => giftDiceOfBlock(String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, ''))
+      const starting = a => [0, told(a)].includes(a._source.system.giftDiceGiven) && a._source.system.sapped === false && Object.values(a._source.system.giftDice ?? {}).every(v => v === false)
       return { built: built.length, sealed: built.filter(characterSealed).length, starting: built.filter(starting).length }
     }, wa)
     p.check(asFound.sealed === asFound.built && asFound.starting === asFound.built,
@@ -258,7 +259,7 @@ try {
     return built.length >= want ? built.length : null
   }, read.blocks, { timeout: 30000 })
   const cast = await page.evaluate(async (wa) => {
-    const { characterSealed } = await import(wa)
+    const { characterSealed, giftDiceOfBlock } = await import(wa)
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
     const roots = new Set(built.map(a => a.folder?.folder?.getFlag('pumpkin-coach', 'charactersFolder') ? a.folder.folder.id : null))
     return {
@@ -270,7 +271,10 @@ try {
       pictures: built.filter(a => a.img.startsWith('systems/pumpkin-coach/art/game-icons/') && a.prototypeToken.texture.src === a.img).length,
       unlinked: built.every(a => a.prototypeToken.actorLink === false),
       attacks: built.filter(a => a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize))).length,
-      sealed: built.filter(characterSealed).length
+      sealed: built.filter(characterSealed).length,
+      // A caster's Gift Dice, read from its block (the user's ask, 2026-12-05; world-actors.mjs giftDiceOfBlock).
+      casters: built.filter(a => a._source.system.giftDiceGiven > 0).length,
+      dice: built.filter(a => a._source.system.giftDiceGiven === giftDiceOfBlock(String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, ''))).length
     }
   }, wa)
   p.check(people === read.blocks && cast.npc, `Build makes every stat block a character (${people})`, { people, blocks: read.blocks })
@@ -278,6 +282,7 @@ try {
   p.check(cast.stats === people && cast.pictures === people && cast.unlinked, 'each has HP and a SAVE, an icon for portrait and token, and an unlinked token', cast)
   p.check(cast.attacks >= people - 4, 'nearly every character has an attack with a die', { attacks: cast.attacks, people })
   p.check(cast.sealed === people, "every character's digest matches what was written", cast.sealed)
+  p.check(cast.dice === people && cast.casters >= 1, 'Build gives each caster the Gift Dice its block tells, and the rest none', { casters: cast.casters, dice: cast.dice, people })
   if (charsBefore.length) p.check(cast.ids.join() === charsBefore.join(), 'a rebuild replaced the characters in place, creating none', { before: charsBefore.length, after: cast.ids.length })
 
   // A GM's edit to one character survives a rebuild; with the edit undone, it is the book's again.

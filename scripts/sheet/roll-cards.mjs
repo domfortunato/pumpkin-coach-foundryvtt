@@ -13,9 +13,16 @@ import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
 import { numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
+import { cursesOn } from './cursed.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
+
+/**
+ * The cards that tell the roller's curses (the user's ask, 2026-12-05): a die she rolled, her test,
+ * her attack, her dice, her cast, her help. Never a card about a curse, nor one about what befell her.
+ */
+export const CURSED_CARDS = new Set(['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help'])
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -82,6 +89,20 @@ const curseView = (data, { L, F }) => ({
   line: !data.row ? F('PUMPKINCOACH.Curse.NoRow', { total: data.total ?? '' }) : L(data.had ? 'PUMPKINCOACH.Curse.Had' : 'PUMPKINCOACH.Curse.Ticked')
 })
 
+/** A name the GM's table writes in capitals, as the book prints a curse's, in the card's way: Burnt Toast. */
+const asWord = name => /\p{Ll}/u.test(name) ? name : name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase())
+
+/**
+ * The roller's curses at the roll, as the card's fold (the user's ask, 2026-12-05): "Cursed: Burnt Toast,
+ * Soggy Crust" over each curse's name and what it does (curse-view.mjs curseEffect). Null when none.
+ */
+export const cursedView = (cursed, { F, list }) => {
+  const all = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name)
+  if (!all.length) return null
+  const named = all.map(c => ({ name: asWord(String(c.name)), tip: String(c.tip ?? '') }))
+  return { label: F('PUMPKINCOACH.Sheet.Roll.Cursed', { names: list(named.map(c => c.name)) }), list: named }
+}
+
 /** What a meal line says: the food eaten, or that she had none. */
 const mealLine = (meal, { F, L }) => meal ? F('PUMPKINCOACH.Rest.Ate', { food: meal }) : L('PUMPKINCOACH.Rest.NoFood')
 
@@ -144,6 +165,12 @@ const critHint = (virtue, natural, { L }) => {
  * `has(key)`, and `list(numbers)` joining numbers the language's way.
  */
 export const cardView = (name, data, i18n) => {
+  const view = viewOf(name, data, i18n)
+  const cursed = CURSED_CARDS.has(name) && cursedView(data.cursed, i18n)
+  return cursed ? { ...view, cursed } : view
+}
+
+const viewOf = (name, data, i18n) => {
   const { L, F, list } = i18n
   // A count of dice in the language's plural form: one Heart Die, more Heart Dice.
   const P = i18n.P ?? ((k, n, d = {}) => F(`${k}.other`, { n, ...d }))
@@ -242,6 +269,8 @@ export const cardView = (name, data, i18n) => {
     }
     // A random curse (sheet/curses.mjs): the curse's name and text are the GM's table's, kept as they are.
     case 'curse': return curseView(data, i18n)
+    // A curse shared to the chat from her sheet or the dashboard (sheet/curses.mjs postCurse).
+    case 'curse-shared': return { title: F('PUMPKINCOACH.Curse.SharedTitle', { name: data.name ?? '' }), curse: data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row }), text: data.text ?? '' }
     // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
     // roll (the row's name and words are the GM's table's), first aid, and healing.
     case 'damage': {
@@ -356,6 +385,16 @@ export const rollCard = async (name, data) => {
   return { flavor: html, flag }
 }
 
+/**
+ * A roll card's facts with the roller's curses as they stand at the roll (cursed.mjs), when the card is
+ * one that tells them and she has any: kept on the card, so a curse ended later leaves it as rolled.
+ */
+export const withCursed = (actor, name, data) => {
+  if (!CURSED_CARDS.has(name) || data?.cursed || !actor) return data
+  const cursed = cursesOn(actor)
+  return cursed.length ? { ...data, cursed } : data
+}
+
 /** Who a card speaks as: the actor, as core's ChatMessage.getSpeaker has it. */
 export const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ actor })
 
@@ -377,7 +416,7 @@ export const postCardMessage = async (actor, name, data, flags = {}) => {
  * The message made.
  */
 export const postRollCard = async (actor, roll, name, data, flags = {}) => {
-  const { flavor, flag } = await rollCard(name, data)
+  const { flavor, flag } = await rollCard(name, withCursed(actor, name, data))
   return roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
 }
 
@@ -403,8 +442,11 @@ export const TEXT_BLOCKS_PARTIAL = `${SYSTEM_PATH}/templates/parts/text-blocks.h
 /** The partial that draws the doubles line and its Mishaps on the Gift Dice and spell cards, in each card's own words. */
 export const CHAT_MISHAPS_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-mishaps.hbs`
 
+/** The partial that draws a roll card's Cursed fold (cursedView). */
+export const CHAT_CURSED_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-cursed.hbs`
+
 /** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
-export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL, CHAT_MISHAPS_PARTIAL])
+export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL, CHAT_MISHAPS_PARTIAL, CHAT_CURSED_PARTIAL])
 
 /**
  * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,

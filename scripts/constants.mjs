@@ -38,8 +38,9 @@ export const SETTINGS = {
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',
   /**
-   * The GM's Self-Care award (dashboard's Party page): while on, each player sets her Self-Care Heart
-   * Dice, 0 to 5; turning it on sets every Princess's back to none (sheet/rolls.mjs selfCareOpen).
+   * Self-Care Dice: Unlocked (true) or Locked (dashboard's Party page). Unlocked, each player sets her
+   * Self-Care Heart Dice, 0 to 5, and unlocking sets every Princess's back to none; locked, nobody
+   * changes them, the GM included (sheet/rolls.mjs selfCareOpen). The key keeps its first name.
    */
   selfCareAward: 'self-care-award',
   /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */

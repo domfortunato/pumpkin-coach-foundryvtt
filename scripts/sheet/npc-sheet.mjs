@@ -21,7 +21,7 @@ import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { magicRow, ownerDiceMarks } from './item-rows.mjs'
 import { ROMAN } from './print-layout.mjs'
-import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
+import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
@@ -50,6 +50,7 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
       itemRecharge: editable(itemRecharge),
       itemInto: editable(itemInto),
       curseRoll: editable(curseRoll),
+      curseShare: editable(curseShare),
       extraToggle: editable(NpcSheet.#onExtraToggle),
       openImport
     }

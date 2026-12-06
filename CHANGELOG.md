@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- 2026-12-05: the Game Master's Self-Care toggle on the dashboard's Party page reads "Self-Care Dice: Unlocked" or "Locked". Locked holds the Game Master too: nobody changes a Princess's Self-Care Heart Dice, and a spent one stays spent until the next unlock, which, as before, asks first and sets every Princess's back to 0 for players to set again. The Bonus Die is still the Game Master's to give and give back.
+
+- 2026-12-05: every roll with a die by a cursed Princess or character carries a closed fold, "Cursed: …", naming the curses, each with what it does. A curse never changes a roll by itself. A ticked curse on a sheet has a button that shows it in the chat, its name and whole text, for its owner and the Game Master, and the Game Master can click a curse on the dashboard's Party page to do the same.
+
+- 2026-12-05: when an Ailment makes disadvantage the default of a test or an attack, the dialog says why in a plain sentence, and a Weary Princess whose load made her Weary is told what she carries against her RESOLVE. Another way can still be picked.
+
+- 2026-12-05: a character built from the books whose description gives it Gift Dice ("2 GD", at the start of a paragraph) gets them. Characters built before keep 0 until the tables are built again; a character you edited is kept as it is.
+
+- 2026-12-05: a table drawn from the dashboard privately no longer tells a player which table it was: the card's line now shows them only that it was rolled privately, as Foundry does.
+
+- 2026-12-05: the tick boxes in the system's dialogs, such as Rest and Picnic, are drawn as the sheet's own, without a second tick mark showing in the light colour scheme.
+
 - 2026-12-05: on Foundry 14.368 and 14.369, a page of the Game Master's dashboard asked for while the dashboard is being redrawn waits for the redraw, as it does on later builds, instead of turning at once and coming back marked with the old page.
 
 - 2026-12-05: on Foundry 14.368 and 14.369, a Rulebook page the Game Master hides is hidden from the players. Those builds let every player read every page of the Rulebook, hidden or not.

@@ -14,7 +14,7 @@ import { ImportApp } from '../rulebook/import-app.mjs'
 import { dialogBesideOf, renderSheetFrom } from './host-window.mjs'
 import { postItem, rollD20 as plainD20, rollItem } from './rolls.mjs'
 import { dialogClasses } from './theme.mjs'
-import { rollCurse } from './curses.mjs'
+import { postCurse, rollCurse } from './curses.mjs'
 import { castFrom, intoGrimoire, recharge } from './magic.mjs'
 
 /** A guard: the action needs the sheet to be editable by this user. */
@@ -83,6 +83,11 @@ export function rollD20 () {
 /** A random curse on the GM's Curses table, ticked and told (curses.mjs). */
 export function curseRoll () {
   return rollCurse(this.actor)
+}
+
+/** A ticked curse shown in the chat, its whole text (curses.mjs). */
+export function curseShare (_event, target) {
+  return postCurse(this.actor, Number(target.dataset.row))
 }
 
 /** The import window (rulebook/import-app.mjs), beside the sheet. */

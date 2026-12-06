@@ -86,6 +86,19 @@ try {
     return chip ? { named: chip.textContent.trim().length > 0, skull: Boolean(chip.querySelector('i.fa-skull-crossbones')), tip: Boolean(chip.dataset.tooltipText) } : null
   }, ids[0], { timeout: 10000 })
   p.check(curseChip?.named && curseChip.skull && curseChip.tip, 'a curse on her shows on the Party page beside the Ailments, named, with a skull and what it does as its tip', curseChip)
+  // The GM's click on the chip shows the curse in the chat (the user's ask, 2026-12-05): its card,
+  // spoken as her, with the curse's name. The card is deleted after.
+  const curseBefore = await markMessages(page)
+  await win.locator(`tr[data-actor-id="${ids[0]}"] button.pc-party-curse[data-curse="1"]`).click()
+  const curseCard = await until(page, ({ id, before }) => {
+    const m = game.messages.contents.find(m => !before.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'curse-shared')
+    if (!m) return null
+    const box = document.createElement('div')
+    box.innerHTML = m.content
+    return { id: m.id, speaker: m.speaker.actor === id, named: Boolean(box.querySelector('.pc-chat-curse-shared strong')?.textContent.trim()) }
+  }, { id: ids[0], before: curseBefore }, { timeout: 10000 })
+  if (curseCard) p.cleanup(() => page.evaluate((mid) => game.messages.get(mid)?.delete(), curseCard.id))
+  p.check(curseCard?.speaker && curseCard.named, 'a click on a curse chip shows the curse in the chat, spoken as her, named', curseCard)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [] }), ids[0])
   await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] .pc-party-curse`), ids[0], { timeout: 10000 })
 
@@ -137,6 +150,13 @@ try {
     if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
   }, awardSince))
   await win.locator('#pc-party-self-care[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  // The toggle's words (the user's, 2026-12-05): "Self-Care Dice: Locked" with a lock, "Unlocked" with it open.
+  const careLabel = () => page.evaluate(() => {
+    const b = document.querySelector('#pc-party-self-care')
+    return { text: b?.textContent.trim(), open: Boolean(b?.querySelector('i.fa-lock-open')), shut: Boolean(b?.querySelector('i.fa-lock')) }
+  })
+  const lockedLabel = await careLabel()
+  const lockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOff'))
   const awardBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
@@ -146,13 +166,17 @@ try {
     const card = game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care'))
     return reset && card ? { reset, card } : null
   }, { ids, before: awardBefore }, { timeout: 10000 })
-  p.check(Boolean(awarded), "the Self-Care award on, asked once, sets every Princess's Self-Care dice back to 0 and posts its card", awarded)
+  p.check(Boolean(awarded), "Self-Care Dice unlocked, asked once, set every Princess's Self-Care dice back to 0 and post their card", awarded)
   await win.locator('#pc-party-self-care[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const unlockedLabel = await careLabel()
+  const unlockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOn'))
+  p.check(lockedLabel.text === lockedWant && lockedLabel.shut && !lockedLabel.open && unlockedLabel.text === unlockedWant && unlockedLabel.open,
+    'the toggle reads Self-Care Dice: Locked with a lock, and Unlocked with the lock open', { lockedLabel, unlockedLabel })
   const offBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
   const ended = await until(page, (before) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
     game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
-  p.check(ended, 'the Self-Care award off, with no question, posts its card', ended)
+  p.check(ended, 'Self-Care Dice locked, with no question, post their card', ended)
 
   // The marching order, and a note.
   const moved = await page.evaluate(async ({ app, ids }) => {

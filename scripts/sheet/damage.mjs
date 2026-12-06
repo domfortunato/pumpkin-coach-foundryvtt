@@ -23,6 +23,7 @@ import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
+import { WEARY_FLAG } from '../encumbrance.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -40,12 +41,20 @@ export const damageOn = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.dama
 
 /**
  * The Ailments that weigh on the Virtues given, hers: `keys` the Virtues so weighed on, `html` a line
- * for a roll's dialog saying why disadvantage is its default. Nothing while the feature is off.
+ * for a roll's dialog saying why disadvantage is its default (the maintainer's ruling, 2026-12-05:
+ * the default, never forced, and the reason told): the Ailment, and for a Weary her load ticked, what
+ * she carries against her RESOLVE (encumbrance-hooks.mjs). Nothing while the feature is off.
  */
 export const ailmentHint = (actor, virtues) => {
   if (!damageOn()) return { keys: [], html: '' }
   const keys = virtues.filter(v => ailmentFor(AILMENT_OF, actor.system.ailments, v))
-  const lines = keys.map(v => `<p class="pc-hint pc-ailing"><i class="fa-solid fa-face-dizzy" aria-hidden="true"></i> ${esc(F('PUMPKINCOACH.Sheet.Roll.Ailing', { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${AILMENT_OF[v]}`), virtue: L(`PUMPKINCOACH.Sheet.Virtue.${v}`) }))}</p>`)
+  const load = actor.system.load
+  const lines = keys.map(v => {
+    const words = { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${AILMENT_OF[v]}`), virtue: L(`PUMPKINCOACH.Sheet.Virtue.${v}`) }
+    const fromLoad = AILMENT_OF[v] === 'weary' && actor.getFlag?.(FLAG_SCOPE, WEARY_FLAG) && load?.over
+    const text = fromLoad ? F('PUMPKINCOACH.Sheet.Roll.AilingLoad', { ...words, load: load.load, limit: load.limit }) : F('PUMPKINCOACH.Sheet.Roll.Ailing', words)
+    return `<p class="pc-hint pc-ailing"><i class="fa-solid fa-face-dizzy" aria-hidden="true"></i> ${esc(text)}</p>`
+  })
   return { keys, html: lines.join('') }
 }
 

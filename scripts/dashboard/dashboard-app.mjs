@@ -22,6 +22,7 @@ import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
+import { postCurse } from '../sheet/curses.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -72,6 +73,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       partyBulk: Dashboard.#onPartyBulk,
       fileParty: Dashboard.#onFileParty,
       selfCare: Dashboard.#onSelfCare,
+      postCurse: Dashboard.#onPostCurse,
       rollDamage: Dashboard.#onRollDamage
     }
   }
@@ -376,6 +378,12 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   static async #onSelfCare (_event, target) {
     await this.#whileDisabled(target, () => this.party.toggleSelfCare())
+  }
+
+  /** A curse chip on the Party page: the curse shown in the chat (the user's ask, 2026-12-05; sheet/curses.mjs). */
+  static async #onPostCurse (_event, target) {
+    const actor = game.actors.get(target.closest('[data-actor-id]')?.dataset.actorId)
+    await this.#whileDisabled(target, () => postCurse(actor, Number(target.dataset.curse)))
   }
 
   _getFrameButtons (options) {

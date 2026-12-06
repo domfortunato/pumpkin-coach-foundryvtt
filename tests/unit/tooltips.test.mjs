@@ -21,9 +21,9 @@ test('every tip on the sheet has a text, and every text its arguments', () => {
   const tips = new Map()
   for (const html of templates) {
     for (const tag of html.match(/<[^>]*data-pc-tip="[^"]+"[^>]*>/g) ?? []) {
-      const id = tag.match(/data-pc-tip="([^"]+)"/)[1]
+      // A tag may carry a tip in each branch of an {{#if}} (a held Heart Die's, header.hbs).
       const args = [...tag.matchAll(/data-pc-arg-([a-z]+)=/g)].map(m => m[1]).sort()
-      tips.set(id, args)
+      for (const [, id] of tag.matchAll(/data-pc-tip="([^"]+)"/g)) tips.set(id, args)
     }
   }
   expect(tips.size).toBeGreaterThan(10)

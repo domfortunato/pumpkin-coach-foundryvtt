@@ -327,15 +327,16 @@ export class PartyPage {
   }
 
   /**
-   * The GM's Self-Care award (the maintainer's ruling, 2026-12-04). On (it asks first): every
-   * Princess's Self-Care Heart Dice go back to 0, spent or not, then players may set up to 5. Off:
-   * they are locked. Each tells the table in a public card. The award's new state, or null when
-   * nothing happened.
+   * Self-Care Dice, Unlocked or Locked (the maintainer's ruling, 2026-12-04; the user's words and the
+   * GM locked too, 2026-12-05). Unlocking (it asks first): every Princess's Self-Care Heart Dice go
+   * back to 0, spent or not, then players may set up to 5. Locking: nobody changes them, and a spent
+   * one stays spent. Each tells the table in a public card. The new state (true unlocked), or null
+   * when nothing happened.
    */
   async toggleSelfCare ({ confirmed = false } = {}) {
     if (!game.user.isGM || !mayWriteWorld()) return null
     const on = !selfCareOpen()
-    if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.SelfCare.Label'), L('PUMPKINCOACH.SelfCare.Confirm'))) return null
+    if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.SelfCare.ConfirmTitle'), L('PUMPKINCOACH.SelfCare.Confirm'))) return null
     if (on) {
       // Every Princess, filed in the Party folder or not; the card tells it, so the change log keeps quiet.
       const reset = game.actors.filter(a => a.type === 'character' && (selfCareOf(a._source.system) > 0 || CARE_HEART.some(k => a._source.system.heartDice?.[k])))

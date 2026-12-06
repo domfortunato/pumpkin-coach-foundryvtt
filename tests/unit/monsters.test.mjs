@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
 import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
 import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
-import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest } from '../../scripts/rulebook/world-actors.mjs'
+import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest, giftDiceOfBlock } from '../../scripts/rulebook/world-actors.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
@@ -142,6 +142,20 @@ test('a stat block as an NPC: stats, notes, one weapon per attack, an unlinked t
 test('a character\'s notes keep an apostrophe as it is: built notes are hashed (digest.mjs escapeBuilt)', () => {
   const row = { name: 'Mug', hp: 1, save: 5, armor: 0, attack: 'Slosh (d4)', description: 'The cook\'s "own" mug.' }
   expect(characterData(row, { img: '', words }).system.notes).toBe('<p><strong>Attack:</strong> Slosh (d4)</p><p>The cook\'s &quot;own&quot; mug.</p>')
+})
+
+test('a caster\'s Gift Dice: a paragraph opening with a count and GD, held to four; else none', () => {
+  expect(giftDiceOfBlock('Stirs the soup.\n2 GD--Can cast Whisk or Sieve.')).toBe(2)
+  expect(giftDiceOfBlock('three GD: can cast Ladle.')).toBe(3)
+  expect(giftDiceOfBlock('1 Gift Die, can cast Spoon.')).toBe(1)
+  expect(giftDiceOfBlock('9 GD--Can cast everything.')).toBe(4)
+  expect(giftDiceOfBlock('Keeps a whisk with 2 GD in her apron.')).toBe(0)
+  expect(giftDiceOfBlock('20 GDP of crumbs.')).toBe(0)
+  expect(giftDiceOfBlock('')).toBe(0)
+  expect(giftDiceOfBlock(undefined)).toBe(0)
+  const row = { name: 'Kitchen Witch', hp: 4, save: 9, armor: 0, attack: 'Ladle (d4)', description: 'Hums.\n2 GD--Can cast Whisk.' }
+  expect(characterData(row, { img: '', words }).system.giftDiceGiven).toBe(2)
+  expect(characterData({ ...row, description: 'Hums.' }, { img: '', words }).system.giftDiceGiven).toBe(0)
 })
 
 test('character keys: the adventure and the name, a second of the same name numbered', () => {

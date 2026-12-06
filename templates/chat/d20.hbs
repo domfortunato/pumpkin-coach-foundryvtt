@@ -3,4 +3,5 @@
   <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.D20Title"}}</h3>
   {{#unless plain}}<p class="pc-chat-line">{{modeLabel}}</p>{{/unless}}
   {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}
+  {{> "systems/pumpkin-coach/templates/parts/chat-cursed.hbs"}}
 </div>

@@ -117,8 +117,10 @@
 .pc-sheet input[type="number"]::-webkit-outer-spin-button, .pc-sheet input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pc-sheet input:focus, .pc-sheet select:focus { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
 .pc-sheet select option { background: var(--pc-paper-color); color: var(--pc-ink); }
-/* Checkboxes drawn by the sheet (Air Bladder's): a square in the theme's colour, an ink tick. */
-.pc-sheet input[type="checkbox"] {
+/* Checkboxes drawn by the sheet (Air Bladder's): a square in the theme's colour, an ink tick. The
+   system's themed dialogs draw the same (the user's report, 2026-12-05: core's box in the Rest and
+   Picnic dialogs showed two ticks in the light scheme). */
+.pc-sheet input[type="checkbox"], .pc-themed input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
@@ -137,9 +139,9 @@
    paper (the user's report, 2026-12-02). The sheet draws its own box and tick, so neither is wanted. */
 /* Core sets the shadow's variable on each field itself, so it is cleared there, not on the sheet. */
 .pc-sheet input, .pc-sheet select, .pc-sheet textarea { --input-box-shadow: none; }
-.pc-sheet input[type="checkbox"]::before { content: none; }
-.pc-sheet input[type="checkbox"]:checked { background: var(--pc-accent); }
-.pc-sheet input[type="checkbox"]:checked::after {
+.pc-sheet input[type="checkbox"]::before, .pc-themed input[type="checkbox"]::before { content: none; }
+.pc-sheet input[type="checkbox"]:checked, .pc-themed input[type="checkbox"]:checked { background: var(--pc-accent); }
+.pc-sheet input[type="checkbox"]:checked::after, .pc-themed input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
   left: 4px;
@@ -151,8 +153,8 @@
   transform: rotate(45deg);
   pointer-events: none;
 }
-.pc-sheet input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
-.pc-sheet input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
+.pc-sheet input[type="checkbox"]:focus-visible, .pc-themed input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 4px var(--pc-accent); }
+.pc-sheet input[type="checkbox"]:disabled, .pc-themed input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
 
 /* The head: Air Bladder's grid, the portrait beside four fixed rows, the portrait 140px (180px from the
    user's ask of 2026-12-01; made smaller in layout A', 2026-12-04, to make room for ten Heart Dice). It is the Virtues page's (the
@@ -686,7 +688,11 @@
    ticked curses follow it as chips, hidden while it is open. */
 .pc-sheet .pc-curses-fold[open] > summary { margin-bottom: 6px; }
 .pc-curses { display: flex; flex-direction: column; }
-.pc-curse { padding: 6px 0; }
+.pc-curse { position: relative; padding: 6px 0; }
+/* A ticked curse's button that shows it in the chat (curses.hbs), at the row's right, clear of the tick's label. */
+.pc-sheet .pc-curse:has(.pc-curse-share) .pc-curse-box, .pc-npc .pc-curse:has(.pc-curse-share) .pc-curse-box { padding-right: 30px; }
+.pc-sheet .pc-curse-share, .pc-npc .pc-curse-share { position: absolute; top: 6px; right: 0; width: 26px; height: 22px; min-height: 0; margin: 0; padding: 0; border: none; background: transparent; box-shadow: none; color: var(--pc-ink); font-size: 15px; line-height: 22px; text-align: center; cursor: pointer; }
+.pc-sheet .pc-curse-share:hover, .pc-npc .pc-curse-share:hover, .pc-sheet .pc-curse-share:focus-visible, .pc-npc .pc-curse-share:focus-visible { box-shadow: none; filter: drop-shadow(0 0 3px var(--pc-accent)) drop-shadow(0 0 6px var(--pc-accent)); }
 .pc-curse ~ .pc-curse { border-top: 1px solid var(--pc-rule); }
 .pc-sheet .pc-curse-text, .pc-npc .pc-curse-text { margin: 2px 0 0 30px; font-family: var(--pc-body); font-size: 15px; line-height: 1.4; color: var(--pc-ink); }
 .pc-sheet .pc-curse-box, .pc-npc .pc-curse-box { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; display: flex; cursor: pointer; }
@@ -1023,6 +1029,12 @@
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }
 .pc-chat .pc-hint { color: var(--pc-ink-soft); }
+/* A roll card's Cursed fold (the user's ask, 2026-12-05): the roller's curses named in its summary, what
+   each does inside; and the line saying an Ailment made a test roll with disadvantage. */
+.pc-chat .pc-chat-cursed { margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--pc-accent); border-radius: 3px; background: var(--pc-field); font-size: 14px; }
+.pc-chat .pc-chat-cursed > summary { cursor: pointer; font-weight: 700; }
+.pc-chat .pc-chat-cursed ul { margin: 4px 0 0; padding-left: 18px; }
+.pc-chat .pc-chat-cursed li { margin: 0 0 2px; }
 .pc-chat .pc-chat-item-head { display: flex; align-items: center; gap: 8px; }
 .pc-chat .pc-chat-item-head .pc-chat-title { flex: 1; }
 .pc-chat .pc-chat-item-img { width: 36px; height: 36px; border: none; border-radius: 4px; object-fit: cover; }
@@ -1147,7 +1159,9 @@
 .pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
 .pc-dashboard .pc-party-ailment { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border: 1px solid var(--pc-failure); border-radius: 8px; color: var(--pc-failure); font-size: 12px; font-weight: 700; line-height: 18px; }
 /* A curse beside the Ailments: the sheet's skull, dashed so the two read apart. */
-.pc-dashboard .pc-party-curse { border-style: dashed; cursor: help; }
+/* A curse chip is a button: the GM's click shows the curse in the chat (party.mjs postCurse). */
+.pc-dashboard .pc-party-curse { width: auto; height: auto; min-height: 0; background: transparent; box-shadow: none; font-family: inherit; border-style: dashed; cursor: pointer; }
+.pc-dashboard .pc-party-curse:hover, .pc-dashboard .pc-party-curse:focus-visible { background: var(--pc-soft); box-shadow: none; }
 .pc-dashboard .pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
 .pc-dashboard .pc-tone-warn { color: var(--pc-warn); font-weight: 700; }
 

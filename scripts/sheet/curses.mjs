@@ -8,11 +8,11 @@
  * curses fold among them, loaded at init.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
-import { rollOnTable, worldServices } from '../rulebook/world-rows.mjs'
-import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
+import { rollOnTable } from '../rulebook/world-rows.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
-import { postRollCard } from './roll-cards.mjs'
+import { CURSE_EFFECTS as EFFECTS, cursesOn, curseRows, unnamedCurse } from './cursed.mjs'
+import { postCardMessage, postRollCard } from './roll-cards.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
 
 /** The fold both actor sheets draw, a partial named by its path. */
@@ -34,11 +34,7 @@ export const SHEET_PARTIALS = [
 /** Loaded at init, so the sheets' templates find the partials. */
 export const loadSheetPartials = () => foundry.applications.handlebars.loadTemplates(SHEET_PARTIALS)
 
-/** The catalogue's reading of which sentences of each book row say what the curse does. */
-const EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}
-
-/** The GM's Curses rows, or null while the table is not built. */
-export const curseRows = () => worldServices().rows(CURSE_TABLE)
+export { curseRows }
 
 /** A curse's name in this world: the GM's row's, else "Curse N". */
 export const curseName = (row, rows = curseRows()) => {
@@ -53,7 +49,7 @@ export const curseName = (row, rows = curseRows()) => {
  */
 export const cursesView = (actor, { editable, npc = false } = {}) => {
   const rows = curseRows()
-  const list = curseList(rows, actor._source.system.curses, n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n }), EFFECTS)
+  const list = curseList(rows, actor._source.system.curses, unnamedCurse, EFFECTS)
   const names = curseNames(list)
   const joined = game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
   return {
@@ -71,9 +67,7 @@ export const cursesView = (actor, { editable, npc = false } = {}) => {
  * Her curses as the dashboard's chips (the maintainer's ask, 2026-12-04): each ticked curse's name and
  * what it does (its tooltip), in row order. `rows` the GM's table's, looked up once for the whole party.
  */
-export const curseChips = (actor, rows = curseRows()) =>
-  curseList(rows, actor._source?.system?.curses ?? actor.system?.curses, n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n }), EFFECTS)
-    .filter(c => c.checked).map(({ row, name, tip }) => ({ row, name, tip }))
+export const curseChips = cursesOn
 
 /** A sheet's ticks write through here, not the form (they have no name): the box's row, ticked or not. */
 export const bindCurseTicks = (sheet) => {
@@ -116,4 +110,18 @@ export const rollCurse = async actor => {
     await postRollCard(actor, roll, 'curse', data, { roll: { kind: 'curse' } })
     return data
   }))
+}
+
+/**
+ * Share one of her curses to the chat (the user's ask, 2026-12-05): its name and whole text, the GM's
+ * table's, on a card spoken as her, at the poster's message mode. From the curse fold of her sheet (her
+ * owner or a GM) and from the dashboard's chips (the GM). Only a curse ticked on her, and only while
+ * the table has its row.
+ */
+export const postCurse = async (actor, row) => {
+  if (!actor || !(actor.isOwner || game.user.isGM)) return null
+  if (!tickedRows(actor._source.system.curses).includes(row)) return null
+  const hit = (curseRows() ?? []).find(r => Number(r.range?.[0]) === row)
+  if (!hit) return null
+  return postCardMessage(actor, 'curse-shared', { name: actor.name, row, curse: hit.name ?? '', text: hit.description ?? '' })
 }

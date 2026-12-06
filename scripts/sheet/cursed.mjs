@@ -1,0 +1,28 @@
+/* global game */
+/**
+ * A character's ticked curses as they stand, in the GM's own words (curse-view.mjs): the dashboard's
+ * chips, and the roll cards' Cursed fold (the user's ask, 2026-12-05: a roll by a cursed character
+ * says so, each curse with what it does, rather than any curse changing the roll; roll-cards.mjs).
+ * Its own module so that the cards and the sheets' curse code (curses.mjs, which posts cards) can both
+ * read it.
+ */
+import { worldServices } from '../rulebook/world-rows.mjs'
+import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
+import { CURSE_TABLE, curseList } from './curse-view.mjs'
+
+/** The catalogue's reading of which sentences of each book row say what the curse does. */
+export const CURSE_EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}
+
+/** The GM's Curses rows, or null while the table is not built. */
+export const curseRows = () => worldServices().rows(CURSE_TABLE)
+
+/** A ticked row the table no longer has, by its number: "Curse N". */
+export const unnamedCurse = n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', { n })
+
+/**
+ * The actor's ticked curses, each { row, name, tip }: its name and what it does, in row order. `rows`
+ * the GM's table's, looked up once when a caller has many actors.
+ */
+export const cursesOn = (actor, rows = curseRows()) =>
+  curseList(rows, actor?._source?.system?.curses ?? actor?.system?.curses, unnamedCurse, CURSE_EFFECTS)
+    .filter(c => c.checked).map(({ row, name, tip }) => ({ row, name, tip }))

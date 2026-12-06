@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, tableGroups, usesTotal } from '../../scripts/dashboard/rows.mjs'
 import { TABLES, specKey } from '../../scripts/rulebook/catalogue.mjs'
 
@@ -70,5 +70,28 @@ describe('the Tables page', () => {
     const groups = tableGroups([{ id: 'y', name: 'Spoons', flags: {} }])
     expect(groups.creation).toEqual([])
     expect(groups.market).toEqual([])
+  })
+})
+
+describe('a dashboard draw card', () => {
+  afterEach(() => { delete globalThis.game; delete globalThis.foundry })
+  // A rendered card as the hook sees it: its flag, whether this reader may see it, and its flavor line.
+  const drawn = visible => {
+    const line = { textContent: 'rolled privately' }
+    const message = { isContentVisible: visible, getFlag: (_scope, key) => key === 'tableDraw' ? { name: 'Pantry Draws', n: 1 } : null }
+    return { line, message, html: { querySelector: sel => sel === '.flavor-text' ? line : null } }
+  }
+
+  test("its line names the table in the reader's words only to a reader who may see the draw", async () => {
+    // The module defines a window class at its top, so a stand-in base is there before it loads.
+    globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } }
+    const { bindDrawCard } = await import('../../scripts/dashboard/tables.mjs')
+    globalThis.game = { i18n: { format: (k, d) => `${k}: ${d.name}` } }
+    const hidden = drawn(false)
+    bindDrawCard(hidden.message, hidden.html)
+    expect(hidden.line.textContent).toBe('rolled privately')
+    const shown = drawn(true)
+    bindDrawCard(shown.message, shown.html)
+    expect(shown.line.textContent).toBe('TABLE.DrawFlavor: Pantry Draws')
   })
 })

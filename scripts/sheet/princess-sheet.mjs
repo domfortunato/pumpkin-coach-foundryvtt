@@ -30,7 +30,7 @@ import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { ROMAN, diceBoxes, heartBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
-import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, selfCareSettable, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
@@ -50,7 +50,7 @@ import { bindCurseTicks, cursesView } from './curses.mjs'
 import { bindArmorBox, resetArmor, stepArmor, stepHp } from './number-steps.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
-import { curseRoll, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
+import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 import { magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
 import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
@@ -70,11 +70,12 @@ const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 /** The pages a viewer with Limited permission does not see. */
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
 /**
- * The Heart Dice a player may not give back by hand while the GM's Self-Care award is off (the
- * maintainer's ruling, 2026-12-04): spent, they are drawn disabled (#heartGroups), and a crafted
+ * The Heart Dice nobody gives back by hand while Self-Care Dice are locked: her Self-Care dice, for
+ * the GM too (the user's ruling, 2026-12-05), and her Bonus Die, for a player (the GM gives it; the
+ * maintainer's ruling, 2026-12-04). Spent, they are drawn disabled (#heartGroups), and a crafted
  * form's untick is refused (#guardHeartDice).
  */
-const HELD_HEART = [BONUS_HEART, ...CARE_HEART]
+const heldHeart = () => game.user.isGM ? CARE_HEART : [BONUS_HEART, ...CARE_HEART]
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -137,6 +138,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Its Encumbered chip opens the Purse, where her things are (encumbrance.mjs).
       openPurse: PrincessSheet.#onOpenPurse,
       curseRoll: editable(curseRoll),
+      curseShare: editable(curseShare),
       // The portrait picker and its die (portraits/; Air Bladder's, ported).
       editPortrait: editable(PrincessSheet.#onEditPortrait),
       rollPortrait: editable(PrincessSheet.#onRollPortrait),
@@ -335,11 +337,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       heartDice: this.#heartGroups(source),
       // The GM gives or takes the Bonus Die; a player sees it only once given.
       bonus: { has: hasBonus(source), gm: game.user.isGM && this.isEditable },
-      // Her Self-Care dice: set by her player while the GM's award is on, then locked; a GM always.
+      // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too.
       selfCare: {
         count: selfCareOf(source),
         max: MAX_SELF_CARE,
-        locked: !selfCareSettable(),
+        locked: !selfCareOpen(),
         show: !limited && (selfCareOf(source) > 0 || selfCareOpen() || game.user.isGM)
       },
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
@@ -543,23 +545,29 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * Her Heart Dice boxes in their three groups (print-layout.mjs heartBoxes, over dice-track.mjs
    * heartSources): each `{ key, label, checked }`, her Gift's extra Level die marked `fromGift` (drawn
-   * with a lock), and a spent Bonus or Self-Care die marked `held` for a player while the GM's award
-   * is off: drawn disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04). A
-   * disabled box is left out of the form's submit, so it can never send an untick; #guardHeartDice
-   * still holds a crafted form.
+   * with a lock), and a spent die of heldHeart's marked `held` while Self-Care Dice are locked: drawn
+   * disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04; the GM held too for
+   * Self-Care dice, the user's, 2026-12-05). A held Self-Care die is marked `careHeld` too, for its own
+   * tip: the GM's next unlock gives it back, where the Bonus Die's says the GM does. A disabled box is
+   * left out of the form's submit, so it can never send an untick; #guardHeartDice still holds a
+   * crafted form.
    */
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
-    const holding = !selfCareSettable()
-    const mark = b => ({ ...b, fromGift: b.key === 'extraHeart', held: holding && b.checked && HELD_HEART.includes(b.key) })
+    const holding = selfCareOpen() ? [] : heldHeart()
+    const mark = b => {
+      const held = b.checked && holding.includes(b.key)
+      return { ...b, fromGift: b.key === 'extraHeart', held, careHeld: held && CARE_HEART.includes(b.key) }
+    }
     return { level: groups.level.map(mark), bonus: groups.bonus.map(mark), care: groups.care.map(mark) }
   }
 
   /**
    * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
-   * submit of the form, so only a count that differs from hers is a change; a player's while the GM's
-   * award is off is dropped (a crafted form included). A count lowered takes the ticks past it with
-   * it. While the award is off, a player may not untick a spent Bonus or Self-Care die. Returns
+   * submit of the form, so only a count that differs from hers is a change; anyone's while Self-Care
+   * Dice are locked is dropped, the GM's too (the user's ruling, 2026-12-05), a crafted form included.
+   * A count lowered takes the ticks past it with it. While locked, nobody unticks a spent Self-Care
+   * die, and a player not a spent Bonus Die (heldHeart). Returns
    * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
    * out that differs from hers, or a refused untick. The count follows the rule both sheets share
    * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
@@ -573,7 +581,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       sent: foundry.utils.getProperty(submitData, 'system.selfCare'),
       stored: selfCareOf(stored),
       max: MAX_SELF_CARE,
-      allowed: selfCareSettable(),
+      allowed: selfCareOpen(),
       keys: CARE_HEART
     })
     if (plan?.drop) {
@@ -583,8 +591,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
       for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
     }
-    if (game.user.isGM || selfCareOpen()) return refused
-    for (const k of HELD_HEART) {
+    if (selfCareOpen()) return refused
+    for (const k of heldHeart()) {
       const path = `system.heartDice.${k}`
       if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) {
         foundry.utils.deleteProperty(submitData, path)

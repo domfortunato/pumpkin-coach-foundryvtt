@@ -10,4 +10,5 @@
   {{#each lines}}<p class="pc-chat-line pc-chat-spent">{{this}}</p>{{/each}}
 {{> "systems/pumpkin-coach/templates/parts/chat-mishaps.hbs" doubles=(localize "PUMPKINCOACH.Magic.Doubles" faces=doubled) noTable=(localize "PUMPKINCOACH.Magic.MishapNoTable")}}
   {{#each sappedLines}}<p class="pc-chat-line pc-chat-sapped">{{this}}</p>{{/each}}
+  {{> "systems/pumpkin-coach/templates/parts/chat-cursed.hbs"}}
 </div>
