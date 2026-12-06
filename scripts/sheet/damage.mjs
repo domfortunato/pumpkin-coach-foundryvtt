@@ -22,7 +22,7 @@ import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
-import { dialogClasses } from './theme.mjs'
+import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
 import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
@@ -42,6 +42,18 @@ export const HEAL_APPLIED = 'healApplied'
 export const damageOn = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.damage))
 
 /**
+ * The warning glyph of every Ailment's line in a roll's dialog (the user's pick of a live trial,
+ * 2026-12-06: one fantasy warning for them all, Font Awesome's, shipped with Foundry).
+ */
+const AILING_ICON = 'fa-solid fa-shield-exclamation'
+
+/**
+ * A warning line in a dialog: the glyph, then the words, escaped, on the glowing strip both warnings
+ * share (`pc-ailing`, styles/princess-sheet.css; upright, never a hint's italics).
+ */
+const warningLine = (icon, text) => `<p class="pc-ailing"><i class="${icon}" aria-hidden="true"></i><span>${esc(text)}</span></p>`
+
+/**
  * The Ailments that weigh on the Virtues given, hers: `keys` the Virtues so weighed on, `html` a line
  * for a roll's dialog saying why disadvantage is its default (the maintainer's ruling, 2026-12-05:
  * the default, never forced, and the reason told): the Ailment, and for a Weary her load ticked, what
@@ -55,14 +67,17 @@ export const ailmentHint = (actor, virtues) => {
     const words = { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${AILMENT_OF[v]}`), virtue: L(`PUMPKINCOACH.Sheet.Virtue.${v}`) }
     const fromLoad = AILMENT_OF[v] === 'weary' && actor.getFlag?.(FLAG_SCOPE, WEARY_FLAG) && load?.over
     const text = fromLoad ? F('PUMPKINCOACH.Sheet.Roll.AilingLoad', { ...words, load: load.load, limit: load.limit }) : F('PUMPKINCOACH.Sheet.Roll.Ailing', words)
-    return `<p class="pc-hint pc-ailing"><i class="fa-solid fa-face-dizzy" aria-hidden="true"></i> ${esc(text)}</p>`
+    return warningLine(AILING_ICON, text)
   })
   return { keys, html: lines.join('') }
 }
 
-/** A line for the Gift Dice and casting dialogs while she has a Trauma marked: a reminder, never a refusal. */
+/**
+ * A line for the Gift Dice and casting dialogs while she has a Trauma marked: a reminder, never a
+ * refusal, under its own broken heart on the Ailments' warning strip.
+ */
 export const traumaHint = actor => damageOn() && TRAUMA.some(k => actor.system.trauma?.[k])
-  ? `<p class="pc-hint pc-ailing"><i class="fa-solid fa-heart-crack" aria-hidden="true"></i> ${esc(L('PUMPKINCOACH.Sheet.Roll.TraumaHint'))}</p>`
+  ? warningLine('fa-solid fa-heart-crack', L('PUMPKINCOACH.Sheet.Roll.TraumaHint'))
   : ''
 
 /** The Princesses, by name. */
@@ -172,7 +187,7 @@ const askDamageTargets = async ({ amount, from } = {}) => {
     window: { title: F('PUMPKINCOACH.Damage.PickTitle', { amount }) },
     ...dialogBesideOf(from),
     classes: dialogClasses(null, 'pc-damage-dialog'),
-    content: `<p>${esc(L('PUMPKINCOACH.Damage.PickAsk'))}</p><div class="pc-damage-targets">${damageListHtml(now)}</div>${howFields()}`,
+    content: `${dialogLead(L('PUMPKINCOACH.Damage.PickAsk'), 'fa-solid fa-burst')}<div class="pc-damage-targets">${damageListHtml(now)}</div>${howFields()}`,
     render: (_event, dialog) => bindDamageList(dialog.element.querySelector('.pc-damage-targets')),
     rejectClose: false,
     ok: { label: 'PUMPKINCOACH.Damage.Apply', icon: 'fa-solid fa-burst' }
@@ -316,7 +331,7 @@ export const firstAid = async (actor, { from } = {}) => {
     window: { title: F('PUMPKINCOACH.FirstAid.Title', { name: actor.name }) },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor),
-    content: `<p>${esc(L('PUMPKINCOACH.FirstAid.Ask'))}</p>` +
+    content: dialogLead(L('PUMPKINCOACH.FirstAid.Ask'), 'fa-solid fa-kit-medical') +
       (helpers.length ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.FirstAid.Who'))}</label><div class="form-fields"><select name="helper">${options}</select></div></div>` : `<p class="pc-hint">${esc(L('PUMPKINCOACH.FirstAid.NoHelper'))}</p>`) +
       `<div class="form-group"><label class="checkbox"><input type="checkbox" name="kit"> ${esc(L('PUMPKINCOACH.FirstAid.Kit'))}</label></div>`,
     rejectClose: false,

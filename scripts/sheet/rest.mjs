@@ -18,7 +18,7 @@ import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
 import { pickerField } from './rolls.mjs'
 import { bindDicePickers } from './dice-picker.mjs'
-import { dialogClasses } from './theme.mjs'
+import { dialogClasses, dialogLead } from './theme.mjs'
 import { spoilGoodies } from './goodies.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
@@ -77,7 +77,7 @@ export const restPrincess = async (actor, { from } = {}) => {
   if (!actor?.isOwner) return null
   const answer = await ask(actor, {
     title: F('PUMPKINCOACH.Rest.Title', { name: actor.name }),
-    content: `<p>${esc(L('PUMPKINCOACH.Rest.Ask'))}</p>${ailmentBox(actor)}`,
+    content: dialogLead(L('PUMPKINCOACH.Rest.Ask'), 'fa-solid fa-bed') + ailmentBox(actor),
     label: 'PUMPKINCOACH.Rest.Button',
     icon: 'fa-solid fa-bed',
     from
@@ -125,7 +125,7 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     : `<p>${esc(L('PUMPKINCOACH.Picnic.NoDiceAsk'))}</p>`
   const answer = await ask(actor, {
     title: F('PUMPKINCOACH.Picnic.Title', { name: actor.name }),
-    content: `<p>${esc(L('PUMPKINCOACH.Picnic.Ask'))}</p>${diceField}${ailmentBox(actor)}`,
+    content: dialogLead(L('PUMPKINCOACH.Picnic.Ask'), 'fa-solid fa-sandwich') + diceField + ailmentBox(actor),
     label: 'PUMPKINCOACH.Picnic.Button',
     icon: 'fa-solid fa-sandwich',
     from

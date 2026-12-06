@@ -466,7 +466,10 @@ try {
         order: buttons.map(b => b.dataset.action).join(','),
         worded: buttons.length > 0 && buttons.every(b => b.textContent.trim() === game.i18n.localize(`PUMPKINCOACH.Sheet.Roll.${b.dataset.action}`)),
         preset: buttons.find(b => b.hasAttribute('autofocus'))?.dataset.action ?? null,
-        submits: buttons.filter(b => b.type === 'submit').map(b => b.dataset.action).join(',')
+        submits: buttons.filter(b => b.type === 'submit').map(b => b.dataset.action).join(','),
+        // No Ailment weighs on a plain d20: none of its ways glows.
+        glowing: buttons.filter(b => b.classList.contains('pc-ailing-default')).length,
+        lead: document.querySelector('.application.pc-dialog .dialog-content > .pc-callout')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Roll.D20Ask')
       }
     })
     const card = await withDice(page, uniform, async () => {
@@ -494,9 +497,10 @@ try {
     await page.evaluate((mode) => game.settings.set('core', 'messageMode', mode), modeWas)
   }
   p.check(plain.asked.order === 'advantage,normal,disadvantage' && plain.asked.worded && plain.asked.preset === 'normal' && plain.asked.submits === 'normal' &&
+    plain.asked.glowing === 0 && plain.asked.lead &&
     plain.card?.speaker && plain.card.rolls === 1 && plain.card.formula === '1d20' && plain.card.faces === '15' && plain.card.total === 15 && plain.card.mode === 'normal' &&
     plain.card.whispers === 0 && plainHers === 1,
-  "the sheet's d20 asks Advantage, Normal or Disadvantage, Normal the default; Normal posts one card, spoken as her, with one d20 for all to see",
+  "the sheet's d20 asks Advantage, Normal or Disadvantage under its message in a callout, Normal the default and no way glowing; Normal posts one card, spoken as her, with one d20 for all to see",
   { asked: plain.asked, card: plain.card, hers: plainHers })
   p.check(adv.card?.formula === '2d20kl' && adv.card.faces === '15,1' && adv.card.total === 1 && adv.card.mode === 'advantage' &&
     dis.card?.formula === '2d20kh' && dis.card.faces === '15,1' && dis.card.total === 15 && dis.card.mode === 'disadvantage',
@@ -504,12 +508,14 @@ try {
   p.check(gmOnly.card?.speaker && gmOnly.card.toGms && gmOnly.card.whispers > 0 && !gmOnly.card.blind,
     "with core's message mode set to GM-only, the d20's card is whispered to the GM users alone", gmOnly.card && { whispers: gmOnly.card.whispers, toGms: gmOnly.card.toGms, blind: gmOnly.card.blind })
 
-  // An ailing, cursed test (the user's asks, 2026-12-05; docs/design.md, Damage and Wounds and Curses):
-  // Woozy (GRACE) and her Curses table's first row ticked, her GRACE test's dialog offers all three ways,
-  // Disadvantage the default, with a line saying why; its card carries the closed Cursed fold naming the
-  // curse with what it does. With the curse gone, a d20's card has no fold. From the curse fold of her
-  // Special page, the ticked curse's button shows it in the chat, spoken as her. Her state is put back
-  // after; the cards go with her.
+  // An ailing, cursed test (the user's asks, 2026-12-05, and picks of a live trial, 2026-12-06; docs/design.md,
+  // Damage and Wounds and Curses): Woozy (GRACE) and her Curses table's first row ticked, her GRACE test's
+  // dialog opens with its message in a callout and offers all three ways, Disadvantage the default and the
+  // one glowing, with a line under the shield saying why; its card carries a row of badges, Woozy (solid,
+  // no glyph) and the curse (dashed, the evil eye), each with what it does as its tip, and no fold. With
+  // the curse gone and Woozy put back, a d20's card has no curse badge, and an Ailment badge only for one
+  // she still has. From the curse fold of her Special page, the ticked curse's button shows it in the
+  // chat, spoken as her. Her state is put back after; the cards go with her.
   const ailWas = await page.evaluate((id) => {
     const s = game.actors.get(id)._source.system
     return { woozy: s.ailments.woozy, curses: [...(s.curses ?? [])] }
@@ -523,29 +529,56 @@ try {
   const ailBefore = await markMessages(page)
   await sheet.locator('[data-action="rollVirtue"][data-virtue="grace"]').first().click()
   await page.locator('.application.pc-dialog button[data-action="disadvantage"]').first().waitFor({ state: 'visible', timeout: scaled(10000) })
-  const ailAsked = await page.evaluate(() => {
+  const ailAsked = await page.evaluate((id) => {
     const buttons = [...document.querySelectorAll('.application.pc-dialog .form-footer button[data-action]')]
-    const want = game.i18n.format('PUMPKINCOACH.Sheet.Roll.Ailing', { ailment: game.i18n.localize('PUMPKINCOACH.Sheet.Ailment.woozy'), virtue: game.i18n.localize('PUMPKINCOACH.Sheet.Virtue.grace') })
+    const grace = game.i18n.localize('PUMPKINCOACH.Sheet.Virtue.grace')
+    const want = game.i18n.format('PUMPKINCOACH.Sheet.Roll.Ailing', { ailment: game.i18n.localize('PUMPKINCOACH.Sheet.Ailment.woozy'), virtue: grace })
+    const ask = game.i18n.format('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: grace, value: Number(game.actors.get(id).system.virtues.grace.value) || 0 })
+    const line = document.querySelector('.application.pc-dialog .pc-ailing')
+    const lead = document.querySelector('.application.pc-dialog .dialog-content > .pc-callout')
     return {
       order: buttons.map(b => b.dataset.action).join(','),
       preset: buttons.find(b => b.hasAttribute('autofocus'))?.dataset.action ?? null,
-      reason: document.querySelector('.application.pc-dialog .pc-ailing')?.textContent.trim() === want
+      reason: line?.textContent.trim() === want,
+      // The picked looks: the shield, upright; only the way the Ailment made the default glowing; the message a callout under the d20.
+      shield: Boolean(line?.querySelector(':scope > i.fa-shield-exclamation')) && !line.querySelector('.fa-face-dizzy'),
+      upright: Boolean(line) && globalThis.getComputedStyle(line).fontStyle === 'normal',
+      glowing: buttons.filter(b => b.classList.contains('pc-ailing-default')).map(b => b.dataset.action).join(','),
+      lead: Boolean(lead?.querySelector(':scope > i.fa-dice-d20')) && lead.textContent.trim() === ask
     }
-  })
+  }, id)
   const cursedCard = await withDice(page, 0.27, async () => {
     await page.locator('.application.pc-dialog button[data-action="disadvantage"]').first().click()
     return until(page, ({ before, id }) => {
       const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
-      const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-cursed`)
-      if (!el) return null
-      return { closed: !el.open, label: el.querySelector('summary')?.textContent.trim() ?? '', eye: Boolean(el.querySelector('summary i.fa-eye-evil')), items: el.querySelectorAll('li').length, mode: m.getFlag('pumpkin-coach', 'card')?.data?.mode }
+      const card = m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-virtue`)
+      const row = card?.querySelector('.pc-chat-badges')
+      if (!row) return null
+      const ill = row.querySelector('.pc-chat-badge-ailment[data-ailment="woozy"]')
+      const curses = [...row.querySelectorAll('.pc-chat-badge-curse')]
+      const data = m.getFlag('pumpkin-coach', 'card')?.data ?? {}
+      return {
+        // Woozy: her name for it, solid, no glyph, what it does as its tip.
+        woozy: Boolean(ill) && ill.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Ailment.woozy') && !ill.querySelector('i') &&
+          globalThis.getComputedStyle(ill).borderTopStyle === 'solid' && Boolean(ill.dataset.tooltipText),
+        // The curse: dashed, the evil eye, named, what it does as its tip when the table says.
+        curses: curses.length,
+        curse: curses.length === 1 && Boolean(curses[0].querySelector('i.fa-eye-evil')) && curses[0].textContent.trim().length > 0 &&
+          globalThis.getComputedStyle(curses[0]).borderTopStyle === 'dashed' && (!data.cursed?.[0]?.tip || curses[0].dataset.tooltipText === data.cursed[0].tip),
+        // Kept at the roll on the card's facts, beside her curses.
+        kept: Array.isArray(data.ailing) && data.ailing.some(a => a.key === 'woozy') && Array.isArray(data.cursed) && data.cursed.length === 1,
+        fold: Boolean(card.querySelector('details')),
+        mode: data.mode
+      }
     }, { before: ailBefore, id }, { timeout: 10000 })
   })
   if (!cursedCard) await closeDialogs()
   p.check(ailAsked.order === 'advantage,normal,disadvantage' && ailAsked.preset === 'disadvantage' && ailAsked.reason,
     'a Woozy Princess\'s GRACE test offers all three ways, Disadvantage the default, and says why', ailAsked)
-  p.check(Boolean(cursedCard) && cursedCard.closed && cursedCard.eye && cursedCard.items === 1 && cursedCard.label.length > 0 && cursedCard.mode === 'disadvantage',
-    'a cursed Princess\'s test card carries the closed Cursed fold under the evil eye, the curse named with what it does', cursedCard)
+  p.check(ailAsked.shield && ailAsked.upright && ailAsked.glowing === 'disadvantage' && ailAsked.lead,
+    'its dialog opens with its message in a callout under the d20, the reason upright under the shield, and only Disadvantage, the way her Ailment made the default, glowing', ailAsked)
+  p.check(Boolean(cursedCard) && cursedCard.woozy && cursedCard.curse && cursedCard.kept && !cursedCard.fold && cursedCard.mode === 'disadvantage',
+    'an ailing, cursed Princess\'s test card wears a badge for Woozy and one for the curse under the evil eye, each with what it does, kept at the roll, and no fold', cursedCard)
   // From the curse fold of her Special page, the ticked curse's button.
   await sheet.locator('nav [data-tab="special"]').first().click()
   await page.evaluate(() => { const d = document.querySelector('.pc-sheet details.pc-curses-fold'); if (d) d.open = true })
@@ -559,16 +592,26 @@ try {
     return { speaker: m.speaker?.actor === id, named: Boolean(box.querySelector('.pc-chat-curse-shared strong')?.textContent.trim()), oneButton: document.querySelectorAll('.pc-sheet .pc-curse-share').length === 1 }
   }, { before: shareBefore, id }, { timeout: 10000 })
   p.check(shared?.speaker && shared.named && shared.oneButton, 'a ticked curse\'s button in her curse fold shows it in the chat, spoken as her; only a ticked curse has one', shared)
-  // The curse gone, a d20's card carries no fold.
+  // The curse gone and Woozy put back, a d20's card wears no curse badge, and an Ailment badge only for one she still has.
   await page.evaluate(({ id, was }) => game.actors.get(id).update({ 'system.ailments.woozy': was.woozy, 'system.curses': was.curses }), { id, was: ailWas })
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   const uncursed = await d20With('normal', 0.27)
   const noFold = await page.evaluate(({ before, id }) => {
     const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'd20')
     const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
-    return el ? { card: Boolean(el.querySelector('.pc-chat-d20')), fold: Boolean(el.querySelector('.pc-chat-cursed')), stamped: Boolean(m.getFlag('pumpkin-coach', 'card')?.data?.cursed) } : null
+    if (!el) return null
+    const has = Object.entries(game.actors.get(id).system.ailments ?? {}).filter(([, on]) => on).map(([k]) => k).sort().join(',')
+    const shown = [...el.querySelectorAll('.pc-chat-badge-ailment')].map(b => b.dataset.ailment).sort().join(',')
+    return {
+      card: Boolean(el.querySelector('.pc-chat-d20')),
+      curses: el.querySelectorAll('.pc-chat-badge-curse').length,
+      fold: Boolean(el.querySelector('details')),
+      stamped: Boolean(m.getFlag('pumpkin-coach', 'card')?.data?.cursed),
+      ailments: shown === has
+    }
   }, { before: uncursed.before, id })
-  p.check(noFold?.card && !noFold.fold && !noFold.stamped, 'with no curse on her, a d20\'s card has no Cursed fold', noFold)
+  p.check(noFold?.card && noFold.curses === 0 && !noFold.fold && !noFold.stamped && noFold.ailments,
+    'with no curse on her and Woozy put back, a d20\'s card wears no curse badge and no fold, and a badge for each Ailment she still has, no other', noFold)
 
   // First aid (sheet/damage.mjs firstAid; docs/design.md, Damage and Wounds): while she is at 0 Heart Points
   // her bar's step down gives way to its button, which asks which friend helps and how. The friend tests

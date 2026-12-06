@@ -1,8 +1,9 @@
 /* global game */
 /**
  * A character's ticked curses as they stand, in the GM's own words (curse-view.mjs): the dashboard's
- * chips, and the roll cards' Cursed fold (the user's ask, 2026-12-05: a roll by a cursed character
- * says so, each curse with what it does, rather than any curse changing the roll; roll-cards.mjs).
+ * chips, and the roll cards' badges (the user's asks, 2026-12-05 and 2026-12-06: a roll by a cursed
+ * character says so, each curse with what it does, rather than any curse changing the roll;
+ * roll-cards.mjs).
  * Its own module so that the cards and the sheets' curse code (curses.mjs, which posts cards) can both
  * read it.
  */
@@ -13,7 +14,7 @@ import { CURSE_TABLE, curseList } from './curse-view.mjs'
 /**
  * The one glyph of a curse, wherever one is shown (the user's pick, 2026-12-06: Font Awesome's evil eye,
  * shipped with Foundry): the sheets' Cursed chip and curse fold, the dashboard's Party chips, the curse
- * and curse-shared cards, the roll cards' Cursed fold and a Mishap follow-up's curse.
+ * and curse-shared cards, the roll cards' curse badges and a Mishap follow-up's curse.
  */
 export const CURSE_ICON = 'fa-solid fa-eye-evil'
 

@@ -5,7 +5,7 @@ export const SYSTEM_PATH = `systems/${SYSTEM_ID}`
 export const FLAG_SCOPE = SYSTEM_ID
 /** Where a PDF chosen from the GM's computer is uploaded: a folder at the user data root. */
 export const RULEBOOK_DIR = 'pumpkin-coach'
-/** The world and client setting keys. Each book's path and page offset keys are in rulebook/catalogue.mjs, SOURCES[id].settings. */
+/** The world, client and user setting keys. Each book's path and page offset keys are in rulebook/catalogue.mjs, SOURCES[id].settings. */
 export const SETTINGS = {
   /** The generator's own switch, and whether players may use it (docs/design.md: one setting per feature). */
   chargen: 'chargen',
@@ -55,6 +55,8 @@ export const SETTINGS = {
   /** The Game Master's dashboard (dashboard/): its switch, and the party's marching order (actor ids, leader first). */
   dashboard: 'dashboard',
   marchingOrder: 'party-marching-order',
+  /** Each Game Master's own theme for the dashboard, picked at its foot (sheet/theme.mjs dashboardTheme). */
+  dashboardTheme: 'dashboard-theme',
   /** Damage and Wounds (sheet/damage.mjs): damage applied from its card, the Wounded roll, healing, first aid, the Ailments' disadvantage. */
   damage: 'damage'
 }

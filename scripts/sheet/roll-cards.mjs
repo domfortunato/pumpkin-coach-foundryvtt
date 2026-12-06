@@ -14,15 +14,19 @@ import { helpedOutcome } from './heart-help.mjs'
 import { numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
 import { CURSE_ICON, cursesOn } from './cursed.mjs'
+import { AILMENT_OF } from './damage-rules.mjs'
+import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
 export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
 
 /**
- * The cards that tell the roller's curses (the user's ask, 2026-12-05): a die she rolled, her test,
- * her attack, her dice, her cast, her help. Never a card about a curse, nor one about what befell her.
+ * The cards that wear the roller's badges, her Ailments and curses at the roll (the user's asks,
+ * 2026-12-05 and 2026-12-06): a die she rolled, her test, her attack, her dice, her cast, her help.
+ * Never a card about a curse, nor one about what befell her.
  */
-export const CURSED_CARDS = new Set(['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help'])
+export const BADGE_CARDS = new Set(['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help'])
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -81,7 +85,7 @@ const levelUpView = (data, { L, F, list }) => {
 /**
  * A curse of the GM's Curses table as a random curse's card shows it, and a Mishap's follow-up too
  * (docs/design.md, Mishap follow-ups): its name and words the GM's table's, kept as they are, under the
- * curses' one glyph (cursed.mjs CURSE_ICON), as the curse-shared card and the Cursed fold wear it.
+ * curses' one glyph (cursed.mjs CURSE_ICON), as the curse-shared card and the curse badges wear it.
  */
 const curseView = (data, { L, F }) => ({
   icon: CURSE_ICON,
@@ -94,15 +98,30 @@ const curseView = (data, { L, F }) => ({
 /** A name the GM's table writes in capitals, as the book prints a curse's, in the card's way: Burnt Toast. */
 const asWord = name => /\p{Ll}/u.test(name) ? name : name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, a, b) => a + b.toUpperCase())
 
+/** The Virtue each Ailment weighs on (damage-rules.mjs AILMENT_OF turned round), for an Ailment badge's own words. */
+const VIRTUE_OF = Object.fromEntries(Object.entries(AILMENT_OF).map(([virtue, ailment]) => [ailment, virtue]))
+
 /**
- * The roller's curses at the roll, as the card's fold (the user's ask, 2026-12-05): "Cursed: Burnt Toast,
- * Soggy Crust" over each curse's name and what it does (curse-view.mjs curseEffect). Null when none.
+ * The roller's Ailments and curses at the roll, as the card's row of badges (the user's pick of a live
+ * trial, 2026-12-06; a closed "Cursed" fold before, in the Party page's chip look now): each Ailment by
+ * its name, what it does its tip (the sentence of the GM's Ailments table kept at the roll, else the
+ * system's own words for the Virtue it weighs on); then each curse under the evil eye, a name the table
+ * prints in capitals shown as a word ("Burnt Toast"), what it does its tip (curse-view.mjs curseEffect).
+ * A card from before the Ailments were kept shows its curses. Null when there are none.
  */
-export const cursedView = (cursed, { F, list }) => {
-  const all = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name)
-  if (!all.length) return null
-  const named = all.map(c => ({ name: asWord(String(c.name)), tip: String(c.tip ?? '') }))
-  return { icon: CURSE_ICON, label: F('PUMPKINCOACH.Sheet.Roll.Cursed', { names: list(named.map(c => c.name)) }), list: named }
+export const badgesView = ({ ailing, cursed } = {}, { L, F }) => {
+  const ills = (Array.isArray(ailing) ? ailing : []).filter(a => VIRTUE_OF[a?.key])
+  const curses = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name)
+  if (!ills.length && !curses.length) return null
+  return [
+    ...ills.map(a => ({
+      kind: 'ailment',
+      key: a.key,
+      label: L(`PUMPKINCOACH.Sheet.Ailment.${a.key}`),
+      tip: String(a.tip ?? '') || F('PUMPKINCOACH.Sheet.Roll.AilmentBadge', { virtue: L(`PUMPKINCOACH.Sheet.Virtue.${VIRTUE_OF[a.key]}`) })
+    })),
+    ...curses.map(c => ({ kind: 'curse', icon: CURSE_ICON, label: asWord(String(c.name)), tip: String(c.tip ?? '') }))
+  ]
 }
 
 /** What a meal line says: the food eaten, or that she had none. */
@@ -168,8 +187,8 @@ const critHint = (virtue, natural, { L }) => {
  */
 export const cardView = (name, data, i18n) => {
   const view = viewOf(name, data, i18n)
-  const cursed = CURSED_CARDS.has(name) && cursedView(data.cursed, i18n)
-  return cursed ? { ...view, cursed } : view
+  const badges = BADGE_CARDS.has(name) && badgesView(data, i18n)
+  return badges ? { ...view, badges } : view
 }
 
 const viewOf = (name, data, i18n) => {
@@ -391,13 +410,25 @@ export const rollCard = async (name, data) => {
 }
 
 /**
- * A roll card's facts with the roller's curses as they stand at the roll (cursed.mjs), when the card is
- * one that tells them and she has any: kept on the card, so a curse ended later leaves it as rolled.
+ * A roll card's facts with the roller's badges as they stand at the roll, when the card is one that
+ * wears them (BADGE_CARDS): `ailing`, her Ailments, each with the sentence of the GM's Ailments table
+ * that says what it does ('' while it is not built; ailment-view.mjs), and `cursed`, her curses
+ * (cursed.mjs), each only when she has any and the facts carry none yet. Kept on the card, so an
+ * Ailment or a curse ended later leaves it as rolled. Anyone who rolls has both: a Princess or an NPC.
  */
-export const withCursed = (actor, name, data) => {
-  if (!CURSED_CARDS.has(name) || data?.cursed || !actor) return data
-  const cursed = cursesOn(actor)
-  return cursed.length ? { ...data, cursed } : data
+export const withBadges = (actor, name, data) => {
+  if (!BADGE_CARDS.has(name) || !actor) return data
+  const add = {}
+  if (!data?.ailing) {
+    const ailments = actor.system?.ailments
+    const ailing = Object.values(ailments ?? {}).some(Boolean) ? ailmentBadges(ailments, ailmentTexts(worldServices().rows(AILMENT_TABLE))) : []
+    if (ailing.length) add.ailing = ailing
+  }
+  if (!data?.cursed) {
+    const cursed = cursesOn(actor)
+    if (cursed.length) add.cursed = cursed
+  }
+  return Object.keys(add).length ? { ...data, ...add } : data
 }
 
 /** Who a card speaks as: the actor, as core's ChatMessage.getSpeaker has it. */
@@ -421,7 +452,7 @@ export const postCardMessage = async (actor, name, data, flags = {}) => {
  * The message made.
  */
 export const postRollCard = async (actor, roll, name, data, flags = {}) => {
-  const { flavor, flag } = await rollCard(name, withCursed(actor, name, data))
+  const { flavor, flag } = await rollCard(name, withBadges(actor, name, data))
   return roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
 }
 
@@ -447,11 +478,11 @@ export const TEXT_BLOCKS_PARTIAL = `${SYSTEM_PATH}/templates/parts/text-blocks.h
 /** The partial that draws the doubles line and its Mishaps on the Gift Dice and spell cards, in each card's own words. */
 export const CHAT_MISHAPS_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-mishaps.hbs`
 
-/** The partial that draws a roll card's Cursed fold (cursedView). */
-export const CHAT_CURSED_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-cursed.hbs`
+/** The partial that draws a roll card's badges (badgesView). */
+export const CHAT_BADGES_PARTIAL = `${SYSTEM_PATH}/templates/parts/chat-badges.hbs`
 
 /** The templates loaded at start, so a card can be drawn again as its message renders, without waiting. */
-export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL, CHAT_MISHAPS_PARTIAL, CHAT_CURSED_PARTIAL])
+export const loadRollCards = () => foundry.applications.handlebars.loadTemplates([...Object.values(CARDS).map(c => c.path).filter(Boolean), TEXT_BLOCKS_PARTIAL, CHAT_MISHAPS_PARTIAL, CHAT_BADGES_PARTIAL])
 
 /**
  * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,

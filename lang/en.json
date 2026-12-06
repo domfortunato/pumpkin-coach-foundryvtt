@@ -54,6 +54,8 @@
       "PortraitFolderHint": "A folder of your own portraits, at the root of your user data (never inside the system, which an update replaces). The sheet's portrait picker shows its pictures beside the gallery that comes with Pumpkin Coach, a tile for each subfolder, and the die on the portrait rolls one. It is created if it is not there, and scanned when you log in or press Refresh in the picker.",
       "Dashboard": "Game Master's dashboard",
       "DashboardHint": "A button at the top of the left column opens the Game Master's dashboard: the party's table, and every roll table to roll or show.",
+      "DashboardTheme": "Your dashboard's theme",
+      "DashboardThemeHint": "The colours of the Game Master's dashboard and the questions it asks, picked at its foot: each Game Master's own.",
       "TrackDice": "Keep track of spent dice",
       "TrackDiceHint": "A Gift Dice roll ticks the dice that showed 4 to 6 as used up, and a Heart Dice roll ticks the dice rolled. The Princess sheet gains Rest (Heart Points full, spent dice back) and Picnic (spend Heart Dice to heal), each eating a meal from her Purse.",
       "Encumbrance": "Encumbrance",
@@ -574,7 +576,7 @@
         "ItemRoll": "Rolling {name}",
         "Ailing": "{virtue} rolls default to disadvantage because she is {ailment}. You may still pick another way.",
         "AilingLoad": "{virtue} rolls default to disadvantage because she is {ailment} from carrying {load} things, more than her {virtue} of {limit}. You may still pick another way.",
-        "Cursed": "Cursed: {names}",
+        "AilmentBadge": "{virtue} tests default to disadvantage.",
         "TraumaHint": "She has a Trauma marked: check with your Game Master whether her Gift Dice may be rolled yet.",
         "RollFormula": "Roll {formula}",
         "ItemGone": "That item is gone.",
@@ -804,6 +806,10 @@
         "Player": "Player",
         "Hp": "Heart Points",
         "HpTip": "Heart Points left of her most",
+        "Hurt": {
+          "one": "Hurt: {value} of {n} Heart Point",
+          "other": "Hurt: {value} of {n} Heart Points"
+        },
         "AilmentsCurses": "Ailments & Curses",
         "Armor": "Armor",
         "Coins": "Coins",

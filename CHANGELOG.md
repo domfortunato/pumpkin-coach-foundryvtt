@@ -6,6 +6,16 @@
 
 - 2026-12-06: the dashboard's Damage page lists who takes a hit in folds by their Actors folder, the Party's first and open, each fold saying how many it holds and how many are ticked. Other characters are listed too, as their tokens on the scene you are viewing: copies of one character are numbered, a token's row lights the token on the map while you point at it, and Tick selected tokens ticks the tokens selected on the map. A damage card's Apply damage asks with the same list. A hit on another character takes off Armor and Heart Points as on a Princess, on that token alone, says when they are down, and brings no Wounded roll or Trauma; the Game Master's Undo puts it back.
 
+- 2026-12-06: when an Ailment makes disadvantage the default, the dialog's warning stands out: larger, bold, upright, under a shield, on a softly glowing strip, and the Disadvantage button glows too. A marked Trauma's reminder keeps its broken heart and takes the same look. The plain d20 dialog never glows.
+
+- 2026-12-06: the opening message of the roll, Rest, Picnic, first aid, goodie and new-Princess dialogs sits in a callout under its icon, as do the introductions of the Creation and New level pages, Your tables' lead and the Party page's reminder. Nothing on the Creation and New level pages is in italics any more.
+
+- 2026-12-06: on the dashboard's Party page, a hurt Princess's Heart Points wear a red splotch saying how hurt she is. A Princess at her most Heart Points wears none.
+
+- 2026-12-06: the dashboard has its own theme, picked in the Theme select at the foot of every page and kept for each Game Master. Its questions wear it too, and so does the dashboard popped out.
+
+- 2026-12-06: a roll card shows the roller's Ailments and curses at the roll as badges, each with what it does as its tip, in place of the closed Cursed fold. An Ailment's badge is solid red; a curse's is dashed, under the evil eye.
+
 - 2026-12-06: a new setting, "New Princesses start at level" (1 to 4, 1 at first), sets the level every new Princess is made at. Above 1, each level above it waits on her sheet's New level page, rolled as a level-up. A Princess a player makes always starts at it, whatever level she was made with, so players can no longer set a level that way either; a Princess the Game Master copies or imports at a level above 1 keeps hers. While a Princess is in creation mode her New level page waits, since a step rolled again would write over it; it opens by itself when you press Done Creating.
 
 - 2026-12-06: the Creation page has a new introduction, and its button now reads "Done Creating".

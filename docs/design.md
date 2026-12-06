@@ -703,7 +703,9 @@ change and the content policy, which every note here assumes ("see Content polic
   it: it is the book's advancement, not creation, whatever the creation settings say) with the
   lowest pending level's steps: Heart Points (d4 added to her most only), Virtues (d20 each in the
   book's order, over the Virtue raises it by one, each roll against the Virtue as it then stands),
-  the new ability, and the dice (shown done: her dice follow her level already). A step is rolled
+  the new ability, and the dice (shown done: her dice follow her level already). Its intro is a
+  callout under the page's rail glyph and nothing on it is in italics, as on the Creation page (the
+  user's pick of a live trial, 2026-12-06; The Princess sheet, Creation mode). A step is rolled
   once; only a GM clears one, which takes away exactly what it added (each step keeps its gain), so
   it can be rolled again. Done takes the level off `pending`, posts the steps' card and opens the
   next. **A level she has worked through stays worked** (the maintainer's ruling, 2026-12-03, after
@@ -779,20 +781,30 @@ change and the content policy, which every note here assumes ("see Content polic
   better icons than the skull and crossbones; Font Awesome's `fa-eye-evil`, shipped with Foundry, no
   art made): `CURSE_ICON` beside the curse code (`sheet/cursed.mjs`), read by every place a curse is
   shown, so they cannot drift apart: the sheets' Cursed chip and the fold's random curse, the Party
-  chips (`curseIcon`), the curse and curse-shared cards and the roll cards' Cursed fold (the views'
-  `icon`; the fold wore a plain skull before), and a Mishap follow-up's curse button and card.
+  chips (`curseIcon`), the curse and curse-shared cards and the roll cards' curse badges (the views'
+  `icon`; the fold before them wore a plain skull), and a Mishap follow-up's curse button and card.
 - **A curse never changes a roll; a cursed character's rolls say so** (the user's asks, 2026-12-05,
   after a Princess cursed with a curse that speaks of disadvantage rolled without it). The curses do
   different things, and few touch a roll, so the system applies none: **every card with a die
-  rolled by a cursed character carries a fold, "Cursed: …"**, the curses by name, and under it each
-  curse with what it does (its tooltip's words, `curseEffect`). A name the table prints in capitals
-  is shown as a word ("Burnt Toast", `asWord`). The cards with a die: Virtue test, d20, pool, Heart
-  Dice, Gift Dice, attack, a thing's roll, spell, first aid, Picnic and a friend's Heart Die
-  (`CURSED_CARDS` in `roll-cards.mjs`); the curse card itself and the cards with no die have none.
-  The curses are read once, when the card is made (`withCursed`, from `cursesOn` in `sheet/cursed.mjs`,
-  the dashboard chips' reading), and kept in the card's facts, so a card stays as it was rolled
-  after a curse ends; an NPC's rolls carry it too. The fold is a closed `details`
-  (`templates/parts/chat-cursed.hbs`), so the card stays its size until a reader opens it.
+  wears the roller's badges**, her Ailments and curses at the roll, each with what it does as its
+  tip. The cards with a die: Virtue test, d20, pool, Heart Dice, Gift Dice, attack, a thing's roll,
+  spell, first aid, Picnic and a friend's Heart Die (`BADGE_CARDS` in `roll-cards.mjs`); the curse
+  card itself and the cards with no die have none. **Badges, not a fold** (the user's ask and pick of
+  a live trial, 2026-12-06: it was a closed `details`, "Cursed: …", with each curse's words inside, and
+  showed no Ailment): a wrapping row in the Party page's chip look a size up on the card's ground
+  (`templates/parts/chat-badges.hbs`, `badgesView`): each **Ailment** first, by its name, solid in the
+  failure red with no glyph, its tip the sentence of the GM's Ailments table that says what it does
+  (`ailmentTexts`, the sheet's Ailment tooltips' reading, its effect alone), else the system's own
+  words for the Virtue it weighs on ("GRACE tests default to disadvantage."); then each **curse**,
+  dashed, under the evil eye, its tip its tooltip's words (`curseEffect`), a name the table prints in
+  capitals shown as a word ("Burnt Toast", `asWord`). Both are read once, when the card is made
+  (`withBadges`: `ailing`, each Ailment's key and the table's sentence, '' while it is not built, so the
+  card's facts hold only keys and the GM's words; `cursed` from `cursesOn` in `sheet/cursed.mjs`, the
+  dashboard chips' reading), and kept in the card's facts, so a card stays as it was rolled after an
+  Ailment or a curse ends; an NPC's rolls carry them too (they have both). A Picnic that ends her
+  Ailments is posted after they end, so its card shows none. A card posted before the Ailments were
+  kept shows its curses as badges. The Ailments are shown whatever the Damage and Wounds switch says:
+  they are her state, as the curses are, not a change to the roll.
 - **A curse shown in the chat** (the user's ask, 2026-12-05: "Can players or GMs share a curse's
   text?"): a ticked curse has a speech button at the right of its row in the fold, for her owner and
   the GM (`curseShare`, both sheets; outside the tick's label, so a click never flips it), and the
@@ -861,7 +873,18 @@ change and the content policy, which every note here assumes ("see Content polic
   select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
   dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box
   in the light scheme draws its tick layer over its box layer, which showed as two ticks in the Rest
-  and Picnic dialogs (the user's report and pick of a live trial, 2026-12-05).
+  and Picnic dialogs (the user's report and pick of a live trial, 2026-12-05). **A dialog's opening
+  message is a callout** (the user's ask, the pages' "or dialog boxes", and pick of a live trial, 2026-12-06):
+  the Innate Abilities' card look (2px accent border, 6px radius, the soft ground, 15px upright in
+  the full ink), led by the glyph its action wears on the sheet, built by one helper, `dialogLead`
+  (`sheet/theme.mjs`, which escapes the words), so the dialogs cannot drift apart: the d20 for a
+  Virtue test, a SAVE, the plain d20, an attack and the hotbar question; Rest's bed, Picnic's
+  sandwich, first aid's kit, the goodie's cookie, Creation's wand for the new Princess's how-to, and
+  the Damage page's burst for the Apply picker's "who takes it".
+  An Ailment's warning sits under it on its own strip (Damage and Wounds). The same `pc-callout`
+  leads the Creation and New level pages and the dashboard's Your tables (its tab's glyph) and Party
+  foot (an open folder). The dashboard's confirms wear the dashboard's own theme
+  (`themedDialogClasses(dashboardTheme())`; The Game Master's dashboard).
 - **A thing from her Gift wears a Gift chip** (user, 2026-12-01): on its Purse row, after its
   name, a small chip saying Gift, for an item whose `flags.pumpkin-coach.source` is `gift` (the
   creation step that dealt the Gift's items). Bought, given or hand-made things wear none. **The
@@ -991,6 +1014,14 @@ change and the content policy, which every note here assumes ("see Content polic
   sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
   each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`, a resize kept
   for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
+  **Its theme is the GM's own** (the user's question, where the dashboard's theme is changed, and pick
+  of a live trial, 2026-12-06: a foot under every page): the sheet's Theme select (`pc-select-field
+  pc-theme-field`, the sheet's four themes and their names) in the `foot` part, under every page on a
+  paper strip ruled in the accent; kept in the user setting `dashboard-theme` (each GM their own, out
+  of the settings window since the select is its one control), worn as the sheet's `data-theme` in
+  `_onRender`, as it is picked and when the setting changes (`applyTheme`, nothing drawn again), and
+  again as the window moves to or from a browser window of its own. It was always the default
+  before. The confirms it opens (the bulk asks, Self-Care, the Party folder) wear it too.
   Each page's own context (the Tables page's panels, the rolls' visibility choices and the Rulebook
   fold; the Damage page's ticks) is built only when the render draws its part (`options.parts`),
   still in `_prepareContext`, so the Rulebook read ends before core marks the window as rendering
@@ -1002,13 +1033,16 @@ change and the content policy, which every note here assumes ("see Content polic
   offers to make or fill it (asks once, naming them). **The page's foot is a reminder** (the user's
   ask, 2026-12-06: not in italics), always, after the table or the empty line: only Princesses in the
   folder appear here, by the folder's own name ("Party" when there is none yet), and how to drag one
-  in; upright, so outside `pc-hint`, in the callout class (`pc-callout`). Rows in the marching order (the internal world
+  in; upright, so outside `pc-hint`, in the callout (`pc-callout`, led by an open folder). Rows in the marching order (the internal world
   setting `party-marching-order`, ids leader first; a stale id is skipped), dragged to reorder; an
   item dropped on a row is copied to her. Every cell reads what her sheet shows; Carried is her load
   as the sheet counts it (things and spells, `encumbrance.mjs`) of double her RESOLVE, amber past
   her RESOLVE and red past double, as the sheet's Purse shows it since encumbrance (2026-12-04; it
   was amber only at double). Colour does the warning: red at no Heart Points, no dice
-  left, no meals, no light uses, any Trauma; amber below her most Heart Points. The bulk buttons (the
+  left, no meals, no light uses, any Trauma; amber below her most Heart Points. **A hurt Princess's
+  Heart Points wear a red splotch** before the numbers (the user's ask and pick of a live trial,
+  2026-12-06, `fa-splotch` over a burst and a drop): in the failure red, its tip and label "Hurt: 3 of
+  6 Heart Points" (`isHurt` in `rows.mjs`, below her most; nothing at her most). The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
   Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
@@ -1024,8 +1058,8 @@ change and the content policy, which every note here assumes ("see Content polic
   `rulebook` flag, never its name. **The page opens on Your tables** (the user's ask, 2026-12-06),
   which leads, always and not only while it is empty, with how a table gets there: made with core's
   Create Table in the Rollable Tables sidebar or imported there, every table not built from the books
-  and not named `Market: …` (a panel's `lead`; core's sidebar and button named by core's own keys, so
-  they read as the reader's Foundry does). A tab picked is kept while the window stays open (core's
+  and not named `Market: …` (a panel's `lead`, in the callout led by its tab's glyph; core's sidebar
+  and button named by core's own keys, so they read as the reader's Foundry does). A tab picked is kept while the window stays open (core's
   `tabGroups`); `openDashboard` sets it back to Your tables when it opens the window anew, though the
   page group keeps the page it was left on, because the ask was for a default to come back to. Each table is a roll button, an eye and an open link. A roll posts core's
   own card (`draw` without chat, then `toMessage`, the table as speaker, never a selected token) at the
@@ -1432,8 +1466,10 @@ change and the content policy, which every note here assumes ("see Content polic
   first aid at 0 (a friend's WITS test with Advantage, Enter taking Normal, a kit), a Gift Dice
   roll's forced doubles bringing their hurt, healing and random spell as buttons, each done once,
   spent Bonus and Self-Care dice held for her player while Self-Care Dice are locked, the GM's count
-  and spent Self-Care die held too, the reason line of an ailing roll's dialog, the Cursed fold on
-  a cursed Princess's card and none on an uncursed one, a curse shown in the chat from her sheet,
+  and spent Self-Care die held too, an ailing roll's dialog (its callout, the reason under the
+  shield, its default way glowing and no other; none glowing on the plain d20), an ailing, cursed
+  Princess's badges on her card (kept at the roll) and no curse badge once the curse is gone, a curse
+  shown in the chat from her sheet,
   and Heart Dice help
   between two clients), `items` (the two
   plain sheets, an NPC's and a thing's: their rolls, number boxes, dice and editors; a spell dropped
@@ -1450,7 +1486,8 @@ change and the content policy, which every note here assumes ("see Content polic
   with the switch off, refused; a pile token's tracked attributes; a chest's unlinked token as its
   own heap, for a canvas drop and a drop on its sheet; a pile's spell written into her grimoire only
   once she owns it), `changelog` (the change log between two clients), `dashboard` (the GM's
-  dashboard: its button, the Party page's rows and bulk acts, and Give back spent dice popped out,
+  dashboard: its button, the Party page's rows, a hurt Princess's splotch, and bulk acts, the Theme at
+  its foot worn and kept when opened again, by its questions too, and Give back spent dice popped out,
   its question in the dashboard's own window; the Tables page's rolls and shows, the Rulebook fold
   and its eye, which shows a page to every player by its default ownership; a Party redraw that
   reads neither the Rulebook pack nor the tables; the Damage page's folds, the Party's first and
@@ -2013,7 +2050,13 @@ a pick button on the steps that are one roll on one table (a `DialogV2` radio li
 rows, an "X or Y" row as two entries, a filter box, the dice as the first entry) and a clear
 button; "Roll the rest" rolls every empty step in order; "Done Creating" leaves the mode. The
 page's intro is the user's own words (2026-12-06, only a typo mended), which quote the button, so the
-button reads "Done Creating" too (a lang test holds the quote to the label). Each
+button reads "Done Creating" too (a lang test holds the quote to the label). **The intro is a
+callout and nothing on the page is in italics** (the user's ask and pick of a live trial, 2026-12-06:
+"the message at the top of these pages or dialog boxes should be in a call out or something that
+draws attention to [it], like the cards used for innate abilities"): `pc-callout` (see "Everything
+the sheet makes wears the Princess's theme"), led by the page's own rail glyph (the part's
+`tab.icon`, from `TAB_ICONS`); the count line and an empty step's "Not yet" stand upright, by
+rules scoped to `.pc-tab-chargen` and `.pc-tab-levelup`, so hints elsewhere keep their italics. Each
 apply rolls the field into the record (`fields.mjs`), writes the record and the field's patch in
 one update, replaces the actor's items whose `source` is the field's (the new ones created
 first), warns of a skipped table and whispers a card of the steps. A Gift chosen in the head of
@@ -2151,7 +2194,19 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   instead): "RESOLVE rolls default to disadvantage because she is Weary. You may still pick another
   way.", and a Weary that came from her load (the encumbrance setting's) names it: what she carries
   against her RESOLVE (`ailmentHint` in `sheet/damage.mjs`). The Gift Dice and casting dialogs remind of a marked Trauma and refuse nothing: the
-  system does not know how long ago it was marked.
+  system does not know how long ago it was marked. **The warning stands out** (the user's ask after a
+  Weary Princess's RESOLVE dialog, and pick of a live trial, 2026-12-06: a warning in keeping with a
+  medieval fantasy game, larger, heavier, not italic, glowing slightly, and the Disadvantage button
+  too): every Ailment's line wears one glyph, Font Awesome's `fa-shield-exclamation` (shipped with
+  Foundry; chosen over a glyph per Ailment and three others), where core's dizzy face was; the Trauma
+  reminder keeps its broken heart and shares the look (`warningLine`, class `pc-ailing`): 16px bold,
+  upright, the full ink on the field wash with a 4px accent rule at the left, a soft glow in the
+  accent round the strip and its words, the glyph 20px with a drop-shadow glow. Static: no animation.
+  The way an Ailment made the default glows too: `modeButtons` takes `ailing` (passed by the Virtue
+  test through `askD20`, and by the attack when the Ailment is on the Virtue ticked to start; never by
+  the plain d20, first aid or a SAVE), and its button wears `pc-ailing-default` (DialogV2 buttons take
+  `class`): the border ink, a wash and an outer glow in the accent, and no dark focus ring, focused or
+  not. On the parchment the default pink accent is light, so the glow is slight there by design.
 - **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
   a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)

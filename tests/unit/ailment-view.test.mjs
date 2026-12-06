@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ailmentTexts, ailmentTip } from '../../scripts/sheet/ailment-view.mjs'
+import { ailmentBadges, ailmentTexts, ailmentTip } from '../../scripts/sheet/ailment-view.mjs'
 
 // Invented text in the page's shape: a heading, a lead-in, one sentence an Ailment, then how they end, then the page number.
 const page = 'Ailments Kitchen mishaps leave marks on a cook. Each one spoils a single Virtue: Weary cooks drop the ladle when lifting. Woozy cooks spill the soup when pouring. Befuddled cooks forget the salt when seasoning. A nap usually clears them. A stubborn one may need a cup of mint tea. 12'
@@ -22,4 +22,15 @@ test('unbuilt, or with no Ailment named, there is nothing', () => {
   expect(ailmentTexts(null)).toEqual({})
   expect(ailmentTexts([{ name: 'Nothing here to see.', range: [1, 1] }])).toEqual({})
   expect(ailmentTip(undefined)).toBe('')
+})
+
+test("a roll card keeps her Ailments in the sheet's order, each with its sentence of the GM's table, or none while unbuilt", () => {
+  const t = ailmentTexts([{ name: page, description: '', range: [1, 1] }])
+  expect(ailmentBadges({ befuddled: true, weary: true, woozy: false }, t)).toEqual([
+    { key: 'weary', tip: 'Weary cooks drop the ladle when lifting.' },
+    { key: 'befuddled', tip: 'Befuddled cooks forget the salt when seasoning.' }
+  ])
+  expect(ailmentBadges({ woozy: true }, {})).toEqual([{ key: 'woozy', tip: '' }])
+  expect(ailmentBadges({ weary: false }, t)).toEqual([])
+  expect(ailmentBadges(undefined, t)).toEqual([])
 })

@@ -15,8 +15,8 @@ import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { dialogClasses } from './theme.mjs'
-import { postRollCard, rollCard, speakerOf, withCursed } from './roll-cards.mjs'
+import { dialogClasses, dialogLead } from './theme.mjs'
+import { postRollCard, rollCard, speakerOf, withBadges } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from './uses-rules.mjs'
 import { plural } from '../i18n.mjs'
@@ -27,16 +27,20 @@ const F = (k, d) => game.i18n.format(k, d)
 const render = (name, data) => foundry.applications.handlebars.renderTemplate(`${SYSTEM_PATH}/templates/chat/${name}.hbs`, data)
 const dialogWindow = (title, from) => ({ window: { title }, ...dialogBesideOf(from) })
 
+/** The d20's glyph, on the sheet's test, d20 and attack buttons, and so on their dialogs' callouts (theme.mjs dialogLead). */
+const D20_ICON = 'fa-solid fa-dice-d20'
+
 /**
  * Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. `preset` is the
- * way Enter takes: disadvantage while an Ailment weighs on the Virtue (damage.mjs ailmentHint).
+ * way Enter takes: disadvantage while an Ailment weighs on the Virtue (damage.mjs ailmentHint), when
+ * `ailing` says so, and its button glows (attack.mjs modeButtons).
  */
-export const askD20 = ({ title, content, from, preset = 'normal' } = {}) => foundry.applications.api.DialogV2.wait({
+export const askD20 = ({ title, content, from, preset = 'normal', ailing = false } = {}) => foundry.applications.api.DialogV2.wait({
   ...dialogWindow(title, from),
   classes: dialogClasses(from?.actor),
   content,
   rejectClose: false,
-  buttons: modeButtons(null, preset)
+  buttons: modeButtons(null, preset, { ailing })
 })
 
 /**
@@ -87,9 +91,10 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   const ailing = ailmentHint(actor, [virtue])
   const mode = await askD20({
     title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>${ailing.html}`,
+    content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON) + ailing.html,
     from,
-    preset: ailing.keys.length ? 'disadvantage' : 'normal'
+    preset: ailing.keys.length ? 'disadvantage' : 'normal',
+    ailing: ailing.keys.length > 0
   })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
@@ -108,7 +113,7 @@ export const saveTest = async (actor, { from } = {}) => {
   const label = L('PUMPKINCOACH.Npc.Save')
   const mode = await askD20({
     title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-    content: `<p>${F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value })}</p>`,
+    content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON),
     from
   })
   if (!mode) return null
@@ -121,7 +126,7 @@ export const saveTest = async (actor, { from } = {}) => {
 
 /** A d20 on its own, rolled one of the three ways. */
 export const rollD20 = async (actor, { from } = {}) => {
-  const mode = await askD20({ title: L('PUMPKINCOACH.Sheet.Roll.D20Title'), content: `<p>${L('PUMPKINCOACH.Sheet.Roll.D20Ask')}</p>`, from })
+  const mode = await askD20({ title: L('PUMPKINCOACH.Sheet.Roll.D20Title'), content: dialogLead(L('PUMPKINCOACH.Sheet.Roll.D20Ask'), D20_ICON), from })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
   const { natural } = d20Outcome(roll.total, 0)
@@ -311,14 +316,15 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
   const esc = foundry.utils.escapeHTML
   const radio = v => `<label class="pc-attack-virtue"><input type="radio" name="virtue" value="${v.key}"${v.key === preferred ? ' checked' : ''}> ` +
     `${esc(F(v.key === 'grace' ? 'PUMPKINCOACH.Sheet.Roll.AttackRanged' : 'PUMPKINCOACH.Sheet.Roll.AttackAtHand', { virtue: v.label, value: v.value }))}</label>`
-  // An Ailment on either Virtue is told; one on the Virtue ticked to start makes disadvantage the default.
+  // An Ailment on either Virtue is told; one on the Virtue ticked to start makes disadvantage the default, its button glowing.
   const ailing = ailmentHint(actor, ['resolve', 'grace'])
+  const ailingPreset = ailing.keys.includes(preferred)
   const choice = await foundry.applications.api.DialogV2.wait({
     ...dialogWindow(F('PUMPKINCOACH.Sheet.Roll.AttackTitle', { weapon: item.name }), from),
     classes: dialogClasses(actor),
-    content: `<p>${esc(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'))}</p><div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>${ailing.html}`,
+    content: `${dialogLead(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'), D20_ICON)}<div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>${ailing.html}`,
     rejectClose: false,
-    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }), ailing.keys.includes(preferred) ? 'disadvantage' : 'normal')
+    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }), ailingPreset ? 'disadvantage' : 'normal', { ailing: ailingPreset })
   })
   if (!choice) return null
   const v = virtues.find(x => x.key === choice.virtue) ?? virtues.find(x => x.key === preferred)
@@ -326,7 +332,7 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
   const { success, critical, fumble } = attackOutcome(attack.total, v.value)
   const damageFormula = success ? (critical ? critFormula(formula) : formula) : null
   const damage = damageFormula ? await new Roll(damageFormula, item.getRollData()).evaluate() : null
-  const { flavor, flag } = await rollCard('attack', withCursed(actor, 'attack', {
+  const { flavor, flag } = await rollCard('attack', withBadges(actor, 'attack', {
     weapon: item.name, virtue: v.key, value: v.value, success, critical, fumble, damage: damage?.total ?? null, damageFormula, mode: choice.mode
   }))
   const Message = foundry.utils.getDocumentClass('ChatMessage')

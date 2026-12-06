@@ -94,6 +94,13 @@
 .pc-sheet .pc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); white-space: nowrap; }
 .pc-sheet .pc-colhead { font-family: var(--pc-body); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 14px; color: var(--pc-ink-soft); }
 .pc-sheet .pc-hint, .pc-npc .pc-hint { margin: 0; font-size: 14px; font-style: italic; font-weight: 400; line-height: 1.35; color: var(--pc-ink-soft); }
+/* The callout (the user's pick of a live trial, 2026-12-06: the message at the top of a page or a dialog
+   drawn to the eye "like the cards used for innate abilities"): the Innate Abilities' card (2px accent
+   border, 6px radius, the soft ground) at their text size, upright in the full ink, a glyph leading it in
+   the border ink. On the Creation and New level pages, the dashboard's Tables and Party pages (it is a
+   pc-sheet too) and the opening message of the system's dialogs (sheet/theme.mjs dialogLead). */
+.pc-sheet .pc-callout, .pc-dialog .pc-callout { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 8px; padding: 8px 10px; border: 2px solid var(--pc-accent); border-radius: 6px; background: var(--pc-soft); font-size: 15px; line-height: 1.4; color: var(--pc-ink); font-style: normal; font-weight: 400; }
+.pc-sheet .pc-callout > i, .pc-dialog .pc-callout > i { flex: 0 0 auto; font-size: 18px; line-height: 21px; color: var(--pc-edge); }
 .pc-sheet .pc-tiny { font-size: 12px; font-weight: 600; }
 .pc-sheet p { margin: 0; }
 
@@ -1029,12 +1036,13 @@
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }
 .pc-chat .pc-hint { color: var(--pc-ink-soft); }
-/* A roll card's Cursed fold (the user's ask, 2026-12-05): the roller's curses named in its summary, what
-   each does inside; and the line saying an Ailment made a test roll with disadvantage. */
-.pc-chat .pc-chat-cursed { margin-top: 6px; padding: 4px 6px; border-left: 3px solid var(--pc-accent); border-radius: 3px; background: var(--pc-field); font-size: 14px; }
-.pc-chat .pc-chat-cursed > summary { cursor: pointer; font-weight: 700; }
-.pc-chat .pc-chat-cursed ul { margin: 4px 0 0; padding-left: 18px; }
-.pc-chat .pc-chat-cursed li { margin: 0 0 2px; }
+/* A roll card's badges (roll-cards.mjs badgesView; the user's pick of a live trial, 2026-12-06, in place of
+   the closed Cursed fold): the roller's Ailments and curses at the roll in a wrapping row, in the dashboard's
+   Party chips' look a size up on the card's ground: an Ailment solid in the failure red, no glyph; a curse
+   dashed under the evil eye; what each does as its tip. */
+.pc-chat .pc-chat-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.pc-chat .pc-chat-badge { padding: 0 7px; border: 1px solid var(--pc-failure); border-radius: 9px; background: var(--pc-field); color: var(--pc-failure); font-size: 13px; font-weight: 700; line-height: 20px; }
+.pc-chat .pc-chat-badge-curse { border-style: dashed; }
 .pc-chat .pc-chat-item-head { display: flex; align-items: center; gap: 8px; }
 .pc-chat .pc-chat-item-head .pc-chat-title { flex: 1; }
 .pc-chat .pc-chat-item-img { width: 36px; height: 36px; border: none; border-radius: 4px; object-fit: cover; }
@@ -1070,6 +1078,10 @@
 .pc-sheet .pc-tab-levelup .pc-steps .pc-item { line-height: 1.35; padding: 4px 0; }
 .pc-sheet .pc-step-empty { border-bottom-style: dashed; }
 .pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
+/* Nothing on the Creation and New level pages is in italics (the user's ask, 2026-12-06): their counts,
+   their empty steps' "Not yet" and any hint there stand upright; hints elsewhere keep theirs. */
+.pc-sheet .pc-tab-chargen .pc-hint, .pc-sheet .pc-tab-levelup .pc-hint,
+.pc-sheet .pc-tab-chargen .pc-step-empty .pc-step-value, .pc-sheet .pc-tab-levelup .pc-step-empty .pc-step-value { font-style: normal; }
 
 /* The title bar's creation-mode wand, lit while the mode is on */
 .pc-sheet .window-header [data-action="toggleChargen"].pc-on { color: var(--color-warm-2, #d9a35a); }
@@ -1118,6 +1130,11 @@
 .pc-dashboard-nav { pointer-events: all; }
 .pc-dashboard-button { display: flex; align-items: center; gap: 8px; width: max-content; padding: 0 12px; height: 36px; font-weight: 600; }
 .pc-dashboard-button i { margin: 0; }
+/* The foot under every page (the user's pick of a live trial, 2026-12-06): the GM's own Theme, the sheet's
+   select, on a paper strip ruled off in the accent (dashboard-app.mjs applyTheme). */
+.pc-dashboard .pc-dashboard-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; background: var(--pc-paper); border-top: 1px solid var(--pc-accent); }
+.pc-dashboard .pc-dashboard-foot .pc-label { font-family: var(--pc-display); font-size: 18px; color: var(--pc-ink); }
+.pc-dashboard .pc-dashboard-foot select { width: auto; }
 
 /* The Party page: the folder's offer, the bulk bar, then the table, which scrolls both ways. */
 .pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-session, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
@@ -1163,6 +1180,8 @@
 .pc-dashboard .pc-party-curse { width: auto; height: auto; min-height: 0; background: transparent; box-shadow: none; font-family: inherit; border-style: dashed; cursor: pointer; }
 .pc-dashboard .pc-party-curse:hover, .pc-dashboard .pc-party-curse:focus-visible { background: var(--pc-soft); box-shadow: none; }
 .pc-dashboard .pc-tone-alert { color: var(--pc-failure); font-weight: 700; }
+/* A hurt Princess's red splotch before her Heart Points (the user's pick of a live trial, 2026-12-06). */
+.pc-dashboard .pc-party-hurt { margin-right: 4px; color: var(--pc-failure); font-size: 14px; }
 .pc-dashboard .pc-tone-warn { color: var(--pc-warn); font-weight: 700; }
 
 /* The Tables page: the visibility, the tabs, then the pairs in a grid of two columns, the glyph in a
@@ -1338,7 +1357,17 @@
 .pc-chat .pc-chat-alert { margin-top: 2px; font-weight: 600; color: var(--pc-failure); }
 /* The Game Master's Undo on a Princess's own card (chat/undo.mjs): a small glyph at the card's foot, right. */
 .pc-chat button.pc-undo { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; min-height: 0; margin: 6px 0 0 auto; padding: 0; font-size: 12px; line-height: 1; }
-.pc-dialog .pc-ailing { font-style: italic; }
+/* The dialogs' warning (the user's pick of a live trial, 2026-12-06): an Ailment's line under its shield, a
+   Trauma's under its broken heart (damage.mjs), bold and upright on a strip ruled in the accent, glowing a
+   little in it (slight on the parchment's light pink), static. */
+.pc-dialog .pc-ailing { display: flex; gap: 10px; align-items: center; margin: 6px 0; padding: 7px 12px; border-left: 4px solid var(--pc-accent); border-radius: 4px; background: var(--pc-field); font-size: 16px; line-height: 1.35; font-weight: 700; font-style: normal; color: var(--pc-ink); box-shadow: 0 0 10px color-mix(in srgb, var(--pc-accent) 60%, transparent); text-shadow: 0 0 6px color-mix(in srgb, var(--pc-accent) 45%, transparent); }
+.pc-dialog .pc-ailing > i { flex: 0 0 auto; font-size: 20px; color: var(--pc-edge); filter: drop-shadow(0 0 4px var(--pc-accent)); }
+/* The way an Ailment made the default (attack.mjs modeButtons, `pc-ailing-default`) glows too: the border
+   ink, a wash and an outer glow in the accent, and no dark focus ring, focused or not; a hover fills it. */
+.pc-themed.application.pc-dialog > .window-content .form-footer button.pc-ailing-default,
+.pc-themed.application.pc-dialog > .window-content .form-footer button.pc-ailing-default:focus,
+.pc-themed.application.pc-dialog > .window-content .form-footer button.pc-ailing-default:focus-visible { border: 2px solid var(--pc-edge); outline: none; background: color-mix(in srgb, var(--pc-accent) 22%, transparent); box-shadow: 0 0 8px var(--pc-accent), 0 0 18px var(--pc-accent); font-weight: 700; }
+.pc-themed.application.pc-dialog > .window-content .form-footer button.pc-ailing-default:hover { background: var(--pc-accent); }
 .pc-dialog .pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px; }
 .pc-dashboard .pc-damage.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
 .pc-dashboard .pc-damage fieldset.pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 0; }

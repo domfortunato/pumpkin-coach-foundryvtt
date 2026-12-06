@@ -8,6 +8,8 @@
  *   creation tables, the Gifts' tables, the GM's Market tables, the GM's other tables), each a
  *   roll button, an eye that shows it to the players, and a link that opens it; one visibility
  *   choice for the rolls.
+ * - **The foot**, under every page: the Theme select, the GM's own theme for the window and the
+ *   dialogs it opens (sheet/theme.mjs dashboardTheme).
  *
  * Game Master only: one button at the top of the left column opens it (Air Bladder's), and
  * `openDashboard` refuses anyone else. Each page keeps its own size; the window pops out with the
@@ -24,6 +26,8 @@ import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
+import { dashboardTheme } from '../sheet/theme.mjs'
+import { THEMES } from '../system-fields.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -86,7 +90,9 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     rail: { template: `${SYSTEM_PATH}/templates/sheet/tab-rail.hbs` },
     party: { template: `${SYSTEM_PATH}/templates/dashboard/party.hbs`, scrollable: ['.pc-party-scroll'] },
     tables: { template: `${SYSTEM_PATH}/templates/dashboard/tables.hbs`, scrollable: ['.pc-tables-body'] },
-    damage: { template: `${SYSTEM_PATH}/templates/dashboard/damage.hbs`, scrollable: [''] }
+    damage: { template: `${SYSTEM_PATH}/templates/dashboard/damage.hbs`, scrollable: [''] },
+    // Under every page: the GM's own theme for the dashboard (the user's pick of a live trial, 2026-12-06).
+    foot: { template: `${SYSTEM_PATH}/templates/dashboard/foot.hbs` }
   }
 
   /** Two groups, so core fills no `context.tabs`: `_prepareContext` prepares both. */
@@ -119,6 +125,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if (options.parts.includes('tables')) Object.assign(context, await this.#tablesContext(context.tableTabs))
     // Who a hit may land on: the Princesses and the viewed scene's other characters, in folds (sheet/damage-targets.mjs).
     if (options.parts.includes('damage')) context.damageList = damageListHtml(damageTargetsNow())
+    if (options.parts.includes('foot')) {
+      const theme = dashboardTheme()
+      context.themeOptions = THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme }))
+    }
     return context
   }
 
@@ -241,14 +251,36 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   async _onRender (context, options) {
     await super._onRender(context, options)
     const el = this.element
-    el.dataset.theme = 'default'
+    this.applyTheme()
     if ((options.parts ?? []).includes('party')) {
       const party = el.querySelector(':scope > .window-content > .pc-party')
       if (party) this.party.bind(party)
     }
     // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens".
     if ((options.parts ?? []).includes('damage')) bindDamageList(el.querySelector(':scope > .window-content > .pc-damage .pc-damage-targets'))
+    // The foot's Theme: the GM's pick worn at once, then kept (the setting's change applies it again, a no-op here).
+    if ((options.parts ?? []).includes('foot')) {
+      el.querySelector('.pc-dashboard-foot select[name="dashboardTheme"]')?.addEventListener('change', event => {
+        const theme = THEMES.includes(event.currentTarget.value) ? event.currentTarget.value : THEMES[0]
+        this.applyTheme(theme)
+        game.settings.set(SYSTEM_ID, SETTINGS.dashboardTheme, theme).catch(err => console.warn('Pumpkin Coach | the dashboard theme could not be kept', err))
+      })
+    }
     placeRailSoon(this)
+  }
+
+  /**
+   * The GM's theme for the dashboard (sheet/theme.mjs dashboardTheme) on the window, as `data-theme`,
+   * the sheet's own attribute (styles/princess-sheet.css), and in the foot's select, without drawing
+   * anything again: on every render, as the theme is picked, when the setting changes, and when the
+   * window moves to or from a browser window of its own.
+   */
+  applyTheme (theme = dashboardTheme()) {
+    const el = this.element
+    if (!el) return
+    el.dataset.theme = theme
+    const select = el.querySelector('.pc-dashboard-foot select[name="dashboardTheme"]')
+    if (select && select.value !== theme) select.value = theme
   }
 
   /** The visibility choice survives the Tables part's redraw (core restores no field's value). */
@@ -392,12 +424,14 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     const page = this.tabGroups.page
     if (page && !this.minimized) pageSizes[page] = { width: this.position.width, height: this.position.height }
     this.#syncPopOut()
+    this.applyTheme()
     placeRailSoon(this)
   }
 
   _onAttach (from, to) {
     super._onAttach(from, to)
     this.#syncPopOut()
+    this.applyTheme()
     this.setPosition(sizeOfPage(this.tabGroups.page ?? 'party'))
     placeRailSoon(this)
   }
@@ -452,6 +486,9 @@ export const currentDashboard = () => dashboard?.rendered ? dashboard : null
 
 /** Redraw the Party page soon and once. */
 export const refreshParty = () => { if (dashboard?.rendered) dashboard.party.queueRender() }
+
+/** The GM's dashboard theme changed (settings.mjs): an open dashboard wears it, nothing drawn again. */
+export const refreshDashboardTheme = () => { if (dashboard?.rendered) dashboard.applyTheme() }
 
 /** Redraw the Tables page soon and once. */
 export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['tables'] }) }, 150)

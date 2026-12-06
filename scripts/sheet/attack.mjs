@@ -21,17 +21,23 @@ export const attackVirtue = weapon => (isRanged(weapon) ? 'grace' : 'resolve')
 export const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
 export const D20_MODES = Object.keys(D20)
 
+/** The class of the way an Ailment made a d20 dialog's default (modeButtons). */
+export const AILING_DEFAULT = 'pc-ailing-default'
+
 /**
  * A dialog button for each way, in that order. Only the plain roll submits the form: Enter in a
  * dialog's field submits with its first submit button, which would otherwise be advantage. The
  * other two are plain buttons, which DialogV2 still answers by their action on a click. `preset`
  * is the way Enter takes; with a `callback`, each button answers `callback(mode, event, button)`.
+ * `ailing`: an Ailment made the preset, so its button wears `pc-ailing-default`, which glows (the
+ * user's pick of a live trial, 2026-12-06; damage.mjs ailmentHint).
  */
-export const modeButtons = (callback = null, preset = 'normal') => D20_MODES.map(mode => ({
+export const modeButtons = (callback = null, preset = 'normal', { ailing = false } = {}) => D20_MODES.map(mode => ({
   action: mode,
   label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
   default: mode === preset,
   type: mode === preset ? 'submit' : 'button',
+  ...(ailing && mode === preset ? { class: AILING_DEFAULT } : {}),
   ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
 }))
 
