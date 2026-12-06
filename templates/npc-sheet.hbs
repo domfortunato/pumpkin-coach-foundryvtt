@@ -79,7 +79,7 @@
         {{#if spent}}<span class="pc-chip pc-spent-tag" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.ScrollSpentTip'}}">{{localize "PUMPKINCOACH.Sheet.Purse.Spent"}}</span>{{/if}}
       </span>
       <span class="pc-npc-num">{{#if counted}}{{quantity}}{{/if}}</span>
-      <span class="pc-npc-num">{{#if formula}}{{#if @root.editable}}<button type="button" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}">{{formula}}</button>{{else}}{{formula}}{{/if}}{{/if}}</span>
+      <span class="pc-npc-num">{{#if formula}}{{#if @root.editable}}<button type="button" class="pc-roll-pill" data-action="itemRoll" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Roll.RollFormula' formula=formula}}"><i class="fa-solid {{die}}" inert></i>{{formula}}</button>{{else}}{{formula}}{{/if}}{{/if}}</span>
       <span class="pc-npc-controls">
         {{> "systems/pumpkin-coach/templates/parts/row-magic.hbs"}}
         {{> "systems/pumpkin-coach/templates/parts/row-edit.hbs"}}

@@ -260,6 +260,12 @@ export const rollFormula = roll => {
   return `${n}${size.toLowerCase()}${bonus ? ` + ${bonus}` : ''}`
 }
 
+/** The Font Awesome dice Foundry ships, by size; any other die is the plain pair of dice. */
+const DIE_GLYPHS = { d4: 'fa-dice-d4', d6: 'fa-dice-d6', d8: 'fa-dice-d8', d10: 'fa-dice-d10', d12: 'fa-dice-d12', d20: 'fa-dice-d20' }
+
+/** The glyph of an item's die (its `roll`), for the NPC sheet's roll button: "fa-dice-d6", else "fa-dice". */
+export const dieGlyph = roll => DIE_GLYPHS[String(roll?.diceSize ?? '').trim().toLowerCase()] ?? 'fa-dice'
+
 /**
  * What an item weighs in slots: its quantity times its weight, as the system's sheet shows it. A spell
  * has no quantity: it is one thing (a scroll, a loose page), so it counts its weight once.

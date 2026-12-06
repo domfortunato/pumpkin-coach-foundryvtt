@@ -1,6 +1,6 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { armorOverrideFor, armorOverrideTyped, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
+import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)
@@ -8,6 +8,14 @@ test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '' } })).toBe(1)
   expect(levelOf({ level: { value: 0 } })).toBe(1)
   expect(levelOf(null)).toBe(1)
+})
+
+test('an item\'s die glyph: the die of its size, else the plain dice', () => {
+  expect(dieGlyph({ diceSize: 'd6' })).toBe('fa-dice-d6')
+  expect(dieGlyph({ diceSize: 'D20 ' })).toBe('fa-dice-d20')
+  expect(dieGlyph({ diceSize: 'd3' })).toBe('fa-dice')
+  expect(dieGlyph({ diceSize: '' })).toBe('fa-dice')
+  expect(dieGlyph(null)).toBe('fa-dice')
 })
 
 test('an item\'s roll is a formula only when it names a die and a count', () => {

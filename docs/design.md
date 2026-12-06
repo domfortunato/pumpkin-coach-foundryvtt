@@ -23,7 +23,12 @@ change and the content policy, which every note here assumes ("see Content polic
   thing, a feature, a spell), named one by one so a type added later is not taken unseen. Review #6
   had refused a dropped spell with a warning, since no row showed one; the maintainer's ruling on
   NPC magic (next entry) withdrew that refusal, and the things list now shows spells. Its add buttons
-  make a thing or a feature, as the Purse's make a thing and no spell.
+  make a thing or a feature, as the Purse's make a thing and no spell. **A thing's roll is a
+  bordered pill** holding the die of its size and its formula (`.pc-roll-pill`, `dieGlyph` in
+  `system-fields.mjs`; the plain pair of dice for a size Font Awesome has no die for): the user
+  found no roll button by the weapon, where the formula stood as plain text, and picked this from a
+  live trial (2026-12-06) over the Purse's dotted link, with or without a die. A reader who may not
+  edit sees the formula as text, as before.
 - **Magic for anyone who is no Princess** (the maintainer's ruling, 2026-12-04: "monsters and NPCs
   should DEFINITELY hold spells and even relics and magic items. As far as magic is concerned they
   work just like princesses do"; and, asked what a monster rolls for a grimoire's page or a spell it

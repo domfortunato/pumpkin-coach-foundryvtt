@@ -1309,6 +1309,12 @@
 .pc-drop-dialog .pc-drop-where input { flex: 1 1 auto; }
 .pc-npc .pc-npc-item button.pc-npc-name, .pc-npc .pc-npc-item span.pc-npc-name { justify-self: start; text-align: left; font-weight: 600; }
 .pc-npc .pc-npc-num { text-align: center; }
+/* A thing's roll is a bordered pill holding its die and its formula, so it reads as a button (the
+   user's pick from a live trial, 2026-12-06); named with the window, as the rows' plain buttons above. */
+.pc-npc-sheet.application > .window-content .pc-npc-item button.pc-roll-pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; min-height: 0; width: auto; max-width: 100%; padding: 0 9px; border: 1px solid var(--pc-edge); border-radius: 6px; background: var(--pc-field); font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; }
+.pc-npc-sheet.application > .window-content .pc-npc-item button.pc-roll-pill:hover,
+.pc-npc-sheet.application > .window-content .pc-npc-item button.pc-roll-pill:focus-visible { background: var(--pc-field); box-shadow: 0 0 6px var(--pc-accent); outline: none; }
+.pc-npc .pc-roll-pill i { font-size: 15px; color: var(--pc-edge); }
 .pc-npc .pc-npc-controls { display: flex; justify-content: flex-end; }
 
 /* "More below" (more-below.mjs; the maintainer's ask, 2026-12-02): while the open page can scroll

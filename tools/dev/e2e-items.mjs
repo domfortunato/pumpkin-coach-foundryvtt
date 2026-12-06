@@ -200,6 +200,12 @@ try {
     }, built))
     const sheet = page.locator(`.pc-npc-sheet[id*="${built.id}"]`)
     await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+    // Its roll is a bordered pill holding the die of its size (the user's pick, 2026-12-06).
+    const pill = await sheet.locator(`[data-item-id="${built.item}"] button[data-action="itemRoll"]`).evaluate(b => {
+      const s = window.getComputedStyle(b)
+      return { pill: b.classList.contains('pc-roll-pill'), glyph: [...(b.querySelector('i')?.classList ?? [])].find(c => c.startsWith('fa-dice')) ?? null, border: s.borderTopStyle, width: s.borderTopWidth }
+    })
+    p.check(pill.pill && pill.glyph === `fa-dice-${built.die}` && pill.border === 'solid' && pill.width !== '0px', "the built character's roll is a bordered pill with its die", pill)
     const attackBefore = await markMessages(page)
     await sheet.locator(`[data-item-id="${built.item}"] button[data-action="itemRoll"]`).click()
     const attack = await until(page, ({ id, before }) => {

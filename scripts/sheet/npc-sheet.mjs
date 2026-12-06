@@ -11,7 +11,7 @@
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
-import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, dieGlyph, givenGiftOf, hasExtra, rollFormula } from '../system-fields.mjs'
 import { countPlan, extraTogglePatch, giftKeys } from './dice-track.mjs'
 import { saveTest } from './rolls.mjs'
 import { bindCurseTicks, cursesView } from './curses.mjs'
@@ -127,6 +127,7 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
         quantity: Number(i.system.quantity) || 0,
         counted: i.type === ITEM_TYPES.gear,
         formula: rollFormula(i.system.roll),
+        die: dieGlyph(i.system.roll),
         spent: magic.scrollSpent
       }
     }
