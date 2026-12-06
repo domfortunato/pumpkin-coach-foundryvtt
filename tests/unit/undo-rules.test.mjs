@@ -216,6 +216,31 @@ describe('judgeRecord', () => {
     expect(ok({ ops: [], messages: ['m1'] }, facts({ cardByAuthor: throws }))).toBe(false)
   })
 
+  it("lets a Game Master's record set another character's Heart Points back, a world one or a token's own; a player's never", () => {
+    const N = 'Actor.goblin'
+    const TA = 'Scene.oven.Token.pot.Actor.goblin'
+    const npcs = (over = {}) => facts({ kindOf: uuid => ({ [N]: 'npc', [TA]: 'npc' })[uuid] ?? KINDS[uuid] ?? 'other', ...over })
+    // A damage card applied by the GM to a token and a Princess: both hits and the card's stamp.
+    const hit = { ops: [up(TA, 'system.hp.value'), up(P, 'system.hp.value'), up(C, 'flags.pumpkin-coach.damageApplied')], messages: ['m1'] }
+    expect(ok(hit, npcs({ gm: true }))).toBe(true)
+    expect(ok({ ops: [up(N, 'system.hp.value')], messages: [] }, npcs({ gm: true }))).toBe(true)
+    expect(judgeRecord(hit, npcs({ gm: true })).kinds.get(TA)).toBe('npc')
+    // A player's record, however the rest of it reads: refused whole.
+    expect(ok(hit, npcs({ gm: false }))).toBe(false)
+    expect(ok({ ops: [up(N, 'system.hp.value')], messages: [] }, npcs())).toBe(false)
+    // Even a GM's: only their Heart Points, and never a thing deleted from them or made on them.
+    expect(ok({ ops: [up(N, 'system.hp.max')], messages: [] }, npcs({ gm: true }))).toBe(false)
+    expect(ok({ ops: [up(TA, 'system.trauma.box1')], messages: [] }, npcs({ gm: true }))).toBe(false)
+    expect(ok({ ops: [{ type: 'create', uuid: N }], messages: [] }, npcs({ gm: true }))).toBe(false)
+    expect(ok({ ops: [{ type: 'delete', parent: N, data: { type: 'item' } }], messages: [] }, npcs({ gm: true }))).toBe(false)
+  })
+
+  it('names no other character in the dialog: only Princesses are named', () => {
+    const TA = 'Scene.oven.Token.pot.Actor.goblin'
+    const record = { ops: [up(TA, 'system.hp.value'), up(P, 'system.hp.value')], messages: [] }
+    expect(touchedBy(record, new Map([[TA, 'npc'], [P, 'princess']]))).toEqual([P])
+  })
+
   it('refuses whole a record that is no record, or holds an op of no known type', () => {
     for (const record of [null, 'undo', {}, { ops: 'all' }]) expect(ok(record), JSON.stringify(record)).toBe(false)
     expect(ok({ ops: [up(P, 'system.hp.value'), { type: 'scorch', uuid: P }], messages: [] })).toBe(false)
@@ -231,6 +256,13 @@ describe('pathAllowed', () => {
     expect(pathAllowed('card', 'flags.pumpkin-coach')).toBe(false)
     expect(pathAllowed('princess', 'system.level')).toBe(false)
     expect(pathAllowed('princess', 'system.levelNote')).toBe(true)
+  })
+
+  it("allows another character only their Heart Points: not the maximum, nor Trauma, nor the system's flags", () => {
+    expect(pathAllowed('npc', 'system.hp.value')).toBe(true)
+    for (const path of ['system.hp.max', 'system.hp', 'system.trauma.box1', 'system.armor.value', 'flags.pumpkin-coach', 'flags.pumpkin-coach.x', 'name', 'system.hp.value.x']) {
+      expect(pathAllowed('npc', path), path).toBe(false)
+    }
   })
 })
 

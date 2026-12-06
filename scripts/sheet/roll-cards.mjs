@@ -277,16 +277,19 @@ const viewOf = (name, data, i18n) => {
       const source = fromWords(data.source, data.sourceKey, i18n)
       return { title: source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source }) : L('PUMPKINCOACH.Damage.CardTitle') }
     }
+    // Another character's (`other`): their Armor not "hers", and at 0 they are down, with no Wounded or Trauma.
     case 'damage-taken': return {
       title: F('PUMPKINCOACH.Damage.TakenTitle', { name: data.name ?? '' }),
       lines: [
         ...fromLines(data, i18n),
         data.armor > 0
-          ? F('PUMPKINCOACH.Damage.TakenArmor', { raw: data.raw ?? 0, armor: data.armor, taken: data.taken ?? 0 })
-          : F(data.ignoreArmor ? 'PUMPKINCOACH.Damage.TakenIgnored' : 'PUMPKINCOACH.Damage.Taken', { taken: data.taken ?? 0 }),
+          ? F(data.other ? 'PUMPKINCOACH.Damage.TakenArmorOther' : 'PUMPKINCOACH.Damage.TakenArmor', { raw: data.raw ?? 0, armor: data.armor, taken: data.taken ?? 0 })
+          : F(data.ignoreArmor ? (data.other ? 'PUMPKINCOACH.Damage.TakenIgnoredOther' : 'PUMPKINCOACH.Damage.TakenIgnored') : 'PUMPKINCOACH.Damage.Taken', { taken: data.taken ?? 0 }),
         F('PUMPKINCOACH.Damage.HpLeft', { hp: data.hp ?? 0, max: data.max ?? 0 })
       ],
-      alerts: [...(data.trauma ? [L('PUMPKINCOACH.Damage.Trauma')] : []), ...(data.wounded && !data.trauma ? [L('PUMPKINCOACH.Damage.Wounded')] : [])]
+      alerts: data.other
+        ? (data.down ? [F('PUMPKINCOACH.Damage.Down', { name: data.name ?? '' })] : [])
+        : [...(data.trauma ? [L('PUMPKINCOACH.Damage.Trauma')] : []), ...(data.wounded && !data.trauma ? [L('PUMPKINCOACH.Damage.Wounded')] : [])]
     }
     case 'wounded': return {
       title: F('PUMPKINCOACH.Wounded.CardTitle', { name: data.name ?? '' }),

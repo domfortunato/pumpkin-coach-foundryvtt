@@ -83,17 +83,22 @@ const NEVER = /^(_id|_stats|sort|ownership|type|folder|system\.level)(\.|$)/
  * Whether an Undo may write a path on a document of a kind (`judgeRecord`'s kinds). A Princess or a
  * thing of hers: her `system` data and the system's flags (the whole scope too: a flag new to a
  * document is recorded at its highest new part, `absentTop`). A card: the system's flags under a key
- * (the damage card's and the healing card's applied stamps, a Mishap follow-up's mark). A document
+ * (the damage card's and the healing card's applied stamps, a Mishap follow-up's mark). Another
+ * character (a hit from the Damage page or a card's Apply): their Heart Points alone. A document
  * gone takes the wider rule: nothing is written to it.
  */
 export const pathAllowed = (kind, path) => {
   if (!plainPath(path) || NEVER.test(path)) return false
   if (kind === 'card') return path.startsWith(`${SCOPE}.`)
+  if (kind === 'npc') return path === 'system.hp.value'
   return path.startsWith('system.') || path === SCOPE || path.startsWith(`${SCOPE}.`)
 }
 
 /** The kinds of document an op may name, beside 'gone' (no such document now: nothing is written to it). */
-const WRITABLE = new Set(['princess', 'thing', 'card'])
+const WRITABLE = new Set(['princess', 'thing', 'card', 'npc'])
+
+/** The kinds only a Game Master's record may write: another character is hit by the GM alone. */
+const GM_ONLY = new Set(['npc'])
 
 /** Why an op may not run, or null when it may (`judgeRecord`). */
 const judgeOp = (op, kindOf, facts, messages) => {
@@ -101,6 +106,7 @@ const judgeOp = (op, kindOf, facts, messages) => {
     case 'update': {
       const kind = kindOf(op.uuid)
       if (kind !== 'gone' && !WRITABLE.has(kind)) return `an update of ${op.uuid}, which is ${kind}`
+      if (GM_ONLY.has(kind) && facts.gm !== true) return `an update of ${op.uuid}, which is ${kind}, by an author who is no Game Master`
       if (!Array.isArray(op.changes)) return `an update of ${op.uuid} with no list of changes`
       const patch = {}
       for (const change of op.changes) {
@@ -143,9 +149,11 @@ const judgeOp = (op, kindOf, facts, messages) => {
 /**
  * Whether the GM's client may run a record, judged whole: one op out of bounds refuses it all.
  * `facts` answers for the card's author, as the server knows them:
+ *   gm                  whether the author is a Game Master (only a GM's record may write an 'npc')
  *   kindOf(uuid)        'princess' (a character Actor), 'thing' (an Item of one), 'card' (a
- *                       ChatMessage), 'gone' (none now), or 'other' (anything else, a compendium's,
- *                       or a uuid that cannot be read)
+ *                       ChatMessage), 'npc' (another character's Actor, a world one or a token's
+ *                       own), 'gone' (none now), or 'other' (anything else, a compendium's, or a
+ *                       uuid that cannot be read)
  *   mayUpdate(uuid, patch)  whether the author could make that write themselves
  *   mayDelete(uuid)     whether the author could delete it
  *   ownsActor(uuid)     whether the author owns that actor

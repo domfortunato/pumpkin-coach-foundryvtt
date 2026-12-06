@@ -1,8 +1,10 @@
 {{!-- The dashboard's Damage page (scripts/sheet/damage.mjs; Air Bladder's Damage page, ported): what the
       damage is from, its dice, how it lands, and who takes it. Roll posts an ordinary damage card; with
-      Princesses ticked it is applied to them at once, otherwise the card's Apply asks. One root element,
-      the page's tab. The ticks are patched in place when a Princess is made, renamed or deleted
-      (Dashboard syncDamageTargets), so the line saying there are none is always drawn, hidden while there are some. --}}
+      anyone ticked it is applied to them at once, otherwise the card's Apply asks. One root element, the
+      page's tab. Who takes it is the list the card's Apply shows too (sheet/damage-targets.mjs
+      damageListHtml, escaped there): "Tick selected tokens", the Princesses and the viewed scene's other
+      characters in folds by Actors folder, and the lines for no scene and nobody. It is patched in place
+      as the world and the view change (Dashboard syncDamageTargets). --}}
 <div class="pc-tab pc-damage tab {{pageTabs.damage.cssClass}}" data-group="page" data-tab="damage">
   <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.PageHint"}}</p>
   <div class="form-group">
@@ -17,10 +19,7 @@
   <div class="form-group"><label class="checkbox"><input type="checkbox" name="ignoreArmor"> {{localize "PUMPKINCOACH.Damage.IgnoreArmor"}}</label></div>
   <fieldset class="pc-damage-targets">
     <legend>{{localize "PUMPKINCOACH.Damage.AppliesTo"}}</legend>
-    {{#each damageTargets}}
-    <label class="checkbox pc-damage-target"><input type="checkbox" name="target" value="{{id}}"> {{name}}</label>
-    {{/each}}
-    <p class="pc-hint pc-damage-none"{{#if damageTargets.length}} hidden{{/if}}>{{localize "PUMPKINCOACH.Damage.NoPrincesses"}}</p>
+    {{{damageList}}}
     <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.NobodyHint"}}</p>
   </fieldset>
   <button type="button" id="pc-damage-roll" class="pc-button" data-action="rollDamage"><i class="fa-solid fa-burst" inert></i> {{localize "PUMPKINCOACH.Damage.Roll"}}</button>

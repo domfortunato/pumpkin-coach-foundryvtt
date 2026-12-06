@@ -117,12 +117,17 @@ export const withUndoFor = (actor, fn) => actor?.type === 'character' ? withUndo
 /** A Princess: a character Actor, not a compendium's (an unlinked token's own actor is one too). */
 const isPrincess = actor => actor?.documentName === 'Actor' && actor.type === 'character' && !actor.pack && !actor.inCompendium
 
-/** What a document is to an Undo (undo-rules.mjs judgeRecord's kinds), tested on the document itself, never its uuid's shape. */
+/**
+ * What a document is to an Undo (undo-rules.mjs judgeRecord's kinds), tested on the document itself,
+ * never its uuid's shape. Another character's actor, a world one or an unlinked token's own, is
+ * 'npc': a GM's hit on them (the Damage page, a card's Apply) is undone at their Heart Points.
+ */
 const kindOfDoc = doc => {
   if (!(doc instanceof foundry.abstract.Document) || doc.pack || doc.inCompendium) return 'other'
   if (isPrincess(doc)) return 'princess'
   if (doc.documentName === 'Item' && isPrincess(doc.parent)) return 'thing'
   if (doc.documentName === 'ChatMessage') return 'card'
+  if (doc.documentName === 'Actor' && doc.type === 'npc') return 'npc'
   return 'other'
 }
 
@@ -161,6 +166,7 @@ const factsFor = author => {
   const gm = Boolean(author.isGM)
   const docOf = uuid => resolve(uuid).doc
   return {
+    gm,
     kindOf: uuid => resolve(uuid).kind,
     mayUpdate: (uuid, patch) => gm || Boolean(docOf(uuid)?.canUserModify(author, 'update', foundry.utils.expandObject(patch))),
     mayDelete: uuid => gm || Boolean(docOf(uuid)?.canUserModify(author, 'delete')),

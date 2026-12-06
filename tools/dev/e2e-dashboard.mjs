@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, game, document, foundry */
+/* global CONFIG, CONST, PointerEvent, canvas, game, document, foundry */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
 // on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
@@ -275,6 +275,172 @@ try {
   await page.evaluate((id) => game.actors.get(id)?.delete(), newcomer)
   const goneBox = await until(page, (id) => !document.querySelector(`#pumpkin-coach-dashboard .pc-damage-targets input[name=target][value="${id}"]`) || null, newcomer, { timeout: 5000 })
   p.check(Boolean(renamed) && Boolean(goneBox), 'renamed, her tick is renamed; deleted, her tick goes', { renamed: Boolean(renamed), gone: Boolean(goneBox) })
+
+  // The Damage page's folds and tokens (docs/design.md, Damage and Wounds): a fold for each Actors
+  // folder with someone listed, the Party's first and open, the rest closed. Another character is
+  // listed as their tokens on the scene the GM views: a throwaway character in a throwaway folder,
+  // placed twice, unlinked, on a throwaway scene the GM views, is two rows numbered in their fold; a
+  // row hovered lights its token; one token selected and Tick selected tokens ticks it alone; rolled
+  // with forced dice, that token's Heart Points drop by the hit less its Armor, the other token's and
+  // the sidebar actor's do not, its card speaks as the token and no Wounded card comes; the GM's Undo
+  // puts them back; a token removed leaves the list. All of it is deleted after, the GM's view put
+  // back. With no canvas in the GM's tab, the tokens are left out, and said.
+  const damageRoot = '#pumpkin-coach-dashboard .pc-damage .pc-damage-targets'
+  const folds = await page.evaluate((root) => {
+    const list = [...document.querySelectorAll(`${root} .pc-damage-groups > details.pc-damage-group`)]
+    return {
+      keys: list.map(d => d.dataset.group),
+      open: list.map(d => d.open),
+      firstRows: list[0]?.querySelectorAll('input[name=target]').length ?? 0,
+      noSceneHidden: document.querySelector(`${root} .pc-damage-noscene`)?.hidden ?? null,
+      viewed: Boolean(canvas?.scene)
+    }
+  }, damageRoot)
+  p.check(folds.keys[0] === others.folder && folds.open[0] === true && folds.open.slice(1).every(o => !o) && new Set(folds.keys).size === folds.keys.length &&
+    folds.firstRows >= ids.length && folds.noSceneHidden === folds.viewed,
+  "the Damage page lists who takes a hit in a fold for each Actors folder, the Party's first and open, the rest closed; the line for no scene shows only while none is viewed", folds)
+  const canvasOn = await page.evaluate(() => !game.settings.get('core', 'noCanvas') && Boolean(canvas?.initialized))
+  if (!canvasOn) console.log("  note  the GM's tab draws no canvas: the Damage page's tokens are left out")
+  else {
+    const { sidebarTab, withDice } = await import('./lib.mjs')
+    // A question left open by an earlier step (a Princess made as core's Create Actor makes her) would take the clicks.
+    const strayAtDamage = await page.evaluate(() => {
+      const open = [...foundry.applications.instances.values()].filter(a => a.element?.matches?.('.pc-dialog'))
+      return Promise.all(open.map(a => a.close())).then(() => open.length)
+    })
+    if (strayAtDamage) console.log(`  note  ${strayAtDamage} question(s) left open by an earlier step closed before the Damage page's tokens`)
+    const keptView = await page.evaluate(() => canvas.scene?.id ?? null)
+    const made = await page.evaluate(async (tag) => {
+      const folder = await foundry.documents.Folder.create({ name: `${tag} pantry`, type: 'Actor' })
+      const npc = await foundry.documents.Actor.create({ name: `${tag} Saucepan Goblin`, type: 'npc', folder: folder.id, system: { hp: { value: 10, max: 10 }, armor: { value: 1 } } })
+      const scene = await foundry.documents.Scene.create({ name: `${tag} scullery`, width: 1200, height: 900, tokenVision: false })
+      const size = scene.grid.size
+      const tokens = []
+      // One at a time, so their order on the scene is the order made.
+      for (const x of [3, 6]) {
+        const data = (await npc.getTokenDocument({ x: size * x, y: size * 3, actorLink: false })).toObject()
+        const [token] = await scene.createEmbeddedDocuments('Token', [data])
+        tokens.push({ id: token.id, uuid: token.uuid, name: token.name })
+      }
+      return { folder: folder.id, npc: npc.id, scene: scene.id, tokens }
+    }, PROBE_TAG)
+    p.cleanup(() => page.evaluate(async ({ folder, npc, scene }) => {
+      await game.scenes.get(scene)?.delete()
+      await game.actors.get(npc)?.delete()
+      await game.folders.get(folder)?.delete()
+    }, made))
+    const viewBack = () => page.evaluate(async ({ kept, scene }) => {
+      if (canvas?.scene?.id !== scene) return
+      const back = kept ? game.scenes.get(kept) : null
+      if (back) await back.view()
+      else await game.scenes.get(scene)?.unview()
+    }, { kept: keptView, scene: made.scene })
+    p.cleanup(viewBack)
+    await page.evaluate((sid) => game.scenes.get(sid)?.view(), made.scene)
+    const want = await page.evaluate((tokens) => tokens.map((t, i) => game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: t.name, n: i + 1 })), made.tokens)
+    const rows = await until(page, ({ root, made }) => {
+      const fold = document.querySelector(`${root} details.pc-damage-group[data-group="${made.folder}"]`)
+      const labels = made.tokens.map(t => fold?.querySelector(`label.pc-damage-target[data-token="${t.uuid}"]`) ?? null)
+      if (labels.some(l => !l)) return null
+      return {
+        names: labels.map(l => l.textContent.trim()),
+        values: labels.map(l => l.querySelector('input[name=target]')?.value ?? null),
+        closed: !fold.open,
+        sidebarRow: Boolean(document.querySelector(`${root} input[name=target][value="${made.npc}"]`)),
+        noSceneHidden: document.querySelector(`${root} .pc-damage-noscene`)?.hidden ?? null
+      }
+    }, { root: damageRoot, made }, { timeout: 15000 })
+    p.check(Boolean(rows) && rows.names.join('|') === want.join('|') && rows.values.join('|') === made.tokens.map(t => t.uuid).join('|') && rows.closed && !rows.sidebarRow && rows.noSceneHidden === true,
+      "a character placed twice, unlinked, on the scene viewed is two rows in its folder's closed fold, numbered in their order on the scene, each its own token, the sidebar actor no row", { rows, want })
+    const hover = await page.evaluate(({ root, t }) => {
+      canvas.tokens.activate({ tool: 'select' })
+      const label = document.querySelector(`${root} label.pc-damage-target[data-token="${t.uuid}"]`)
+      const token = canvas.tokens.get(t.id)
+      if (!label || !token) return { label: Boolean(label), token: Boolean(token) }
+      label.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+      const lit = token.hover === true
+      label.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
+      return { lit, after: token.hover === true }
+    }, { root: damageRoot, t: made.tokens[0] })
+    p.check(hover.lit === true && hover.after === false, "a token's row hovered lights its token on the map, as the combat tracker does, and leaving puts it back", hover)
+
+    // Every tick taken off (the Princess ticked above among them), the first token selected, then the button.
+    await page.evaluate(({ root, t }) => {
+      for (const box of document.querySelectorAll(`${root} input[name=target]:checked`)) {
+        box.checked = false
+        box.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      canvas.tokens.activate({ tool: 'select' })
+      canvas.tokens.get(t.id)?.control({ releaseOthers: true })
+    }, { root: damageRoot, t: made.tokens[0] })
+    await win.locator('.pc-damage-tick-selected').click()
+    const picked = await until(page, ({ root, folder }) => {
+      const ticked = [...document.querySelectorAll(`${root} input[name=target]:checked`)].map(b => b.value)
+      const fold = document.querySelector(`${root} details.pc-damage-group[data-group="${folder}"]`)
+      return ticked.length ? { ticked, open: fold?.open ?? null, marked: fold?.classList.contains('pc-ticked') ?? null } : null
+    }, { root: damageRoot, folder: made.folder }, { timeout: 5000 })
+    p.check(picked?.ticked.join() === made.tokens[0].uuid && picked.open && picked.marked, 'one token selected on the map, Tick selected tokens ticks its row alone and opens its fold, whose count shows the tick', picked)
+
+    // Rolled with every die a 6: the hit is 6, less 1 for its Armor.
+    await win.locator('#pc-damage-source').fill(`${PROBE_TAG} saucepan`)
+    await win.locator('#pc-damage-formula').fill('1d6')
+    const rollMark = await markMessages(page)
+    await withDice(page, 0.001, async () => {
+      await win.locator('#pc-damage-roll').click()
+      await until(page, (mark) => game.messages.contents.some(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken' && m.getFlag('pumpkin-coach', 'undo')) || null, rollMark, { timeout: 10000 })
+    })
+    const hit = await page.evaluate(({ mark, made }) => {
+      const scene = game.scenes.get(made.scene)
+      const fresh = name => game.messages.contents.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === name)
+      const card = fresh('damage-taken')[0]
+      return {
+        hp: made.tokens.map(t => scene?.tokens.get(t.id)?.actor?.system.hp.value ?? null),
+        sidebar: game.actors.get(made.npc)?.system.hp.value ?? null,
+        cards: fresh('damage-taken').length,
+        speaker: Boolean(card) && card.speaker.token === made.tokens[0].id && card.speaker.scene === made.scene,
+        card: card?.id ?? null,
+        record: Boolean(card?.getFlag('pumpkin-coach', 'undo')),
+        wounded: fresh('wounded').length,
+        damage: fresh('damage')[0]?.id ?? null
+      }
+    }, { mark: rollMark, made })
+    if (hit.damage) p.cleanup(() => page.evaluate((mid) => game.messages.get(mid)?.delete(), hit.damage))
+    if (hit.card) p.cleanup(() => page.evaluate((mid) => game.messages.get(mid)?.delete(), hit.card))
+    p.check(hit.hp[0] === 5 && hit.hp[1] === 10 && hit.sidebar === 10 && hit.cards === 1 && hit.speaker && hit.record && hit.wounded === 0,
+      "rolled, the ticked token's Heart Points drop by the hit less its Armor, the other token's and the sidebar actor's do not; its card speaks as the token and keeps an Undo, and no Wounded card comes", hit)
+
+    // The GM's Undo on that card: the token's Heart Points back, the card gone.
+    await sidebarTab(page, 'chat')
+    const undoShown = Boolean(hit.card) && Boolean(await until(page, (mid) => Boolean(document.querySelector(`[data-message-id="${mid}"] button.pc-undo`)) || null, hit.card, { timeout: 10000 }))
+    let undone = { undoShown }
+    if (undoShown) {
+      await page.evaluate((mid) => document.querySelector(`[data-message-id="${mid}"] button.pc-undo`)?.click(), hit.card)
+      const yes = page.locator('.application.dialog button[data-action="yes"]').first()
+      await yes.waitFor({ state: 'visible', timeout: scaled(10000) })
+      await yes.click()
+      // With `want`, null until its Heart Points are back and the card is gone.
+      const read = ({ made, mid, want = false }) => {
+        const r = {
+          hp: game.scenes.get(made.scene)?.tokens.get(made.tokens[0].id)?.actor?.system.hp.value ?? null,
+          sidebar: game.actors.get(made.npc)?.system.hp.value ?? null,
+          gone: !game.messages.has(mid)
+        }
+        return !want || (r.hp === 10 && r.gone) ? r : null
+      }
+      undone = (await until(page, read, { made, mid: hit.card, want: true }, { timeout: 10000 })) ?? await page.evaluate(read, { made, mid: hit.card })
+    }
+    p.check(undone.hp === 10 && undone.gone && undone.sidebar === 10, "the GM's Undo on the token's card puts its Heart Points back and takes the card away", undone)
+
+    // A token removed from the scene leaves the list; the copy left goes by its name alone.
+    await page.evaluate(({ scene, id }) => game.scenes.get(scene)?.tokens.get(id)?.delete(), { scene: made.scene, id: made.tokens[1].id })
+    const left = await until(page, ({ root, made }) => {
+      const gone = !document.querySelector(`${root} label.pc-damage-target[data-token="${made.tokens[1].uuid}"]`)
+      const kept = document.querySelector(`${root} label.pc-damage-target[data-token="${made.tokens[0].uuid}"]`)?.textContent.trim() ?? null
+      return gone && kept === made.tokens[0].name ? { gone, kept } : null
+    }, { root: damageRoot, made }, { timeout: 5000 })
+    p.check(Boolean(left), 'a token removed from the scene leaves the list, and the copy left goes by its own name alone', left)
+    await viewBack()
+  }
 
   // The Tables page.
   await win.locator('.pc-tab-rail button[data-tab="tables"]').click()

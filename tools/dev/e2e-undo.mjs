@@ -357,6 +357,13 @@ try {
       now: () => gm.evaluate((id) => game.actors.get(id)._source.system.level?.value ?? null, id)
     },
     {
+      // Only a Game Master's record may set another character's Heart Points back (undo-rules.mjs, the kind npc).
+      what: "an NPC's Heart Points",
+      op: (uuid, hp) => ({ type: 'update', uuid, changes: [{ path: 'system.hp.value', before: hp + 3, after: hp }] }),
+      args: async () => [npcUuid, await gm.evaluate((uuid) => foundry.utils.fromUuidSync(uuid)?._source.system.hp?.value ?? 0, npcUuid)],
+      now: () => gm.evaluate((uuid) => foundry.utils.fromUuidSync(uuid)?._source.system.hp?.value ?? null, npcUuid)
+    },
+    {
       what: 'an NPC deleted as a thing it made',
       op: (uuid) => ({ type: 'create', uuid }),
       args: async () => [npcUuid],

@@ -1423,10 +1423,13 @@ change and the content policy, which every note here assumes ("see Content polic
   dashboard: its button, the Party page's rows and bulk acts, and Give back spent dice popped out,
   its question in the dashboard's own window; the Tables page's rolls and shows, the Rulebook fold
   and its eye, which shows a page to every player by its default ownership; a Party redraw that
-  reads neither the Rulebook pack nor the tables) and
+  reads neither the Rulebook pack nor the tables; the Damage page's folds, the Party's first and
+  open, and a throwaway character's two unlinked tokens on a throwaway scene: numbered, lit when
+  hovered, one ticked from the map, hit on that token alone and undone, one removed) and
   `undo` (the GM's Undo on a player's cards: a Gift Dice roll, a Rest, damage applied from a card, a
   value changed since left as it is; two writes in one action; a value written over, or the card
-  deleted, while the GM is asked; a record the player rewrote refused whole; a Mishap Ailment
+  deleted, while the GM is asked; a record the player rewrote refused whole, one reaching another
+  character's Heart Points among them; a Mishap Ailment
   follow-up's own card and its button back; the dialog naming the Princesses it changes, as text).
   `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per check, a summary
   line, a watchdog, `PROBE_TAG` on everything made; `until()` and `watchWithin()` scale their own
@@ -1704,7 +1707,8 @@ log keeps display lines, and silent writes are not logged), so the system record
   a Mishap's follow-ups. Not giving, the market, creation or a level raise: each has its own way back,
   and undoing them would reach into other people's things. A monster's roll keeps no record
   (`withUndoFor`): deleting it is enough. So does a cast or a goodie eaten by anyone who is no
-  Princess (Magic for anyone who is no Princess).
+  Princess (Magic for anyone who is no Princess). A hit the Game Master lands on another character
+  (Damage and Wounds, 2026-12-06) keeps one, on their card: undone, their Heart Points come back.
 - **No trace (asked)**: the action's cards are deleted, nothing is posted, and only the GM who
   clicked is told, by a notification.
 - **The recorder** (`chat/undo.mjs` `withUndo`): the action runs with a recording open. While it
@@ -1773,6 +1777,10 @@ log keeps display lines, and silent writes are not logged), so the system record
     but never her level: only a GM's write may change it (data/models.mjs), and no recorded action
     writes it;
   - a thing of hers, likewise;
+  - another character's actor (an `npc`, a world one or an unlinked token's own: the kind `npc`,
+    `undo.mjs kindOfDoc`), at its Heart Points alone (`system.hp.value`), and only in a Game
+    Master's record (`facts.gm`): the GM's hit from the Damage page or a card's Apply
+    (2026-12-06). A player's record naming one is refused whole;
   - a card, at the system's flags under a key (the applied stamps, a Mishap follow-up's mark);
   - a thing deleted, made again only on a Princess, only as one of the system's Item types, and
     without the ownership, stats and folder it was read with;
@@ -1801,7 +1809,7 @@ log keeps display lines, and silent writes are not logged), so the system record
   of one name are both named. A name is the GM's own world data, so the line is escaped whole. The
   string is plural, one Princess or more, though no count is shown; the changed-since line stays
   under it. A record that writes no Princess (a roll whose dice are not kept track of) has no names
-  line.
+  line, and another character hit is not named: the line names Princesses.
 
 ## The import (2026-11-29)
 
@@ -2020,22 +2028,72 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   message flag, plus a set of the cards whose apply is under way on this client), and afterwards
   shows who took what in place of the button. Each Princess gets a card of her own, its numbers in
   the flag so each reader's client words it. The dashboard has a **Damage page**: source, formula
-  (1d6 to start), who takes it; with Princesses ticked the card is applied at once through the same
-  path, and the ticks are then cleared. Its ticks follow the world's Princesses while the window is
-  open (Foundry review #6): a Princess made, renamed or deleted is added, renamed or removed in
-  place (`syncDamageTargets`, debounced, on create, delete and a change of name; not on every
-  update, since the page's own hits change Heart Points). Patching instead of drawing the part again
-  keeps the source, formula, boxes, ticks and focus as the GM left them, and a roll in progress
-  still clears the boxes it read. The roll and a card's Apply read the switch where they write
+  (1d6 to start), who takes it; with anyone ticked the card is applied at once through the same
+  path, and the ticks are then cleared. Its list follows the world and the GM's view while the
+  window is open (Foundry review #6; the next bullets): it is patched in place (`syncDamageTargets`,
+  debounced; not on every update, since the page's own hits change Heart Points). Patching instead
+  of drawing the part again keeps the source, formula, boxes, ticks, each fold's open state and
+  focus as the GM left them, and a roll in progress still clears the boxes it read. The roll and a card's Apply read the switch where they write
   (`rollDashboardDamage`, `applyDamageCard`): with Damage and Wounds off, nothing is rolled or
   applied, even from a dashboard left open when it was turned off (review #6).
-- **What differs from Air Bladder, and why.** The picker and the page list the world's Princesses,
-  not the scene's tokens: this game is played without a battle map as often as with one, and only a
-  Princess has Wounds. Two boxes say how the hit lands, because the book needs them: from a
+- **What differs from Air Bladder, and why.** The picker and the page list every Princess by her
+  actor, map or no map, beside the other characters' tokens on the scene viewed (below), where Air
+  Bladder lists the scene's tokens alone: this game is played without a battle map as often as with
+  one. Two boxes say how the hit lands, because the book needs them: from a
   physical source (her Armor comes off; on by default) and ignoring Armor (a natural 20 on her
   defence). Air Bladder's dice builder is not ported; the formula is typed. The Apply control shows
   on the dashboard's damage cards and on an item's die rolled by someone who is not a Princess (a
-  monster's attack); a Princess's own rolls get none, since nothing here tracks a hit on a monster.
+  monster's attack); a Princess's own rolls get none (her thing's die is hers to use: a potion heals
+  her), and the Game Master hits another character from the Damage page.
+- **Who takes it: folds by Actors folder, other characters as their tokens** (the user's asks,
+  2026-12-06). The rows: each Princess, by her actor; and each token on the scene the GM is viewing
+  (`canvas.scene`) whose actor is another character (`npc`; never a pile; a Princess's token is her
+  row). A tick's value is what is hit: a Princess's or a linked character's actor id (a linked
+  token is its actor, listed once, at its first token), an unlinked token's uuid. **Tokens, not
+  sidebar actors** (the user's pick of the two, with the selected-tokens button): the books'
+  characters' and the Random Monster's tokens are unlinked (`world-actors.mjs characterData`), each
+  placed token its own actor, its changes a delta on the token; a hit on the sidebar actor would
+  leave the map's token unhurt and make every token placed after it start hurt.
+  - **Folds** (`details.pc-damage-group`), by the actor's Actors folder (a token's by its sidebar
+    actor's): the folder's path when nested ("Other Characters / …"), actors in no folder under "No
+    folder". The Party folder first and open; the rest closed, by path; No folder last; names within
+    (numbers read as numbers). A folder with nobody listed is not drawn. The summary is the
+    dashboard's fold heading (the Rulebook fold's `pc-label`) with how many it lists and how many of
+    them are ticked, bold while any are, so a closed fold never hides a tick.
+  - **Copies told apart**: tokens of one name are numbered in their order on the scene ("… 1", "…
+    2", `Damage.Copy`); a token the GM renamed goes by its own name. The number goes on the hit's
+    card and on the damage card's stamp (kept with the token's entry, `applied[].name`), so the
+    table knows which copy was hit. Hovering a token's row lights its token on the map, core's own
+    hover as the combat tracker gives it (`_onHoverIn` with `hoverOutOthers`, only where core
+    would: the token layer active and the token seen), put back on leaving.
+  - **Tick selected tokens**, over the list: the rows of the tokens selected on the map
+    (`canvas.tokens.controlled`; a Princess's token ticks her row) are ticked and their folds
+    opened; with none of them listed, a notice says so. The page's damage card is spoken by the
+    Game Master, never by a token selected (core's default speaker): the tokens ticked from the map
+    are often still selected, and the card would read as theirs. No scene viewed (or no canvas),
+    only the Princesses are listed, under a line saying other characters come from the scene being
+    viewed.
+  - **One list for the page and the picker**: `damageTargetGroups` (`damage-rules.mjs`, pure and
+    tested) builds the rows; `sheet/damage-targets.mjs` reads the world for it, draws the list as
+    escaped HTML (`damageListHtml`, for the page's template and the card's Apply picker alike),
+    binds its behaviour (`bindDamageList`) and patches it (`patchDamageList`), so both list the same
+    rows the same way. Live on the page: a Princess made, renamed, deleted or moved; another
+    character's sidebar actor moved or deleted; a token on the viewed scene placed, renamed,
+    relinked or removed; another scene viewed (`canvasReady`, `canvasTearDown`); an Actors folder
+    made, renamed, moved or deleted. An element already in its place is never moved; a ticked token
+    removed loses its tick with its row. The Party folder is found by `dashboard/party-folder.mjs`,
+    a module of its own: `party.mjs` imports the sheet's rolls, which import the damage code, and
+    reaching it from there would make an import cycle.
+- **Damage on another character** (2026-12-06): the same hit (`applyDamage`; `applyDamageCard`
+  resolves each tick, `damage-targets.mjs damageTargetOf`): Armor off a physical hit as off hers,
+  Heart Points down to 0, written on the token's actor (an unlinked token's own delta; the sidebar
+  actor untouched), and a `damage-taken` card of their own, spoken as the token (core's speaker for
+  a token's actor), its lines saying Armor rather than her Armor. No Wounded roll and no Trauma: the
+  book writes the Wounded table and Trauma for Princesses, and a monster's hits come off its Heart
+  Points. At 0 the card says they are down (`Damage.Down`). The Heart Points queue is keyed on the
+  actor's uuid (`hpQueue`), so a token's hits queue apart from those on its sidebar actor. Undo,
+  for the GM, puts their Heart Points back (Undo on a card, Who is trusted). Healing and first aid stay a
+  Princess's.
 - **Wounded is rolled automatically** on a fall to 0 from above it, on the GM's Wounded table, as
   Air Bladder rolls its table. The catalogue's `effects` on the Wounded spec says, by row number,
   what the sheet can mark (an Ailment, two, or a Trauma), and it is marked without asking; the

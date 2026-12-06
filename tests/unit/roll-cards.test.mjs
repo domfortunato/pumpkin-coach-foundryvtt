@@ -175,6 +175,21 @@ describe('cardView', () => {
     expect(cardView('market-note', { kind: 'took', name: 'Princess Plum', item: 'Teapot', cost: 0 }, i18n).text).toMatch(/^«Took»/)
   })
 
+  test('a hit on another character: their Armor not hers, down at 0, never Wounded or a Trauma; hers as before', () => {
+    const hit = { name: 'Saucepan Goblin 2', raw: 6, armor: 1, taken: 5, hp: 0, max: 5, wounded: false, trauma: false, other: true, down: true }
+    expect(cardView('damage-taken', hit, i18n)).toEqual({
+      title: '«TakenTitle»{"name":"Saucepan Goblin 2"}',
+      lines: ['«TakenArmorOther»{"raw":6,"armor":1,"taken":5}', '«HpLeft»{"hp":0,"max":5}'],
+      alerts: ['«Down»{"name":"Saucepan Goblin 2"}']
+    })
+    expect(cardView('damage-taken', { ...hit, armor: 0, ignoreArmor: true, hp: 3, down: false }, i18n)).toMatchObject({ lines: ['«TakenIgnoredOther»{"taken":5}', '«HpLeft»{"hp":3,"max":5}'], alerts: [] })
+    // A Princess's card is as it was: her Armor, and Wounded at 0.
+    expect(cardView('damage-taken', { name: 'Princess Plum', raw: 6, armor: 1, taken: 5, hp: 0, max: 5, wounded: true, trauma: false }, i18n)).toMatchObject({
+      lines: ['«TakenArmor»{"raw":6,"armor":1,"taken":5}', '«HpLeft»{"hp":0,"max":5}'],
+      alerts: ['«Wounded»']
+    })
+  })
+
   test('every card has a view', () => {
     for (const name of CARD_NAMES) expect(cardView(name, {}, i18n)).toBeTypeOf('object')
   })

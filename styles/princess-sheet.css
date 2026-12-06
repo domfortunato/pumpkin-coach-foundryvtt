@@ -1343,3 +1343,13 @@
 .pc-dashboard .pc-damage.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
 .pc-dashboard .pc-damage fieldset.pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .pc-dashboard .pc-damage #pc-damage-roll { align-self: flex-start; }
+/* Who takes it (sheet/damage-targets.mjs), on the Damage page and in a card's Apply picker alike: a fold
+   per Actors folder, its summary the dashboard's fold heading (the Rulebook fold's pc-label) with its
+   count beside it, bold while it holds a tick so a closed fold never hides one; the rows indented under it. */
+.pc-damage-targets .pc-damage-tick-selected { align-self: flex-start; width: auto; }
+.pc-damage-targets .pc-damage-groups { display: flex; flex-direction: column; gap: 4px; }
+.pc-damage-group > summary.pc-label { cursor: pointer; white-space: normal; }
+.pc-dialog .pc-damage-group > summary { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
+.pc-damage-group .pc-damage-group-count { font-family: var(--pc-body); font-size: 13px; font-weight: 400; color: var(--pc-ink-soft); }
+.pc-damage-group.pc-ticked .pc-damage-group-count { font-weight: 700; color: var(--pc-ink); }
+.pc-damage-group .pc-damage-group-rows { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 18px; }

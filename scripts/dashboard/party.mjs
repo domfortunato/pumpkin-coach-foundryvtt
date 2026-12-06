@@ -25,6 +25,7 @@ import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
+import { partyFolder } from './party-folder.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
 
@@ -35,12 +36,8 @@ const F = (k, d) => game.i18n.format(k, d)
 export const NOTE_FLAG = 'gmNote'
 export const NOTE_MAX = 200
 
-const isFolderNamed = (f, name) => f.type === 'Actor' && f.name.trim().toLowerCase() === String(name).toLowerCase()
-
-/** The Party folder: the system's own (flagged when it made it), else an Actors folder named Party. */
-export const partyFolder = () => game.folders.find(f => f.type === 'Actor' && f.getFlag(FLAG_SCOPE, 'party')) ??
-  game.folders.find(f => isFolderNamed(f, L('PUMPKINCOACH.Dashboard.Party.FolderName'))) ??
-  game.folders.find(f => isFolderNamed(f, 'Party')) ?? null
+/** The Party folder (party-folder.mjs, a module of its own so the Damage page reaches it without a cycle). */
+export { partyFolder }
 
 /** A new Party folder, the system's own (flagged). */
 const makePartyFolder = () => foundry.documents.Folder.create({

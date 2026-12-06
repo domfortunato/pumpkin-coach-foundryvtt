@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-06: the dashboard's Damage page lists who takes a hit in folds by their Actors folder, the Party's first and open, each fold saying how many it holds and how many are ticked. Other characters are listed too, as their tokens on the scene you are viewing: copies of one character are numbered, a token's row lights the token on the map while you point at it, and Tick selected tokens ticks the tokens selected on the map. A damage card's Apply damage asks with the same list. A hit on another character takes off Armor and Heart Points as on a Princess, on that token alone, says when they are down, and brings no Wounded roll or Trauma; the Game Master's Undo puts it back.
+
 - 2026-12-05: the Game Master's Self-Care toggle on the dashboard's Party page reads "Self-Care Dice: Unlocked" or "Locked". Locked holds the Game Master too: nobody changes a Princess's Self-Care Heart Dice, and a spent one stays spent until the next unlock, which, as before, asks first and sets every Princess's back to 0 for players to set again. The Bonus Die is still the Game Master's to give and give back.
 
 - 2026-12-05: every roll with a die by a cursed Princess or character carries a closed fold, "Cursed: …", naming the curses, each with what it does. A curse never changes a roll by itself. A ticked curse on a sheet has a button that shows it in the chat, its name and whole text, for its owner and the Game Master, and the Game Master can click a curse on the dashboard's Party page to do the same.

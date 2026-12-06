@@ -2,10 +2,11 @@
 /**
  * Damage, Wounds, healing and first aid at work (damage-rules.mjs holds the rules; docs/design.md,
  * Damage and Wounds). Air Bladder's damage, ported: a damage roll's card carries an Apply control
- * for the Game Master alone, who picks the Princesses that take it; each takes it once, her Armor
- * off it, and a card of her own tells what landed. A Princess who falls to 0 Heart Points rolls on
- * the GM's Wounded table at once, and what its row marks (an Ailment, a Trauma) is marked. The
- * dashboard's Damage page rolls a formula and applies it the same way.
+ * for the Game Master alone, who picks who takes it (damage-targets.mjs: the Princesses, and other
+ * characters as their tokens on the scene viewed); each takes it once, Armor off it, and a card of
+ * their own tells what landed. A Princess who falls to 0 Heart Points rolls on the GM's Wounded
+ * table at once, and what its row marks (an Ailment, a Trauma) is marked; another character at 0 is
+ * down. The dashboard's Damage page rolls a formula and applies it the same way.
  *
  * The system's own, where Air Bladder has nothing: a thing with uses and a die (a potion) heals
  * the Princess who rolled it from its card, and a Princess at 0 is given first aid from her sheet.
@@ -24,6 +25,7 @@ import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
+import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -112,10 +114,15 @@ const fromData = (source, sourceKey) => ({ source: String(source ?? ''), ...(sou
  * One Princess takes a hit: her Armor off it (a physical hit that does not ignore it), her Heart
  * Points written, a Trauma marked when the hit was double her maximum or more, and her own card.
  * Fallen to 0 without that Trauma, she rolls on the Wounded table.
- * @returns {Promise<{taken: number, hp: number, wounded: boolean, trauma: boolean}|null>}
+ *
+ * Another character (an `npc`, a token's own actor when unlinked) takes it the same way down to 0,
+ * Armor and all, but the Wounded table and Trauma are a Princess's: at 0 their card says they are
+ * down (docs/design.md, Damage and Wounds). `name` is who the card names, a token's numbered row.
+ * @returns {Promise<{taken: number, hp: number, wounded: boolean, trauma: boolean, down: boolean}|null>}
  */
-export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '', sourceKey = '' } = {}) => {
+export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '', sourceKey = '', name = '' } = {}) => {
   if (!actor?.isOwner) return null
+  const princess = actor.type === 'character'
   // One Undo for the hit and the Wounded roll it brings (chat/undo.mjs: an action inside another joins it).
   return withUndo(async () => {
     const landed = await hpQueue(actor, async () => {
@@ -123,13 +130,16 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
       const max = Number(actor.system.hp?.max) || 0
       const hit = damageTaken({ amount, armor: Number(actor.system.armor?.value) || 0, physical, ignoreArmor })
       const after = afterDamage({ hp, max, taken: hit.taken })
-      const traumaKey = after.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
+      const wounded = princess && after.wounded
+      const trauma = princess && after.trauma
+      const down = !princess && after.hp === 0
+      const traumaKey = trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
       const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
       if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
       await postCardMessage(actor, 'damage-taken', {
-        name: actor.name, ...fromData(source, sourceKey), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded: after.wounded, trauma: after.trauma
+        name: String(name || actor.token?.name || actor.name), ...fromData(source, sourceKey), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded, trauma, ...(princess ? {} : { other: true, down })
       })
-      return { taken: hit.taken, ...after }
+      return { taken: hit.taken, hp: after.hp, wounded, trauma, down }
     })
     if (landed?.wounded && !landed.trauma) await rollWounded(actor)
     return landed
@@ -146,19 +156,23 @@ const damageOfCard = message => {
   return Number.isFinite(total) ? total : null
 }
 
-/** Asks who takes the hit, and how: nobody ticked to start. { ids, physical, ignoreArmor }, or null. */
+/**
+ * Asks who takes the hit, and how: nobody ticked to start. The list is the Damage page's (damage-
+ * targets.mjs): the Princesses and the viewed scene's other characters, in folds by Actors folder.
+ * { ids, physical, ignoreArmor }, or null; an id is a tick's value (damageTargetOf).
+ */
 const askDamageTargets = async ({ amount, from } = {}) => {
-  const list = princesses()
-  if (!list.length) {
-    ui.notifications.warn('PUMPKINCOACH.Damage.NoPrincesses', { localize: true })
+  const now = damageTargetsNow()
+  if (!now.groups.length) {
+    ui.notifications.warn('PUMPKINCOACH.Damage.NoTargets', { localize: true })
     return null
   }
-  const rows = list.map(a => `<label class="checkbox pc-damage-target"><input type="checkbox" name="target" value="${a.id}"> ${esc(a.name)}</label>`).join('')
   const answer = await foundry.applications.api.DialogV2.input({
     window: { title: F('PUMPKINCOACH.Damage.PickTitle', { amount }) },
     ...dialogBesideOf(from),
     classes: dialogClasses(null, 'pc-damage-dialog'),
-    content: `<p>${esc(L('PUMPKINCOACH.Damage.PickAsk'))}</p><div class="pc-damage-targets">${rows}</div>${howFields()}`,
+    content: `<p>${esc(L('PUMPKINCOACH.Damage.PickAsk'))}</p><div class="pc-damage-targets">${damageListHtml(now)}</div>${howFields()}`,
+    render: (_event, dialog) => bindDamageList(dialog.element.querySelector('.pc-damage-targets')),
     rejectClose: false,
     ok: { label: 'PUMPKINCOACH.Damage.Apply', icon: 'fa-solid fa-burst' }
   })
@@ -176,12 +190,14 @@ export const howFields = () =>
 const applying = new Set()
 
 /**
- * Apply a damage card to the Princesses given, once: the Game Master's alone. With none given, the
- * picker asks. The card is stamped with who took what, which is what shows it spent and what
- * refuses a second apply.
+ * Apply a damage card to those given, once: the Game Master's alone. With none given, the picker
+ * asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
+ * character by actor id, an unlinked token by its uuid. The card is stamped with who took what,
+ * which is what shows it spent and what refuses a second apply; a token's entry keeps the name its
+ * row gave it, a copy's number with it.
  * @param {ChatMessage} message
  * @param {{ids?: string[], physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
- * @returns {Promise<object[]>}  what landed, one for each Princess; [] when nothing was applied
+ * @returns {Promise<object[]>}  what landed, one for each hit; [] when nothing was applied
  */
 export const applyDamageCard = async (message, { ids = [], physical = true, ignoreArmor = false, from } = {}) => {
   // The write happens here, so the switch is read here too, not only where the Apply is drawn.
@@ -206,14 +222,17 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
     const card = message.getFlag(FLAG_SCOPE, 'card')?.data
     const source = String(card?.source || card?.name || '')
     const sourceKey = String(card?.sourceKey ?? '')
-    // One Undo for the whole apply: every Princess's hit, and the card's stamp, so it may be applied again.
+    // Each hit's card names it as its row does (a token's copy numbered), read as the hit lands.
+    const names = targetNames(damageTargetsNow())
+    // One Undo for the whole apply: every hit, and the card's stamp, so it may be applied again.
     return await withUndo(async () => {
       const applied = []
-      for (const id of how.ids) {
-        const actor = game.actors.get(id)
-        if (actor?.type !== 'character') continue
-        const landed = await applyDamage(actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey })
-        if (landed) applied.push({ id, taken: landed.taken })
+      for (const id of new Set(how.ids)) {
+        const target = damageTargetOf(id)
+        if (!target) continue
+        const name = names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
+        const landed = await applyDamage(target.actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey, name })
+        if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
       }
       if (applied.length) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
       return applied
@@ -225,7 +244,8 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
 
 /**
  * The dashboard's Damage page (Air Bladder's, ported): roll what the Game Master typed and post it
- * as a damage card; with Princesses ticked, apply it to them at once through the card's own apply.
+ * as a damage card; with anyone ticked (`ids`, the ticks' values), apply it to them at once through
+ * the card's own apply.
  * Nothing while Damage and Wounds is off: a dashboard left open when it was turned off, or a caller
  * of this export, rolls nothing.
  * @returns {Promise<ChatMessage|null>}
@@ -243,7 +263,10 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
   }
   const roll = await new Roll(dice).evaluate()
   const { flavor, flag } = await rollCard('damage', { source: String(source ?? '').trim() })
-  const message = await roll.toMessage({ flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
+  // Spoken by the Game Master, never by a token that happens to be selected (core's default speaker):
+  // the tokens ticked from the map are often still selected, and the card would read as theirs.
+  const speaker = { scene: null, actor: null, token: null, alias: game.user.name }
+  const message = await roll.toMessage({ speaker, flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
   if (message && ids.length) await applyDamageCard(message, { ids, physical, ignoreArmor })
   return message
 }
@@ -358,7 +381,8 @@ export const bindDamageCard = (message, html) => {
   if (damageOfCard(message) != null) {
     const spent = message.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)
     if (spent) {
-      const names = (spent.applied ?? []).map(a => F('PUMPKINCOACH.Damage.AppliedOne', { name: game.actors.get(a.id)?.name ?? '?', taken: a.taken }))
+      // An actor by its name now; a token by the name its row gave it when hit.
+      const names = (spent.applied ?? []).map(a => F('PUMPKINCOACH.Damage.AppliedOne', { name: game.actors.get(a.id)?.name ?? a.name ?? '?', taken: a.taken }))
       box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
     } else if (game.user.isGM) {
       const button = control('pc-damage-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Damage.Apply'))

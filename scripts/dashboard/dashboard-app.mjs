@@ -1,4 +1,4 @@
-/* global CONFIG, CSS, Hooks, document, foundry, game, ui */
+/* global CONFIG, CSS, Hooks, canvas, document, foundry, game, ui */
 /**
  * The Game Master's dashboard (the user's ask, 2026-12-01: modelled on Air Bladder's Warden's
  * Dashboard and Party sheet, no calendar): one window, two pages on the sheets' thumb rail.
@@ -22,6 +22,7 @@ import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
+import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 
@@ -40,11 +41,6 @@ const pageSizes = {}
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
 const RAIL_ROOM = 64
-
-/** The Damage page's ticks: the world's Princesses, by name (sheet/damage.mjs). */
-const damageTargets = () => game.actors.filter(a => a.type === 'character')
-  .sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang))
-  .map(a => ({ id: a.id, name: a.name }))
 
 const sizeOfPage = page => {
   const size = { ...(pageSizes[page] ?? PAGE_SIZE[page] ?? PAGE_SIZE.tables) }
@@ -112,7 +108,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     // Rulebook read ends before core marks the window as rendering (docs/design.md, The Game
     // Master's dashboard).
     if (options.parts.includes('tables')) Object.assign(context, await this.#tablesContext(context.tableTabs))
-    if (options.parts.includes('damage')) context.damageTargets = damageTargets()
+    // Who a hit may land on: the Princesses and the viewed scene's other characters, in folds (sheet/damage-targets.mjs).
+    if (options.parts.includes('damage')) context.damageList = damageListHtml(damageTargetsNow())
     return context
   }
 
@@ -238,6 +235,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       const party = el.querySelector(':scope > .window-content > .pc-party')
       if (party) this.party.bind(party)
     }
+    // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens".
+    if ((options.parts ?? []).includes('damage')) bindDamageList(el.querySelector(':scope > .window-content > .pc-damage .pc-damage-targets'))
     placeRailSoon(this)
   }
 
@@ -261,39 +260,16 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   }
 
   /**
-   * The Damage page's ticks follow the world's Princesses (Foundry review #6): one made, renamed or
-   * deleted while the window is open is added, renamed or taken off, in name order. The list is
-   * patched in place rather than the part drawn again, so what the GM typed and ticked stays, focus
-   * with it, and a roll under way still clears the boxes it read.
+   * The Damage page's list follows the world and the Game Master's view while the window is open
+   * (Foundry review #6; the folds and tokens, 2026-12-06): a Princess made, renamed, deleted or moved
+   * to another folder; another character's token placed, renamed or removed on the scene viewed; another
+   * scene viewed; an Actors folder renamed, moved or deleted. The list is patched in place rather than
+   * the part drawn again (sheet/damage-targets.mjs patchDamageList), so what the GM typed and ticked
+   * stays, focus and each fold's open state with it, and a roll under way still clears the boxes it read.
    */
   syncDamageTargets () {
     const list = this.element?.querySelector('.pc-damage .pc-damage-targets')
-    if (!list) return
-    const doc = list.ownerDocument
-    const targets = damageTargets()
-    const keep = new Set(targets.map(t => t.id))
-    const idOf = label => label.querySelector('input[name=target]')?.value
-    for (const label of list.querySelectorAll('label.pc-damage-target')) if (!keep.has(idOf(label))) label.remove()
-    const labels = new Map([...list.querySelectorAll('label.pc-damage-target')].map(label => [idOf(label), label]))
-    // Where the next tick belongs: the first left, else the line drawn after them.
-    let next = list.querySelector('label.pc-damage-target, .pc-damage-none')
-    for (const { id, name } of targets) {
-      let label = labels.get(id)
-      if (!label) {
-        label = doc.createElement('label')
-        label.className = 'checkbox pc-damage-target'
-        const box = doc.createElement('input')
-        Object.assign(box, { type: 'checkbox', name: 'target', value: id })
-        label.append(box)
-      }
-      // Her name is the text after the box, as the template draws it.
-      const text = label.lastChild?.nodeType === doc.TEXT_NODE ? label.lastChild : label.appendChild(doc.createTextNode(''))
-      if (text.textContent !== ` ${name}`) text.textContent = ` ${name}`
-      // A tick already in its place stays put: moving it would take its focus.
-      if (label === next) next = label.nextElementSibling
-      else list.insertBefore(label, next)
-    }
-    list.querySelector('.pc-damage-none')?.toggleAttribute('hidden', targets.length > 0)
+    if (list) patchDamageList(list, damageTargetsNow())
   }
 
   /** A button off while its work runs, so a double click does it once; focus put back after. */
@@ -309,7 +285,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
   }
 
-  /** The Damage page's Roll: what was typed, rolled to a damage card and applied to the Princesses ticked (sheet/damage.mjs). */
+  /** The Damage page's Roll: what was typed, rolled to a damage card and applied to those ticked (sheet/damage.mjs). */
   static async #onRollDamage (_event, target) {
     const page = target.closest('.pc-damage')
     // Nothing while Damage and Wounds is off, should the page still be shown (Foundry review #6).
@@ -324,8 +300,11 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
         physical: Boolean(field('physical')?.checked),
         ignoreArmor: Boolean(field('ignoreArmor')?.checked)
       })
-      // Spent ticks are cleared, so the next roll is not applied to them by an oversight.
-      if (message) for (const box of ticked) box.checked = false
+      // Spent ticks are cleared, so the next roll is not applied to them by an oversight; the folds' counts follow.
+      if (message) {
+        for (const box of ticked) box.checked = false
+        countTicks(page.querySelector('.pc-damage-targets'))
+      }
     })
   }
 
@@ -527,17 +506,27 @@ export const registerDashboard = () => {
   Hooks.on('deleteRollTable', doc => { if (worldTable(doc)) refreshTables() })
   Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) refreshTables() })
   const princess = actor => actor?.type === 'character'
-  // The Damage page's ticks follow a Princess made, renamed or deleted; not every change, since its
-  // own hits change Heart Points.
+  // The Damage page's list follows a Princess made, renamed, moved or deleted, and another character's
+  // sidebar actor moved or deleted (its tokens' fold); not every change, since its own hits change
+  // Heart Points. A token's own actor never names a row: its token does.
+  const listed = actor => ['character', 'npc'].includes(actor?.type) && !actor.isToken
   Hooks.on('createActor', actor => { if (princess(actor)) { refreshParty(); refreshDamageTargets() } })
   Hooks.on('updateActor', (actor, changes) => {
-    if (!princess(actor)) return
-    refreshParty()
-    if ('name' in (changes ?? {})) refreshDamageTargets()
+    if (listed(actor) && ('name' in (changes ?? {}) || 'folder' in (changes ?? {}))) refreshDamageTargets()
+    if (princess(actor)) refreshParty()
   })
-  Hooks.on('deleteActor', actor => { if (princess(actor)) { refreshParty(); refreshDamageTargets() } })
+  Hooks.on('deleteActor', actor => {
+    if (listed(actor)) refreshDamageTargets()
+    if (princess(actor)) refreshParty()
+  })
+  // ...and the tokens on the scene the GM views: one placed, renamed, relinked or removed; another scene viewed.
+  const onView = token => Boolean(token?.parent) && token.parent === canvas?.scene
+  Hooks.on('createToken', token => { if (onView(token)) refreshDamageTargets() })
+  Hooks.on('updateToken', (token, changes) => { if (onView(token) && ['name', 'actorId', 'actorLink'].some(k => k in (changes ?? {}))) refreshDamageTargets() })
+  Hooks.on('deleteToken', token => { if (onView(token)) refreshDamageTargets() })
+  for (const hook of ['canvasReady', 'canvasTearDown']) Hooks.on(hook, () => refreshDamageTargets())
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
-  for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') refreshParty() })
+  for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') { refreshParty(); refreshDamageTargets() } })
   Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })
   Hooks.on('renderSceneNavigation', placeDashboardButton)
   Hooks.once('ready', placeDashboardButton)

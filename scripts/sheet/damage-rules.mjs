@@ -68,3 +68,89 @@ export const ailmentFor = (byVirtue, ailments, virtue) => {
   const key = byVirtue?.[virtue]
   return key && ailments?.[key] ? key : null
 }
+
+/* -------------------------------------------- */
+/*  Who a hit may land on                       */
+/* -------------------------------------------- */
+
+/** The key of the fold for actors in no folder. */
+export const NO_FOLDER = 'none'
+
+/**
+ * What a token's row stands for, the value its tick carries: a Princess's token is her (her actor's
+ * id); another character's linked token is its actor (the actor's id); an unlinked token is itself
+ * (its uuid), since its changes are its own. Null for anyone else (a pile).
+ * @param {{uuid: string, actorId: string, linked: boolean, type: string|null}} token  its actor's type
+ * @returns {string|null}
+ */
+export const targetValueOfToken = token => {
+  if (token?.type === 'character') return token.actorId ?? null
+  if (token?.type !== 'npc') return null
+  return (token.linked ? token.actorId : token.uuid) ?? null
+}
+
+/**
+ * Who a hit may land on, as the dashboard's Damage page and a damage card's Apply list them (docs/
+ * design.md, Damage and Wounds): each Princess, and each token on the scene the Game Master views whose
+ * actor is another character, in folds by their actor's Actors folder. Pure: the caller reads the
+ * world (sheet/damage-targets.mjs).
+ *
+ * - A row's `value` is what is hit (targetValueOfToken): a Princess's or a linked token's actor id, an
+ *   unlinked token's uuid. A linked token's actor is listed once, at its first token. `token` is the
+ *   uuid of the token the row lights on the map, null for a Princess.
+ * - Tokens of one name are numbered in their order on the scene (`numbered`); a token the GM renamed
+ *   goes by its own name.
+ * - A fold is a folder with a row in it, its `path` the folder's names from the top (null for no
+ *   folder). The Party folder first, then by path, the actors in no folder last; names within.
+ * @param {object} world
+ * @param {{id: string, name: string, folder: string|null}[]} [world.princesses]
+ * @param {{uuid: string, name: string, actorId: string, linked: boolean, type: string|null, folder: string|null}[]} [world.tokens]
+ *   the viewed scene's tokens in their order on it, each with its actor's type and folder
+ * @param {{id: string, name: string, parent: string|null}[]} [world.folders]  the Actors folders
+ * @param {string|null} [world.party]  the Party folder's id
+ * @param {string} [world.lang]
+ * @param {(name: string, n: number) => string} [world.numbered]  a copy's name with its number
+ * @returns {{key: string, path: string|null, party: boolean, rows: {value: string, name: string, token: string|null}[]}[]}
+ */
+export const damageTargetGroups = ({ princesses = [], tokens = [], folders = [], party = null, lang, numbered = (name, n) => `${name} ${n}` } = {}) => {
+  const linked = new Set()
+  const others = []
+  for (const t of tokens) {
+    const value = t?.type === 'npc' ? targetValueOfToken(t) : null
+    if (!value) continue
+    if (t.linked) {
+      if (linked.has(t.actorId)) continue
+      linked.add(t.actorId)
+    }
+    others.push({ value, name: String(t.name ?? '').trim(), token: t.uuid, folder: t.folder ?? null })
+  }
+  const copies = new Map()
+  for (const o of others) copies.set(o.name, (copies.get(o.name) ?? 0) + 1)
+  const counted = new Map()
+  for (const o of others) {
+    if (copies.get(o.name) < 2) continue
+    counted.set(o.name, (counted.get(o.name) ?? 0) + 1)
+    o.name = numbered(o.name, counted.get(o.name))
+  }
+  const byId = new Map(folders.map(f => [f.id, f]))
+  const pathOf = id => {
+    const names = []
+    const passed = new Set()
+    for (let f = byId.get(id); f && !passed.has(f.id); f = byId.get(f.parent)) {
+      passed.add(f.id)
+      names.unshift(String(f.name ?? ''))
+    }
+    return names.join(' / ')
+  }
+  const groups = new Map()
+  const rows = [...princesses.map(a => ({ value: a.id, name: String(a.name ?? ''), token: null, folder: a.folder ?? null })), ...others]
+  for (const { folder, ...row } of rows) {
+    const key = folder && byId.has(folder) ? folder : NO_FOLDER
+    if (!groups.has(key)) groups.set(key, { key, path: key === NO_FOLDER ? null : pathOf(key), party: key !== NO_FOLDER && key === party, rows: [] })
+    groups.get(key).rows.push(row)
+  }
+  const byName = (a, b) => String(a).localeCompare(String(b), lang, { numeric: true })
+  for (const g of groups.values()) g.rows.sort((a, b) => byName(a.name, b.name))
+  const rank = g => (g.party ? 0 : g.path === null ? 2 : 1)
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || byName(a.path ?? '', b.path ?? ''))
+}
