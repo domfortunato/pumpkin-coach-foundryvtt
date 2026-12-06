@@ -269,8 +269,8 @@ try {
       return div.textContent
     }
     const world = worldSpellData()
-    const spellNames = a => a.items.filter(i => i.type === 'spell').map(i => i.name).join('|')
-    const named = a => spellsOfBlock(blockOf(a), world).map(s => s.name).join('|')
+    const spellNames = a => a.items.filter(i => i.type === 'spell').map(i => i.name).sort().join('|')
+    const named = a => spellsOfBlock(blockOf(a), world).map(s => s.name).sort().join('|')
     return {
       ids: built.map(a => a.id).sort(),
       npc: built.every(a => a.type === 'npc'),
@@ -284,7 +284,7 @@ try {
       // A caster's Gift Dice, read from its block (the user's ask, 2026-12-05; world-actors.mjs giftDiceOfBlock).
       casters: built.filter(a => a._source.system.giftDiceGiven > 0).length,
       dice: built.filter(a => a._source.system.giftDiceGiven === giftDiceOfBlock(String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, ''))).length,
-      // A caster's spells: a copy of each world spell its block names, in its order (world-actors.mjs spellsOfBlock).
+      // A caster's spells: a copy of each world spell its block names (world-actors.mjs spellsOfBlock); the sheet orders rows itself, so the order held is not checked.
       spelled: built.filter(a => spellNames(a) === named(a)).length,
       spellCasters: built.filter(a => a._source.system.giftDiceGiven > 0 && spellNames(a)).length,
       spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && spellNames(a)).length,
