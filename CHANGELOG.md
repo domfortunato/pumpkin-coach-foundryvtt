@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-06: a caster built from the books now also carries a copy of each spell its stat block says it can cast with its Gift Dice, taken from your world's spells, ready to cast from its sheet. Its Gift Dice are found when the line giving them comes after another sentence too. A character built before this gets them at your next Build, unless you have changed it since; a spell it casts at will is not given.
+
 - 2026-12-06: a Princess's attack that hits gets the Game Master's Apply on its card, so her weapon's damage can be applied to other characters' tokens (or anyone in the picker) straight from the card. A miss has none.
 
 - 2026-12-06: the dashboard's Damage page lists who takes a hit in folds by their Actors folder, the Party's first and open, each fold saying how many it holds and how many are ticked. Other characters are listed too, as their tokens on the scene you are viewing: copies of one character are numbered, a token's row lights the token on the map while you point at it, and Tick selected tokens ticks the tokens selected on the map. A damage card's Apply damage asks with the same list. A hit on another character takes off Armor and Heart Points as on a Princess, on that token alone, says when they are down, and brings no Wounded roll or Trauma; the Game Master's Undo puts it back.

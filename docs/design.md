@@ -37,12 +37,26 @@ change and the content policy, which every note here assumes ("see Content polic
     with no magic must not get). The four fields (with `extraDice`, below) are named in the legacy
     seals (`ACTOR_ADDED_SINCE_FIRST`, below), so a book character built before them still reads as
     unchanged. **A caster built from the books gets the Gift Dice its block gives** (the user's ask,
-    2026-12-05): a paragraph of its description opening with a count and "GD" sets `giftDiceGiven`
-    (`giftDiceOfBlock` in `rulebook/world-actors.mjs`, held to four); a count further into a
-    paragraph is not read, being as often a thing it carries. Every character's count is written,
-    0 when none; a 0 is the field's initial, which the digest leaves out, so only a caster's digest
-    changes, and a caster built before the reader, still the book's, gets its dice at the next Build
-    (one the GM edited is kept, as ever). The spells it can cast are not made (not asked).
+    2026-12-05): a sentence of its description opening with a count and "GD" sets `giftDiceGiven`
+    (`giftDiceOfBlock` in `rulebook/world-actors.mjs`, held to four), at a paragraph's start or after
+    another sentence (a block may name a spell cast at will first, then its dice, in one paragraph);
+    a count inside a sentence is not read, being as often a thing it carries. Every character's count
+    is written, 0 when none; a 0 is the field's initial, which the digest leaves out, so only a
+    caster's digest changes, and a caster built before the reader, still the book's, gets its dice at
+    the next Build (one the GM edited is kept, as ever).
+  - **And a copy of each spell it can cast** (the user's ask, 2026-12-05: a caster "should have
+    spells that she can cast"; core page 64 has such characters cast with their own Gift Dice). The
+    spells named in the sentence that gives its dice, up to its full stop, are matched whole against the
+    world's spell items (`spellsOfBlock`, `worldSpellData`; scrolls aside, the import's own first),
+    longest name first so a name inside a longer one is not read there; each found is copied onto
+    the character after its attacks, as a spell it knows, cast from its row with its Gift Dice. The
+    world's items, not the Spells rows, are the source: the items are built before the characters in
+    the same Build, and a GM's edit to a spell reaches the casters at the next one. A name the world
+    has no spell for is passed over, the notes keep the line. A spell it casts freely is not given:
+    it costs no die, and a cast from the sheet spends one (not asked). A rebuild remakes a thing as
+    a thing and a spell as a spell (`rebuildItems` matches by type), and the spells are in the digest,
+    so a caster built before them, still the book's, gets them at the next Build; one the GM edited
+    (a spell dropped on it counts) is kept, and gets them only if the GM deletes it and builds again.
   - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
     no body armor (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
     as `extraDice.fromItem`, derived only, the place `hasExtra` reads hers, so one rule serves both.

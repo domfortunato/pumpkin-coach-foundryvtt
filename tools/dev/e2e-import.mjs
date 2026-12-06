@@ -259,9 +259,18 @@ try {
     return built.length >= want ? built.length : null
   }, read.blocks, { timeout: 30000 })
   const cast = await page.evaluate(async (wa) => {
-    const { characterSealed, giftDiceOfBlock } = await import(wa)
+    const { characterSealed, giftDiceOfBlock, spellsOfBlock, worldSpellData } = await import(wa)
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
     const roots = new Set(built.map(a => a.folder?.folder?.getFlag('pumpkin-coach', 'charactersFolder') ? a.folder.folder.id : null))
+    // The block as plain text from the notes, a paragraph a line, entities read (a spell's name may hold "&").
+    const blockOf = a => {
+      const div = document.createElement('div')
+      div.innerHTML = String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n')
+      return div.textContent
+    }
+    const world = worldSpellData()
+    const spellNames = a => a.items.filter(i => i.type === 'spell').map(i => i.name).join('|')
+    const named = a => spellsOfBlock(blockOf(a), world).map(s => s.name).join('|')
     return {
       ids: built.map(a => a.id).sort(),
       npc: built.every(a => a.type === 'npc'),
@@ -274,7 +283,11 @@ try {
       sealed: built.filter(characterSealed).length,
       // A caster's Gift Dice, read from its block (the user's ask, 2026-12-05; world-actors.mjs giftDiceOfBlock).
       casters: built.filter(a => a._source.system.giftDiceGiven > 0).length,
-      dice: built.filter(a => a._source.system.giftDiceGiven === giftDiceOfBlock(String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, ''))).length
+      dice: built.filter(a => a._source.system.giftDiceGiven === giftDiceOfBlock(String(a._source.system.notes ?? '').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, ''))).length,
+      // A caster's spells: a copy of each world spell its block names, in its order (world-actors.mjs spellsOfBlock).
+      spelled: built.filter(a => spellNames(a) === named(a)).length,
+      spellCasters: built.filter(a => a._source.system.giftDiceGiven > 0 && spellNames(a)).length,
+      spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && spellNames(a)).length
     }
   }, wa)
   p.check(people === read.blocks && cast.npc, `Build makes every stat block a character (${people})`, { people, blocks: read.blocks })
@@ -283,6 +296,8 @@ try {
   p.check(cast.attacks >= people - 4, 'nearly every character has an attack with a die', { attacks: cast.attacks, people })
   p.check(cast.sealed === people, "every character's digest matches what was written", cast.sealed)
   p.check(cast.dice === people && cast.casters >= 1, 'Build gives each caster the Gift Dice its block tells, and the rest none', { casters: cast.casters, dice: cast.dice, people })
+  p.check(cast.spelled === people && cast.spellCasters >= 1 && cast.spellsBare === 0, "Build gives each caster a copy of the world's spells its block names, and the rest none",
+    { spelled: cast.spelled, spellCasters: cast.spellCasters, spellsBare: cast.spellsBare, people })
   if (charsBefore.length) p.check(cast.ids.join() === charsBefore.join(), 'a rebuild replaced the characters in place, creating none', { before: charsBefore.length, after: cast.ids.length })
 
   // A GM's edit to one character survives a rebuild; with the edit undone, it is the book's again.

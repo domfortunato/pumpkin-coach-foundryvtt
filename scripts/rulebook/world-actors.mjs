@@ -15,8 +15,8 @@
  * Each character also carries flags.pumpkin-coach.key ("<adventure>:<slug of its name>", a second
  * of the same name "-2"), and `adventure`, the spec's key. Its HP, SAVE and Armor are the block's;
  * its notes are the attack line and the description; each attack is a weapon item with its die,
- * which the NPC sheet's row rolls (a monster makes no attack roll: the Princess tests GRACE). Its
- * prototype token is unlinked, since a monster is often many; placed tokens are never touched. Its
+ * which the NPC sheet's row rolls (a monster makes no attack roll: the Princess tests GRACE); a
+ * caster has the Gift Dice its block gives and a copy of each world spell it names. Its prototype token is unlinked, since a monster is often many; placed tokens are never touched. Its
  * picture is a game-icons.net icon matched by plain words (monster-icons.mjs).
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
@@ -75,19 +75,62 @@ export const characterKeys = (adventure, rows) => {
 
 const COUNT_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
+/** A count and "GD" (or "Gift Dice") opening a sentence: at a paragraph's start or after a sentence's end. */
+const GD_OPENING = /(?:^|[.!?]["'”’)\]]*\s+)(\d|one|two|three|four)\s*(?:GD|Gift\s+Di(?:ce|e))\b/i
+
+/** The first sentence of a description that opens with its Gift Dice: their count and the words after them, or null. */
+const giftSentence = text => {
+  for (const line of String(text ?? '').split('\n')) {
+    const trimmed = line.trim()
+    const m = trimmed.match(GD_OPENING)
+    if (m) return { count: COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1]), rest: trimmed.slice(m.index + m[0].length) }
+  }
+  return null
+}
+
 /**
- * The Gift Dice a stat block gives its caster (the user's ask, 2026-12-05): a paragraph of its
+ * The Gift Dice a stat block gives its caster (the user's ask, 2026-12-05): a sentence of its
  * description that opens with a count and "GD" (or "Gift Dice"), as "2 GD, can cast Whisk" would,
- * held to the most a GM gives (givenGiftOf); 0 when none does. A count further into a paragraph is
- * not read: it is as often a thing the character carries. `text` is the description, a paragraph a
- * line.
+ * at a paragraph's start or after another sentence ("Hums. 1 GD, can cast Whisk"), held to the most
+ * a GM gives (givenGiftOf); 0 when none does. A count inside a sentence is not read: it is as often a
+ * thing the character carries. `text` is the description, a paragraph a line.
  */
 export const giftDiceOfBlock = text => {
-  for (const line of String(text ?? '').split('\n')) {
-    const m = line.trim().match(/^(\d|one|two|three|four)\s*(?:GD|Gift\s+Di(?:ce|e))\b/i)
-    if (m) return givenGiftOf({ giftDiceGiven: COUNT_WORDS[m[1].toLowerCase()] ?? Number(m[1]) })
+  const found = giftSentence(text)
+  return found ? givenGiftOf({ giftDiceGiven: found.count }) : 0
+}
+
+const reEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * The world's spells a caster's block names (the user's ask, 2026-12-05): those it is said to cast in
+ * the sentence that gives its Gift Dice (giftDiceOfBlock), up to the next full stop, in the
+ * order named, each once. Each of `spells` ({ name } at least) is matched by its whole name, case
+ * aside, so a name with "!", "/" or "&" in it reads as it is; a name the world has no spell for is
+ * passed over (the notes keep the line), and a spell it casts freely, with no die, is not read.
+ * Pure.
+ * @param {string} text  the description, a paragraph a line
+ * @param {{name: string}[]} spells  the world's spells
+ */
+export const spellsOfBlock = (text, spells = []) => {
+  let clause = giftSentence(text)?.rest.match(/\bcan\s+cast\b([^.]*)/i)?.[1] ?? ''
+  if (!clause.trim()) return []
+  const seen = new Set()
+  const found = []
+  // The longest names first, each blotting out the words it took, so a name inside a longer one is not read there.
+  const longestFirst = [...(spells ?? [])].map(spell => ({ spell, name: String(spell?.name ?? '').trim() }))
+    .sort((a, b) => b.name.length - a.name.length)
+  for (const { spell, name } of longestFirst) {
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    const m = new RegExp(`(^|[\\s,;:—–-])(${reEscape(name)})(?=$|[\\s,.;:!?()])`, 'i').exec(clause)
+    if (!m) continue
+    const at = m.index + m[1].length
+    clause = clause.slice(0, at) + '\u0001'.repeat(m[2].length) + clause.slice(at + m[2].length)
+    seen.add(key)
+    found.push({ at, spell })
   }
-  return 0
+  return found.sort((a, b) => a.at - b.at).map(f => f.spell)
 }
 
 /**
@@ -95,9 +138,11 @@ export const giftDiceOfBlock = text => {
  * in the user's language: { attack: 'Attack', damage: n => 'Damage n', unnamed: 'Attack' }. A caster
  * gets the Gift Dice the block gives (giftDiceOfBlock); every character's count is written, 0 when
  * none, so a later Build gives a caster built before the reader its dice (a 0 is the field's initial,
- * which a digest leaves out, so a character with none still reads as the book's).
+ * which a digest leaves out, so a character with none still reads as the book's). A caster also
+ * carries a copy of each of `spells` its block names (spellsOfBlock; `spells` are the world's, as
+ * { name, img, system }), after its attacks.
  */
-export const characterData = (row, { img, words }) => {
+export const characterData = (row, { img, words, spells = [] }) => {
   const paragraphs = String(row.description ?? '').split('\n').map(s => s.trim()).filter(Boolean)
   const notes = [
     row.attack ? `<p><strong>${escapeBuilt(words.attack)}:</strong> ${escapeBuilt(row.attack)}</p>` : '',
@@ -112,15 +157,33 @@ export const characterData = (row, { img, words }) => {
       system: { description: text ? `<p>${escapeBuilt(text)}</p>` : '', equipped: true, roll: { diceNum: 1, diceSize: die, diceBonus: '' } }
     }
   })
+  const known = spellsOfBlock(row.description, spells).map(s => ({
+    name: s.name,
+    type: ITEM_TYPES.spell,
+    ...(s.img ? { img: s.img } : {}),
+    system: structuredClone(s.system ?? {})
+  }))
   return {
     name: row.name,
     type: 'npc',
     img,
     system: { hp: { value: row.hp, max: row.hp }, save: { value: row.save }, armor: { value: row.armor }, giftDiceGiven: giftDiceOfBlock(row.description), notes },
     prototypeToken: { name: row.name, actorLink: false, texture: { src: img } },
-    items
+    items: [...items, ...known]
   }
 }
+
+/**
+ * The world's spells as characterData takes them ({ name, img, system }): every spell item but a
+ * scroll, the ones the import built first, so a spell the GM made by hand under a built one's name
+ * is not the one copied.
+ */
+export const worldSpellData = () => (game.items ?? []).filter(i => i.type === ITEM_TYPES.spell && !i.system.scroll)
+  .sort((a, b) => Number(Boolean(b.getFlag(FLAG_SCOPE, 'rulebook'))) - Number(Boolean(a.getFlag(FLAG_SCOPE, 'rulebook'))))
+  .map(i => {
+    const o = i.toObject()
+    return { name: o.name, img: o.img, system: o.system }
+  })
 
 /**
  * A digest of a character, to tell whether the GM has changed it since it was built: its name,
@@ -184,17 +247,18 @@ export const worldCharacters = () => (game.actors ?? []).filter(a => a.getFlag(F
   .map(a => ({ name: a.name, key: a.getFlag(FLAG_SCOPE, 'key'), adventure: a.getFlag(FLAG_SCOPE, 'adventure'), folder: a.folder?.name ?? null }))
 
 /**
- * Her things made again in place: each built attack updates one she has (by name first, then in
- * order), so its id, and a hotbar macro made from it, stays; only the difference is created or
- * deleted.
+ * Her things made again in place: each built attack or spell updates one of its type she has (by
+ * name first, then in order), so its id, and a hotbar macro made from it, stays; only the
+ * difference is created or deleted. A thing never becomes a spell, nor a spell a thing.
  */
 const rebuildItems = async (actor, items) => {
   const free = [...actor.items.contents]
-  const take = name => {
-    const i = free.findIndex(it => it.name === name)
+  const takeWhere = test => {
+    const i = free.findIndex(test)
     return i >= 0 ? free.splice(i, 1)[0] : null
   }
-  const pairs = items.map(data => [data, take(data.name)])
+  const take = data => takeWhere(it => it.name === data.name && it.type === data.type)
+  const pairs = items.map(data => [data, take(data)])
   const updates = []
   const creates = []
   for (const [data, item] of pairs) {
@@ -203,7 +267,7 @@ const rebuildItems = async (actor, items) => {
   }
   for (const [data, item] of pairs) {
     if (item) continue
-    const spare = free.shift()
+    const spare = takeWhere(it => it.type === data.type)
     if (spare) updates.push({ _id: spare.id, name: data.name, system: replaceWhole(data.system) })
     else creates.push(data)
   }
@@ -228,6 +292,8 @@ export const writeCharacters = async adventures => {
   const report = { created: [], replaced: [], kept: [], removed: [] }
   const icons = await loadIcons()
   const words = characterWords()
+  // The world's spells as they stand: the items, built first (import-app.mjs), are already written.
+  const spells = worldSpellData()
   let root = null
   for (const adv of adventures) {
     const rows = adv.rows.filter(r => r.name)
@@ -245,7 +311,7 @@ export const writeCharacters = async adventures => {
         continue
       }
       folder ??= await flaggedFolder('Actor', { adventure: adv.key }, adv.title, root)
-      const data = characterData(row, { img: characterImg(row, icons), words })
+      const data = characterData(row, { img: characterImg(row, icons), words, spells })
       const flags = { [FLAG_SCOPE]: { key, adventure: adv.key, rulebook: { source: adv.source ?? null, page: row.page ?? null, kind: 'monsters', built: game.system?.version ?? null } } }
       if (actor) {
         // Unchanged in the book and in the world: nothing to write.

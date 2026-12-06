@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
 import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
 import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
-import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest, giftDiceOfBlock } from '../../scripts/rulebook/world-actors.mjs'
+import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest, giftDiceOfBlock, spellsOfBlock } from '../../scripts/rulebook/world-actors.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
@@ -156,6 +156,47 @@ test('a caster\'s Gift Dice: a paragraph opening with a count and GD, held to fo
   const row = { name: 'Kitchen Witch', hp: 4, save: 9, armor: 0, attack: 'Ladle (d4)', description: 'Hums.\n2 GD--Can cast Whisk.' }
   expect(characterData(row, { img: '', words }).system.giftDiceGiven).toBe(2)
   expect(characterData({ ...row, description: 'Hums.' }, { img: '', words }).system.giftDiceGiven).toBe(0)
+})
+
+test('a caster\'s Gift Dice may open a later sentence of a paragraph, never sit inside one', () => {
+  expect(giftDiceOfBlock('Can cast Sift whenever. 1 GD—Can cast Whisk')).toBe(1)
+  expect(giftDiceOfBlock('Hums a tune! two GD: can cast Ladle.')).toBe(2)
+  expect(giftDiceOfBlock('Pantry Charm (1 GD) whisks eggs.')).toBe(0)
+  expect(giftDiceOfBlock('Hums. Keeps 2 GD in a jar.')).toBe(0)
+})
+
+const SPELLS = [{ name: 'Whisk' }, { name: 'Simmer!' }, { name: 'Salt & Pepper' }, { name: 'Lid/Unlid' }, { name: 'Sift' }, { name: 'Stir' }, { name: 'Stir Fry' }, { name: 'whisk' }]
+const names = list => list.map(s => s.name)
+
+test('a caster\'s spells: the world\'s spells its Gift Dice sentence names, in its order, each once', () => {
+  expect(names(spellsOfBlock('Hums.\n3 GD—Can cast Simmer!, Lid/Unlid and Whisk.', SPELLS))).toEqual(['Simmer!', 'Lid/Unlid', 'Whisk'])
+  expect(names(spellsOfBlock('2GD--Can cast Salt & Pepper and Stir (only on soup).', SPELLS))).toEqual(['Salt & Pepper', 'Stir'])
+  expect(names(spellsOfBlock('2 GD--Can cast Stir Fry, whisk, Whisk.', SPELLS))).toEqual(['Stir Fry', 'Whisk'])
+  expect(names(spellsOfBlock('2 GD--Can cast Stir and Stir Fry.', SPELLS))).toEqual(['Stir', 'Stir Fry'])
+  expect(names(spellsOfBlock('1 GD, can cast Whisk or Sieve.', SPELLS))).toEqual(['Whisk'])
+})
+
+test('a caster\'s spells: none from a spell cast at will, a later sentence, a thing it carries or a block with no dice', () => {
+  expect(names(spellsOfBlock('Can cast Sift whenever. 1 GD—Can cast Whisk', SPELLS))).toEqual(['Whisk'])
+  expect(names(spellsOfBlock('2 GD--Can cast Whisk. Keeps a Stir spoon.', SPELLS))).toEqual(['Whisk'])
+  expect(names(spellsOfBlock('Can cast Whisk.', SPELLS))).toEqual([])
+  expect(names(spellsOfBlock('Pantry Charm (1 GD) can cast Whisk.', SPELLS))).toEqual([])
+  expect(names(spellsOfBlock('2 GD--Can cast Whiskers and Lid.', SPELLS))).toEqual([])
+  expect(spellsOfBlock('2 GD--Can cast Whisk.', [])).toEqual([])
+  expect(spellsOfBlock(undefined, SPELLS)).toEqual([])
+})
+
+test('a caster carries a copy of each spell it names after its attacks; no one else carries any', () => {
+  const spells = [{ name: 'Whisk', img: 'icons/whisk.svg', system: { range: 'Near', save: 'GRACE', description: '<p>Beats.</p>' } }, { name: 'Sift', system: { range: 'Far' } }]
+  const row = { name: 'Kitchen Witch', hp: 4, save: 9, armor: 0, attack: 'Ladle (d4)', description: 'Hums.\n2 GD--Can cast Sift and Whisk.' }
+  const data = characterData(row, { img: '', words, spells })
+  expect(data.items.map(i => [i.name, i.type])).toEqual([['Ladle', 'item'], ['Sift', 'spell'], ['Whisk', 'spell']])
+  expect(data.items[1]).not.toHaveProperty('img')
+  expect(data.items[2]).toMatchObject({ img: 'icons/whisk.svg', system: { range: 'Near', save: 'GRACE', description: '<p>Beats.</p>' } })
+  data.items[2].system.range = 'Here'
+  expect(spells[0].system.range).toBe('Near')
+  expect(characterData({ ...row, description: 'Hums.' }, { img: '', words, spells }).items.map(i => i.name)).toEqual(['Ladle'])
+  expect(characterData(row, { img: '', words }).items.map(i => i.name)).toEqual(['Ladle'])
 })
 
 test('character keys: the adventure and the name, a second of the same name numbered', () => {
