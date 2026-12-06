@@ -279,7 +279,7 @@ try {
       stats: built.filter(a => a.system.hp.max > 0 && Number.isInteger(a.system.save.value)).length,
       pictures: built.filter(a => a.img.startsWith('systems/pumpkin-coach/art/game-icons/') && a.prototypeToken.texture.src === a.img).length,
       unlinked: built.every(a => a.prototypeToken.actorLink === false),
-      attacks: built.filter(a => a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize))).length,
+      attacks: built.filter(a => a.items.some(i => /^d\d+$/.test(i.system.roll?.diceSize ?? ''))).length,
       sealed: built.filter(characterSealed).length,
       // A caster's Gift Dice, read from its block (the user's ask, 2026-12-05; world-actors.mjs giftDiceOfBlock).
       casters: built.filter(a => a._source.system.giftDiceGiven > 0).length,

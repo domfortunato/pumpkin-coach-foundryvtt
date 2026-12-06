@@ -186,9 +186,9 @@ try {
   // A character built from a book's stat block (the import's Other Characters): its sheet rolls its
   // attack's die from the row and tests its SAVE. Rolls only: the cards it posts are deleted after.
   const built = await page.evaluate(async () => {
-    const actor = game.actors.find(a => a.getFlag('pumpkin-coach', 'rulebook') && a.items.some(i => /^d\d+$/.test(i.system.roll.diceSize)))
+    const actor = game.actors.find(a => a.getFlag('pumpkin-coach', 'rulebook') && a.items.some(i => /^d\d+$/.test(i.system.roll?.diceSize ?? '')))
     if (!actor) return null
-    const weapon = actor.items.find(i => /^d\d+$/.test(i.system.roll.diceSize))
+    const weapon = actor.items.find(i => /^d\d+$/.test(i.system.roll?.diceSize ?? ''))
     await actor.sheet.render({ force: true })
     return { id: actor.id, item: weapon.id, die: weapon.system.roll.diceSize, save: actor.system.save.value, since: Date.now() }
   })
