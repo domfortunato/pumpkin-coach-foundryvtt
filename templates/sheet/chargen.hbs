@@ -1,9 +1,10 @@
 {{!-- The Creation page, shown while the Princess is in creation mode (scripts/sheet/chargen-mode.mjs):
       every step of the rulebook's character creation with what it gave her, to roll again, pick by
-      hand or take away. --}}
+      hand or take away. Its intro is a callout under the page's rail glyph, and nothing on it is in italics
+      (the user's pick of a live trial, 2026-12-06). --}}
 <section class="tab pc-tab pc-tab-chargen {{tab.cssClass}}" data-group="primary" data-tab="chargen">
   <div class="pc-block pc-chargen-tools">
-    <p class="pc-hint pc-callout pc-chargen-intro">{{localize "PUMPKINCOACH.Chargen.ModeIntro"}}</p>
+    <p class="pc-callout pc-chargen-intro"><i class="{{tab.icon}}" inert></i><span>{{localize "PUMPKINCOACH.Chargen.ModeIntro"}}</span></p>
     <div class="pc-row">
       <button type="button" class="pc-button" data-action="chargenRest" data-pc-tip="rollRest" {{disabled chargen.done}}><i class="fa-solid fa-dice" inert></i> {{localize "PUMPKINCOACH.Chargen.RollRest"}}</button>
       <span class="pc-tiny pc-hint">{{#if chargen.done}}{{localize "PUMPKINCOACH.Chargen.AllRolled"}}{{else}}{{localize "PUMPKINCOACH.Chargen.Left" n=chargen.left}}{{/if}}</span>

@@ -45,6 +45,9 @@ export const movedInOrder = (ids, from, to) => {
 /** Heart Points: red at none, amber below her most. */
 export const hpTone = (value, max) => value <= 0 ? 'alert' : value < max ? 'warn' : ''
 
+/** Whether she is hurt: below her most Heart Points, which the Party page marks with a red splotch. */
+export const isHurt = (value, max) => Number(value) < Number(max)
+
 /**
  * What she carries against what she may (encumbrance.mjs, as her sheet counts it): the most is double
  * her RESOLVE. Amber past her RESOLVE (Weary while she travels), red past double.

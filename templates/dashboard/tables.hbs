@@ -36,7 +36,7 @@
   <section class="pc-tables-body">
     {{#each tablePanels as |panel|}}
     <div class="tab {{panel.cssClass}}" data-group="tables" data-tab="{{panel.id}}">
-      {{#if panel.lead}}<p class="pc-callout pc-tables-lead">{{panel.lead}}</p>{{/if}}
+      {{#if panel.lead}}<p class="pc-callout pc-tables-lead"><i class="fa-solid {{panel.icon}}" inert></i><span>{{panel.lead}}</span></p>{{/if}}
       {{#if panel.empty}}<p class="pc-hint">{{panel.emptyText}}</p>{{/if}}
       {{#each panel.groups as |group|}}
       {{#if group.head}}<div class="pc-tables-head pc-label">{{group.head}}</div>{{/if}}

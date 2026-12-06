@@ -3,7 +3,8 @@
       page hides it without a render. A tick per row and a select-all; the bulk buttons act on the
       ticked rows and are off until one is ticked. A row is dragged to change the order; an item dropped
       on a row is hers. Each value cell carries data-col, which the probe reads; a ratio is written with
-      no spaces round the slash. Colour does the warning: red, amber. --}}
+      no spaces round the slash. Colour does the warning: red, amber; a hurt Princess's Heart Points wear a red
+      splotch before them, what it means its tip. --}}
 <div class="pc-tab pc-party tab {{pageTabs.party.cssClass}}" data-group="page" data-tab="party">
   {{#if offerFolder}}
   <div class="pc-party-offer">
@@ -64,7 +65,7 @@
           <td class="pc-party-wrap" data-col="pronouns">{{row.pronouns}}</td>
           <td class="pc-party-wrap" data-col="gift">{{row.gift}}</td>
           <td class="pc-party-num" data-col="level">{{row.level}}{{#if row.levelPending}} <i class="fa-solid fa-arrow-up pc-level-badge" data-tooltip-text="{{localize 'PUMPKINCOACH.Level.Pending' level=row.levelPending}}" aria-label="{{localize 'PUMPKINCOACH.Level.Pending' level=row.levelPending}}"></i>{{/if}}</td>
-          <td class="pc-party-num pc-tone-{{row.hp.tone}}" data-col="hp" data-tone="{{row.hp.tone}}">{{row.hp.value}}/{{row.hp.max}}</td>
+          <td class="pc-party-num pc-tone-{{row.hp.tone}}" data-col="hp" data-tone="{{row.hp.tone}}">{{#if row.hp.hurt}}<i class="fa-solid fa-splotch pc-party-hurt" role="img" data-tooltip-text="{{row.hp.hurtTip}}" aria-label="{{row.hp.hurtTip}}"></i>{{/if}}{{row.hp.value}}/{{row.hp.max}}</td>
           {{#each row.virtues}}<td class="pc-party-num" data-col="{{key}}">{{value}}</td>{{/each}}
           <td class="pc-party-num" data-col="armor">{{row.armor}}</td>
           <td class="pc-party-num" data-col="coins">{{row.coins}}</td>
@@ -84,6 +85,6 @@
   {{else}}
   <p class="pc-hint">{{#if folder}}{{localize "PUMPKINCOACH.Dashboard.Party.EmptyFolder" folder=folder}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.NoFolder"}}{{/if}}</p>
   {{/if}}
-  {{!-- The foot, always, upright (no pc-hint): only the Party folder's Princesses appear here. --}}
-  <p class="pc-callout pc-party-reminder">{{reminder}}</p>
+  {{!-- The foot, always, upright (no pc-hint), in the callout with a folder: only the Party folder's Princesses appear here. --}}
+  <p class="pc-callout pc-party-reminder"><i class="fa-solid fa-folder-open" inert></i><span>{{reminder}}</span></p>
 </div>

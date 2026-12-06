@@ -21,10 +21,11 @@ import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
 import { selfCareOpen } from '../sheet/rolls.mjs'
 import { diceUpdate, giftKeys, heartKeys, restPatch } from '../sheet/dice-track.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
+import { dashboardTheme, themedDialogClasses } from '../sheet/theme.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
-import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } from './rows.mjs'
+import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, usesTotal } from './rows.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
 import { CURSE_ICON } from '../sheet/cursed.mjs'
@@ -98,6 +99,7 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
   const level = levelOf(sys)
   const gear = actor.items.filter(i => i.type === ITEM_TYPES.gear)
   const hp = { value: Number(sys.hp?.value) || 0, max: Number(sys.hp?.max) || 0 }
+  const hurt = isHurt(hp.value, hp.max)
   const virtues = VIRTUES.map(v => ({ key: v, value: Number(sys.virtues?.[v]?.value) || 0 }))
   const resolve = virtues.find(v => v.key === 'resolve')?.value ?? 0
   const lights = gear.filter(i => itemKind(i) === 'light')
@@ -119,7 +121,8 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
     level,
     // A level the GM raised her to that she has still to work through (sheet/level-up.mjs).
     levelPending: currentLevel(actor.getFlag?.(FLAG_SCOPE, 'levelUp')),
-    hp: { ...hp, tone: hpTone(hp.value, hp.max) },
+    // Below her most, a red splotch before the numbers (the user's pick of a live trial, 2026-12-06), its words the tip.
+    hp: { ...hp, tone: hpTone(hp.value, hp.max), hurt, hurtTip: hurt ? plural('PUMPKINCOACH.Dashboard.Party.Hurt', hp.max, { value: hp.value }) : '' },
     virtues,
     armor: Number(sys.armor?.value) || 0,
     coins: coins ?? '',
@@ -183,10 +186,10 @@ export const partyContext = (picks, ailment) => {
   }
 }
 
-/** A confirm in the dashboard's own browser window, true only on Yes. */
+/** A confirm in the dashboard's own browser window and in its theme (sheet/theme.mjs dashboardTheme), true only on Yes. */
 const confirmIn = (app, title, text) => foundry.applications.api.DialogV2.confirm({
   window: { title },
-  classes: ['pumpkin-coach', 'pc-dialog'],
+  classes: themedDialogClasses(dashboardTheme()),
   content: `<p>${foundry.utils.escapeHTML(text)}</p>`,
   rejectClose: false,
   ...dialogBesideOf(app)

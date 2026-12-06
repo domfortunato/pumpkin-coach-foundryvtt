@@ -380,7 +380,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   async _preparePartContext (partId, context, options) {
     context = await super._preparePartContext(partId, context, options)
-    if (partId in context.tabs) context.tab = context.tabs[partId]
+    // A page's tab, with its rail glyph, which the Creation and New level pages' callouts wear too.
+    if (partId in context.tabs) context.tab = { ...context.tabs[partId], icon: TAB_ICONS[partId] ?? null }
     // The thumb rail: each page an icon, its name the tooltip and the accessible label. A copy, as the
     // part context is shared with the pages.
     if (partId === 'rail') {

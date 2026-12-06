@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, tableGroups, usesTotal } from '../../scripts/dashboard/rows.mjs'
+import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, tableGroups, usesTotal } from '../../scripts/dashboard/rows.mjs'
 import { TABLES, specKey } from '../../scripts/rulebook/catalogue.mjs'
 
 describe('the Party page', () => {
@@ -19,6 +19,8 @@ describe('the Party page', () => {
 
   test('the warnings: Heart Points, what she carries against her RESOLVE and double it, dice and uses', () => {
     expect([hpTone(0, 6), hpTone(3, 6), hpTone(6, 6)]).toEqual(['alert', 'warn', ''])
+    // The splotch: below her most, at none too; never at her most, nor with no most to fall below.
+    expect([isHurt(0, 6), isHurt(5, 6), isHurt(6, 6), isHurt(0, 0)]).toEqual([true, true, false, false])
     expect(carryOf(9, 4)).toEqual({ used: 9, max: 8, tone: 'alert' })
     expect(carryOf(8, 4).tone).toBe('warn')
     expect(carryOf(5, 4).tone).toBe('warn')

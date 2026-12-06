@@ -1,8 +1,10 @@
 {{!-- The Level up page, shown to her owners and the Game Master while a level is pending
-      (scripts/sheet/level-up.mjs): the lowest pending level's steps, each rolled once, then Done. --}}
+      (scripts/sheet/level-up.mjs): the lowest pending level's steps, each rolled once, then Done. Its intro is
+      a callout under the page's rail glyph, and nothing on it is in italics (the user's pick of a live trial,
+      2026-12-06). --}}
 <section class="tab pc-tab pc-tab-levelup {{tab.cssClass}}" data-group="primary" data-tab="levelup">
   <div class="pc-block pc-chargen-tools">
-    <p class="pc-hint">{{localize "PUMPKINCOACH.Level.Intro" level=levelup.level}}</p>
+    <p class="pc-callout pc-levelup-intro"><i class="{{tab.icon}}" inert></i><span>{{localize "PUMPKINCOACH.Level.Intro" level=levelup.level}}</span></p>
     <div class="pc-row">
       <span class="pc-tiny pc-hint">{{#if levelup.ready}}{{localize "PUMPKINCOACH.Level.Ready"}}{{else}}{{localize "PUMPKINCOACH.Level.NotReady"}}{{/if}}{{#if levelup.more}} {{localize "PUMPKINCOACH.Level.More" n=levelup.more}}{{/if}}</span>
       <span class="pc-spacer"></span>

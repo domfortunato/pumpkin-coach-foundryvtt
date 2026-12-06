@@ -14,7 +14,7 @@ import { itemKind } from '../chargen/order.mjs'
 import { ITEM_TYPES, rollFormula } from '../system-fields.mjs'
 import { attackVirtue, weaponIcon } from './attack.mjs'
 import { weaponAttack } from './rolls.mjs'
-import { dialogClasses } from './theme.mjs'
+import { dialogClasses, dialogLead } from './theme.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -32,7 +32,7 @@ const askWay = item => {
   return foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.Macro.AskTitle', { weapon: item.name }) },
     classes: dialogClasses(item.actor),
-    content: `<p>${foundry.utils.escapeHTML(L('PUMPKINCOACH.Macro.Ask'))}</p>`,
+    content: dialogLead(L('PUMPKINCOACH.Macro.Ask'), 'fa-solid fa-dice-d20'),
     rejectClose: false,
     buttons: VIRTUES.map(v => ({ action: v, label: v === 'grace' ? 'PUMPKINCOACH.Macro.Ranged' : 'PUMPKINCOACH.Macro.AtHand', default: v === own }))
   })

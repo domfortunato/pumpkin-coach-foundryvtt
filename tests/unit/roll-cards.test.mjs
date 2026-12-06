@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CARD_NAMES, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+import { BADGE_CARDS, CARD_NAMES, badgesView, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
 import { CURSE_ICON } from '../../scripts/sheet/cursed.mjs'
 import { markedI18n } from './stand-ins.mjs'
 
@@ -8,17 +8,34 @@ const known = new Set(['PUMPKINCOACH.Chargen.Note.name'])
 const i18n = markedI18n({ has: k => known.has(k) || k.startsWith('PUMPKINCOACH.Chargen.Step.') })
 
 describe('cardView', () => {
-  test('a die roll by a cursed character carries the Cursed fold, each curse a word with what it does; no curse, no fold', () => {
+  test('a die roll wears badges: her Ailments, then her curses under the evil eye, each with what it does; none, no row', () => {
     const cursed = [{ row: 2, name: 'BURNT TOAST', tip: 'Everything tastes of smoke.' }, { row: 5, name: 'Soggy Crust', tip: '' }]
-    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed }, i18n).cursed).toEqual({
-      icon: 'fa-solid fa-eye-evil',
-      label: '«Cursed»{"names":"Burnt Toast & Soggy Crust"}',
-      list: [{ name: 'Burnt Toast', tip: 'Everything tastes of smoke.' }, { name: 'Soggy Crust', tip: '' }]
-    })
-    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal' }, i18n).cursed).toBeUndefined()
-    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed: [] }, i18n).cursed).toBeUndefined()
-    // A card with no die says nothing of curses, whatever its facts hold.
-    expect(cardView('curse-shared', { name: 'Princess Tansy', row: 2, curse: 'Burnt Toast', text: 'Smoke.', cursed }, i18n).cursed).toBeUndefined()
+    const ailing = [{ key: 'woozy', tip: 'Woozy cooks spill the gravy.' }, { key: 'weary', tip: '' }]
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', ailing, cursed }, i18n).badges).toEqual([
+      { kind: 'ailment', key: 'woozy', label: '«woozy»', tip: 'Woozy cooks spill the gravy.' },
+      // No sentence kept from the GM's table: the system's own words, for the Virtue it weighs on.
+      { kind: 'ailment', key: 'weary', label: '«weary»', tip: '«AilmentBadge»{"virtue":"«resolve»"}' },
+      { kind: 'curse', icon: 'fa-solid fa-eye-evil', label: 'Burnt Toast', tip: 'Everything tastes of smoke.' },
+      { kind: 'curse', icon: 'fa-solid fa-eye-evil', label: 'Soggy Crust', tip: '' }
+    ])
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal' }, i18n).badges).toBeUndefined()
+    expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed: [], ailing: [] }, i18n).badges).toBeUndefined()
+    // An Ailment the system does not know, or a curse with no name, is no badge.
+    expect(badgesView({ ailing: [{ key: 'sleepy', tip: 'x' }, null], cursed: [{ row: 3, name: '' }] }, i18n)).toBeNull()
+    // A card with no die says nothing of either, whatever its facts hold.
+    expect(cardView('curse-shared', { name: 'Princess Tansy', row: 2, curse: 'Burnt Toast', text: 'Smoke.', cursed, ailing }, i18n).badges).toBeUndefined()
+  })
+
+  test('a card kept from before the Ailments were kept shows its curses as badges', () => {
+    const view = cardView('virtue-test', { virtue: 'grace', value: 11, success: true, mode: 'normal', cursed: [{ row: 4, name: 'Lost Whisk', tip: 'Nothing whips.' }] }, i18n)
+    expect(view.badges).toEqual([{ kind: 'curse', icon: 'fa-solid fa-eye-evil', label: 'Lost Whisk', tip: 'Nothing whips.' }])
+    // An Ailment alone wears its badge too, and each Virtue's Ailment is worded by that Virtue.
+    expect(badgesView({ ailing: [{ key: 'befuddled' }, { key: 'woozy' }] }, i18n).map(b => b.tip)).toEqual(['«AilmentBadge»{"virtue":"«wits»"}', '«AilmentBadge»{"virtue":"«grace»"}'])
+  })
+
+  test('the cards that wear badges are the die rolls, never a card about a curse or what befell her', () => {
+    for (const name of ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help']) expect(BADGE_CARDS.has(name)).toBe(true)
+    for (const name of ['curse', 'curse-shared', 'mishap-mark', 'wounded', 'damage-taken', 'rest', 'healed']) expect(BADGE_CARDS.has(name)).toBe(false)
   })
 
   test('a Virtue test names the Virtue and the way the d20 was rolled in the reader\'s words', () => {
@@ -172,12 +189,12 @@ describe('cardView', () => {
     expect(cardView('curse', { name: 'Robin', total: 13, row: null }, i18n)).toMatchObject({ curse: '', text: '', line: '«NoRow»{"total":13}' })
   })
 
-  test("every curse wears the user's pick, the evil eye: a random curse's card, a shared curse's, a Mishap's and the Cursed fold", () => {
+  test("every curse wears the evil eye (the user's pick) on the random and shared curse cards, a Mishap and the curse badges of a roll", () => {
     expect(CURSE_ICON).toBe('fa-solid fa-eye-evil')
     expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: 'Lost Spoon', text: '', had: false }, i18n).icon).toBe(CURSE_ICON)
     expect(cardView('curse-shared', { name: 'Robin', row: 2, curse: 'Lost Spoon', text: '' }, i18n).icon).toBe(CURSE_ICON)
     expect(cardView('mishap-mark', { name: 'Robin', row: 2, curse: 'Lost Spoon', text: '', had: false }, i18n).icon).toBe(CURSE_ICON)
-    expect(cardView('d20', { natural: 3, total: 3, mode: 'normal', cursed: [{ row: 2, name: 'Lost Spoon', tip: '' }] }, i18n).cursed.icon).toBe(CURSE_ICON)
+    expect(cardView('d20', { natural: 3, total: 3, mode: 'normal', cursed: [{ row: 2, name: 'Lost Spoon', tip: '' }] }, i18n).badges[0].icon).toBe(CURSE_ICON)
   })
 
   test("the market note says bought or took in the reader's words", () => {

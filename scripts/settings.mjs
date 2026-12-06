@@ -18,8 +18,9 @@ import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { registerPortraitSettings } from './portraits/folder.mjs'
-import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshParty } from './dashboard/dashboard-app.mjs'
+import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshDashboardTheme, refreshParty } from './dashboard/dashboard-app.mjs'
 import { levelChoices } from './chargen/level-fields.mjs'
+import { THEMES } from './system-fields.mjs'
 
 // The giving switch's hint names core's permission in the user's language, once the languages are loaded.
 Hooks.once('i18nInit', () => {
@@ -190,6 +191,20 @@ export const registerSettings = () => {
     }
   })
   record(SETTINGS.marchingOrder, Array, [], () => refreshParty())
+  // Each Game Master's own theme for the dashboard (the user's pick of a live trial, 2026-12-06): the
+  // sheet's four, picked in the select at the dashboard's foot, so it is kept out of the settings
+  // window. A user setting, so it follows the GM to another browser; an open dashboard and its select
+  // take it without drawing again.
+  game.settings.register(SYSTEM_ID, SETTINGS.dashboardTheme, {
+    name: 'PUMPKINCOACH.Settings.DashboardTheme',
+    hint: 'PUMPKINCOACH.Settings.DashboardThemeHint',
+    scope: 'user',
+    config: false,
+    type: String,
+    choices: Object.fromEntries(THEMES.map(t => [t, `PUMPKINCOACH.Sheet.Themes.${t}`])),
+    default: THEMES[0],
+    onChange: refreshDashboardTheme
+  })
   // The guide (welcome/guide-app.mjs), for anyone; and whether the welcome opens at each GM's login.
   game.settings.registerMenu(SYSTEM_ID, 'guide', {
     name: 'PUMPKINCOACH.Guide.MenuName',

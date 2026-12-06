@@ -1,0 +1,11 @@
+{{!-- The dashboard's foot, under every page (the user's pick of a live trial, 2026-12-06): the Game Master's own
+      theme for the window, the sheet's Theme select (templates/sheet/footer.hbs), kept in the `dashboard-theme`
+      user setting and worn at once (dashboard-app.mjs applyTheme). One root element, the part. --}}
+<footer class="pc-dashboard-foot">
+  <label class="pc-select-field pc-theme-field">
+    <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Theme"}}</span>
+    <select id="pc-dashboard-theme" name="dashboardTheme">
+      {{#each themeOptions}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+  </label>
+</footer>

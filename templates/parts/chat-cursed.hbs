@@ -1,8 +1,0 @@
-{{!-- A roll card's Cursed fold (scripts/sheet/roll-cards.mjs cursedView): the roller's curses at the roll,
-      named in its summary, each with what it does inside. Drawn by every card in CURSED_CARDS. --}}
-{{#if cursed}}
-<details class="pc-chat-cursed">
-  <summary><i class="{{cursed.icon}}" inert></i> {{cursed.label}}</summary>
-  <ul>{{#each cursed.list}}<li><strong>{{name}}</strong>{{#if tip}}: {{tip}}{{/if}}</li>{{/each}}</ul>
-</details>
-{{/if}}

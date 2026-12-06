@@ -38,3 +38,11 @@ export const ailmentTexts = (rows, keys = AILMENTS) => {
 
 /** An Ailment's tooltip: what it does, then how it ends. */
 export const ailmentTip = texts => texts ? [texts.effect, texts.cure].filter(Boolean).join(' ') : ''
+
+/**
+ * Her Ailments as a roll card keeps them for its badges (roll-cards.mjs withBadges), in the sheet's
+ * order: each { key, tip }, `tip` the sentence of the GM's table that says what it does ('' while the
+ * table is not built: the card words it then, in the reader's language).
+ */
+export const ailmentBadges = (ailments, texts = {}, keys = AILMENTS) =>
+  keys.filter(key => ailments?.[key]).map(key => ({ key, tip: String(texts?.[key]?.effect ?? '') }))

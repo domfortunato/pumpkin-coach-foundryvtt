@@ -1,0 +1,6 @@
+{{!-- A roll card's badges (scripts/sheet/roll-cards.mjs badgesView): the roller's Ailments and curses at the roll,
+      in the Party page's chip look; an Ailment solid with no glyph, a curse dashed under the evil eye, what each
+      does as its tip. Drawn by every card in BADGE_CARDS. --}}
+{{#if badges}}
+<div class="pc-chat-badges">{{#each badges}}<span class="pc-chat-badge pc-chat-badge-{{kind}}"{{#if key}} data-ailment="{{key}}"{{/if}}{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}>{{#if icon}}<i class="{{icon}}" inert></i> {{/if}}{{label}}</span>{{/each}}</div>
+{{/if}}

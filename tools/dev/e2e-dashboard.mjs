@@ -5,7 +5,9 @@
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor; the page ends
-// with an upright reminder naming the Party folder. Tables: it opens on Your tables, which says how a table
+// with an upright reminder naming the Party folder; a hurt Princess's Heart Points wear a red splotch, gone
+// once she is healed to her most. The Theme select at the foot: Green picked is worn at once and kept when
+// the dashboard is opened again, by its questions too, popped out or not. Tables: it opens on Your tables, which says how a table
 // gets there (a tab picked is kept while the window stays open, not when it opens anew); the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
 // the table's window and posts a public card; a book's table shows its page of the Rulebook
@@ -93,6 +95,70 @@ try {
   }, systemScript('dashboard/party.mjs'))
   p.check(reminder?.names && reminder.upright && reminder.last && reminder.afterTable, "the Party page ends with a reminder, upright, that only the Party folder's Princesses appear there, naming the folder", reminder)
 
+  // A hurt Princess (the user's pick of a live trial, 2026-12-06): below her most Heart Points, a red splotch
+  // before the numbers, what it means as its tip and label; at her most, none; healed back to her most, it
+  // goes. The probe's own two Princesses, their Heart Points put back after.
+  const hpWas = await page.evaluate((ids) => ids.map(id => {
+    const hp = game.actors.get(id)._source.system.hp
+    return { _id: id, 'system.hp.max': hp.max, 'system.hp.value': hp.value }
+  }), ids)
+  p.cleanup(() => page.evaluate(async (was) => {
+    const back = was.filter(w => game.actors.get(w._id))
+    if (back.length) await foundry.documents.Actor.updateDocuments(back)
+  }, hpWas))
+  await page.evaluate((ids) => foundry.documents.Actor.updateDocuments([
+    { _id: ids[0], 'system.hp.max': 6, 'system.hp.value': 3 },
+    { _id: ids[1], 'system.hp.max': 6, 'system.hp.value': 6 }
+  ]), ids)
+  const hpCell = (id) => `#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="hp"]`
+  const hurtMark = await until(page, ({ ids, cells }) => {
+    const [hurt, full] = cells.map(c => document.querySelector(c))
+    if (hurt?.textContent.trim() !== '3/6' || full?.textContent.trim() !== '6/6') return null
+    const mark = hurt.querySelector('i.fa-splotch')
+    const want = game.i18n.format('PUMPKINCOACH.Dashboard.Party.Hurt.other', { n: 6, value: 3 })
+    return {
+      first: Boolean(mark) && hurt.firstElementChild === mark,
+      tip: mark?.dataset.tooltipText === want && mark.getAttribute('aria-label') === want,
+      full: !full.querySelector('.fa-splotch')
+    }
+  }, { ids, cells: ids.map(hpCell) }, { timeout: 10000 })
+  p.check(hurtMark?.first && hurtMark.tip && hurtMark.full, "a hurt Princess's Heart Points wear a red splotch before them, saying so as its tip; one at her most wears none", hurtMark)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.hp.value': 6 }), ids[0])
+  const healedMark = await until(page, (cell) => {
+    const el = document.querySelector(cell)
+    return el?.textContent.trim() === '6/6' ? { gone: !el.querySelector('.fa-splotch') } : null
+  }, hpCell(ids[0]), { timeout: 10000 })
+  p.check(healedMark?.gone, 'healed back to her most, her splotch goes', healedMark)
+
+  // The dashboard's own theme (the user's pick of a live trial, 2026-12-06): the Theme select in the foot
+  // under every page; Green picked there is worn at once (the window's data-theme, so its accent) and kept
+  // in this GM's own setting, so the dashboard closed and opened again wears it still. Started from Pink;
+  // the setting is put back as it was found when the probe ends. Green stays on for the questions below.
+  await forceSetting(p, page, 'dashboard-theme', 'default')
+  await until(page, () => document.getElementById('pumpkin-coach-dashboard')?.dataset.theme === 'default' || null, null, { timeout: 5000 })
+  await win.locator('.pc-dashboard-foot select[name="dashboardTheme"]').selectOption('dragon', { timeout: scaled(10000) })
+  const themed = await until(page, () => {
+    const el = document.getElementById('pumpkin-coach-dashboard')
+    if (el?.dataset.theme !== 'dragon' || game.settings.get('pumpkin-coach', 'dashboard-theme') !== 'dragon') return null
+    const foot = el.querySelector(':scope > .window-content > .pc-dashboard-foot')
+    return {
+      accent: globalThis.getComputedStyle(el).getPropertyValue('--pc-accent').trim(),
+      last: Boolean(foot) && foot.parentElement.lastElementChild === foot,
+      shown: Boolean(foot?.getClientRects().length)
+    }
+  }, null, { timeout: 10000 })
+  await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-dashboard')?.close({ animate: false }))
+  await until(page, () => !document.getElementById('pumpkin-coach-dashboard') || null, null, { timeout: 5000 })
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  const themeKept = await until(page, () => {
+    const el = document.getElementById('pumpkin-coach-dashboard')
+    const select = el?.querySelector('.pc-dashboard-foot select[name="dashboardTheme"]')
+    return select ? { theme: el.dataset.theme, picked: select.value } : null
+  }, null, { timeout: 10000 })
+  p.check(themed?.accent === '#9cc2ab' && themed.last && themed.shown, "Green picked in the Theme select at the dashboard's foot, under the page, is worn at once", themed)
+  p.check(themeKept?.theme === 'dragon' && themeKept.picked === 'dragon', 'the dashboard closed and opened again still wears Green, its select showing it', themeKept)
+
   // A curse on her shows beside the Ailments, named by the GM's Curses table, what it does as its tip.
   p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.update({ 'system.curses': [] }), ids[0]))
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [1] }), ids[0])
@@ -121,9 +187,15 @@ try {
   for (const id of ids) await win.locator(`#pc-party-pick-${id}`).check()
   await win.locator('#pc-party-ailment').selectOption('woozy')
   await win.locator('#pc-party-bulk-markAilment').click()
+  // Its question wears the dashboard's theme, Green from above.
+  const markDress = await until(page, () => {
+    const d = [...document.querySelectorAll('.application.pc-dialog')].filter(x => x.querySelector('button[data-action="yes"]')).at(-1)
+    return d ? { themed: d.classList.contains('pc-themed'), green: d.classList.contains('pc-theme-dragon') } : null
+  }, null, { timeout: 10000 })
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
   const marked = await until(page, (ids) => ids.every(id => game.actors.get(id).system.ailments?.woozy === true), ids, { timeout: 10000 })
   p.check(marked, 'Mark, asked once, marks the Ailment on every ticked Princess')
+  p.check(markDress?.themed && markDress.green, "the dashboard's question wears the dashboard's theme", markDress)
   await win.locator('#pc-party-bulk-clearAilment').click()
   const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: 10000 })
   p.check(cleared, 'Clear takes it off again, without asking')
@@ -584,7 +656,8 @@ try {
     return {
       own: d.window.windowId === d.id,
       hidden: d.element.querySelector('.window-header button[data-action="detach"]')?.hidden === true,
-      inGame: Boolean(document.getElementById('pumpkin-coach-dashboard'))
+      inGame: Boolean(document.getElementById('pumpkin-coach-dashboard')),
+      theme: d.element.dataset.theme ?? null
     }
   }, app, { timeout: 15000 })
   p.check(Boolean(popup) && poppedOut?.own && poppedOut.hidden && !poppedOut.inGame,
@@ -598,7 +671,8 @@ try {
     return {
       n: open.length,
       beside: open.every(a => Boolean(d?.window.windowId) && a.window.windowId === d.window.windowId),
-      there: open.every(a => a.element.ownerDocument === d?.element.ownerDocument && a.element.ownerDocument !== document)
+      there: open.every(a => a.element.ownerDocument === d?.element.ownerDocument && a.element.ownerDocument !== document),
+      green: open.every(a => a.element.classList.contains('pc-theme-dragon'))
     }
   }
   let givenBack = { popup: Boolean(popup), poppedOut: Boolean(poppedOut) }
@@ -629,6 +703,7 @@ try {
   const givenOk = givenBack.asked?.n === 1 && givenBack.asked.beside && givenBack.asked.there && givenBack.back && givenBack.care && givenBack.after === 0
   p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice but not the Self-Care ones", givenBack)
   if (popup && !givenOk) await p.shot(popup, 'popped-out')
+  p.check(poppedOut?.theme === 'dragon' && Boolean(givenBack.asked?.green), 'popped out, the dashboard still wears its theme, Green, and so does its question there', { theme: poppedOut?.theme ?? null, asked: givenBack.asked ?? null })
   // Closed where it is: its browser window goes with it.
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.close({ animate: false }), app)
 } catch (err) {

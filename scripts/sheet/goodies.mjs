@@ -14,7 +14,7 @@ import { goodieChoices, goodieFaces, goodieOf, isGoodie } from './goodie-rules.m
 import { dialogBesideOf } from './host-window.mjs'
 import { SPELLS_TABLE, pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
 import { postCardMessage } from './roll-cards.mjs'
-import { dialogClasses } from './theme.mjs'
+import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -53,7 +53,7 @@ export const pickGoodie = async (actor, choices, { from } = {}) => {
     window: { title: L('PUMPKINCOACH.Goodie.PickTitle'), icon: 'fa-solid fa-cookie-bite' },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor),
-    content: `<p>${esc(L('PUMPKINCOACH.Goodie.PickAsk'))}</p><div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="pick">${options}</select></div></div>`,
+    content: `${dialogLead(L('PUMPKINCOACH.Goodie.PickAsk'), 'fa-solid fa-cookie-bite')}<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="pick">${options}</select></div></div>`,
     rejectClose: false,
     ok: { label: 'PUMPKINCOACH.Goodie.PickOk', icon: 'fa-solid fa-cookie-bite' }
   })
