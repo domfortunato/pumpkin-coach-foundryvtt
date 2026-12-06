@@ -58,6 +58,22 @@ export const woundEffects = (effects, row) => {
 export const canFirstAid = ({ hp, max }) => whole(max) > 0 && whole(hp) === 0
 
 /**
+ * The damage a chat card hands out for the Game Master's Apply, or null (docs/design.md, Damage and
+ * Wounds): a damage card's roll; an item's die rolled by anyone who is not a Princess (a monster's
+ * attack); an attack that hit, its damage roll after the d20 (a Princess's too: the user's ask,
+ * 2026-12-06). A Princess's own item roll hands out nothing: her thing's die is hers to use.
+ * @param {{name?: string, princess?: boolean, hit?: boolean, totals?: number[]}} card  the card's name,
+ *   whether it speaks as a Princess, whether its attack hit, its rolls' totals in order
+ * @returns {number|null}
+ */
+export const cardDamage = ({ name, princess = false, hit = false, totals = [] } = {}) => {
+  const at = i => Number.isFinite(Number(totals[i])) && totals[i] !== null ? Number(totals[i]) : null
+  if (name === 'damage' || (name === 'item-roll' && !princess)) return at(0)
+  if (name === 'attack' && hit) return at(1)
+  return null
+}
+
+/**
  * The Ailment that gives a Virtue's tests disadvantage, if she has it: each Ailment weighs on one Virtue.
  * @param {Record<string, string>} byVirtue  the Ailment of each Virtue
  * @param {Record<string, boolean>} ailments  hers, as stored

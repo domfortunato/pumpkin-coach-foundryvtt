@@ -1,6 +1,6 @@
 // Damage, Wounds and first aid as numbers. No book text here.
 import { expect, test } from 'vitest'
-import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from '../../scripts/sheet/damage-rules.mjs'
+import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects } from '../../scripts/sheet/damage-rules.mjs'
 import { BOOK_TABLES } from '../../scripts/rulebook/catalogue.mjs'
 import { AILMENTS, TRAUMA, VIRTUES } from '../../scripts/system-fields.mjs'
 
@@ -56,4 +56,18 @@ test('each Ailment weighs on one Virtue', () => {
   expect(ailmentFor(AILMENT_OF, { woozy: true }, 'grace')).toBe('woozy')
   expect(ailmentFor(AILMENT_OF, { woozy: true }, 'wits')).toBeNull()
   expect(ailmentFor(AILMENT_OF, {}, 'resolve')).toBeNull()
+})
+
+test('a damage card, a non-Princess item roll and an attack that hit hand out damage; her own item roll and a miss do not', () => {
+  expect(cardDamage({ name: 'damage', totals: [7] })).toBe(7)
+  expect(cardDamage({ name: 'item-roll', totals: [4] })).toBe(4)
+  expect(cardDamage({ name: 'item-roll', princess: true, totals: [4] })).toBe(null)
+  expect(cardDamage({ name: 'attack', princess: true, hit: true, totals: [3, 6] })).toBe(6)
+  expect(cardDamage({ name: 'attack', hit: true, totals: [3, 0] })).toBe(0)
+  expect(cardDamage({ name: 'attack', princess: true, hit: false, totals: [18] })).toBe(null)
+  expect(cardDamage({ name: 'attack', hit: true, totals: [3] })).toBe(null)
+  expect(cardDamage({ name: 'attack', hit: true, totals: [3, null] })).toBe(null)
+  expect(cardDamage({ name: 'virtue-test', hit: true, totals: [5, 5] })).toBe(null)
+  expect(cardDamage({ name: 'damage', totals: [] })).toBe(null)
+  expect(cardDamage()).toBe(null)
 })

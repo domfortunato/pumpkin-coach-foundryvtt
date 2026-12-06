@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-06: a Princess's attack that hits gets the Game Master's Apply on its card, so her weapon's damage can be applied to other characters' tokens (or anyone in the picker) straight from the card. A miss has none.
+
 - 2026-12-06: the dashboard's Damage page lists who takes a hit in folds by their Actors folder, the Party's first and open, each fold saying how many it holds and how many are ticked. Other characters are listed too, as their tokens on the scene you are viewing: copies of one character are numbered, a token's row lights the token on the map while you point at it, and Tick selected tokens ticks the tokens selected on the map. A damage card's Apply damage asks with the same list. A hit on another character takes off Armor and Heart Points as on a Princess, on that token alone, says when they are down, and brings no Wounded roll or Trauma; the Game Master's Undo puts it back.
 
 - 2026-12-06: a new setting, "New Princesses start at level" (1 to 4, 1 at first), sets the level every new Princess is made at. Above 1, each level above it waits on her sheet's New level page, rolled as a level-up. A Princess a player makes always starts at it, whatever level she was made with, so players can no longer set a level that way either; a Princess the Game Master copies or imports at a level above 1 keeps hers. While a Princess is in creation mode her New level page waits, since a step rolled again would write over it; it opens by itself when you press Done Creating.

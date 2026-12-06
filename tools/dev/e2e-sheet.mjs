@@ -880,7 +880,7 @@ try {
       const m = game.messages.contents.findLast(m => !before.includes(m.id) && String(m.flavor ?? '').includes('pc-chat-attack'))
       if (!m) return null
       const f = m.getFlag('pumpkin-coach', 'roll') ?? {}
-      return { rolls: m.rolls.length, success: f.success, virtue: f.virtue, damage: m.rolls[1]?.formula ?? null, d20: m.rolls[0]?.formula ?? null }
+      return { id: m.id, rolls: m.rolls.length, success: f.success, virtue: f.virtue, damage: m.rolls[1]?.formula ?? null, d20: m.rolls[0]?.formula ?? null }
     }, attackBefore, { timeout: 10000 })
     if (attack) attack.checked = checked
   }
@@ -888,6 +888,16 @@ try {
   p.check(Boolean(attack) && ['resolve', 'grace'].includes(attack.checked) && attack.virtue === attack.checked &&
     attack.d20 === (ailing ? '2d20kh' : '1d20') && attack.rolls === (attack.success ? 2 : 1) && (!attack.success || attack.damage.includes(die)),
   "a weapon's d20 tests the Virtue chosen (Enter on it rolls plain, or with disadvantage under its Ailment, never with advantage) and, on a hit, rolls its damage on the same card", { weaponRow, attack, ailing })
+  // A hit's card carries the Game Master's Apply (damage-rules.mjs cardDamage; the user's ask,
+  // 2026-12-06), a miss's none; only while the damage rules are on.
+  if (attack?.id) {
+    const apply = await until(page, (mid) => {
+      const li = document.querySelector(`.chat-log [data-message-id="${mid}"]`)
+      return li?.querySelector('.pc-chat') ? { button: Boolean(li.querySelector('.pc-damage-apply')), on: Boolean(game.settings.get('pumpkin-coach', 'damage')) } : null
+    }, attack.id, { timeout: 8000 })
+    p.check(Boolean(apply) && apply.button === Boolean(attack.success && apply.on),
+      "her attack card shows the Game Master's Apply on a hit while the damage rules are on, and none on a miss", { apply, success: attack.success })
+  }
   // Dropped on the hotbar, the weapon asks at hand or ranged and becomes a macro of that attack, with a
   // weapon's picture; run, it opens the attack with that Virtue chosen.
   let hotbar = null

@@ -2074,9 +2074,12 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   one. Two boxes say how the hit lands, because the book needs them: from a
   physical source (her Armor comes off; on by default) and ignoring Armor (a natural 20 on her
   defence). Air Bladder's dice builder is not ported; the formula is typed. The Apply control shows
-  on the dashboard's damage cards and on an item's die rolled by someone who is not a Princess (a
-  monster's attack); a Princess's own rolls get none (her thing's die is hers to use: a potion heals
-  her), and the Game Master hits another character from the Damage page.
+  on the dashboard's damage cards, on an item's die rolled by someone who is not a Princess (a
+  monster's attack), and on an attack card that hit, a Princess's included (the user's ask,
+  2026-12-06: her weapon's damage lands on the tokens picked, as the Damage page's would). Her own
+  item rolls get none (her thing's die is hers to use: a potion heals her). One pure rule says which
+  cards hand out damage (`cardDamage`, damage-rules.mjs); a miss hands out nothing, and the hit's
+  card names her weapon as what it is from.
 - **Who takes it: folds by Actors folder, other characters as their tokens** (the user's asks,
   2026-12-06). The rows: each Princess, by her actor; and each token on the scene the GM is viewing
   (`canvas.scene`) whose actor is another character (`npc`; never a pile; a Princess's token is her

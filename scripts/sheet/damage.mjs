@@ -17,7 +17,7 @@ import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { serial } from '../serial.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
 import { D20, d20Outcome, modeButtons } from './attack.mjs'
-import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
+import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
@@ -146,15 +146,16 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
   })
 }
 
-/** The damage a card may be applied for: its roll's total, read off the message, never its HTML. */
-const damageOfCard = message => {
-  const name = message?.getFlag?.(FLAG_SCOPE, 'card')?.name
-  if (name !== 'damage' && name !== 'item-roll') return null
-  // A Princess's own thing rolled is hers to use (a potion heals her): no damage to hand out.
-  if (name === 'item-roll' && game.actors.get(message.speaker?.actor)?.type === 'character') return null
-  const total = Number(message.rolls?.[0]?.total)
-  return Number.isFinite(total) ? total : null
-}
+/**
+ * The damage a card may be applied for (damage-rules.mjs cardDamage): its roll's total, an attack's
+ * damage roll on a hit, read off the message's rolls and flags, never its HTML.
+ */
+const damageOfCard = message => cardDamage({
+  name: message?.getFlag?.(FLAG_SCOPE, 'card')?.name,
+  princess: game.actors.get(message?.speaker?.actor)?.type === 'character',
+  hit: Boolean(message?.getFlag?.(FLAG_SCOPE, 'roll')?.success),
+  totals: (message?.rolls ?? []).map(r => r?.total ?? null)
+})
 
 /**
  * Asks who takes the hit, and how: nobody ticked to start. The list is the Damage page's (damage-
@@ -217,10 +218,10 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
     let how = { ids: [...ids], physical, ignoreArmor }
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
-    // What it is from, for each Princess's card: the damage card's source or the thing's name, or the
-    // key of the system's words (a Mishap's damage reaching those near her).
+    // What it is from, for each Princess's card: the damage card's source, the thing's name or the
+    // attack's weapon, or the key of the system's words (a Mishap's damage reaching those near her).
     const card = message.getFlag(FLAG_SCOPE, 'card')?.data
-    const source = String(card?.source || card?.name || '')
+    const source = String(card?.source || card?.name || card?.weapon || '')
     const sourceKey = String(card?.sourceKey ?? '')
     // Each hit's card names it as its row does (a token's copy numbered), read as the hit lands.
     const names = targetNames(damageTargetsNow())
