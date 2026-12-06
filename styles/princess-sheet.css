@@ -1269,13 +1269,31 @@
 .pc-npc .pc-npc-add { width: auto; height: 26px; padding: 0 8px; font-size: 13px; }
 .pc-npc .pc-npc-item { display: grid; grid-template-columns: minmax(0, 1fr) 48px 90px 60px; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px solid var(--pc-rule); }
 /* Their magic (docs/design.md, Magic for anyone who is no Princess), in the page's plain style: the Gift
-   Dice block above the things (the GM's number as the fields above, the dice and Sapped as the
-   Ailments' ticks); each row's kind glyph before its name, its chips after it, a scroll used up faded;
+   Dice block above the things (the GM's number as the fields above, the dice her sheet's faces, Sapped
+   as the Ailments' ticks); each row's kind glyph before its name, its chips after it, a scroll used up faded;
    the controls column wider while any row casts, for the cast, recharge, Into and Throw away. */
 .pc-npc .pc-npc-gift-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 18px; padding-top: 4px; }
 .pc-npc .pc-npc-given input { width: 56px; }
-.pc-npc .pc-npc-gift-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 28px; }
-.pc-npc .pc-npc-die .fa-lock { font-size: 11px; opacity: 0.65; }
+.pc-npc .pc-npc-gift-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 28px; }
+/* Each die her sheet's face (the user's ask, 2026-12-06, so a darker die means the same on both sheets):
+   Font Awesome's d6 solid while unspent, in outline and faded once spent, the numeral under it; the box
+   itself unseen over the face, so a click anywhere on the die ticks it. */
+.pc-npc .pc-face-die { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; cursor: pointer; }
+.pc-npc .pc-face-die input[type="checkbox"] { position: absolute; left: 50%; top: 0; transform: translateX(-50%); z-index: 1; width: 32px; height: 32px; margin: 0; border: none; background: none; opacity: 0; cursor: pointer; }
+.pc-npc .pc-die-face { position: relative; display: block; width: 32px; height: 32px; transition: opacity 0.12s, transform 0.12s, filter 0.12s; }
+.pc-npc .pc-die-face i { position: absolute; left: 50%; top: 50%; margin: 0; line-height: 1; transform: translate(-50%, -50%); pointer-events: none; }
+.pc-npc .pc-die-shape { font-size: 32px; color: var(--pc-mark-ink); }
+.pc-npc .pc-face-die:hover .pc-die-face { transform: translateY(-1px); filter: drop-shadow(0 0 3px var(--pc-accent)); }
+.pc-npc .pc-face-die .pc-face-spent { display: none; }
+.pc-npc .pc-face-die input:checked + .pc-die-face { opacity: 0.6; }
+.pc-npc .pc-face-die input:checked + .pc-die-face .pc-face-full { display: none; }
+.pc-npc .pc-face-die input:checked + .pc-die-face .pc-face-spent { display: block; }
+.pc-npc .pc-face-die input:focus-visible + .pc-die-face { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 2px var(--pc-ink)); }
+/* A reader who cannot tick it (a player, an Observer): no lift, no hand. */
+.pc-npc .pc-face-die:has(input:disabled) { cursor: default; }
+.pc-npc .pc-face-die:has(input:disabled):hover .pc-die-face { transform: none; filter: none; }
+.pc-npc .pc-npc-die-label { font-size: 12px; font-weight: 600; line-height: 12px; color: var(--pc-ink); white-space: nowrap; }
+.pc-npc .pc-npc-die .fa-lock { font-size: 10px; opacity: 0.65; }
 /* The GM's grant of their extra Gift Die (the maintainer's ruling, 2026-12-04): her sheet's small round
    toggle, ported. The "+" after their last die; the "−" on the granted box's corner, in room the box
    keeps for it so it covers no word. The window is named to undo the themed button frame, as for the

@@ -107,9 +107,13 @@ change and the content policy, which every note here assumes ("see Content polic
     dice sit by the list whose cast buttons spend them. It shows to anyone who sees the page's body
     while they have Gift Dice or are Sapped (Sapped saps a relic's own dice too, so it must show with
     no Gift Dice of their own), and always to a Game Master, who sets the number. It is plain: the
-    GM's number as the fields above it, the dice and Sapped as the Ailments' ticks (I to IV, and
-    "Extra" with a lock and a tip while Robes & Hats give it, or the GM's "−" while the GM gave
-    it).
+    GM's number as the fields above it, Sapped as the Ailments' ticks, and the dice her sheet's own
+    faces, the numeral under each (I to IV, and "Extra" with a lock and a tip while Robes & Hats give
+    it, or the GM's "−" while the GM gave it). **The faces were ported 2026-12-06** (the user's ask,
+    "so it is consistent"): the dice had been plain ticks, a ticked box darker, which read as the
+    opposite of her sheet, where the solid die is the one still to roll. Now a solid d6 is unspent and
+    a faded outline spent on both sheets; the box stays real and unseen over the face, so its name
+    and the probes that tick it are unchanged.
   - **The things list is her Purse's**, ported, not invented: things and spells together in their
     stored order, each row's kind glyph (or the GM's own picture), Air Bladder's "Scroll — " and
     "Spell — " prefixes, a thing's own dice as a chip (a grimoire's, their own Gift Dice), the cast,

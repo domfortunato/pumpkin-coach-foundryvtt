@@ -40,8 +40,8 @@
     {{> "systems/pumpkin-coach/templates/sheet/curses.hbs"}}
   </div>
   {{#if magic}}
-  {{!-- Their Gift Dice: the GM's number (a GM's alone), a box for each die, ticked spent and unticked by hand (they have no
-        Rest), and Sapped, her rule. Shown while they have dice or are Sapped, and always to a GM. The extra die as her sheet
+  {{!-- Their Gift Dice: the GM's number (a GM's alone), a die for each, her sheet's faces (solid unspent, hollow and faded
+        spent; the user's ask, 2026-12-06), ticked spent and unticked by hand (they have no Rest), and Sapped, her rule. Shown while they have dice or are Sapped, and always to a GM. The extra die as her sheet
         draws hers: a GM's round "+" after the last die grants it, the "−" on the granted box's corner takes it away, a lock
         while Robes & Hats give it with no grant (the maintainer's ruling, 2026-12-04). --}}
   <div class="pc-npc-gift">
@@ -51,7 +51,7 @@
       <div class="pc-npc-gift-dice">
         {{#each magic.dice}}
         {{#if extra}}<span class="pc-extra-die">{{/if}}
-        <label class="pc-npc-tick pc-npc-die"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"> {{label}}{{#if locked}} <i class="fa-solid fa-lock" inert></i>{{/if}}</label>
+        <label class="pc-npc-die pc-face-die"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}}><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"><span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span><span class="pc-npc-die-label">{{label}}{{#if locked}} <i class="fa-solid fa-lock" inert></i>{{/if}}</span></label>
         {{#if take}}<button type="button" class="pc-extra-grant pc-extra-on" data-action="extraToggle" aria-label="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}
         {{#if extra}}</span>{{/if}}
         {{else}}
