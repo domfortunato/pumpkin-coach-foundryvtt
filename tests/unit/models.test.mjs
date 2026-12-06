@@ -89,6 +89,7 @@ const GEAR_AT_0_1_0 = ['description', 'quantity', 'weight', 'cost', 'armor', 'eq
   'roll.diceSize', 'roll.diceBonus']
 const GEAR_AT_WHOLE = [...GEAR_AT_0_1_0, 'grimoire', 'giftDie', 'magic.dice', 'magic.recharge', 'spells[].key',
   'spells[].name', 'spells[].range', 'spells[].save', 'spells[].text']
+const SPELL_AT_WHOLE = ['description', 'range', 'save', 'scroll', 'uses.value', 'uses.max', 'weight', 'cost']
 
 /**
  * A model against a legacy seal: every name on the seal's list is a field of it, and the model less
@@ -113,5 +114,6 @@ describe('the legacy seals against the models', () => {
 
   test('an item sealed over its whole data: every field added since is named', () => {
     expectSealHolds('gear', 'ADDED_SINCE_WHOLE', models.GearData, ADDED_SINCE_WHOLE[ITEM_TYPES.gear], GEAR_AT_WHOLE)
+    expectSealHolds('spell', 'ADDED_SINCE_WHOLE', models.SpellData, ADDED_SINCE_WHOLE[ITEM_TYPES.spell], SPELL_AT_WHOLE)
   })
 })

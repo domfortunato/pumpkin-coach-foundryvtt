@@ -525,6 +525,7 @@ try {
       sappedNow: text.includes(game.i18n.localize('PUMPKINCOACH.Magic.NpcSappedNow')),
       theirWords: words(data.sapped ? 'PUMPKINCOACH.Magic.NpcSpentSapped' : 'PUMPKINCOACH.Magic.NpcSpent'),
       restWords: words('PUMPKINCOACH.Sheet.Roll.GiftSpent') || words('PUMPKINCOACH.Sheet.Roll.GiftSpentSapped'),
+      atWillWords: words('PUMPKINCOACH.Magic.AtWillCast'),
       undo: Boolean(m.getFlag('pumpkin-coach', 'undo')),
       follow: (m.getFlag('pumpkin-coach', 'follow') ?? []).length,
       undoButton: drawn.some(li => li.querySelector('button.pc-undo')),
@@ -595,6 +596,24 @@ try {
   await until(page, (id) => !document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift1"]`) || null, cook.id, { timeout: 8000 })
   const none = await refusedCast('PUMPKINCOACH.Npc.NoGiftDiceGiven')
   p.check(none.warned && !none.asked && none.cards === 0, 'with no Gift Dice given, a spell they know warns that the GM sets the number and posts nothing', none)
+
+  // A spell cast at will (the user's ask, 2026-12-06), with no Gift Dice given and the old ticks still
+  // stored: its row says so, it asks nothing and is never refused, rolls two dice (forced to a 6 and a
+  // 5) and uses up neither, ticking nothing, and its card says no die is used up.
+  const hum = await page.evaluate(async ({ id, tag }) => {
+    const [item] = await game.actors.get(id).createEmbeddedDocuments('Item', [{ name: `Kettle Hum ${tag}`, type: 'spell', system: { atWill: true, range: 'Close', description: '<p>The kettle hums.</p>' } }])
+    return item.id
+  }, { id: cook.id, tag: PROBE_TAG })
+  const humRow = await until(page, ({ id, item }) => {
+    const row = document.querySelector(`.pc-npc-sheet[id*="${id}"] [data-item-id="${item}"]`)
+    return row?.querySelector('button[data-action="itemCast"]') ? { prefix: row.querySelector('.pc-item-prefix')?.textContent ?? '', want: game.i18n.localize('PUMPKINCOACH.Magic.AtWillPrefix') } : null
+  }, { id: cook.id, item: hum }, { timeout: 8000 })
+  const ticksBefore = await page.evaluate((id) => JSON.stringify(game.actors.get(id)._source.system.giftDice), cook.id)
+  const atWill = await npcCast(hum, { dialog: false, uniform: [0.001, 0.2], source: 'atWill' })
+  const atWillAfter = await page.evaluate((id) => ({ ticks: JSON.stringify(game.actors.get(id)._source.system.giftDice), asked: Boolean(document.querySelector('.application.pc-dialog .pc-dice-picker')) }), cook.id)
+  p.check(Boolean(humRow) && humRow.prefix === humRow.want, 'a spell cast at will says so before its name on their row', humRow)
+  p.check(Boolean(atWill) && atWill.cards === 1 && atWill.faces.join() === '6,5' && atWill.atWillWords && atWill.spent === null && !atWillAfter.asked && atWillAfter.ticks === ticksBefore,
+    'a spell cast at will, with no Gift Dice given, asks nothing, rolls two dice and uses up neither, even a 6 and a 5, and its card says so', { atWill, atWillAfter, ticksBefore })
   await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDiceGiven': 2 }), cook.id)
   await until(page, (id) => Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift2"]`)) || null, cook.id, { timeout: 8000 })
 

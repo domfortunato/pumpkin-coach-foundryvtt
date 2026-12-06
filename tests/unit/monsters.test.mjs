@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { attackParts, monsterBlocks, monstersToText, parseMonsterRows, parseTable, parseTitle } from '../../scripts/rulebook/tables.mjs'
 import { MONSTER_SPECS, resolveSpec } from '../../scripts/rulebook/catalogue.mjs'
 import { iconFor } from '../../scripts/rulebook/monster-icons.mjs'
-import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest, giftDiceOfBlock, spellsOfBlock } from '../../scripts/rulebook/world-actors.mjs'
+import { FALLBACK_ICON, actorDigest, characterData, characterKeys, firstActorDigest, giftDiceOfBlock, spellsOfBlock, atWillOfBlock } from '../../scripts/rulebook/world-actors.mjs'
 
 const WIDTH = 400
 /** An item as pageItems() shapes it: 4.5 points per character unless a width is given; 9-point text. */
@@ -197,6 +197,30 @@ test('a caster carries a copy of each spell it names after its attacks; no one e
   expect(spells[0].system.range).toBe('Near')
   expect(characterData({ ...row, description: 'Hums.' }, { img: '', words, spells }).items.map(i => i.name)).toEqual(['Ladle'])
   expect(characterData(row, { img: '', words }).items.map(i => i.name)).toEqual(['Ladle'])
+})
+
+test('a caster\'s spells cast at will: named before the words at will in one sentence, in any paragraph', () => {
+  expect(names(atWillOfBlock('Hums.\nCan cast Sift at will. 2 GD--Can cast Whisk.', SPELLS))).toEqual(['Sift'])
+  expect(names(atWillOfBlock('Can cast Stir Fry and Whisk at will, humming.', SPELLS))).toEqual(['Stir Fry', 'Whisk'])
+  expect(names(atWillOfBlock('Can cast Simmer! at will.\nAlso can cast Lid/Unlid at will.', SPELLS))).toEqual(['Simmer!', 'Lid/Unlid'])
+  expect(names(atWillOfBlock('Can cast Whisk. Hums at will.', SPELLS))).toEqual([])
+  expect(names(atWillOfBlock('2 GD--Can cast Whisk.', SPELLS))).toEqual([])
+  expect(atWillOfBlock(undefined, SPELLS)).toEqual([])
+})
+
+test('a caster\'s Gift Dice may follow a spell cast at will with no full stop between', () => {
+  expect(giftDiceOfBlock('Can cast Sift at will 2 GD, can cast Whisk')).toBe(2)
+  expect(names(spellsOfBlock('Can cast Sift at will 2 GD, can cast Whisk', SPELLS))).toEqual(['Whisk'])
+  expect(giftDiceOfBlock('Waits at will for 2 GD of crumbs.')).toBe(0)
+})
+
+test('a caster carries its spells cast at will with the box ticked, each named both ways once', () => {
+  const spells = [{ name: 'Whisk', system: { range: 'Near', atWill: true } }, { name: 'Sift', system: { range: 'Far' } }]
+  const row = { name: 'Kitchen Witch', hp: 4, save: 9, armor: 0, attack: 'Ladle (d4)', description: 'Hums.\nCan cast Sift at will. 2 GD--Can cast Whisk and Sift.' }
+  const data = characterData(row, { img: '', words, spells })
+  expect(data.items.map(i => [i.name, i.type, i.system.atWill])).toEqual([['Ladle', 'item', undefined], ['Whisk', 'spell', false], ['Sift', 'spell', true]])
+  expect(data.items[2].system.range).toBe('Far')
+  expect(spells[1].system).not.toHaveProperty('atWill')
 })
 
 test('character keys: the adventure and the name, a second of the same name numbered', () => {

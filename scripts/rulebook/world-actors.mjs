@@ -75,8 +75,11 @@ export const characterKeys = (adventure, rows) => {
 
 const COUNT_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
-/** A count and "GD" (or "Gift Dice") opening a sentence: at a paragraph's start or after a sentence's end. */
-const GD_OPENING = /(?:^|[.!?]["'”’)\]]*\s+)(\d|one|two|three|four)\s*(?:GD|Gift\s+Di(?:ce|e))\b/i
+/**
+ * A count and "GD" (or "Gift Dice") opening a sentence: at a paragraph's start, after a sentence's
+ * end, or straight after a spell cast at will, whose full stop a block may leave out.
+ */
+const GD_OPENING = /(?:^|[.!?]["'”’)\]]*\s+|\bat\s+will[,;:]?\s+)(\d|one|two|three|four)\s*(?:GD|Gift\s+Di(?:ce|e))\b/i
 
 /** The first sentence of a description that opens with its Gift Dice: their count and the words after them, or null. */
 const giftSentence = text => {
@@ -103,17 +106,12 @@ export const giftDiceOfBlock = text => {
 const reEscape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * The world's spells a caster's block names (the user's ask, 2026-12-05): those it is said to cast in
- * the sentence that gives its Gift Dice (giftDiceOfBlock), up to the next full stop, in the
- * order named, each once. Each of `spells` ({ name } at least) is matched by its whole name, case
- * aside, so a name with "!", "/" or "&" in it reads as it is; a name the world has no spell for is
- * passed over (the notes keep the line), and a spell it casts freely, with no die, is not read.
- * Pure.
- * @param {string} text  the description, a paragraph a line
- * @param {{name: string}[]} spells  the world's spells
+ * The world's spells named in a stretch of words, in the order named, each once. Each of `spells`
+ * ({ name } at least) is matched by its whole name, case aside, so a name with "!", "/" or "&" in it
+ * reads as it is; a name the world has no spell for is passed over. Pure.
  */
-export const spellsOfBlock = (text, spells = []) => {
-  let clause = giftSentence(text)?.rest.match(/\bcan\s+cast\b([^.]*)/i)?.[1] ?? ''
+const spellsNamedIn = (words, spells) => {
+  let clause = String(words ?? '')
   if (!clause.trim()) return []
   const seen = new Set()
   const found = []
@@ -134,13 +132,36 @@ export const spellsOfBlock = (text, spells = []) => {
 }
 
 /**
+ * The world's spells a caster's block names (the user's ask, 2026-12-05): those it is said to cast in
+ * the sentence that gives its Gift Dice (giftDiceOfBlock), up to the next full stop (spellsNamedIn);
+ * a name the world has no spell for is passed over (the notes keep the line). A spell it casts at
+ * will is atWillOfBlock's. Pure.
+ * @param {string} text  the description, a paragraph a line
+ * @param {{name: string}[]} spells  the world's spells
+ */
+export const spellsOfBlock = (text, spells = []) => spellsNamedIn(giftSentence(text)?.rest.match(/\bcan\s+cast\b([^.]*)/i)?.[1], spells ?? [])
+
+/**
+ * The world's spells a block says its character casts at will (the user's ask, 2026-12-06): the
+ * names between its can-cast words and the words at will, within one sentence, in any paragraph, in the order
+ * named, each once (spellsNamedIn). Pure.
+ * @param {string} text  the description, a paragraph a line
+ * @param {{name: string}[]} spells  the world's spells
+ */
+export const atWillOfBlock = (text, spells = []) => {
+  const words = [...String(text ?? '').matchAll(/\bcan\s+cast\s+([^.\n]*?)\s+at\s+will\b/gi)].map(m => m[1]).join(', ')
+  return spellsNamedIn(words, spells ?? [])
+}
+
+/**
  * A stat block as Actor data, Foundry-free (tests/unit/monsters.test.mjs). `words` are the labels
  * in the user's language: { attack: 'Attack', damage: n => 'Damage n', unnamed: 'Attack' }. A caster
  * gets the Gift Dice the block gives (giftDiceOfBlock); every character's count is written, 0 when
  * none, so a later Build gives a caster built before the reader its dice (a 0 is the field's initial,
  * which a digest leaves out, so a character with none still reads as the book's). A caster also
  * carries a copy of each of `spells` its block names (spellsOfBlock; `spells` are the world's, as
- * { name, img, system }), after its attacks.
+ * { name, img, system }), after its attacks, and then of each it casts at will (atWillOfBlock), its
+ * Cast at will box ticked; every other copy has it unticked, whatever the world's spell has.
  */
 export const characterData = (row, { img, words, spells = [] }) => {
   const paragraphs = String(row.description ?? '').split('\n').map(s => s.trim()).filter(Boolean)
@@ -157,12 +178,19 @@ export const characterData = (row, { img, words, spells = [] }) => {
       system: { description: text ? `<p>${escapeBuilt(text)}</p>` : '', equipped: true, roll: { diceNum: 1, diceSize: die, diceBonus: '' } }
     }
   })
-  const known = spellsOfBlock(row.description, spells).map(s => ({
+  // At will first: a spell named both ways is given once, at will, which costs no die.
+  const atWill = atWillOfBlock(row.description, spells)
+  const free = new Set(atWill.map(s => String(s.name).trim().toLowerCase()))
+  const copy = (s, extra = {}) => ({
     name: s.name,
     type: ITEM_TYPES.spell,
     ...(s.img ? { img: s.img } : {}),
-    system: structuredClone(s.system ?? {})
-  }))
+    system: { ...structuredClone(s.system ?? {}), ...extra }
+  })
+  const known = [
+    ...spellsOfBlock(row.description, spells).filter(s => !free.has(String(s.name).trim().toLowerCase())).map(s => copy(s, { atWill: false })),
+    ...atWill.map(s => copy(s, { atWill: true }))
+  ]
   return {
     name: row.name,
     type: 'npc',

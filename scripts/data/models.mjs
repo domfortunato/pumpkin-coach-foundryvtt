@@ -256,7 +256,8 @@ export class GearData extends foundry.abstract.TypeDataModel {
 /**
  * A spell on its own (core page 56): what it does (with the book's [DICE] and [SUM]), its range and
  * the Virtue a target tests against it. A scroll (a sigil, core page 55) holds one Gift Die of its
- * own and is used up when cast: one use, never more.
+ * own and is used up when cast: one use, never more. A spell cast at will (`atWill`; the user's ask,
+ * 2026-12-06) needs no Gift Dice left and always rolls two, never used up (magic-rules.mjs).
  */
 export class SpellData extends foundry.abstract.TypeDataModel {
   static defineSchema () {
@@ -265,6 +266,7 @@ export class SpellData extends foundry.abstract.TypeDataModel {
       range: str(),
       save: str(),
       scroll: bool(),
+      atWill: bool(),
       uses: new fields.SchemaField({ value: int(1), max: int(1, 1) }),
       weight: new fields.NumberField({ required: true, nullable: false, min: 0, initial: 0 }),
       cost: str()

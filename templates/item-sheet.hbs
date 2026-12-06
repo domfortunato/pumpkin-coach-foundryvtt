@@ -42,6 +42,10 @@
       <span>{{localize "PUMPKINCOACH.Magic.Scroll"}}</span>
       <input type="checkbox" name="system.scroll" {{checked source.scroll}}>
     </label>
+    <label class="pc-doc-field" data-tooltip-text="{{localize 'PUMPKINCOACH.Magic.AtWillTip'}}">
+      <span>{{localize "PUMPKINCOACH.Magic.AtWill"}}</span>
+      <input type="checkbox" name="system.atWill" {{checked source.atWill}}>
+    </label>
     {{#if source.scroll}}
     <label class="pc-doc-field">
       <span>{{localize "PUMPKINCOACH.Magic.ScrollUnused"}}</span>

@@ -7,7 +7,9 @@
  * The book's rules: a spell rolls [DICE] Gift Dice and fills [SUM]; 4 to 6 are used up and 1 to 3
  * come back; doubles bring a Magic Mishap. A grimoire casts its spells with her own Gift Dice; a
  * thing with Gift Dice of its own (a relic, an enchanted weapon) casts with those, given back by its
- * recharge; a sigil (a scroll) holds one Gift Die that never comes back, and is used up.
+ * recharge; a sigil (a scroll) holds one Gift Die that never comes back, and is used up. A spell cast
+ * at will (the user's ask, 2026-12-06) needs no Gift Dice left and always rolls two, which are never
+ * used up, whatever they show.
  */
 import { MAX_OWN_DICE, RELIC_DICE } from '../system-fields.mjs'
 import { giftKeysOf, unspentOf } from './dice-track.mjs'
@@ -19,16 +21,20 @@ export const MAGIC_MISHAPS_TABLE = 'Magic Mishaps'
 /** The Spells table, by the catalogue's name. */
 export const SPELLS_TABLE = 'Spells'
 
+/** How many Gift Dice a spell cast at will rolls, every time. */
+export const AT_WILL_DICE = 2
+
 /**
  * How a thing casts, or null when it does not:
  *   'scroll'    a scroll: one die of its own, never back, and the scroll is used up
  *   'known'     a spell she knows (a spell item that is no scroll): her own Gift Dice
+ *   'atWill'    a spell cast at will (no scroll): two dice of no one's, never used up
  *   'own'       a thing with Gift Dice of its own: those, from its pages or its own power
  *   'grimoire'  a grimoire: its pages, with her own Gift Dice
  *   'goodie'    a goodie: its one spell, with the dice it was baked with, and it is eaten
  */
 export const castSource = item => {
-  if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : 'known'
+  if (item?.type === 'spell') return item.system?.scroll ? 'scroll' : item.system?.atWill ? 'atWill' : 'known'
   if (item?.type !== 'item') return null
   if (isGoodie(item)) return 'goodie'
   if (ownDiceOf(item) > 0) return 'own'
@@ -136,17 +142,22 @@ export const diceRangeKey = dice => {
   return n === 2 ? 'stone' : 'nearby'
 }
 
-/** The most dice a cast may roll: what is left, and one only for a scroll. */
-export const castMax = (source, left) => (source === 'scroll' ? Math.min(1, left) : left)
+/** The most dice a cast may roll: what is left, one only for a scroll, and always two at will. */
+export const castMax = (source, left) => {
+  if (source === 'atWill') return AT_WILL_DICE
+  return source === 'scroll' ? Math.min(1, left) : left
+}
 
 /** Whether the caster is a Princess: anyone else's card keeps no Undo record and no follow-ups, and words their dice apart. */
 export const castsAsPrincess = actor => actor?.type === 'character'
 
 /**
  * How many dice a cast from `item` has left: hers (dice-track.mjs giftKeysOf, by her level or, for
- * anyone else, the number the GM gave them), the thing's own, or the scroll's one.
+ * anyone else, the number the GM gave them), the thing's own, the scroll's one, or the two a spell
+ * cast at will always has.
  */
 export const castDiceLeft = (actor, item, source) => {
+  if (source === 'atWill') return AT_WILL_DICE
   if (source === 'own') return unspentOf(item.system.relicDice, ownKeys(item))
   if (source === 'scroll') return Number(item.system.uses?.value) > 0 ? 1 : 0
   return unspentOf(actor.system.giftDice, giftKeysOf(actor.type, actor.system))
@@ -156,10 +167,10 @@ export const castDiceLeft = (actor, item, source) => {
  * Why a cast cannot happen, as a warning (its i18n key and format data), or null; `left` is
  * castDiceLeft's count. The checks go in this order: a grimoire with no pages, a scroll spent, a
  * thing's own dice spent, then the caster's Gift Dice (docs/design.md, Magic for anyone who is no
- * Princess).
+ * Princess). A spell cast at will is never refused: it needs none of their dice.
  */
 export const castRefusal = (actor, item, source, left) => {
-  if (!source) return null
+  if (!source || source === 'atWill') return null
   if (source === 'grimoire' && !pagesOf(item).length) return { key: 'PUMPKINCOACH.Magic.NoPages', format: { item: item.name } }
   if (source === 'scroll' && !left) return { key: 'PUMPKINCOACH.Magic.ScrollSpent', format: { item: item.name } }
   if (source === 'own' && !left) return { key: 'PUMPKINCOACH.Magic.NoOwnDice', format: { item: item.name } }
@@ -175,7 +186,7 @@ export const castRefusal = (actor, item, source, left) => {
  * (its name and description). `html`: the text is a description's HTML, not a page's plain words.
  */
 export const castSpell = (item, source, key) => {
-  if (source === 'scroll' || source === 'known') {
+  if (source === 'scroll' || source === 'known' || source === 'atWill') {
     return { name: item.name, range: item.system.range ?? '', save: item.system.save ?? '', text: item.system.description ?? '', html: true }
   }
   const page = pagesOf(item).find(p => p.key === key)

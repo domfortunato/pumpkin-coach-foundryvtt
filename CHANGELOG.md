@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-06: spells can be cast at will: tick Cast at will on a spell's sheet, and it casts with no Gift Dice left, asks nothing, and always rolls two Gift Dice that are never used up, whatever they show; doubles still bring a Magic Mishap. Its row reads "Spell at will — " before its name. Build gives a caster the spells its stat block says it casts at will, so ticked, and finds its Gift Dice when they follow such a spell with no full stop between.
+
 - 2026-12-06: on the sheet of a character who is no Princess, a thing's roll is now a bordered button holding a die of its size and its formula, so it reads as a button. It rolls as before.
 
 - 2026-12-06: a caster built from the books now also carries a copy of each spell its stat block says it can cast with its Gift Dice, taken from your world's spells, ready to cast from its sheet. Its Gift Dice are found when the line giving them comes after another sentence too. A character built before this gets them at your next Build, unless you have changed it since; a spell it casts at will is not given.

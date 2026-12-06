@@ -259,7 +259,7 @@ try {
     return built.length >= want ? built.length : null
   }, read.blocks, { timeout: 30000 })
   const cast = await page.evaluate(async (wa) => {
-    const { characterSealed, giftDiceOfBlock, spellsOfBlock, worldSpellData } = await import(wa)
+    const { atWillOfBlock, characterSealed, giftDiceOfBlock, spellsOfBlock, worldSpellData } = await import(wa)
     const built = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook'))
     const roots = new Set(built.map(a => a.folder?.folder?.getFlag('pumpkin-coach', 'charactersFolder') ? a.folder.folder.id : null))
     // The block as plain text from the notes, a paragraph a line, entities read (a spell's name may hold "&").
@@ -269,8 +269,13 @@ try {
       return div.textContent
     }
     const world = worldSpellData()
-    const spellNames = a => a.items.filter(i => i.type === 'spell').map(i => i.name).sort().join('|')
-    const named = a => spellsOfBlock(blockOf(a), world).map(s => s.name).sort().join('|')
+    // Each spell as its name and whether it is cast at will (the user's ask, 2026-12-06): one named both ways is given once, at will.
+    const spellNames = a => a.items.filter(i => i.type === 'spell').map(i => `${i.name}:${Boolean(i.system.atWill)}`).sort().join('|')
+    const named = a => {
+      const free = atWillOfBlock(blockOf(a), world).map(s => s.name)
+      const dice = spellsOfBlock(blockOf(a), world).map(s => s.name).filter(n => !free.some(f => f.toLowerCase() === n.toLowerCase()))
+      return [...dice.map(n => `${n}:false`), ...free.map(n => `${n}:true`)].sort().join('|')
+    }
     return {
       ids: built.map(a => a.id).sort(),
       npc: built.every(a => a.type === 'npc'),
@@ -287,13 +292,14 @@ try {
       // A caster's spells: a copy of each world spell its block names (world-actors.mjs spellsOfBlock); the sheet orders rows itself, so the order held is not checked.
       spelled: built.filter(a => spellNames(a) === named(a)).length,
       spellCasters: built.filter(a => a._source.system.giftDiceGiven > 0 && spellNames(a)).length,
-      spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && spellNames(a)).length,
+      spellsBare: built.filter(a => a._source.system.giftDiceGiven === 0 && a.items.some(i => i.type === 'spell' && !i.system.atWill)).length,
+      atWillCasters: built.filter(a => a.items.some(i => i.type === 'spell' && i.system.atWill)).length,
       // How a character that differs differs, in counts only (no name from the books is printed).
       odd: built.filter(a => spellNames(a) !== named(a)).map(a => {
         const have = spellNames(a).split('|').filter(Boolean)
         const want = named(a).split('|').filter(Boolean)
         const known = new Set(world.map(s => s.name))
-        return { gd: a._source.system.giftDiceGiven, have: have.length, want: want.length, sameSet: have.length === want.length && have.every(n => want.includes(n)), haveInWorld: have.filter(n => known.has(n)).length }
+        return { gd: a._source.system.giftDiceGiven, have: have.length, want: want.length, sameSet: have.length === want.length && have.every(n => want.includes(n)), haveInWorld: have.filter(n => known.has(n.replace(/:(true|false)$/, ''))).length }
       }),
       worldSpells: world.length
     }
@@ -304,8 +310,8 @@ try {
   p.check(cast.attacks >= people - 4, 'nearly every character has an attack with a die', { attacks: cast.attacks, people })
   p.check(cast.sealed === people, "every character's digest matches what was written", cast.sealed)
   p.check(cast.dice === people && cast.casters >= 1, 'Build gives each caster the Gift Dice its block tells, and the rest none', { casters: cast.casters, dice: cast.dice, people })
-  p.check(cast.spelled === people && cast.spellCasters >= 1 && cast.spellsBare === 0, "Build gives each caster a copy of the world's spells its block names, and the rest none",
-    { spelled: cast.spelled, spellCasters: cast.spellCasters, spellsBare: cast.spellsBare, people, odd: cast.odd, worldSpells: cast.worldSpells })
+  p.check(cast.spelled === people && cast.spellCasters >= 1 && cast.atWillCasters >= 1 && cast.spellsBare === 0, "Build gives each caster a copy of the world's spells its block names, those cast at will ticked so, and the rest none",
+    { spelled: cast.spelled, spellCasters: cast.spellCasters, spellsBare: cast.spellsBare, atWillCasters: cast.atWillCasters, people, odd: cast.odd, worldSpells: cast.worldSpells })
   if (charsBefore.length) p.check(cast.ids.join() === charsBefore.join(), 'a rebuild replaced the characters in place, creating none', { before: charsBefore.length, after: cast.ids.length })
 
   // A GM's edit to one character survives a rebuild; with the edit undone, it is the book's again.

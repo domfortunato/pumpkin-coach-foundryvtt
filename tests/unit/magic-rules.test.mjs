@@ -2,7 +2,7 @@
 // kinds (chargen/order.mjs), the change log's magic entries (changelog/audit.mjs) and the spell card
 // (sheet/roll-cards.mjs). Invented kitchen spells, never the book's.
 import { describe, expect, test } from 'vitest'
-import { castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
+import { AT_WILL_DICE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
 import { giftDieFromItems, hasExtra } from '../../scripts/system-fields.mjs'
 import { itemKind } from '../../scripts/chargen/order.mjs'
 import { usesOf } from '../../scripts/sheet/uses-rules.mjs'
@@ -24,6 +24,19 @@ describe('how a thing casts', () => {
     expect(castSource(thing({ grimoire: true }))).toBe('grimoire')
     expect(castSource(thing())).toBeNull()
     expect(castSource({ type: 'feature', system: {} })).toBeNull()
+  })
+
+  test('a spell cast at will: two dice, always, none needed, never refused; a scroll stays a scroll', () => {
+    const free = spell('Whisk Away', { atWill: true })
+    expect(castSource(free)).toBe('atWill')
+    expect(castSource(spell('Whisk Away', { atWill: true, scroll: true }))).toBe('scroll')
+    expect(castDiceLeft(cook(0), free, 'atWill')).toBe(AT_WILL_DICE)
+    expect(castDiceLeft(princess(1, { gift1: true }), free, 'atWill')).toBe(2)
+    expect(castMax('atWill', 0)).toBe(2)
+    expect(castMax('atWill', 4)).toBe(2)
+    expect(castRefusal(cook(0), free, 'atWill', 0)).toBeNull()
+    expect(castRefusal(princess(1, { gift1: true }), free, 'atWill', 0)).toBeNull()
+    expect(castSpell(free, 'atWill')).toMatchObject({ name: 'Whisk Away', html: true })
   })
 
   test('own dice win over a grimoire: a relic that is also a book casts with its own', () => {

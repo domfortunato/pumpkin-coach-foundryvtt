@@ -139,6 +139,15 @@ describe('cardView', () => {
     expect(cardView('spell', { spell: 'Kettle Song', source: 'scroll', n: 1, doubled: [], mishaps: [], spent: 1, kept: 0 }, i18n).lines[0]).toMatch(/^«ScrollUsed»/)
   })
 
+  test('a spell cast at will says no die is used up, for a Princess and anyone else alike', () => {
+    for (const npc of [false, true]) {
+      const view = cardView('spell', { spell: 'Kettle Song', source: 'atWill', n: 2, doubled: [], mishaps: [], ...(npc ? { npc } : {}) }, i18n)
+      expect(view.lines).toEqual(['«AtWillCast»'])
+      expect(view.from).toBe('')
+      expect(view.sappedLines).toEqual([])
+    }
+  })
+
   test('a kept-track roll says what it spent, and what it could not tick', () => {
     expect(cardView('gift-dice', { n: 3, doubled: [], mishaps: [], spent: 2, kept: 1, short: 0 }, i18n).lines)
       .toEqual(['«GiftSpent»{"spent":2,"kept":1}'])

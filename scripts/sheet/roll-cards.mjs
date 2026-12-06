@@ -262,7 +262,8 @@ const viewOf = (name, data, i18n) => {
         doubled: doubled.length ? list(doubled) : null,
         mishaps,
         unread: mishaps.some(m => !m.mishap),
-        lines: spentLines(data, i18n, spentKey, npc ? short => P('PUMPKINCOACH.Magic.NpcShort', short) : null),
+        // A spell cast at will spends nothing (sheet/magic.mjs): one line says so, for anyone.
+        lines: data.source === 'atWill' ? [L('PUMPKINCOACH.Magic.AtWillCast')] : spentLines(data, i18n, spentKey, npc ? short => P('PUMPKINCOACH.Magic.NpcShort', short) : null),
         sappedLines: npc ? sappedLines(data, i18n, 'PUMPKINCOACH.Magic.NpcSappedNow') : sappedLines(data, i18n)
       }
     }

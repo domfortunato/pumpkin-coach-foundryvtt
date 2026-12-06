@@ -31,6 +31,9 @@ export const KIND_ICONS = {
 /** Air Bladder's prefixes before a scroll's and a spell's name on the row (its `spellbookPrefix`), unless the name has one. */
 export const PREFIX_KEYS = { scroll: 'PUMPKINCOACH.Magic.ScrollPrefix', spell: 'PUMPKINCOACH.Magic.SpellPrefix' }
 
+/** The prefix before the name of a spell cast at will, in place of the spell's (the user's ask, 2026-12-06). */
+export const AT_WILL_PREFIX = 'PUMPKINCOACH.Magic.AtWillPrefix'
+
 /** Foundry's own pictures (its white default bag among them): unreadable on the sheet, so the kind's icon stands in. */
 export const isCoreIcon = img => !img || String(img).startsWith('icons/svg/')
 
@@ -71,7 +74,8 @@ export const magicRow = (item, { kind = rowKind(item), herDice = null, sapped = 
   const scrollSpent = spell && Boolean(system.scroll) && !(Number(system.uses?.value) > 0)
   const own = ownDiceOf(item)
   const source = castSource(item)
-  const prefix = PREFIX_KEYS[kind] ? word(PREFIX_KEYS[kind]) : ''
+  const prefixKey = kind === 'spell' && source === 'atWill' ? AT_WILL_PREFIX : PREFIX_KEYS[kind]
+  const prefix = prefixKey ? word(prefixKey) : ''
   return {
     kind,
     icon: kindIcon(item, kind),

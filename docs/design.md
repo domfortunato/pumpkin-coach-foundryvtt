@@ -57,8 +57,13 @@ change and the content policy, which every note here assumes ("see Content polic
     the character after its attacks, as a spell it knows, cast from its row with its Gift Dice. The
     world's items, not the Spells rows, are the source: the items are built before the characters in
     the same Build, and a GM's edit to a spell reaches the casters at the next one. A name the world
-    has no spell for is passed over, the notes keep the line. A spell it casts freely is not given:
-    it costs no die, and a cast from the sheet spends one (not asked). A rebuild remakes a thing as
+    has no spell for is passed over, the notes keep the line. **A spell it casts at will** is given
+    too (the user's ask, 2026-12-06), its Cast at will box ticked (Spells cast at will, below): the names
+    between its can-cast words and the words at will, within one sentence of any paragraph
+    (`atWillOfBlock`); one named both ways is given once, at will. Every other copy has the box
+    unticked, whatever the world's spell has, since the block says how it casts. The dice may follow
+    a spell cast at will with no full stop between (one adventure prints it so), so `GD_OPENING`
+    takes that too. A rebuild remakes a thing as
     a thing and a spell as a spell (`rebuildItems` matches by type), and the spells are in the digest,
     so a caster built before them, still the book's, gets them at the next Build; one the GM edited
     (a spell dropped on it counts) is kept, and gets them only if the GM deletes it and builds again.
@@ -709,6 +714,21 @@ change and the content policy, which every note here assumes ("see Content polic
   use; the print page lists each page as a purse row under its thing. Anyone who is no Princess
   holds and casts magic the same way, with the Gift Dice the GM gives them (the maintainer's ruling,
   2026-12-04; Magic for anyone who is no Princess, above).
+- **Spells cast at will** (the user's ask, 2026-12-06: such spells "don't require available dice to
+  cast but always roll two dice when cast that are never taken away by a high roll of 4, 5, or 6").
+  `SpellData.atWill`, a Cast at will box on the spell's sheet beside Scroll, makes a fifth way to cast,
+  `atWill` (`castSource`; a scroll ticked both stays a scroll, its one use being its whole rule):
+  never refused, no dialog (as a scroll asks none), always `AT_WILL_DICE` (two) Gift Dice of no one's
+  (`castDiceLeft`, `castMax`), none ticked whatever they show, and immune to Sapped as a scroll is
+  (no 3 used up, and the Mishap that saps does not tick the box: the cast touches none of the
+  caster's dice). The rest is a cast's: [DICE] is 2 and [SUM] their sum, and doubles still bring a
+  Magic Mishap, read and followed up as on any cast (my call: the ask exempted the dice only). The
+  card says no die is used up (`Magic.AtWillCast`) in place of the spent line, for a Princess and
+  anyone else alike; a Princess's card keeps its Undo record as any cast's. The row's prefix reads
+  "Spell at will — " for it (Air Bladder's prefixes, `AT_WILL_PREFIX` in `item-rows.mjs`), words
+  only, no new mark. Written into a grimoire it becomes a plain page, cast with her dice. Build
+  gives a caster its at-will spells so ticked (Magic for anyone who is no Princess, above). The
+  field is named in `ADDED_SINCE_WHOLE`, so a spell sealed over its whole data still reads as built.
 - **Levelling up, driven by the Game Master** (the maintainer's ask, 2026-12-02; core page 45;
   pure `chargen/level-fields.mjs`, the page `sheet/level-up.mjs`). Only a GM changes her level: the
   head's Level is a 1 to 4 select for a GM and plain text for anyone else, and

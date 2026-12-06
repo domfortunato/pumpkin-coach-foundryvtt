@@ -9,7 +9,8 @@
  * What is spent, when spent dice are kept track of (the `track-dice` setting): her own Gift Dice
  * for a grimoire or a spell she knows, 4 to 6 ticked as the Gift Dice roll ticks them; a thing's own
  * dice on the thing (`relicDice`), until its recharge; a scroll's one use, always, since a used-up
- * sigil is the scroll's whole rule, not bookkeeping.
+ * sigil is the scroll's whole rule, not bookkeeping. A spell cast at will spends nothing: it asks
+ * nothing, rolls two dice and touches none of the caster's (docs/design.md, Spells cast at will).
  *
  * Also here: writing a spell into a grimoire (Air Bladder's Transmute, for a spell, never a
  * scroll), taking a page out, and a thing's recharge.
@@ -25,7 +26,7 @@ import { ALL_SPECS } from '../rulebook/catalogue.mjs'
 import { diceUpdate, giftKeys, sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
+import { AT_WILL_DICE, MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
 import { postRollCard } from './roll-cards.mjs'
 import { pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers, pickerValue } from './dice-picker.mjs'
@@ -58,10 +59,11 @@ const stop = why => {
 /**
  * Asks which page and how many dice: { page, dice }, or null when dismissed. A thing with no pages
  * (a scroll, a spell she knows, an enchanted weapon's own power) asks the dice alone; a scroll asks
- * nothing, having one die.
+ * nothing, having one die, nor does a spell cast at will, which always rolls two.
  */
 const askCast = async (actor, item, { source, pages, max, from }) => {
   if (source === 'scroll') return { page: null, dice: 1 }
+  if (source === 'atWill') return { page: null, dice: AT_WILL_DICE }
   const pageSelect = pages.length
     ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="page">${pages.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select></div></div>`
     : ''
@@ -131,20 +133,22 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const mishaps = doubled.map(face => ({ face, mishap: magicMishap(face, { sum, dice: n }) }))
   // Sapped (core page 54; her box beside the Gift Dice): a 3 is used up too, her own dice and a
   // thing's own alike. The Magic Mishap that saps her (rulebook/catalogue.mjs `saps`) ticks the box
-  // and saps this cast too; a scroll's one die is spent whatever it shows (dice-track.mjs
-  // sapOutcome, which the Gift Dice roll shares).
-  const { sapped, sappedNow, used } = sapOutcome({ faces, doubled, saps: magicSpec()?.saps ?? null, wasSapped: actor.system.sapped, immune: source === 'scroll' })
-  // What is spent: a scroll's die always (it never comes back); otherwise, kept track of, the 4 to 6.
+  // and saps this cast too; a scroll's one die is spent whatever it shows, and a spell cast at will
+  // touches none of the caster's dice, so neither is sapped (dice-track.mjs sapOutcome, which the Gift
+  // Dice roll shares).
+  const { sapped, sappedNow, used } = sapOutcome({ faces, doubled, saps: magicSpec()?.saps ?? null, wasSapped: actor.system.sapped, immune: source === 'scroll' || source === 'atWill' })
+  // What is spent: a scroll's die always (it never comes back); at will, nothing; otherwise, kept
+  // track of, the 4 to 6.
   let spend = null
   if (source === 'scroll') spend = { spent: 1, kept: 0, short: 0 }
-  else if (trackDice()) {
+  else if (source !== 'atWill' && trackDice()) {
     const tick = source === 'own' ? spendPatch(live.system.relicDice, ownKeys(live), used) : spendPatch(actor.system.giftDice, giftKeys(actor), used)
     spend = { ...tick, spent: used, kept: n - used }
   }
   const text = spell.html ? plainCardText(spell.text) : spell.text
   const data = {
     spell: spell.name,
-    item: source === 'known' || source === 'scroll' ? null : live.name,
+    item: ['known', 'scroll', 'atWill'].includes(source) ? null : live.name,
     source,
     range: spell.range,
     save: spell.save,
