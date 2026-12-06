@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { CARD_NAMES, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+import { CURSE_ICON } from '../../scripts/sheet/cursed.mjs'
 import { markedI18n } from './stand-ins.mjs'
 
 // A stand-in language: every key comes back marked, so a test sees which key was asked for.
@@ -10,6 +11,7 @@ describe('cardView', () => {
   test('a die roll by a cursed character carries the Cursed fold, each curse a word with what it does; no curse, no fold', () => {
     const cursed = [{ row: 2, name: 'BURNT TOAST', tip: 'Everything tastes of smoke.' }, { row: 5, name: 'Soggy Crust', tip: '' }]
     expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed }, i18n).cursed).toEqual({
+      icon: 'fa-solid fa-eye-evil',
       label: '«Cursed»{"names":"Burnt Toast & Soggy Crust"}',
       list: [{ name: 'Burnt Toast', tip: 'Everything tastes of smoke.' }, { name: 'Soggy Crust', tip: '' }]
     })
@@ -165,9 +167,17 @@ describe('cardView', () => {
 
   test("a random curse keeps the GM's words and says whether it was ticked", () => {
     expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: 'LOST SPOON', text: 'Nothing can be stirred.', had: false }, i18n))
-      .toEqual({ title: '«CardTitle»{"name":"Robin"}', curse: 'LOST SPOON', text: 'Nothing can be stirred.', line: '«Ticked»' })
+      .toEqual({ icon: 'fa-solid fa-eye-evil', title: '«CardTitle»{"name":"Robin"}', curse: 'LOST SPOON', text: 'Nothing can be stirred.', line: '«Ticked»' })
     expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: '', text: '', had: true }, i18n)).toMatchObject({ curse: '«CurseN»{"n":2}', line: '«Had»' })
     expect(cardView('curse', { name: 'Robin', total: 13, row: null }, i18n)).toMatchObject({ curse: '', text: '', line: '«NoRow»{"total":13}' })
+  })
+
+  test("every curse wears the user's pick, the evil eye: a random curse's card, a shared curse's, a Mishap's and the Cursed fold", () => {
+    expect(CURSE_ICON).toBe('fa-solid fa-eye-evil')
+    expect(cardView('curse', { name: 'Robin', total: 2, row: 2, curse: 'Lost Spoon', text: '', had: false }, i18n).icon).toBe(CURSE_ICON)
+    expect(cardView('curse-shared', { name: 'Robin', row: 2, curse: 'Lost Spoon', text: '' }, i18n).icon).toBe(CURSE_ICON)
+    expect(cardView('mishap-mark', { name: 'Robin', row: 2, curse: 'Lost Spoon', text: '', had: false }, i18n).icon).toBe(CURSE_ICON)
+    expect(cardView('d20', { natural: 3, total: 3, mode: 'normal', cursed: [{ row: 2, name: 'Lost Spoon', tip: '' }] }, i18n).cursed.icon).toBe(CURSE_ICON)
   })
 
   test("the market note says bought or took in the reader's words", () => {

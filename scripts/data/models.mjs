@@ -11,9 +11,9 @@
  * is stored.
  */
 import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, MAX_SELF_CARE, PROSE_FIELDS, RELIC_DICE, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
-import { FLAG_SCOPE } from '../constants.mjs'
+import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
-import { levelChange } from '../chargen/level-fields.mjs'
+import { levelChange, startLevelData } from '../chargen/level-fields.mjs'
 import { markTab } from '../tab-mark.mjs'
 
 const fields = foundry.data.fields
@@ -88,6 +88,29 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       armor.override = Math.trunc(Number(armor.value))
     }
     return super.migrateData(source, options)
+  }
+
+  /**
+   * Her level as she is made, on the creating client (chargen/level-fields.mjs startLevelData;
+   * docs/design.md, Levelling up): the Game Master's starting level (the `start-level` setting), the
+   * levels above 1 pending; a player's always takes it, a Game Master's keeps a level above 1 that her
+   * data names (a copy, an import). No raise card: her creation card tells her.
+   */
+  async _preCreate (data, options, user) {
+    if ((await super._preCreate(data, options, user)) === false) return false
+    const state = foundry.utils.getProperty(data, `flags.${FLAG_SCOPE}.levelUp`) ?? {}
+    const { value, pending } = startLevelData({
+      start: game.settings.get(SYSTEM_ID, SETTINGS.startLevel),
+      sent: foundry.utils.getProperty(data, 'system.level.value'),
+      isGM: Boolean(user?.isGM),
+      pending: state.pending,
+      done: state.done
+    })
+    const changes = {}
+    if (value !== this.level?.value) changes['system.level.value'] = value
+    if (pending.length || state.pending?.length) changes[`flags.${FLAG_SCOPE}.levelUp.pending`] = pending
+    if (Object.keys(changes).length) this.parent.updateSource(changes)
+    return undefined
   }
 
   /**

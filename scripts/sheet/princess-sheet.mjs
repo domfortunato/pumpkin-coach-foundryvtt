@@ -189,7 +189,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** Whether the last render showed the Creation page, so the page is opened as the mode comes on. */
   #wasCreating = false
 
-  /** Whether this user sees the Level up page: a level is pending and the user owns her (level-up.mjs). */
+  /** Whether this user sees the Level up page: a level is pending, the user owns her, and she is not in creation mode (level-up.mjs). */
   get #leveling () {
     return canLevel(this.actor)
   }
@@ -263,7 +263,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (limited) this.tabGroups.primary = 'story'
     // The Creation page opens as the mode comes on, however it was turned on, and when the sheet opens in it.
     else if (creating && !this.#wasCreating) this.tabGroups.primary = 'chargen'
-    // The Level up page opens as a level comes pending, and when the sheet opens with one.
+    // The Level up page opens as a level comes pending, when the sheet opens with one, and as creation
+    // mode ends on a Princess with one (she started above level 1).
     const leveling = !limited && this.#leveling
     if (leveling && !this.#wasLeveling && !creating) this.tabGroups.primary = 'levelup'
     this.#wasCreating = creating

@@ -13,7 +13,7 @@ import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
 import { numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
-import { cursesOn } from './cursed.mjs'
+import { CURSE_ICON, cursesOn } from './cursed.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
 export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
@@ -80,9 +80,11 @@ const levelUpView = (data, { L, F, list }) => {
 
 /**
  * A curse of the GM's Curses table as a random curse's card shows it, and a Mishap's follow-up too
- * (docs/design.md, Mishap follow-ups): its name and words the GM's table's, kept as they are.
+ * (docs/design.md, Mishap follow-ups): its name and words the GM's table's, kept as they are, under the
+ * curses' one glyph (cursed.mjs CURSE_ICON), as the curse-shared card and the Cursed fold wear it.
  */
 const curseView = (data, { L, F }) => ({
+  icon: CURSE_ICON,
   title: F('PUMPKINCOACH.Curse.CardTitle', { name: data.name ?? '' }),
   curse: data.row ? (data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row })) : '',
   text: data.row ? (data.text ?? '') : '',
@@ -100,7 +102,7 @@ export const cursedView = (cursed, { F, list }) => {
   const all = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name)
   if (!all.length) return null
   const named = all.map(c => ({ name: asWord(String(c.name)), tip: String(c.tip ?? '') }))
-  return { label: F('PUMPKINCOACH.Sheet.Roll.Cursed', { names: list(named.map(c => c.name)) }), list: named }
+  return { icon: CURSE_ICON, label: F('PUMPKINCOACH.Sheet.Roll.Cursed', { names: list(named.map(c => c.name)) }), list: named }
 }
 
 /** What a meal line says: the food eaten, or that she had none. */
@@ -270,7 +272,7 @@ const viewOf = (name, data, i18n) => {
     // A random curse (sheet/curses.mjs): the curse's name and text are the GM's table's, kept as they are.
     case 'curse': return curseView(data, i18n)
     // A curse shared to the chat from her sheet or the dashboard (sheet/curses.mjs postCurse).
-    case 'curse-shared': return { title: F('PUMPKINCOACH.Curse.SharedTitle', { name: data.name ?? '' }), curse: data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row }), text: data.text ?? '' }
+    case 'curse-shared': return { icon: CURSE_ICON, title: F('PUMPKINCOACH.Curse.SharedTitle', { name: data.name ?? '' }), curse: data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row }), text: data.text ?? '' }
     // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
     // roll (the row's name and words are the GM's table's), first aid, and healing.
     case 'damage': {
@@ -327,7 +329,7 @@ const viewOf = (name, data, i18n) => {
           text: '',
           line: L(data.had ? 'PUMPKINCOACH.Mishap.AilmentHad' : 'PUMPKINCOACH.Mishap.AilmentTicked')
         }
-      : { icon: 'fa-solid fa-skull-crossbones', ...curseView(data, i18n) }
+      : curseView(data, i18n)
     // A thing's die rolled (sheet/rolls.mjs rollItem), or a Mishap's healing (its row's name, or the system's words).
     case 'item-roll': return { ...data, name: fromWords(data.name, data.sourceKey, i18n) }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.

@@ -8,6 +8,8 @@
  *            of another Gift, which starts at its first (her Innate Abilities stay her own Gift's)
  *   dice     one more Gift Die and Heart Die: they follow her level already (system-fields.mjs)
  *
+ * A new Princess starts at the Game Master's starting level, the levels above 1 pending (startLevelData).
+ *
  * The state is `flags.pumpkin-coach.levelUp`: { pending: [levels], steps: { [level]: { hp, virtues,
  * ability } }, done: [levels] }. A step keeps what it added, so a Game Master's clear takes exactly that away. The
  * abilities taken are `flags.pumpkin-coach.abilities`: { [level]: { key, row, n } }, `key` the
@@ -55,6 +57,22 @@ export const levelChange = ({ from, to, isGM, pending = [], done = [] }) => {
     return { allowed: true, value, pending: sorted([...kept, ...gained]), gained }
   }
   return { allowed: true, value, pending: kept.filter(l => l <= value), gained: [] }
+}
+
+/**
+ * The level a new Princess is made at, under the Game Master's starting level (`start`, the world
+ * setting; the user's ask, 2026-12-06). A player's always takes the start, whatever level her data
+ * names (`sent`, undefined for none): the one gap in the level's lock, which levelChange keeps for
+ * every later change. A Game Master's takes it unless her data names a level above 1, so a copy or an
+ * import keeps her level and her pending levels. Above 1 she is level 1 raised to the start, by
+ * levelChange, so the levels gained are pending as a Game Master's raise leaves them (`done`, levels
+ * a copy has worked through already, are not opened again).
+ * @returns {{value:number, pending:number[]}}
+ */
+export const startLevelData = ({ start, sent, isGM, pending = [], done = [] }) => {
+  if (isGM && whole(sent) > 1) return { value: whole(sent), pending: sorted(pending ?? []) }
+  const { value, pending: opened } = levelChange({ from: 1, to: Math.min(MAX_LEVEL, Math.max(1, whole(start))), isGM: true, done })
+  return { value, pending: opened }
 }
 
 /** The level worked on: the lowest pending, or null. */

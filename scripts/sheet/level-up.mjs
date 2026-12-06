@@ -1,7 +1,8 @@
 /* global foundry, game, ui */
 /**
  * The sheet's Level up page (core page 45; the rules are chargen/level-fields.mjs): while a Princess
- * has a level pending (a Game Master raised her), her owners and the Game Master see a page with the
+ * has a level pending (a Game Master raised her, or she started above level 1) and is not being
+ * created (creation mode), her owners and the Game Master see a page with the
  * lowest pending level's steps, each rolled once (a Game Master may clear one and it is rolled again),
  * then Done, which posts the steps' card and opens the next pending level. Writes pass pcSilent: the
  * card tells them, not the change log. One step at a time per Princess (serial.mjs).
@@ -10,7 +11,9 @@ import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { foundryRoll } from '../rulebook/world-rows.mjs'
 import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
+import { chargenEnabled } from '../chargen/create.mjs'
 import { serial } from '../serial.mjs'
+import { inMode } from './chargen-mode.mjs'
 import { giftList, giftNameOf, ownGift, specialAbility } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { whisperCard } from './roll-cards.mjs'
@@ -31,8 +34,18 @@ export const levelState = actor => actor?.getFlag(FLAG_SCOPE, 'levelUp') ?? {}
 /** The level she is working through, or null. */
 export const pendingLevel = actor => currentLevel(levelState(actor))
 
-/** Whether this user sees her Level up page: a level pending, and the user owns her (a GM always does). */
-export const canLevel = actor => Boolean(actor?.isOwner) && !actor.limited && pendingLevel(actor) != null
+/**
+ * Whether her creation is under way: she is in creation mode, and the creation feature is on. A step
+ * rolled again on the Creation page writes her Heart Points and Virtues over a level-up already
+ * rolled, so the Level up page waits for Done Creating (the user's ask, 2026-12-06).
+ */
+const creating = actor => inMode(actor) && chargenEnabled()
+
+/**
+ * Whether this user sees her Level up page: a level pending, the user owns her (a GM always does),
+ * and her creation is not under way. It opens by itself as the mode ends (princess-sheet.mjs).
+ */
+export const canLevel = actor => Boolean(actor?.isOwner) && !actor.limited && !creating(actor) && pendingLevel(actor) != null
 
 /** The abilities she has taken by level. */
 const abilitiesOf = actor => actor.getFlag(FLAG_SCOPE, 'abilities') ?? {}

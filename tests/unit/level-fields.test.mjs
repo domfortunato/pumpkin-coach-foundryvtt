@@ -1,6 +1,6 @@
 // Levelling up, pure (chargen/level-fields.mjs), and its card (sheet/roll-cards.mjs). Invented Gifts.
 import { describe, expect, test } from 'vitest'
-import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelChoices, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
+import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelChoices, levelReady, nextAbility, rollHp, rollVirtues, sameGift, startLevelData, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 
 /** Dice that give these totals in turn. */
@@ -41,6 +41,23 @@ describe('who changes her level, and what it leaves pending', () => {
   test('a level she worked through is not opened again by lowering her and raising her back', () => {
     expect(levelChange({ from: 2, to: 4, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 4, pending: [4], gained: [4] })
     expect(levelChange({ from: 1, to: 3, isGM: true, done: [2, 3] })).toEqual({ allowed: true, value: 3, pending: [], gained: [] })
+  })
+
+  test("a new Princess takes the Game Master's starting level, the levels above 1 pending", () => {
+    expect(startLevelData({ start: 1, isGM: true })).toEqual({ value: 1, pending: [] })
+    expect(startLevelData({ start: 3, isGM: true })).toEqual({ value: 3, pending: [2, 3] })
+    expect(startLevelData({ start: 2, isGM: false })).toEqual({ value: 2, pending: [2] })
+    // A level her copy has worked through already is not opened again.
+    expect(startLevelData({ start: 3, sent: 1, isGM: true, done: [2] })).toEqual({ value: 3, pending: [3] })
+  })
+
+  test("a player's sent level is ignored, pending levels and all; a Game Master's above 1 is kept", () => {
+    expect(startLevelData({ start: 1, sent: 4, isGM: false, pending: [2, 3, 4] })).toEqual({ value: 1, pending: [] })
+    expect(startLevelData({ start: 2, sent: 4, isGM: false })).toEqual({ value: 2, pending: [2] })
+    expect(startLevelData({ start: 1, sent: 3, isGM: true, pending: [3] })).toEqual({ value: 3, pending: [3] })
+    expect(startLevelData({ start: 1, sent: 6, isGM: true })).toEqual({ value: 6, pending: [] })
+    // A Game Master's level 1 is no level named: she takes the start.
+    expect(startLevelData({ start: 2, sent: 1, isGM: true })).toEqual({ value: 2, pending: [2] })
   })
 
   test('her sheet offers levels 1 to 4, and the level she stands at above that', () => {

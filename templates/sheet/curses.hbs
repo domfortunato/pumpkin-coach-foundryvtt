@@ -24,7 +24,7 @@
   {{#if curses.built}}
   {{#if curses.editable}}
   <div class="pc-curses-foot">
-    <button type="button" class="pc-button pc-inline pc-curse-roll" data-action="curseRoll" data-pc-tip="curseRoll"><i class="fa-solid fa-skull-crossbones" inert></i> {{localize "PUMPKINCOACH.Sheet.CurseRoll"}}</button>
+    <button type="button" class="pc-button pc-inline pc-curse-roll" data-action="curseRoll" data-pc-tip="curseRoll"><i class="{{curses.icon}}" inert></i> {{localize "PUMPKINCOACH.Sheet.CurseRoll"}}</button>
   </div>
   {{/if}}
   {{else if curses.isGM}}

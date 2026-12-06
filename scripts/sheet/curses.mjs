@@ -11,7 +11,7 @@ import { SYSTEM_PATH } from '../constants.mjs'
 import { rollOnTable } from '../rulebook/world-rows.mjs'
 import { serial } from '../serial.mjs'
 import { CURSE_TABLE, curseList, curseNames, tickedRows, withCurse } from './curse-view.mjs'
-import { CURSE_EFFECTS as EFFECTS, cursesOn, curseRows, unnamedCurse } from './cursed.mjs'
+import { CURSE_EFFECTS as EFFECTS, CURSE_ICON, cursesOn, curseRows, unnamedCurse } from './cursed.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
 
@@ -45,7 +45,7 @@ export const curseName = (row, rows = curseRows()) => {
 /**
  * The fold's context for a sheet: the ticks (each with its text and what it does), the summary
  * ("Curses", with how many are on them),
- * whether the table is built, who may tick and roll, and the chip's tooltip.
+ * whether the table is built, who may tick and roll, the chip's tooltip, and the curse's glyph (CURSE_ICON).
  */
 export const cursesView = (actor, { editable, npc = false } = {}) => {
   const rows = curseRows()
@@ -58,6 +58,7 @@ export const cursesView = (actor, { editable, npc = false } = {}) => {
     editable: Boolean(editable),
     isGM: game.user.isGM,
     cursed: names.length > 0,
+    icon: CURSE_ICON,
     summary: names.length ? game.i18n.format('PUMPKINCOACH.Sheet.CursesCount', { n: names.length }) : game.i18n.localize('PUMPKINCOACH.Sheet.Curses'),
     chipTip: names.length ? game.i18n.format(npc ? 'PUMPKINCOACH.Sheet.CursedTipNpc' : 'PUMPKINCOACH.Sheet.CursedTip', { names: joined }) : ''
   }

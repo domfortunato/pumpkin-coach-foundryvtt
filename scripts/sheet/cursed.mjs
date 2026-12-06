@@ -10,6 +10,13 @@ import { worldServices } from '../rulebook/world-rows.mjs'
 import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { CURSE_TABLE, curseList } from './curse-view.mjs'
 
+/**
+ * The one glyph of a curse, wherever one is shown (the user's pick, 2026-12-06: Font Awesome's evil eye,
+ * shipped with Foundry): the sheets' Cursed chip and curse fold, the dashboard's Party chips, the curse
+ * and curse-shared cards, the roll cards' Cursed fold and a Mishap follow-up's curse.
+ */
+export const CURSE_ICON = 'fa-solid fa-eye-evil'
+
 /** The catalogue's reading of which sentences of each book row say what the curse does. */
 export const CURSE_EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}
 

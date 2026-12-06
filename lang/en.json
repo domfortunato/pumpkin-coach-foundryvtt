@@ -46,6 +46,8 @@
       "PilesHint": "Adds the Item Pile, an actor that holds things: a chest, a cart, a heap by the road. Each thing on a Princess's Purse gets a Drop button that leaves it in the party's Dropped Item Pile, with an optional note of where. The Game Master's client makes the move, so a Game Master must be logged in, and players need core's \"{permission}\" permission to ask for it.",
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
+      "StartLevel": "New Princesses start at level",
+      "StartLevelHint": "Above 1, a new Princess is made at level 1 with each level above it waiting on her sheet's New level page, where it is rolled as a level-up once her creation is done. The Core Rulebook (page 45) suggests level 2 for a game played in a single session. A Princess a player makes always starts here; one a Game Master copies or imports at a level above 1 keeps her level.",
       "AbundantGifts": "Abilities from other Gifts",
       "AbundantGiftsHint": "The Core Rulebook's optional rule on page 45: when a Princess levels up, she may take the next ability of another Gift instead of her own, starting at its first. Her Innate Abilities stay her own Gift's.",
       "PortraitFolder": "Portrait folder",
@@ -329,7 +331,7 @@
       "Blank": "A blank Princess",
       "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
       "ModeButton": "Creation mode: roll or pick each step of her creation on a page of its own",
-      "ModeIntro": "Every step of the rulebook's character creation, with what it gave her. Roll one again, pick a row of its table yourself, or take it away. Her Gift can also be changed at the top of the Gifts page; its items follow. Leave the mode when she is done.",
+      "ModeIntro": "Character Creation Mode follows every step and option in the rulebook. You can pick a new portrait, name, place of origin, etc. You can even re-roll a virtue, or choose a different Gift and Fairy Godmother. Click \"Done Creating\" when you are finished.",
       "ModeCardTitle": "{name}: rolled again",
       "Portrait": "Her portrait",
       "MorePortraits": "More…",
@@ -337,7 +339,7 @@
       "Left": "Steps still to roll: {n}",
       "AllRolled": "Every step is rolled.",
       "NothingLeft": "Every step has been rolled already.",
-      "Leave": "Done creating",
+      "Leave": "Done Creating",
       "NotYet": "not yet",
       "RollStep": "Roll it on the table",
       "RollDice": "Roll {formula}",
@@ -760,6 +762,7 @@
         "market": "No Market tables yet. A roll table whose name begins with \"Market:\" joins the marketplace and shows here.",
         "yours": "None of your own tables yet."
       },
+      "YoursHow": "To add a table here, make one with {create} in the {sidebar} sidebar, or import one there. Every roll table not built from the books shows on this tab, except those whose name begins with \"{prefix}\", which go on the Market tab.",
       "Visibility": "Rolls go to",
       "Roll": "Roll this table",
       "Show": "Show it to the players",
@@ -774,6 +777,7 @@
         "NoFolderHint": "No Party folder yet.",
         "EmptyFolder": "The {folder} folder has no Princesses in it. Drag a Princess into it in the Actors sidebar.",
         "FolderHint": "Princesses with a player are outside the {folder} folder.",
+        "FolderReminder": "Only Princesses in the {folder} folder appear here. Drag a Princess's actor into it in the Actors sidebar.",
         "MakeFolder": {
           "one": "Make the Party folder, with the Princess who has a player",
           "other": "Make the Party folder, with the {n} Princesses who have a player"

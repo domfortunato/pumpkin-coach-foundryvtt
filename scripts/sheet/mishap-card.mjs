@@ -16,6 +16,7 @@ import { worldServices } from '../rulebook/world-rows.mjs'
 import { AILMENTS } from '../system-fields.mjs'
 import { curseName, curseRows, rollCurse, toggleCurse } from './curses.mjs'
 import { tickedRows } from './curse-view.mjs'
+import { CURSE_ICON } from './cursed.mjs'
 import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { SPELLS_TABLE } from './magic-rules.mjs'
@@ -41,7 +42,7 @@ export const followDoneKey = index => `${FOLLOW_DONE}${index}`
 export const isFollowDone = (message, index) =>
   Boolean(message.getFlag(FLAG_SCOPE, followDoneKey(index)) || message.getFlag(FLAG_SCOPE, FOLLOW_DONE)?.[index])
 
-const ICONS = { damage: 'fa-solid fa-burst', heal: 'fa-solid fa-heart-circle-plus', ailment: 'fa-solid fa-face-dizzy', curse: 'fa-solid fa-skull-crossbones', wounded: 'fa-solid fa-bandage', spell: 'fa-solid fa-hand-sparkles' }
+const ICONS = { damage: 'fa-solid fa-burst', heal: 'fa-solid fa-heart-circle-plus', ailment: 'fa-solid fa-face-dizzy', curse: CURSE_ICON, wounded: 'fa-solid fa-bandage', spell: 'fa-solid fa-hand-sparkles' }
 
 /** A follow-up's words, in this reader's language. */
 export const followLabel = f => {
