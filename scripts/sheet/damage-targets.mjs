@@ -137,6 +137,21 @@ const tickSelected = root => {
 
 const bound = new WeakSet()
 
+/** The token each list lights while a row is pointed at, and its row's uuid. */
+const lit = new WeakMap()
+
+/**
+ * The token a list lit put back (core's hover out), when the pointer leaves its row and whenever the
+ * list or the row goes with the pointer still on it: the picker closed by Enter, the dashboard closed,
+ * the row patched away (Foundry review #7). A token deleted meanwhile is let be.
+ */
+export const unlightDamageList = root => {
+  const held = root ? lit.get(root) : null
+  if (!held) return
+  lit.delete(root)
+  if (!held.token.destroyed) held.token._onHoverOut(new window.PointerEvent('pointerout'))
+}
+
 /**
  * The list's behaviour, wherever it is drawn: each fold's count follows its ticks; a token's row
  * lights the token on the map while hovered, core's own hover as the combat tracker gives it (only
@@ -146,20 +161,17 @@ const bound = new WeakSet()
 export const bindDamageList = root => {
   if (!root || bound.has(root)) return
   bound.add(root)
-  let lit = null
   root.addEventListener('change', event => {
     if (event.target?.matches?.('input[name=target]')) countTicks(root)
   })
   root.addEventListener('pointerover', event => {
-    const token = placeableOf(event.target?.closest?.('[data-token]')?.dataset.token)
+    const uuid = event.target?.closest?.('[data-token]')?.dataset.token
+    const token = placeableOf(uuid)
     if (!token || !token.visible || !token._canHover(game.user, event)) return
     token._onHoverIn(event, { hoverOutOthers: true })
-    lit = token
+    lit.set(root, { token, uuid })
   }, { passive: true })
-  root.addEventListener('pointerout', event => {
-    lit?._onHoverOut(event)
-    lit = null
-  }, { passive: true })
+  root.addEventListener('pointerout', () => unlightDamageList(root), { passive: true })
   root.addEventListener('click', event => {
     if (event.target?.closest?.('.pc-damage-tick-selected')) tickSelected(root)
   })
@@ -217,5 +229,7 @@ export const patchDamageList = (root, { scene, groups }) => {
   }
   root.querySelector('.pc-damage-noscene')?.toggleAttribute('hidden', scene)
   root.querySelector('.pc-damage-none')?.toggleAttribute('hidden', groups.length > 0)
+  const held = lit.get(root)
+  if (held && ![...list.querySelectorAll('[data-token]')].some(label => label.dataset.token === held.uuid)) unlightDamageList(root)
   countTicks(root)
 }

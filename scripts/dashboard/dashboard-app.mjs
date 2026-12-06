@@ -24,7 +24,7 @@ import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
-import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList } from '../sheet/damage-targets.mjs'
+import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, unlightDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
 import { dashboardTheme } from '../sheet/theme.mjs'
 import { THEMES } from '../system-fields.mjs'
@@ -315,6 +315,12 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if (list) patchDamageList(list, damageTargetsNow())
   }
 
+  /** A token the Damage page lit is put back when the window closes with the pointer on its row (Foundry review #7). */
+  _preClose (options) {
+    unlightDamageList(this.element?.querySelector('.pc-damage .pc-damage-targets'))
+    return super._preClose(options)
+  }
+
   /** A button off while its work runs, so a double click does it once; focus put back after. */
   async #whileDisabled (button, work) {
     const doc = button.ownerDocument ?? document
@@ -471,7 +477,10 @@ export const openDashboard = async ({ page } = {}) => {
   const stale = dashboard.tabGroups.page === 'damage' && !damageOn()
   const want = ['party', 'tables'].includes(page) ? page : (stale ? 'party' : null)
   if (dashboard.rendered) {
-    await dashboard.render({ force: true })
+    // Brought forward and drawn again, all but the Damage page, which is patched in place instead so
+    // what the GM typed and ticked there stays (syncDamageTargets; Foundry review #7).
+    await dashboard.render({ force: true, parts: Object.keys(Dashboard.PARTS).filter(part => part !== 'damage') })
+    dashboard.syncDamageTargets()
     if (want) dashboard.changeTab(want, 'page')
     return dashboard
   }

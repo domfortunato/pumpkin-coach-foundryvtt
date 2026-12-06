@@ -20,8 +20,10 @@ describe('cardView', () => {
     ])
     expect(cardView('d20', { natural: 12, total: 12, mode: 'normal' }, i18n).badges).toBeUndefined()
     expect(cardView('d20', { natural: 12, total: 12, mode: 'normal', cursed: [], ailing: [] }, i18n).badges).toBeUndefined()
-    // An Ailment the system does not know, or a curse with no name, is no badge.
-    expect(badgesView({ ailing: [{ key: 'sleepy', tip: 'x' }, null], cursed: [{ row: 3, name: '' }] }, i18n)).toBeNull()
+    // An Ailment the system does not know, or a curse with neither name nor row, is no badge.
+    expect(badgesView({ ailing: [{ key: 'sleepy', tip: 'x' }, null], cursed: [{ row: 0, name: '' }, null] }, i18n)).toBeNull()
+    // A row the table lacked at the roll is kept nameless and named in the reader's language.
+    expect(badgesView({ cursed: [{ row: 3, name: '', tip: '' }] }, i18n)).toEqual([{ kind: 'curse', icon: 'fa-solid fa-eye-evil', label: i18n.F('PUMPKINCOACH.Sheet.CurseN', { n: 3 }), tip: '' }])
     // A card with no die says nothing of either, whatever its facts hold.
     expect(cardView('curse-shared', { name: 'Princess Tansy', row: 2, curse: 'Burnt Toast', text: 'Smoke.', cursed, ailing }, i18n).badges).toBeUndefined()
   })

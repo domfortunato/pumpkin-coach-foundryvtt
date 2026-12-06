@@ -29,8 +29,9 @@ export const unnamedCurse = n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', {
 
 /**
  * The actor's ticked curses, each { row, name, tip }: its name and what it does, in row order. `rows`
- * the GM's table's, looked up once when a caller has many actors.
+ * the GM's table's, looked up once when a caller has many actors; `unnamed` the name of a row the table
+ * lacks ("Curse N" in this user's language; a card keeps '' instead, to be named in each reader's).
  */
-export const cursesOn = (actor, rows = curseRows()) =>
-  curseList(rows, actor?._source?.system?.curses ?? actor?.system?.curses, unnamedCurse, CURSE_EFFECTS)
+export const cursesOn = (actor, rows = curseRows(), unnamed = unnamedCurse) =>
+  curseList(rows, actor?._source?.system?.curses ?? actor?.system?.curses, unnamed, CURSE_EFFECTS)
     .filter(c => c.checked).map(({ row, name, tip }) => ({ row, name, tip }))

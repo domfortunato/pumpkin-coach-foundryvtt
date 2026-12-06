@@ -25,7 +25,7 @@ import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
-import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
+import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, unlightDamageList } from './damage-targets.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -183,15 +183,19 @@ const askDamageTargets = async ({ amount, from } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Damage.NoTargets', { localize: true })
     return null
   }
+  let list = null
   const answer = await foundry.applications.api.DialogV2.input({
     window: { title: F('PUMPKINCOACH.Damage.PickTitle', { amount }) },
     ...dialogBesideOf(from),
     classes: dialogClasses(null, 'pc-damage-dialog'),
     content: `${dialogLead(L('PUMPKINCOACH.Damage.PickAsk'), 'fa-solid fa-burst')}<div class="pc-damage-targets">${damageListHtml(now)}</div>${howFields()}`,
-    render: (_event, dialog) => bindDamageList(dialog.element.querySelector('.pc-damage-targets')),
+    render: (_event, dialog) => {
+      list = dialog.element.querySelector('.pc-damage-targets')
+      bindDamageList(list)
+    },
     rejectClose: false,
     ok: { label: 'PUMPKINCOACH.Damage.Apply', icon: 'fa-solid fa-burst' }
-  })
+  }).finally(() => unlightDamageList(list))
   if (!answer) return null
   const ids = [answer.target].flat().filter(Boolean)
   return ids.length ? { ids, physical: Boolean(answer.physical), ignoreArmor: Boolean(answer.ignoreArmor) } : null

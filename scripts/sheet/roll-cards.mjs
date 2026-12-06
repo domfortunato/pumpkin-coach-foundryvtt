@@ -111,7 +111,7 @@ const VIRTUE_OF = Object.fromEntries(Object.entries(AILMENT_OF).map(([virtue, ai
  */
 export const badgesView = ({ ailing, cursed } = {}, { L, F }) => {
   const ills = (Array.isArray(ailing) ? ailing : []).filter(a => VIRTUE_OF[a?.key])
-  const curses = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name)
+  const curses = (Array.isArray(cursed) ? cursed : []).filter(c => c?.name || Number(c?.row) > 0)
   if (!ills.length && !curses.length) return null
   return [
     ...ills.map(a => ({
@@ -120,7 +120,8 @@ export const badgesView = ({ ailing, cursed } = {}, { L, F }) => {
       label: L(`PUMPKINCOACH.Sheet.Ailment.${a.key}`),
       tip: String(a.tip ?? '') || F('PUMPKINCOACH.Sheet.Roll.AilmentBadge', { virtue: L(`PUMPKINCOACH.Sheet.Virtue.${VIRTUE_OF[a.key]}`) })
     })),
-    ...curses.map(c => ({ kind: 'curse', icon: CURSE_ICON, label: asWord(String(c.name)), tip: String(c.tip ?? '') }))
+    // A row the GM's table lacked at the roll is kept by its number and named in this reader's language (Foundry review #7).
+    ...curses.map(c => ({ kind: 'curse', icon: CURSE_ICON, label: c.name ? asWord(String(c.name)) : F('PUMPKINCOACH.Sheet.CurseN', { n: c.row }), tip: String(c.tip ?? '') }))
   ]
 }
 
@@ -426,7 +427,7 @@ export const withBadges = (actor, name, data) => {
     if (ailing.length) add.ailing = ailing
   }
   if (!data?.cursed) {
-    const cursed = cursesOn(actor)
+    const cursed = cursesOn(actor, undefined, () => '')
     if (cursed.length) add.cursed = cursed
   }
   return Object.keys(add).length ? { ...data, ...add } : data

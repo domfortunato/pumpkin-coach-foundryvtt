@@ -64,7 +64,9 @@ change and the content policy, which every note here assumes ("see Content polic
     unticked, whatever the world's spell has, since the block says how it casts. The dice may follow
     a spell cast at will with no full stop between (one adventure prints it so), so `GD_OPENING`
     takes that too. A rebuild remakes a thing as
-    a thing and a spell as a spell (`rebuildItems` matches by type), and the spells are in the digest,
+    a thing and a spell as a spell (`rebuildItems` matches by type, and writes a copy's picture with
+    its name and data: the picture is in the digest, so a world spell's picture changed since would
+    otherwise rebuild the caster at every Build; Foundry review #7), and the spells are in the digest,
     so a caster built before them, still the book's, gets them at the next Build; one the GM edited
     (a spell dropped on it counts) is kept, and gets them only if the GM deletes it and builds again.
   - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
@@ -851,7 +853,8 @@ change and the content policy, which every note here assumes ("see Content polic
   capitals shown as a word ("Burnt Toast", `asWord`). Both are read once, when the card is made
   (`withBadges`: `ailing`, each Ailment's key and the table's sentence, '' while it is not built, so the
   card's facts hold only keys and the GM's words; `cursed` from `cursesOn` in `sheet/cursed.mjs`, the
-  dashboard chips' reading), and kept in the card's facts, so a card stays as it was rolled after an
+  dashboard chips' reading, with a row the table lacks kept by its number and no name, so each reader's
+  client names it "Curse N" in their own language; Foundry review #7), and kept in the card's facts, so a card stays as it was rolled after an
   Ailment or a curse ends; an NPC's rolls carry them too (they have both). A Picnic that ends her
   Ailments is posted after they end, so its card shows none. A card posted before the Ailments were
   kept shows its curses as badges. The Ailments are shown whatever the Damage and Wounds switch says:
@@ -1151,8 +1154,12 @@ change and the content policy, which every note here assumes ("see Content polic
   (`getUserLevel`), so each page's own default ownership decides. Core does so from 14.370; 14.368
   and 14.369 read the pack's level alone, so every player read every page there, a hidden one too
   (found by the `dashboard` probe's eye check, 2026-12-05). The system's page class
-  (`documents.mjs` `PumpkinJournalEntryPage`) reads a Rulebook page as 14.370's core does, on every
-  build, and leaves every other page to core. A new page takes `defaultShown`
+  (`documents.mjs` `PumpkinJournalEntryPage`) reads a Rulebook page as 14.370's core does on those two
+  builds, and leaves every other page to core. From 14.370 it leaves the Rulebook's pages to core too
+  (Foundry review #7): core's page class also honours a page shown with force, by a `_temporaryObserver`
+  flag only it reads, so an override there hid a hidden page again from the very player it was shown
+  to. It tells the builds apart by that field, not by a version number; on 14.368 and 14.369 the
+  force show writes the reader's own Observer into the page's ownership in memory, which it reads. A new page takes `defaultShown`
   (`book-pages.mjs`): the core book's sections OBSERVER; its whole book and its adventure (an
   `adventure:` section, by catalogue key) NONE, the whole book holding the adventure's pages; every
   page of every other book NONE. A Build never touches an existing page's ownership (not in the
@@ -2159,7 +2166,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   window is open (Foundry review #6; the next bullets): it is patched in place (`syncDamageTargets`,
   debounced; not on every update, since the page's own hits change Heart Points). Patching instead
   of drawing the part again keeps the source, formula, boxes, ticks, each fold's open state and
-  focus as the GM left them, and a roll in progress still clears the boxes it read. The roll and a card's Apply read the switch where they write
+  focus as the GM left them, and a roll in progress still clears the boxes it read. The dashboard asked
+  for again while open (its button, `api.openDashboard`) is brought forward drawing every part but
+  this one, then patches it (Foundry review #7: a whole redraw had wiped it). The roll and a card's Apply read the switch where they write
   (`rollDashboardDamage`, `applyDamageCard`): with Damage and Wounds off, nothing is rolled or
   applied, even from a dashboard left open when it was turned off (review #6).
 - **What differs from Air Bladder, and why.** The picker and the page list every Princess by her
@@ -2194,7 +2203,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     card and on the damage card's stamp (kept with the token's entry, `applied[].name`), so the
     table knows which copy was hit. Hovering a token's row lights its token on the map, core's own
     hover as the combat tracker gives it (`_onHoverIn` with `hoverOutOthers`, only where core
-    would: the token layer active and the token seen), put back on leaving.
+    would: the token layer active and the token seen), put back on leaving, and also when the list
+    or the row goes with the pointer still on it: the picker closed by Enter, the dashboard closed,
+    the row patched away (`unlightDamageList`; Foundry review #7).
   - **Tick selected tokens**, over the list: the rows of the tokens selected on the map
     (`canvas.tokens.controlled`; a Princess's token ticks her row) are ticked and their folds
     opened; with none of them listed, a notice says so. The page's damage card is spoken by the

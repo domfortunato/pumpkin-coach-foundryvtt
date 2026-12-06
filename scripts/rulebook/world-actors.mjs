@@ -289,14 +289,17 @@ const rebuildItems = async (actor, items) => {
   const pairs = items.map(data => [data, take(data)])
   const updates = []
   const creates = []
+  // A spell copy's picture is the world spell's and counts in the digest, so it is written too, or
+  // a picture changed since would keep the character rebuilt at every Build (Foundry review #7).
+  const patch = (id, data) => ({ _id: id, name: data.name, ...(data.img ? { img: data.img } : {}), system: replaceWhole(data.system) })
   for (const [data, item] of pairs) {
     if (!item) continue
-    updates.push({ _id: item.id, name: data.name, system: replaceWhole(data.system) })
+    updates.push(patch(item.id, data))
   }
   for (const [data, item] of pairs) {
     if (item) continue
     const spare = takeWhere(it => it.type === data.type)
-    if (spare) updates.push({ _id: spare.id, name: data.name, system: replaceWhole(data.system) })
+    if (spare) updates.push(patch(spare.id, data))
     else creates.push(data)
   }
   if (updates.length) await actor.updateEmbeddedDocuments('Item', updates)

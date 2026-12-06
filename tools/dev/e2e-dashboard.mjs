@@ -357,6 +357,13 @@ try {
   const added = await targets(newcomer)
   p.check(Boolean(newcomer) && added.box && added.source === typed && added.ticked && added.noneHidden === true,
     'a Princess made while the Damage page is open gets her tick, and what was typed and ticked there stays', { box: added.box, typed: added.source === typed, ticked: added.ticked, noneHidden: added.noneHidden })
+  // The dashboard asked for again while open (its button, the API) is brought forward without
+  // drawing the Damage page again, so what was typed and ticked there still stays (Foundry review #7).
+  await page.evaluate(() => game.pumpkinCoach.openDashboard())
+  await page.waitForTimeout(scaled(400))
+  const reopened = await targets(newcomer)
+  p.check(reopened.box && reopened.source === typed && reopened.ticked,
+    'the dashboard asked for again while it is open keeps what was typed and ticked on its Damage page', { box: reopened.box, typed: reopened.source === typed, ticked: reopened.ticked })
   await page.evaluate(({ id, name }) => game.actors.get(id)?.update({ name }), { id: newcomer, name: `${PROBE_TAG} spoon` })
   const renamed = await until(page, ({ id, name }) => document.querySelector(`#pumpkin-coach-dashboard .pc-damage-targets input[name=target][value="${id}"]`)?.closest('label')?.textContent.trim() === name || null, { id: newcomer, name: `${PROBE_TAG} spoon` }, { timeout: 5000 })
   await page.evaluate((id) => game.actors.get(id)?.delete(), newcomer)
@@ -778,6 +785,40 @@ try {
   const shownFirst = eye.before?.pressed !== 'true'
   p.check(Boolean(eye.before) && eyeShows(eye.flipped, shownFirst) && eyeShows(eye.back, !shownFirst) && eye.back.opened === 0 && eye.back.posted === 0,
     "the fold's eye shows a page to every player by its own default ownership, or hides it, the core adventure's whole book with it, opening and posting nothing", eye)
+
+  // A page hidden from the players is still read by whoever the Game Master shows it to with force:
+  // core's Journal._showEntry grants this client a temporary Observer, by a flag on the page from
+  // 14.370 and by an Observer written into the page's ownership in memory before (Foundry review #7:
+  // the Rulebook's own page class read only the latter). Granted here as this build's core does, and
+  // put back; the reader is this client, as the grant is only ever its own.
+  const forced = await page.evaluate(async ({ wj, name }) => {
+    const pages = await (await import(wj)).worldRulebook()
+    const hidden = pages.find(pg => !pg.shown)
+    const doc = hidden ? await foundry.utils.fromUuid(hidden.uuid) : null
+    if (!doc) return { hidden: false }
+    const { OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS
+    const stand = new foundry.documents.User({ name, role: CONST.USER_ROLES.PLAYER })
+    const own = doc.ownership
+    const kept = { ...own }
+    const flag = '_temporaryObserver' in doc
+    let before = null
+    let shown = null
+    try {
+      // This client read as a player is: no entry of its own on the page.
+      delete own[game.user.id]
+      before = doc.getUserLevel(game.user)
+      if (flag) doc._temporaryObserver = true
+      else own[game.user.id] = OBSERVER
+      shown = doc.getUserLevel(game.user)
+    } finally {
+      if (flag) doc._temporaryObserver = false
+      for (const k of Object.keys(own)) if (!(k in kept)) delete own[k]
+      Object.assign(own, kept)
+    }
+    return { hidden: true, flag, playersRead: doc.testUserPermission(stand, 'OBSERVER'), before, shown, observer: OBSERVER }
+  }, { wj, name: `${PROBE_TAG} pot boy` })
+  p.check(forced.hidden && forced.playersRead === false && forced.before < forced.observer && forced.shown >= forced.observer,
+    'a Rulebook page hidden from the players is read by the one the Game Master shows it to with force, on this build', forced)
 
   // The dashboard switch turned off: an open dashboard closes, and its button goes; on, it is back.
   await forceSetting(p, page, 'dashboard', true)

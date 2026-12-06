@@ -128,13 +128,16 @@ export class PumpkinItem extends foundry.documents.Item {
  * capped by the pack's (docs/design.md, The Rulebook compendium), as core reads every embedded
  * compendium page from 14.370 (the base Document#getUserLevel). Before that, 14.368 and 14.369 read
  * the pack's level alone, so a page the GM hid was still read by every player of the pack, which they
- * all see. On 14.370 and later this is core's own answer; a page that inherits, a Gamemaster and
- * every other page are core's.
+ * all see. From 14.370 the answer is core's own, unread here (Foundry review #7): core caps the page
+ * itself, and a page shown with force is read through its `_temporaryObserver` flag, which only core's
+ * class reads, so this would hide it again. Below that the force show writes the reader's own Observer
+ * into the page's ownership, which this reads. A page that inherits, a Gamemaster and every other page
+ * are core's.
  */
 export class PumpkinJournalEntryPage extends foundry.documents.JournalEntryPage {
   getUserLevel (user) {
     user ||= game.user
-    if (this.pack !== PACK_ID || !user) return super.getUserLevel(user)
+    if (this.pack !== PACK_ID || !user || '_temporaryObserver' in this) return super.getUserLevel(user)
     const { INHERIT, NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS
     const own = this.ownership?.[user.id] ?? this.ownership?.default ?? NONE
     if (own === INHERIT) return super.getUserLevel(user)
