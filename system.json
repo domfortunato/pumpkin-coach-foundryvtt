@@ -2,7 +2,7 @@
   "id": "pumpkin-coach",
   "title": "Pumpkin Coach",
   "description": "A game system for playing with the Perils & Princesses books: Princess creation rolled the rulebook's way from the tables in your own purchased copy, a Princess sheet, a marketplace and a Game Master's dashboard. It contains no art or game text from the books.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "authors": [{ "name": "Dominic Bosco" }],
   "compatibility": { "minimum": "14.368", "verified": "14.371" },
   "esmodules": ["scripts/main.mjs"],
@@ -32,5 +32,5 @@
   "bugs": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/issues",
   "license": "LICENSE.txt",
   "manifest": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json",
-  "download": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/download/v0.2.0/system.zip"
+  "download": "https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/download/v0.3.0/system.zip"
 }

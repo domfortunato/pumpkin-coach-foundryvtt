@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-06)
 
 - **Damage and Wounds**, with a setting to turn them off. The Game Master applies a damage roll from its card (Apply damage, then pick who takes it), or rolls one on the dashboard's new Damage page. The page lists who can take a hit in folds by Actors folder, the Party's first and open, with each fold's count of rows and ticks. Other characters are listed as their tokens on the scene you are viewing: copies of one character are numbered, pointing at a row lights its token, and Tick selected tokens ticks what is selected on the map. Armor comes off a physical hit and Heart Points drop, and each Princess gets a card saying what landed. A Princess who falls to 0 rolls on your Wounded table at once, and the Ailment or Trauma its row brings is marked; a single hit of double her Heart Points or more marks a Trauma. Another character takes a hit on that token alone, with no Wounded roll. A Princess's attack that hits can be applied straight from its card. A remedy's roll has a Heal button on its card, and a Princess at 0 Heart Points offers First aid: a friend's WITS test, or a healing kit or talent with no roll.
 - **Ailments in rolls.** While she has an Ailment, a test or an attack of its Virtue offers disadvantage first and says why in a plain sentence; a Princess made Weary by her load is told what she carries against her RESOLVE. Another way can still be picked. The Gift Dice and casting windows remind of a marked Trauma.

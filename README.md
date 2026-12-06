@@ -7,7 +7,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 
 <p align="center"><img src="art/lydia-comer/readme/Femme14.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme04.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme19.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme07.webp" alt="A portrait drawn by Lydia Comer" height="90"></p>
 
-> **Status: early.** Version 0.2.0 is the latest release.
+> **Status: early.** Version 0.3.0 is the latest release.
 
 ## What is, and is not, in the box
 
@@ -52,14 +52,17 @@ The Game Master sees a welcome window when they log in to a world created with P
 | Rulebook compendium | **Your books in the journal**: the import's Build makes a Rulebook compendium, a page for each section of each book, opening your PDF at its page. Players can read the core book's sections from the start, but not its adventure or its whole book, and nothing of the other books until you show them; the dashboard's Tables page has an eye on every page to show it to them or hide it. | your PDFs |
 | Create a Princess | **Create a Princess**, at the foot of the Actors sidebar, randomly generates a new Princess - any character features relying on a table you have not built or imported yet are skipped and left blank. Players can roll up their own Princess, or make a blank one and build her on her sheet in **creation mode**, where they can select specific table entries or randomly generate results in specific fields. | the tables |
 | Princess sheet | Five tabs on a thumb rail for content and dice on a second rail: Virtue tests, Heart Dice and Gift Dice (with the Mishap read off her Gift's table on doubles), her Gift's text from your tables, her things in order with their dice, weapon attacks (and hotbar macros of them), uses for consumables, four colour themes, tooltips, a pop-out into a browser window of its own, and a print page. Her portrait opens a picker: Lydia Comer's gallery, or a folder of your own artwork. | the tables, for the Gift |
-| NPC sheets | A sheet for everyone who is not a Princess (a Save, Heart Points, armor, notes, things) and one for items and features. | nothing |
+| NPC sheets | A sheet for everyone who is not a Princess (a Save, Heart Points, armor, Ailments, curses, notes, things, and the Gift Dice and spells you give them) and one for items and features. | nothing |
 | Other Characters | The import also reads the monsters and other characters the books give stats for and, after your review, builds each as a character in an **Other Characters** folder, a subfolder for each adventure: Heart Points, Save, Armor, notes, its attacks with their dice, and an icon. A character you have edited is never overwritten. | your books |
 | Marketplace | **A shop** stocked from your tables and from any roll table you name "Market: …", priced by the rulebook's tiers, with your own price for any item a click away. A Princess pays in the coins her kit gave her. | the tables |
 | Giving | **Give an item** to another Princess: an offer card in the chat that her owner accepts or declines, with no Game Master needed. | nothing |
 | Change log | **Changes to a Princess are logged in the chat**, in a card whispered to the Game Masters and her owners. | nothing |
-| Game Master's dashboard | **A window full of tools for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons) and a Tables page (every roll table, to roll, show the players, or open). | nothing |
+| Game Master's dashboard | **A window full of tools for the Game Master**: a Party page (every Princess in the Party folder in marching order, with what needs a look marked, notes, and bulk buttons), a Tables page (every roll table, to roll, show the players, or open) and a Damage page (roll a hit and pick who takes it). | nothing |
+| Damage and Wounds | **Apply damage** from a damage card or the dashboard to the Princesses and the tokens on the scene: Armor comes off a physical hit, Heart Points drop, and a Princess at 0 rolls on your Wounded table, the Ailment or Trauma it brings marked. | the tables, for Wounded |
+| Item Piles | **A chest, a cart or a heap by the road** as a character of its own, which you fill and the party empties; a Princess can drop a thing from her Purse into the party's pile. | nothing |
+| Undo | **The Game Master can undo a Princess's card**: what it did is put back and the card deleted, unless something has changed since. | nothing |
 
-Create a Princess, the Marketplace, Giving, the Change log and the Game Master's dashboard each have their own switch in the system's settings.
+Create a Princess, the Marketplace, Giving, the Change log, the Game Master's dashboard, Item Piles, and Damage and Wounds each have their own switch in the system's settings.
 
 ## Requirements and installing
 
