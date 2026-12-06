@@ -12,7 +12,7 @@ import { GIFT_GOODIES, ITEM_TYPES } from '../system-fields.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { goodieChoices, goodieFaces, goodieOf, isGoodie } from './goodie-rules.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { SPELLS_TABLE, pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
+import { SPELLS_TABLE, castMessageMode, pageFromSpell, pagesOf, plainOf } from './magic-rules.mjs'
 import { postCardMessage } from './roll-cards.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndoFor } from '../chat/undo.mjs'
@@ -87,7 +87,8 @@ export const eatGoodie = async (actor, item) => {
   }
   // A goodie carried by anyone who is no Princess is eaten with no Undo record, as their casts (chat/undo.mjs withUndoFor).
   return withUndoFor(actor, async () => {
-    const posted = await postCardMessage(actor, 'spell', data)
+    // Its card whispered to the Game Masters when anyone who is no Princess eats it, as their casts are.
+    const posted = await postCardMessage(actor, 'spell', data, {}, { messageMode: castMessageMode(actor) })
     await item.delete({ pcSilent: true })
     return posted
   })

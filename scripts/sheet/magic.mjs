@@ -17,7 +17,8 @@
  *
  * Anyone who is no Princess casts as she does (the maintainer's ruling, 2026-12-04; docs/design.md,
  * Magic for anyone who is no Princess), with the Gift Dice the GM gave them (dice-track.mjs giftKeys), but
- * their card keeps no Undo record and carries no Mishap follow-ups, and words their dice as theirs.
+ * their card keeps no Undo record and carries no Mishap follow-ups, words their dice as theirs, and
+ * is whispered to the Game Masters (castMessageMode).
  */
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
@@ -26,7 +27,7 @@ import { ALL_SPECS } from '../rulebook/catalogue.mjs'
 import { diceUpdate, giftKeys, sapOutcome, spendPatch } from './dice-track.mjs'
 import { doubles, fillTokens } from './gift-lookup.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { AT_WILL_DICE, MAGIC_MISHAPS_TABLE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
+import { AT_WILL_DICE, MAGIC_MISHAPS_TABLE, castDiceLeft, castMessageMode, castMax, castRefusal, castSource, castSpell, castsAsPrincess, ownKeys, pagesOf, takesPages, withPage, withoutPage } from './magic-rules.mjs'
 import { postRollCard } from './roll-cards.mjs'
 import { pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers, pickerValue } from './dice-picker.mjs'
@@ -168,7 +169,7 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
   const follow = castsAsPrincess(actor) && damageOn() ? rollFollowUps(magicSpec()?.mishaps, mishaps, { sum, dice: n }) : []
   // A Princess's card keeps the GM's Undo record; anyone else's keeps none, as their other rolls (chat/undo.mjs withUndoFor).
   await withUndoFor(actor, async () => {
-    await postRollCard(actor, roll, 'spell', data, { roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) })
+    await postRollCard(actor, roll, 'spell', data, { roll: { kind: 'spell', item: live.uuid, source, dice: n, doubles: doubled }, ...(follow.length ? { follow } : {}) }, { messageMode: castMessageMode(actor) })
     // The spend, after the card, so a failed card never eats the dice. The card tells it all: the change log keeps quiet.
     let hers = sappedNow ? { 'system.sapped': true } : {}
     if (source === 'scroll') await live.update({ 'system.uses.value': 0 }, { pcSilent: true })

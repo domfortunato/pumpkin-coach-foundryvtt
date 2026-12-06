@@ -2,7 +2,7 @@
 // kinds (chargen/order.mjs), the change log's magic entries (changelog/audit.mjs) and the spell card
 // (sheet/roll-cards.mjs). Invented kitchen spells, never the book's.
 import { describe, expect, test } from 'vitest'
-import { AT_WILL_DICE, castDiceLeft, castMax, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
+import { AT_WILL_DICE, castDiceLeft, castMax, castMessageMode, castRefusal, castSource, castSpell, castsAsPrincess, diceRangeKey, isDiceRange, ownDiceOf, ownKeys, pageFromSpell, pageKey, pagesOf, plainOf, takesPages, withPage, withoutPage } from '../../scripts/sheet/magic-rules.mjs'
 import { giftDieFromItems, hasExtra } from '../../scripts/system-fields.mjs'
 import { itemKind } from '../../scripts/chargen/order.mjs'
 import { usesOf } from '../../scripts/sheet/uses-rules.mjs'
@@ -75,6 +75,9 @@ describe('dice left, refusals and what is cast', () => {
     expect(castsAsPrincess(princess(1))).toBe(true)
     expect(castsAsPrincess(cook(2))).toBe(false)
     expect(castsAsPrincess(null)).toBe(false)
+    // Anyone else's spell card is whispered to the Game Masters; hers keeps the user's chat mode.
+    expect(castMessageMode(cook(2))).toBe('gm')
+    expect(castMessageMode(princess(1))).toBeNull()
   })
 
   test("the dice left: hers by her level, anyone else's as given, a thing's own, or the scroll's one", () => {

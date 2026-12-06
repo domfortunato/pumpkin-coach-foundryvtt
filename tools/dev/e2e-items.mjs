@@ -295,9 +295,10 @@ try {
   const scroll = await until(page, ({ id, before }) => {
     const m = game.messages.contents.findLast(m => !before.includes(m.id) && m.speaker.actor === id && m.getFlag('pumpkin-coach', 'roll')?.kind === 'spell')
     const item = game.actors.get(id).items.find(i => i.type === 'spell')
-    return m && item?.system.uses.value === 0 ? { dice: m.getFlag('pumpkin-coach', 'roll').dice, source: m.getFlag('pumpkin-coach', 'roll').source } : null
+    return m && item?.system.uses.value === 0 ? { dice: m.getFlag('pumpkin-coach', 'roll').dice, source: m.getFlag('pumpkin-coach', 'roll').source, whispered: m.whisper.length } : null
   }, { id: mage.id, before: castBefore }, { timeout: 15000 })
   p.check(scroll?.source === 'scroll' && scroll.dice === 1, "a scroll's cast rolls its one die, posts the spell card and uses the scroll up", scroll)
+  p.check(scroll?.whispered === 0, "a Princess's spell card is public, as the user's chat mode has it", scroll)
 
   const bookBefore = await markMessages(page)
   await mageSheet.locator('.pc-item', { hasText: 'Cookbook' }).locator('[data-action="itemCast"]').click()
@@ -526,6 +527,8 @@ try {
       theirWords: words(data.sapped ? 'PUMPKINCOACH.Magic.NpcSpentSapped' : 'PUMPKINCOACH.Magic.NpcSpent'),
       restWords: words('PUMPKINCOACH.Sheet.Roll.GiftSpent') || words('PUMPKINCOACH.Sheet.Roll.GiftSpentSapped'),
       atWillWords: words('PUMPKINCOACH.Magic.AtWillCast'),
+      // Whispered to the Game Masters alone (the user's ask, 2026-12-06): every GM, no one else, not blind.
+      gmOnly: m.whisper.length > 0 && m.whisper.every(u => game.users.get(u)?.isGM) && game.users.filter(u => u.isGM).every(u => m.whisper.includes(u.id)) && !m.blind,
       undo: Boolean(m.getFlag('pumpkin-coach', 'undo')),
       follow: (m.getFlag('pumpkin-coach', 'follow') ?? []).length,
       undoButton: drawn.some(li => li.querySelector('button.pc-undo')),
@@ -567,6 +570,7 @@ try {
     'a spell they know casts one card spoken by them, keeping no Undo record (no button even for the GM) and no follow-ups', known)
   p.check(Boolean(known) && known.faces.join() === '6,2' && known.spent === 1 && known.kept === 1 && Boolean(knownTicks) && known.theirWords && !known.restWords,
     'with spent dice kept track of, the 6 ticks one of their Gift Dice and the 2 is kept, and the card says the GM gives them back, never a Rest', { known, knownTicks })
+  p.check(Boolean(known) && known.gmOnly, 'a spell card of anyone who is no Princess is whispered to the Game Masters', known)
 
   /**
    * The GM casts the spell they know where it should be refused: whether the warning of `key`, in their
@@ -612,8 +616,8 @@ try {
   const atWill = await npcCast(hum, { dialog: false, uniform: [0.001, 0.2], source: 'atWill' })
   const atWillAfter = await page.evaluate((id) => ({ ticks: JSON.stringify(game.actors.get(id)._source.system.giftDice), asked: Boolean(document.querySelector('.application.pc-dialog .pc-dice-picker')) }), cook.id)
   p.check(Boolean(humRow) && humRow.prefix === humRow.want, 'a spell cast at will says so before its name on their row', humRow)
-  p.check(Boolean(atWill) && atWill.cards === 1 && atWill.faces.join() === '6,5' && atWill.atWillWords && atWill.spent === null && !atWillAfter.asked && atWillAfter.ticks === ticksBefore,
-    'a spell cast at will, with no Gift Dice given, asks nothing, rolls two dice and uses up neither, even a 6 and a 5, and its card says so', { atWill, atWillAfter, ticksBefore })
+  p.check(Boolean(atWill) && atWill.cards === 1 && atWill.faces.join() === '6,5' && atWill.atWillWords && atWill.spent === null && atWill.gmOnly && !atWillAfter.asked && atWillAfter.ticks === ticksBefore,
+    'a spell cast at will, with no Gift Dice given, asks nothing, rolls two dice and uses up neither, even a 6 and a 5, and its card, whispered to the Game Masters, says so', { atWill, atWillAfter, ticksBefore })
   await page.evaluate((id) => game.actors.get(id).update({ 'system.giftDiceGiven': 2 }), cook.id)
   await until(page, (id) => Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift2"]`)) || null, cook.id, { timeout: 8000 })
 

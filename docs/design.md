@@ -147,6 +147,14 @@ change and the content policy, which every note here assumes ("see Content polic
     Sapped now; the cast dialog's Sapped line and the warning with no dice left are theirs too, and
     one the GM has given none is told the GM sets the number, not that their dice are spent
     (`castRefusal`, pure, in `sheet/magic-rules.mjs`, with `castDiceLeft` beside it).
+  - **Their spell cards are whispered to the Game Masters** (the user's ask, 2026-12-06: their spell
+    rolls "should whisper to the GM in the chat not be seen by everyone"): `castMessageMode` gives
+    core's `gm` mode for anyone who is no Princess, passed to `postRollCard` for a cast and to
+    `postCardMessage` for a goodie eaten (the same spell card), whatever the user's own chat mode;
+    a Princess's keeps the user's mode. Core whispers it to every GM and shows it to its author, so
+    a player who owns such a character sees their own cast; other players see core's line for a
+    private roll, its card hidden (`bindRollCard` draws only what Foundry shows). Only spell cards:
+    their other rolls (a thing's die, the SAVE) keep the user's mode, as not asked.
   - **Not built, and ruled so**: no Gift Dice roll on their sheet. Hers is for her Gift's abilities
     and reads her Gift's Mishaps table; they have no Gift, so their dice are spent by casting. Asked
     whether a plain roll (or a GM-only one) should be added, the maintainer kept casting only

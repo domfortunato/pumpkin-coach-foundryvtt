@@ -152,6 +152,13 @@ export const castMax = (source, left) => {
 export const castsAsPrincess = actor => actor?.type === 'character'
 
 /**
+ * The chat mode of a spell's card (the user's ask, 2026-12-06): anyone who is no Princess casts in a
+ * whisper to the Game Masters (core's `gm` mode; the caster sees it too), a Princess as the user's
+ * own chat mode has it (null).
+ */
+export const castMessageMode = actor => (castsAsPrincess(actor) ? null : 'gm')
+
+/**
  * How many dice a cast from `item` has left: hers (dice-track.mjs giftKeysOf, by her level or, for
  * anyone else, the number the GM gave them), the thing's own, the scroll's one, or the two a spell
  * cast at will always has.

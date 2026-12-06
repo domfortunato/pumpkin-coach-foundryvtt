@@ -439,22 +439,23 @@ export const speakerOf = actor => CONFIG.ChatMessage.documentClass.getSpeaker({ 
  * Post a card with no roll, spoken by the actor, made as core's Roll#toMessage makes a message, so the
  * user's message mode applies. `flags` sits beside the card in the system's flags. The message made.
  */
-export const postCardMessage = async (actor, name, data, flags = {}) => {
+export const postCardMessage = async (actor, name, data, flags = {}, { messageMode = null } = {}) => {
   const { html, flag } = await postedCard(name, data)
   const Message = CONFIG.ChatMessage.documentClass
   const msg = new Message({ author: game.user.id, speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
-  msg.applyMode(game.settings.get('core', 'messageMode'))
+  msg.applyMode(messageMode || game.settings.get('core', 'messageMode'))
   return Message.create(msg)
 }
 
 /**
- * Post a roll on its card (core's Roll#toMessage, so the user's message mode applies), spoken by the
- * actor. `flags` sits beside the card in the system's flags: the roll's facts, a Mishap's follow-ups.
- * The message made.
+ * Post a roll on its card (core's Roll#toMessage, so the user's message mode applies unless
+ * `messageMode` names one: a spell cast by anyone who is no Princess, magic-rules.mjs
+ * castMessageMode), spoken by the actor. `flags` sits beside the card in the system's flags: the
+ * roll's facts, a Mishap's follow-ups. The message made.
  */
-export const postRollCard = async (actor, roll, name, data, flags = {}) => {
+export const postRollCard = async (actor, roll, name, data, flags = {}, { messageMode = null } = {}) => {
   const { flavor, flag } = await rollCard(name, withBadges(actor, name, data))
-  return roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } })
+  return roll.toMessage({ speaker: speakerOf(actor), flavor, flags: { [FLAG_SCOPE]: { card: flag, ...flags } } }, messageMode ? { messageMode } : {})
 }
 
 /**

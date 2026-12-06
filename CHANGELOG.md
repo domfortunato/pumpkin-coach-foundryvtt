@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- 2026-12-06: a spell cast by anyone who is no Princess (and a goodie they eat) is whispered to the Game Masters, whatever chat mode is picked: other players see only that a private roll was made. A Princess's spells are posted as before.
+
 - 2026-12-06: spells can be cast at will: tick Cast at will on a spell's sheet, and it casts with no Gift Dice left, asks nothing, and always rolls two Gift Dice that are never used up, whatever they show; doubles still bring a Magic Mishap. Its row reads "Spell at will — " before its name. Build gives a caster the spells its stat block says it casts at will, so ticked, and finds its Gift Dice when they follow such a spell with no full stop between.
 
 - 2026-12-06: on the sheet of a character who is no Princess, a thing's roll is now a bordered button holding a die of its size and its formula, so it reads as a button. It rolls as before.
