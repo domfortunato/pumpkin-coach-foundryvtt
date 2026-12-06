@@ -2,7 +2,7 @@
       named in its summary, each with what it does inside. Drawn by every card in CURSED_CARDS. --}}
 {{#if cursed}}
 <details class="pc-chat-cursed">
-  <summary><i class="fa-solid fa-skull" inert></i> {{cursed.label}}</summary>
+  <summary><i class="{{cursed.icon}}" inert></i> {{cursed.label}}</summary>
   <ul>{{#each cursed.list}}<li><strong>{{name}}</strong>{{#if tip}}: {{tip}}{{/if}}</li>{{/each}}</ul>
 </details>
 {{/if}}

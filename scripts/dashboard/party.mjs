@@ -28,6 +28,7 @@ import { carryOf, diceLeft, hpTone, inMarchingOrder, movedInOrder, usesTotal } f
 import { partyFolder } from './party-folder.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
+import { CURSE_ICON } from '../sheet/cursed.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -162,6 +163,10 @@ export const partyContext = (picks, ailment) => {
   return {
     rows,
     folder: folder?.name ?? null,
+    // A curse chip's glyph, the sheets' own (sheet/cursed.mjs CURSE_ICON).
+    curseIcon: CURSE_ICON,
+    // The page's foot, always (the user's ask, 2026-12-06): only the folder's Princesses are here, by its own name.
+    reminder: F('PUMPKINCOACH.Dashboard.Party.FolderReminder', { folder: folder?.name ?? L('PUMPKINCOACH.Dashboard.Party.FolderName') }),
     offerFolder: unfiled.length > 0,
     offerLabel: folder ? plural('PUMPKINCOACH.Dashboard.Party.FillFolder', unfiled.length) : plural('PUMPKINCOACH.Dashboard.Party.MakeFolder', unfiled.length),
     virtueHeads: VIRTUES.map(v => L(`PUMPKINCOACH.Sheet.Virtue.${v}`)),

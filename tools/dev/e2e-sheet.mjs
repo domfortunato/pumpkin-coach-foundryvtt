@@ -21,7 +21,9 @@
 // nothing changes (the box then drawn back to her number); a page
 // coming on in an open sheet (Creation, New level) sits under the head; an ability taken from another Gift
 // names that Gift on the New level page and above the ability on the Gifts page; the picker with no row shown
-// answers nothing. An NPC's long-named thing with a dice chip stays within the sheet. Her dice, what spends
+// answers nothing. An NPC's long-named thing with a dice chip stays within the sheet. The GM's starting
+// level makes a new Princess at it, the levels above 1 pending, her New level page waiting for Done Creating;
+// her player has no level select, and a level the player sends is refused. Her dice, what spends
 // them and gives them back, damage and Heart Dice help are dev:dice's (e2e-dice.mjs). Settings it changes are
 // put back as they were found. Counts and the system's own markup only.
 import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until, withDice } from './lib.mjs'
@@ -687,14 +689,14 @@ try {
     const chip = document.querySelector('.pc-sheet .pc-tab-virtues .pc-cursed-chip:not(.pc-load-chip)')
     const row = [...game.actors.get(id).system.curses][0]
     const name = game.tables.find(x => x.name === 'Curses')?.results.find(r => r.range[0] === row)?.name ?? ''
-    return { tipNames: Boolean(name) && (chip?.dataset.tooltipText ?? '').includes(name), states: chip?.parentElement?.classList.contains('pc-states') ?? false }
+    return { tipNames: Boolean(name) && (chip?.dataset.tooltipText ?? '').includes(name), states: chip?.parentElement?.classList.contains('pc-states') ?? false, eye: Boolean(chip?.querySelector('i.fa-eye-evil')) }
   }, id)
   await sheet.locator('.pc-cursed-chip:not(.pc-load-chip)').first().click()
   const chipOpens = await until(page, () => {
     const el = document.querySelector('.pc-sheet')
     return el?.querySelector('.pc-tab.active')?.dataset.tab === 'special' && el.querySelector('.pc-curses-fold')?.open ? true : null
   }, null, { timeout: 5000 })
-  p.check(chipView.tipNames && chipView.states && chipOpens === true, "the Cursed chip sits after the Trauma, names her curses in its tip, and opens the Special page's fold", { chipView, chipOpens })
+  p.check(chipView.tipNames && chipView.states && chipView.eye && chipOpens === true, "the Cursed chip, the evil eye on it, sits after the Trauma, names her curses in its tip, and opens the Special page's fold", { chipView, chipOpens })
   const curseBefore = await markMessages(page)
   await sheet.locator('[data-action="curseRoll"]').first().click()
   const curseCard = await until(page, ({ id, before }) => {
@@ -1403,6 +1405,57 @@ try {
   }))
   p.check(watched.banners >= 3 && watched.tests === 0 && watched.dice === 0 && watched.armorSteps === 0, 'an Observer sees the Virtues but no tests or dice to roll, and no steps on the shield', watched)
   p.check(watched.welcome && watched.chip, "an Observer can still open the welcome from the foot's pumpkin, and the Gifts page from her Gift", watched)
+
+  // The GM's starting level (data/models.mjs _preCreate, chargen/level-fields.mjs startLevelData): at 2,
+  // a new Princess made with no level stands at level 2, level 2 pending. In creation mode her sheet
+  // offers no New level page (a step rolled again would write over it); Done Creating ends the mode and
+  // the page opens by itself. Her player's client has no level select, and a level it sends is refused.
+  // The throwaway is given to the probe's player; the setting is put back after.
+  const startWas = await forceSetting(p, page, 'start-level', 2)
+  const started = await page.evaluate(async ({ name, owner }) => {
+    const a = await game.pumpkinCoach.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    await a.update({ [`ownership.${owner}`]: 3 })
+    return { id: a.id, level: a.system.level.value, pending: a.getFlag('pumpkin-coach', 'levelUp')?.pending ?? [], mode: a.getFlag('pumpkin-coach', 'chargen')?.mode === true }
+  }, { name: `${PROBE_TAG} started`, owner: viewer.id })
+  if (started?.id) p.cleanup(() => deleteWithCards(page, started.id))
+  p.check(started?.level === 2 && JSON.stringify(started.pending) === '[2]' && started.mode, "with the GM's starting level at 2, a new Princess made with no level stands at level 2, level 2 pending", started)
+  if (started?.id) {
+    await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), started.id)
+    const waits = await until(page, (id) => {
+      const el = game.actors.get(id)?.sheet.element
+      if (!el?.querySelector('.pc-tab-chargen.active')) return null
+      return { page: Boolean(el.querySelector('.pc-tab-levelup')), tab: Boolean(el.querySelector('nav [data-tab="levelup"]')) }
+    }, started.id, { timeout: 8000 })
+    p.check(Boolean(waits) && !waits.page && !waits.tab, 'in creation mode her sheet opens on the Creation page and offers no New level page', waits)
+    const leave = page.locator(`.pc-sheet[id*="${started.id}"] .pc-tab-chargen button[data-action="toggleChargen"]`).first()
+    const label = (await leave.textContent({ timeout: scaled(8000) }).catch(() => ''))?.trim()
+    const leaveWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Chargen.Leave'))
+    await leave.click()
+    const opened = await until(page, (id) => {
+      const a = game.actors.get(id)
+      const el = a?.sheet.element
+      return a && !a.getFlag('pumpkin-coach', 'chargen')?.mode && el && !el.querySelector('.pc-tab-chargen') && el.querySelector('.pc-tab-levelup.active') ? true : null
+    }, started.id, { timeout: 8000 })
+    p.check(Boolean(opened) && label === leaveWant, 'Done Creating, so labelled, ends creation mode, and her New level page opens by itself', { opened: Boolean(opened), label, leaveWant })
+    await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), started.id)
+    await until(other, (id) => game.actors.get(id)?.isOwner === true, started.id, { timeout: 8000 })
+    const asPlayer = await other.evaluate(async (id) => {
+      const a = game.actors.get(id)
+      await a.sheet.render({ force: true })
+      const field = await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.pc-head .pc-level-field'), 8000)
+      const out = { owner: a.isOwner, field: Boolean(field), text: field?.querySelector('.pc-level-text')?.textContent.trim() ?? null, select: Boolean(field?.querySelector('select')), threw: null }
+      try { await a.update({ 'system.level.value': 4 }) } catch (err) { out.threw = err.message }
+      await new Promise(resolve => setTimeout(resolve, 800))
+      out.level = game.actors.get(id).system.level.value
+      await a.sheet.close({ animate: false })
+      return out
+    }, started.id)
+    const gmLevel = await page.evaluate((id) => game.actors.get(id)?.system.level.value ?? null, started.id)
+    p.check(asPlayer.owner && asPlayer.field && asPlayer.text === '2' && !asPlayer.select && !asPlayer.threw && asPlayer.level === 2 && gmLevel === 2,
+      "her player's client shows her level as text, with no select, and a level it sends is refused: she stays at level 2", { ...asPlayer, gmLevel })
+  }
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'start-level', was), startWas)
 } catch (err) {
   await p.threw(err)
 }

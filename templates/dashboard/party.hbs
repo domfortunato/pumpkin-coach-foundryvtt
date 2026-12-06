@@ -73,7 +73,7 @@
           <td class="pc-party-num pc-tone-{{row.giftDice.tone}}" data-col="giftDice" data-tone="{{row.giftDice.tone}}">{{row.giftDice.left}}/{{row.giftDice.of}}</td>
           <td class="pc-party-num{{#if row.light}} pc-tone-{{row.light.tone}}{{/if}}" data-col="light"{{#if row.light}} data-tone="{{row.light.tone}}" data-tooltip-text="{{row.light.tip}}"{{/if}}>{{#if row.light}}{{row.light.uses}}{{/if}}</td>
           <td class="pc-party-num pc-tone-{{row.meals.tone}}" data-col="meals" data-tone="{{row.meals.tone}}">{{row.meals.n}}</td>
-          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}{{#each row.curses}}<button type="button" class="pc-party-ailment pc-party-curse" data-action="postCurse" data-curse="{{this.row}}"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}} aria-label="{{localize 'PUMPKINCOACH.Curse.PostChip' name=name}}"><i class="fa-solid fa-skull-crossbones" inert></i> {{name}}</button>{{/each}}</td>
+          <td class="pc-party-wrap" data-col="ailments">{{#each row.ailments}}<span class="pc-party-ailment" data-ailment="{{key}}">{{label}}</span>{{/each}}{{#each row.curses}}<button type="button" class="pc-party-ailment pc-party-curse" data-action="postCurse" data-curse="{{this.row}}"{{#if tip}} data-tooltip-text="{{tip}}"{{/if}} aria-label="{{localize 'PUMPKINCOACH.Curse.PostChip' name=name}}"><i class="{{@root.curseIcon}}" inert></i> {{name}}</button>{{/each}}</td>
           <td class="pc-party-num pc-tone-{{row.trauma.tone}}" data-col="trauma" data-tone="{{row.trauma.tone}}">{{row.trauma.n}}/{{row.trauma.of}}</td>
           <td class="pc-party-notes" data-col="notes"><input type="text" id="pc-party-note-{{row.id}}" data-note value="{{row.note}}" maxlength="{{@root.noteMax}}" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.Notes'}}"></td>
         </tr>
@@ -84,4 +84,6 @@
   {{else}}
   <p class="pc-hint">{{#if folder}}{{localize "PUMPKINCOACH.Dashboard.Party.EmptyFolder" folder=folder}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.NoFolder"}}{{/if}}</p>
   {{/if}}
+  {{!-- The foot, always, upright (no pc-hint): only the Party folder's Princesses appear here. --}}
+  <p class="pc-callout pc-party-reminder">{{reminder}}</p>
 </div>

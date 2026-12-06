@@ -19,6 +19,7 @@ import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { registerPortraitSettings } from './portraits/folder.mjs'
 import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshParty } from './dashboard/dashboard-app.mjs'
+import { levelChoices } from './chargen/level-fields.mjs'
 
 // The giving switch's hint names core's permission in the user's language, once the languages are loaded.
 Hooks.once('i18nInit', () => {
@@ -122,6 +123,18 @@ export const registerSettings = () => {
   })
   // The GM's portrait folder for the sheet's portrait picker (portraits/; Air Bladder's, ported).
   registerPortraitSettings()
+  // The level new Princesses start at (the user's ask, 2026-12-06; core page 45): above 1, the
+  // levels above it are pending, worked through as level-ups once her creation is done (data/models.mjs).
+  game.settings.register(SYSTEM_ID, SETTINGS.startLevel, {
+    name: 'PUMPKINCOACH.Settings.StartLevel',
+    hint: 'PUMPKINCOACH.Settings.StartLevelHint',
+    scope: 'world',
+    config: true,
+    restricted: true,
+    type: Number,
+    choices: levelChoices(1),
+    default: 1
+  })
   // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
   toggle(SETTINGS.abundantGifts, 'PUMPKINCOACH.Settings.AbundantGifts', 'PUMPKINCOACH.Settings.AbundantGiftsHint', { initial: false, restricted: true, onChange: redrawSheets })
   // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): switched on the dashboard's Party

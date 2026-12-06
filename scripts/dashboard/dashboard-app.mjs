@@ -35,6 +35,14 @@ const DEFAULT_MODE = 'gm'
 /** Each Tables tab's icon, worn by its buttons too. */
 const TAB_ICONS = { creation: 'fa-wand-magic-sparkles', gifts: 'fa-gift', book: 'fa-book-open', market: 'fa-store', yours: 'fa-table-list' }
 
+/**
+ * A Tables tab's lead, always at its top (the user's ask, 2026-12-06): Your tables says how a table
+ * gets there, naming core's own sidebar and button in the reader's language (rows.mjs tableGroups).
+ */
+const TABLE_LEADS = {
+  yours: () => F('PUMPKINCOACH.Dashboard.YoursHow', { sidebar: L('SIDEBAR.TabTables'), create: L('SIDEBAR.ACTIONS.CREATE.RollTable'), prefix: MARKET_PREFIX })
+}
+
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
 export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 560 } }
 const pageSizes = {}
@@ -91,8 +99,9 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
         { id: 'damage', icon: 'fa-solid fa-burst', label: 'PUMPKINCOACH.Dashboard.Page.Damage' }
       ]
     },
+    // The Tables page opens on Your tables (the user's ask, 2026-12-06), with how a table gets there.
     tables: {
-      initial: 'creation',
+      initial: 'yours',
       tabs: TABLE_TABS.map(id => ({ id, label: `PUMPKINCOACH.Dashboard.Tab.${id}` }))
     }
   }
@@ -132,6 +141,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       icon: TAB_ICONS[id],
       empty: !groups[id].length,
       emptyText: L(`PUMPKINCOACH.Dashboard.Empty.${id}`),
+      // Always at the top of its tab, empty or not: how a table gets there (TABLE_LEADS).
+      lead: TABLE_LEADS[id]?.() ?? null,
       groups: groups[id].map(g => ({
         head: g.head == null ? null : (HEADS[g.head] ? L(HEADS[g.head]) : g.head),
         tables: g.tables.map(t => ({
@@ -431,6 +442,8 @@ export const openDashboard = async ({ page } = {}) => {
     return dashboard
   }
   if (want) dashboard.tabGroups.page = want
+  // Opened anew, its Tables page starts on Your tables: a tab picked is kept only while it stays open.
+  dashboard.tabGroups.tables = Dashboard.TABS.tables.initial
   return dashboard.render({ force: true, position: sizeOfPage(dashboard.tabGroups.page ?? 'party') })
 }
 

@@ -48,3 +48,8 @@ test('every literal key a script names is a string', () => {
     check(keys, file)
   }
 })
+
+test("the Creation page's intro quotes its Done Creating button as the button reads", () => {
+  const { ModeIntro, Leave } = lang.PUMPKINCOACH.Chargen
+  expect(ModeIntro).toContain(`"${Leave}"`)
+})

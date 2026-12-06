@@ -4,7 +4,9 @@
 // on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
-// unticks every die; a row moved changes the marching order; a note is kept on the actor. Tables: the
+// unticks every die; a row moved changes the marching order; a note is kept on the actor; the page ends
+// with an upright reminder naming the Party folder. Tables: it opens on Your tables, which says how a table
+// gets there (a tab picked is kept while the window stays open, not when it opens anew); the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
 // the table's window and posts a public card; a book's table shows its page of the Rulebook
 // compendium, opening the PDF at the table's own page. The Rulebook fold lists the Rulebook's pages,
@@ -77,15 +79,28 @@ try {
   p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
   p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
   p.check(party?.bulkOff && party.width >= 900, 'the bulk buttons are off until a row is ticked, and the Party page is wide', party)
+  // The page's foot, always: only the Party folder's Princesses appear there, the folder named, upright.
+  const reminder = await page.evaluate(async (partyJs) => {
+    const { partyFolder } = await import(partyJs)
+    const el = document.querySelector('#pumpkin-coach-dashboard .pc-party .pc-party-reminder')
+    if (!el) return null
+    return {
+      names: el.textContent.trim() === game.i18n.format('PUMPKINCOACH.Dashboard.Party.FolderReminder', { folder: partyFolder()?.name ?? '' }),
+      upright: globalThis.getComputedStyle(el).fontStyle === 'normal',
+      last: el.parentElement.lastElementChild === el,
+      afterTable: Boolean(el.previousElementSibling?.classList.contains('pc-party-scroll'))
+    }
+  }, systemScript('dashboard/party.mjs'))
+  p.check(reminder?.names && reminder.upright && reminder.last && reminder.afterTable, "the Party page ends with a reminder, upright, that only the Party folder's Princesses appear there, naming the folder", reminder)
 
   // A curse on her shows beside the Ailments, named by the GM's Curses table, what it does as its tip.
   p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.update({ 'system.curses': [] }), ids[0]))
   await page.evaluate((id) => game.actors.get(id).update({ 'system.curses': [1] }), ids[0])
   const curseChip = await until(page, (id) => {
     const chip = document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="ailments"] .pc-party-curse[data-curse="1"]`)
-    return chip ? { named: chip.textContent.trim().length > 0, skull: Boolean(chip.querySelector('i.fa-skull-crossbones')), tip: Boolean(chip.dataset.tooltipText) } : null
+    return chip ? { named: chip.textContent.trim().length > 0, eye: Boolean(chip.querySelector('i.fa-eye-evil')), tip: Boolean(chip.dataset.tooltipText) } : null
   }, ids[0], { timeout: 10000 })
-  p.check(curseChip?.named && curseChip.skull && curseChip.tip, 'a curse on her shows on the Party page beside the Ailments, named, with a skull and what it does as its tip', curseChip)
+  p.check(curseChip?.named && curseChip.eye && curseChip.tip, 'a curse on her shows on the Party page beside the Ailments, named, with the evil eye and what it does as its tip', curseChip)
   // The GM's click on the chip shows the curse in the chat (the user's ask, 2026-12-05): its card,
   // spoken as her, with the curse's name. The card is deleted after.
   const curseBefore = await markMessages(page)
@@ -456,10 +471,25 @@ try {
       bookHeads: t.querySelectorAll('.pc-tables-body > .tab[data-tab="book"] .pc-tables-head').length,
       giftHeads: t.querySelectorAll('.pc-tables-body > .tab[data-tab="gifts"] .pc-tables-head').length,
       mode: t.querySelector('[name=messageMode]')?.value,
-      width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
+      width: document.getElementById('pumpkin-coach-dashboard').offsetWidth,
+      // It opens on Your tables, which says at its top how a table gets there, naming core's sidebar and button.
+      active: t.querySelector('.pc-tables-tabs [data-tab].active')?.dataset.tab ?? null,
+      lead: (() => {
+        const panel = t.querySelector('.pc-tables-body > .tab[data-tab="yours"]')
+        const el = panel?.querySelector(':scope > .pc-tables-lead')
+        const words = el?.textContent ?? ''
+        return {
+          first: Boolean(el) && panel.firstElementChild === el,
+          shown: Boolean(el?.getClientRects().length),
+          names: words.includes(game.i18n.localize('SIDEBAR.TabTables')) && words.includes(game.i18n.localize('SIDEBAR.ACTIONS.CREATE.RollTable')),
+          others: t.querySelectorAll('.pc-tables-body > .tab:not([data-tab="yours"]) .pc-tables-lead').length
+        }
+      })()
     }
   }, null, { timeout: 10000 })
   p.check(tables?.tabs === 5 && tables.width < 900, 'the Tables page has its five tabs, at its own size', tables)
+  p.check(tables?.active === 'yours' && tables.lead.first && tables.lead.shown && tables.lead.names && tables.lead.others === 0,
+    "the Tables page opens on Your tables, which says at its top how a table gets there, in core's own words for its sidebar and button", tables && { active: tables.active, lead: tables.lead })
   p.check(tables?.book >= 45 && tables.bookHeads >= 10, "the book's other tables are on the Rollers tab, under each section's name", { book: tables?.book, heads: tables?.bookHeads })
   p.check(tables?.creation >= 10 && tables.gifts >= 30 && tables.giftHeads >= 12, "the books' tables are on Creation, and the Gifts' under each Gift's name", tables)
 
@@ -468,6 +498,8 @@ try {
     const mine = game.messages.filter(m => m.timestamp >= since && (m.getFlag('pumpkin-coach', 'tableDraw') || m.content.includes('pc-shown-table'))).map(m => m.id)
     if (mine.length) await foundry.documents.ChatMessage.deleteDocuments(mine)
   }, before))
+  // The page opens on Your tables: the Creation tab is picked first, so its first table can be clicked.
+  await win.locator('.pc-tables-tabs [data-tab="creation"]').click()
   const first = win.locator('.pc-tables-body > .tab[data-tab="creation"] .pc-tables-pair').first()
   const tableId = await first.getAttribute('data-table')
   // The cards the roll and the eye post are found by id: the time above is the cleanup's alone.
@@ -679,6 +711,8 @@ try {
   await forceSetting(p, page, 'dashboard', true)
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
   await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  // The Tables tab picked above (Rollers), kept while the window stayed open; opened anew, it is Your tables again (below).
+  const tablesTabBefore = await page.evaluate(async (app) => (await import(app)).currentDashboard()?.tabGroups.tables ?? null, app)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', false))
   await page.waitForTimeout(scaled(1500))
   const switchedOff = await page.evaluate(async (app) => ({ closed: (await import(app)).currentDashboard() === null, button: Boolean(document.getElementById('pumpkin-coach-dashboard-button')) }), app)
@@ -693,6 +727,8 @@ try {
   // render option), and it gives back her spent Level, Bonus and Gift dice but not the Self-Care ones.
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
   await win.waitFor({ state: 'visible', timeout: scaled(15000) })
+  const tablesTabAfter = await page.evaluate(async (app) => (await import(app)).currentDashboard()?.tabGroups.tables ?? null, app)
+  p.check(tablesTabBefore === 'book' && tablesTabAfter === 'yours', 'a Tables tab picked is kept while the dashboard stays open, and a dashboard opened anew is on Your tables again', { before: tablesTabBefore, after: tablesTabAfter })
   await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({
     'system.extraDice.heart': true,
     'system.heartDice.heart1': true,

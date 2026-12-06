@@ -35,6 +35,8 @@ export const SETTINGS = {
   piles: 'piles',
   /** The change log (changelog/): a user's changes to a Princess told in a whispered card. */
   changeLog: 'change-log',
+  /** The level a new Princess starts at, 1 to 4, the levels above 1 pending as level-ups (data/models.mjs _preCreate). */
+  startLevel: 'start-level',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',
   /**

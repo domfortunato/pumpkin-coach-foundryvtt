@@ -2,7 +2,8 @@
       visibility of the rolls above the tabs (it governs every tab), then the world's tables on four
       tabs, in groups. Each table is a pair: its name rolls it, the eye shows it to the players, a
       book's table has a book that shows its page of the Rulebook compendium, and the link opens it.
-      The glyph sits in a fixed box and the label is left-aligned and wraps, so a column reads down. One root element, the page's tab. --}}
+      The glyph sits in a fixed box and the label is left-aligned and wraps, so a column reads down. A tab's
+      lead (Your tables', how a table gets there) stands at its top, empty or not. One root element, the page's tab. --}}
 <div class="pc-tab pc-tables tab {{pageTabs.tables.cssClass}}" data-group="page" data-tab="tables">
   <div class="pc-tables-visibility">
     <label for="pc-dashboard-mode" class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Visibility"}}</label>
@@ -35,6 +36,7 @@
   <section class="pc-tables-body">
     {{#each tablePanels as |panel|}}
     <div class="tab {{panel.cssClass}}" data-group="tables" data-tab="{{panel.id}}">
+      {{#if panel.lead}}<p class="pc-callout pc-tables-lead">{{panel.lead}}</p>{{/if}}
       {{#if panel.empty}}<p class="pc-hint">{{panel.emptyText}}</p>{{/if}}
       {{#each panel.groups as |group|}}
       {{#if group.head}}<div class="pc-tables-head pc-label">{{group.head}}</div>{{/if}}

@@ -58,7 +58,7 @@ describe("a Mishap follow-up's own card", () => {
 
   test("a curse keeps the GM's row name and words, else is numbered in the reader's words", () => {
     expect(cardView('mishap-mark', { name: 'Clementine', row: 3, curse: 'CRUMBLY CRUST', text: 'Every pie falls apart.', had: false }, i18n)).toEqual({
-      icon: 'fa-solid fa-skull-crossbones',
+      icon: 'fa-solid fa-eye-evil',
       title: '«CardTitle»{"name":"Clementine"}',
       curse: 'CRUMBLY CRUST',
       text: 'Every pie falls apart.',

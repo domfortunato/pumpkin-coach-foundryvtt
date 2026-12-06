@@ -722,7 +722,22 @@ change and the content policy, which every note here assumes ("see Content polic
   world setting `abundant-gifts`, shown as "Abilities from other Gifts" (off by default): with it,
   the ability step is a pick of her own Gift's next or another Gift's next (starting at its first);
   her Innate Abilities stay her own Gift's. The dashboard's Party page shows a pending level as a
-  badge in the level cell.
+  badge in the level cell. **The Game Master's starting level** (the user's ask, 2026-12-06: set the
+  level a new Princess starts at, and lock levels from players): the restricted world setting
+  `start-level`, "New Princesses start at level", 1 to 4, 1 by default, beside `abundant-gifts`. The
+  book's note under its levelling table suggests starting a single-session game at level 2, so a
+  higher start is the book's own advancement: she is made at level 1 and each level above it is
+  gained as a level-up, its d4, d20s and ability rolled on the New level page. `CharacterData._preCreate`
+  writes it through the pure `startLevelData`, which raises her from 1 by `levelChange`, so the rule
+  stays in one place. Players could already not change a level (the select is the GM's, `_preUpdate`
+  refuses anyone else's); creation was the lock's one gap, so **a player's new Princess always takes
+  the starting level**, whatever level her data names, and a GM's takes it unless her data names a
+  level above 1 (a copy or an import keeps hers, with its pending and worked levels). No raise card
+  at creation: her creation card tells her. **The New level page waits for Creation**: while she is
+  in creation mode (the creation feature on) `canLevel` is false, because a step rolled again on the
+  Creation page writes her Heart Points and Virtues over a level-up already rolled; the page opens by
+  itself as the mode ends (the sheet's `#wasLeveling`), and at once after Randomly Generate or the
+  generator, which never turn the mode on.
 - **Curses, on every character** (the user's asks, 2026-12-03; `sheet/curse-view.mjs` pure,
   `sheet/curses.mjs`, the partial `templates/sheet/curses.hbs`). The core book's Curses table (the
   d12 on printed page 79, catalogued since the Rollers) is the GM's world table, found by the
@@ -744,7 +759,7 @@ change and the content policy, which every note here assumes ("see Content polic
   (`bindCurseTicks`, the armor input's pattern) stops the event and writes the set, since a set
   behind same-named checkboxes in the form would be fragile. **The Cursed chip** (the user's pick of
   a chip on the Virtues page over a badge on the rail): after the Trauma panel in `.pc-states`,
-  `fa-skull-crossbones`, its tooltip naming the curses, a click (`openSpecial`, `data-always-live`)
+  the curse's glyph (below), its tooltip naming the curses, a click (`openSpecial`, `data-always-live`)
   turning to the Special page with the fold open; on the NPC sheet a plain chip in the head. **Small on
   the Virtues page** (the user's pick of a live trial, 2026-12-04, over the chip in the head or an opening
   height of 906): the chips wrap to a line of their own under the panels, and at full size (36px, 10px
@@ -758,8 +773,14 @@ change and the content policy, which every note here assumes ("see Content polic
   written), and a `curse` roll card with the roll. A tick by hand is in the change log (`curse`
   entries, the GM's name kept in the entry). Not on the print page (not asked). **On the dashboard's
   Party page** (the maintainer's ask, 2026-12-04): each ticked curse is a chip after her Ailments in
-  the same cell (headed "Ailments & Curses"), the skull and its name, dashed, what it does as its
-  tooltip (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
+  the same cell (headed "Ailments & Curses"), the curse's glyph and its name, dashed, what it does as
+  its tooltip (`curseChips` in `sheet/curses.mjs`, the GM's rows looked up once for the party).
+  **One glyph for a curse, the evil eye** (the user's pick, 2026-12-06, asked whether there were
+  better icons than the skull and crossbones; Font Awesome's `fa-eye-evil`, shipped with Foundry, no
+  art made): `CURSE_ICON` beside the curse code (`sheet/cursed.mjs`), read by every place a curse is
+  shown, so they cannot drift apart: the sheets' Cursed chip and the fold's random curse, the Party
+  chips (`curseIcon`), the curse and curse-shared cards and the roll cards' Cursed fold (the views'
+  `icon`; the fold wore a plain skull before), and a Mishap follow-up's curse button and card.
 - **A curse never changes a roll; a cursed character's rolls say so** (the user's asks, 2026-12-05,
   after a Princess cursed with a curse that speaks of disadvantage rolled without it). The curses do
   different things, and few touch a roll, so the system applies none: **every card with a die
@@ -978,7 +999,10 @@ change and the content policy, which every note here assumes ("see Content polic
   `_prepareContext`, on every render). **Party** (`party.mjs`, `templates/dashboard/party.hbs`): the
   roster is the Actors folder named Party (the user's pick of Air Bladder's way), the module's
   flagged folder first, then one named Party; when Princesses with a player are outside it, the page
-  offers to make or fill it (asks once, naming them). Rows in the marching order (the internal world
+  offers to make or fill it (asks once, naming them). **The page's foot is a reminder** (the user's
+  ask, 2026-12-06: not in italics), always, after the table or the empty line: only Princesses in the
+  folder appear here, by the folder's own name ("Party" when there is none yet), and how to drag one
+  in; upright, so outside `pc-hint`, in the callout class (`pc-callout`). Rows in the marching order (the internal world
   setting `party-marching-order`, ids leader first; a stale id is skipped), dragged to reorder; an
   item dropped on a row is copied to her. Every cell reads what her sheet shows; Carried is her load
   as the sheet counts it (things and spells, `encumbrance.mjs`) of double her RESOLVE, amber past
@@ -997,7 +1021,13 @@ change and the content policy, which every note here assumes ("see Content polic
   tables, a head per section in the catalogue's order: Wrinkles, Wounds, Magic, Monsters, Monster
   Maker, Curses, Strangers, Treasure, then each adventure under its title), Market (`Market: …`
   tables) and Your tables; a book's table is known by the import's
-  `rulebook` flag, never its name. Each is a roll button, an eye and an open link. A roll posts core's
+  `rulebook` flag, never its name. **The page opens on Your tables** (the user's ask, 2026-12-06),
+  which leads, always and not only while it is empty, with how a table gets there: made with core's
+  Create Table in the Rollable Tables sidebar or imported there, every table not built from the books
+  and not named `Market: …` (a panel's `lead`; core's sidebar and button named by core's own keys, so
+  they read as the reader's Foundry does). A tab picked is kept while the window stays open (core's
+  `tabGroups`); `openDashboard` sets it back to Your tables when it opens the window anew, though the
+  page group keeps the page it was left on, because the ask was for a default to come back to. Each table is a roll button, an eye and an open link. A roll posts core's
   own card (`draw` without chat, then `toMessage`, the table as speaker, never a selected token) at the
   visibility chosen above the tabs (kept across the part's redraw), and its flavor line is rewritten in
   each reader's language (`bindDrawCard`, flag `tableDraw`), **only for a reader who may see it**: to
@@ -1981,7 +2011,9 @@ tabs and opened when the mode starts or the sheet opens in it: every step of the
 creation in order, with what it gave her, a roll button (the table, the dice, or "deal the kit"),
 a pick button on the steps that are one roll on one table (a `DialogV2` radio list of the GM's
 rows, an "X or Y" row as two entries, a filter box, the dice as the first entry) and a clear
-button; "Roll the rest" rolls every empty step in order; "Done creating" leaves the mode. Each
+button; "Roll the rest" rolls every empty step in order; "Done Creating" leaves the mode. The
+page's intro is the user's own words (2026-12-06, only a typo mended), which quote the button, so the
+button reads "Done Creating" too (a lang test holds the quote to the label). Each
 apply rolls the field into the record (`fields.mjs`), writes the record and the field's patch in
 one update, replaces the actor's items whose `source` is the field's (the new ones created
 first), warns of a skipped table and whispers a card of the steps. A Gift chosen in the head of

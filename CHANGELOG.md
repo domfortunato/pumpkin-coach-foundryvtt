@@ -4,6 +4,16 @@
 
 - 2026-12-06: the dashboard's Damage page lists who takes a hit in folds by their Actors folder, the Party's first and open, each fold saying how many it holds and how many are ticked. Other characters are listed too, as their tokens on the scene you are viewing: copies of one character are numbered, a token's row lights the token on the map while you point at it, and Tick selected tokens ticks the tokens selected on the map. A damage card's Apply damage asks with the same list. A hit on another character takes off Armor and Heart Points as on a Princess, on that token alone, says when they are down, and brings no Wounded roll or Trauma; the Game Master's Undo puts it back.
 
+- 2026-12-06: a new setting, "New Princesses start at level" (1 to 4, 1 at first), sets the level every new Princess is made at. Above 1, each level above it waits on her sheet's New level page, rolled as a level-up. A Princess a player makes always starts at it, whatever level she was made with, so players can no longer set a level that way either; a Princess the Game Master copies or imports at a level above 1 keeps hers. While a Princess is in creation mode her New level page waits, since a step rolled again would write over it; it opens by itself when you press Done Creating.
+
+- 2026-12-06: the Creation page has a new introduction, and its button now reads "Done Creating".
+
+- 2026-12-06: the dashboard's Tables page opens on Your tables, which says at its top how to add a table there. A tab you pick stays picked until the dashboard is closed.
+
+- 2026-12-06: curses wear the evil eye everywhere they are shown: the Cursed chip, the curse fold's random curse, the dashboard's curse chips, the curse cards, the Cursed fold on roll cards and a Mishap's curse.
+
+- 2026-12-06: the dashboard's Party page ends with a reminder that only the Princesses in the Party folder appear there, naming the folder.
+
 - 2026-12-05: the Game Master's Self-Care toggle on the dashboard's Party page reads "Self-Care Dice: Unlocked" or "Locked". Locked holds the Game Master too: nobody changes a Princess's Self-Care Heart Dice, and a spent one stays spent until the next unlock, which, as before, asks first and sets every Princess's back to 0 for players to set again. The Bonus Die is still the Game Master's to give and give back.
 
 - 2026-12-05: every roll with a die by a cursed Princess or character carries a closed fold, "Cursed: …", naming the curses, each with what it does. A curse never changes a roll by itself. A ticked curse on a sheet has a button that shows it in the chat, its name and whole text, for its owner and the Game Master, and the Game Master can click a curse on the dashboard's Party page to do the same.

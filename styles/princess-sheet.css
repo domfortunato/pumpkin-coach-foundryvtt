@@ -1158,7 +1158,7 @@
 .pc-dashboard .pc-party-notes { min-width: 180px; }
 .pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
 .pc-dashboard .pc-party-ailment { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border: 1px solid var(--pc-failure); border-radius: 8px; color: var(--pc-failure); font-size: 12px; font-weight: 700; line-height: 18px; }
-/* A curse beside the Ailments: the sheet's skull, dashed so the two read apart. */
+/* A curse beside the Ailments: the sheet's evil eye (cursed.mjs CURSE_ICON), dashed so the two read apart. */
 /* A curse chip is a button: the GM's click shows the curse in the chat (party.mjs postCurse). */
 .pc-dashboard .pc-party-curse { width: auto; height: auto; min-height: 0; background: transparent; box-shadow: none; font-family: inherit; border-style: dashed; cursor: pointer; }
 .pc-dashboard .pc-party-curse:hover, .pc-dashboard .pc-party-curse:focus-visible { background: var(--pc-soft); box-shadow: none; }

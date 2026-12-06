@@ -538,14 +538,14 @@ try {
       const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
       const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-cursed`)
       if (!el) return null
-      return { closed: !el.open, label: el.querySelector('summary')?.textContent.trim() ?? '', items: el.querySelectorAll('li').length, mode: m.getFlag('pumpkin-coach', 'card')?.data?.mode }
+      return { closed: !el.open, label: el.querySelector('summary')?.textContent.trim() ?? '', eye: Boolean(el.querySelector('summary i.fa-eye-evil')), items: el.querySelectorAll('li').length, mode: m.getFlag('pumpkin-coach', 'card')?.data?.mode }
     }, { before: ailBefore, id }, { timeout: 10000 })
   })
   if (!cursedCard) await closeDialogs()
   p.check(ailAsked.order === 'advantage,normal,disadvantage' && ailAsked.preset === 'disadvantage' && ailAsked.reason,
     'a Woozy Princess\'s GRACE test offers all three ways, Disadvantage the default, and says why', ailAsked)
-  p.check(Boolean(cursedCard) && cursedCard.closed && cursedCard.items === 1 && cursedCard.label.length > 0 && cursedCard.mode === 'disadvantage',
-    'a cursed Princess\'s test card carries the closed Cursed fold, the curse named with what it does', cursedCard)
+  p.check(Boolean(cursedCard) && cursedCard.closed && cursedCard.eye && cursedCard.items === 1 && cursedCard.label.length > 0 && cursedCard.mode === 'disadvantage',
+    'a cursed Princess\'s test card carries the closed Cursed fold under the evil eye, the curse named with what it does', cursedCard)
   // From the curse fold of her Special page, the ticked curse's button.
   await sheet.locator('nav [data-tab="special"]').first().click()
   await page.evaluate(() => { const d = document.querySelector('.pc-sheet details.pc-curses-fold'); if (d) d.open = true })
