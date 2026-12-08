@@ -2269,7 +2269,8 @@ no GM needed; any other asks the active GM's client over a user query (`pumpkin-
 `serveCreate`, give/relay.mjs's claim first). Who asked is the server's word, never the payload's,
 and the payload is rebuilt (`chargen/request.mjs requestOf`): known fields only, strings cut short,
 the kind blank or rolled, a Gift a whole number. The GM's client makes her only while `chargen` and
-`player-chargen` are on, owned by that player alone (default None), and rolls for a Gift the GM has
+`player-chargen` are on, owned by that player alone among the players (default None; core's server
+adds the creating GM as Owner too, as for anything a GM makes, which gives a GM nothing it lacks), and rolls for a Gift the GM has
 switched off instead of taking it, as the player's picker never offers one. A rolled Princess gets
 her card and her starting levels there, and the answer carries her id, her card's and the skipped
 steps; the player's client then warns of those steps, gives her dice their moment and opens her

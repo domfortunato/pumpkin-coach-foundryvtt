@@ -759,7 +759,8 @@ try {
     const facts = a => a && {
       id: a.id,
       owner: a.ownership[game.user.id] === CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
-      others: Object.keys(a.ownership).filter(k => k !== game.user.id && k !== 'default').length,
+      // Core's server adds the creating GM as Owner too, as for anything a GM makes: only players count.
+      others: Object.keys(a.ownership).filter(k => k !== game.user.id && k !== 'default' && !game.users.get(k)?.isGM).length,
       seenByAll: a.ownership.default ?? 0,
       items: a.items.size,
       mode: Boolean(a.getFlag('pumpkin-coach', 'chargen')?.mode)
@@ -776,7 +777,7 @@ try {
   const card = asked?.rolled?.id && await until(page, cardOf, { id: asked.rolled.id, user: chargenPlayer.id }, { timeout: 10000 })
   p.check(Boolean(button), 'switched on, the player has Create a Princess at the foot of their Actors tab', button)
   p.check(asked?.rolled?.owner && asked.rolled.others === 0 && asked.rolled.seenByAll === 0 && asked.rolled.items > 0 && !asked.rolled.mode && card?.gmWrote && card.toPlayer,
-    "a player core lets create no actor rolls a Princess: the GM's client makes her with her things, the player her one owner, and her card goes to the player", { rolled: asked?.rolled, card })
+    "a player core lets create no actor rolls a Princess: the GM's client makes her with her things, the player her one player owner, and her card goes to the player", { rolled: asked?.rolled, card })
   p.check(asked?.blank?.owner && asked.blank.others === 0 && asked.blank.mode,
     'and a blank one, made the same way, is in creation mode', asked?.blank)
   const turnedOff = await flip('true') && await reads(false)
