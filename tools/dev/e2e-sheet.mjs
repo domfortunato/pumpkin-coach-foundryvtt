@@ -544,6 +544,34 @@ try {
   p.check(loaded?.overloaded?.weary && loaded.overloaded.red && loaded.overloaded.foot && loaded.overloaded.warned === 1, 'past double her RESOLVE the chip reads Overloaded in red, the count is red, and one warning is shown', loaded?.overloaded)
   p.check(loaded?.heavier && Object.values(loaded.heavier).every(Boolean), 'Weary unticked by hand while she is over stays so through a weightless thing, and a thing with weight ticks it again', loaded?.heavier)
   p.check(loaded?.opens && loaded.off, 'the chip opens the Purse, and with the setting off the note, the chip and the count against her RESOLVE are gone', { opens: loaded?.opens, off: loaded?.off })
+
+  // A goodie's [SUM] keeps its name with its number (the user's ask, 2026-12-08), as every card writes a
+  // filled one (gift-lookup.mjs filledToken): the chip on her Purse row, and on the card she eats it to,
+  // the line saying what it was baked with and the spell's own words.
+  const goodie = await page.evaluate(async ({ tag, goodies }) => {
+    const { bakeGoodie, eatGoodie } = await import(goodies)
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} goodie`, type: 'character' }, { pcSilent: true })
+    const result = { id: a.id }
+    const want = '[SUM:\u00a05]'
+    try {
+      const item = await bakeGoodie(a, { spell: { name: `${tag} Ladle Light`, range: '', save: '', text: 'The ladle glows [SUM] times.' }, sum: 5, dice: 2 })
+      await a.sheet.render({ force: true })
+      const chip = await globalThis.__pcUntil(() => a.sheet.element?.querySelector(`[data-item-id="${item.id}"] .pc-goodie-sum`), 5000)
+      result.chip = chip?.textContent.trim() ?? null
+      const posted = await eatGoodie(a, item)
+      result.message = posted?.id ?? null
+      const card = await globalThis.__pcUntil(() => document.querySelector(`.chat-log [data-message-id="${posted?.id}"] .pc-chat-spell`), 5000)
+      const text = card?.textContent ?? ''
+      result.from = text.includes(game.i18n.format('PUMPKINCOACH.Goodie.From', { sum: 5 })) && game.i18n.format('PUMPKINCOACH.Goodie.From', { sum: 5 }).includes(want)
+      result.words = text.includes(`glows ${want} times`)
+      result.chipOk = result.chip === want
+    } finally {
+      await a.sheet.close()
+    }
+    return result
+  }, { tag: PROBE_TAG, goodies: systemScript('sheet/goodies.mjs') })
+  if (goodie?.id) p.cleanup(() => page.evaluate(({ i, m }) => Promise.all([game.messages.get(m)?.delete(), game.actors.get(i)?.delete()]), { i: goodie.id, m: goodie.message }))
+  p.check(goodie?.chipOk && goodie.from && goodie.words, "a goodie's [SUM] reads with its name, on her Purse row's chip and on the card she eats it to: the line it was baked with and the spell's words", goodie)
   // Her Gift under the portrait, named as the Gifts page names it; a click opens the Gifts page.
   const chip = await page.evaluate(() => {
     const c = document.querySelector('.pc-sheet .pc-portrait-col > .pc-gift-chip')

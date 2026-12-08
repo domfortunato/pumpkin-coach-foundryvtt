@@ -592,6 +592,9 @@ change and the content policy, which every note here assumes ("see Content polic
   and a spell's, a goodie's or a Mishap's plain (`fillTokens`), so the number is read as what it
   counts. A no-break space follows the colon, so a narrow chat log never wraps the name away from
   the number. They had shown the number alone: bold in brackets on the ability, bare in a spell.
+  A goodie's own [SUM] is written the same way (the user's word, the same day): the chip on her
+  Purse row (`Goodie.Sum`), the Gift Dice card's line that bakes it (`Goodie.Baked`) and the
+  eaten goodie's card (`Goodie.From`), which had read a [SUM] of 4.
 - **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
   Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a
