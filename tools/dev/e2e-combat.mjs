@@ -12,8 +12,12 @@
 // to drag. The GM drags within a side in one write, the rows follow,
 // a drop across sides or onto a row not rolled is refused, a reorder mid-fight keeps the turn, and
 // another client reads the same order. A roll writes no drag number before a drag; after it, one onto
-// the dragged side goes last there, and one onto a side nobody dragged takes 0. The die is forced
-// throughout (withDice): u 0.5 is a 10, u 0.999 a 1, u 0.001 a 20.
+// the dragged side goes last there, and one onto a side nobody dragged takes 0. A Princess added to a
+// combat asks her player, on her client alone, to roll initiative: Roll rolls it and closes the window,
+// Later leaves her unrolled, two added together are asked about in one window that the GM's Roll All
+// closes, one whose players are all away asks the GM, and an NPC, a hidden or a rolled combatant asks
+// nobody, nor does anyone with the setting off. The die is forced throughout (withDice): u 0.5 is a 10,
+// u 0.999 a 1, u 0.001 a 20.
 import { PROBE_TAG, forceSetting, probe, probeUser, scaled, sweep, until, withDice } from './lib.mjs'
 
 const p = probe('dev:combat', { watchdogMs: 300000 })
@@ -27,6 +31,9 @@ try {
   }, tag)
   // Ailments weigh on rolls only under Damage and Wounds (on by default), put back as it was found.
   await forceSetting(p, gm, 'damage', true)
+  // No window asking for initiative while the tracker is checked (combat/initiative-prompt.mjs): check 9
+  // switches it on. Put back as it was found.
+  await forceSetting(p, gm, 'initiative-prompt', false)
   const player = await probeUser(p, gm, 'Combat Player')
 
   // The fixtures: a scene, the actors on it as tokens, and one combat holding them, never viewed (the
@@ -388,6 +395,91 @@ try {
   const gmOrder = await order(gm)
   const plOrder = await until(pl, ({ combatId, want }) => JSON.stringify(game.combats.get(combatId).turns.map(c => c.id)) === JSON.stringify(want), { combatId, want: gmOrder }, { timeout: 8000 })
   p.check(Boolean(plOrder), "a player's client reads the GM's order", short(String(plOrder)))
+
+  // 9. Asking for initiative (combat/initiative-prompt.mjs; the user's ask and answers, 2026-12-08): a
+  // combat of its own on the same scene, a Princess at a time added by the GM. Her player's client asks;
+  // the GM's does not while her player is on.
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'initiative-prompt', true))
+  const ASK = '.application.pc-initiative-ask'
+  const asking = page => page.evaluate((sel) => [...document.querySelectorAll(sel)].map(d => d.querySelector('.pc-callout')?.textContent ?? ''), ASK)
+  const prompt = await gm.evaluate(async ({ sceneId, tag, playerId }) => {
+    const scene = game.scenes.get(sceneId)
+    const combat = await CONFIG.Combat.documentClass.create({ scene: sceneId })
+    const actors = {}
+    for (const [key, owned, x] of [['AskOne', true, 100], ['AskTwo', true, 200], ['AskThree', true, 300], ['AskFour', true, 400], ['AskAway', false, 500], ['AskShy', true, 600], ['AskDone', true, 700], ['AskOff', true, 800]]) {
+      const a = await CONFIG.Actor.documentClass.create({ name: `${tag} ${key}`, type: 'character', system: { virtues: { wits: { value: 12 } } }, ...(owned ? { ownership: { default: 0, [playerId]: 3 } } : {}), prototypeToken: { disposition: 1 } })
+      const [t] = await scene.createEmbeddedDocuments('Token', [await a.getTokenDocument({ x, y: 400 })])
+      actors[key] = { actorId: a.id, tokenId: t.id, sceneId }
+    }
+    const foe = await CONFIG.Actor.documentClass.create({ name: `${tag} AskFoe`, type: 'npc', system: { save: { value: 10 } }, prototypeToken: { disposition: -1 } })
+    const [ft] = await scene.createEmbeddedDocuments('Token', [await foe.getTokenDocument({ x: 900, y: 400 })])
+    actors.AskFoe = { actorId: foe.id, tokenId: ft.id, sceneId }
+    return { combatId: combat.id, actors }
+  }, { sceneId: made.sceneId, tag, playerId: player.id })
+  p.cleanup(() => gm.evaluate((id) => game.combats.get(id)?.delete(), prompt.combatId))
+  const add = (keys, extra = {}) => gm.evaluate(async ({ combatId, specs }) => {
+    const made = await game.combats.get(combatId).createEmbeddedDocuments('Combatant', specs)
+    return made.map(c => c.id)
+  }, { combatId: prompt.combatId, specs: keys.map(k => ({ ...prompt.actors[k], ...(extra[k] ?? {}) })) })
+  const initiativeOf = id => gm.evaluate(({ combatId, id }) => game.combats.get(combatId)?.combatants.get(id)?.initiative ?? null, { combatId: prompt.combatId, id })
+  const named = (texts, ...keys) => texts.length === 1 && keys.every(k => texts[0].includes(`${tag} ${k}`))
+
+  // Roll: her initiative rolled on her client (a 10 against WITS 12 succeeds), its card posted, the window closed.
+  const [oneId] = await add(['AskOne'])
+  const askedOne = await until(pl, (sel) => document.querySelectorAll(sel).length > 0, ASK, { timeout: 10000 })
+  const oneTexts = await asking(pl)
+  const gmQuiet = await asking(gm)
+  const rolledOne = await withDice(pl, 0.5, async () => {
+    await pl.locator(`${ASK} button[data-action="roll"]`).first().click()
+    return until(gm, ({ combatId, id }) => game.combats.get(combatId)?.combatants.get(id)?.initiative === 1, { combatId: prompt.combatId, id: oneId }, { timeout: 10000 })
+  })
+  const oneCard = await until(gm, (actorId) => game.messages.contents.some(m => m.getFlag('pumpkin-coach', 'card')?.name === 'initiative' && m.speaker?.actor === actorId), prompt.actors.AskOne.actorId, { timeout: 8000 })
+  const oneGone = await until(pl, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
+  p.check(Boolean(askedOne) && named(oneTexts, 'AskOne') && gmQuiet.length === 0 && Boolean(rolledOne) && Boolean(oneCard) && Boolean(oneGone),
+    'a Princess added to a combat asks her player alone; Roll rolls her initiative, posts its card and closes the window', { oneTexts, gm: gmQuiet.length, rolled: Boolean(rolledOne), card: Boolean(oneCard), gone: Boolean(oneGone) })
+
+  // Later: the window closes and she stays unrolled, under the tracker's roll button.
+  const [twoId] = await add(['AskTwo'])
+  await until(pl, (sel) => document.querySelectorAll(sel).length > 0, ASK, { timeout: 10000 })
+  await pl.locator(`${ASK} button[data-action="later"]`).first().click()
+  const twoGone = await until(pl, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
+  await pl.waitForTimeout(scaled(500))
+  const twoInit = await initiativeOf(twoId)
+  p.check(Boolean(twoGone) && twoInit === null, 'Later closes the window and leaves her unrolled', { gone: Boolean(twoGone), initiative: twoInit })
+
+  // Two added together: one window naming both; the GM's Roll All closes it.
+  const pairIds = await add(['AskThree', 'AskFour'])
+  const pairAsked = await until(pl, (sel) => document.querySelectorAll(sel).length > 0, ASK, { timeout: 10000 })
+  await pl.waitForTimeout(scaled(600))
+  const pairTexts = await asking(pl)
+  await withDice(gm, 0.5, () => gm.evaluate((id) => game.combats.get(id).rollAll(), prompt.combatId))
+  const pairGone = await until(pl, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
+  const pairInit = await Promise.all(pairIds.map(initiativeOf))
+  p.check(Boolean(pairAsked) && named(pairTexts, 'AskThree', 'AskFour') && Boolean(pairGone) && pairInit.every(i => i === 1),
+    "two Princesses added together are asked about in one window, which the GM's Roll All closes", { pairTexts, gone: Boolean(pairGone), pairInit })
+
+  // Her players all away: the active GM is asked, and the player is not.
+  await add(['AskAway'])
+  const awayAsked = await until(gm, (sel) => document.querySelectorAll(sel).length > 0, ASK, { timeout: 10000 })
+  const awayTexts = await asking(gm)
+  const awayPlayer = await asking(pl)
+  await gm.locator(`${ASK} button[data-action="later"]`).first().click()
+  await until(gm, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
+  p.check(Boolean(awayAsked) && named(awayTexts, 'AskAway') && awayPlayer.length === 0,
+    'a Princess none of whose players is on asks the GM, and nobody else', { awayTexts, player: awayPlayer.length })
+
+  // Nobody is asked about an NPC, a hidden combatant or one already rolled.
+  await add(['AskFoe', 'AskShy', 'AskDone'], { AskShy: { hidden: true }, AskDone: { initiative: 1 } })
+  await pl.waitForTimeout(scaled(1500))
+  const quiet = { player: (await asking(pl)).length, gm: (await asking(gm)).length }
+  p.check(quiet.player === 0 && quiet.gm === 0, 'an NPC, a hidden combatant and one already rolled ask nobody', quiet)
+
+  // The setting off: nobody is asked.
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'initiative-prompt', false))
+  await add(['AskOff'])
+  await pl.waitForTimeout(scaled(1500))
+  const off = { player: (await asking(pl)).length, gm: (await asking(gm)).length }
+  p.check(off.player === 0 && off.gm === 0, 'with the setting off, a Princess added to a combat asks nobody', off)
   await pl.waitForTimeout(scaled(200))
 } catch (err) {
   await p.threw(err)

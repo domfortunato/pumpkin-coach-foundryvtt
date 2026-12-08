@@ -598,6 +598,8 @@ try {
       await ui.combat.render()
     }, keptCombat)
     p.cleanup(trackerBack)
+    // No window asking for her initiative over the dashboard (combat/initiative-prompt.mjs; dev:combat checks it).
+    await forceSetting(p, page, 'initiative-prompt', false)
     const combatId = await page.evaluate(async (f) => {
       const combat = await CONFIG.Combat.documentClass.create({ scene: f.scene })
       const boat = (t, more = {}) => ({ actorId: f.npc, tokenId: t.id, sceneId: f.scene, ...more })

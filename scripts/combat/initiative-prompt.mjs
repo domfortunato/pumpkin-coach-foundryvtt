@@ -1,0 +1,130 @@
+/* global foundry, game, Hooks */
+/**
+ * A Princess added to a combat asks to roll her initiative (the user's ask and answers, 2026-12-08;
+ * docs/design.md, The combat tracker). Air Bladder has no such prompt, so this is the system's own,
+ * built on the tracker's roll (combat.mjs PumpkinCombat#rollInitiative: her WITS test, its Ailment, the
+ * curse that puts her first, two Actions on a 1, her side and its card).
+ *
+ * Who is asked (initiative-rules.mjs initiativeAsks): her players who are on, each on their own client,
+ * or the active GM when none of them is on; never about a combatant already rolled or hidden from the
+ * players, nor about anyone who is not a Princess. Combatants made together (several tokens toggled at
+ * once, or a new combat with its combatants) are gathered for a moment and asked about in one window,
+ * whose Roll rolls them in one batch, as Roll All does. Later leaves the tracker's roll button. The
+ * window closes by itself once nobody it asks about is owed a roll any more (rolled from the tracker,
+ * by Roll All or by another of her players), or its combat is gone. The world setting
+ * `initiative-prompt`, on by default, switches it off.
+ */
+import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
+import { listOf } from '../i18n.mjs'
+import { ailmentHint } from '../sheet/damage.mjs'
+import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
+import { initiativeAsks, owedInitiative } from './initiative-rules.mjs'
+
+const L = key => game.i18n.localize(key)
+const F = (key, data) => game.i18n.format(key, data)
+
+const ICON = 'fa-solid fa-dice-d20'
+
+/** How long combatants made together are gathered before they are asked about (ms). */
+const GATHER_MS = 200
+
+/** The ids waiting to be asked about, by combat id, and the timer that asks. */
+const gathered = new Map()
+let gatherTimer = null
+
+/** The open prompts, by combat id: the window and the ids it asks about. */
+const open = new Map()
+
+/** The ids of the active users, not GMs, who own an actor. */
+const playersOf = actor => actor
+  ? game.users.filter(u => u.active && !u.isGM && actor.testUserPermission(u, 'OWNER')).map(u => u.id)
+  : []
+
+/** A combatant as initiativeAsks reads it. */
+const rowOf = combatant => ({
+  id: combatant.id,
+  type: combatant.actor?.type,
+  initiative: combatant.initiative,
+  hidden: combatant.hidden,
+  owners: playersOf(combatant.actor)
+})
+
+/** This client's user, as initiativeAsks reads it. */
+const me = () => ({ user: game.user.id, isGM: game.user.isGM, activeGM: game.user.isActiveGM })
+
+/** The ids of a combat's combatants still owed a roll, of those given. */
+const owedIn = (combat, ids) => owedInitiative(ids, combat?.combatants?.contents ?? [])
+
+/** A combatant joined a combat: gathered, if this client is to ask about it. */
+const onCreate = combatant => {
+  if (!game.settings.get(SYSTEM_ID, SETTINGS.initiativePrompt)) return
+  const combat = combatant.parent
+  if (!combat || !initiativeAsks([rowOf(combatant)], me()).length) return
+  if (!gathered.has(combat.id)) gathered.set(combat.id, new Set())
+  gathered.get(combat.id).add(combatant.id)
+  clearTimeout(gatherTimer)
+  gatherTimer = setTimeout(askGathered, GATHER_MS)
+}
+
+/** Ask about what was gathered, one window for each combat (an open one is replaced, with its ids kept). */
+const askGathered = () => {
+  gatherTimer = null
+  for (const [combatId, ids] of [...gathered]) {
+    gathered.delete(combatId)
+    const combat = game.combats.get(combatId)
+    const had = open.get(combatId)
+    const all = owedIn(combat, [...new Set([...(had?.ids ?? []), ...ids])])
+    if (!all.length) continue
+    if (had) {
+      open.delete(combatId)
+      had.dialog.close()
+    }
+    ask(combat, all)
+  }
+}
+
+/** The window for one combat's ids: Roll rolls those still owed, in one batch; Later leaves them. */
+const ask = async (combat, ids) => {
+  const combatants = ids.map(id => combat.combatants.get(id)).filter(Boolean)
+  if (!combatants.length) return
+  const entry = { ids, dialog: null }
+  const ailing = combatants.map(c => (c.actor ? ailmentHint(c.actor, ['wits']).html : '')).join('')
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: L('PUMPKINCOACH.Initiative.AskTitle'), icon: ICON },
+    classes: dialogClasses(combatants[0].actor, 'pc-initiative-ask'),
+    content: dialogLead(F('PUMPKINCOACH.Initiative.Ask', { names: listOf(combatants.map(c => c.name)) }), ICON) + ailing,
+    rejectClose: false,
+    buttons: [
+      { action: 'roll', label: 'PUMPKINCOACH.Initiative.AskRoll', icon: ICON, default: true },
+      { action: 'later', label: 'PUMPKINCOACH.Initiative.AskLater', icon: 'fa-solid fa-clock' }
+    ],
+    render: (_event, dialog) => {
+      entry.dialog = dialog
+      open.set(combat.id, entry)
+    }
+  }).finally(() => {
+    if (open.get(combat.id) === entry) open.delete(combat.id)
+  })
+  if (answer !== 'roll') return
+  const owed = owedIn(combat, ids)
+  if (owed.length) await combat.rollInitiative(owed)
+}
+
+/** A combat's prompt closes once nobody it asks about is owed a roll, or the combat is gone. */
+const recheck = combatId => {
+  const entry = open.get(combatId)
+  if (!entry) return
+  if (owedIn(game.combats.get(combatId), entry.ids).length) return
+  open.delete(combatId)
+  entry.dialog?.close()
+}
+
+/** The hooks, set at ready (main.mjs). */
+export const registerInitiativePrompt = () => {
+  Hooks.on('createCombatant', combatant => onCreate(combatant))
+  Hooks.on('updateCombatant', (combatant, change) => {
+    if ('initiative' in change) recheck(combatant.parent?.id)
+  })
+  Hooks.on('deleteCombatant', combatant => recheck(combatant.parent?.id))
+  Hooks.on('deleteCombat', combat => recheck(combat.id))
+}

@@ -184,6 +184,10 @@ export const registerSettings = () => {
       refreshDamagePage()
     }
   })
+  // A Princess added to a combat asks her player to roll initiative, or the active GM when none of her
+  // players is on (the user's ask and answers, 2026-12-08; combat/initiative-prompt.mjs). Read when a
+  // combatant is made, so nothing draws again.
+  toggle(SETTINGS.initiativePrompt, 'PUMPKINCOACH.Settings.InitiativePrompt', 'PUMPKINCOACH.Settings.InitiativePromptHint', { restricted: true })
   game.settings.registerMenu(SYSTEM_ID, 'import', {
     name: 'PUMPKINCOACH.Import.MenuName',
     label: 'PUMPKINCOACH.Import.MenuLabel',

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { SIDE_VALUE, arrivalSorts, compareCombatants, dropOrder, initiativeResult, initiativeSide, showsTwoActions, testsInitiative } from '../../scripts/combat/initiative-rules.mjs'
+import { SIDE_VALUE, arrivalSorts, compareCombatants, dropOrder, initiativeAsks, initiativeResult, initiativeSide, owedInitiative, showsTwoActions, testsInitiative } from '../../scripts/combat/initiative-rules.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 import { CURSE_ACTS_FIRST } from '../../scripts/sheet/cursed.mjs'
 import { d20Outcome } from '../../scripts/sheet/attack.mjs'
@@ -137,5 +137,37 @@ describe('the initiative card', () => {
   test('wears her badges, as every card of a roll she makes', () => {
     const cursed = [{ row: 11, name: 'Jumpy Kettle', tip: 'It whistles.' }]
     expect(cardView('initiative', { virtue: 'wits', value: 12, total: 4, success: true, natural: null, mode: 'normal', cursed }, i18n).badges).toHaveLength(1)
+  })
+})
+
+describe('asking for initiative as a Princess joins a combat', () => {
+  const rows = [
+    { id: 'clem', type: 'character', initiative: null, hidden: false, owners: ['pat'] },
+    { id: 'apri', type: 'character', initiative: null, hidden: false, owners: ['pat', 'sam'] },
+    { id: 'away', type: 'character', initiative: null, hidden: false, owners: [] },
+    { id: 'done', type: 'character', initiative: 1, hidden: false, owners: ['pat'] },
+    { id: 'zero', type: 'character', initiative: 0, hidden: false, owners: ['pat'] },
+    { id: 'shy', type: 'character', initiative: null, hidden: true, owners: ['pat'] },
+    { id: 'jug', type: 'npc', initiative: null, hidden: false, owners: [] },
+    { id: 'pal', type: 'npc', initiative: null, hidden: false, owners: ['pat'] }
+  ]
+
+  test('her players who are on are asked, each about their own Princesses not yet rolled and not hidden', () => {
+    expect(initiativeAsks(rows, { user: 'pat' })).toEqual(['clem', 'apri'])
+    expect(initiativeAsks(rows, { user: 'sam' })).toEqual(['apri'])
+    expect(initiativeAsks(rows, { user: 'kim' })).toEqual([])
+  })
+
+  test('the active GM is asked only about a Princess none of whose players is on; another GM about none', () => {
+    expect(initiativeAsks(rows, { user: 'gm', isGM: true, activeGM: true })).toEqual(['away'])
+    expect(initiativeAsks(rows, { user: 'gm2', isGM: true, activeGM: false })).toEqual([])
+    expect(initiativeAsks()).toEqual([])
+  })
+
+  test('a prompt is still owed for those not yet rolled and still in the combat', () => {
+    const now = [{ id: 'clem', initiative: null }, { id: 'apri', initiative: -1 }]
+    expect(owedInitiative(['clem', 'apri', 'gone'], now)).toEqual(['clem'])
+    expect(owedInitiative(['apri'], now)).toEqual([])
+    expect(owedInitiative()).toEqual([])
   })
 })

@@ -63,7 +63,9 @@
       "Encumbrance": "Encumbrance",
       "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused.",
       "Damage": "Damage and Wounds",
-      "DamageHint": "The Game Master applies a damage roll from its card (an attack that hit among them) or the dashboard's Damage page, to Princesses or to other characters' tokens on the scene viewed: Armor comes off, Heart Points drop, and a Princess who falls to 0, however it happens, has her player and you asked to roll on your Wounded table, with the Ailment or Trauma its row brings marked and the wound listed on her sheet. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, an Ailment sets its Virtue's tests to disadvantage, and a Mishap's card has buttons for what it asks."
+      "DamageHint": "The Game Master applies a damage roll from its card (an attack that hit among them) or the dashboard's Damage page, to Princesses or to other characters' tokens on the scene viewed: Armor comes off, Heart Points drop, and a Princess who falls to 0, however it happens, has her player and you asked to roll on your Wounded table, with the Ailment or Trauma its row brings marked and the wound listed on her sheet. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, an Ailment sets its Virtue's tests to disadvantage, and a Mishap's card has buttons for what it asks.",
+      "InitiativePrompt": "Ask for initiative when a Princess joins a combat",
+      "InitiativePromptHint": "When a Princess who hasn't rolled is added to a combat, her player is asked to roll her initiative, or you are when none of her players is logged in. Princesses added together are asked about in one window, and it closes by itself once they are rolled some other way."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -1321,7 +1323,11 @@
       "ActFirst": "Act first",
       "EnemiesHeader": "Enemies",
       "ActLast": "Act last",
-      "DragSide": "Changing sides takes a new initiative roll, not a drag: move a combatant only within its own side."
+      "DragSide": "Changing sides takes a new initiative roll, not a drag: move a combatant only within its own side.",
+      "AskTitle": "Roll initiative",
+      "Ask": "{names} joined the fight. Roll initiative now? It is a WITS test: a success acts ahead of the enemies, a failure behind them.",
+      "AskRoll": "Roll",
+      "AskLater": "Later"
     }
   },
   "TYPES": {

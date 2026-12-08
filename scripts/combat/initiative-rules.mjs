@@ -44,6 +44,33 @@ export const initiativeSide = initiative => {
 export const testsInitiative = ({ type, disposition } = {}, friendly = 1) => type === 'character' || (disposition ?? 0) === friendly
 
 /**
+ * The combatants this client asks to roll initiative as they join a combat (the user's ask and answers,
+ * 2026-12-08; combat/initiative-prompt.mjs): a Princess not yet rolled and not hidden from the players.
+ * Her players who are on are asked, each on their own client; when none is on, the active GM is. A
+ * companion on a friendly token tests the SAVE, which is the GM's to roll from the tracker, so it asks
+ * nobody.
+ * @param {{ id: string, type?: string, initiative?: ?number, hidden?: boolean, owners?: string[] }[]} combatants
+ *   `owners`: the ids of the active users, not GMs, who own her actor
+ * @param {{ user: string, isGM?: boolean, activeGM?: boolean }} me  this client's user
+ * @returns {string[]}  the ids asked about here
+ */
+export const initiativeAsks = (combatants = [], { user, isGM = false, activeGM = false } = {}) => combatants
+  .filter(c => c?.type === 'character' && !Number.isFinite(c.initiative) && !c.hidden)
+  .filter(c => (c.owners?.length ? !isGM && c.owners.includes(user) : isGM && activeGM))
+  .map(c => c.id)
+
+/**
+ * Of the ids a prompt asks about, those still owed a roll: still in the combat and not yet rolled. The
+ * prompt closes when none is left (rolled from the tracker, by Roll All or by another of her players).
+ * @param {string[]} ids
+ * @param {{ id: string, initiative?: ?number }[]} combatants  the combat's combatants as they stand
+ */
+export const owedInitiative = (ids = [], combatants = []) => {
+  const now = new Map(combatants.map(c => [c.id, c]))
+  return ids.filter(id => now.has(id) && !Number.isFinite(now.get(id).initiative))
+}
+
+/**
  * What an initiative test decides: `side` and its stored `initiative`, and `twoActions` on a natural 1.
  * `outcome` is the d20's (attack.mjs d20Outcome: a 1 always succeeds, a 20 always fails). With `curse`
  * she has the curse that puts her first, so no roll is made and she acts first (the user's pick,

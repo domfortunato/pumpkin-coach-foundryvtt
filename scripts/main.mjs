@@ -50,6 +50,7 @@ import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
 import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 import { registerSettings } from './settings.mjs'
 import { registerCombat, registerCombatOrderGuard } from './combat/combat.mjs'
+import { registerInitiativePrompt } from './combat/initiative-prompt.mjs'
 
 /** A button at the foot of a sidebar directory, replacing an earlier one of the same class. */
 const footerButton = (html, className, icon, label, onClick) => {
@@ -137,6 +138,8 @@ Hooks.once('init', () => {
 Hooks.once('ready', () => {
   // After Dice So Nice's own tracker hook, registered at init, so the tracker's order has the last word (combat/combat.mjs).
   registerCombatOrderGuard()
+  // A Princess added to a combat asks her player, or the active GM, to roll initiative (combat/initiative-prompt.mjs).
+  registerInitiativePrompt()
   // The active GM gives the armor of Princesses made before 2026-12-02 its Armor, once (data/armor-upgrade.mjs).
   upgradeArmor()
     .then(() => upgradeShields())

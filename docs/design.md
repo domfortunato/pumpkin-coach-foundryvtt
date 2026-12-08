@@ -2891,6 +2891,17 @@ nothing. The reasons where it differs or chooses:
   holds. A player who
   owns a combatant may write its initiative and flags from the console, as core allows its owner: the
   GM-only drag is a gesture, not a wall (Air Bladder's accepted deviation).
+- **A Princess added to a combat asks for her initiative** (the user's ask and answers, 2026-12-08;
+  `combat/initiative-prompt.mjs`, pure `initiativeAsks` and `owedInitiative`). Air Bladder has no such
+  prompt, so this is the system's own, on the tracker's roll. A Princess not yet rolled asks her
+  players who are on, each on their own client (two who own her are both asked, and the first to roll
+  closes the other's window); when none of them is on, the active GM is asked, so a second GM never
+  is. Not a hidden combatant (the GM is keeping it secret), and not a companion on a friendly token,
+  whose SAVE is the GM's to roll. Combatants made together are gathered for a moment and asked about
+  in one window, whose Roll rolls them in one batch as Roll All does; Later leaves the tracker's roll
+  button. The window closes by itself once nobody it asks about is owed a roll (`updateCombatant`,
+  `deleteCombatant`, `deleteCombat`). The world setting `initiative-prompt`, on by default (the
+  user's answer), switches it off.
 - **A combatant's own roll goes through its combat's** (`PumpkinCombatant`, an addition to the port):
   core's `Combatant#rollInitiative` writes the bare d20 total, which would read as acting first. Core's
   tracker never calls it, but a macro or a module may.

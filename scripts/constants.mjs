@@ -66,7 +66,9 @@ export const SETTINGS = {
   /** Each Game Master's own theme for the dashboard, picked at its foot (sheet/theme.mjs dashboardTheme). */
   dashboardTheme: 'dashboard-theme',
   /** Damage and Wounds (sheet/damage.mjs): damage applied from its card, the Wounded roll, healing, first aid, the Ailments' disadvantage. */
-  damage: 'damage'
+  damage: 'damage',
+  /** A Princess added to a combat asks her player to roll initiative (combat/initiative-prompt.mjs). */
+  initiativePrompt: 'initiative-prompt'
 }
 
 /**
