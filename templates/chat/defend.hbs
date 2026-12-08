@@ -1,0 +1,18 @@
+{{!-- A test asked for before the damage (scripts/sheet/defend.mjs; the dashboard's Damage page, Ask for a test
+      first): what it is from, the test, the dice and what a success does, then a row for each target, named,
+      with their state, their natural 1 or 20 as a chip, and what they took once dealt with. defend.mjs adds each
+      row's Test button for its owner and the GMs, and the GM's Roll the SAVEs and Apply damage, after the card
+      is drawn. --}}
+<div class="pc-chat pc-chat-defend">
+  <h3 class="pc-chat-title"><i class="fa-solid fa-shield-halved" inert></i> {{title}}</h3>
+  {{#each lines}}<p class="pc-chat-line">{{this}}</p>{{/each}}
+  <ul class="pc-defend-rows">
+    {{#each rows}}
+    <li class="pc-defend-row pc-defend-{{state}}" data-target="{{id}}">
+      <span class="pc-defend-name">{{name}}</span>
+      <span class="pc-defend-status">{{status}}{{#if crit}} <span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span>{{/if}}</span>
+      {{#if took}}<span class="pc-defend-took">{{took}}</span>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+</div>

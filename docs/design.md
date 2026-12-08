@@ -2440,6 +2440,48 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   actor's uuid (`hpQueue`), so a token's hits queue apart from those on its sidebar actor. Undo,
   for the GM, puts their Heart Points back (Undo on a card, Who is trusted). Healing and first aid stay a
   Princess's.
+- **Ask for a test first** (the user's ask, 2026-12-08: the GM's dashboard should both apply damage
+  directly and prompt for a test, with targets, a source, the Virtue, half damage on a success, and one
+  roll or one each). Air Bladder has no such flow, so this one is built from Pumpkin Coach's own parts
+  (`sheet/defend.mjs`). **The book's order** (core book, printed pages): no roll to hit; a Princess tests
+  to avoid the harm and the GM rolls the damage on a failure (p.50); GRACE for blows, breath and traps,
+  RESOLVE or WITS for some others, a spell naming its own (p.50, 54-57, 72, 91); anyone not a Princess
+  tests their one SAVE (p.54, 64); a success avoids an ordinary attack (p.50), but some blasts and
+  breaths take half on one (p.17, 21, 57, 72); a natural 20 on the defence ignores her Armor (p.51).
+  - **The Damage page** gains When (Apply at once, today's flow, or Ask for a test first), Test (GRACE
+    to start, as the book's attacks; RESOLVE, WITS; shown only for a test), On a success (no damage to
+    start, or half; only for a test) and Damage roll (one for all, today's, or one for each, in both
+    modes). The button's words follow When. They are fields of the part drawn once and patched, so they
+    keep their values as the list changes.
+  - **Ask posts one defend card**, spoken by the GM's name as the damage card, **public whatever the
+    chat mode** (the maintainer's pick: everyone sees it, as attack cards), with a row for each target
+    ticked: waiting, then passed or failed (the total against the Virtue, a natural 1 or 20 chip), then
+    what they took. A row's Test is shown to her owner and the GMs: hers rolls `virtueTest` with its
+    dialog, so Ailments and advantage work as on her sheet; anyone else's is the GM's, through
+    `saveTest`'s dialog, and **Roll the SAVEs** rolls every waiting one plainly with no dialog, as
+    initiative does.
+  - **How a result reaches the card:** the test posts its ordinary test card, tagged `defend: { card,
+    target }`, and the active GM's client reads each tagged card as it is made (`createChatMessage`)
+    onto its row, in the card's queue. No query is needed and no player writes the GM's card. A
+    Princess's tagged test is posted public too, so the GM's client receives it whatever her player's
+    chat mode. A test is taken only from a card its author owns her for (`authorOwns`), of the card's
+    Virtue; another character's only as a GM's SAVE. **A row keeps its first test**, then only that
+    same roll with more Heart Dice on it (`keptResult`): a friend's Heart Die reposts the test card,
+    tag and all, so a help that turns a failure updates the row before Apply. Tests made while no GM
+    was here are read the first time the active GM's client draws the card that session.
+  - **Apply (the GM, once the tests are in;** the maintainer's pick over each failure landing by
+    itself, so a friend's help can land first) deals with every row tested and not yet dealt with. The
+    damage is rolled then, as the book orders it: one roll, kept on the card for a later Apply, or one
+    for each row a hit reaches, all on one damage card stamped with who took what. A failure takes it
+    all, past her Armor on a natural 20; a success takes **half, rounded down, then Armor** (the
+    maintainer's picks; the book says neither), or nothing. Each is `applyDamage` as before (Armor, the
+    Wounded prompt, Trauma, her card), all in one Undo with the card's rows. **Waiting rows stay
+    waiting**, so Apply can be pressed again once they test; each row is hit once.
+  - **Source stays free text** (no attacker picker: not asked for).
+  - **Apply at once with One roll for each:** every ticked target has a roll of their own, named on the
+    one damage card, and takes it (`applyDamageCard` with an amount for each); it needs someone ticked.
+  - Unchanged: the folds, Tick selected tokens, Physical and Ignores Armor (which the card passes on),
+    GM only, and nothing at all while Damage and Wounds is off.
 - **A fall to 0 asks her owner and the GM to roll Wounded** (the user's ruling, 2026-12-07; until
   then only the GM's Apply damage rolled it, by itself, so a fall from the sheet's bar, a typed number
   or a token's bar rolled nothing). Every fall from above 0 to 0, by any write, owes the roll:

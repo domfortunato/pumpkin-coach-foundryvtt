@@ -10,6 +10,8 @@
 - **The printed Virtue names are larger and bold.**
 - **The printed sheet leaves out the Special Abilities above her level.**
 - The printed level line shrinks to fit instead of being cut short.
+- **Ask for a test before the damage.** The dashboard's Damage page can ask everyone ticked for a test first: GRACE, RESOLVE or WITS for the Princesses, and their Save for anyone else. One card, seen by everyone, has a row for each target with a Test button for whoever plays them; the Game Master's Roll the Saves rolls every other character's at once. Apply damage then rolls the damage and hits each target who has tested: a failure takes it all, past her Armor on a natural 20, and a success takes nothing or half (rounded down), as you chose. A friend's Heart Die that turns her test is counted. Anyone still waiting is dealt with by pressing Apply again once they test.
+- **One damage roll for each target**, if you prefer it, whether the damage is applied at once or after a test.
 
 ## 0.4.0 (2026-12-08)
 

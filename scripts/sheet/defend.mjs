@@ -1,0 +1,296 @@
+/* global CONFIG, CSS, Roll, document, game, ui */
+/**
+ * A test before the damage (the user's ask, 2026-12-08; docs/design.md, Damage and Wounds: Ask for a
+ * test first). The core book has no roll to hit: a Princess tests to avoid the harm, GRACE against a
+ * blow, and anyone else tests their SAVE; the damage is rolled on a failure. The dashboard's Damage page
+ * asks the targets ticked for that test with one card, seen by everyone, a row for each: a Test button
+ * for her owner and the GMs (another character's is the GM's, and Roll the SAVEs rolls them all), then
+ * the result. The test is the ordinary test card (rolls.mjs), tagged with this card and the row; the
+ * active GM's client reads each tagged test as it lands onto its row, so a player never writes the GM's
+ * card, and a friend's Heart Die that turns the test is read too, since the help posts the test again,
+ * tag and all. The GM's Apply rolls the damage then, as the book orders it: one roll for all, kept for a
+ * later Apply, or one for each; a failure takes it all, past her Armor on a natural 20, and a success
+ * half, rounded down, or none, as the card asked. Each target is dealt with once, through applyDamage.
+ */
+import { FLAG_SCOPE } from '../constants.mjs'
+import { serial } from '../serial.mjs'
+import { withUndo } from '../chat/undo.mjs'
+import { helpedOutcome } from './heart-help.mjs'
+import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, keptResult } from './damage-rules.mjs'
+import { DAMAGE_APPLIED, applyDamage, authorOwns, control, damageOn, gmSpeaker, postDamageRolls, stamp } from './damage.mjs'
+import { damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
+import { postedCard } from './roll-cards.mjs'
+import { saveTest, virtueTest } from './rolls.mjs'
+
+const L = k => game.i18n.localize(k)
+const F = (k, d) => game.i18n.format(k, d)
+
+/** The card's name in its flag (roll-cards.mjs), and the tag a test asked for by it carries. */
+export const DEFEND_CARD = 'defend'
+export const DEFEND_TAG = 'defend'
+
+/** The defend card's facts (its card flag's data), or null for any other message. */
+const dataOf = message => {
+  const card = message?.getFlag?.(FLAG_SCOPE, 'card')
+  return card?.name === DEFEND_CARD && card.data ? card.data : null
+}
+
+/** A row's own name, as the Damage page's list gives it (a token's copy numbered). */
+const nameOf = (names, id, target) => names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
+
+/**
+ * Ask the targets ticked (`ids`, the Damage page's tick values) for a test before the damage: one card,
+ * spoken by the Game Master as the damage card is, and public whatever the chat mode, so each player
+ * sees her Test button. The GM's alone; nothing while Damage and Wounds is off. The formula is checked
+ * now and rolled at Apply.
+ * @returns {Promise<ChatMessage|null>}
+ */
+export const askDefend = async ({ source = '', formula = '', ids = [], virtue = 'grace', onSuccess = 'none', each = false, physical = true, ignoreArmor = false } = {}) => {
+  if (!damageOn()) return null
+  if (!game.user.isGM) {
+    ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
+    return null
+  }
+  const dice = String(formula ?? '').trim()
+  if (!dice || !Roll.validate(dice)) {
+    ui.notifications.warn('PUMPKINCOACH.Damage.BadFormula', { localize: true })
+    return null
+  }
+  const names = targetNames(damageTargetsNow())
+  const targets = []
+  for (const id of new Set(ids)) {
+    const target = damageTargetOf(id)
+    if (target) targets.push({ id, name: nameOf(names, id, target), princess: target.actor.type === 'character', result: null, hit: null })
+  }
+  if (!targets.length) {
+    ui.notifications.warn('PUMPKINCOACH.Defend.NeedTargets', { localize: true })
+    return null
+  }
+  const data = {
+    source: String(source ?? '').trim(),
+    formula: dice,
+    virtue: DEFEND_VIRTUES.includes(virtue) ? virtue : DEFEND_VIRTUES[0],
+    onSuccess: ON_SUCCESS.includes(onSuccess) ? onSuccess : ON_SUCCESS[0],
+    each: Boolean(each),
+    physical: Boolean(physical),
+    ignoreArmor: Boolean(ignoreArmor),
+    rolled: null,
+    targets
+  }
+  const { html, flag } = await postedCard(DEFEND_CARD, data)
+  return CONFIG.ChatMessage.documentClass.create({ author: game.user.id, speaker: gmSpeaker(), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
+}
+
+/** Whether this user may roll a row's test: a Princess's for her owner or a GM, anyone else's for a GM. */
+const mayTest = row => {
+  if (!row.princess) return game.user.isGM
+  return Boolean(damageTargetOf(row.id)?.actor?.isOwner)
+}
+
+/** Roll a row's test from the card: hers through the Virtue test's dialog, anyone else's SAVE through its own. */
+const testRow = async (message, id) => {
+  const data = dataOf(game.messages.get(message.id))
+  const row = data?.targets?.find(t => t.id === id)
+  if (!row || defendState(row) !== 'waiting' || !damageOn()) return null
+  const target = damageTargetOf(id)
+  if (!target) return null
+  const defend = { card: message.id, target: id }
+  if (row.princess && target.actor.type === 'character') return virtueTest(target.actor, data.virtue, { defend })
+  if (!row.princess && game.user.isGM) return saveTest(target.actor, { defend })
+  return null
+}
+
+/** The GM's Roll the SAVEs: every waiting row that is not a Princess's, plainly, with no dialog, as initiative rolls them. */
+export const rollSaves = async message => {
+  if (!damageOn() || !game.user.isGM) return
+  const data = dataOf(game.messages.get(message.id))
+  for (const row of data?.targets ?? []) {
+    if (row.princess || defendState(row) !== 'waiting') continue
+    const target = damageTargetOf(row.id)
+    if (target) await saveTest(target.actor, { mode: 'normal', defend: { card: message.id, target: row.id } })
+  }
+}
+
+/**
+ * A tagged test card's facts for its row, or null when it is not that row's test: hers is a test of the
+ * card's Virtue by her, from a card its author owns her for (damage.mjs authorOwns: a speaker is the
+ * author's word); anyone else's is a SAVE from a GM's card. The outcome as it stands, friends' Heart Dice
+ * taken off (heart-help.mjs).
+ */
+const testFacts = (message, row, data) => {
+  const card = message?.getFlag?.(FLAG_SCOPE, 'card')
+  const facts = card?.name === 'virtue-test' ? card.data : null
+  const target = facts ? damageTargetOf(row.id) : null
+  if (!target) return null
+  if (row.princess) {
+    if (facts.virtue !== data.virtue || facts.actorId !== target.actor.id || !authorOwns(message, target.actor)) return null
+  } else if (facts.virtue !== 'save' || !message.author?.isGM) return null
+  const helps = Array.isArray(facts.helps) ? facts.helps : []
+  const outcome = helpedOutcome({ total: facts.total, value: facts.value, natural: facts.natural, helps })
+  return { success: outcome.success, natural: Number(facts.natural) || null, total: outcome.lowered, raw: Number(facts.total) || 0, value: Number(facts.value) || 0, helps: helps.length, testId: message.id }
+}
+
+/** Read a tagged test onto its row, in the card's queue (as Apply), when the row is to keep it (keptResult). */
+const recordTest = (tag, message) => serial(`defend:${tag.card}`, async () => {
+  const live = game.messages.get(tag.card)
+  const data = dataOf(live)
+  const i = data?.targets?.findIndex(t => t.id === tag.target) ?? -1
+  if (i < 0) return null
+  const row = data.targets[i]
+  const kept = keptResult(row.result, testFacts(message, row, data), { hit: Boolean(row.hit) })
+  if (!kept) return null
+  const targets = data.targets.map((t, j) => j === i ? { ...t, result: kept } : t)
+  return live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets })
+})
+
+/**
+ * A message made (the `createChatMessage` hook, on every client): a test tagged by a defend card is read
+ * onto its row by the active GM's client alone, so one client writes the card.
+ */
+export const onDefendTest = message => {
+  const tag = message?.getFlag?.(FLAG_SCOPE, DEFEND_TAG)
+  if (!tag?.card || !tag.target || !game.users.activeGM?.isSelf) return
+  recordTest(tag, message).catch(err => console.warn('Pumpkin Coach | a test could not be read onto its defend card', err))
+}
+
+/**
+ * Tests made while no GM was here, read onto the card the first time the active GM's client draws it
+ * this session, in the log's order: the first of a row is kept, and a later help on it.
+ */
+const caughtUp = new Set()
+const catchUp = message => {
+  if (caughtUp.has(message.id)) return
+  caughtUp.add(message.id)
+  for (const m of game.messages.filter(x => x.getFlag(FLAG_SCOPE, DEFEND_TAG)?.card === message.id)) {
+    recordTest(m.getFlag(FLAG_SCOPE, DEFEND_TAG), m).catch(err => console.warn('Pumpkin Coach | a test could not be read onto its defend card', err))
+  }
+}
+
+/** The cards whose Apply is under way on this client: a second click meanwhile does nothing. */
+const applying = new Set()
+
+/**
+ * The GM's Apply on a defend card: every row tested and not yet dealt with. The damage is rolled now,
+ * once and kept for a later Apply, or once for each row a hit reaches (its dice on one damage card,
+ * stamped with who took what, so it has no Apply of its own); then each row's hit, as defendHit says,
+ * through applyDamage (Armor, the Wounded prompt, Trauma, her card). One Undo for it all, the card's
+ * rows with it. Waiting rows wait for a later Apply.
+ * @returns {Promise<object[]>} what landed, one for each hit
+ */
+export const applyDefend = async message => {
+  if (!damageOn()) return []
+  if (!game.user.isGM) {
+    ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
+    return []
+  }
+  if (applying.has(message.id)) return []
+  applying.add(message.id)
+  try {
+    return await serial(`defend:${message.id}`, () => withUndo(async () => {
+      const live = game.messages.get(message.id)
+      const data = dataOf(live)
+      if (!data) return []
+      const { now, dice } = defendPending(data.targets, data.onSuccess)
+      if (!now.length) {
+        ui.notifications.info('PUMPKINCOACH.Defend.NoneTested', { localize: true })
+        return []
+      }
+      let shared = data.rolled ?? null
+      const own = new Map()
+      const rolls = []
+      const each = []
+      if (dice.length && data.each) {
+        for (const row of dice) {
+          const roll = await new Roll(data.formula).evaluate()
+          own.set(row.id, roll.total)
+          rolls.push(roll)
+          each.push({ name: row.name, total: roll.total })
+        }
+      } else if (dice.length && shared == null) {
+        const roll = await new Roll(data.formula).evaluate()
+        shared = roll.total
+        rolls.push(roll)
+      }
+      // The dice first, so they are seen before what they did; stamped at once, so no Apply shows on them.
+      const diceCard = rolls.length ? await postDamageRolls(rolls, { source: data.source, each, flags: { [DAMAGE_APPLIED]: { applied: [] } } }) : null
+      const names = targetNames(damageTargetsNow())
+      const applied = []
+      const targets = data.targets.map(t => ({ ...t }))
+      for (const row of targets) {
+        if (!row.result || row.hit) continue
+        const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
+        if (plan.avoided) {
+          row.hit = { avoided: true, taken: 0 }
+          continue
+        }
+        const target = damageTargetOf(row.id)
+        if (!target) {
+          row.hit = { gone: true, taken: 0 }
+          continue
+        }
+        const name = nameOf(names, row.id, target) || row.name
+        const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
+        row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
+        applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
+      }
+      if (diceCard) await diceCard.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+      if (game.messages.has(message.id)) {
+        await live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets, [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared })
+      }
+      return applied
+    }))
+  } finally {
+    applying.delete(message.id)
+  }
+}
+
+/**
+ * A defend card, drawn (the `renderChatMessageHTML` hook, after roll-cards.mjs draws it again from its
+ * facts): each waiting row's Test for whoever may roll it, and for the GMs Roll the SAVEs and Apply
+ * damage while they have work; once every row is dealt with, a line says so. Nothing while Damage and
+ * Wounds is off.
+ */
+export const bindDefendCard = (message, html) => {
+  if (!damageOn()) return
+  const data = dataOf(message)
+  const box = html?.querySelector?.('.pc-chat.pc-chat-defend')
+  if (!data || !box || box.querySelector('.pc-card-control, .pc-card-applied')) return
+  const virtue = L(`PUMPKINCOACH.Sheet.Virtue.${data.virtue}`)
+  for (const row of data.targets ?? []) {
+    if (defendState(row) !== 'waiting' || !mayTest(row)) continue
+    const li = box.querySelector(`.pc-defend-row[data-target="${CSS.escape(row.id)}"]`)
+    if (!li) continue
+    const button = control('pc-defend-test', 'fa-solid fa-dice-d20', row.princess ? F('PUMPKINCOACH.Defend.Test', { virtue }) : L('PUMPKINCOACH.Defend.TestSave'))
+    button.addEventListener('click', () => {
+      button.disabled = true
+      testRow(message, row.id).catch(err => console.error('Pumpkin Coach | the test failed', err)).finally(() => { button.disabled = false })
+    })
+    li.append(button)
+  }
+  if ((data.targets ?? []).every(t => t.hit)) {
+    box.append(stamp(L('PUMPKINCOACH.Defend.AllDone')))
+    return
+  }
+  if (!game.user.isGM) return
+  if (game.users.activeGM?.isSelf) catchUp(message)
+  const foot = document.createElement('div')
+  foot.className = 'pc-defend-foot'
+  if ((data.targets ?? []).some(t => !t.princess && defendState(t) === 'waiting')) {
+    const saves = control('pc-defend-saves', 'fa-solid fa-dice-d20', L('PUMPKINCOACH.Defend.RollSaves'))
+    saves.addEventListener('click', () => {
+      saves.disabled = true
+      rollSaves(message).catch(err => console.error('Pumpkin Coach | the SAVEs failed', err)).finally(() => { saves.disabled = false })
+    })
+    foot.append(saves)
+  }
+  if (defendPending(data.targets, data.onSuccess).now.length) {
+    const apply = control('pc-defend-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Defend.Apply'))
+    apply.dataset.tooltipText = L('PUMPKINCOACH.Defend.ApplyTip')
+    apply.addEventListener('click', () => {
+      apply.disabled = true
+      applyDefend(message).catch(err => console.error('Pumpkin Coach | the damage could not be applied', err)).finally(() => { apply.disabled = false })
+    })
+    foot.append(apply)
+  }
+  if (foot.children.length) box.append(foot)
+}

@@ -247,3 +247,61 @@ export const damageTargetGroups = ({ princesses = [], tokens = [], combatants = 
   }
   return fighting.size ? [{ key: IN_COMBAT, path: null, party: false, combat: true, rows: [...fighting.values()] }, ...folds] : folds
 }
+
+/* -------------------------------------------- */
+/*  A test before the damage (sheet/defend.mjs)  */
+/* -------------------------------------------- */
+
+/** The Virtues a defend card may ask a Princess to test (GRACE first, the core book's against a blow); anyone else tests their SAVE. */
+export const DEFEND_VIRTUES = ['grace', 'resolve', 'wits']
+
+/** What a success on that test does: no damage (the core book's attacks) or half (its blasts and breath). */
+export const ON_SUCCESS = ['none', 'half']
+
+/** Half of a hit, rounded down (the maintainer's call, 2026-12-08: the book does not say). */
+export const halfDamage = n => Math.floor(whole(n) / 2)
+
+/**
+ * What a target's test makes of the damage rolled: a failure takes all of it, past her Armor on a
+ * natural 20 (the core book's Fighting page); a success takes half, rounded down, or nothing, as the
+ * card asked. Armor comes off what is dealt afterwards (damageTaken): half first, then Armor.
+ * @param {{success: boolean, natural?: number|null}} result
+ * @param {{amount: number, onSuccess?: string}} hit
+ * @returns {{amount: number, half: boolean, avoided: boolean, ignoreArmor: boolean}}
+ */
+export const defendHit = (result, { amount, onSuccess = 'none' } = {}) => {
+  if (result?.success) {
+    return onSuccess === 'half'
+      ? { amount: halfDamage(amount), half: true, avoided: false, ignoreArmor: false }
+      : { amount: 0, half: false, avoided: true, ignoreArmor: false }
+  }
+  return { amount: whole(amount), half: false, avoided: false, ignoreArmor: Number(result?.natural) === 20 }
+}
+
+/** The state of a row on a defend card: hit once dealt with, else passed or failed once tested, else waiting. */
+export const defendState = target => target?.hit ? 'hit' : target?.result ? (target.result.success ? 'passed' : 'failed') : 'waiting'
+
+/**
+ * The rows the next Apply deals with, `now` (tested, not yet dealt with), and of them `dice`, the
+ * ones whose hit needs the damage rolled: all but a success that takes nothing.
+ */
+export const defendPending = (targets, onSuccess) => {
+  const now = (Array.isArray(targets) ? targets : []).filter(t => t?.result && !t.hit)
+  return { now, dice: now.filter(t => !(t.result.success && onSuccess !== 'half')) }
+}
+
+/**
+ * The test a defend row keeps, or null to keep what it has. The first test for a row is kept; a later
+ * one only as the same roll with more friends' Heart Dice on it (heart-help-card.mjs posts the test
+ * again with the help: the same d20, a die more), and nothing once the row was dealt with. A second
+ * roll of the test is not taken: one test each.
+ * @param {object|null} kept  what the row has, { raw, natural, helps, ... }
+ * @param {object|null} incoming  the test card's facts, the same shape
+ * @param {{hit?: boolean}} [row]
+ */
+export const keptResult = (kept, incoming, { hit = false } = {}) => {
+  if (hit || !incoming) return null
+  if (!kept) return incoming
+  const sameRoll = Number(kept.raw) === Number(incoming.raw) && (Number(kept.natural) || null) === (Number(incoming.natural) || null)
+  return sameRoll && Number(incoming.helps) > Number(kept.helps) ? incoming : null
+}

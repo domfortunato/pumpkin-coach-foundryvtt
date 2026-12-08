@@ -28,6 +28,7 @@ import { MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts } from './sheet/damage.mjs'
+import { bindDefendCard, onDefendTest } from './sheet/defend.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
@@ -203,6 +204,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindDamageCard(message, html)
   // A Wounded prompt's Roll for her owner or a GM, while the roll is owed (sheet/damage.mjs).
   bindWoundPrompt(message, html)
+  // A defend card's Test buttons, and the GM's Roll the SAVEs and Apply damage (sheet/defend.mjs).
+  bindDefendCard(message, html)
   // A Mishap's follow-ups on a Gift Dice or spell card (sheet/mishap-card.mjs).
   bindMishapCard(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
@@ -217,6 +220,9 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   // The Game Master's Undo on a card that keeps a record, last (chat/undo.mjs).
   bindUndo(message, html)
 })
+
+// A test asked for by a defend card, read onto its row by the active GM's client (sheet/defend.mjs).
+Hooks.on('createChatMessage', message => onDefendTest(message))
 
 // A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):
 // the card to her owners, posted once, by the very tab that raised her (tab-mark.mjs; the model marks

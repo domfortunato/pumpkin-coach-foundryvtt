@@ -22,6 +22,7 @@
     "dev:piles": "node tools/dev/e2e-piles.mjs",
     "dev:undo": "node tools/dev/e2e-undo.mjs",
     "dev:combat": "node tools/dev/e2e-combat.mjs",
+    "dev:defend": "node tools/dev/e2e-defend.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"
   },

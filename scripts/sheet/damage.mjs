@@ -1,4 +1,4 @@
-/* global Roll, document, foundry, game, ui */
+/* global CONFIG, Roll, document, foundry, game, ui */
 /**
  * Damage, Wounds, healing and first aid at work (damage-rules.mjs holds the rules; docs/design.md,
  * Damage and Wounds). Air Bladder's damage, ported: a damage roll's card carries an Apply control
@@ -347,12 +347,13 @@ const applying = new Set()
  * asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
  * character by actor id, an unlinked token by its uuid. The card is stamped with who took what,
  * which is what shows it spent and what refuses a second apply; a token's entry keeps the name its
- * row gave it, a copy's number with it.
+ * row gave it, a copy's number with it. `amounts`, each target's own roll by its id (the Damage page's
+ * One roll for each), stands in for the card's one roll.
  * @param {ChatMessage} message
- * @param {{ids?: string[], physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
+ * @param {{ids?: string[], amounts?: Object<string, number>, physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
  * @returns {Promise<object[]>}  what landed, one for each hit; [] when nothing was applied
  */
-export const applyDamageCard = async (message, { ids = [], physical = true, ignoreArmor = false, from } = {}) => {
+export const applyDamageCard = async (message, { ids = [], amounts = null, physical = true, ignoreArmor = false, from } = {}) => {
   // The write happens here, so the switch is read here too, not only where the Apply is drawn.
   if (!damageOn()) return []
   if (!game.user.isGM) {
@@ -393,7 +394,7 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
         const target = damageTargetOf(id)
         if (!target) continue
         const name = names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
-        const landed = await applyDamage(target.actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey, name })
+        const landed = await applyDamage(target.actor, { amount: amounts?.[id] ?? amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey, name })
         if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
       }
       if (applied.length) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
@@ -405,14 +406,36 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
 }
 
 /**
+ * Spoken by the Game Master, never by a token that happens to be selected (core's default speaker): the
+ * tokens ticked from the map are often still selected, and a card would read as theirs.
+ */
+export const gmSpeaker = () => ({ scene: null, actor: null, token: null, alias: game.user.name })
+
+/**
+ * Post damage rolls as one damage card, made as core's Roll#toMessage makes a message (the user's
+ * message mode, the dice sound): `rolls` its dice, `each` each roll's target and total when every
+ * target has a roll of their own, `flags` beside the card's (a stamp already given).
+ */
+export const postDamageRolls = async (rolls, { source = '', sourceKey = '', each = [], flags = {} } = {}) => {
+  const { flavor, flag } = await rollCard('damage', { ...fromData(source, sourceKey), ...(each.length ? { each } : {}) })
+  const Message = CONFIG.ChatMessage.documentClass
+  // A copy of the list: the message's data takes the rolls in, putting their data in the list it is given.
+  const msg = new Message({ author: game.user.id, speaker: gmSpeaker(), flavor, sound: CONFIG.sounds.dice, rolls: [...rolls], content: String(rolls[0]?.total ?? ''), flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' }, ...flags } } })
+  msg.applyMode(game.settings.get('core', 'messageMode'))
+  return Message.create(msg)
+}
+
+/**
  * The dashboard's Damage page (Air Bladder's, ported): roll what the Game Master typed and post it
  * as a damage card; with anyone ticked (`ids`, the ticks' values), apply it to them at once through
- * the card's own apply.
+ * the card's own apply. `each` (the page's One roll for each, the user's ask, 2026-12-08): every target
+ * ticked has a roll of their own, all on the one card, each named, and takes their own; it needs them
+ * ticked.
  * Nothing while Damage and Wounds is off: a dashboard left open when it was turned off, or a caller
  * of this export, rolls nothing.
  * @returns {Promise<ChatMessage|null>}
  */
-export const rollDashboardDamage = async ({ source = '', formula = '', ids = [], physical = true, ignoreArmor = false } = {}) => {
+export const rollDashboardDamage = async ({ source = '', formula = '', ids = [], physical = true, ignoreArmor = false, each = false } = {}) => {
   if (!damageOn()) return null
   if (!game.user.isGM) {
     ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
@@ -423,12 +446,27 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
     ui.notifications.warn('PUMPKINCOACH.Damage.BadFormula', { localize: true })
     return null
   }
+  const from = String(source ?? '').trim()
+  if (each) {
+    const names = targetNames(damageTargetsNow())
+    const targets = [...new Set(ids)].map(id => ({ id, target: damageTargetOf(id) })).filter(t => t.target)
+    if (!targets.length) {
+      ui.notifications.warn('PUMPKINCOACH.Damage.EachNeedsTargets', { localize: true })
+      return null
+    }
+    const rolls = []
+    for (let i = 0; i < targets.length; i++) rolls.push(await new Roll(dice).evaluate())
+    // Each total read before the card is made from the rolls.
+    const totals = rolls.map(r => r.total)
+    const nameOf = ({ id, target }) => names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
+    const message = await postDamageRolls(rolls, { source: from, each: targets.map((t, i) => ({ name: nameOf(t), total: totals[i] })) })
+    const amounts = Object.fromEntries(targets.map((t, i) => [t.id, totals[i]]))
+    if (message) await applyDamageCard(message, { ids: targets.map(t => t.id), amounts, physical, ignoreArmor })
+    return message
+  }
   const roll = await new Roll(dice).evaluate()
-  const { flavor, flag } = await rollCard('damage', { source: String(source ?? '').trim() })
-  // Spoken by the Game Master, never by a token that happens to be selected (core's default speaker):
-  // the tokens ticked from the map are often still selected, and the card would read as theirs.
-  const speaker = { scene: null, actor: null, token: null, alias: game.user.name }
-  const message = await roll.toMessage({ speaker, flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
+  const { flavor, flag } = await rollCard('damage', { source: from })
+  const message = await roll.toMessage({ speaker: gmSpeaker(), flavor, flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' } } } })
   if (message && ids.length) await applyDamageCard(message, { ids, physical, ignoreArmor })
   return message
 }

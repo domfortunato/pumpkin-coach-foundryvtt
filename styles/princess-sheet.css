@@ -1410,6 +1410,23 @@
 .pc-dashboard .pc-damage.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
 .pc-dashboard .pc-damage fieldset.pc-damage-targets { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .pc-dashboard .pc-damage #pc-damage-roll { align-self: flex-start; }
+/* The choices for a test first show only with it (dashboard-app.mjs showDamageMode): a form group's flex would show them. */
+.pc-dashboard .pc-damage [hidden] { display: none; }
+/* A defend card (sheet/defend.mjs): a row for each target on the field wash, ruled on its left in the
+   outcome's colour once tested, its name, its state, what it took, and its Test button at its foot; the
+   GM's Roll the SAVEs and Apply damage below, side by side. */
+.pc-chat .pc-defend-rows { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.pc-chat .pc-defend-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; padding: 4px 8px; border-left: 3px solid var(--pc-edge); border-radius: 3px; background: var(--pc-field); }
+.pc-chat .pc-defend-row.pc-defend-passed { border-left-color: var(--pc-success); }
+.pc-chat .pc-defend-row.pc-defend-failed { border-left-color: var(--pc-failure); }
+.pc-chat .pc-defend-name { font-weight: 700; }
+.pc-chat .pc-defend-status { color: var(--pc-ink-soft); }
+.pc-chat .pc-defend-passed .pc-defend-status { color: var(--pc-success); }
+.pc-chat .pc-defend-failed .pc-defend-status { color: var(--pc-failure); }
+.pc-chat .pc-defend-took { flex-basis: 100%; font-style: italic; }
+.pc-chat .pc-defend-row button.pc-card-control { flex-basis: 100%; margin-top: 2px; min-height: 26px; }
+.pc-chat .pc-defend-foot { display: flex; gap: 6px; }
+.pc-chat .pc-defend-foot button.pc-card-control { flex: 1 1 0; }
 /* Who takes it (sheet/damage-targets.mjs), on the Damage page and in a card's Apply picker alike: a fold
    per Actors folder, its summary the dashboard's fold heading (the Rulebook fold's pc-label) with its
    count beside it, bold while it holds a tick so a closed fold never hides one; the rows indented under it. */

@@ -19,7 +19,7 @@ import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative', 'defend']
 
 /**
  * The cards that wear the roller's badges, her Ailments and curses at the roll (the user's asks,
@@ -193,6 +193,45 @@ const critHint = (virtue, natural, { L }) => {
 }
 
 /**
+ * The defend card (sheet/defend.mjs) as it shows: its head, then a row for each target, `id` the tick's
+ * value the card's buttons find the row by. `virtue` is the Virtue's name in this reader's language.
+ */
+const defendView = (data, i18n, virtue) => {
+  const { L, F } = i18n
+  const source = fromWords(data.source, data.sourceKey, i18n)
+  const save = L('PUMPKINCOACH.Npc.Save')
+  const targets = Array.isArray(data.targets) ? data.targets : []
+  const rows = targets.map(t => {
+    const r = t?.result
+    const h = t?.hit
+    const test = t?.princess ? virtue : save
+    let status = F('PUMPKINCOACH.Defend.Waiting', { virtue: test })
+    let state = 'waiting'
+    if (r) {
+      state = r.success ? 'passed' : 'failed'
+      status = F(r.success ? 'PUMPKINCOACH.Defend.Passed' : 'PUMPKINCOACH.Defend.Failed', { total: Number(r.total) || 0, value: Number(r.value) || 0 })
+    }
+    let took = ''
+    if (h) {
+      state = 'hit'
+      took = h.avoided ? L('PUMPKINCOACH.Defend.Avoided') : h.gone ? L('PUMPKINCOACH.Defend.Gone') : F(h.half ? 'PUMPKINCOACH.Defend.TookHalf' : 'PUMPKINCOACH.Defend.Took', { taken: Number(h.taken) || 0 })
+    }
+    return { id: String(t?.id ?? ''), name: String(t?.name ?? ''), status, took, state, crit: r ? critView(r.natural, i18n) : null }
+  })
+  return {
+    title: source ? F('PUMPKINCOACH.Defend.TitleFrom', { source }) : L('PUMPKINCOACH.Defend.Title'),
+    lines: [
+      F('PUMPKINCOACH.Defend.Tests', { virtue }),
+      F('PUMPKINCOACH.Defend.Dice', { formula: String(data.formula ?? '') }),
+      L(data.onSuccess === 'half' ? 'PUMPKINCOACH.Defend.OnSuccessHalf' : 'PUMPKINCOACH.Defend.OnSuccessNone'),
+      ...(data.each ? [L('PUMPKINCOACH.Defend.EachRoll')] : []),
+      ...(data.rolled != null ? [F('PUMPKINCOACH.Defend.Rolled', { total: Number(data.rolled) || 0 })] : [])
+    ],
+    rows
+  }
+}
+
+/**
  * A card's facts as what it shows, in the language `i18n` speaks: `L(key)`, `F(key, data)`,
  * `has(key)`, and `list(numbers)` joining numbers the language's way.
  */
@@ -331,10 +370,18 @@ const viewOf = (name, data, i18n) => {
     case 'curse-shared': return { icon: CURSE_ICON, title: F('PUMPKINCOACH.Curse.SharedTitle', { name: data.name ?? '' }), curse: data.curse || F('PUMPKINCOACH.Sheet.CurseN', { n: data.row }), text: data.text ?? '' }
     // Damage and Wounds (sheet/damage.mjs): the dashboard's roll, what a hit did to her, the Wounded
     // roll (the row's name and words are the GM's table's), first aid, and healing.
+    // With `each`, every target had a roll of their own (the Damage page's One roll for each): who, and what.
     case 'damage': {
       const source = fromWords(data.source, data.sourceKey, i18n)
-      return { title: source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source }) : L('PUMPKINCOACH.Damage.CardTitle') }
+      const each = Array.isArray(data.each) ? data.each : []
+      return {
+        title: source ? F('PUMPKINCOACH.Damage.CardTitleFrom', { source }) : L('PUMPKINCOACH.Damage.CardTitle'),
+        lines: each.map(e => F('PUMPKINCOACH.Damage.EachLine', { name: e?.name ?? '', total: Number(e?.total) || 0 }))
+      }
     }
+    // A test asked for before the damage (sheet/defend.mjs): what it is from, the test, the dice and what a
+    // success does, then a row for each target: waiting, their result, and once dealt with what they took.
+    case 'defend': return defendView(data, i18n, virtue)
     // Another character's (`other`): their Armor not "hers", and at 0 they are down, with no Wounded or Trauma.
     case 'damage-taken': return {
       title: F('PUMPKINCOACH.Damage.TakenTitle', { name: data.name ?? '' }),

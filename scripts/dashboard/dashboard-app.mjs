@@ -24,6 +24,7 @@ import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
+import { askDefend } from '../sheet/defend.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, tickedTargets, unlightDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
 import { dashboardTheme } from '../sheet/theme.mjs'
@@ -48,7 +49,7 @@ const TABLE_LEADS = {
 }
 
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
-export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 560 } }
+export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 640 } }
 const pageSizes = {}
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
@@ -256,8 +257,13 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       const party = el.querySelector(':scope > .window-content > .pc-party')
       if (party) this.party.bind(party)
     }
-    // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens".
-    if ((options.parts ?? []).includes('damage')) bindDamageList(el.querySelector(':scope > .window-content > .pc-damage .pc-damage-targets'))
+    // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens"; its When.
+    if ((options.parts ?? []).includes('damage')) {
+      const page = el.querySelector(':scope > .window-content > .pc-damage')
+      bindDamageList(page?.querySelector('.pc-damage-targets'))
+      page?.querySelector('[name=when]')?.addEventListener('change', () => showDamageMode(page))
+      showDamageMode(page)
+    }
     // The foot's Theme: the GM's pick worn at once, then kept (the setting's change applies it again, a no-op here).
     if ((options.parts ?? []).includes('foot')) {
       el.querySelector('.pc-dashboard-foot select[name="dashboardTheme"]')?.addEventListener('change', event => {
@@ -335,7 +341,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
   }
 
-  /** The Damage page's Roll: what was typed, rolled to a damage card and applied to those ticked (sheet/damage.mjs). */
+  /**
+   * The Damage page's Roll: what was typed, rolled to a damage card and applied to those ticked
+   * (sheet/damage.mjs), or with Ask for a test first, a defend card asking them for it (sheet/defend.mjs).
+   */
   static async #onRollDamage (_event, target) {
     const page = target.closest('.pc-damage')
     // Nothing while Damage and Wounds is off, should the page still be shown (Foundry review #6).
@@ -344,14 +353,19 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     const ticked = [...page.querySelectorAll('[name=target]:checked')]
     // Each target once: a row in two folds (In combat and its folder's) is ticked in both.
     const ids = tickedTargets(page.querySelector('.pc-damage-targets'))
+    const asked = {
+      source: field('source')?.value,
+      formula: field('formula')?.value,
+      ids,
+      each: field('each')?.value === 'each',
+      physical: Boolean(field('physical')?.checked),
+      ignoreArmor: Boolean(field('ignoreArmor')?.checked)
+    }
+    const test = field('when')?.value === 'test'
     return this.#whileDisabled(target, async () => {
-      const message = await rollDashboardDamage({
-        source: field('source')?.value,
-        formula: field('formula')?.value,
-        ids,
-        physical: Boolean(field('physical')?.checked),
-        ignoreArmor: Boolean(field('ignoreArmor')?.checked)
-      })
+      const message = test
+        ? await askDefend({ ...asked, virtue: field('virtue')?.value, onSuccess: field('onSuccess')?.value })
+        : await rollDashboardDamage(asked)
       // Spent ticks are cleared, so the next roll is not applied to them by an oversight; the folds' counts follow.
       if (message) {
         for (const box of ticked) box.checked = false
@@ -504,6 +518,20 @@ export const refreshDashboardTheme = () => { if (dashboard?.rendered) dashboard.
 
 /** Redraw the Tables page soon and once. */
 export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['tables'] }) }, 150)
+
+/**
+ * The Damage page as its When says: the test's Virtue and what a success does, and the line about a
+ * test's card, only with Ask for a test first; the line about nobody ticked only without; the button's
+ * words to match. Drawn hidden for Apply at once, the page's first choice.
+ */
+const showDamageMode = page => {
+  if (!page) return
+  const test = page.querySelector('[name=when]')?.value === 'test'
+  for (const el of page.querySelectorAll('.pc-damage-test')) el.hidden = !test
+  for (const el of page.querySelectorAll('.pc-damage-now')) el.hidden = test
+  const label = page.querySelector('.pc-damage-roll-label')
+  if (label) label.textContent = L(test ? 'PUMPKINCOACH.Defend.Ask' : 'PUMPKINCOACH.Damage.Roll')
+}
 
 /** Bring the Damage page's ticks up to date soon and once (Dashboard syncDamageTargets). */
 export const refreshDamageTargets = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.syncDamageTargets() }, 150)

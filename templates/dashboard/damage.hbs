@@ -4,7 +4,9 @@
       page's tab. Who takes it is the list the card's Apply shows too (sheet/damage-targets.mjs
       damageListHtml, escaped there): "Tick selected tokens", the Princesses and the viewed scene's other
       characters in folds by Actors folder, and the lines for no scene and nobody. It is patched in place
-      as the world and the view change (Dashboard syncDamageTargets). --}}
+      as the world and the view change (Dashboard syncDamageTargets). When: at once, or a test asked of
+      each target first (sheet/defend.mjs), whose Virtue and success show only then (Dashboard
+      showDamageMode); Damage roll: one for all, or one for each target, either way. --}}
 <div class="pc-tab pc-damage tab {{pageTabs.damage.cssClass}}" data-group="page" data-tab="damage">
   <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.PageHint"}}</p>
   <div class="form-group">
@@ -15,12 +17,51 @@
     <label for="pc-damage-formula">{{localize "PUMPKINCOACH.Damage.Formula"}}</label>
     <div class="form-fields"><input type="text" id="pc-damage-formula" name="formula" value="1d6"></div>
   </div>
+  <div class="form-group">
+    <label for="pc-damage-when">{{localize "PUMPKINCOACH.Damage.When"}}</label>
+    <div class="form-fields">
+      <select id="pc-damage-when" name="when">
+        <option value="now">{{localize "PUMPKINCOACH.Damage.WhenNow"}}</option>
+        <option value="test">{{localize "PUMPKINCOACH.Damage.WhenTest"}}</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-group pc-damage-test" hidden>
+    <label for="pc-damage-virtue">{{localize "PUMPKINCOACH.Damage.TestVirtue"}}</label>
+    <div class="form-fields">
+      <select id="pc-damage-virtue" name="virtue">
+        <option value="grace">{{localize "PUMPKINCOACH.Sheet.Virtue.grace"}}</option>
+        <option value="resolve">{{localize "PUMPKINCOACH.Sheet.Virtue.resolve"}}</option>
+        <option value="wits">{{localize "PUMPKINCOACH.Sheet.Virtue.wits"}}</option>
+      </select>
+    </div>
+    <p class="hint">{{localize "PUMPKINCOACH.Damage.TestVirtueHint"}}</p>
+  </div>
+  <div class="form-group pc-damage-test" hidden>
+    <label for="pc-damage-on-success">{{localize "PUMPKINCOACH.Damage.OnSuccess"}}</label>
+    <div class="form-fields">
+      <select id="pc-damage-on-success" name="onSuccess">
+        <option value="none">{{localize "PUMPKINCOACH.Damage.OnSuccessNone"}}</option>
+        <option value="half">{{localize "PUMPKINCOACH.Damage.OnSuccessHalf"}}</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="pc-damage-each">{{localize "PUMPKINCOACH.Damage.Rolls"}}</label>
+    <div class="form-fields">
+      <select id="pc-damage-each" name="each">
+        <option value="all">{{localize "PUMPKINCOACH.Damage.RollsAll"}}</option>
+        <option value="each">{{localize "PUMPKINCOACH.Damage.RollsEach"}}</option>
+      </select>
+    </div>
+  </div>
   <div class="form-group"><label class="checkbox"><input type="checkbox" name="physical" checked> {{localize "PUMPKINCOACH.Damage.Physical"}}</label></div>
   <div class="form-group"><label class="checkbox"><input type="checkbox" name="ignoreArmor"> {{localize "PUMPKINCOACH.Damage.IgnoreArmor"}}</label></div>
   <fieldset class="pc-damage-targets">
     <legend>{{localize "PUMPKINCOACH.Damage.AppliesTo"}}</legend>
     {{{damageList}}}
-    <p class="pc-hint">{{localize "PUMPKINCOACH.Damage.NobodyHint"}}</p>
+    <p class="pc-hint pc-damage-now">{{localize "PUMPKINCOACH.Damage.NobodyHint"}}</p>
+    <p class="pc-hint pc-damage-test" hidden>{{localize "PUMPKINCOACH.Damage.TestHint"}}</p>
   </fieldset>
-  <button type="button" id="pc-damage-roll" class="pc-button" data-action="rollDamage"><i class="fa-solid fa-burst" inert></i> {{localize "PUMPKINCOACH.Damage.Roll"}}</button>
+  <button type="button" id="pc-damage-roll" class="pc-button" data-action="rollDamage"><i class="fa-solid fa-burst" inert></i> <span class="pc-damage-roll-label">{{localize "PUMPKINCOACH.Damage.Roll"}}</span></button>
 </div>

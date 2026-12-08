@@ -82,9 +82,11 @@ export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.tra
 /**
  * A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20
  * always fails. The card keeps the total and the Princess, so a friend's Heart Die may lower a failed
- * one (heart-help-card.mjs); `helps` starts empty.
+ * one (heart-help-card.mjs); `helps` starts empty. `defend`, a test asked for by a defend card
+ * (defend.mjs: { card, target }), is tagged so, and posted for everyone, as that card is: the active
+ * GM's client reads it from there onto the card's row.
  */
-export const virtueTest = async (actor, virtue, { from } = {}) => {
+export const virtueTest = async (actor, virtue, { from, defend = null } = {}) => {
   const value = Number(actor.system.virtues?.[virtue]?.value) || 0
   const label = L(`PUMPKINCOACH.Sheet.Virtue.${virtue}`)
   // An Ailment on this Virtue: disadvantage is the dialog's default, and it says why (docs/design.md, Damage and Wounds).
@@ -100,27 +102,32 @@ export const virtueTest = async (actor, virtue, { from } = {}) => {
   const roll = await new Roll(D20[mode]).evaluate()
   const { success, natural } = d20Outcome(roll.total, value)
   const data = { virtue, value, success, natural, mode, total: roll.total, actorId: actor.id, helps: [] }
-  await withUndoFor(actor, () => postRollCard(actor, roll, 'virtue-test', data, { roll: { kind: 'virtue', virtue, value, success, natural, total: roll.total, actorId: actor.id } }))
+  const flags = { roll: { kind: 'virtue', virtue, value, success, natural, total: roll.total, actorId: actor.id }, ...(defend ? { defend } : {}) }
+  await withUndoFor(actor, () => postRollCard(actor, roll, 'virtue-test', data, flags, defend ? { messageMode: 'public' } : {}))
   return roll
 }
 
 /**
  * A monster's or other character's SAVE, tested as a Virtue is: a d20 at or under it succeeds. The
- * core book gives them this one stat in place of the three Virtues.
+ * core book gives them this one stat in place of the three Virtues. `mode` given, it is rolled so with
+ * no dialog (a defend card's Roll the SAVEs, as initiative rolls them); `defend` tags it, and posts it
+ * for everyone, as virtueTest's.
  */
-export const saveTest = async (actor, { from } = {}) => {
+export const saveTest = async (actor, { from, defend = null, mode: given = null } = {}) => {
   const value = Number(actor.system.save?.value) || 0
   const label = L('PUMPKINCOACH.Npc.Save')
-  const mode = await askD20({
-    title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-    content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON),
-    from
-  })
+  const mode = given in D20
+    ? given
+    : await askD20({
+      title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
+      content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON),
+      from
+    })
   if (!mode) return null
   const roll = await new Roll(D20[mode]).evaluate()
   const { success, natural } = d20Outcome(roll.total, value)
   const data = { virtue: 'save', value, success, natural, mode, total: roll.total }
-  await postRollCard(actor, roll, 'virtue-test', data, { roll: { kind: 'save', value, success, natural } })
+  await postRollCard(actor, roll, 'virtue-test', data, { roll: { kind: 'save', value, success, natural }, ...(defend ? { defend } : {}) }, defend ? { messageMode: 'public' } : {})
   return roll
 }
 

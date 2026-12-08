@@ -1,4 +1,6 @@
-{{!-- A damage roll from the dashboard (sheet/damage.mjs): what it is from; the roll follows, and the Game Master's Apply. --}}
+{{!-- A damage roll from the dashboard (sheet/damage.mjs): what it is from, and with One roll for each, who had
+      which roll; the rolls follow, and the Game Master's Apply. --}}
 <div class="pc-chat pc-chat-damage">
   <h3 class="pc-chat-title"><i class="fa-solid fa-burst" inert></i> {{title}}</h3>
+  {{#each lines}}<p class="pc-chat-line">{{this}}</p>{{/each}}
 </div>
