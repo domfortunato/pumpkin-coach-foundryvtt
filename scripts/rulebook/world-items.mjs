@@ -36,7 +36,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
-import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sameData, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, htmlAsStored, noDefaults, sameData, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './row-shapes.mjs'
 import { flaggedFolder, replaceWhole } from './world-build.mjs'
 import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
@@ -256,14 +256,19 @@ const ownFlags = source => {
   return { ...rest, rulebook: book }
 }
 
+/** An item's data with its description read as the server stores it (digest.mjs storedHtml). */
+const asStored = source => htmlAsStored(source, ['description'])
+
 /**
  * Whether a built item already holds what a rebuild would write (Foundry review #8, as writeCharacters
  * leaves an unchanged character): the same digest (name, type, picture, system data less its initial
- * values, uses) and the same flags of this system, its digest aside. Pure: both are stored data, the
- * fresh one made by the model from the build's data (`toObject`).
+ * values, uses) and the same flags of this system, its digest aside. The description is read on both
+ * sides as the server stores it: the fresh one writes a quote as `&quot;`, which the server stores as
+ * the character, so a thing whose text held one was written again on every Build (Foundry review #9).
+ * Pure: both are stored data, the fresh one made by the model from the build's data (`toObject`).
  */
 export const builtAlready = (stored, fresh, initial = noDefaults) =>
-  itemDigest(stored, initial) === itemDigest(fresh, initial) && sameData(ownFlags(stored), ownFlags(fresh))
+  itemDigest(asStored(stored), initial) === itemDigest(asStored(fresh), initial) && sameData(ownFlags(stored), ownFlags(fresh))
 
 /** The world item built for this key, or null (the oldest, should a copy carry it too). */
 export const worldItem = key => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'key') === key)

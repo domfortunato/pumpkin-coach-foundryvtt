@@ -137,7 +137,8 @@ export const applyAreaCard = async message => {
     const how = await askArea(area)
     if (!how) return null
     if (!how.ids.length) {
-      ui.notifications.warn('PUMPKINCOACH.Defend.NeedTargets', { localize: true })
+      // Worded for what was asked: who is to test, or who takes it (Foundry review #9).
+      ui.notifications.warn(how.test ? 'PUMPKINCOACH.Defend.NeedTargets' : 'PUMPKINCOACH.Damage.NeedTargets', { localize: true })
       return null
     }
     // The window waits on the GM while others play on: the card is read again after it, as Apply's.

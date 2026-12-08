@@ -168,12 +168,18 @@ try {
   p.check(own === -1, "a combatant's own initiative roll is the WITS test too, not the bare d20", own)
 
   // 4. The tracker: dividers, words, no number boxes, the roll button, the two Actions mark, the popout.
+  // Drawn once its rows are the turns this user may see, in order, each side under its divider (Foundry
+  // review #9: a fixed 600 ms, unscaled, came before every read of the tracker).
   const view = async (page) => page.evaluate(async (combatId) => {
-    ui.combat.viewed = game.combats.get(combatId)
+    const combat = game.combats.get(combatId)
+    ui.combat.viewed = combat
     ui.sidebar.changeTab('combat', 'primary')
     if (!ui.sidebar.expanded) ui.sidebar.expand()
     await ui.combat.render({ force: true })
-    await new Promise(resolve => setTimeout(resolve, 600))
+    const want = combat.turns.filter(c => c.visible)
+    const sides = new Set(want.map(c => c.initiative).filter(i => i !== null && i !== undefined)).size
+    await globalThis.__pcUntil(() => JSON.stringify([...document.querySelectorAll('#combat li.combatant')].map(li => li.dataset.combatantId)) === JSON.stringify(want.map(c => c.id)) &&
+      document.querySelectorAll('#combat .pc-side-divider').length === sides, 5000)
   }, combatId)
   await view(gm)
   const short = name => name.replace(`${tag} `, '')
@@ -201,7 +207,9 @@ try {
   p.check(JSON.stringify(dom.two) === JSON.stringify(['Lucky']), 'only the Princess who rolled a 1 wears the two-Actions mark in the tracker', dom.two)
   const pop = await gm.evaluate(async () => {
     await ui.combat.renderPopout()
-    await new Promise(resolve => setTimeout(resolve, 800))
+    // Drawn once it has every row the tracker has, and a divider.
+    const rows = ui.combat.viewed.turns.filter(c => c.visible).length
+    await globalThis.__pcUntil(() => ui.combat.popout?.element?.querySelectorAll('li.combatant').length === rows && ui.combat.popout.element.querySelector('.pc-side-divider'), 5000)
     const el = ui.combat.popout?.element
     const div = el?.querySelector('.pc-side-divider')
     const word = el?.querySelector('.pc-side-word')
@@ -267,7 +275,7 @@ try {
   // 6. The GM's drag within a side.
   await view(gm)
   const drag = await gm.evaluate(async ({ combatId, cid, tag }) => {
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const sleep = globalThis.__pcSleep
     const combat = game.combats.get(combatId)
     const root = document.querySelector('#combat')
     const rowOf = id => root.querySelector(`li.combatant[data-combatant-id="${id}"]`)
@@ -297,8 +305,9 @@ try {
     r.batches = batches
     r.after = firstIds()
     r.sorts = combat.turns.filter(c => c.initiative === 1).map(c => c.getFlag('pumpkin-coach', 'combatSort') ?? null)
-    await sleep(700)
-    r.domFirst = [...root.querySelectorAll('li.combatant')].map(li => li.dataset.combatantId).slice(0, r.after.length)
+    const drawnFirst = () => [...document.querySelectorAll('#combat li.combatant')].map(li => li.dataset.combatantId).slice(0, r.after.length)
+    await globalThis.__pcUntil(() => JSON.stringify(drawnFirst()) === JSON.stringify(r.after), 5000)
+    r.domFirst = drawnFirst()
     // Across sides, and onto a row not rolled: refused, with the warning, and nothing written.
     const warned = []
     const warn = ui.notifications.warn
@@ -371,7 +380,7 @@ try {
 
   // 7. Two Actions show on her first turn only.
   const marks = await gm.evaluate(async ({ combatId, id }) => {
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const sleep = globalThis.__pcSleep
     const combat = game.combats.get(combatId)
     const marked = async () => {
       ui.combat.viewed = combat

@@ -288,7 +288,7 @@ try {
     const chest = game.actors.get(chestId)
     const teapot = chest.items.find(i => i.name.startsWith('Teapot'))
     if (teapot) await game.actors.get(id).sheet._onDropItem(new DragEvent('drop'), teapot)
-    await new Promise(resolve => setTimeout(resolve, 1500))
+    await globalThis.__pcSleep(1500)
     const n = (a) => a.items.filter(i => i.name.startsWith('Teapot')).length
     return { inChest: n(chest), onHer: n(game.actors.get(id)) }
   }, { chestId: chest.id, id: princessId })
@@ -337,7 +337,7 @@ try {
     const { QUERIES, queryUser } = await import(relayJs)
     const claimId = foundry.utils.randomID()
     const answer = await queryUser(game.users.activeGM, QUERIES.pileDrop, { actorUuid: game.actors.get(id).uuid, itemId, claimId }).catch(err => ({ err: String(err) }))
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await globalThis.__pcSleep(500)
     return { ok: answer?.ok === true, still: game.actors.get(id).items.has(itemId), claimed: Boolean((await import(pileJs)).findDroppedPile()?.items.has(claimId)) }
   }, { relayJs, pileJs, id: princessId, itemId })
   const spellAsk = recipe ? await forgeDrop(recipe) : null

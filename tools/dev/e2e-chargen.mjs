@@ -401,7 +401,8 @@ try {
         return { asked, el }
       },
       answer: async (promise, stage, el, out) => {
-        const got = await Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(STALL), 15000))])
+        // The cap scaled as every wait is (Foundry review #9: a bare 15 s).
+        const got = await Promise.race([promise, globalThis.__pcSleep(15000).then(() => STALL)])
         if (got !== STALL) return got
         out.stall ??= stage
         el?.querySelector('button[data-action="cancel"]')?.click()
@@ -525,7 +526,7 @@ try {
     out.gmSeesAll = el?.querySelectorAll('input[name="gift"]:not([value="random"])').length === rows.length
     const before = JSON.stringify(offNow())
     el?.querySelector(`.pc-gift-pick-eye[data-n="${left}"]`)?.click()
-    await new Promise(resolve => setTimeout(resolve, 400))
+    await globalThis.__pcSleep(400)
     out.lastKept = JSON.stringify(offNow()) === before && !el?.querySelector(`input[name="gift"][value="${left}"]`)?.disabled
     el?.querySelector('button[data-action="cancel"]')?.click()
     await answer(asked, 'cancel with one Gift on', el, out)
@@ -588,7 +589,12 @@ try {
     const look = async () => {
       await a.sheet.render({ force: true })
       const row = await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.pc-strip-row'), 8000)
-      await new Promise(resolve => setTimeout(resolve, 300))
+      // Her picture selected and scrolled into the strip's view.
+      await globalThis.__pcUntil(() => {
+        const r = row?.getBoundingClientRect()
+        const c = row?.querySelector(`.pc-strip-choice.pc-selected[data-src="${a.img}"]`)?.getBoundingClientRect()
+        return r && c && c.width > 0 && c.left >= r.left - 1 && c.right <= r.right + 1
+      }, 3000)
       const chosen = row?.querySelector('.pc-strip-choice.pc-selected')
       const r = row?.getBoundingClientRect()
       const c = chosen?.getBoundingClientRect()

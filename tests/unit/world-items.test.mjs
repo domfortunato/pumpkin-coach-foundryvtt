@@ -34,7 +34,7 @@ describe('the weapons and armor of creation', () => {
   })
 
   test('each class of armor once, named as dealt, with the first text a row gives it; a shield once; one-piece rows linked', () => {
-    const rows = [row(1, 'HEAVY (2) and a SHIELD (2)'), row(3, 'HEAVY (2) Pots and pans.'), row(6, 'LIGHT (1) Quilted tea cosy.'), row(16, 'NO ARMOR Just an apron.'), row(18, 'LIGHT (1) Another cosy.')]
+    const rows = [row(1, 'HEAVY (2) & SHIELD (2)'), row(3, 'HEAVY (2) Pots and pans.'), row(6, 'LIGHT (1) Quilted tea cosy.'), row(16, 'NO ARMOR Just an apron.'), row(18, 'LIGHT (1) Another cosy.')]
     expect(itemsFromRows('armor', rows, { words })).toEqual([
       { key: 'armor:heavy', n: 3, data: { name: 'Heavy suit', type: 'item', system: { description: '<p>Pots and pans.</p>', weight: 2, armor: 2 } } },
       { key: 'armor:shield', n: null, data: { name: 'Shield', type: 'item', system: { description: '', weight: 2, armor: 1 } } },
@@ -170,6 +170,15 @@ describe('the digest', () => {
     // Where it came from has moved (a page, a version): written again, so its flags say so.
     expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], rulebook: { ...book, page: 13 } } } }, initial)).toBe(false)
     expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], uses: { value: 1, max: 1 } } } }, initial)).toBe(false)
+  })
+
+  test('a description is read as the server stores it: a quote built as an entity is no change (Foundry review #9)', () => {
+    const book = { source: 'core', page: 12, table: 'hoard', built: '0.3.1' }
+    const flags = { 'pumpkin-coach': { key: 'hoard:ladle', uses: null, rulebook: book } }
+    const stored = { ...source, system: { weight: 2, description: '<p>Says "stir" twice. Cook\'s own.</p>' }, flags }
+    const fresh = { ...source, system: { weight: 2, description: '<p>Says &quot;stir&quot; twice. Cook\'s own.</p>' }, flags }
+    expect(builtAlready(stored, fresh)).toBe(true)
+    expect(builtAlready(stored, { ...fresh, system: { weight: 2, description: '<p>Says &quot;whisk&quot; twice.</p>' } })).toBe(false)
   })
 })
 

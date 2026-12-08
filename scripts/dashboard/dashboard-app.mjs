@@ -140,7 +140,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
    * marks the window as rendering, so a Party redraw neither reads the Rulebook pack nor rebuilds the
    * tables (docs/design.md, The Game Master's dashboard).
    * @param {object} tableTabs   The `tables` tab group, as `_prepareContext` prepared it.
-   * @returns {Promise<{tablePanels: object[], modes: object[], rulebook: object[], rulebookOpen: boolean}>}
+   * @returns {Promise<{tablePanels: object[], modes: object[], rulebook: object[]}>}
    */
   async #tablesContext (tableTabs) {
     const context = {}
@@ -175,13 +175,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       if (!books.has(p.entry)) books.set(p.entry, { name: p.bookName, pages: [] })
       books.get(p.entry).pages.push({ uuid: p.uuid, name: p.name, shown: p.shown })
     }
+    // The fold keeps the GM's open or shut across the part's redraws by core's data-sync (Foundry review #9).
     context.rulebook = [...books.values()]
-    context.rulebookOpen = this.#rulebookOpen
     return context
   }
-
-  /** Whether the Rulebook block is open, kept across the Tables part's redraws. */
-  #rulebookOpen = false
 
   async _preparePartContext (partId, context, options) {
     context = await super._preparePartContext(partId, context, options)
@@ -407,7 +404,6 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   static async #onRulebookShown (_event, target) {
     const uuid = target.dataset.uuid
     if (!uuid) return
-    this.#rulebookOpen = true
     await this.#whileDisabled(target, () => setPageShown(uuid, target.getAttribute('aria-pressed') !== 'true'))
     this.render({ parts: ['tables'] })
   }

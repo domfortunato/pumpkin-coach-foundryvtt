@@ -11,7 +11,8 @@
     {{#if actor}}
     <span class="pc-market-coins" data-tooltip-text="{{coinName}}"><i class="fa-solid fa-coins" inert></i> {{#if hasCoins}}{{localize "PUMPKINCOACH.Market.Coins" n=coins}}{{else}}{{localize "PUMPKINCOACH.Market.NoCoinsShort"}}{{/if}}</span>
     {{/if}}
-    <input type="search" class="pc-market-search" value="{{query}}" placeholder="{{localize 'PUMPKINCOACH.Market.Search'}}">
+    {{!-- Named, so it keeps the focus across a redraw (core's part sync finds a field by its id or name). --}}
+    <input type="search" class="pc-market-search" name="search" value="{{query}}" placeholder="{{localize 'PUMPKINCOACH.Market.Search'}}">
   </div>
   {{#unless actors.length}}<p class="pc-warning">{{localize "PUMPKINCOACH.Market.NoPrincess"}}</p>{{/unless}}
   {{#if legend.length}}

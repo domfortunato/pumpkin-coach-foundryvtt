@@ -12,8 +12,9 @@
 //
 // A probe that hangs is stopped by its watchdog, which says "exceeded <n>ms: treating as a hang".
 // MB_TIME_SCALE (a number, default 1) stretches every wait and the watchdog, for slow machines: `until`
-// scales its own timeout, as `globalThis.__pcUntil` does inside a page (pageHelpers), and a Playwright
-// wait takes scaled(n).
+// scales its own timeout, as `globalThis.__pcUntil` and `globalThis.__pcSleep` do inside a page
+// (pageHelpers), and a Playwright wait takes scaled(n). A wait for something to show is an until on it;
+// a fixed sleep is only for a check that nothing happens.
 // MB_SHOTS is where screenshots of a failure go (default tools/dev/out).
 //
 // The rules every probe keeps:
@@ -319,8 +320,10 @@ const helped = new WeakSet()
  * `globalThis.__pcUntil(fn, ms = 5000, every = 100)`. It awaits fn every `every` ms until fn gives a truthy
  * value or `ms` runs out, and returns the last value fn gave (a DOM node, say: wrap it in Boolean before it
  * goes into what evaluate returns). `ms` is nominal, as until's timeout is: scaled by MB_TIME_SCALE in the
- * page, so a caller passes a bare number, never scaled(n). joinAs calls this before its first load, so
- * every page gmPage, pageAs and settle-world make has it.
+ * page, so a caller passes a bare number, never scaled(n). `globalThis.__pcSleep(ms)` waits `ms`, scaled
+ * the same way: for a check that nothing happens, or a moment to settle, never ahead of a read that
+ * something did (an until is). joinAs calls this before its first load, so every page gmPage, pageAs and
+ * settle-world make has both.
  */
 export async function pageHelpers (page) {
   if (helped.has(page)) return
@@ -332,6 +335,8 @@ export async function pageHelpers (page) {
       while (!(v = await fn()) && Date.now() < end) await new Promise(resolve => setTimeout(resolve, every))
       return v
     }
+    // Foundry review #9: the probes' bare sleeps had not been stretched by MB_TIME_SCALE.
+    globalThis.__pcSleep = ms => new Promise(resolve => setTimeout(resolve, ms * scale))
   }, TIME_SCALE)
 }
 

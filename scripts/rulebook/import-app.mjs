@@ -130,17 +130,41 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return value
   }
 
-  /** A Build starts or ends: the flag the render reads, and the button already drawn. */
+  /** A Build starts or ends: the flag the render reads, and the buttons already drawn. */
   #setBuilding (on) {
     this.#building = on
     const button = this.element?.querySelector('button[type="submit"]')
     if (button) button.disabled = on
+    this.#lockSources()
   }
 
-  /** GM: the one import window, brought to the front; a child of `from`, the sheet it is opened from (host-window.mjs). */
+  /**
+   * While a Build runs, Read, Browse and Upload are disabled, after every redraw too, and their
+   * handlers refuse: a new book or a new read under a Build swapped out the tables it ends on
+   * (Foundry review #9).
+   */
+  #lockSources () {
+    for (const button of this.element?.querySelectorAll('[data-action="read"], [data-action="browse"], [data-action="upload"]') ?? []) button.disabled = this.#building
+  }
+
+  /**
+   * GM: the one import window, kept and reused as the dashboard is (Foundry review #9: core lists a
+   * window only once its first render ends, so two quick opens made two), so a window closed and
+   * opened again keeps its read and its Build; brought to the front; a child of `from`, the sheet it
+   * is opened from (host-window.mjs).
+   */
+  static #instance = null
+
   static open ({ from = null } = {}) {
     if (!game.user.isGM) return null
-    return openFrom(foundry.applications.instances.get(IMPORT_ID) ?? new ImportApp(), from)
+    ImportApp.#instance ??= new ImportApp()
+    return openFrom(ImportApp.#instance, from)
+  }
+
+  /** Closed, the form is kept as the GM left it, as before a redraw: opened again, it shows the same. */
+  async _preClose (options) {
+    await super._preClose(options)
+    this.#keepForm()
   }
 
   get #loaded () {
@@ -338,6 +362,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Enter in a book's path or offset reads the books; it never submits the form, which builds. */
   async _onRender (context, options) {
     await super._onRender(context, options)
+    this.#lockSources()
     for (const input of this.element.querySelectorAll('.pc-book input')) {
       input.addEventListener('keydown', event => {
         if (event.key !== 'Enter') return
@@ -371,15 +396,21 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await this.render()
   }
 
-  /** Core's file picker, for a PDF already on the server. */
+  /**
+   * Core's file picker, for a PDF already on the server: at the book's path when one is set, else where
+   * the picker was last (RULEBOOK_DIR exists only once a book was uploaded, and the picker warned that
+   * it did not; Foundry review #9).
+   */
   static #onBrowse (_event, target) {
+    if (this.#building) return
     const id = target.dataset.source ?? 'core'
     const FP = foundry.applications.apps.FilePicker.implementation
-    openFrom(new FP({ type: 'text', current: sourcePath(id) || RULEBOOK_DIR, callback: path => this.#setPath(id, path) }), this)
+    openFrom(new FP({ type: 'text', current: sourcePath(id) || undefined, callback: path => this.#setPath(id, path) }), this)
   }
 
   /** This computer's own file dialog, then an upload into RULEBOOK_DIR on the server. */
   static #onUpload (_event, target) {
+    if (this.#building) return
     const id = target.dataset.source ?? 'core'
     if (!game.user.can('FILES_UPLOAD')) return ui.notifications.warn('PUMPKINCOACH.Import.NoUpload', { format: { permission: L('PERMISSION.FilesUpload') } })
     // This window's own document: opened from a popped-out sheet it lives in that browser window, and a
@@ -400,6 +431,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onRead (_event, target) {
+    if (this.#building) return
     await this.#saveSources()
     if (!SOURCE_IDS.some(id => /\.pdf$/i.test(sourcePath(id)))) return ui.notifications.warn('PUMPKINCOACH.Import.NotSet', { localize: true })
     const note = ui.notifications.info('PUMPKINCOACH.Import.Reading', { localize: true, permanent: true })
@@ -424,7 +456,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ui.notifications.error('PUMPKINCOACH.Import.ReadFailed', { localize: true })
     } finally {
       if (note) ui.notifications.remove(note)
-      target.disabled = false
+      target.disabled = this.#building
     }
     await this.render()
   }
@@ -440,6 +472,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onBuild (_event, form) {
     // One Build at a time: a redraw while one runs draws its button disabled too (Foundry review #8).
     if (!this.#tables || this.#building) return null
+    // The read this Build ends on (see its end).
+    const read = this.#tables
+    const cast = this.#characters
     const edited = {}
     for (const [index, t] of this.#tables.entries()) {
       const box = form.querySelector(`input[name="build-${index}"]`)
@@ -514,7 +549,10 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // The Rulebook's removed is a count, never announced.
     if (book?.books) announce(book, { done: 'PUMPKINCOACH.Rulebook.Done', kept: 'PUMPKINCOACH.Rulebook.Kept' })
     // The rows as built stay in the window: a correction made in a box is what the next Build writes too.
-    // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build.
+    // The ticks stay as the GM left them, and a box not built keeps its edits for a later Build. Not
+    // when the read was put aside meanwhile (a book picked or uploaded from a picker opened before the
+    // Build; a Read begun before it): the window shows that instead (Foundry review #9).
+    if (this.#tables !== read || this.#characters !== cast) return { ...report, characters: people, items: things, rulebook: book }
     this.#keepForm()
     for (const index of chosenIndexes) {
       this.#tables[index] = { ...this.#tables[index], rows: edited[index] }

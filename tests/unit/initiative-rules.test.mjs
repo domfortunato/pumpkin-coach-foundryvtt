@@ -51,6 +51,25 @@ describe('initiative', () => {
     expect([...rows].sort(compareCombatants).map(r => r.id)).toEqual(['f', 'c', 'd', 'a', 'b', 'e'])
   })
 
+  test('a number typed by hand sorts as its side, so the drag orders it among that side (Foundry review #9)', () => {
+    const order = rows => [...rows].sort(compareCombatants).map(r => r.id)
+    // A 5 and a 1 typed on the first side: the drag's numbers order them, not the typed ones.
+    const typed = [
+      { id: 'p', initiative: 5, sort: 20 },
+      { id: 'q', initiative: 1, sort: 10 },
+      { id: 'x', initiative: 0 },
+      { id: 'r', initiative: -4, sort: 10 },
+      { id: 's', initiative: -1, sort: 5 },
+      { id: 'n', initiative: null }
+    ]
+    expect(order(typed)).toEqual(['q', 'p', 'x', 's', 'r', 'n'])
+    // Undragged, a side's typed numbers fall back on core's order by id.
+    expect(order([{ id: 'b', initiative: 9 }, { id: 'a', initiative: 2 }])).toEqual(['a', 'b'])
+    // And the drag's order of that side agrees: a drop between them is a real move.
+    const turns = order(typed).map(id => ({ id, side: initiativeSide(typed.find(t => t.id === id).initiative) }))
+    expect(dropOrder(turns, 'q', 'p', true)).toEqual([{ id: 'p', sort: 10 }, { id: 'q', sort: 20 }])
+  })
+
   test('two Actions show on her first turn only: before the fight, and in round 1 until the turn passes her', () => {
     const her = { twoActions: true, side: 'first', index: 2 }
     expect(showsTwoActions({ ...her, started: false, round: 0, turn: null })).toBe(true)

@@ -2,7 +2,7 @@
 // and a natural 20 passes Armor, a success takes half or nothing, which rows an Apply deals with, and which
 // test a row keeps. Invented names only.
 import { expect, test } from 'vitest'
-import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, halfDamage, keptResult } from '../../scripts/sheet/damage-rules.mjs'
+import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, forgetTest, halfDamage, keptResult } from '../../scripts/sheet/damage-rules.mjs'
 
 test('the choices: three Virtues, GRACE first, and nothing or a half when the test passes', () => {
   expect(DEFEND_VIRTUES[0]).toBe('grace')
@@ -43,7 +43,35 @@ test('an Apply deals with the rows tested and not yet hit; the dice are for thos
   expect(none.now.map(r => r.id)).toEqual(['spoon', 'ladle'])
   expect(none.dice.map(r => r.id)).toEqual(['spoon'])
   expect(defendPending(rows, 'half').dice.map(r => r.id)).toEqual(['spoon', 'ladle'])
-  expect(defendPending(null, 'none')).toEqual({ now: [], dice: [] })
+  expect(defendPending(null, 'none')).toEqual({ now: [], dice: [], gone: [] })
+})
+
+test('a row still waiting whose target is gone is for the Apply to mark; a tested or dealt-with one is not', () => {
+  const rows = [
+    { id: 'spoon', result: null },
+    { id: 'ladle', result: null },
+    { id: 'whisk', result: { success: false } },
+    { id: 'kettle', result: null, hit: { gone: true, taken: 0 } }
+  ]
+  const here = id => id === 'ladle'
+  expect(defendPending(rows, 'none', here).gone.map(r => r.id)).toEqual(['spoon'])
+  // Everyone here unless told otherwise.
+  expect(defendPending(rows, 'none').gone).toEqual([])
+})
+
+test('a deleted test sends its row back to waiting, only while the row holds it and has not been hit', () => {
+  const rows = [
+    { id: 'spoon', result: { success: false, testId: 'm1' }, hit: null },
+    { id: 'ladle', result: { success: true, testId: 'm2' }, hit: { avoided: true, taken: 0 } }
+  ]
+  expect(forgetTest(rows, 'spoon', 'm1')).toEqual([{ id: 'spoon', result: null, hit: null }, rows[1]])
+  // A friend's Heart Die moved the row to the test's new card before the old one went.
+  expect(forgetTest(rows, 'spoon', 'm0')).toBeNull()
+  // Dealt with already: the hit stands, and so does the test it was dealt by.
+  expect(forgetTest(rows, 'ladle', 'm2')).toBeNull()
+  expect(forgetTest(rows, 'whisk', 'm1')).toBeNull()
+  expect(forgetTest(null, 'spoon', 'm1')).toBeNull()
+  expect(forgetTest([{ id: 'spoon', result: { success: false } }], 'spoon', undefined)).toBeNull()
 })
 
 test('a row keeps its first test, then only the same roll with more Heart Dice on it', () => {

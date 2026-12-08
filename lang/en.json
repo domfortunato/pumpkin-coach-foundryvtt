@@ -606,7 +606,9 @@
         "ItemGone": "That item is gone.",
         "NotYours": "Only her owners can roll her items.",
         "AttackTitle": "Attack with {weapon}",
-        "AttackAsk": "Choose the Virtue the attack tests: Resolve for a blow at hand, Grace for a shot or a throw. A hit rolls the weapon's damage; a natural 1 doubles the damage dice, and a natural 20 always misses.",
+        "AttackTitleUnarmed": "Attack with bare hands",
+        "AttackTitleImprovised": "Improvised attack",
+        "AttackTitleImprovisedWith": "Improvised attack with {what}",
         "AttackAtHand": "{virtue} ({value}): at hand",
         "AttackRanged": "{virtue} ({value}): ranged",
         "AttackAgainst": "{virtue} {value}",
@@ -1029,6 +1031,7 @@
       "ButtonTip": "Spend a Heart Die of one of your Princesses: its face comes off this roll. Each player adds one die at most, and none to their own Princess's roll.",
       "PickTitle": "Add a Heart Die",
       "Pick": "Which Princess spends a Heart Die?",
+      "NoneLeft": "None of your Princesses has a Heart Die left to help with.",
       "Rolled": "Rolled {total}",
       "Line": "{name}'s Heart Die: −{face}",
       "Now": "Now {total}",
@@ -1131,6 +1134,7 @@
       "RollsEach": "One roll for each",
       "TestHint": "Everyone ticked gets a row on one card, with a Test button for whoever plays them. Press its Apply damage once the tests are in.",
       "EachNeedsTargets": "Tick who takes it: with One roll for each, everyone ticked gets a roll of their own.",
+      "NeedTargets": "Tick who takes it.",
       "EachLine": "{name}: {total}.",
       "Attacker": "Attacker",
       "AttackerNone": "None: type the source",
@@ -1200,7 +1204,8 @@
       "ApplyTip": "Rolls the damage now and applies it to everyone who has tested and not yet been dealt with. Anyone still waiting is dealt with by pressing it again once they test.",
       "AllDone": "Everyone on this card has been dealt with.",
       "NeedTargets": "Tick who is to test.",
-      "NoneTested": "Nobody here is waiting for damage: test first, or everyone tested has been dealt with."
+      "NoneTested": "Nobody here is waiting for damage: test first, or everyone tested has been dealt with.",
+      "NoAnswer": "{gm}'s client did not answer the Apply. It may still be under way: look at the card before pressing Apply again."
     },
     "Wounded": {
       "CardTitle": "{name} is Wounded",
@@ -1326,7 +1331,11 @@
       "ActLast": "Act last",
       "DragSide": "Changing sides takes a new initiative roll, not a drag: move a combatant only within its own side.",
       "AskTitle": "Roll initiative",
-      "Ask": "{names} joined the fight. Roll initiative now? It is a WITS test: a success acts ahead of the enemies, a failure behind them.",
+      "Ask": {
+        "one": "{names} joined the fight. Roll initiative now? It is a WITS test: a success acts ahead of the enemies, a failure behind them.",
+        "other": "{names} joined the fight. Roll initiative now? Each rolls a WITS test: a success acts ahead of the enemies, a failure behind them."
+      },
+      "AskAiling": "{name} is {ailment}: her roll is made with disadvantage.",
       "AskRoll": "Roll",
       "AskLater": "Later"
     }

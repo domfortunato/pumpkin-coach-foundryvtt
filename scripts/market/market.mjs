@@ -18,6 +18,7 @@ import { PRICES_TABLE, priceInCost, priceOf, slugOf, tierLegend, wholePrice } fr
 import { MARKET_PREFIX, boughtItem, marketLabel, stockFromTables } from './stock.mjs'
 import { landingData, stackOnto } from '../give/offer-state.mjs'
 import { whisperCard } from '../sheet/roll-cards.mjs'
+import { serial } from '../serial.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -40,8 +41,12 @@ export const priceOverrides = () => foundry.utils.deepClone(game.settings.get(SY
 /** Who sets prices: a GM whose role may write the world's settings (core's SETTINGS_MODIFY), where they are kept. */
 export const maySetPrices = () => mayWriteWorld()
 
-/** The GM sets, or with a blank price forgets, the price of an item by its name. */
-export const setPrice = async (name, price) => {
+/**
+ * The GM sets, or with a blank price forgets, the price of an item by its name. One at a time
+ * (serial.mjs): each reads the prices only once the one before has written them, so two prices set
+ * within one round trip cannot each write a stale list, the first lost (Foundry review #9).
+ */
+export const setPrice = (name, price) => serial('market-prices', async () => {
   if (!maySetPrices()) return
   const key = slugOf(name)
   if (!key) return
@@ -49,7 +54,7 @@ export const setPrice = async (name, price) => {
   if (price == null || String(price).trim() === '') delete prices[key]
   else prices[key] = wholePrice(price)
   await game.settings.set(SYSTEM_ID, SETTINGS.marketPrices, prices)
-}
+})
 
 /** What the kit's dice line is called in the GM's table: the name of the coins. */
 export const kitCoinName = () => {

@@ -25,14 +25,34 @@ export const hashText = text => {
 
 /**
  * Text as the HTML a built thing's or character's description stores (world-items.mjs,
- * world-actors.mjs): & < > " escaped, an apostrophe left as it is. It must stay these four: the
- * stored descriptions are hashed (itemDigest, actorDigest), and writeCharacters leaves alone a
- * character whose fresh digest matches the stored one, so another escape would change the stored
- * bytes of every description that holds an apostrophe and rewrite each such character on the next
- * Build (docs/design.md, The import). Not Foundry's escapeHTML table, which marks.mjs's escapeHtml
- * follows.
+ * world-actors.mjs): & < > " escaped, an apostrophe left as it is. The seals are taken of the bytes
+ * the server stored (itemDigest, actorDigest over `toObject`), and a Build tells an unchanged thing or
+ * character by reading the fresh HTML and the stored alike through storedHtml (docs/design.md, The
+ * import). Not Foundry's escapeHTML table, which marks.mjs's escapeHtml follows.
  */
 export const escapeBuilt = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/**
+ * HTML as the server stores it: Foundry's server writes an HTML field out again, so an apostrophe
+ * escaped as an entity (markedToHtml, as core's escapeHTML) is stored as the character, and so is a
+ * quote (escapeBuilt's `&quot;`); a no-break space is read as one character however it is written.
+ * Read on both sides wherever fresh HTML is compared with stored (world-tables.mjs sameRows,
+ * world-items.mjs builtAlready, world-actors.mjs sameCharacter). Pure.
+ */
+export const storedHtml = html => String(html ?? '')
+  .replace(/&#x27;|&#0*39;|&apos;/gi, "'")
+  .replace(/&quot;/gi, '"')
+  .replace(/&nbsp;/gi, ' ')
+
+/**
+ * A document's data with the HTML fields named (keys of its system data) read as the server stores
+ * them (storedHtml), for comparing a fresh build with what is stored; never written. Pure.
+ */
+export const htmlAsStored = (source, keys) => {
+  const system = { ...(source?.system ?? {}) }
+  for (const key of keys) if (typeof system[key] === 'string') system[key] = storedHtml(system[key])
+  return { ...source, system }
+}
 
 /** Keys in a stable order, so a digest does not depend on the order a server stored them in. */
 export const stable = value => {

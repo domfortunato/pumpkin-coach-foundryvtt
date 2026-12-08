@@ -221,7 +221,7 @@ try {
     const type = async text => {
       input.value = text
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      await new Promise(resolve => setTimeout(resolve, 50))
+      await globalThis.__pcSleep(50)
       return { size: parseFloat(getComputedStyle(input).fontSize), fits: input.scrollWidth <= input.clientWidth, height: input.offsetHeight }
     }
     const long = await type('Princess Clementine Marmalade-Buttercup of the Lower Pantry')
@@ -367,7 +367,7 @@ try {
     await a.update({ 'system.armor.override': 0 })
     await until(() => Number(a.system.armor.value) === 0 && step(-1))
     step(-1).click()
-    await new Promise(resolve => setTimeout(resolve, 400))
+    await globalThis.__pcSleep(400)
     result.floor = Number(a.system.armor.value) === 0
     await a.update({ 'system.armor.override': null })
     const row = sheet()?.querySelector('.pc-armor-row')
@@ -413,7 +413,7 @@ try {
       const onUpdate = Hooks.on('updateActor', doc => { if (doc.id === id) writes++ })
       const typed = type(`${worn}.5`)
       const shown = await until(() => box()?.value === String(worn))
-      await new Promise(resolve => setTimeout(resolve, 300))
+      await globalThis.__pcSleep(300)
       Hooks.off('updateActor', onUpdate)
       out.noWrite = typed && shown && writes === 0 && a.system.armor.override === null && !dashed()
     } finally {
@@ -463,7 +463,7 @@ try {
       const onUpdate = Hooks.on('updateActor', doc => { if (doc.id === id) writes++ })
       const onHook = Hooks.on('modifyTokenAttribute', () => { hooked++ })
       await a.modifyTokenAttribute('armor.value', worn, false, false)
-      await new Promise(resolve => setTimeout(resolve, 300))
+      await globalThis.__pcSleep(300)
       Hooks.off('updateActor', onUpdate)
       Hooks.off('modifyTokenAttribute', onHook)
       lands.noWrite = writes === 0 && hooked === 0 && a.system.armor.override === null
@@ -513,16 +513,16 @@ try {
       result.lighter = { weary: await wait(() => !weary()), flag: !flag(), chip: await wait(() => !chip()) }
       await a.update({ 'system.ailments.weary': true })
       const [extra] = await a.createEmbeddedDocuments('Item', spoons(1))
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await globalThis.__pcSleep(500)
       await extra.delete()
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await globalThis.__pcSleep(500)
       result.byHand = { weary: weary(), flag: !flag() }
       await a.update({ 'system.ailments.weary': false })
       await a.createEmbeddedDocuments('Item', spoons(3))
       result.overloaded = { weary: await wait(weary), red: await wait(() => chip()?.classList.contains('pc-overloaded')), foot: Boolean(foot()?.classList.contains('pc-tone-alert')), warned: warned.filter(m => m === 'PUMPKINCOACH.Load.Overloaded').length }
       await a.update({ 'system.ailments.weary': false })
       await a.createEmbeddedDocuments('Item', [{ name: `${tag} feather`, type: 'item', system: { weight: 0, quantity: 1 } }])
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await globalThis.__pcSleep(500)
       const weightless = weary()
       await a.createEmbeddedDocuments('Item', spoons(1))
       result.heavier = { weightless: !weightless, weighted: await wait(weary), flag: flag() }
@@ -856,7 +856,7 @@ try {
     await page.locator('.application.pc-count-dialog').last().waitFor({ timeout: 8000 })
     await page.locator('.application.pc-count-dialog button[data-action="cancel"]').last().click()
     await until(page, () => !document.querySelector('.application.pc-count-dialog'), null, { timeout: 8000 })
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await page.waitForTimeout(scaled(500))
     const cancelKept = await page.evaluate(({ actor, item, was }) => JSON.stringify(game.actors.get(actor).items.get(item)?.flags['pumpkin-coach'] ?? null) === was, { actor: id, item: usesRow.item, was: flagBefore })
     await count({ hasUses: true, left: 0, most: 6 })
     const spentSaved = Boolean(await flagIs({ value: 0, max: 6 }))
@@ -1184,10 +1184,10 @@ try {
   }, null, { timeout: 5000 })
   p.check(Boolean(pumpkin), "the foot's pumpkin wears the theme's accent", pumpkin)
   // Goth, the one dark theme, last in the select (the user's ask and pick of a live trial, 2026-12-08):
-  // light ink on black paper, and what the sheet opens wears it with core's dark scheme. Her theme is
-  // put back after.
-  const goth = await page.evaluate(async ({ id, back, themeJs }) => {
-    const { dialogClasses } = await import(themeJs)
+  // light ink on black paper, and what the sheet opens wears it with core's dark scheme: a Virtue test's
+  // dialog opened from her sheet, read as drawn (Foundry review #9: the classes a function returns had
+  // been read, and no dialog drawn), and the card it posts. Her theme is put back after.
+  const goth = await page.evaluate(async ({ id, back }) => {
     const select = document.querySelector('.pc-sheet select[name="system.princessTheme.value"]')
     const last = select?.options[select.options.length - 1]
     const lastOk = last?.value === 'goth' && last.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Themes.goth')
@@ -1200,22 +1200,55 @@ try {
     await pick('goth')
     const el = document.querySelector('.pc-sheet')
     const lum = c => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
+    const round = n => Math.round(n * 100) / 100
+    const inkOf = node => node ? round(lum(getComputedStyle(node).color)) : null
+    // A ground's lightness: the veil over the paper when it wears one, else its own colour; null when see-through.
+    const groundOf = node => {
+      if (!node) return null
+      const style = getComputedStyle(node)
+      const color = style.backgroundImage.match(/rgba?\([^)]*\)/)?.[0] ?? style.backgroundColor
+      const alpha = (color.match(/[\d.]+/g) ?? []).map(Number)[3] ?? 1
+      return alpha >= 0.5 ? round(lum(color)) : null
+    }
     const label = el?.querySelector('.pc-label')
     const panel = el?.querySelector('.pc-head')
-    const classes = dialogClasses(game.actors.get(id))
     const r = {
       lastOk,
       shown: el?.dataset.theme,
-      ink: label ? Math.round(lum(getComputedStyle(label).color) * 100) / 100 : null,
-      veiled: panel ? getComputedStyle(panel).backgroundImage.includes('linear-gradient') : null,
-      dialog: classes.includes('pc-theme-goth') && classes.includes('theme-dark') && !classes.includes('theme-light')
+      ink: inkOf(label),
+      veiled: panel ? getComputedStyle(panel).backgroundImage.includes('linear-gradient') : null
     }
+    // Her Virtue test's dialog, as drawn: its classes, and its words' ink on its window's ground.
+    const dialogs = () => [...document.querySelectorAll('.application.pc-dialog')]
+    const before = dialogs()
+    el?.querySelector('[data-action="rollVirtue"]')?.click()
+    const dialog = await globalThis.__pcUntil(() => dialogs().find(d => !before.includes(d) && d.querySelector('button[data-action="normal"]')), 8000)
+    r.dialog = dialog
+      ? {
+          dark: dialog.classList.contains('theme-dark') && !dialog.classList.contains('theme-light'),
+          goth: dialog.classList.contains('pc-theme-goth'),
+          ink: inkOf(dialog.querySelector(':scope > .window-content .pc-callout')),
+          ground: groundOf(dialog.querySelector(':scope > .window-content'))
+        }
+      : null
+    // Answered, it closes and posts the card, which wears her theme too.
+    const mark = game.messages.map(m => m.id)
+    dialog?.querySelector('button[data-action="normal"]')?.click()
+    await globalThis.__pcUntil(() => !dialog?.isConnected, 5000)
+    const card = await globalThis.__pcUntil(() => {
+      const m = game.messages.contents.find(x => !mark.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test')
+      return m ? document.querySelector(`[data-message-id="${m.id}"] .pc-chat.pc-chat-virtue.pc-theme-goth`) : null
+    }, 8000)
+    r.card = card ? { ink: inkOf(card.querySelector('.pc-chat-title')), ground: groundOf(card) } : null
     await pick(back)
     r.back = document.querySelector('.pc-sheet')?.dataset.theme === back
     return r
-  }, { id, back: theme.want, themeJs: systemScript('sheet/theme.mjs') })
-  p.check(goth.lastOk && goth.shown === 'goth' && goth.ink > 0.7 && goth.veiled && goth.dialog && goth.back,
-    'Goth is the last theme: light ink on the veiled black paper, its dialogs in the dark scheme of core', goth)
+  }, { id, back: theme.want })
+  const lightOnDark = (x) => x?.ink > 0.6 && x.ground !== null && x.ground < 0.3
+  p.check(goth.lastOk && goth.shown === 'goth' && goth.ink > 0.7 && goth.veiled && goth.back,
+    'Goth is the last theme: light ink on the veiled black paper', goth)
+  p.check(goth.dialog?.dark && goth.dialog.goth && lightOnDark(goth.dialog) && lightOnDark(goth.card),
+    "Goth's Virtue test dialog is drawn in the dark scheme of core, light ink on a dark ground, and so is the card it posts", { dialog: goth.dialog, card: goth.card })
   // The foot's pumpkin opens the system's welcome.
   await sheet.locator('.pc-foot button[data-action="openWelcome"]').first().click()
   // It is headed by the publisher's Compatible logo, loaded, over the system's notice, and says where to buy the books.
@@ -1291,7 +1324,7 @@ try {
   const moreCue = await page.evaluate(async (id) => {
     const sh = game.actors.get(id).sheet
     sh.setPosition({ height: 520 })
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const wait = globalThis.__pcSleep
     await wait(400)
     const tab = sh.element.querySelector('.pc-tab.active')
     const cue = sh.element.querySelector(':scope > .pc-more')
@@ -1313,7 +1346,7 @@ try {
   // A thing with dice of its own and a long name (their magic, the Purse's row: docs/design.md, Magic for
   // anyone who is no Princess) keeps its row, its chip and the page within the sheet's width.
   const npcScroll = await page.evaluate(async (tag) => {
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const wait = globalThis.__pcSleep
     const items = Array.from({ length: 14 }, (_, i) => ({ name: `Spoon ${i + 1}`, type: 'item' }))
     items.push({ name: `Ladle ${'and ladle '.repeat(12).trim()}`, type: 'item', system: { magic: { dice: 2 } } })
     const npc = await foundry.documents.Actor.create({ name: `${tag} npc scroll`, type: 'npc', items, system: { notes: '<p>A cook who keeps many spoons.</p>' } })
@@ -1854,7 +1887,7 @@ try {
   const offRoll = await page.evaluate(async ({ aid, damageJs }) => {
     const a = game.actors.get(aid)
     const got = await (await import(damageJs)).rollWounded(a)
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await globalThis.__pcSleep(500)
     return { got, owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true, wounds: a._source.system.wounds?.length ?? 0 }
   }, { aid: hurtId, damageJs })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
@@ -1881,7 +1914,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, settle))
     const seen = { message: game.messages.get(mid)?.visible === true, drawn: Boolean(document.querySelector(`[data-message-id="${mid}"]`)) }
     const got = await (await import(damageJs)).rollWounded(a)
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await globalThis.__pcSleep(500)
     return { owner: a.isOwner, seen, got, owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true, wounds: a._source.system.wounds?.length ?? 0 }
   }, { aid: id, mid: watchedPrompt, damageJs, settle: scaled(1500) })
   await page.evaluate(({ aid, hp }) => game.actors.get(aid).update({ 'flags.pumpkin-coach.wound.pending': false, 'system.hp.value': hp }), { aid: id, hp: watchedFall.was })
@@ -2011,7 +2044,7 @@ try {
       const field = await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.pc-head .pc-level-field'), 8000)
       const out = { owner: a.isOwner, field: Boolean(field), text: field?.querySelector('.pc-level-text')?.textContent.trim() ?? null, select: Boolean(field?.querySelector('select')), threw: null }
       try { await a.update({ 'system.level.value': 4 }) } catch (err) { out.threw = err.message }
-      await new Promise(resolve => setTimeout(resolve, 800))
+      await globalThis.__pcSleep(800)
       out.level = game.actors.get(id).system.level.value
       await a.sheet.close({ animate: false })
       return out

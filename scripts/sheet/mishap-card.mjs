@@ -1,4 +1,4 @@
-/* global Roll, game, ui */
+/* global CONFIG, Roll, game, ui */
 /**
  * A Mishap's follow-ups on the card of the roll that brought it (docs/design.md, Mishap
  * follow-ups): a button for each thing the Mishap asks that the system can do (mishap-rules.mjs),
@@ -129,9 +129,16 @@ const run = async (actor, f) => {
   }
 }
 
+/**
+ * Who a card speaks for, as core reads a speaker: an unlinked token's own actor when it names one
+ * (Foundry review #9: the world actor's id alone took her token's follow-ups to the world Princess).
+ * Not `message.speakerActor`, which falls back to the author's own character.
+ */
+const speakerActorOf = message => CONFIG.ChatMessage.documentClass.getSpeakerActor(message.speaker)
+
 /** The Princess a card speaks for, whose follow-ups they are, or null for anyone else. */
 const rollerOf = message => {
-  const actor = game.actors.get(message.speaker?.actor)
+  const actor = speakerActorOf(message)
   return actor?.type === 'character' ? actor : null
 }
 
@@ -178,7 +185,7 @@ export const bindMishapCard = (message, html) => {
   const box = html?.querySelector?.('.pc-chat')
   // Anyone else's card carries none (magic.mjs): nothing is drawn, even from a flag that says
   // otherwise. A card whose Princess is gone still shows the follow-ups used.
-  if (game.actors.get(message.speaker?.actor) && !rollerOf(message)) return
+  if (speakerActorOf(message) && !rollerOf(message)) return
   if (!Array.isArray(follow) || !follow.length || !box || box.querySelector('.pc-mishap-follow')) return
   const may = mayFollow(message, rollerOf(message))
   const faces = new Set(follow.map(f => f.face)).size

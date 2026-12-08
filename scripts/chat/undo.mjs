@@ -82,30 +82,37 @@ export const registerUndoHooks = () => {
   })
 }
 
+/** A recording's record onto the first message it posted; with none posted, it is dropped. Never throws. */
+const keepRecord = async rec => {
+  try {
+    const first = game.messages.get(rec.messages[0] ?? '')
+    if (!first) return
+    // The writes to its own cards are their making, not the action's: they are left out. A card that
+    // changed nothing (a roll with dice not kept track of) still keeps one: its Undo takes the card away.
+    const record = { ops: withoutOwnCards(rec.ops, rec.messages), messages: rec.messages, by: game.user.id }
+    await first.update({ [`flags.${FLAG_SCOPE}.${UNDO_FLAG}`]: record }, { pcUndo: true })
+  } catch (err) {
+    console.error('Pumpkin Coach | the undo record was not kept', err)
+  }
+}
+
 /**
  * Run an action with a recording open; when it ends, its record goes on the first message it posted.
  * Inside another recording it joins it. A record with no message posted is dropped.
  * `fn` is given the recording, so it may add an op of its own (a Heart Die's help, `{ type: 'help' }`).
+ * An action that fails part way still keeps the record of what it did and posted before it failed,
+ * then the error goes on to the caller (Foundry review #9: its cards were left with no Undo).
  */
 export const withUndo = async fn => {
   if (open) return fn(open)
   const rec = { ops: [], messages: [] }
   open = rec
-  let result
   try {
-    result = await fn(rec)
+    return await fn(rec)
   } finally {
     open = null
+    await keepRecord(rec)
   }
-  const first = game.messages.get(rec.messages[0] ?? '')
-  if (first) {
-    // The writes to its own cards are their making, not the action's: they are left out. A card that
-    // changed nothing (a roll with dice not kept track of) still keeps one: its Undo takes the card away.
-    const record = { ops: withoutOwnCards(rec.ops, rec.messages), messages: rec.messages, by: game.user.id }
-    await first.update({ [`flags.${FLAG_SCOPE}.${UNDO_FLAG}`]: record }, { pcUndo: true })
-      .catch(err => console.error('Pumpkin Coach | the undo record was not kept', err))
-  }
-  return result
 }
 
 /**

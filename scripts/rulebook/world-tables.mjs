@@ -19,7 +19,7 @@
  */
 import { FLAG_SCOPE, isWorldWriter } from '../constants.mjs'
 import { refsOf, sectionInRoot, sectionOf, sectionParent, specByKey } from './catalogue.mjs'
-import { buildStatus, hashText } from './digest.mjs'
+import { buildStatus, hashText, storedHtml } from './digest.mjs'
 import { GIFT_PARTS } from './gifts.mjs'
 import { plural } from '../i18n.mjs'
 import { markedToHtml } from './marks.mjs'
@@ -69,16 +69,8 @@ const storedRows = table => ({ formula: table.formula, replacement: table.replac
  */
 export const digest = table => hashText(digestText(storedRows(table)))
 
-/**
- * HTML as the server stores it: Foundry's server writes a description's HTML out again, so an
- * apostrophe escaped as an entity (markedToHtml, as core's escapeHTML) is stored as the character, and
- * so is a quote; a no-break space is read as one character however it is written. Read on both
- * sides of sameRows. Pure.
- */
-export const storedHtml = html => String(html ?? '')
-  .replace(/&#x27;|&#0*39;|&apos;/gi, "'")
-  .replace(/&quot;/gi, '"')
-  .replace(/&nbsp;/gi, '\u00a0')
+/** HTML as the server stores it (digest.mjs), read on both sides of sameRows. */
+export { storedHtml }
 
 /** The rows with each description read as the server stores it. */
 const asStored = results => results.map(r => ({ ...r, description: storedHtml(r.description) }))

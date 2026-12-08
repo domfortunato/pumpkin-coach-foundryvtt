@@ -14,7 +14,12 @@ What counts as a match, in an added line, a file's path or a commit's or tag's m
   - an entry name the books set ("7. Name", "Name: text"), as a whole word or words.
 A phrase wrapped across lines counts too: each hunk's added lines, each message and, with --all,
 each file are also read as one text. Every file is read but a binary one (a picture's, a font's or
-an archive's extension, or a NUL byte in its first 8000 bytes, as git judges it).
+an archive's extension, or a NUL byte in its first 8000 bytes, as git judges it). A text file whose
+diff git prints as binary (UTF-16, which Windows PowerShell 5.1's `>` writes, a NUL byte, or a
+`binary` or `-diff` attribute) shows no added line, so it is read whole from its blob; a UTF-16 or
+UTF-32 file is read through its byte order mark, and a file of a text kind that holds a NUL byte is
+refused. Each book is read twice, as laid out and in reading order, and the two texts are indexed
+together: laid out, a sentence that wraps inside a column runs on into the next column's words.
 
 Known, allowed matches (the system's own sheet headings, table headings the catalogue anchors
 on, the books' titles) are listed in tools/dev/book-check.allow by a hash, never by their
@@ -33,6 +38,7 @@ Usage (python 3, and pdftotext from poppler on the PATH):
 Exit 0 clean (or no PDFs), 1 book text found, 2 the check could not run.
 """
 import bisect
+import codecs
 import hashlib
 import io
 import os
@@ -61,11 +67,19 @@ SKIP_PATHS = ('reference/', 'tools/dev/book-check.allow', 'package-lock.json')
 # byte in its first 8000 bytes marks it binary, as git judges it (Foundry review #8: a list of text
 # extensions had left out the SVGs, the dotfiles and every new kind of text file).
 BINARY_EXT = ('.png', '.webp', '.jpg', '.jpeg', '.gif', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.pdf', '.zip', '.gz', '.pyc', '.pyo')
+# The kinds of file that are text whatever git judges: one that holds a NUL byte is refused, not
+# skipped (Foundry review #9).
+TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.svg', '.yml', '.yaml', '.py', '.sh', '.gitignore', '.gitattributes', '.allow')
 # Every git call reads paths as they are, and every diff names its files in the a/ b/ form, whatever
 # this clone's config says (Foundry review #8: diff.noprefix, diff.mnemonicPrefix or a quoted path had
-# every added line skipped unread).
+# every added line skipped unread). A diff shows the stored text, not a textconv driver's.
 GIT = ('-c', 'core.quotePath=false', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false')
-DIFF = ('-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/')
+DIFF = ('-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/')
+# A --numstat listing of the same changes, to find the files whose diff git prints as binary.
+STAT = ('--numstat', '-z', '--no-renames', '--no-textconv', '--diff-filter=AM')
+# A text file in UTF-16 or UTF-32 opens with its byte order mark (UTF-32's first, as it starts with UTF-16's).
+BOMS = ((codecs.BOM_UTF32_LE, 'utf-32'), (codecs.BOM_UTF32_BE, 'utf-32'), (codecs.BOM_UTF16_LE, 'utf-16'),
+        (codecs.BOM_UTF16_BE, 'utf-16'), (codecs.BOM_UTF8, 'utf-8-sig'))
 # Where a signed tag's signature starts: git takes the last line that opens with one of these.
 SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
 # A word as words() takes it, found with its place in the text.
@@ -112,16 +126,20 @@ def book_texts():
         return None
     os.makedirs(CACHE, exist_ok=True)
     texts = []
+    # Each book both ways, indexed together (Foundry review #9): laid out, a sentence that wraps
+    # inside a column or a table's cell runs on into the next column's words on the same line, so
+    # its run of words across the wrap is only in the reading-order text.
     for f in pdfs:
         src = os.path.join(REFERENCE, f)
-        out = os.path.join(CACHE, f[:-4] + '.txt')
-        if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
-            try:
-                subprocess.run(['pdftotext', '-layout', src, out], check=True, capture_output=True)
-            except (OSError, subprocess.CalledProcessError) as err:
-                print(f'book-check: cannot read {f} with pdftotext ({err}); refusing to pass unchecked', file=sys.stderr)
-                sys.exit(2)
-        texts.append(io.open(out, encoding='utf-8', errors='replace').read())
+        for flags, suffix in ((['-layout'], '.txt'), ([], '.reading.txt')):
+            out = os.path.join(CACHE, f[:-4] + suffix)
+            if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+                try:
+                    subprocess.run(['pdftotext', *flags, src, out], check=True, capture_output=True)
+                except (OSError, subprocess.CalledProcessError) as err:
+                    print(f'book-check: cannot read {f} with pdftotext ({err}); refusing to pass unchecked', file=sys.stderr)
+                    sys.exit(2)
+            texts.append(io.open(out, encoding='utf-8', errors='replace').read())
     return texts
 
 
@@ -275,7 +293,20 @@ def path_blocks(paths):
             yield f'(path) {p}', None, [p]
 
 
+def decode(data):
+    """A file's text: through its byte order mark when it has one (UTF-16 is what Windows PowerShell
+    5.1's `>` and Out-File write), else UTF-8 with its stray bytes replaced, as a diff is read
+    (Foundry review #8: it was skipped)."""
+    for bom, codec in BOMS:
+        if data.startswith(bom):
+            return data.decode(codec, errors='replace')
+    return data.decode('utf-8', errors='replace')
+
+
 def whole_files(paths, read):
+    """Each file whole, as a block. A file of a text kind that holds a NUL byte is refused, as a
+    block of no lines, and read besides (Foundry review #9: it was skipped, and its diff shows none of
+    its lines); in any other file, a NUL byte in the first 8000 bytes is git's own mark of a binary."""
     for p in paths:
         if not checked(p):
             continue
@@ -283,11 +314,30 @@ def whole_files(paths, read):
             data = read(p)
         except (OSError, subprocess.CalledProcessError):
             continue
-        # A NUL byte in the first 8000 bytes is git's own mark of a binary file. Text that is not
-        # UTF-8 is read with its stray bytes replaced, as a diff is (Foundry review #8: it was skipped).
-        if not data or b'\0' in data[:8000]:
+        if not data:
             continue
-        yield p, 1, data.decode('utf-8', errors='replace').splitlines()
+        text = decode(data)
+        if '\0' in text and p.lower().endswith(TEXT_EXT):
+            yield p, None, None
+        elif '\0' in text[:8000]:
+            continue
+        yield p, 1, text.splitlines()
+
+
+def binaries(stat):
+    """The paths a --numstat -z listing counts no lines for: git judged them binary, so their diff
+    shows no added line (Foundry review #9: a UTF-16 file, a NUL byte or a `-diff` attribute)."""
+    found = []
+    for entry in stat.decode('utf-8', errors='replace').split('\0'):
+        m = re.match(r'\s*-\t-\t(.+)$', entry, re.S)
+        if m:
+            found.append(m.group(1))
+    return found
+
+
+def blob(rev):
+    """A reader of the files as `rev` holds them; '' for the index."""
+    return lambda p: git('show', f'{rev}:{p}')
 
 
 def messages(revs):
@@ -324,6 +374,7 @@ def annotated_tags():
 def from_commits(revs):
     for rev in revs:
         yield from added_lines(git('show', '--format=', *DIFF, rev))
+        yield from whole_files(binaries(git('show', '--format=', *STAT, rev)), blob(rev))
         yield from path_blocks(paths_of(git('show', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=AM', rev)))
     yield from messages(revs)
 
@@ -363,11 +414,13 @@ def changed(*args):
 def blocks_for(mode, arg):
     if mode == '--staged':
         staged = added_lines(git('diff', '--cached', *DIFF))
-        return (x for gen in (staged, path_blocks(changed('--cached'))) for x in gen)
+        binary = whole_files(binaries(git('diff', '--cached', *STAT)), blob(''))
+        return (x for gen in (staged, binary, path_blocks(changed('--cached'))) for x in gen)
     if mode == '--worktree':
         tracked = added_lines(git('diff', 'HEAD', *DIFF))
+        binary = whole_files(binaries(git('diff', 'HEAD', *STAT)), read_worktree)
         untracked = paths_of(git('ls-files', '-z', '--others', '--exclude-standard'))
-        return (x for gen in (tracked, whole_files(untracked, read_worktree), path_blocks(changed('HEAD') + untracked)) for x in gen)
+        return (x for gen in (tracked, binary, whole_files(untracked, read_worktree), path_blocks(changed('HEAD') + untracked)) for x in gen)
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
@@ -401,6 +454,12 @@ def main(argv):
                 allowed.add(l)
     hits = []
     for where, first, lines in blocks_for(mode, arg):
+        if lines is None:
+            # A file of a text kind that holds a NUL byte (whole_files()).
+            k = key('nul-byte', where)
+            if k not in allowed:
+                hits.append((where, None, 'nul-byte', where, k))
+            continue
         found = [(i, kind, m) for i, text in enumerate(lines) for kind, m in book.matches(text)]
         if len(lines) > 1:
             found += book.across(lines)
@@ -424,8 +483,9 @@ def main(argv):
             continue
         seen.add((where, line, k))
         print(f'  {where}' + (f':{line}' if line else '') + f'  [{kind}] {m}', file=sys.stderr)
-    print('Replace it with invented text. If a match is structure the policy allows (a heading the '
-          'catalogue anchors on, a system label), ask the maintainer before allowing it.', file=sys.stderr)
+    print('Replace it with invented text. A [nul-byte] file is text git judges binary: save it as UTF-8. '
+          'If a match is structure the policy allows (a heading the catalogue anchors on, a system label), '
+          'ask the maintainer before allowing it.', file=sys.stderr)
     return 1
 
 

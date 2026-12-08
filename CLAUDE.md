@@ -118,7 +118,7 @@ tree, every commit message on HEAD, every annotated tag's message and every ref'
 what else a push publishes too (review #8): each commit's author and committer, each annotated
 tag's tagger, and the name of every ref pushed. The part of an email before the @ is read for the
 patterns only, since the maintainer's own address holds a private name; the part after it is read
-in full. It reads the lockfile except its integrity hashes, the allow lists' comments, and itself,
+in full. It reads the lockfile except its integrity hashes, the allow lists' comments (a line that is not a hash is read whole), and itself,
 where a line spelling out a pattern carries `# private-check: own pattern`, which spares that line
 the patterns but not the names. Both checks run git with fixed options, whatever the local git
 config says, and stop with an error on a diff they cannot read rather than pass it. The private check matches patterns that
@@ -160,7 +160,8 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   `tools/dev/book-check.py` compares what a commit or push adds with the maintainer's PDFs in
   `reference/` and refuses book text: five words in a row, a quoted phrase of two words or more, or
   an entry name the books set. It reads every file but a binary one (a picture's, a font's or an
-  archive's, or one git would judge binary) and every file's path, and a phrase wrapped across
+  archive's; a file of a text kind that git judges binary, UTF-16 for one, is read whole, and one
+  holding a NUL byte is refused) and every file's path, and a phrase wrapped across
   lines counts too: each hunk's added lines, each message and, in an audit, each whole file are
   also read as one text (review #8). Git hooks run it before every commit (staged changes and the
   message) and every push (its commits, their messages, and the message of every annotated tag it

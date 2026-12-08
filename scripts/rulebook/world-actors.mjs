@@ -21,7 +21,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES, givenGiftOf } from '../system-fields.mjs'
-import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, htmlAsStored, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { keyOf } from './row-shapes.mjs'
 import { attackParts } from './tables.mjs'
@@ -254,6 +254,18 @@ export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
   })
 })
 
+/** A character's data with her notes and her things' descriptions read as the server stores them (digest.mjs storedHtml). */
+const asStored = source => ({ ...htmlAsStored(source, ['notes']), items: (source?.items ?? []).map(i => htmlAsStored(i, ['description'])) })
+
+/**
+ * Whether a built character already holds what a rebuild would write: the same digest, her notes and
+ * her things' descriptions read on both sides as the server stores them. The fresh HTML writes a quote
+ * as `&quot;`, which the server stores as the character, so a character whose text held one was
+ * written again on every Build (Foundry review #9). Pure: both are stored data, the fresh one made by
+ * the models from the build's data (`toObject`).
+ */
+export const sameCharacter = (stored, fresh, initial = noDefaults) => actorDigest(asStored(stored), initial) === actorDigest(asStored(fresh), initial)
+
 /**
  * Whether a built character's digest still matches her: unchanged since her build, in either form.
  * One argument only: probes pass it to Array.filter.
@@ -351,7 +363,7 @@ export const writeCharacters = async adventures => {
           ...new ActorClass({ ...data, items: [] }).toObject(),
           items: data.items.map(i => new ItemClass(i).toObject())
         }
-        if (sealed && actorDigest(fresh, systemDefaults) === actorDigest(actor.toObject(), systemDefaults)) {
+        if (sealed && sameCharacter(actor.toObject(), fresh, systemDefaults)) {
           report.replaced.push(row.name)
           continue
         }

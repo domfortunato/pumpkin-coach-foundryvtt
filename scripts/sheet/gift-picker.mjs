@@ -36,12 +36,26 @@ const rowHTML = (gift, checked, eyes) => `<label class="pc-gift-pick-row${gift.o
   `<span class="pc-gift-pick-tag">${esc(gift.tagline)}</span>${eyes ? eyeHTML(gift) : ''}</label>`
 
 /**
+ * The picker open on this client for each Princess, by her uuid. DialogV2 is not modal: a double click
+ * opened two, and the one left behind could take a Gift over the one just chosen (Foundry review #9).
+ */
+const openFor = new Map()
+
+/**
  * Ask for a Gift. Resolves to `{ n, key }` for a Gift of the Gifts table, `{ random: true }` for
- * Random, or false when dismissed (or when the Gifts table is not built, with a warning).
+ * Random, or false when dismissed (or when the Gifts table is not built, with a warning). One picker
+ * at a time for a Princess: asked again while hers is open, it is brought to the front and this ask
+ * resolves to false.
  * @param {{current?: number|null, from?: object, actor?: object}} [options]  `current` the Gifts-table
  *   number of the Gift she has; `from` the application asking; `actor` whose theme the window wears
  */
 export const promptGift = async ({ current = null, from = null, actor = null } = {}) => {
+  const mine = actor?.uuid ?? null
+  const already = mine ? openFor.get(mine) : null
+  if (already) {
+    if (already.rendered) already.bringToFront()
+    return false
+  }
   const rows = giftRows()
   if (!rows.length) {
     ui.notifications.warn('PUMPKINCOACH.Chargen.Pick.NoTable', { format: { table: TABLES.gift } })
@@ -65,6 +79,7 @@ export const promptGift = async ({ current = null, from = null, actor = null } =
     const finish = v => {
       if (done) return
       done = true
+      if (mine && openFor.get(mine) === dialog) openFor.delete(mine)
       resolve(v)
     }
     const dialog = new foundry.applications.api.DialogV2({
@@ -92,7 +107,12 @@ export const promptGift = async ({ current = null, from = null, actor = null } =
       finish(false)
       return close(...args)
     }
-    dialog.render({ force: true, ...(dialogBesideOf(from).renderOptions ?? {}) }).then(() => bind(dialog.element, intros))
+    if (mine) openFor.set(mine, dialog)
+    // A window that fails to draw answers as dismissed, so it does not hold her picker shut.
+    dialog.render({ force: true, ...(dialogBesideOf(from).renderOptions ?? {}) }).then(() => bind(dialog.element, intros), err => {
+      console.error('Pumpkin Coach | the Gift picker failed to open', err)
+      finish(false)
+    })
   }).then(value => pickedGift(value, groups, switchedOff()))
 }
 

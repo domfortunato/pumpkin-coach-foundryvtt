@@ -61,9 +61,16 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `${SYSTEM_PATH}/templates/welcome.hbs`, scrollable: [''] }
   }
 
-  /** The one welcome window, brought to the front; a child of `from`, the sheet it is opened from (host-window.mjs). */
+  /**
+   * The one welcome window, kept and reused as the dashboard is (Foundry review #9: core lists a window
+   * only once its first render ends, so two quick opens made two), brought to the front; a child of
+   * `from`, the sheet it is opened from (host-window.mjs).
+   */
+  static #instance = null
+
   static open ({ from = null } = {}) {
-    return openFrom(foundry.applications.instances.get(WELCOME_ID) ?? new WelcomeApp(), from)
+    WelcomeApp.#instance ??= new WelcomeApp()
+    return openFrom(WelcomeApp.#instance, from)
   }
 
   /** On ready: at each Game Master's login, unless the box was unticked. */

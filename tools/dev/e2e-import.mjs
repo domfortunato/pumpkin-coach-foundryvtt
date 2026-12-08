@@ -255,7 +255,7 @@ try {
       const old = win?.element?.querySelector('button[type="submit"]')
       await game.pumpkinCoach.openImport()
       const button = win?.element?.querySelector('button[type="submit"]')
-      const second = win ? await Promise.race([win.submit(), new Promise(resolve => setTimeout(() => resolve('running'), 1000))]) : 'no window'
+      const second = win ? await Promise.race([win.submit(), globalThis.__pcSleep(1000).then(() => 'running')]) : 'no window'
       return { redrawn: Boolean(button) && button !== old, disabled: button?.disabled === true, second: second ?? null }
     })
     : null
@@ -560,7 +560,8 @@ try {
     const clean = noticeStaleRich()
     await one.unsetFlag('pumpkin-coach', 'rulebook.format')
     const flagged = noticeStaleRich()
-    await new Promise(resolve => setTimeout(resolve, 300))
+    // Until its notice shows (Foundry review #9: a fixed 300 ms).
+    await globalThis.__pcUntil(() => shown() > before, 3000)
     const toasts = shown() - before
     await one.setFlag('pumpkin-coach', 'rulebook.format', RICH_FORMAT)
     const after = noticeStaleRich()

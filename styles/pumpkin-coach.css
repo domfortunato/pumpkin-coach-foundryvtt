@@ -42,6 +42,10 @@
 .pc-chargen .pc-gift-pick-open { flex: 0 0 auto; width: auto; padding: 0 8px; }
 .pc-chargen .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
 .pc-chargen .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
+/* The import and the generator wear core's scheme, not the system's variables. Core's warning amber
+   is about 2.2:1 on its light scheme's parchment: there the warning text takes the light themes'
+   amber (--pc-warn's, 4.6:1); on the dark scheme core's reads (Foundry review #9). */
+body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .pc-warning { color: #7d5512; }
 .pc-chargen .pc-tools { display: flex; align-items: center; gap: 6px; }
 .pc-chargen .pc-tools button { flex: 0 0 auto; width: auto; }
 .pc-chargen .form-group { display: flex; align-items: center; gap: 6px; margin: 0; }
@@ -169,7 +173,8 @@
 .pc-market .pc-market-for select { flex: 1; }
 .pc-market .pc-market-coins { flex: 0 0 auto; font-weight: bold; white-space: nowrap; }
 .pc-market .pc-market-search { flex: 0 0 12em; }
-.pc-market .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
+/* The theme's amber, which reads on its paper (Foundry review #9: core's was about 2.2:1 on the light ones). */
+.pc-market .pc-warning { margin: 0; color: var(--pc-warn); font-size: var(--font-size-12); }
 .pc-market .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
 .pc-market .pc-market-legend { flex: 0 0 auto; font-size: var(--font-size-12); }
 .pc-market .pc-market-legend summary { cursor: pointer; font-weight: bold; }

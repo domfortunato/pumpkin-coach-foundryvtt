@@ -26,7 +26,10 @@ author and committer (a commit made where user.email is unset carries the machin
 each annotated tag's tagger, and the name of every ref pushed. Files that are not text are checked
 too: a compiled or cache file (`__pycache__/`, `.pyc`) is refused whatever it holds, since Python
 writes the source's absolute path into it, and every other binary (pictures, fonts) has its runs of
-printable characters checked for the same patterns and names.
+printable characters checked for the same patterns and names. A text file whose diff git prints as
+binary (UTF-16, which Windows PowerShell 5.1's `>` writes, a NUL byte, or a `binary` or `-diff`
+attribute) shows no added line, so it is read whole from its blob; a UTF-16 or UTF-32 file is read
+through its byte order mark, and a file of a text kind that holds a NUL byte is refused.
 
 Known, allowed matches are listed in tools/dev/private-check.allow by a hash, as the book check's
 are. Adding to that list needs the maintainer's say-so.
@@ -43,6 +46,7 @@ Usage (python 3):
                                                   and every ref's name
 Exit 0 clean, 1 private infrastructure found, 2 the check could not run.
 """
+import codecs
 import hashlib
 import io
 import os
@@ -68,11 +72,20 @@ COMPILED = re.compile(r'(?:^|/)__pycache__/|\.py[cod]$', re.I)
 PRINTABLE = re.compile(rb'[\x20-\x7e]{6,}')
 # Where a signed tag's signature starts: git takes the last line that opens with one of these.
 SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
+# git's scissors line in a commit message file: its comment mark, then this (wt-status.c).
+SCISSORS = re.compile(r'^\S+ -{24} >8 -{24}$')
 # Every git call reads paths as they are, and every diff names its files in the a/ b/ form, whatever
 # this clone's config says (Foundry review #8: diff.noprefix, diff.mnemonicPrefix or a quoted path had
-# every added line skipped unread).
+# every added line skipped unread). A diff shows the stored text, not a textconv driver's.
 GIT = ('-c', 'core.quotePath=false', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false')
-DIFF = ('-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/')
+DIFF = ('-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/')
+# A --numstat listing of the same changes, to find the files whose diff git prints as binary.
+STAT = ('--numstat', '-z', '--no-renames', '--no-textconv', '--diff-filter=AM')
+# A text file in UTF-16 or UTF-32 opens with its byte order mark (UTF-32's first, as it starts with UTF-16's).
+BOMS = ((codecs.BOM_UTF32_LE, 'utf-32'), (codecs.BOM_UTF32_BE, 'utf-32'), (codecs.BOM_UTF16_LE, 'utf-16'),
+        (codecs.BOM_UTF16_BE, 'utf-16'), (codecs.BOM_UTF8, 'utf-8-sig'))
+# The record of a file of a text kind that holds a NUL byte.
+NUL = '(nul)'
 # git's escapes in a quoted path.
 ESCAPES = {'a': 7, 'b': 8, 't': 9, 'n': 10, 'v': 11, 'f': 12, 'r': 13, '"': 34, '\\': 92}
 
@@ -137,8 +150,11 @@ def lock_line(text):
 
 
 def allow_comment(text):
-    """An allow line as read: its comment, which is free text; the hash before it is a hash."""
-    return text.split('#', 1)[1] if '#' in text else None
+    """An allow line as read: a hash's comment, which is free text; the hash before it is a hash. Any
+    other line is read whole (Foundry review #9: a line with no `#` was skipped, so a name typed in
+    place of its hash was committed unread)."""
+    m = re.match(r'\s*[0-9a-f]{16}\s*(?:#(.*))?$', text)
+    return m.group(1) if m else text
 
 
 # What is read of a file's line, for the files read only in part.
@@ -153,20 +169,55 @@ def checked(path):
     return path and not path.startswith(SKIP_PATHS) and (path.lower().endswith(TEXT_EXT) or '.' not in os.path.basename(path))
 
 
-def files_of(paths, read):
+def files_of(paths, read, binary=()):
     """Each path's own record (its name; a compiled file is refused by it), then, for a file
-    that is not text, the printable runs of its bytes. read(path) gives the bytes, or None."""
+    that is not text, the printable runs of its bytes, and for a text file in `binary` (whose diff
+    git printed as binary, so it showed no added line), its whole text. read(path) gives the bytes,
+    or None."""
     for p in paths:
         if not p or p.startswith(SKIP_PATHS):
             continue
         yield '(path)', 0, p
-        if checked(p):
+        if checked(p) and p not in binary:
             continue
         data = read(p)
         if not data:
             continue
+        if checked(p):
+            yield from text_records(p, data)
+            continue
         for m in PRINTABLE.finditer(data):
             yield p, None, m.group(0).decode('ascii')
+
+
+def binaries(stat):
+    """The paths a --numstat -z listing counts no lines for: git judged them binary (Foundry review
+    #9: a UTF-16 file, a NUL byte or a `-diff` attribute had a text file's diff show no line)."""
+    found = []
+    for entry in stat.decode('utf-8', errors='replace').split('\0'):
+        m = re.match(r'\s*-\t-\t(.+)$', entry, re.S)
+        if m:
+            found.append(m.group(1))
+    return set(found)
+
+
+def decode(data):
+    """A file's text: through its byte order mark when it has one (UTF-16 is what Windows PowerShell
+    5.1's `>` and Out-File write), else UTF-8 with its stray bytes replaced, as a diff is read."""
+    for bom, codec in BOMS:
+        if data.startswith(bom):
+            return data.decode(codec, errors='replace')
+    return data.decode('utf-8', errors='replace')
+
+
+def text_records(p, data):
+    """A text file's lines, from its bytes. A file of a text kind that still holds a NUL byte is
+    refused besides: git judges it binary, so no diff shows its lines (Foundry review #9)."""
+    text = decode(data)
+    if '\0' in text and p.lower().endswith(TEXT_EXT):
+        yield NUL, 0, p
+    for i, l in enumerate(text.splitlines(), 1):
+        yield p, i, l
 
 
 def disk(p):
@@ -242,14 +293,11 @@ def whole_files(paths):
     for p in paths:
         if not checked(p):
             continue
-        try:
-            # Text that is not UTF-8 is read with its stray bytes replaced, as a diff is (Foundry
-            # review #8: it was skipped).
-            text = io.open(os.path.join(ROOT, p), encoding='utf-8', errors='replace').read()
-        except OSError:
-            continue
-        for i, l in enumerate(text.splitlines(), 1):
-            yield p, i, l
+        # Text that is not UTF-8 is read with its stray bytes replaced, as a diff is (Foundry review
+        # #8: it was skipped), and UTF-16 or UTF-32 through its byte order mark (review #9).
+        data = disk(p)
+        if data:
+            yield from text_records(p, data)
 
 
 def identity(where, name, email):
@@ -315,7 +363,7 @@ def from_commits(revs):
     for rev in revs:
         yield from added_lines(git('show', '--format=', *DIFF, rev))
         names = git('show', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=AM', rev)
-        yield from files_of(paths_of(names), blob(rev))
+        yield from files_of(paths_of(names), blob(rev), binaries(git('show', '--format=', *STAT, rev)))
     yield from messages(revs)
 
 
@@ -347,12 +395,14 @@ def pre_push(stdin):
 def lines_for(mode, arg):
     if mode == '--staged':
         staged = added_lines(git('diff', '--cached', *DIFF))
-        return (x for gen in (staged, files_of(changed('--cached'), blob(''))) for x in gen)
+        files = files_of(changed('--cached'), blob(''), binaries(git('diff', '--cached', *STAT)))
+        return (x for gen in (staged, files) for x in gen)
     if mode == '--worktree':
         tracked = added_lines(git('diff', 'HEAD', *DIFF))
         others = paths_of(git('ls-files', '-z', '--others', '--exclude-standard'))
         untracked = whole_files(others)
-        return (x for gen in (tracked, untracked, files_of(changed('HEAD') + others, disk)) for x in gen)
+        files = files_of(changed('HEAD') + others, disk, binaries(git('diff', 'HEAD', *STAT)))
+        return (x for gen in (tracked, untracked, files) for x in gen)
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
@@ -360,8 +410,12 @@ def lines_for(mode, arg):
         return (x for gen in (from_commits(revs), tag_messages(tags), ref_names(refs)) for x in gen)
     if mode == '--text':
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
-        # A commit message file: git's own comment lines are not part of it.
-        return (('(text)', i, l) for i, l in enumerate(text.splitlines(), 1) if not l.startswith('#'))
+        # A commit message file, every line of it: `git commit -m` and `-F` keep a line that starts
+        # with # (Foundry review #9: such lines were skipped). Below git's scissors line (commit -v)
+        # is the diff, which git cuts off.
+        lines = text.splitlines()
+        cut = next((i for i, l in enumerate(lines) if SCISSORS.search(l)), len(lines))
+        return (('(text)', i, l) for i, l in enumerate(lines[:cut], 1))
     if mode == '--all':
         tracked = paths_of(git('ls-files', '-z'))
         files = whole_files(tracked)
@@ -400,19 +454,22 @@ def main(argv):
             found = [f for f in found if f[0] != 'name']
         if where == '(path)' and COMPILED.search(text):
             found.append(('compiled', text))
+        if where == NUL:
+            found = [('nul-byte', text)]
         for kind, m in found:
             k = key(kind, m)
             if k in allowed or (where, line, k) in seen:
                 continue
             seen.add((where, line, k))
-            hits.append((text if where == '(path)' else where, line, kind, m))
+            hits.append((text if where in ('(path)', NUL) else where, line, kind, m))
     if not hits:
         return 0
     print('private-check: private infrastructure found (terminal only; never copy it anywhere public):', file=sys.stderr)
     for where, line, kind, m in hits:
         print(f'  {where}' + (f':{line}' if line else '') + f'  [{kind}] {m}', file=sys.stderr)
     print('Take it out: the repository is public. Box numbers, hosts, IPs, run ids, paths and server '
-          'commands belong in the maintainer\'s private notes, and compiled files are never tracked. If a match is not private, ask the '
+          'commands belong in the maintainer\'s private notes, and compiled files are never tracked. A '
+          '[nul-byte] file is text git judges binary: save it as UTF-8. If a match is not private, ask the '
           'maintainer before allowing it.', file=sys.stderr)
     return 1
 

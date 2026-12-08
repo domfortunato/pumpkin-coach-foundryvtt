@@ -150,6 +150,8 @@ export const pickField = async (actor, key, { from } = {}) => {
  * user's ask, 2026-12-08), from the Gifts page's name box and list icon and the Creation page's pick:
  * the Gift chosen is taken with its items and talents, Random rolls the step, and the Gift she has
  * already changes nothing (as Air Bladder's changeBackground). Null when dismissed or not allowed.
+ * One picker at a time for her (promptGift brings an open one to the front). The picker is not modal,
+ * so the Gift she has is read again in her queue once it is answered (Foundry review #9).
  */
 export const pickGift = async (actor, { from } = {}) => {
   if (!canUseMode(actor)) return null
@@ -157,8 +159,7 @@ export const pickGift = async (actor, { from } = {}) => {
   const choice = await promptGift({ current, from, actor })
   if (!choice) return null
   if (choice.random) return applyField(actor, 'gift')
-  if (choice.n === current) return []
-  return applyField(actor, 'gift', { value: choice.n })
+  return serial(actor?.uuid, () => choice.n === (recordOf(actor).gift?.n ?? null) ? [] : applyFieldNow(actor, 'gift', { value: choice.n }))
 }
 
 /**

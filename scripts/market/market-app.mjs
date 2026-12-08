@@ -47,15 +47,28 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The stock as last shown, flat, by key. */
   #stock = new Map()
 
-  /** The one shop window, for `actor` when given, a child of the sheet it was opened from (host-window.mjs). */
+  /**
+   * The one shop window, kept and reused as the dashboard is (Foundry review #9: core lists a window
+   * only once its first render ends, so two quick opens made two), for `actor` when given, a child of
+   * the sheet it was opened from (host-window.mjs).
+   */
+  static #instance = null
+
   static open (actor = null, { from = null } = {}) {
     if (!mayShop()) {
       ui.notifications.warn('PUMPKINCOACH.Market.Closed', { localize: true })
       return null
     }
-    const app = foundry.applications.instances.get(MARKET_ID) ?? new MarketApp()
+    MarketApp.#instance ??= new MarketApp()
+    const app = MarketApp.#instance
     if (actor) app.#actorId = actor.id
     return openFrom(app, from)
+  }
+
+  /** Closed, it forgets its search: opened again, it starts empty, as a new window's did. */
+  _onClose (options) {
+    super._onClose(options)
+    this.#query = ''
   }
 
   /** The Princess shopping, when the user still owns her. */
@@ -148,8 +161,12 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#filterRows()
     })
     for (const input of el.querySelectorAll('input.pc-market-price-input')) {
-      // The setting's onChange draws every open shop again (settings.mjs), this one too; the box keeps focus by its name.
-      input.addEventListener('change', () => setPrice(input.dataset.name, input.value))
+      // The setting's onChange queues every open shop's redraw (settings.mjs), this one's too, which waits
+      // while a box has the focus; a box keeps its focus across a redraw by its name. A price that could
+      // not be written is told by core; it is logged here, not left a rejection nobody heard.
+      input.addEventListener('change', () => {
+        setPrice(input.dataset.name, input.value).catch(err => console.error('Pumpkin Coach | the price was not saved', err))
+      })
     }
   }
 

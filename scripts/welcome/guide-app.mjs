@@ -29,11 +29,15 @@ export class GuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `${SYSTEM_PATH}/templates/guide.hbs`, scrollable: ['.pc-guide-body'] }
   }
 
-  /** The one guide window, brought to the front. */
+  /**
+   * The one guide window, kept and reused as the dashboard is (Foundry review #9: core lists a window
+   * only once its first render ends, so two quick opens made two), brought to the front.
+   */
+  static #instance = null
+
   static open () {
-    const open = foundry.applications.instances.get(GUIDE_ID)
-    if (open) return open.render({ force: true })
-    return new GuideApp().render({ force: true })
+    GuideApp.#instance ??= new GuideApp()
+    return GuideApp.#instance.render({ force: true })
   }
 
   async _prepareContext () {

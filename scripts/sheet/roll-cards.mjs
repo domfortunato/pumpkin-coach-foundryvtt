@@ -16,6 +16,7 @@ import { whisperToOwners } from '../whisper.mjs'
 import { CURSE_ICON, cursesOn } from './cursed.mjs'
 import { AILMENT_OF } from './damage-rules.mjs'
 import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
+import { damageTargetOf, damageTargetsNow, targetNames, worldTargetName } from './damage-targets.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
@@ -178,6 +179,17 @@ const weaponWords = (data, { L, F }) => {
   return String(data.weapon ?? '')
 }
 
+/**
+ * An attack card's title in this reader's words, by its weapon's kind (Foundry review #9: the one title
+ * for a thing named Unarmed as though it were one): with bare hands; improvised, with what she typed; or
+ * with a thing.
+ */
+const attackTitle = (data, { L, F }) => {
+  if (data.weaponKind === 'unarmed') return L('PUMPKINCOACH.Sheet.Roll.AttackTitleUnarmed')
+  if (data.weaponKind === 'improvised') return data.weapon ? F('PUMPKINCOACH.Sheet.Roll.AttackTitleImprovisedWith', { what: data.weapon }) : L('PUMPKINCOACH.Sheet.Roll.AttackTitleImprovised')
+  return F('PUMPKINCOACH.Sheet.Roll.AttackTitle', { weapon: String(data.weapon ?? '') })
+}
+
 /** A damage or healing card's "From" line, when it is from something (fromWords). */
 const fromLines = (data, i18n) => {
   const source = fromWords(data.source, data.sourceKey, i18n)
@@ -314,10 +326,13 @@ const viewOf = (name, data, i18n) => {
     case 'd20': return { crit: critView(data.natural, i18n), ...modeView }
     case 'attack': {
       const natural = data.critical ? 1 : data.fumble ? 20 : null
-      // Who it is against (the Attack window's targets, attack-window.mjs), named as when it was rolled.
-      const targets = Array.isArray(data.targets) ? data.targets.map(t => String(t?.name ?? '')).filter(Boolean) : []
+      // Who it is against (the Attack window's targets, attack-window.mjs): named from the world by the value
+      // the GM's Apply hits (`i18n.target`, i18nHere), and by the name kept at the roll only for one that names
+      // no one here now. The kept name is the author's word, tied to nothing (Foundry review #9).
+      const nameOf = t => i18n.target?.(t?.value) ?? String(t?.name ?? '')
+      const targets = Array.isArray(data.targets) ? data.targets.map(nameOf).filter(Boolean) : []
       const names = i18n.names ?? (a => a.join(', '))
-      return { weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+      return { title: attackTitle(data, i18n), weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
     }
     case 'heart-dice': return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.HeartDiceN', data.n), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
@@ -477,15 +492,26 @@ const viewOf = (name, data, i18n) => {
   }
 }
 
-/** This client's language, for cardView. */
-export const i18nHere = () => ({
-  L: k => game.i18n.localize(k),
-  F: (k, d) => game.i18n.format(k, d),
-  has: k => game.i18n.has(k),
-  P: (k, n, d) => plural(k, n, d),
-  list: numberList,
-  names: listOf
-})
+/**
+ * This client's language, for cardView, and `target`, who a tick's value is in this world now
+ * (damage-targets.mjs worldTargetName), or null; the list of targets is read once for a card.
+ */
+export const i18nHere = () => {
+  let listed = null
+  return {
+    L: k => game.i18n.localize(k),
+    F: (k, d) => game.i18n.format(k, d),
+    has: k => game.i18n.has(k),
+    P: (k, n, d) => plural(k, n, d),
+    list: numberList,
+    names: listOf,
+    target: value => {
+      if (!value || !damageTargetOf(value)) return null
+      listed ??= targetNames(damageTargetsNow())
+      return worldTargetName(value, listed)
+    }
+  }
+}
 
 /* -------------------------------------------- */
 /*  Posting and drawing                          */

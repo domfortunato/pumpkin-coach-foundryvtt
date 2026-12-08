@@ -142,8 +142,9 @@ export const ALL_PATHS = [
 ]
 
 /**
- * The Armor a class of armor gives, the core book's: light 1, heavy 2, and a shield adds 1 while it
- * is properly wielded (the Armor & Shields page). Code, not text: the numbers are the rule.
+ * The Armor each class gives, by the core book: 1 for light, 2 for heavy, and 1 more from a shield,
+ * counted only while she holds it ready (the Armor & Shields page). Code, not text: the numbers are
+ * the rule.
  */
 export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
 

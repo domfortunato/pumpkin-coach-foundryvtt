@@ -199,8 +199,9 @@ export const registerSettings = () => {
   // The marketplace (market/market.mjs): its switch, whether players may shop, and the GM's prices by item.
   toggle(SETTINGS.market, 'PUMPKINCOACH.Settings.Market', 'PUMPKINCOACH.Settings.MarketHint', { onChange: redrawFeature })
   toggle(SETTINGS.playerMarket, 'PUMPKINCOACH.Settings.PlayerMarket', 'PUMPKINCOACH.Settings.PlayerMarketHint', { onChange: redrawFeature })
-  // Every client's open shop shows the GM's new price, the GM's own included.
-  record(SETTINGS.marketPrices, Object, {}, () => foundry.applications.instances.get(MARKET_ID)?.render())
+  // Every client's open shop shows the GM's new price, the GM's own included: through the shop's queued
+  // redraw, which waits while its user types in the search or a price box (Foundry review #9).
+  record(SETTINGS.marketPrices, Object, {}, () => foundry.applications.instances.get(MARKET_ID)?.queueRender())
   // Giving items (give/offer.mjs): its switch. Cards already posted show or lose their Accept and
   // Decline on every client.
   toggle(SETTINGS.give, 'PUMPKINCOACH.Settings.Give', 'PUMPKINCOACH.Settings.GiveHint', { onChange: () => redrawOfferCards() })

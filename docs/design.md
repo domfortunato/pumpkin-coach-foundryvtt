@@ -566,10 +566,15 @@ change and the content policy, which every note here assumes ("see Content polic
   online, else the active GM's (`writerOf`), and every other client, a GM's too, asks it over the relay
   (`QUERIES.heartHelp`; review #5: a GM writing locally beside the author's client posted two cards,
   each with one help). Who writes, and whether this user may ask them (core's Query Users), is checked
-  before the die is rolled, so a help nobody can write costs no die. The writer trusts only the query
+  before the die is rolled, so a help nobody can write costs no die. A help the writer still refuses
+  once its die is rolled (the test settled by a help just before, or helped already) gives the die
+  back and its card is deleted (Foundry review #9); a writer that does not answer is no refusal. The
+  button is drawn with the card; if nobody is left to help when it is pressed, it says so
+  (`NoneLeft`) and opens no picker. The writer trusts only the query
   context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
-  one card's helps one at a time (`serial`; a help queued behind another for the old card is refused,
-  and is clicked again on the new one). The card then shows "Rolled n", each Heart Die taken
+  one card's helps one at a time (`serial`, one queue for every card: the writer keeps which card it
+  posted in place of which, so a help asked for an older card of the test is judged and written on
+  its newest; Foundry review #9: it had been refused with its die spent). The card then shows "Rolled n", each Heart Die taken
   off, "Now n", and the outcome as it stands (`helpedOutcome`). **A failed Virtue test or SAVE says
   how many points it is short** (the maintainer's ask, 2026-12-04; `short` in the card's view): the
   roll less any help, over the Virtue; not on a natural 20, which no points mend; a SAVE's card keeps
@@ -634,7 +639,8 @@ change and the content policy, which every note here assumes ("see Content polic
   only lit die clears it to spend none. While she is Sapped the cast dialog says so above the dice.
   **The rail's d6 and d4 show six dice and a dropdown up to twelve** (the user's ask, 2026-12-08:
   twelve dice in two rows was too much for a count that is rarely above a few): the dropdown sits at
-  the row's end (`dicePicker`'s `more`), kept in step with the dice: a die picked sets it, a count of
+  the row's end (`dicePicker`'s `more`), kept in step with the dice: a die picked sets it (on
+  its click too, since a click on the lit sixth die fires no change; Foundry review #9), a count of
   six or fewer there picks its die, a larger one lights all six, and its count is the one rolled. The
   other pickers stay as they are, each held to the dice she has left.
   A magic thing's Purse row shows its own dice as marks, filled for each left and hollow for each
@@ -955,7 +961,12 @@ change and the content policy, which every note here assumes ("see Content polic
   buttons took core's colours, which follow the interface's scheme (dark words on Goth), and now
   wear the theme's, as a themed window's do; and the amber warning text was 3.3:1 on the parchment
   (now #7d5512, 4.6:1). A second sweep found the creation card's dice line and notes on core's
-  colours too (dark gray on Goth); they take the theme's soft ink and warning tone. In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
+  colours too (dark gray on Goth); they take the theme's soft ink and warning tone. The market's warning text and the dashboard's
+  level badge take `--pc-warn`; the import's kept status and the generator's warning wear core's
+  scheme, #7d5512 on its light one and core's amber on its dark one (Foundry review #9). The sheet
+  probe opens her Virtue test's dialog while Goth is picked and reads it as drawn (`theme-dark`,
+  `pc-theme-goth`, light ink on a dark ground), then the card it posts (Foundry review #9: it had
+  read what `dialogClasses()` returns). In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
   edge, the gray accent being too dim on the black. Left as they are: the pink theme's ink on its
   accent (title bars, the rail, filled buttons) at 4.46:1, a hair under 4.5, and the foot's pumpkin,
   a mark, in each light theme's accent. In the foot the Theme
@@ -1105,7 +1116,7 @@ change and the content policy, which every note here assumes ("see Content polic
   for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
   **Its theme is the GM's own** (the user's question, where the dashboard's theme is changed, and pick
   of a live trial, 2026-12-06: a foot under every page): the sheet's Theme select (`pc-select-field
-  pc-theme-field`, the sheet's four themes and their names) in the `foot` part, under every page on a
+  pc-theme-field`, the sheet's five themes and their names) in the `foot` part, under every page on a
   paper strip ruled in the accent; kept in the user setting `dashboard-theme` (each GM their own, out
   of the settings window since the select is its one control), worn as the sheet's `data-theme` in
   `_onRender`, as it is picked and when the setting changes (`applyTheme`, nothing drawn again), and
@@ -1160,9 +1171,12 @@ change and the content policy, which every note here assumes ("see Content polic
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
   the rows. Each row shows as core's results do (`rowText`): its name in bold at the head of its
-  description, unless the description's words already hold the name (a Gift's paragraph, a thing's
-  whole row). The description alone had dropped every row's name on the tables that store it apart
-  (Foundry review #8). Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
+  description, unless the description is the whole row. The table's `rulebook.kind` flag decides
+  (`WHOLE_ROW_KINDS`: a Gift's paragraph, a weapon's, a thing's or a spell's whole row); for a table
+  not built from the books, the name is dropped only when the description opens with it. The
+  description alone had dropped every row's name on the tables that store it apart (Foundry review
+  #8), and finding the name anywhere in the text still dropped it from rows that repeat it (Foundry
+  review #9). Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
   other feature switches redraw the sheets and close the shop. Turned off, the `dashboard` switch
   closes an open dashboard as its button goes. The `damage` switch adds or removes the Damage page's
   tab on the rail (only the rail part is drawn again). If the Damage page is showing when the switch
@@ -1203,7 +1217,8 @@ change and the content policy, which every note here assumes ("see Content polic
   page of every other book NONE. A Build never touches an existing page's ownership (not in the
   digest), so the GM's choice stands. The dashboard's Tables page has a **Rulebook** fold, each book's
   pages with an eye (`setPageShown`: unlock, write, lock); showing or hiding the core adventure does
-  the same to the whole book (`pagesTiedTo`). A pack built before is opened once by the active GM
+  the same to the whole book (`pagesTiedTo`). The fold keeps its open state across a redraw by core's
+  `data-sync` (it had been a flag an eye set and nothing cleared; Foundry review #9). A pack built before is opened once by the active GM
   (`upgradeRulebookShown`, the `rulebook-shown` record): each page that still inherits gets its
   default first, and only then the pack's PLAYER OBSERVER, so no page is open for a moment through
   its entry. The pack is locked after each Build, unlocked while one writes. Pages keep
@@ -1282,6 +1297,11 @@ change and the content policy, which every note here assumes ("see Content polic
   core's settings window builds `new type()` for a menu, which for a window with a fixed id would
   replace an open import (its tables read, not built) with a blank one. The menus' type is a
   launcher that is never drawn and calls the window's own `open()`.
+- **One window each** (Foundry review #9): the market, the import, the welcome, the guide, the
+  generator and each shown table keep their one instance in a static or module variable, as
+  `openDashboard` does. Core lists a window only after its first render, so
+  `instances.get(id) ?? new App()` opened two windows on a double click. The market forgets its
+  search on close.
 - **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): two
   fixed 186 × 261 mm pages, the A4 and US Letter intersection, written into a window opened
   synchronously in the click (a popup blocker allows `window.open` only inside the gesture) from the
@@ -1432,15 +1452,24 @@ change and the content policy, which every note here assumes ("see Content polic
 - **What the two checks read** (Foundry review #8; `tools/dev/book-check.py`, `private-check.py`). Both
   run git with fixed options (paths unquoted, `a/` and `b/` prefixes, whatever the user's git config
   says) and refuse, with exit 2, a diff whose added lines name no file they can read. The book check
-  reads every file except binaries (by extension, or a NUL byte in the first 8000 bytes, as git
-  judges), every path, and phrases wrapped across lines: each hunk, each message and, with `--all`,
+  reads every file except binaries (by extension; a file of a text kind that git judges binary is
+  read whole, below), every path, and phrases wrapped across lines: each hunk, each message and, with `--all`,
   each whole file joined, a quote across lines opening and closing at a word boundary. The private
   check also reads each commit's author and committer, each tag's tagger and every ref name pushed.
   The part of an email before the @ is read for the patterns only, since the maintainer's own
   address holds a private name; the host part after it is read in full. It reads the lockfile except
   its integrity hashes, the allow lists' comments, and itself, where a line spelling out a pattern
-  carries `# private-check: own pattern`, which spares it the patterns but not the names. A probe's
-  cleanup that throws fails the probe.
+  carries `# private-check: own pattern`, which spares it the patterns but not the names. A text
+  file whose diff git prints as binary (UTF-16, which Windows PowerShell 5.1's `>` writes, a NUL
+  byte, a `binary` or `-diff` attribute) shows no added line, so neither hook read it (Foundry review
+  #9). Both checks now take git's `--numstat` of the same changes and read every path it counts no
+  lines for whole, from its blob, through a UTF-16 or UTF-32 byte order mark; a file of a text kind
+  holding a NUL is refused (`[nul-byte]`). Every diff is asked for with `--no-textconv`. The private
+  check's `--text` reads every line down to git's scissors line, since `-m` and `-F` keep `#` lines,
+  and an allow-list line that is not a hash is read whole. The book check reads each PDF both with
+  and without `-layout` and indexes the two texts together (Foundry review #9: laid out, 6.8% of the
+  reading order's five-word runs crossed a column's wrap and were missing); the reading-order text
+  is cached beside the other as `<name>.reading.txt`. A probe's cleanup that throws fails the probe.
 - **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
   A switch redraws only the cards the chat log shows (`chat/redraw.mjs redrawDrawn`): core's
   `updateMessage` posts a visible message with no element as newly visible, at the log's foot, so old
@@ -1524,7 +1553,9 @@ change and the content policy, which every note here assumes ("see Content polic
   its digest still matches; `escapeBuilt`, the four-character escape (apostrophe left as it is) that
   the item and character builders write descriptions with: kept apart from Foundry's escapeHTML
   table, which `rulebook/marks.mjs` `escapeHtml` follows for table rows and a created Princess's
-  paragraphs, because both outputs are hashed and must not change); `world-build.mjs`: what the
+  paragraphs, because both outputs are hashed and must not change; a Build compares fresh HTML with
+  stored through `storedHtml`, so an escape the server reads back, a quote or an apostrophe, does not
+  make an unchanged document read as changed); `world-build.mjs`: what the
   builders share on Foundry (`replaceWhole`, `flaggedFolder`); `import-app.mjs` and
   `templates/import.hbs`: the import window.
 - `scripts/chargen/`: the generator. `rules.mjs`: the mechanics (the dice, the table names, the
@@ -1683,7 +1714,10 @@ change and the content policy, which every note here assumes ("see Content polic
   `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per check, a summary
   line, a watchdog, `PROBE_TAG` on everything made; `until()` and `watchWithin()` scale their own
   timeouts by the run's time scale, as `globalThis.__pcUntil` does for code inside `page.evaluate`,
-  which cannot reach Node's helpers (`pageHelpers`, installed on every page by `joinAs`); only
+  which cannot reach Node's helpers (`pageHelpers`, installed on every page by `joinAs`); a wait for
+  something to show is an until on it, and a fixed sleep is only for a check that nothing happens,
+  or a settle: in a page it is `globalThis.__pcSleep(ms)`, scaled like `__pcUntil` (Foundry review
+  #9: 29 bare sleeps were unscaled); only
   Playwright's waits take `scaled(n)`, so a caller of the others passes a bare number; a poll for
   the card an action posts tests message ids against a mark of the log taken on the polling page
   before the action (`markMessages()`, or the same id list taken inline), not a time, which the
@@ -1991,7 +2025,9 @@ log keeps display lines, and silent writes are not logged), so the system record
   object keyed by path: Foundry expands the dotted keys of the data it stores (the first build's
   record came back nested, and every field read as changed since). An action inside another (damage bringing a Wounded roll, a whole damage
   card applied to three Princesses) joins the outer recording: one click made it, one Undo takes it
-  back. The record is plain data: the rules on it (`undo-rules.mjs`) are pure and tested.
+  back. The record is plain data: the rules on it (`undo-rules.mjs`) are pure and tested. An action
+  that fails part way keeps the record of what it wrote and posted before it failed, and the error
+  still goes to its caller (Foundry review #9).
 - **The wrap goes after the dialogs**, round the writes and the card only, the card's drawing
   included (roll-cards.mjs `postRollCard` and `postCardMessage` render its template, loaded at
   start, inside the wrap: at the sheet's wrapped rolls, a cast, a goodie eaten and a friend's Heart
@@ -2100,7 +2136,13 @@ setting) are read from the window before it is drawn again, so opening the impor
 (welcome, guide, generator, a sheet, the settings menu) or moving it between windows undoes nothing.
 Only a fresh Read, a new book path, and the render after a Build (which keeps the form itself, then
 shows the rows as built) draw from what is stored. A Build is a state: while one runs, the render
-draws its button disabled and a second Build is refused. An uploaded PDF, like any file in the user data, can be fetched by
+draws its button disabled and a second Build is refused; Read, Browse and Upload are drawn disabled
+and refused too. A read replaced meanwhile (a book picked from a picker opened before the Build, or a
+Read started before it) is left alone at the Build's end (Foundry review #9). Browse opens at the
+book's path when one is set, else where the picker last was: the rulebook folder exists only after
+an upload. The window is one instance kept for the session, as the dashboard's is: closed and opened
+again, it shows its read and the form as the GM left it (the form is saved on close), and a Build
+still running holds. An uploaded PDF, like any file in the user data, can be fetched by
 every user of the world, and its path is a world setting every client receives: the window, the
 setting's hint and the guide say so, and the GM decides (user's default, 2026-11-30: warn, keep
 the upload). Tables land in a "From your rulebook" folder under
@@ -2121,7 +2163,11 @@ a rebuild would write (`sameRows`: every field the digest reads, compared whole)
 their ids; only its name (by the stamp), folder and flags are brought up to date, and core sends
 nothing when they match. A sealed item whose digest and system flags (its digest aside) match the
 fresh item the model makes from the build's data (`builtAlready`) is not written, as `writeCharacters`
-already left an unchanged character. Both still count as replaced, and a skipped item is still linked
+already left an unchanged character. A character is compared the same way (`sameCharacter`). Every
+HTML field is read on both sides as the server stores it (`storedHtml`, digest.mjs; `htmlAsStored`),
+because the server writes `&quot;` and an escaped apostrophe back as the characters: a thing or
+character whose text held a quote had been written again on every Build (Foundry review #9). The
+seals are still hashes of the stored bytes. Both still count as replaced, and a skipped item is still linked
 and still offered to `repairCutCopies`. Anything that differs, or a Build cut off with no digest,
 takes the full path: digest cleared first, new rows created before the old are deleted, digest
 written last. A row stores a short `name` and, for gifts, named rows and
@@ -2189,7 +2235,11 @@ the row checked, arrow keys too, holding **the Gift's introduction only** (the u
 day). Air Bladder's rules come with it: the group opens with a row checked (her Gift, else Random: a
 radio group with none checked draws its circles invisible in core's styles), the buttons answer at once
 and a wrapped `close()` covers X and Escape behind a guard, and the answer is read from the Gifts the
-picker was built from (`pickedGift`), never from the form's value. The panel's words go in as text. It
+picker was built from (`pickedGift`), never from the form's value. One picker at a time for a
+Princess: a second press brings hers to the front, and once it is answered the Gift she has is read
+again in her queue. In the generator the Gift chosen is written into the select drawn after the
+picker closes (an eye pressed in the picker redraws the window), and only while that Gift is still
+offered (Foundry review #9). The panel's words go in as text. It
 opens from the Gifts page's name box (a click, Enter or Space) and list icon, the Creation page's pick
 on the Gift step, and the generator's list icon; on the sheet it opens beside it, in a popped-out
 sheet's window. Left out of the port: Air Bladder's guide link for custom backgrounds (there are no
@@ -2492,7 +2542,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     Virtue; another character's only as a GM's SAVE. **A row keeps its first test**, then only that
     same roll with more Heart Dice on it (`keptResult`): a friend's Heart Die reposts the test card,
     tag and all, so a help that turns a failure updates the row before Apply. Tests made while no GM
-    was here are read the first time the active GM's client draws the card that session.
+    was here are read the first time the active GM's client draws the card that session. Only a Game
+    Master's card is a defend card (`message.author`; Foundry review #9): a player's message with forged
+    flags draws nothing and is never applied. A test a GM takes away, by Undo or by hand, sends its row
+    back to waiting unless the row was dealt with; a player deleting her own test gets no reroll. A test
+    read onto the card is recorded in no Undo then open (`pcUndo`).
   - **Apply (the GM, once the tests are in;** the maintainer's pick over each failure landing by
     itself, so a friend's help can land first) deals with every row tested and not yet dealt with. The
     damage is rolled then, as the book orders it: one roll, kept on the card for a later Apply, or one
@@ -2500,7 +2554,15 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     all, past her Armor on a natural 20; a success takes **half, rounded down, then Armor** (the
     maintainer's picks; the book says neither), or nothing. Each is `applyDamage` as before (Armor, the
     Wounded prompt, Trauma, her card), all in one Undo with the card's rows. **Waiting rows stay
-    waiting**, so Apply can be pressed again once they test; each row is hit once.
+    waiting**, so Apply can be pressed again once they test; each row is hit once. **Every Apply runs
+    on the active GM's client**, which reads the tests too: another GM's press is handed to it over a
+    user query (`pumpkin-coach.defendApply`), so an Apply and a test, or two Applies, take turns in one
+    queue (Foundry review #9). Claiming rows in a first write was not sound: Foundry has no
+    compare-and-set, and two presses together could both claim. A GM whose query goes unanswered is
+    told the Apply may still be under way (`Defend.NoAnswer`). A waiting row whose target is gone (a
+    token cleared from the map) is marked gone by the Apply, which shows for such a row; Roll the
+    SAVEs shows only while a waiting target is still here. The formula is validated before it is
+    rolled.
   - **Source stays free text**, which the attacker picker (next entry) fills.
   - **Apply at once with One roll for each:** every ticked target has a roll of their own, named on the
     one damage card, and takes it (`applyDamageCard` with an amount for each); it needs someone ticked.
@@ -2553,7 +2615,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   - **The card names its targets** (`targets`, each a tick's value and its name; Improvised and Unarmed
     kept as `weaponKind`, named in each reader's words). **The GM's Apply hits them with no picker**
     (Air Bladder's way), each less their own Armor, in one Undo; its tip names them. A card naming no
-    one, or only the gone, still asks.
+    one, or only the gone, still asks. Who is hit is read from the world: the Apply's tip and the
+    card's Against line name each value as the target list names it now (`worldTargetName`), and use
+    the name kept at the roll only for a value that names no one here (Foundry review #9: the kept
+    names are the author's word, tied to nothing). The title follows the weapon's kind: a thing, bare
+    hands, or improvised (with what).
 - **Area damage from Gift abilities and spells** (the user's yes, 2026-12-08; `sheet/area-damage.mjs`,
   pure part `damage-rules.mjs areaDamage` and `saveVirtueOf`). A Gift Dice card for an ability, or a
   spell's card, gets the GM's Apply when its words (the GM's own table's) mention damage (the user's
@@ -2615,7 +2681,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   example differ by the case of exactly double; the example is followed.
 - **Healing.** A thing with uses and a die, rolled by its Princess, is taken for a remedy: its card
   has a Heal button for whoever rolled it (or a GM), once, which adds the roll to her Heart Points
-  up to her maximum. A spell's card has none yet.
+  up to her maximum. A spell's card has none yet. A healing card heals the actor it speaks as
+  (core's `getSpeakerActor`), an unlinked token's own, never the author's character (Foundry review
+  #9).
 - **First aid** takes the place of the Heart Points bar's step down while she is at 0 (the step has
   nothing to take there, and a button of its own under the bar made the page scroll): any other Princess tests
   WITS (the roll speaks as her), or a box says a healing kit or a healing talent is used and nothing
@@ -2693,6 +2761,8 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   never the system's words in the clicker's language (review #6), as with the spell card's `source:
   'mishap'`. It is a field of its own, not `source`, because a GM's row could be named with the same
   word. The GM's Apply for those near her passes it on.
+- **The roller is the card's speaker** as core reads it (`getSpeakerActor`): an unlinked Princess
+  token's own actor, never the world one by id (Foundry review #9).
 
 ### The goodies (2026-12-04)
 
@@ -2713,7 +2783,8 @@ maintainer chose **one thing in the Purse for each goodie**, so one can be hande
   and the dice she has left already bound her.
 - **Eaten from its row's cast button**, by whoever holds it: no dialog, no dice, no Mishap; a
   spell's card with the baked [SUM] and [DICE] filled in; then the thing is removed (another
-  consumable fades and waits to be thrown away, but a goodie eaten is gone).
+  consumable fades and waits to be thrown away, but a goodie eaten is gone). A second press queued
+  behind the first finds the goodie eaten and does nothing (Foundry review #9).
 - **Given like any thing**, and never stacked on arrival: each keeps its own roll.
 - **A Rest removes the goodies of the Princess who rests**, with a line on her Rest card. The book
   ties spoiling to the baker's Rest; the party rests together, so the holder's Rest stands in.
@@ -2736,7 +2807,10 @@ roll tables and their rows, through the `TableResult` hooks, because a row is a 
 The hooks are registered once (`registerMarketHooks`) and draw only a shop that is already open,
 debounced. They never draw during a purchase, whose own render follows it. They also wait while the
 search box, a price box or the select has focus, because a redraw would lose the typing; the redraw
-runs when the focus leaves, as the dashboard's Party page waits for a note. A purchase (`market.mjs`
+runs when the focus leaves, as the dashboard's Party page waits for a note. The price setting's
+onChange goes through the same guarded redraw (`queueRender`) on every client, and the search box is
+named, so a redraw keeps its focus; `setPrice` runs one at a time (`serial`), so two prices set within
+one round trip both stick (Foundry review #9). A purchase (`market.mjs`
 `buy`) takes the coins, then adds the item: one more of the same thing she already has (giving's
 rule, below), else a new item with `system.cost` set to its price and `source: 'market'`; then
 whispers the GM and her owners. Entry points: the Purse page's shop button, the foot of the Actors
@@ -2875,7 +2949,8 @@ nothing. The reasons where it differs or chooses:
   -1, so core's descending sort orders the sides by itself; a combatant not rolled keeps null and
   sorts last under the roll button. The tracker shows a divider for each side (Act first, Enemies,
   Act last) and the side's word on each row where core shows a number box. A number typed by hand
-  still reads as a side (above 0 first, below last). The words of the first side and of the
+  still reads as a side (above 0 first, below last), in the tracker's order too: rows sort by side,
+  then by the drag, then by id, so a typed 5 and a 1 are ordered by the drag (Foundry review #9). The words of the first side and of the
   two-Actions mark are the book's own; the book check flags them, and the maintainer allowed both
   (2026-12-07; they had been reworded to pass it).
 - **Who tests** (the user's pick of Air Bladder's rule): every Princess, whatever her token's
@@ -2919,8 +2994,14 @@ nothing. The reasons where it differs or chooses:
   whose SAVE is the GM's to roll. Combatants made together are gathered for a moment and asked about
   in one window, whose Roll rolls them in one batch as Roll All does; Later leaves the tracker's roll
   button. The window closes by itself once nobody it asks about is owed a roll (`updateCombatant`,
-  `deleteCombatant`, `deleteCombat`). The world setting `initiative-prompt`, on by default (the
-  user's answer), switches it off.
+  `deleteCombatant`, `deleteCombat`). The window is registered before it is drawn, and closes as soon
+  as it is drawn if nobody it asks about is still owed or a newer one replaced it. Its Ailment line
+  names each Princess whose roll an Ailment makes disadvantage (Foundry review #9). The world setting `initiative-prompt`, on by default (the
+  user's answer), switches it off. **The risk accepted** (Foundry review #9): two of her players
+  pressing Roll within one round trip, or a Roll crossing the GM's Roll All, both roll, each client
+  judging what is owed from what it has seen; two cards post and the later write stands. Core's own
+  roll button on the tracker has the same race, and a lock across clients would cost a query for a
+  case that needs two hands on one button in the same instant.
 - **A combatant's own roll goes through its combat's** (`PumpkinCombatant`, an addition to the port):
   core's `Combatant#rollInitiative` writes the bare d20 total, which would read as acting first. Core's
   tracker never calls it, but a macro or a module may.

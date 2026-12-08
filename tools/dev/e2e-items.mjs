@@ -274,7 +274,7 @@ try {
     const rename = async name => {
       await whisk.update({ name })
       await globalThis.__pcUntil(() => measure()?.name, 3000)
-      await new Promise(resolve => setTimeout(resolve, 150))
+      await globalThis.__pcSleep(150)
       return measure()
     }
     const short = await rename(`Whisk ${tag}`)
@@ -673,7 +673,7 @@ try {
   // world's spell copied and kept. A page's fold opened stays open over a render (core's details[data-sync]).
   const written = await page.evaluate(async ({ id, book, tag }) => {
     const a = game.actors.get(id)
-    const wait = n => new Promise(resolve => setTimeout(resolve, n))
+    const wait = globalThis.__pcSleep
     const root = () => document.querySelector(`.pc-npc-sheet[id*="${id}"]`)
     const until = fn => globalThis.__pcUntil(fn, 8000).then(Boolean)
     // A drop whose target is inside the row or the fold: the sheet finds the thing it lands on from it.
@@ -730,7 +730,7 @@ try {
     const m = await Message.create({ speaker: Message.getSpeaker({ actor: a }), content: '<div class="pc-chat pc-chat-probe"></div>', flags: { 'pumpkin-coach': { follow: [{ face: 4, name: '', kind: 'ailment', ailment: 'weary' }] } } })
     try {
       await globalThis.__pcUntil(() => document.querySelector(`[data-message-id="${m.id}"] .pc-chat-probe`), 8000)
-      await new Promise(resolve => setTimeout(resolve, 300))
+      await globalThis.__pcSleep(300)
       const drawn = Boolean(document.querySelector(`[data-message-id="${m.id}"] .pc-chat-probe`))
       const follow = document.querySelectorAll(`[data-message-id="${m.id}"] .pc-mishap-follow`).length
       const ran = await (await import(mc)).runFollowUp(m, 0)

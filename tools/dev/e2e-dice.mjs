@@ -15,7 +15,7 @@
 // A Mishap's follow-up button does it once and posts its own card.
 // The sheet's d20 asks the three ways (Advantage 2d20kl, Disadvantage 2d20kh) and, in core's GM-only message
 // mode, whispers its card to the GMs; the rail's d6 and d4 show six dice and a dropdown up to 12, kept in
-// step, its count the one rolled; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
+// step (a die clicked past the dice brings the count back to it), its count the one rolled; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
 // her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
 // each done once. With the GM's Self-Care award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled,
 // greyed, tipped; a click or a crafted untick changes nothing), lets them go when the award comes on and holds
@@ -243,7 +243,7 @@ try {
         await globalThis.__pcUntil(() => tab() && !chips().includes('load'), 5000)
       }
       sheet.setPosition({ height: sheet.options.position.height })
-      await new Promise(resolve => setTimeout(resolve, 300))
+      await globalThis.__pcSleep(300)
       const el = tab()
       return { height: Math.round(sheet.position.height), want: sheet.options.position.height, scroll: el?.scrollHeight ?? -1, client: el?.clientHeight ?? -1, chips: chips(), wore }
     } finally {
@@ -251,7 +251,7 @@ try {
         await game.settings.set('pumpkin-coach', 'encumbrance', true)
         // Its redraw done before the next click: the load chip back if she wore it.
         await globalThis.__pcUntil(() => tab() && chips().includes('load') === wore.chips.includes('load'), 5000)
-        await new Promise(resolve => setTimeout(resolve, 300))
+        await globalThis.__pcSleep(300)
       }
     }
   }, id)
@@ -389,7 +389,7 @@ try {
     const hp = game.actors.get(id).system.hp.value
     const size = game.messages.size
     const message = await rollDashboardDamage({ source: 'probe', formula: '2', ids: [id], physical: false })
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await globalThis.__pcSleep(500)
     return { none: message === null, posted: game.messages.size - size, hpKept: game.actors.get(id).system.hp.value === hp }
   }, { id, damageJs: systemScript('sheet/damage.mjs') })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
@@ -400,7 +400,7 @@ try {
   // A card from before the flat marks (one followDone object) keeps its follow-up done.
   const followed = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+    const wait = globalThis.__pcSleep
     const was = a._source.system.ailments.weary
     await a.update({ 'system.ailments.weary': false })
     const Message = foundry.utils.getDocumentClass('ChatMessage')
@@ -556,24 +556,35 @@ try {
     }
   })
   const poolSelect = () => page.locator('.application.pc-dialog .pc-dice-pick select[name="more"]').first()
-  let poolOpen, poolFour, poolNine, poolThree, poolCard, poolD4
+  const poolDie = n => page.locator(`.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="${n}"]`).first()
+  // Roll pressed: the pool card it posts, its formula and its count of dice.
+  const rollPoolCard = async () => {
+    const before = await markMessages(page)
+    await page.locator('.application.pc-dialog button[data-action="ok"]').first().click()
+    return until(page, ({ before, id }) => {
+      const m = game.messages.contents.find(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'pool')
+      const r = m?.rolls?.[0]
+      return r ? { formula: r.formula, dice: (r.dice ?? []).reduce((n, d) => n + d.results.length, 0), speaker: m.speaker?.actor === id } : null
+    }, { before, id }, { timeout: 10000 })
+  }
+  let poolOpen, poolFour, poolNine, poolThree, poolCard, poolSixth, poolSixCard, poolD4
   try {
     await poolWindow('d6')
     poolOpen = await readPool()
-    await page.locator('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="4"]').first().click()
+    await poolDie(4).click()
     poolFour = await readPool()
     await poolSelect().selectOption('9')
     poolNine = await readPool()
     await poolSelect().selectOption('3')
     poolThree = await readPool()
     await poolSelect().selectOption('9')
-    const before = await markMessages(page)
-    await page.locator('.application.pc-dialog button[data-action="ok"]').first().click()
-    poolCard = await until(page, ({ before, id }) => {
-      const m = game.messages.contents.find(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'pool')
-      const r = m?.rolls?.[0]
-      return r ? { formula: r.formula, dice: (r.dice ?? []).reduce((n, d) => n + d.results.length, 0), speaker: m.speaker?.actor === id } : null
-    }, { before, id }, { timeout: 10000 })
+    poolCard = await rollPoolCard()
+    // Past the dice, then the sixth die, lit already, clicked: the count comes back to 6 (Foundry review #9).
+    await poolWindow('d6')
+    await poolSelect().selectOption('9')
+    await poolDie(6).click()
+    poolSixth = await readPool()
+    poolSixCard = await rollPoolCard()
     await poolWindow('d4')
     poolD4 = await readPool()
   } finally {
@@ -585,6 +596,8 @@ try {
     'the dice and the dropdown keep in step: die 4 sets it to 4, 9 lights all six, 3 picks die 3', { four: poolFour, nine: poolNine, three: poolThree })
   p.check(poolCard?.formula === '9d6' && poolCard.dice === 9 && poolCard.speaker,
     "the dropdown's count is what is rolled: 9 posts her card for 9d6", poolCard)
+  p.check(poolSixth?.more === 6 && poolSixth.picked === 6 && poolSixCard?.formula === '6d6' && poolSixCard.dice === 6,
+    'with 9 chosen in the dropdown, a click on the sixth die sets it to 6, and Roll posts her card for 6d6', { sixth: poolSixth, card: poolSixCard })
   p.check(poolD4?.dice === 6 && poolD4.picked === 1 && poolD4.more === 1 && poolD4.d4 && !poolD4.d6,
     "the rail's d4 window draws six d4s, one picked, with the same dropdown", poolD4)
 

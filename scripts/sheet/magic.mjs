@@ -120,8 +120,9 @@ const plainCardText = html => {
 export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uuid}`, async () => {
   const source = castSource(item)
   if (!actor || !source) return null
-  // A goodie is eaten: no dialog, no dice (goodies.mjs).
-  if (source === 'goodie') return eatGoodie(actor, item)
+  // A goodie is eaten: no dialog, no dice (goodies.mjs). A second press, queued behind the first, finds
+  // it eaten already (Foundry review #9: it was eaten twice, with two cards).
+  if (source === 'goodie') return actor.items.has(item.id) ? eatGoodie(actor, item) : null
   const left = castDiceLeft(actor, item, source)
   const why = castRefusal(actor, item, source, left)
   if (why) return stop(why)

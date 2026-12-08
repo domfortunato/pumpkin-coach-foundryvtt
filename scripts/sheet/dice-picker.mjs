@@ -88,9 +88,13 @@ export const bindDicePickers = root => {
     const select = picker.closest('.pc-dice-pick')?.querySelector('.pc-pick-more select')
     if (select) {
       const dice = picker.querySelectorAll('.pc-pick-die[data-n]').length
-      picker.addEventListener('change', event => {
+      // On a die's click as well as its change: a count past the dice lights the last die, and a click
+      // on a die already lit fires no change, so the dropdown had kept the count (Foundry review #9).
+      const follow = event => {
         if (event.target?.type === 'radio') select.value = event.target.value
-      })
+      }
+      picker.addEventListener('change', follow)
+      picker.addEventListener('click', follow)
       select.addEventListener('change', () => {
         const input = picker.querySelector(`input[value="${pickerDieOf(select.value, dice)}"]`)
         if (input) input.checked = true

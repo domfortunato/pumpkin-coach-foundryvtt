@@ -85,17 +85,23 @@ export const initiativeResult = ({ success, natural } = {}, { curse = false } = 
   return { side, initiative: SIDE_VALUE[side], twoActions: Number(natural) === 1 }
 }
 
+/** Each side's place in the tracker (initiativeSide); not rolled comes after them all. */
+const SIDE_RANK = Object.freeze({ first: 0, enemies: 1, last: 2 })
+const sideRank = initiative => SIDE_RANK[initiativeSide(initiative)] ?? 3
+
 /**
- * The tracker's order (Combat#_sortCombatants): by side first (1, 0, -1, then null last: core's
- * descending sort, kept), then the GM's drag order (`combatSort`, rising; none reads 0), then by id as
- * core breaks ties. Two combatants of different sides never swap on a drag: their initiatives differ.
+ * The tracker's order (Combat#_sortCombatants): by side first (first, the enemies, last, then not
+ * rolled: the system's own 1, 0 and -1 in core's descending order, kept), then the GM's drag order
+ * (`combatSort`, rising; none reads 0), then by id as core breaks ties. The side, not the number: a
+ * number typed by hand reads as its side, so a 5 and a 1 typed on one side are ordered by the drag as
+ * that side's rows, which the drag groups by side too (Foundry review #9: they sorted by number, and a
+ * drag between them changed nothing). Two combatants of different sides never swap on a drag.
  * @param {{ id: string, initiative: ?number, sort?: number }} a
  * @param {{ id: string, initiative: ?number, sort?: number }} b
  */
 export const compareCombatants = (a, b) => {
-  const ia = Number.isFinite(a.initiative) ? a.initiative : -Infinity
-  const ib = Number.isFinite(b.initiative) ? b.initiative : -Infinity
-  if (ia !== ib) return ib - ia
+  const side = sideRank(a.initiative) - sideRank(b.initiative)
+  if (side) return side
   return ((a.sort ?? 0) - (b.sort ?? 0)) || (a.id > b.id ? 1 : -1)
 }
 

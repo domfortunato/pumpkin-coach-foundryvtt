@@ -11,12 +11,14 @@
  * tag and all. The GM's Apply rolls the damage then, as the book orders it: one roll for all, kept for a
  * later Apply, or one for each; a failure takes it all, past her Armor on a natural 20, and a success
  * half, rounded down, or none, as the card asked. Each target is dealt with once, through applyDamage.
+ * The active GM's client is the card's one writer: it reads the tests, and runs every GM's Apply.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { serial } from '../serial.mjs'
 import { withUndo } from '../chat/undo.mjs'
+import { queryUser, registerQueries } from '../give/relay.mjs'
 import { helpedOutcome } from './heart-help.mjs'
-import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, keptResult } from './damage-rules.mjs'
+import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, forgetTest, keptResult } from './damage-rules.mjs'
 import { DAMAGE_APPLIED, applyDamage, authorOwns, control, damageOn, gmSpeaker, postDamageRolls, stamp } from './damage.mjs'
 import { damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
 import { postedCard } from './roll-cards.mjs'
@@ -29,11 +31,21 @@ const F = (k, d) => game.i18n.format(k, d)
 export const DEFEND_CARD = 'defend'
 export const DEFEND_TAG = 'defend'
 
-/** The defend card's facts (its card flag's data), or null for any other message. */
+/**
+ * The defend card's facts (its card flag's data), or null for any other message. Only a Game Master's
+ * card is one (Foundry review #9): askDefend is the GM's alone, while any player may post a message with
+ * any flags and speaker, and a forged card would have had the GM's Apply hit whoever its rows named, by
+ * results it wrote itself. The author is `message.author`, which the server sets (docs/design.md, Undo
+ * on a card: Who is trusted), and every path reads the card through here: its drawing, Test, Roll the
+ * SAVEs, a test read onto it, and Apply.
+ */
 const dataOf = message => {
   const card = message?.getFlag?.(FLAG_SCOPE, 'card')
-  return card?.name === DEFEND_CARD && card.data ? card.data : null
+  return card?.name === DEFEND_CARD && card.data && message.author?.isGM ? card.data : null
 }
+
+/** Whether a row's target is still here to be tested or hit (damage-targets.mjs damageTargetOf). */
+const here = id => Boolean(damageTargetOf(id))
 
 /** A row's own name, as the Damage page's list gives it (a token's copy numbered). */
 const nameOf = (names, id, target) => names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
@@ -134,7 +146,12 @@ const testFacts = (message, row, data) => {
   return { success: outcome.success, natural: Number(facts.natural) || null, total: outcome.lowered, raw: Number(facts.total) || 0, value: Number(facts.value) || 0, helps: helps.length, testId: message.id }
 }
 
-/** Read a tagged test onto its row, in the card's queue (as Apply), when the row is to keep it (keptResult). */
+/**
+ * Read a tagged test onto its row, in the card's queue (as Apply), when the row is to keep it (keptResult).
+ * The write is no part of whatever action this client may be recording (`pcUndo`, chat/undo.mjs: nothing
+ * is recorded): it comes from the createChatMessage hook, and inside an unrelated action's recording its
+ * Undo would have set the row back (Foundry review #9).
+ */
 const recordTest = (tag, message) => serial(`defend:${tag.card}`, async () => {
   const live = game.messages.get(tag.card)
   const data = dataOf(live)
@@ -144,7 +161,7 @@ const recordTest = (tag, message) => serial(`defend:${tag.card}`, async () => {
   const kept = keptResult(row.result, testFacts(message, row, data), { hit: Boolean(row.hit) })
   if (!kept) return null
   const targets = data.targets.map((t, j) => j === i ? { ...t, result: kept } : t)
-  return live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets })
+  return live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets }, { pcUndo: true })
 })
 
 /**
@@ -155,6 +172,24 @@ export const onDefendTest = message => {
   const tag = message?.getFlag?.(FLAG_SCOPE, DEFEND_TAG)
   if (!tag?.card || !tag.target || !game.users.activeGM?.isSelf) return
   recordTest(tag, message).catch(err => console.warn('Pumpkin Coach | a test could not be read onto its defend card', err))
+}
+
+/**
+ * A message deleted (the `deleteChatMessage` hook, on every client; Foundry review #9): a tagged test that
+ * a Game Master took away, by its Undo or by hand, no longer stands, so its row waits again (forgetTest),
+ * its Test back and no damage dealt by it. A player deleting her own test is no reroll: her row keeps it.
+ * Done by the active GM's client, in the card's queue, after any test still being read: a friend's Heart
+ * Die posts the test again before it deletes the old card, and the new one is read onto the row first.
+ */
+export const onDefendTestGone = (message, userId) => {
+  const tag = message?.getFlag?.(FLAG_SCOPE, DEFEND_TAG)
+  if (!tag?.card || !tag.target || !game.users.get(userId)?.isGM || !game.users.activeGM?.isSelf) return
+  serial(`defend:${tag.card}`, async () => {
+    const live = game.messages.get(tag.card)
+    const targets = forgetTest(dataOf(live)?.targets, tag.target, message.id)
+    // Not recorded, as a test read onto the card is not (recordTest).
+    return targets ? live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets }, { pcUndo: true }) : null
+  }).catch(err => console.warn('Pumpkin Coach | a deleted test could not be taken off its defend card', err))
 }
 
 /**
@@ -170,15 +205,20 @@ const catchUp = message => {
   }
 }
 
+/** The query a GM's client sends the active GM's with its Apply (registerDefendQuery). */
+const DEFEND_APPLY = 'pumpkin-coach.defendApply'
+
 /** The cards whose Apply is under way on this client: a second click meanwhile does nothing. */
 const applying = new Set()
 
 /**
- * The GM's Apply on a defend card: every row tested and not yet dealt with. The damage is rolled now,
- * once and kept for a later Apply, or once for each row a hit reaches (its dice on one damage card,
- * stamped with who took what, so it has no Apply of its own); then each row's hit, as defendHit says,
- * through applyDamage (Armor, the Wounded prompt, Trauma, her card). One Undo for it all, the card's
- * rows with it. Waiting rows wait for a later Apply.
+ * The GM's Apply on a defend card: every row tested and not yet dealt with. One client runs every
+ * Apply, the active GM's, which also reads each test onto the card (recordTest), so an Apply and a test
+ * landing, or two GMs' Applies, take turns in the card's one queue there, each reading the card as the
+ * one before left it (Foundry review #9: each GM's client had its own queue, so a test landing during
+ * another GM's Apply was written over, and two GMs pressing together hit everyone twice). Another GM's
+ * press asks that client over the relay (give/relay.mjs), as a Heart Die's help asks its writer, and
+ * the notice is shown to the GM who pressed.
  * @returns {Promise<object[]>} what landed, one for each hit
  */
 export const applyDefend = async message => {
@@ -190,63 +230,100 @@ export const applyDefend = async message => {
   if (applying.has(message.id)) return []
   applying.add(message.id)
   try {
-    return await serial(`defend:${message.id}`, () => withUndo(async () => {
-      const live = game.messages.get(message.id)
-      const data = dataOf(live)
-      if (!data) return []
-      const { now, dice } = defendPending(data.targets, data.onSuccess)
-      if (!now.length) {
-        ui.notifications.info('PUMPKINCOACH.Defend.NoneTested', { localize: true })
+    const writer = game.users.activeGM
+    let answer
+    if (!writer || writer.isSelf) answer = await applyHere(message.id)
+    else {
+      try {
+        // An Apply over many rows rolls and writes for each, so it is given longer than a help is.
+        answer = await queryUser(writer, DEFEND_APPLY, { messageId: message.id }, { timeout: 30000 })
+      } catch (err) {
+        // No answer is not a refusal: the Apply may still be running there, so look before pressing again.
+        console.error('Pumpkin Coach | the active Game Master did not answer the Apply', err)
+        ui.notifications.warn('PUMPKINCOACH.Defend.NoAnswer', { format: { gm: writer.name } })
         return []
       }
-      let shared = data.rolled ?? null
-      const own = new Map()
-      const rolls = []
-      const each = []
-      if (dice.length && data.each) {
-        for (const row of dice) {
-          const roll = await new Roll(data.formula).evaluate()
-          own.set(row.id, roll.total)
-          rolls.push(roll)
-          each.push({ name: row.name, total: roll.total })
-        }
-      } else if (dice.length && shared == null) {
-        const roll = await new Roll(data.formula).evaluate()
-        shared = roll.total
-        rolls.push(roll)
-      }
-      // The dice first, so they are seen before what they did; stamped at once, so no Apply shows on them.
-      const diceCard = rolls.length ? await postDamageRolls(rolls, { source: data.source, each, flags: { [DAMAGE_APPLIED]: { applied: [] } } }) : null
-      const names = targetNames(damageTargetsNow())
-      const applied = []
-      const targets = data.targets.map(t => ({ ...t }))
-      for (const row of targets) {
-        if (!row.result || row.hit) continue
-        const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
-        if (plan.avoided) {
-          row.hit = { avoided: true, taken: 0 }
-          continue
-        }
-        const target = damageTargetOf(row.id)
-        if (!target) {
-          row.hit = { gone: true, taken: 0 }
-          continue
-        }
-        const name = nameOf(names, row.id, target) || row.name
-        const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
-        row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
-        applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
-      }
-      if (diceCard) await diceCard.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
-      if (game.messages.has(message.id)) {
-        await live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets, [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared })
-      }
-      return applied
-    }))
+    }
+    if (answer?.none) ui.notifications.info('PUMPKINCOACH.Defend.NoneTested', { localize: true })
+    if (answer?.bad) ui.notifications.warn('PUMPKINCOACH.Damage.BadFormula', { localize: true })
+    return Array.isArray(answer?.applied) ? answer.applied : []
   } finally {
     applying.delete(message.id)
   }
 }
+
+/** The query the active GM's client answers for another GM's Apply. Called once, at init. */
+export const registerDefendQuery = () => registerQueries({
+  [DEFEND_APPLY]: ({ messageId }, { user }) => user?.isGM && damageOn() ? applyHere(String(messageId ?? '')) : { applied: [] }
+})
+
+/**
+ * An Apply, run here, in the card's queue. The damage is rolled now, once and kept for a later Apply, or
+ * once for each row a hit reaches (its dice on one damage card, stamped with who took what, so it has no
+ * Apply of its own); then each row's hit, as defendHit says, through applyDamage (Armor, the Wounded
+ * prompt, Trauma, her card). One Undo for it all, the card's rows with it. Waiting rows wait for a later
+ * Apply; a waiting row whose target is gone (a token cleared from the map) is marked gone, since no test
+ * can reach it, so the card can be done (Foundry review #9). Plain data back, for the relay: what landed
+ * (`applied`), or `none` (nobody to deal with) or `bad` (a formula Foundry cannot roll).
+ * @returns {Promise<{applied?: object[], none?: true, bad?: true}>}
+ */
+const applyHere = messageId => serial(`defend:${messageId}`, () => withUndo(async () => {
+  const live = game.messages.get(messageId)
+  const data = dataOf(live)
+  if (!data) return { applied: [] }
+  const { now, dice, gone } = defendPending(data.targets, data.onSuccess, here)
+  if (!now.length && !gone.length) return { none: true }
+  let shared = data.rolled ?? null
+  // Checked before it is rolled, as askDefend checked it: the card's words are read, never trusted to roll.
+  if (dice.length && (data.each || shared == null) && !Roll.validate(String(data.formula ?? ''))) return { bad: true }
+  const own = new Map()
+  const rolls = []
+  const each = []
+  if (dice.length && data.each) {
+    for (const row of dice) {
+      const roll = await new Roll(data.formula).evaluate()
+      own.set(row.id, roll.total)
+      rolls.push(roll)
+      each.push({ name: row.name, total: roll.total })
+    }
+  } else if (dice.length && shared == null) {
+    const roll = await new Roll(data.formula).evaluate()
+    shared = roll.total
+    rolls.push(roll)
+  }
+  // The dice first, so they are seen before what they did; stamped at once, so no Apply shows on them.
+  const diceCard = rolls.length ? await postDamageRolls(rolls, { source: data.source, each, flags: { [DAMAGE_APPLIED]: { applied: [] } } }) : null
+  const names = targetNames(damageTargetsNow())
+  const applied = []
+  const lost = new Set(gone.map(t => t.id))
+  const targets = data.targets.map(t => ({ ...t }))
+  for (const row of targets) {
+    if (row.hit) continue
+    if (!row.result) {
+      if (lost.has(row.id)) row.hit = { gone: true, taken: 0 }
+      continue
+    }
+    const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
+    if (plan.avoided) {
+      row.hit = { avoided: true, taken: 0 }
+      continue
+    }
+    const target = damageTargetOf(row.id)
+    if (!target) {
+      row.hit = { gone: true, taken: 0 }
+      continue
+    }
+    const name = nameOf(names, row.id, target) || row.name
+    const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
+    row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
+    applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
+  }
+  if (diceCard) await diceCard.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+  if (game.messages.has(messageId)) {
+    await live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets, [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared })
+  }
+  return { applied }
+}))
 
 /**
  * A defend card, drawn (the `renderChatMessageHTML` hook, after roll-cards.mjs draws it again from its
@@ -279,7 +356,9 @@ export const bindDefendCard = (message, html) => {
   if (game.users.activeGM?.isSelf) catchUp(message)
   const foot = document.createElement('div')
   foot.className = 'pc-defend-foot'
-  if ((data.targets ?? []).some(t => !t.princess && defendState(t) === 'waiting')) {
+  // Roll the SAVEs while someone waiting is here to roll one; Apply too while a waiting row's target is
+  // gone, so the Apply marks it and the card can be done (Foundry review #9).
+  if ((data.targets ?? []).some(t => !t.princess && defendState(t) === 'waiting' && here(t.id))) {
     const saves = control('pc-defend-saves', 'fa-solid fa-dice-d20', L('PUMPKINCOACH.Defend.RollSaves'))
     saves.addEventListener('click', () => {
       saves.disabled = true
@@ -287,7 +366,8 @@ export const bindDefendCard = (message, html) => {
     })
     foot.append(saves)
   }
-  if (defendPending(data.targets, data.onSuccess).now.length) {
+  const pending = defendPending(data.targets, data.onSuccess, here)
+  if (pending.now.length || pending.gone.length) {
     const apply = control('pc-defend-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Defend.Apply'))
     apply.dataset.tooltipText = L('PUMPKINCOACH.Defend.ApplyTip')
     apply.addEventListener('click', () => {

@@ -1235,7 +1235,8 @@
 .pc-dashboard .pc-party-table tr.pc-dragging td { opacity: 0.5; }
 .pc-dashboard .pc-party-table tr.pc-drop-target td { box-shadow: inset 0 2px 0 var(--pc-accent); background: var(--pc-soft); }
 .pc-dashboard .pc-party-num { text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pc-dashboard .pc-level-badge { margin-left: 2px; font-size: 0.8em; color: var(--color-level-warning, #c89632); }
+/* The theme's amber (Foundry review #9: core's warning colour was about 2.2:1 on the light papers). */
+.pc-dashboard .pc-level-badge { margin-left: 2px; font-size: 0.8em; color: var(--pc-warn); }
 .pc-dashboard .pc-party-pick { width: 24px; text-align: center; }
 .pc-dashboard .pc-party-order { width: 40px; white-space: nowrap; color: var(--pc-ink-soft); }
 /* The name in the body face, bold, so it reads at the 15px of the cells around it. */

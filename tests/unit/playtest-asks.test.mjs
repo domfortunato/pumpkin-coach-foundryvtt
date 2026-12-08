@@ -1,7 +1,7 @@
 // The pure parts of the 2026-12-04 playtest asks, over invented values (kitchen things).
 import { describe, expect, test } from 'vitest'
 import { ARMOR_MAX, armorFrom, equipSwaps, isBodyArmor, isShield, shieldLacksArmor } from '../../scripts/system-fields.mjs'
-import { PICKER_MAX, dicePicker, pickerDieOf, pickerMax, pickerValue } from '../../scripts/sheet/dice-picker.mjs'
+import { PICKER_MAX, bindDicePickers, dicePicker, pickerDieOf, pickerMax, pickerValue } from '../../scripts/sheet/dice-picker.mjs'
 import { itemKind } from '../../scripts/chargen/order.mjs'
 import { shieldUpdates } from '../../scripts/data/armor-upgrade.mjs'
 import { giftItems, shieldName, titleCase } from '../../scripts/chargen/rules.mjs'
@@ -102,6 +102,30 @@ describe('the dice picker', () => {
 
   test('labels are escaped', () => {
     expect(dicePicker({ max: 1, label: '<b>"x"</b>' })).toContain('aria-label="&lt;b&gt;&quot;x&quot;&lt;/b&gt;"')
+  })
+
+  test('the dropdown follows a click on the die already lit, which fires no change (Foundry review #9)', () => {
+    // Stand-ins for the dialog's elements, just enough for bindDicePickers: their listeners by type.
+    const element = extra => {
+      const on = {}
+      const add = (type, fn) => { on[type] = [...(on[type] ?? []), fn] }
+      return { ...extra, dataset: {}, on, addEventListener: add }
+    }
+    const select = element({ value: '9' })
+    const picker = element({
+      querySelectorAll: () => Array.from({ length: 6 }),
+      querySelector: () => null,
+      closest: () => ({ querySelector: () => select })
+    })
+    bindDicePickers({ querySelectorAll: () => [picker] })
+    // A count of nine lights the sixth die: a click on it checks nothing new, so only its click is heard.
+    picker.on.click.forEach(fn => fn({ target: { type: 'radio', value: '6' } }))
+    expect(select.value).toBe('6')
+    // A change still sets it; a click on a die's glyph, not its radio, moves nothing.
+    picker.on.change.forEach(fn => fn({ target: { type: 'radio', value: '3' } }))
+    expect(select.value).toBe('3')
+    picker.on.click.forEach(fn => fn({ target: {} }))
+    expect(select.value).toBe('3')
   })
 })
 

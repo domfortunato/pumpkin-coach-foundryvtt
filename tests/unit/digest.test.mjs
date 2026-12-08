@@ -3,7 +3,7 @@
 // document's digest still matches it. Fake documents with invented kitchen things; no Foundry.
 import { describe, expect, test, vi } from 'vitest'
 import { FLAG_SCOPE } from '../../scripts/constants.mjs'
-import { buildStatus, sealedBy } from '../../scripts/rulebook/digest.mjs'
+import { buildStatus, htmlAsStored, sealedBy, storedHtml } from '../../scripts/rulebook/digest.mjs'
 
 /** A stand-in document: its flags by scope, and the stored data toObject gives (counted). */
 const fakeDoc = (flags = {}, source = { name: 'Copper Ladle', system: { slots: 1 } }) => ({
@@ -88,5 +88,19 @@ describe('sealedBy', () => {
   test('changed since: no form matches', () => {
     expect(sealedBy(built({ hash: 'n:Tin Whisk' }), nameOf, slotsOf)).toBe(false)
     expect(sealedBy(built({ hash: 'n:Tin Whisk' }), nameOf)).toBe(false)
+  })
+})
+
+describe('HTML as the server stores it', () => {
+  test('a quote, an apostrophe and a no-break space read the same however they were written', () => {
+    expect(storedHtml('<p>&quot;Tea&quot; &amp; Cook&#x27;s&nbsp;pot</p>')).toBe(storedHtml('<p>"Tea" &amp; Cook\'s pot</p>'))
+    expect(storedHtml(null)).toBe('')
+  })
+
+  test('only the HTML fields named are read so, and nothing else changes', () => {
+    const source = { name: 'Ladle', system: { description: '<p>&quot;Stir&quot;</p>', recharge: '&quot;x&quot;', weight: 1 } }
+    expect(htmlAsStored(source, ['description'])).toEqual({ name: 'Ladle', system: { description: '<p>"Stir"</p>', recharge: '&quot;x&quot;', weight: 1 } })
+    expect(source.system.description).toBe('<p>&quot;Stir&quot;</p>')
+    expect(htmlAsStored({ name: 'Ladle', system: {} }, ['description'])).toEqual({ name: 'Ladle', system: {} })
   })
 })

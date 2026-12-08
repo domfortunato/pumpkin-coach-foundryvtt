@@ -15,15 +15,27 @@
  * `initiative-prompt`, on by default, switches it off.
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
-import { listOf } from '../i18n.mjs'
+import { listOf, plural } from '../i18n.mjs'
 import { ailmentHint } from '../sheet/damage.mjs'
+import { AILMENT_OF } from '../sheet/damage-rules.mjs'
 import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
 import { initiativeAsks, owedInitiative } from './initiative-rules.mjs'
 
 const L = key => game.i18n.localize(key)
 const F = (key, data) => game.i18n.format(key, data)
+const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 
 const ICON = 'fa-solid fa-dice-d20'
+
+/**
+ * A line naming a Princess whose roll an Ailment makes disadvantage, drawn as the roll dialogs' Ailment
+ * line is (damage.mjs ailmentHint: its glyph on the warning strip). Not that line itself: it offers a
+ * choice of roll this window does not have, and names nobody (Foundry review #9).
+ */
+const ailingLine = combatant => {
+  const text = F('PUMPKINCOACH.Initiative.AskAiling', { name: combatant.name, ailment: L(`PUMPKINCOACH.Sheet.Ailment.${AILMENT_OF.wits}`) })
+  return `<p class="pc-ailing"><i class="fa-solid fa-shield-exclamation" aria-hidden="true"></i><span>${esc(text)}</span></p>`
+}
 
 /** How long combatants made together are gathered before they are asked about (ms). */
 const GATHER_MS = 200
@@ -32,7 +44,7 @@ const GATHER_MS = 200
 const gathered = new Map()
 let gatherTimer = null
 
-/** The open prompts, by combat id: the window and the ids it asks about. */
+/** The open prompts, by combat id: the window (null until it is drawn) and the ids it asks about. */
 const open = new Map()
 
 /** The ids of the active users, not GMs, who own an actor. */
@@ -75,24 +87,32 @@ const askGathered = () => {
     const had = open.get(combatId)
     const all = owedIn(combat, [...new Set([...(had?.ids ?? []), ...ids])])
     if (!all.length) continue
+    // A window not drawn yet has no dialog to close: drawn, it finds itself replaced and closes (ask).
     if (had) {
       open.delete(combatId)
-      had.dialog.close()
+      had.dialog?.close()
     }
     ask(combat, all)
   }
 }
 
-/** The window for one combat's ids: Roll rolls those still owed, in one batch; Later leaves them. */
+/**
+ * The window for one combat's ids: Roll rolls those still owed, in one batch; Later leaves them. It is
+ * registered before it is drawn (Foundry review #9: registered only once drawn, a roll meanwhile left it
+ * asking about someone rolled, and a second gathering opened a second window beside it). Drawn, it
+ * closes at once when nobody it asks about is owed a roll any more, or a newer window replaced it.
+ */
 const ask = async (combat, ids) => {
   const combatants = ids.map(id => combat.combatants.get(id)).filter(Boolean)
   if (!combatants.length) return
   const entry = { ids, dialog: null }
-  const ailing = combatants.map(c => (c.actor ? ailmentHint(c.actor, ['wits']).html : '')).join('')
+  open.set(combat.id, entry)
+  const ailing = combatants.filter(c => c.actor && ailmentHint(c.actor, ['wits']).keys.length).map(ailingLine).join('')
+  const names = listOf(combatants.map(c => c.name))
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: L('PUMPKINCOACH.Initiative.AskTitle'), icon: ICON },
     classes: dialogClasses(combatants[0].actor, 'pc-initiative-ask'),
-    content: dialogLead(F('PUMPKINCOACH.Initiative.Ask', { names: listOf(combatants.map(c => c.name)) }), ICON) + ailing,
+    content: dialogLead(plural('PUMPKINCOACH.Initiative.Ask', combatants.length, { names }), ICON) + ailing,
     rejectClose: false,
     buttons: [
       { action: 'roll', label: 'PUMPKINCOACH.Initiative.AskRoll', icon: ICON, default: true },
@@ -100,7 +120,7 @@ const ask = async (combat, ids) => {
     ],
     render: (_event, dialog) => {
       entry.dialog = dialog
-      open.set(combat.id, entry)
+      if (open.get(combat.id) !== entry || !owedIn(game.combats.get(combat.id), ids).length) dialog.close()
     }
   }).finally(() => {
     if (open.get(combat.id) === entry) open.delete(combat.id)

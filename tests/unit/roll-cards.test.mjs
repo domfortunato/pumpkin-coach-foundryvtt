@@ -112,6 +112,26 @@ describe('cardView', () => {
     expect(view).toMatchObject({ weapon: 'Rolling pin', virtue: '«resolve»', damage: 4, damageFormula: '1d6', modeLabel: '«disadvantage»' })
   })
 
+  test("an attack's title follows its weapon's kind: a thing, bare hands, improvised with or without what", () => {
+    const at = data => cardView('attack', { virtue: 'resolve', value: 9, success: false, critical: false, ...data }, i18n).title
+    expect(at({ weapon: 'Rolling pin' })).toBe('«AttackTitle»{"weapon":"Rolling pin"}')
+    expect(at({ weaponKind: 'unarmed', weapon: '' })).toBe('«AttackTitleUnarmed»')
+    expect(at({ weaponKind: 'improvised', weapon: 'Teapot' })).toBe('«AttackTitleImprovisedWith»{"what":"Teapot"}')
+    expect(at({ weaponKind: 'improvised', weapon: '' })).toBe('«AttackTitleImprovised»')
+    // The weapon's own words stay on the view as before.
+    expect(cardView('attack', { weaponKind: 'unarmed', virtue: 'resolve', value: 9 }, i18n).weapon).toBe('«Unarmed»')
+  })
+
+  test('an attack names who it is against from the world by each value, and by the name kept only where none resolves', () => {
+    const world = new Map([['spoon', 'Saucepan Goblin 2']])
+    const here = { ...i18n, target: v => world.get(v) ?? null, names: a => a.join(' + ') }
+    const targets = [{ value: 'spoon', name: 'Saucepan Goblin 1' }, { value: 'gone', name: 'Kettle Imp' }, { value: 'blank', name: '' }]
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9, targets }, here).against).toBe('«Against»{"names":"Saucepan Goblin 2 + Kettle Imp"}')
+    // With no world to read (a language alone), the names kept.
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9, targets }, { ...i18n, names: a => a.join(' + ') }).against).toBe('«Against»{"names":"Saucepan Goblin 1 + Kettle Imp"}')
+    expect(cardView('attack', { weapon: 'Ladle', virtue: 'resolve', value: 9 }, here).against).toBe('')
+  })
+
   test("the Gift Dice join their doubles the reader's way and keep a Mishap's words as the table has them", () => {
     const mishaps = [{ face: 3, mishap: { name: 'Soup spills', text: 'Everything is damp.' } }, { face: 5, mishap: null }]
     const view = cardView('gift-dice', { n: 4, doubled: [3, 5], mishaps }, i18n)

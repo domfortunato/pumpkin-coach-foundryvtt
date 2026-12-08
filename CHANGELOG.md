@@ -18,7 +18,20 @@
 - **The d6 and d4 under the dice show six dice**, one picked, with a dropdown beside them to roll up to 12.
 - **A Princess added to a combat asks for her initiative.** Her player gets a window to roll it, or the Game Master does when none of her players is logged in. Princesses added together are asked about in one window, and it closes by itself once they are rolled some other way. A setting turns it off.
 - **A fifth theme, Goth**, last in the list on the Princess sheet and the Game Master's dashboard: black paper, light gray text, gray frames with silver edges. Her dialogs, the market and her chat cards wear it too.
-- **Fixes**: the Gifts page's ability cards wear the sheet's theme (they were always pink); a chat card's buttons wear its theme, whichever light or dark scheme Foundry uses, and so do the creation card's dice and notes; the amber warning text is darker, to read on the paper.
+- **Fixes**:
+  - the Gifts page's ability cards wear the sheet's theme (they were always pink);
+  - a chat card's buttons wear its theme, whichever light or dark scheme Foundry uses, and so do the creation card's dice and notes;
+  - the amber warning text is darker, to read on the paper, and so is the warning text in the marketplace, the import and Create a Princess, and the dashboard's level badge;
+  - a friend's Heart Die asked for on an older card of the test lands on the newest, one the test no longer needs is given back, and Add Heart Die says so when none of your Princesses has one left;
+  - a healing card or a Mishap's buttons rolled by an unlinked Princess token reach that token;
+  - a goodie pressed twice is eaten once;
+  - a number typed by hand in the combat tracker sorts as its side, so the Game Master's drag orders it;
+  - a table shown to the players shows every row's name in bold, also when the row's text repeats the name;
+  - the marketplace search keeps its focus when the Game Master sets a price, and two prices set quickly both stick;
+  - a double click on a button that opens the marketplace, the import, the welcome, the guide, Create a Princess or a shown table opens one window;
+  - the import window holds Read, Browse and Upload while a Build runs, and keeps its read when closed and opened again; Browse with no book set no longer warns about a missing folder;
+  - the dashboard's Rulebook fold stays open or shut as left;
+  - a built thing or character whose text holds a double quote is no longer written again at every Build.
 
 ## 0.4.0 (2026-12-08)
 

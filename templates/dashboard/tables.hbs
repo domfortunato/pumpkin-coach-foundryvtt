@@ -12,8 +12,9 @@
     </select>
   </div>
   {{#if rulebook.length}}
-  {{!-- What players see of the Rulebook compendium: each page with an eye (shown) or a slashed eye (hidden). --}}
-  <details class="pc-rulebook-shown"{{#if rulebookOpen}} open{{/if}}>
+  {{!-- What players see of the Rulebook compendium: each page with an eye (shown) or a slashed eye (hidden).
+        Open or shut as the GM left it across a redraw (core's data-sync; Foundry review #9). --}}
+  <details class="pc-rulebook-shown" data-sync="rulebook">
     <summary class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Rulebook.Head"}}</summary>
     <p class="pc-hint">{{localize "PUMPKINCOACH.Dashboard.Rulebook.Hint"}}</p>
     {{#each rulebook as |book|}}

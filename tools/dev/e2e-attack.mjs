@@ -9,7 +9,7 @@
 // the hidden or secret ones, her Foundry target ticked to start. With that target and her friend ticked
 // and a forced hit (a d20 15 against RESOLVE 16, a 5 on her d6), one card names both, with one damage roll;
 // the GM's Apply asks nothing and hits both, each less their own Armor (4 and 3), the second token
-// untouched. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
+// untouched; on a card naming its targets otherwise, the Apply's tip still names them as the world does. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
 // what with on the card); Unarmed on a natural 1 does 2. The window then opens on the weapon last used. An
 // Ailment on the Virtue picked makes disadvantage the default, glowing, and the default follows the
 // Virtue. With Damage and Wounds off, there is no Target fold and a hit's card has no Apply. Everything
@@ -95,7 +95,9 @@ try {
     w2: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 2 }),
     more: game.i18n.format('PUMPKINCOACH.Attack.TargetMore', { name: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 1 }), n: 1 }),
     nobody: game.i18n.localize('PUMPKINCOACH.Attack.NoTarget'),
-    improvised: game.i18n.format('PUMPKINCOACH.Attack.ImprovisedWith', { what: 'teapot' })
+    // The card's title by the weapon's kind (roll-cards.mjs attackTitle).
+    improvised: game.i18n.format('PUMPKINCOACH.Sheet.Roll.AttackTitleImprovisedWith', { what: 'teapot' }),
+    unarmed: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.AttackTitleUnarmed')
   }), { b, w: made.w })
 
   await pp.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), a)
@@ -212,6 +214,26 @@ try {
     p.check(shown, "a hit's card shows the GM's Apply", { hitId, shown })
   }
 
+  // The same hit as a card whose targets carry other names than who their values are (a card's names are
+  // its author's word): the GM's Apply tip names each by the value it hits, as the world names it (damage.mjs
+  // bindDamageCard, damage-targets.mjs worldTargetName; Foundry review #9). The card is removed after.
+  if (hitId) {
+    const values = drawn ? [b, scene.ws[0].uuid] : [b]
+    const misnamed = await page.evaluate(async ({ id, values, tag }) => {
+      const src = game.messages.get(id).toObject()
+      const flags = foundry.utils.deepClone(src.flags)
+      delete flags['pumpkin-coach'].damageApplied
+      const wrong = values.map((value, i) => ({ value, name: `${tag} Wrong Spoon ${i + 1}` }))
+      flags['pumpkin-coach'].card.data.targets = wrong
+      const m = await foundry.documents.ChatMessage.create({ speaker: src.speaker, content: src.content, rolls: [...src.rolls], flags })
+      return { id: m.id, wrong: wrong.map(t => t.name) }
+    }, { id: hitId, values, tag: PROBE_TAG })
+    const misTip = await until(page, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-damage-apply`)?.dataset.tooltipText ?? null, misnamed.id, { timeout: 8000 })
+    await page.evaluate((id) => game.messages.get(id)?.delete(), misnamed.id)
+    p.check(typeof misTip === 'string' && misTip.includes(names.friend) && (!drawn || misTip.includes(names.w1)) && !misnamed.wrong.some(n => misTip.includes(n)),
+      "the GM's Apply tip names each target as the world names it, not by the name the card carries", { tip: misTip, wrong: misnamed.wrong, want: drawn ? [names.friend, names.w1] : [names.friend] })
+  }
+
   // The Purse's d20 opens the window on its weapon; Improvised rolls the die typed.
   await sheet.locator('nav [data-tab="purse"]').first().click()
   await sheet.locator(`.pc-item[data-item-id="${made.pin}"] .pc-attack`).first().click()
@@ -234,8 +256,8 @@ try {
   const impId = await roll(0.27)
   const imp = impId ? await attackOf(pp, impId) : null
   p.check(fromPurse?.weapon === made.pin && Boolean(imp) && imp.data.weaponKind === 'improvised' && imp.data.weapon === 'teapot' && imp.data.damageFormula === '1d8' &&
-    imp.rolls[1]?.total === 6 && imp.title?.includes(names.improvised) && improvisedHead?.includes('1d8') && !imp.data.targets,
-  "the Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8), what with on the card, and no one ticked names no one", { fromPurse: fromPurse?.weapon, imp, improvisedHead })
+    imp.rolls[1]?.total === 6 && imp.title === names.improvised && improvisedHead?.includes('1d8') && !imp.data.targets,
+  "the Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8), the card titled an improvised attack with what, and no one ticked names no one", { fromPurse: fromPurse?.weapon, imp, improvisedHead, want: names.improvised })
 
   // The rail opens on the weapon last used; Unarmed on a natural 1 does 2.
   await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
@@ -244,8 +266,8 @@ try {
   await pick('input[name="weapon"][value="unarmed"]')
   const unId = await roll(0.999)
   const un = unId ? await attackOf(pp, unId) : null
-  p.check(reopened?.weapon === 'improvised' && Boolean(un) && un.data.weaponKind === 'unarmed' && un.data.critical === true && un.rolls[1]?.total === 2,
-    'the rail opens on the weapon last used; Unarmed on a natural 1 is a critical hit for 2', { reopened: reopened?.weapon, un })
+  p.check(reopened?.weapon === 'improvised' && Boolean(un) && un.data.weaponKind === 'unarmed' && un.data.critical === true && un.rolls[1]?.total === 2 && un.title === names.unarmed,
+    'the rail opens on the weapon last used; Unarmed on a natural 1 is a critical hit for 2, the card titled an attack with bare hands', { reopened: reopened?.weapon, un, want: names.unarmed })
 
   // An Ailment on the Virtue picked makes disadvantage the default, glowing; the default follows the Virtue.
   await page.evaluate((a) => game.actors.get(a).update({ 'system.ailments.weary': true }, { pcSilent: true }), a)

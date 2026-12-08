@@ -60,6 +60,20 @@ export const damageTargetsNow = () => {
 export const targetNames = ({ groups }) => new Map(groups.flatMap(g => g.rows.map(r => [r.value, r.name])))
 
 /**
+ * Who a tick's value is, named from the world: as its row names it (`names`, targetNames: a copy
+ * numbered), else by its token's or its actor's own name; null when the value names no one here. A
+ * card's stored names are its author's word, tied to nothing, so whatever says who a hit lands on
+ * reads this (Foundry review #9).
+ * @param {Map<string, string>|null} names  targetNames of the list now, or null to read it here
+ */
+export const worldTargetName = (value, names = null) => {
+  const target = damageTargetOf(value)
+  if (!target) return null
+  const listed = (names ?? targetNames(damageTargetsNow())).get(String(value))
+  return listed ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
+}
+
+/**
  * What a tick's value hits: a Princess or a linked character by actor id, an unlinked token by its
  * uuid to its own actor (its changes a delta on the token, the sidebar actor untouched). Null for
  * anything else: a pile, a compendium's document, a uuid that names nothing.

@@ -319,7 +319,8 @@ try {
     dashboard.changeTab('damage', 'page')
     const waiting = now()
     await drawn
-    await new Promise(resolve => setTimeout(resolve, 100))
+    // Landed once it is on the Damage page at that page's size (Foundry review #9: a fixed 100 ms).
+    await globalThis.__pcUntil(() => dashboard.tabGroups.page === 'damage' && dashboard.position.width !== before.width, 3000)
     return { before, waiting, landed: now() }
   }, app)
   p.check(queuedOn.before.page === 'party' && queuedOn.waiting.page === 'party' && sameSize(queuedOn.waiting, queuedOn.before) &&
@@ -334,7 +335,7 @@ try {
     // What runs when a queued turn lands (the dashboard's queue, or core's with its _deferred option).
     let error = null
     try { dashboard.changeTab('damage', 'page', { _deferred: true }) } catch (err) { error = err.message }
-    await new Promise(resolve => setTimeout(resolve, 100))
+    await globalThis.__pcSleep(100)
     return { before, after: now(), error }
   }, app)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
@@ -981,7 +982,7 @@ try {
       await sheet.render({ force: true, mode: MULTIPLE })
       await globalThis.__pcUntil(() => { const r = read(); return r.pages === entry.pages.size && r.buttons + r.loaded === r.pages }, 10000)
       // A load a page's own render started would have replaced its button by now.
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      await globalThis.__pcSleep(1000)
       out.multiple = { ...read(), isMultiple: sheet.isMultiple, ours: entry.pages.filter(pg => sheet.getPageSheet(pg.id) instanceof RulebookPageSheet).length }
       const one = entry.pages.find(pg => pg.type === 'pdf' && pg.src)
       await sheet.render({ mode: SINGLE, pageId: one.id })

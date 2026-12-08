@@ -9,7 +9,7 @@
  * author's (or, the author away, the active GM's) over the relay (give/relay.mjs), a GM's too, so one
  * client writes every help on a card; that client trusts only who the server says asked, and reads the
  * face off the help card's own roll. Who writes, and whether this user may ask them, is checked before
- * the die is rolled.
+ * the die is rolled; a help the writer still refuses gives its die back.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { QUERIES, queryUser, registerQueries } from '../give/relay.mjs'
@@ -87,7 +87,14 @@ export const addHeartDie = async message => {
   const data = testOf(message)
   if (!data || !helpedOutcome(data).canHelp) return null
   const roller = game.actors.get(data.actorId)
-  const helper = await pickHelper(candidatesFor(data), roller)
+  // The button was drawn with the card, and nothing draws it again when a helper's Heart Dice change:
+  // with nobody left to help, say so rather than open a picker with nothing in it (Foundry review #9).
+  const candidates = candidatesFor(data)
+  if (!candidates.length) {
+    ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoneLeft', { localize: true })
+    return null
+  }
+  const helper = await pickHelper(candidates, roller)
   if (!helper) return null
   const latest = testOf(game.messages.get(message.id))
   if (!latest || !helpedOutcome(latest).canHelp || !candidatesFor(latest).some(a => a.id === helper.id)) return null
@@ -107,16 +114,36 @@ export const addHeartDie = async message => {
   const helpData = { helper: helper.name, target: roller?.name ?? message.speaker?.alias ?? '', face }
   // The GM's Undo (chat/undo.mjs) gives the die back and takes the help off the test card. Putting the help
   // onto the card is left out of the record: that card is posted again, maybe by another client.
+  let spent = {}
   const help = await withUndo(async rec => {
     const posted = await postRollCard(helper, roll, 'heart-help', helpData, { roll: { kind: 'heartHelp', of: message.id, actorId: helper.id, face } })
     if (trackDice()) {
       const spend = spendPatch(helper.system.heartDice, heartKeys(helper), 1)
-      if (spend.spent) await helper.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
+      if (spend.spent) {
+        await helper.update(diceUpdate('heartDice', spend.patch), { pcSilent: true })
+        spent = spend.patch
+      }
     }
     if (posted) rec.ops.push({ type: 'help', helpId: posted.id })
     return posted
   })
-  return writeHelp(message, help, writer)
+  if (!help) return null
+  const answer = await writeHelp(message, help, writer)
+  if (answer?.refusal) await giveBack(helper, help, spent)
+  return answer
+}
+
+/**
+ * A help the writer refused once its die was rolled (the test settled by a help just before, or this
+ * user or Princess helped it already): the die given back and its card taken away, so a refused help
+ * costs nothing (Foundry review #9). A writer that did not answer is no refusal: the help may have
+ * been written, so its die and card stay.
+ */
+const giveBack = async (helper, help, spent) => {
+  const boxes = helper.system.heartDice
+  const back = Object.fromEntries(Object.keys(spent).filter(k => boxes?.[k]).map(k => [k, false]))
+  if (Object.keys(back).length) await helper.update(diceUpdate('heartDice', back), { pcSilent: true })
+  if (game.messages.has(help.id)) await help.delete()
 }
 
 /** Whether this client may put a test card up again and take the old one down. */
@@ -148,21 +175,38 @@ const writeHelp = async (message, help, writer) => {
 }
 
 /**
+ * The test cards this client has posted again with a help, by the id of the card each replaced. Kept
+ * here, by the writer itself, never read off a flag another client could set.
+ */
+const reposted = new Map()
+
+/** A test card, or, once this client has posted it again with a help, its newest card. */
+const newestOf = id => {
+  let at = id
+  while (!game.messages.has(at) && reposted.has(at)) at = reposted.get(at)
+  return game.messages.get(at)
+}
+
+/**
  * Write a help onto a test card, judged here (the card's author or a GM): `user` is who asked, as
- * the server says. One card's helps are written one at a time, so two helpers at once both land.
+ * the server says. Helps are written one at a time, so two helpers at once both land.
  * The card is not changed in place: it is posted again with the help on it, after the help's own
  * card, and the old one is deleted (the maintainer's ask, 2026-12-04), so the outcome as it now
  * stands is the newest line in the chat. The new card goes up first, so a failure leaves the old.
+ * A help asked for a card this client has since posted again is judged on the newest one (Foundry
+ * review #9: it was refused with its die spent). So one queue holds every card's helps: a help asked
+ * for the old card and one asked for its new card are the same test's.
  */
-const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async () => {
-  const message = game.messages.get(messageId ?? '')
+const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => {
+  const message = newestOf(messageId ?? '')
   const help = game.messages.get(helpId ?? '')
   if (!message || !help || !user || !mayReplace(message)) return { refusal: 'notYours' }
   const card = message.getFlag(FLAG_SCOPE, 'card')
   const helpRoll = help.getFlag(FLAG_SCOPE, 'roll')
   const helper = game.actors.get(helpRoll?.actorId ?? '')
+  // The help card names the card it was clicked on, which may be an older card of this test.
   const verdict = judgeHelp(card, helpRoll, {
-    testId: message.id,
+    testId: messageId,
     helpAuthorIsUser: help.author?.id === user.id,
     userIsGM: user.isGM,
     userOwnsHelper: Boolean(helper?.testUserPermission(user, 'OWNER')),
@@ -188,6 +232,7 @@ const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async
   for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
   const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags })
   if (!posted) return { refusal: 'notYours' }
+  reposted.set(message.id, posted.id)
   await message.delete()
   return { ok: true, messageId: posted.id }
 })

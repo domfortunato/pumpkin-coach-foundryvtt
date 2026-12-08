@@ -26,7 +26,7 @@ import { postCardMessage, postRollCard, rollCard, whisperCard } from './roll-car
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
-import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, unlightDamageList } from './damage-targets.mjs'
+import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, unlightDamageList, worldTargetName } from './damage-targets.mjs'
 import { redrawDrawn } from '../chat/redraw.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -500,11 +500,16 @@ export const applyHeal = async (actor, amount, { source = '', sourceKey = '' } =
   }))
 }
 
-/** The healing a card may be used for: a Princess's thing with uses, rolled (rolls.mjs rollItem marks it). */
+/**
+ * The healing a card may be used for: a Princess's thing with uses, rolled (rolls.mjs rollItem marks it).
+ * She is the actor the card speaks as, an unlinked token's own when it names a token (Foundry review #9:
+ * by `speaker.actor` alone the heal landed on the sidebar Princess); never the author's own character,
+ * which core's `speakerActor` falls back to.
+ */
 const healOfCard = message => {
   const roll = message?.getFlag?.(FLAG_SCOPE, 'roll')
   if (roll?.kind !== 'item' || !roll.heals) return null
-  const actor = game.actors.get(message.speaker?.actor)
+  const actor = CONFIG.ChatMessage.documentClass.getSpeakerActor(message.speaker)
   const total = Number(message.rolls?.[0]?.total)
   return actor?.type === 'character' && Number.isFinite(total) ? { actor, total } : null
 }
@@ -636,9 +641,12 @@ export const bindDamageCard = (message, html) => {
       box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
     } else if (game.user.isGM) {
       const button = control('pc-damage-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Damage.Apply'))
-      // A card naming its targets says who the Apply hits; any other, that it asks.
-      const named = message.getFlag(FLAG_SCOPE, 'card')?.data?.targets
-      const names = cardTargets(message).map(v => named.find(t => t?.value === v)?.name).filter(Boolean)
+      // A card naming its targets says who the Apply hits; any other, that it asks. Each is named from the
+      // world by the value the Apply hits, never by the name the card carries beside it, which is its
+      // author's word and tied to nothing (Foundry review #9).
+      const hits = cardTargets(message)
+      const now = hits.length ? targetNames(damageTargetsNow()) : null
+      const names = hits.map(v => worldTargetName(v, now)).filter(Boolean)
       button.dataset.tooltipText = names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names) }) : L('PUMPKINCOACH.Damage.ApplyTip')
       button.addEventListener('click', () => applyDamageCard(message))
       box.append(button)

@@ -306,11 +306,32 @@ export const defendState = target => target?.hit ? 'hit' : target?.result ? (tar
 
 /**
  * The rows the next Apply deals with, `now` (tested, not yet dealt with), and of them `dice`, the
- * ones whose hit needs the damage rolled: all but a success that takes nothing.
+ * ones whose hit needs the damage rolled: all but a success that takes nothing. And `gone`, the rows
+ * still waiting whose target is no longer here (`here(id)` false: a token cleared from the map): no
+ * test can reach them, so the Apply marks them gone and the card can be done (Foundry review #9).
  */
-export const defendPending = (targets, onSuccess) => {
-  const now = (Array.isArray(targets) ? targets : []).filter(t => t?.result && !t.hit)
-  return { now, dice: now.filter(t => !(t.result.success && onSuccess !== 'half')) }
+export const defendPending = (targets, onSuccess, here = () => true) => {
+  const rows = Array.isArray(targets) ? targets : []
+  const now = rows.filter(t => t?.result && !t.hit)
+  return { now, dice: now.filter(t => !(t.result.success && onSuccess !== 'half')), gone: rows.filter(t => t && !t.result && !t.hit && !here(t.id)) }
+}
+
+/**
+ * A defend card's rows once a test card read onto one is deleted (Foundry review #9): that row waits
+ * again, while it still holds that very test and has not been dealt with; null when nothing changes.
+ * A friend's Heart Die posts the test again before it deletes the old card, and the new card is read
+ * onto the row first, so the row no longer holds the old one by then.
+ * @param {object[]} targets  the card's rows
+ * @param {string} target  the row the deleted test was tagged for
+ * @param {string} testId  the deleted test card's id
+ * @returns {object[]|null}
+ */
+export const forgetTest = (targets, target, testId) => {
+  const rows = Array.isArray(targets) ? targets : []
+  const i = rows.findIndex(t => t?.id === target)
+  const row = rows[i]
+  if (!row || row.hit || !testId || row.result?.testId !== testId) return null
+  return rows.map((t, j) => j === i ? { ...t, result: null } : t)
 }
 
 /**

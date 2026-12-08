@@ -32,12 +32,18 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `${SYSTEM_PATH}/templates/chargen.hbs` }
   }
 
-  /** The one generator window, brought to the front; null for a user who may not create. */
+  /**
+   * The one generator window, kept and reused as the dashboard is (Foundry review #9: core lists a
+   * window only once its first render ends, so two quick opens made two), brought to the front; null
+   * for a user who may not create. Opened anew, its form starts afresh (_prepareContext keeps it only
+   * across a redraw).
+   */
+  static #instance = null
+
   static open () {
     if (!canGenerate()) return null
-    const open = foundry.applications.instances.get(GENERATOR_ID)
-    if (open) return open.render({ force: true })
-    return new GeneratorApp().render({ force: true })
+    GeneratorApp.#instance ??= new GeneratorApp()
+    return GeneratorApp.#instance.render({ force: true })
   }
 
   async _prepareContext () {
@@ -66,13 +72,19 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     ImportApp.open()
   }
 
-  /** The Gift picker: the Gift chosen goes into the select, Random sets it back to rolling. */
+  /**
+   * The Gift picker: the Gift chosen goes into the select, Random sets it back to rolling. The select
+   * is found again once the picker closes: an eye pressed there redraws this window, and the one read
+   * before is gone (Foundry review #9). A Gift no longer offered (switched off meanwhile) is not set.
+   */
   static async #onPickGift () {
+    const before = this.element.querySelector('select[name="gift"]')
+    if (!before) return
+    const choice = await promptGift({ current: before.value ? Number(before.value) : null, from: this })
+    if (!choice || !this.rendered) return
     const select = this.element.querySelector('select[name="gift"]')
-    if (!select) return
-    const choice = await promptGift({ current: select.value ? Number(select.value) : null, from: this })
-    if (!choice) return
-    select.value = choice.random ? '' : String(choice.n)
+    const value = choice.random ? '' : String(choice.n)
+    if (select && [...select.options].some(o => o.value === value)) select.value = value
   }
 
   /** The window's fields as the generator's options. */

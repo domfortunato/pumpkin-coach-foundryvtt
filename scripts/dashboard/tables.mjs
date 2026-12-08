@@ -26,19 +26,33 @@ const plainWords = html => String(html ?? '').replace(/<[^>]*>/g, ' ')
   .replace(/\s+/g, ' ').trim().toLowerCase()
 
 /**
+ * The kinds whose stored description is the whole row, the name inside it (row-shapes.mjs shapeRow: a
+ * Gift's paragraph, and the kinds read by wholeOf). Every other kind keeps the name apart from what
+ * follows it.
+ */
+export const WHOLE_ROW_KINDS = new Set(['gift', 'weapon', 'item', 'titled', 'run', 'magic-weapon', 'spell'])
+
+/** Whether plain words open with a name's plain words, the name ending where a word does. */
+const opensWith = (words, name) => words.startsWith(name) && !/[\p{L}\p{N}]/u.test(words.charAt(name.length))
+
+/**
  * A row's words as core's results show them (templates/sheets/roll-table/result-details.hbs): its name
  * in bold, then its description, the name at the head of the description's first paragraph. The name
- * alone when there is no description, and the description alone when its words already hold the name
- * (a Gift's paragraph, a thing's or a spell's whole row). Most of the book's tables keep the name apart
- * from what follows it (row-shapes.mjs), so the description alone dropped every row's name there
- * (Foundry review #8).
+ * alone when there is no description, and the description alone when it already holds the name: by
+ * the table's kind (its `rulebook.kind` flag) when the import built it, else when the description
+ * opens with the name. Most of the book's tables keep the name apart from what follows it, so the
+ * description alone dropped every row's name there (Foundry review #8); and the name found anywhere in
+ * the description's words still dropped it from a row whose text repeats it, or holds its letters
+ * inside another word (Foundry review #9).
  * @param {{ name?: string, description?: string }} r  a result's stored name (plain text) and description (HTML)
+ * @param {string|null} [kind]  the table's `rulebook.kind` flag, null for a table not built from the books
  */
-export const rowText = r => {
+export const rowText = (r, kind = null) => {
   const name = String(r.name ?? '').trim()
   const description = String(r.description ?? '').trim()
   if (!description) return esc(name)
-  if (!name || plainWords(description).includes(plainWords(name))) return description
+  const holdsName = kind ? WHOLE_ROW_KINDS.has(kind) : opensWith(plainWords(description), plainWords(name))
+  if (!name || holdsName) return description
   const bold = `<strong>${esc(name)}</strong>`
   const first = description.match(/^<p(\s[^>]*)?>/i)
   return first ? `${first[0]}${bold} ${description.slice(first[0].length)}` : `${bold} ${description}`
@@ -80,11 +94,12 @@ export const bindDrawCard = (message, html) => {
 /** A table's rows as HTML: the range and the row, the text enriched (core sanitizes a row's text when it is written), no secrets. */
 export const tableRowsHTML = async table => {
   const enrich = foundry.applications.ux.TextEditor.implementation.enrichHTML
+  const kind = table.getFlag(FLAG_SCOPE, 'rulebook')?.kind ?? null
   const rows = []
   for (const r of table.results.contents.sort((a, b) => (a.range?.[0] ?? 0) - (b.range?.[0] ?? 0))) {
     const [lo, hi] = r.range ?? []
     const range = lo === hi ? String(lo ?? '') : `${lo ?? ''}–${hi ?? ''}`
-    rows.push(`<div class="pc-shown-row"><span class="pc-shown-range">${esc(range)}</span><span class="pc-shown-text">${await enrich(rowText(r), { relativeTo: r, secrets: false })}</span></div>`)
+    rows.push(`<div class="pc-shown-row"><span class="pc-shown-range">${esc(range)}</span><span class="pc-shown-text">${await enrich(rowText(r, kind), { relativeTo: r, secrets: false })}</span></div>`)
   }
   return `<div class="pumpkin-coach pc-shown-table"><div class="pc-shown-title">${esc(table.name)}</div>` +
     `<div class="pc-shown-formula">${esc(table.formula ?? '')}</div>${rows.join('')}</div>`
@@ -114,11 +129,20 @@ class ShownTable extends foundry.applications.api.ApplicationV2 {
   }
 }
 
+/**
+ * Each table's one reveal window on this client, by the table's id, kept and reused as the dashboard
+ * is (Foundry review #9: core lists a window only once its first render ends, so a show asked twice
+ * at once made two).
+ */
+const shownWindows = new Map()
+
 /** Open a table's reveal window on this client. */
 export const openShownTable = async uuid => {
   const table = await foundry.utils.fromUuid(uuid)
   if (!(table instanceof foundry.documents.RollTable)) return null
-  const app = foundry.applications.instances.get(`pumpkin-coach-shown-${table.id}`) ?? new ShownTable({ table })
+  const app = shownWindows.get(table.id) ?? new ShownTable({ table })
+  shownWindows.set(table.id, app)
+  app.table = table
   return app.render({ force: true })
 }
 

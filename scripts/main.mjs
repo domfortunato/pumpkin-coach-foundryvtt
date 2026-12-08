@@ -28,7 +28,7 @@ import { MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts } from './sheet/damage.mjs'
-import { bindDefendCard, onDefendTest } from './sheet/defend.mjs'
+import { bindDefendCard, onDefendTest, onDefendTestGone, registerDefendQuery } from './sheet/defend.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
 import { bindAreaCard } from './sheet/area-damage.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
@@ -120,6 +120,8 @@ Hooks.once('init', () => {
   registerQueries({ [QUERIES.pileDrop]: handlePileDrop })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
   registerHeartHelpQuery()
+  // Another GM's Apply on a defend card, run by the active GM's client, the card's one writer (sheet/defend.mjs).
+  registerDefendQuery()
   // What a Princess's own card did, recorded on it for the Game Master's Undo (chat/undo.mjs).
   registerUndoHooks()
   // The change log (changelog/): the hooks that tell a user's changes to a Princess.
@@ -229,6 +231,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 
 // A test asked for by a defend card, read onto its row by the active GM's client (sheet/defend.mjs).
 Hooks.on('createChatMessage', message => onDefendTest(message))
+// Such a test a GM took away (an Undo, or by hand): its row waits again (sheet/defend.mjs).
+Hooks.on('deleteChatMessage', (message, _options, userId) => onDefendTestGone(message, userId))
 
 // A Game Master's raise of a Princess's level (data/models.mjs keeps the levels gained as pending):
 // the card to her owners, posted once, by the very tab that raised her (tab-mark.mjs; the model marks

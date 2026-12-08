@@ -18,7 +18,8 @@
 // against SAVE 16), Apply hits only that row (its own 6, halved to 3) and leaves the Princess waiting; her
 // test (a forced natural 1) and a second Apply hit her alone (her own 6, halved). Apply at once with One roll
 // for each gives each ticked Princess her own roll (forced 1 and 4), named on one damage card. With Damage
-// and Wounds off a card waiting for a test shows no button, and Ask makes nothing. Everything made is removed.
+// and Wounds off a card waiting for a test shows no button, and Ask makes nothing. A defend card made by a
+// player gets no GM's button, and the GM's client deals nothing from it. Everything made is removed.
 import { PROBE_TAG, forceSetting, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
 const p = probe('dev:defend', { watchdogMs: 360000 })
@@ -381,6 +382,52 @@ try {
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
   p.check(live?.rows[d]?.test && off?.drawn && !off.rows[d]?.test && !off.saves && !off.apply && offAsk && offPosted === 1,
     'with Damage and Wounds off a card waiting for a test shows no button, and Ask makes nothing', { live: live?.rows[d], off, offAsk, offPosted })
+
+  // A defend card made by a player (defend.mjs dataOf: only a GM's card is one; Foundry review #9): her
+  // page posts the card's flag and its frame, a throwaway target's row failed and W's waiting. The GM's
+  // page draws no Roll the SAVEs and no Apply damage on it, and the GM's client, asked straight to roll the
+  // SAVEs and to apply it, deals nothing: no card, no Heart Point lost, no row marked hit.
+  const trivet = await page.evaluate((tag) => CONFIG.Actor.documentClass.create({ name: `${tag} trivet`, type: 'npc', system: { save: { value: 10 }, hp: { value: 30, max: 30 }, armor: { value: 0 } } }).then(x => x.id), PROBE_TAG)
+  p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), trivet))
+  const hpF1 = await hp([trivet, w])
+  const beforeForged = await mark()
+  const forgedId = await pp.evaluate(async ({ one, trivet, w, tag }) => {
+    const card = foundry.utils.deepClone(game.messages.get(one)?.getFlag('pumpkin-coach', 'card'))
+    if (!card?.data) return null
+    card.data = {
+      ...card.data,
+      formula: '6',
+      rolled: 6,
+      fixed: true,
+      each: false,
+      onSuccess: 'none',
+      ignoreArmor: true,
+      targets: [
+        { id: trivet, name: `${tag} trivet`, princess: false, result: { success: false, natural: 18, total: 18, raw: 18, value: 10, helps: 0, testId: null }, hit: null },
+        { id: w, name: `${tag} whisk`, princess: false, result: null, hit: null }
+      ]
+    }
+    const m = await foundry.documents.ChatMessage.create({ speaker: { alias: `${tag} forger` }, content: '<div class="pc-chat pc-chat-defend"></div>', flags: { 'pumpkin-coach': { card } } })
+    return m?.id ?? null
+  }, { one, trivet, w, tag: PROBE_TAG })
+  if (forgedId) p.cleanup(() => page.evaluate((id) => game.messages.get(id)?.delete(), forgedId))
+  const forgedSeen = forgedId ? await cardWhen(page, forgedId, s => s.drawn && s.rows[trivet]) : null
+  const forgedRun = forgedId
+    ? await page.evaluate(async ({ js, id, mark }) => {
+      const { applyDefend, rollSaves } = await import(js)
+      await rollSaves(game.messages.get(id))
+      const applied = await applyDefend(game.messages.get(id))
+      // Nothing is to come: the GM's client is given a moment to do anything it would.
+      await globalThis.__pcSleep(1500)
+      const fresh = game.messages.filter(m => !mark.includes(m.id) && ['damage', 'damage-taken', 'virtue-test'].includes(m.getFlag('pumpkin-coach', 'card')?.name))
+      const rows = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets ?? []
+      return { applied: applied?.length ?? -1, cards: fresh.length, hit: rows.filter(t => t.hit).length }
+    }, { js: defendJs, id: forgedId, mark: beforeForged })
+    : null
+  const hpF2 = await hp([trivet, w])
+  p.check(Boolean(forgedSeen?.drawn) && !forgedSeen.saves && !forgedSeen.apply && forgedRun?.applied === 0 && forgedRun.cards === 0 && forgedRun.hit === 0 && hpF2[0] === hpF1[0] && hpF2[1] === hpF1[1],
+    "a defend card made by a player gets no Roll the SAVEs and no Apply damage on the GM's page, and the GM's client deals no damage from it", { forgedId: Boolean(forgedId), seen: forgedSeen && { drawn: forgedSeen.drawn, rows: Object.keys(forgedSeen.rows).length, saves: forgedSeen.saves, apply: forgedSeen.apply }, forgedRun, hpF1, hpF2 })
+  if (forgedId) await page.evaluate((id) => game.messages.get(id)?.delete(), forgedId)
 } catch (err) {
   await p.threw(err)
 }
