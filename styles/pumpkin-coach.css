@@ -58,8 +58,8 @@
 .pc-card .pc-steps li { margin: 1px 0; }
 .pc-card .pc-label { font-weight: bold; }
 .pc-card .pc-label::after { content: ":"; }
-.pc-card .pc-dice { color: var(--color-text-secondary); font-size: var(--font-size-11); }
-.pc-card .pc-notes { margin-top: 6px; color: var(--color-level-warning); list-style: none; padding-left: 0; }
+.pc-card .pc-dice { color: var(--pc-ink-soft); font-size: var(--font-size-11); }
+.pc-card .pc-notes { margin-top: 6px; color: var(--pc-warn); list-style: none; padding-left: 0; }
 
 /* ---- The picker (scripts/sheet/pick-dialog.mjs): one row of a table, under a filter box ---- */
 .pc-pick-dialog .pc-pick { display: flex; flex-direction: column; gap: 6px; }

@@ -954,7 +954,8 @@ change and the content policy, which every note here assumes ("see Content polic
   Gifts page's ability cards wore the first theme in every other (dark ink on Goth); a chat card's
   buttons took core's colours, which follow the interface's scheme (dark words on Goth), and now
   wear the theme's, as a themed window's do; and the amber warning text was 3.3:1 on the parchment
-  (now #7d5512, 4.6:1). In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
+  (now #7d5512, 4.6:1). A second sweep found the creation card's dice line and notes on core's
+  colours too (dark gray on Goth); they take the theme's soft ink and warning tone. In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
   edge, the gray accent being too dim on the black. Left as they are: the pink theme's ink on its
   accent (title bars, the rail, filled buttons) at 4.46:1, a hair under 4.5, and the foot's pumpkin,
   a mark, in each light theme's accent. In the foot the Theme
