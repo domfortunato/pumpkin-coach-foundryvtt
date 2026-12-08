@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-08)
 
 - **Creation rolls dice.** Making a Princess at random, Roll the rest, or rolling her Virtues or Heart Points on the Creation page throws those dice with Dice So Nice, and the card makes the dice sound once. A Princess made at random above level 1 throws each level's dice on its level card too. The table rolls (names, Gift, things) stay silent.
 - **A fall to 0 Heart Points asks for the Wounded roll**, however she gets there: Apply damage, her sheet's bar, a typed number or a token's bar. Her owner and the Game Master get a card with a Roll button, and her sheet shows the same button. Only her owner or a Game Master can roll it, once. A hit of double her Heart Points or more still marks a Trauma instead.
