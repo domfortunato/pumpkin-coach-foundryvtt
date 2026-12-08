@@ -30,15 +30,21 @@ export const doubles = faces => {
   return [...count].filter(([, c]) => c >= 2).map(([f]) => f).sort((a, b) => a - b)
 }
 
+/**
+ * A placeholder filled in, its name kept with its value (the user's ask, 2026-12-08): "[SUM: 7]",
+ * a no-break space after the colon so a card never wraps the name away from the number.
+ */
+export const filledToken = (label, value) => `[${label}:\u00a0${value}]`
+
 /** The book's placeholders filled in: [SUM] is the total shown on the dice, [DICE] how many were rolled. */
 export const fillTokens = (text, { sum, dice }) => String(text ?? '')
-  .replace(/\[\s*SUM\s*\]/gi, String(sum))
-  .replace(/\[\s*DICE\s*\]/gi, String(dice))
+  .replace(/\[\s*SUM\s*\]/gi, () => filledToken('SUM', sum))
+  .replace(/\[\s*DICE\s*\]/gi, () => filledToken('DICE', dice))
 
 /**
- * The same text as segments, so a card can show each filled placeholder bold and kept in its
- * brackets: `{ text }` for the words as stored, `{ token: true, value }` for a [SUM] or a [DICE].
- * Empty words between two placeholders are left out.
+ * The same text as segments, so a card can show each filled placeholder bold, its name kept with
+ * its value: `{ text }` for the words as stored, `{ token: true, value }` for a [SUM] or a [DICE],
+ * `value` as filledToken writes it. Empty words between two placeholders are left out.
  */
 export const tokenSegments = (text, { sum, dice }) => {
   const out = []
@@ -47,7 +53,8 @@ export const tokenSegments = (text, { sum, dice }) => {
   let at = 0
   for (const m of s.matchAll(re)) {
     if (m.index > at) out.push({ text: s.slice(at, m.index) })
-    out.push({ token: true, value: String(m[1].toUpperCase() === 'SUM' ? sum : dice) })
+    const label = m[1].toUpperCase()
+    out.push({ token: true, value: filledToken(label, label === 'SUM' ? sum : dice) })
     at = m.index + m[0].length
   }
   if (at < s.length) out.push({ text: s.slice(at) })

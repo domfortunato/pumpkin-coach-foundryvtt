@@ -1093,7 +1093,7 @@ try {
   p.check(Boolean(gcard), 'the Gift Dice clicked on the sheet post their card')
   // The Gift Dice ask what they are for: Other first and the default (that card names no ability), then
   // her unlocked Special Abilities, never an Innate one (they spend no dice). One picked heads the card with its name, and each [SUM] and
-  // [DICE] of its words shows bold in brackets as the roll's sum and count. Structure and numbers only:
+  // [DICE] of its words shows bold in brackets, its name kept with the roll's sum or count. Structure and numbers only:
   // the row's words are never printed.
   const otherCard = await page.evaluate((before) => {
     const m = game.messages.contents.findLast(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
@@ -1124,17 +1124,17 @@ try {
     const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
     if (!el) return null
     const data = m.getFlag('pumpkin-coach', 'card').data
-    const want = (String(data.ability?.text ?? '').match(/\[\s*(SUM|DICE)\s*\]/gi) ?? []).map(t => /SUM/i.test(t) ? String(m.rolls[0].total) : String(data.n))
+    const want = (String(data.ability?.text ?? '').match(/\[\s*(SUM|DICE)\s*\]/gi) ?? []).map(t => /SUM/i.test(t) ? `[SUM:\u00a0${m.rolls[0].total}]` : `[DICE:\u00a0${data.n}]`)
     const shown = [...el.querySelectorAll('.pc-gift-ability strong.pc-token')].map(s => s.textContent.trim())
     return {
       named: Boolean(data.ability?.name) && el.querySelector('.pc-gift-ability-name')?.textContent.trim() === data.ability.name,
       tokens: shown.length,
-      tokensMatch: JSON.stringify(shown) === JSON.stringify(want.map(v => `[${v}]`)),
+      tokensMatch: JSON.stringify(shown) === JSON.stringify(want),
       noRaw: !/\[\s*(SUM|DICE)\s*\]/i.test(el.querySelector('.pc-gift-ability')?.textContent ?? '')
     }
   }, abilityBefore, { timeout: 10000 })
   p.check(abilityPicker?.otherFirst && abilityPicker.picked && abilityPicker.groups === 1 && abilityPicker.innate === 0, 'the Gift Dice dialog offers Other first, as its default, then her Special Abilities alone, no Innate one', abilityPicker)
-  p.check(abilityCard?.named && abilityCard.tokensMatch && abilityCard.noRaw, "the ability picked heads the card, its tokens bold in brackets as the roll's sum and count", abilityCard)
+  p.check(abilityCard?.named && abilityCard.tokensMatch && abilityCard.noRaw, "the ability picked heads the card, its tokens bold in brackets, each name kept with the roll's sum or count", abilityCard)
   // The Heart Dice, clicked: d4s, as the rulebook has them, the count dialog offering the dice she has not spent.
   await sheet.locator('nav [data-tab="virtues"]').first().click()
   await sheet.locator('[data-action="rollHeartDice"]').first().click()

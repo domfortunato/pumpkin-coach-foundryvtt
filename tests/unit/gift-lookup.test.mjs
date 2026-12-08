@@ -33,17 +33,19 @@ test('doubles are the faces that come up twice or more', () => {
 })
 
 test('the book\'s placeholders are filled from the roll', () => {
-  expect(fillTokens('Mend [SUM] cups for [DICE] rounds.', { sum: 9, dice: 2 })).toBe('Mend 9 cups for 2 rounds.')
-  expect(fillTokens('[sum] and [ DICE ]', { sum: 3, dice: 1 })).toBe('3 and 1')
+  expect(fillTokens('Mend [SUM] cups for [DICE] rounds.', { sum: 9, dice: 2 })).toBe('Mend [SUM:\u00a09] cups for [DICE:\u00a02] rounds.')
+  expect(fillTokens('[sum] and [ DICE ]', { sum: 3, dice: 1 })).toBe('[SUM:\u00a03] and [DICE:\u00a01]')
+  // A value is written as it is, never read as a replacement pattern.
+  expect(fillTokens('Pay [SUM].', { sum: '$&', dice: 1 })).toBe('Pay [SUM:\u00a0$&].')
   expect(fillTokens(null, { sum: 1, dice: 1 })).toBe('')
 })
 
-test('the placeholders as segments: the words as stored, each token its value', () => {
+test('the placeholders as segments: the words as stored, each token its name and value', () => {
   expect(tokenSegments('Whisk [SUM] eggs for [DICE] minutes.', { sum: 7, dice: 2 })).toEqual([
-    { text: 'Whisk ' }, { token: true, value: '7' }, { text: ' eggs for ' }, { token: true, value: '2' }, { text: ' minutes.' }
+    { text: 'Whisk ' }, { token: true, value: '[SUM:\u00a07]' }, { text: ' eggs for ' }, { token: true, value: '[DICE:\u00a02]' }, { text: ' minutes.' }
   ])
   // Side by side, at the ends, any case and spacing: no empty words between them.
-  expect(tokenSegments('[sum][ Dice ]x5', { sum: 4, dice: 1 })).toEqual([{ token: true, value: '4' }, { token: true, value: '1' }, { text: 'x5' }])
+  expect(tokenSegments('[sum][ Dice ]x5', { sum: 4, dice: 1 })).toEqual([{ token: true, value: '[SUM:\u00a04]' }, { token: true, value: '[DICE:\u00a01]' }, { text: 'x5' }])
   expect(tokenSegments('Stir the porridge', { sum: 4, dice: 1 })).toEqual([{ text: 'Stir the porridge' }])
   expect(tokenSegments('', { sum: 4, dice: 1 })).toEqual([])
   expect(tokenSegments(null, { sum: 4, dice: 1 })).toEqual([])
@@ -59,7 +61,7 @@ test('an introduction loses the name it opens with', () => {
 
 test('marked words as paragraphs of runs, with and without the tokens filled', () => {
   expect(textBlocks('Whisk eggs. // **Fold:** in [SUM] spoons.')).toEqual([[{ text: 'Whisk eggs.', bold: false }], [{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { text: '[SUM]', bold: true }, { text: ' spoons.', bold: false }]])
-  expect(textBlocks('**Fold:** in [SUM] spoons.', { sum: 6, dice: 2 })).toEqual([[{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { token: true, value: '6' }, { text: ' spoons.', bold: false }]])
+  expect(textBlocks('**Fold:** in [SUM] spoons.', { sum: 6, dice: 2 })).toEqual([[{ text: 'Fold:', bold: true }, { text: ' in ', bold: false }, { token: true, value: '[SUM:\u00a06]' }, { text: ' spoons.', bold: false }]])
   expect(textBlocks('Stir the porridge')).toEqual([[{ text: 'Stir the porridge', bold: false }]])
   expect(textBlocks('')).toEqual([])
 })
@@ -75,7 +77,7 @@ test('the rules terms in plain words are bold runs; a bold run and a filled toke
   // Advantage only as the rule (on a roll); the worn thing, a cursed spoon and a pot nearby are plain words
   expect(bold('You have advantage on whisking and disadvantage on frying.')).toEqual(['advantage', 'disadvantage'])
   expect(bold('A big pot is an advantage. Wear no armor near the cursed spoon nearby.')).toEqual([])
-  expect(textBlocks('**Fold Nearby:** then SAVE [SUM].', { sum: 5, dice: 1 })).toEqual([[{ text: 'Fold Nearby:', bold: true }, { text: ' then ', bold: false }, { text: 'SAVE', bold: true }, { text: ' ', bold: false }, { token: true, value: '5' }, { text: '.', bold: false }]])
+  expect(textBlocks('**Fold Nearby:** then SAVE [SUM].', { sum: 5, dice: 1 })).toEqual([[{ text: 'Fold Nearby:', bold: true }, { text: ' then ', bold: false }, { text: 'SAVE', bold: true }, { text: ' ', bold: false }, { token: true, value: '[SUM:\u00a05]' }, { text: '.', bold: false }]])
 })
 
 test('a share icon posts the Gift\'s own words, an innate ability, or a Special Ability once unlocked', () => {

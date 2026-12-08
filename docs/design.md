@@ -587,6 +587,11 @@ change and the content policy, which every note here assumes ("see Content polic
   Innate Abilities** (the maintainer's ruling, the same day): by the core book's Gift pages they need
   no dice, and only Special Abilities spend them. The ability picked heads the card, its words the
   GM's table's with each [SUM] and [DICE] filled from the roll, bold in brackets (`tokenSegments`).
+- **A filled placeholder keeps its name** (the user's ask, 2026-12-08): every card writes a [SUM] or a
+  [DICE] as `[SUM: 7]` or `[DICE: 2]` (`gift-lookup.mjs filledToken`), the Gift Dice ability's bold
+  and a spell's, a goodie's or a Mishap's plain (`fillTokens`), so the number is read as what it
+  counts. A no-break space follows the colon, so a narrow chat log never wraps the name away from
+  the number. They had shown the number alone: bold in brackets on the ability, bare in a spell.
 - **A Gift's own Armor while she wears no armor counts** (the maintainer's report, 2026-12-02: a
   Princess of the agile Gift showed Armor 0): `GIFT_ARMOR` by system key and level (1, then 2 from
   level 4, the core book's Innate Ability), in `armorFrom`, when nothing equipped is armor but a

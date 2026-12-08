@@ -141,10 +141,10 @@ describe('cardView', () => {
 
   test('the Gift Dice name the ability they were for, its tokens filled from the roll; Other names none', () => {
     const view = cardView('gift-dice', { n: 2, sum: 9, ability: { name: 'Kitchen Sense', text: 'Taste [SUM] pots, [DICE]x a day.' }, doubled: [], mishaps: [] }, i18n)
-    expect(view.ability).toEqual({ name: 'Kitchen Sense', blocks: [[{ text: 'Taste ', bold: false }, { token: true, value: '9' }, { text: ' pots, ', bold: false }, { token: true, value: '2' }, { text: 'x a day.', bold: false }]] })
+    expect(view.ability).toEqual({ name: 'Kitchen Sense', blocks: [[{ text: 'Taste ', bold: false }, { token: true, value: '[SUM:\u00a09]' }, { text: ' pots, ', bold: false }, { token: true, value: '[DICE:\u00a02]' }, { text: 'x a day.', bold: false }]] })
     // The table's paragraphs and bold runs come through, tokens filled inside either.
     const rich = cardView('gift-dice', { n: 2, sum: 9, ability: { name: 'Kitchen Sense', text: 'Ladle first: // **Taste [SUM]:** a pot.' }, doubled: [], mishaps: [] }, i18n)
-    expect(rich.ability.blocks).toEqual([[{ text: 'Ladle first:', bold: false }], [{ text: 'Taste ', bold: true }, { token: true, value: '9' }, { text: ':', bold: true }, { text: ' a pot.', bold: false }]])
+    expect(rich.ability.blocks).toEqual([[{ text: 'Ladle first:', bold: false }], [{ text: 'Taste ', bold: true }, { token: true, value: '[SUM:\u00a09]' }, { text: ':', bold: true }, { text: ' a pot.', bold: false }]])
     expect(cardView('gift-dice', { n: 2, sum: 9, doubled: [], mishaps: [] }, i18n).ability).toBeNull()
     expect(cardView('gift-dice', { n: 2, sum: 9, ability: { name: '', text: 'x' }, doubled: [], mishaps: [] }, i18n).ability).toBeNull()
   })
