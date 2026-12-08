@@ -946,7 +946,18 @@ change and the content policy, which every note here assumes ("see Content polic
   lighter success, failure and warning tones. It sets again every colour the light themes share, the
   Mishap's green box in the chat, the links and core's scrollbars (gray, not the dark scheme's
   crimson) among them, and its themed windows wear core's dark
-  scheme in place of the light one (`schemeOf`), so core's fields read on the black paper. In the foot the Theme
+  scheme in place of the light one (`schemeOf`), so core's fields read on the black paper.
+  **Every theme was then checked in both of core's schemes, for the windows and the interface**
+  (the user's report of unreadable Goth cards, 2026-12-08), by a contrast sweep of the sheet's pages,
+  the dialogs, the dashboard's pages, the market, an item sheet and the chat cards. It found three
+  faults, fixed: a card class (`pc-card`) inside the sheet restarted the theme's colours, so the
+  Gifts page's ability cards wore the first theme in every other (dark ink on Goth); a chat card's
+  buttons took core's colours, which follow the interface's scheme (dark words on Goth), and now
+  wear the theme's, as a themed window's do; and the amber warning text was 3.3:1 on the parchment
+  (now #7d5512, 4.6:1). In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
+  edge, the gray accent being too dim on the black. Left as they are: the pink theme's ink on its
+  accent (title bars, the rail, filled buttons) at 4.46:1, a hair under 4.5, and the foot's pumpkin,
+  a mark, in each light theme's accent. In the foot the Theme
   select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
   dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box
   in the light scheme draws its tick layer over its box layer, which showed as two ticks in the Rest

@@ -15,8 +15,12 @@
 @font-face { font-family: "PC Body"; src: url("../fonts/body.woff2") format("woff2"); font-weight: 100 1000; font-style: oblique 0deg 10deg; font-display: swap; }
 
 /* The theme's colours: on the sheet, and on everything it makes (sheet/theme.mjs: its dialogs, the
-   market window, the chat cards), each by its theme's class. */
-.pc-sheet, .pc-themed, .pc-chat, .pc-card {
+   market window, the chat cards), each by its theme's class. A card (`pc-card`) is a root of its own
+   only where it stands alone (the creation card in the chat): inside the sheet, a themed window or a
+   chat card (the Gifts page's ability cards) it takes the theme it sits in. It had restarted them, so
+   those cards wore the first theme's colours in every other, dark ink on Goth's black paper (the
+   user's report, 2026-12-08). `:where` keeps the selector as light as the others. */
+.pc-sheet, .pc-themed, .pc-chat, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) {
   /* On the parchment (--pc-paper, darker and warmer than the plain paper they were picked for), the
      ink is deepened to keep its contrast, 9.9:1 on the parchment's average (the soft ink 7.4:1), and
      each theme's accent a step deeper so frames, bars and panels still show (the user's ask, 2026-12-02:
@@ -38,8 +42,9 @@
   --pc-success: #4a5d4e;
   --pc-failure: #8e444a;
   /* Amber, the warning tone: a load past RESOLVE (the Purse's foot and the dashboard's carry), and Heart
-     Points below her most on the dashboard. */
-  --pc-warn: #9a6a1c;
+     Points below her most on the dashboard. 4.6:1 on the parchment's average (was #9a6a1c, 3.3:1:
+     the check of every theme in both schemes, 2026-12-08). */
+  --pc-warn: #7d5512;
   --pc-rule: rgba(51, 40, 40, 0.22);
   --pc-rule-strong: var(--pc-accent);
   --pc-wash: var(--pc-soft);
@@ -59,7 +64,7 @@
 /* Gold, back and a step deeper than the first one (#cec58e), which read washed out on the parchment. */
 .pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #c09a4a; }
 /* The border ink of a card, a window or the Princess sheet's more-below cue: the accent deepened toward the ink, so a pastel still shows on paper. */
-.pc-sheet, .pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
+.pc-sheet, .pc-themed, .pc-chat, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
 /* Goth, the one dark theme (the user's ask and pick of a live trial, 2026-12-08: the Silver of four):
    black paper (core's parchment under a dark veil, its grain still showing), light gray ink, gray
    frames with silver edges. It sets again every colour the light themes share, after the edge above so
@@ -82,6 +87,9 @@
   /* Core's scrollbars in a gray of the frames, not its dark scheme's crimson, which clashed on the black paper. */
   --color-scrollbar: #7d7982;
 }
+/* What the light themes draw in the accent on the paper (the foot's pumpkin, the dice of a dice count)
+   is drawn in Goth's silver edge: its gray accent was too dim on the black. */
+.pc-sheet[data-theme="goth"] .pc-foot-pumpkin, .pc-theme-goth .pc-pick-die { color: var(--pc-edge); }
 
 /* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
    the head (with the Virtues page), the open page, which scrolls itself (so core keeps its place over
@@ -1065,6 +1073,11 @@
 /* A friend's Heart Dice on a Virtue test (heart-help-card.mjs): the lines taken off, and the button. */
 .pc-chat .pc-heart-helps { margin: 4px 0; }
 .pc-chat .pc-heart-help-line i { color: var(--pc-failure); }
+/* A chat card's buttons in its theme's colours, as a themed window's are, not core's, which follow the
+   interface's scheme: they left dark words on Goth's black paper (the user's report, 2026-12-08). A
+   button with a look of its own (Roll) keeps it. */
+.pc-chat button, .chat-message .pc-card button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: var(--pc-ink); }
+.pc-chat button:hover, .pc-chat button:focus-visible, .chat-message .pc-card button:hover, .chat-message .pc-card button:focus-visible { background: var(--pc-accent); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
 .pc-chat button.pc-heart-help { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; }
 .pc-chat .pc-gift-ability .pc-gift-ability-name { margin: 0; }
 .pc-chat .pc-gift-ability .pc-gift-ability-text { margin: 2px 0 0; }
