@@ -161,8 +161,8 @@ test('a Gift\'s head: the largest text is its name, the small text in the label\
   const one = [it('Shimmerdew', 36, 70, 120, 58), it('You shine a lot,', 36, 90), it('all the time.', 36, 102), it('Aside in another column', 250, 95), it('ITEMS: A lamp', 36, 130), it('TALENTS: Lighting', 36, 160)]
   expect(parseGiftHead(one, { pageWidth: WIDTH, label: 'ITEMS:' })).toBe('SHIMMERDEW. You shine a lot, all the time.')
   // A name set over two lines, both the largest size on the page.
-  const two = [it('Wild', 41, 75, 85, 49), it('Heart', 87, 117, 97, 49), it('ITEMS: A kite', 29, 433), it('14', 20, 597)]
-  expect(parseGiftHead(two, { pageWidth: WIDTH, label: 'ITEMS:' })).toBe('WILD HEART')
+  const two = [it('Tea', 41, 75, 85, 49), it('Cosy', 87, 117, 97, 49), it('ITEMS: A kite', 29, 433), it('14', 20, 597)]
+  expect(parseGiftHead(two, { pageWidth: WIDTH, label: 'ITEMS:' })).toBe('TEA COSY')
   expect(parseGiftHead(two, { pageWidth: WIDTH, label: 'NOT HERE:' })).toBeNull()
   expect(shapeRow('gift', { range: [9, 9], text: 'SHIMMERDEW. You shine a lot, all the time.' })).toEqual({ range: [9, 9], name: 'Shimmerdew', description: 'SHIMMERDEW. You shine a lot, all the time.' })
 })
@@ -438,11 +438,27 @@ test('a face is bold by its real name, the subset prefix dropped; pageItems mark
   expect(isBoldFace('BLACKX+KettlePro')).toBe(false)
   expect(isBoldFace(undefined)).toBe(false)
   const content = { items: [{ str: 'Whisk:', fontName: 'f1', transform: [9, 0, 0, 9, 20, 500], width: 30 }, { str: 'gently', fontName: 'f2', transform: [9, 0, 0, 9, 52, 500], width: 30 }] }
-  const page = { getOperatorList: async () => ({}), commonObjs: { get: id => ({ f1: { name: 'ABCDEF+KettleHeavyface' }, f2: { name: 'ABCDEF+KettlePro' } })[id] } }
+  const page = { getOperatorList: async () => ({}), commonObjs: { get: (id, onFace) => onFace(({ f1: { name: 'ABCDEF+KettleHeavyface' }, f2: { name: 'ABCDEF+KettlePro' } })[id]) } }
   const fonts = await fontNames(page, content)
   expect(pageItems(content, 600, fonts).map(i => i.bold)).toEqual([true, false])
   // A page whose drawing will not load names no face: nothing is bold.
   expect(await fontNames({ getOperatorList: async () => { throw new Error('no') } }, content)).toEqual({})
+})
+
+test('a face that loads after the drawing is still named; one that fails or never loads reads unnamed', async () => {
+  const content = { items: ['late', 'broken', 'never', 'throws'].map((f, i) => ({ str: `Whisk ${i}`, fontName: f, transform: [9, 0, 0, 9, 20, 500 - 20 * i], width: 30 })) }
+  // As pdf.js's PDFObjects: get(id, callback, errorCallback) waits for the face to resolve.
+  const commonObjs = {
+    get: (id, onFace, fail) => {
+      if (id === 'late') setTimeout(() => onFace({ name: 'ABCDEF+KettleHeavyface' }), 20)
+      else if (id === 'broken') setTimeout(() => fail(new Error('no face')), 5)
+      else if (id === 'throws') throw new Error('no such object')
+      return null
+    }
+  }
+  const fonts = await fontNames({ getOperatorList: async () => ({}), commonObjs }, content, 200)
+  expect(fonts).toEqual({ late: 'ABCDEF+KettleHeavyface', broken: '', never: '', throws: '' })
+  expect(pageItems(content, 600, fonts).map(i => i.bold)).toEqual([true, false, false, false])
 })
 
 /** A pdf.js book of `numPages` pages, each one item set in a bold face; `reads` lists each page read. */
@@ -454,7 +470,7 @@ const pdfBook = (numPages = 2) => {
       getViewport: () => ({ width: WIDTH, height: 600 }),
       getTextContent: async () => ({ items: [{ str: `Whisk ${n}`, fontName: 'f1', transform: [9, 0, 0, 9, 20, 500], width: 35 }] }),
       getOperatorList: async () => ({}),
-      commonObjs: { get: () => ({ name: 'ABCDEF+KettleHeavyface' }) }
+      commonObjs: { get: (_id, onFace) => onFace({ name: 'ABCDEF+KettleHeavyface' }) }
     }
   }
   return { doc: { numPages, getPage }, reads }

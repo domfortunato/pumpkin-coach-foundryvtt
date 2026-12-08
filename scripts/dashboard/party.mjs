@@ -138,11 +138,15 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
   }
 }
 
-/** The bulk acts, each over the ticked rows it would change. */
+/**
+ * The bulk acts, each over the ticked rows it would change. A confirm with words of its own for a
+ * world that plays without Self-Care Dice (`confirmNoCare`, the self-care setting) says nothing of
+ * them: the plain one points to a lock the Party page then does not draw (Foundry review #8).
+ */
 export const BULK = {
   markAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Mark', confirm: 'PUMPKINCOACH.Dashboard.Party.MarkConfirm' },
   clearAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Clear' },
-  restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm' }
+  restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm', confirmNoCare: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirmNoCare' }
 }
 
 /** The Heart Dice the bulk "Give back spent dice" gives back: the Level dice and the Bonus Die, not the Self-Care dice. */
@@ -322,7 +326,8 @@ export class PartyPage {
       return 0
     }
     if (spec.confirm && !confirmed) {
-      const text = F(spec.confirm, { names: nameList(targets), ailment: L(`PUMPKINCOACH.Sheet.Ailment.${ailment}`) })
+      const key = (!selfCareOn() && spec.confirmNoCare) || spec.confirm
+      const text = F(key, { names: nameList(targets), ailment: L(`PUMPKINCOACH.Sheet.Ailment.${ailment}`) })
       if (!await confirmIn(this.app, L(spec.label), text)) return 0
     }
     for (const a of targets) {

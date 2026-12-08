@@ -52,15 +52,46 @@ export const worldTable = name => worldTableByKey(keyOf(name)) ?? (game.tables ?
 /** The world table for a spec ({ key?, name }) or a name: by its key, else by its name. */
 export const worldTableFor = t => worldTableByKey(keyFor(t)) ?? (typeof t === 'string' ? worldTable(t) : t.name ? worldTable(t.name) : null)
 
+/** What a table's digest is taken of: the formula, the replacement and each row's fields, the rows sorted. Pure. */
+const digestText = ({ formula, replacement, results }) => {
+  const rows = results.map(r => [
+    `${r.range[0]}-${r.range[1]}`, r.type, r.name ?? '', r.description ?? '', r.documentUuid ?? '', r.img ?? '', r.weight ?? ''
+  ].join('|')).sort()
+  return [`formula:${formula ?? ''}`, `replacement:${replacement}`, ...rows].join('\n')
+}
+
+/** A table's own formula, replacement and stored rows (not the prepared ones). */
+const storedRows = table => ({ formula: table.formula, replacement: table.replacement, results: [...table.results].map(r => r._source) })
+
 /**
  * A digest of a table, to tell whether the GM has edited it since it was built: every row field a
  * GM can change, and the table's formula and replacement. The stored rows, not the prepared ones.
  */
-export const digest = table => {
-  const rows = [...table.results].map(r => r._source).map(r => [
-    `${r.range[0]}-${r.range[1]}`, r.type, r.name ?? '', r.description ?? '', r.documentUuid ?? '', r.img ?? '', r.weight ?? ''
-  ].join('|')).sort()
-  return hashText([`formula:${table.formula ?? ''}`, `replacement:${table.replacement}`, ...rows].join('\n'))
+export const digest = table => hashText(digestText(storedRows(table)))
+
+/**
+ * HTML as the server stores it: Foundry's server writes a description's HTML out again, so an
+ * apostrophe escaped as an entity (markedToHtml, as core's escapeHTML) is stored as the character, and
+ * so is a quote; a no-break space is read as one character however it is written. Read on both
+ * sides of sameRows. Pure.
+ */
+export const storedHtml = html => String(html ?? '')
+  .replace(/&#x27;|&#0*39;|&apos;/gi, "'")
+  .replace(/&quot;/gi, '"')
+  .replace(/&nbsp;/gi, '\u00a0')
+
+/** The rows with each description read as the server stores it. */
+const asStored = results => results.map(r => ({ ...r, description: storedHtml(r.description) }))
+
+/**
+ * Whether a world table already holds the rows and formula a rebuild would write (`results` as
+ * resultData makes them; a rebuild always writes `replacement: true`): every field the digest reads,
+ * compared whole, not by hash, each description as the server stores it (storedHtml: a row with an
+ * apostrophe had read as changed, so its table was written in full on every Build). Pure.
+ */
+export const sameRows = (table, { formula, results }) => {
+  const stored = storedRows(table)
+  return digestText({ formula, replacement: true, results: asStored(results) }) === digestText({ ...stored, results: asStored(stored.results) })
 }
 
 /**
@@ -186,10 +217,10 @@ const sectionFor = t => t.section ?? sectionOf(specByKey(keyFor(t)) ?? t)
 
 /**
  * Write tables into the world, honouring tableStatus: new ones created, unchanged book tables
- * replaced, everything else kept. A per-Gift table (`gift` set) goes in the Gifts subfolder, any
- * other in its section's folder (`sectionTitle` names an adventure's). A table, built or kept, that
- * still stands in the root folder while its section has a subfolder moves there; one the GM moved
- * elsewhere stays. `links` (by table key, then row number: an item's uuid) make linked rows
+ * replaced (their rows left as they are when they already match), everything else kept. A per-Gift
+ * table (`gift` set) goes in the Gifts subfolder, any other in its section's folder (`sectionTitle`
+ * names an adventure's). A table, built or kept, that still stands in the root folder while its
+ * section has a subfolder moves there; one the GM moved elsewhere stays. `links` (by table key, then row number: an item's uuid) make linked rows
  * DOCUMENT results.
  * @param {{name:string, key?:string, kind?:string, formula?:string|null, gift?:number, family?:string, giftKey?:string, section?:string, sectionTitle?:string, refs?:object[], pages?:any[], rows:{range:number[], text:string}[]}[]} tables
  * @returns {Promise<{created:string[], replaced:string[], kept:string[]}>}
@@ -225,13 +256,23 @@ export const writeTables = async (tables, { links = {} } = {}) => {
     }
     if (table) {
       const name = rebuiltName({ current: table.name, stamp: table.getFlag(FLAG_SCOPE, 'rulebook')?.name ?? null, offered: t.name })
+      const update = { ...(name === null ? {} : { name }), formula, replacement: true, folder: t.gift ? table.folder?.id ?? folder.id : homeFor(table), flags }
+      // Sealed and holding these very rows: none is written again (Foundry review #8: every Build
+      // rewrote every table, five requests each, and gave its rows new ids). What lies outside the
+      // digest (the name, folder and flags) is still brought up to date; core sends nothing when
+      // nothing differs. The digest still matches, so it stays.
+      if (tableSealed(table) && sameRows(table, { formula, results })) {
+        await table.update(update)
+        report.replaced.push(t.name)
+        continue
+      }
       // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
       await table.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
       // The new rows first, then the old ones go: a failure in between leaves rows, never an empty table.
       const old = table.results.map(r => r.id)
       await table.createEmbeddedDocuments('TableResult', results)
       await table.deleteEmbeddedDocuments('TableResult', old)
-      await table.update({ ...(name === null ? {} : { name }), formula, replacement: true, folder: t.gift ? table.folder?.id ?? folder.id : homeFor(table), flags })
+      await table.update(update)
       report.replaced.push(t.name)
     } else {
       if (t.gift && !gifts) gifts = await giftsFolder(folder)

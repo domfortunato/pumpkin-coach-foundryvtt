@@ -2,7 +2,7 @@
 // and a card's Apply picker's folds, built from stand-in actors, tokens and folders. Invented kitchen
 // names throughout; no book text here.
 import { describe, expect, test } from 'vitest'
-import { NO_FOLDER, damageTargetGroups, targetValueOfToken } from '../../scripts/sheet/damage-rules.mjs'
+import { IN_COMBAT, NO_FOLDER, damageTargetGroups, targetValueOfToken } from '../../scripts/sheet/damage-rules.mjs'
 
 const folders = [
   { id: 'party', name: 'Party', parent: null },
@@ -98,6 +98,48 @@ describe('damageTargetGroups', () => {
     const groups = damageTargetGroups({ princesses: [{ id: 'p', name: 'Princess Sorrel', folder: 'vanished' }], folders, party: null })
     expect(groups).toEqual([{ key: NO_FOLDER, path: null, party: false, rows: [{ value: 'p', name: 'Princess Sorrel', token: null }] }])
     expect(damageTargetGroups()).toEqual([])
+  })
+})
+
+describe('the In combat fold', () => {
+  const tokens = [
+    token('t1', 'Saucepan Goblin'),
+    token('t2', 'Saucepan Goblin'),
+    token('t3', 'Head Cook', { actor: 'cook', linked: true }),
+    token('t4', 'Head Cook', { actor: 'cook', linked: true }),
+    token('t5', 'Bread Bin', { actor: 'bin', type: 'pile' })
+  ]
+  const tansy = token('t9', 'Princess Tansy', { actor: 'p-tansy', type: 'character', folder: 'party', linked: true })
+
+  test("first and in the tracker's order, each row the same as in its folder's fold, a linked actor once", () => {
+    const groups = build({ tokens, combatants: [tokens[1], tokens[3], tansy, tokens[2], tokens[4]] })
+    const [combat, party] = groups
+    expect([combat.key, combat.path, combat.party, combat.combat]).toEqual([IN_COMBAT, null, false, true])
+    expect(combat.rows).toEqual([
+      { value: 'Scene.oven.Token.t2', name: 'Saucepan Goblin 2', token: 'Scene.oven.Token.t2' },
+      { value: 'cook', name: 'Head Cook', token: 'Scene.oven.Token.t3' },
+      { value: 'p-tansy', name: 'Princess Tansy', token: null }
+    ])
+    expect(party.key).toBe('party')
+    const folders = groups.slice(1).flatMap(g => g.rows)
+    for (const row of combat.rows) expect(folders).toContainEqual(row)
+    // The fold's rows are copies: the folder's fold keeps its own.
+    expect(combat.rows[2]).not.toBe(party.rows.find(r => r.value === 'p-tansy'))
+  })
+
+  test('a token on another scene is left out, a Princess is not; nobody listed in combat, no fold', () => {
+    const elsewhere = { ...token('x1', 'Saucepan Goblin'), uuid: 'Scene.larder.Token.x1' }
+    const groups = build({ tokens, combatants: [elsewhere, { ...tansy, uuid: 'Scene.larder.Token.x2' }] })
+    expect(groups[0].key).toBe(IN_COMBAT)
+    expect(groups[0].rows.map(r => r.value)).toEqual(['p-tansy'])
+    expect(build({ tokens, combatants: [elsewhere] }).some(g => g.key === IN_COMBAT)).toBe(false)
+    expect(build({ tokens }).some(g => g.key === IN_COMBAT)).toBe(false)
+  })
+
+  test("a combatant with no token is its actor's row, when that actor is listed", () => {
+    const actorOnly = { uuid: null, name: 'Head Cook', actorId: 'cook', linked: true, type: 'npc' }
+    const groups = build({ tokens, combatants: [actorOnly, { ...actorOnly, actorId: 'p-fern', type: 'character' }] })
+    expect(groups[0].rows.map(r => r.value)).toEqual(['cook', 'p-fern'])
   })
 })
 

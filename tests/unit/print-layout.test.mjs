@@ -1,6 +1,6 @@
 // The print page's arithmetic, over invented values.
 import { expect, test } from 'vitest'
-import { FEATURE_ROWS, GIFT_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitZone, flatText, heartBoxes, isAbsolute, portraitOf, splitColumns } from '../../scripts/sheet/print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, portraitOf, splitColumns } from '../../scripts/sheet/print-layout.mjs'
 
 test('the page is the A4 and Letter intersection, and the caps are set', () => {
   expect(PAGE).toEqual({ width: 186, height: 261 })
@@ -128,4 +128,24 @@ test('four Level dice are numbered I to IV, the numerals every dice box and Trau
   expect(ROMAN).toEqual(['I', 'II', 'III', 'IV'])
   const level = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
   expect(heartBoxes({ level, bonus: [], care: [] }, {}, { extraLabel: '+', bonusLabel: 'B' }).level.map(b => b.label)).toEqual([...ROMAN, '+'])
+})
+
+/** A one-line text 15 px wide a point of its size, in a box of `room` px. */
+const line = room => {
+  const style = { fontSize: '' }
+  return { style, clientWidth: room, get scrollWidth () { return Math.max(room, parseFloat(style.fontSize) * 15) } }
+}
+
+test('a long name steps down to fit its width, never below the smallest size', () => {
+  expect(fitLine(line(400))).toBe(NAME_FIT.max)
+  const longer = line(300)
+  expect(fitLine(longer)).toBe(20)
+  expect(longer.style.fontSize).toBe('20pt')
+  expect(fitLine(line(50))).toBe(NAME_FIT.min)
+  expect(fitLine(null)).toBe(null)
+})
+
+test("the paper starts a thing's uses full", () => {
+  expect(fullUses({ value: 2, max: 6 })).toEqual({ value: 6, max: 6 })
+  expect(fullUses(null)).toBe(null)
 })

@@ -4,7 +4,8 @@
  * follow-ups): a button for each thing the Mishap asks that the system can do (mishap-rules.mjs),
  * kept on the message by the roll (rolls.mjs, magic.mjs). Buttons, never automatic: the table may
  * rule otherwise. Each is used once, which the message records, so a card drawn again cannot do it
- * twice. For whoever rolled, when the Princess is theirs, and for a Game Master. Each posts a card of
+ * twice. For whoever rolled, when the Princess is theirs, and for a Game Master, on a card whose
+ * author owns her (Foundry review #8). Each posts a card of
  * its own, which carries its Undo (chat/undo.mjs keeps a record only on a card the action posted).
  * A Princess's cards only: the follow-ups damage, mark and curse the roller, and damage to anyone
  * else is not built, so a card that speaks for anyone else (a cast by a character who is no
@@ -17,7 +18,7 @@ import { AILMENTS } from '../system-fields.mjs'
 import { curseName, curseRows, rollCurse, toggleCurse } from './curses.mjs'
 import { tickedRows } from './curse-view.mjs'
 import { CURSE_ICON } from './cursed.mjs'
-import { DAMAGE_APPLIED, applyDamage, applyHeal, control, damageOn, rollWounded, stamp } from './damage.mjs'
+import { DAMAGE_APPLIED, applyDamage, applyHeal, authorOwns, control, damageOn, rollWounded, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { SPELLS_TABLE } from './magic-rules.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
@@ -134,15 +135,25 @@ const rollerOf = message => {
   return actor?.type === 'character' ? actor : null
 }
 
+/**
+ * Whether this user may press a card's follow-ups: the Princess theirs, the card theirs or they a GM,
+ * and the card's author hers (damage.mjs authorOwns; Foundry review #8: the speaker is the author's
+ * word, so a player's card speaking as another's Princess would have had a GM's press write to her).
+ */
+const mayFollow = (message, actor) => Boolean(actor?.isOwner && (message.isAuthor || game.user.isGM) && authorOwns(message, actor))
+
 /** The follow-ups under way on this client, so a second click does nothing. */
 const running = new Set()
 
-/** Do one follow-up of a message, once. */
+/**
+ * Do one follow-up of a message, once. Nothing while Damage and Wounds is off, which the follow-ups
+ * go with: the writes happen here, so the switch is read here too (Foundry review #8).
+ */
 export const runFollowUp = async (message, index) => {
   const f = message.getFlag(FLAG_SCOPE, FOLLOW)?.[index]
   const actor = rollerOf(message)
   const key = `${message.id}:${index}`
-  if (!f || !actor?.isOwner || isFollowDone(message, index) || running.has(key)) return null
+  if (!damageOn() || !f || !mayFollow(message, actor) || isFollowDone(message, index) || running.has(key)) return null
   running.add(key)
   try {
     // One Undo for the follow-up and its cards; undone, its mark goes and its button comes back (chat/undo.mjs).
@@ -158,7 +169,8 @@ export const runFollowUp = async (message, index) => {
 
 /**
  * A rendered message (the `renderChatMessageHTML` hook, after the card is drawn again): a button
- * for each follow-up not yet used, for its roller (her owner) or a Game Master; a line for each used.
+ * for each follow-up not yet used, for its roller (her owner) or a Game Master, on a card whose author
+ * owns her (mayFollow); a line for each used.
  */
 export const bindMishapCard = (message, html) => {
   if (!damageOn()) return
@@ -168,8 +180,7 @@ export const bindMishapCard = (message, html) => {
   // otherwise. A card whose Princess is gone still shows the follow-ups used.
   if (game.actors.get(message.speaker?.actor) && !rollerOf(message)) return
   if (!Array.isArray(follow) || !follow.length || !box || box.querySelector('.pc-mishap-follow')) return
-  const actor = rollerOf(message)
-  const may = Boolean(actor?.isOwner && (message.isAuthor || game.user.isGM))
+  const may = mayFollow(message, rollerOf(message))
   const faces = new Set(follow.map(f => f.face)).size
   follow.forEach((f, index) => {
     const words = faces > 1 ? F('PUMPKINCOACH.Mishap.OnFace', { face: f.face, label: followLabel(f) }) : followLabel(f)

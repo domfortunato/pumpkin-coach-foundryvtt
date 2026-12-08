@@ -74,24 +74,67 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   #sources = null
   #failed = {}
   /**
-   * The boxes as the GM left them at the last Build, by table index ("c<n>" for an adventure's
-   * characters): ticked or not, and an unbuilt box's text.
+   * The boxes as the GM left them at the last redraw or Build, by table index ("c<n>" for an
+   * adventure's characters): ticked or not, and an unbuilt box's text.
    */
   #ticks = new Map()
   #drafts = new Map()
+  /** A book's path or offset as typed and not yet saved, by the field's name (its setting's key). */
+  #typed = new Map()
+  /** Each path and offset field's value as last drawn, by its name: what the GM's typing is told from. */
+  #drawnSources = new Map()
+  /**
+   * Whether the next render draws from what is stored, not from the form as it stands: after a fresh
+   * read, a change of book, or a Build (which keeps the form itself).
+   */
+  #fresh = false
+  /** Whether a Build is running: its button is drawn disabled, and a second Build is refused. */
+  #building = false
 
-  /** Keep what the GM did in the form, so a render after Build does not undo it. */
+  /**
+   * Keep what the GM did in the form: before every redraw but a fresh one, so opening the window
+   * again while it is open (any of its entries does) or moving it to another window undoes nothing
+   * (Foundry review #8), and at the end of a Build.
+   */
   #keepForm () {
     // Closed while a Build ran (it takes a while over many characters): no form is left to keep.
     if (!this.element) return
     for (const box of this.element.querySelectorAll('input[name^="build-"]')) this.#ticks.set(box.name.slice(6), box.checked)
     for (const area of this.element.querySelectorAll('textarea[data-index]')) this.#drafts.set(area.dataset.index, area.value)
+    // A path or offset is typed when it differs from what was drawn in it; one left as drawn keeps its
+    // state, so a setting changed elsewhere (Configure Settings) shows at the next redraw, and is never
+    // written back over by the next Read. A typed value that is now the setting's is typed no longer.
+    for (const id of SOURCE_IDS) {
+      const { pdf, offset } = SOURCES[id].settings
+      for (const [name, stored] of [[pdf, sourcePath(id)], [offset, String(sourceOffset(id))]]) {
+        const value = this.element.querySelector(`[name="${name}"]`)?.value
+        if (value === undefined) this.#typed.delete(name)
+        else if (value !== this.#drawnSources.get(name)) this.#typed.set(name, value)
+        if (this.#typed.get(name) === stored) this.#typed.delete(name)
+      }
+    }
   }
 
   /** A fresh read, or another book: what was typed or ticked belonged to the old tables. */
   #forgetForm () {
     this.#ticks.clear()
     this.#drafts.clear()
+    this.#typed.clear()
+    this.#fresh = true
+  }
+
+  /** What a path or offset field is drawn with: the GM's typing, else the setting; remembered as drawn. */
+  #drawSource (name, stored) {
+    const value = this.#typed.get(name) ?? stored
+    this.#drawnSources.set(name, String(value ?? ''))
+    return value
+  }
+
+  /** A Build starts or ends: the flag the render reads, and the button already drawn. */
+  #setBuilding (on) {
+    this.#building = on
+    const button = this.element?.querySelector('button[type="submit"]')
+    if (button) button.disabled = on
   }
 
   /** GM: the one import window, brought to the front; a child of `from`, the sheet it is opened from (host-window.mjs). */
@@ -258,6 +301,9 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext () {
+    // The form as the GM left it, kept before the boxes are drawn from it again.
+    if (this.#fresh) this.#fresh = false
+    else if (this.rendered) this.#keepForm()
     const sources = SOURCE_IDS.map(id => {
       const s = SOURCES[id]
       const pages = this.#sources?.[id]?.pages
@@ -267,8 +313,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
         hint: L(`PUMPKINCOACH.Settings.${s.lang}PdfHint`),
         pdfSetting: s.settings.pdf,
         offsetSetting: s.settings.offset,
-        path: sourcePath(id),
-        offset: sourceOffset(id),
+        path: this.#drawSource(s.settings.pdf, sourcePath(id)),
+        offset: this.#drawSource(s.settings.offset, sourceOffset(id)),
         otherEdition: pages && pages !== s.pdfPages ? F('PUMPKINCOACH.Import.OtherEdition', { book: bookName(id), pages, expected: s.pdfPages }) : '',
         failed: this.#failed[id] ? F('PUMPKINCOACH.Import.BookFailed', { book: bookName(id) }) : ''
       }
@@ -282,6 +328,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // The books' paths and offsets are world settings: a GM whose role may not write them sees them, read-only.
       canSetBooks: mayWriteWorld(),
       canUploadBooks: mayWriteWorld() && game.user.can('FILES_UPLOAD'),
+      building: this.#building,
       groups: this.#tables ? this.#groups(views, names) : null,
       characters: this.#characters?.length ? { title: L('PUMPKINCOACH.Import.Group.Characters'), adventures: this.#characters.map((c, i) => this.#characterView(c, i)) } : null,
       summary: this.#tables ? F('PUMPKINCOACH.Import.Summary', { n: readable.length, complete: readable.filter(v => v.complete).length }) : ''
@@ -391,7 +438,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onBuild (_event, form) {
-    if (!this.#tables) return null
+    // One Build at a time: a redraw while one runs draws its button disabled too (Foundry review #8).
+    if (!this.#tables || this.#building) return null
     const edited = {}
     for (const [index, t] of this.#tables.entries()) {
       const box = form.querySelector(`input[name="build-${index}"]`)
@@ -420,8 +468,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const sectionTitle = section.startsWith('adventure:') ? this.#sectionAdventureTitle(section) : null
       return { ...t, name: t.name ?? this.#giftTableName(t, names), giftKey: t.gift ? giftKeyFor(names[t.gift]) : null, section, sectionTitle, rows: edited[index] }
     })
-    const button = form.querySelector('button[type="submit"]')
-    if (button) button.disabled = true
+    this.#setBuilding(true)
     // The relics' pages are matched against the Spells rows: as edited when ticked, else as read.
     const spellsIndex = this.#tables.findIndex(t => specKey(t) === 'spells')
     const spells = spellsIndex >= 0 ? (edited[spellsIndex] ?? this.#tables[spellsIndex].rows) : []
@@ -440,7 +487,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } catch (err) {
       console.error('Pumpkin Coach | building the books\' tables failed', err)
       ui.notifications.error('PUMPKINCOACH.Import.BuildFailed', { localize: true })
-      if (button) button.disabled = false
+      this.#setBuilding(false)
       return null
     }
     // The Rulebook compendium, a page per section of each book whose PDF is set (world-journal.mjs);
@@ -456,7 +503,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       console.error('Pumpkin Coach | building the Rulebook compendium failed', err)
       ui.notifications.error('PUMPKINCOACH.Rulebook.Failed', { localize: true })
     } finally {
-      if (button) button.disabled = false
+      this.#setBuilding(false)
     }
     if (chosen.length) announce(report, { done: 'PUMPKINCOACH.Import.Done', kept: 'PUMPKINCOACH.Import.KeptList' })
     if (things.created.length + things.replaced.length + things.kept.length) announce(things, { done: 'PUMPKINCOACH.Import.ItemsDone', kept: 'PUMPKINCOACH.Import.ItemsKept' })
@@ -477,6 +524,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#characters[a.i] = { ...this.#characters[a.i], rows: a.rows }
       this.#drafts.delete(`c${a.i}`)
     }
+    // Kept just above: the render draws the built rows, not the boxes as typed.
+    this.#fresh = true
     await this.render()
     return { ...report, characters: people, items: things, rulebook: book }
   }

@@ -176,8 +176,11 @@ const applyHelp = (messageId, helpId, user) => serial(`help:${messageId}`, async
   const outcome = helpedOutcome({ ...card.data, helps })
   const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
   const source = message.toObject()
+  // Dice So Nice throws the dice of any roll message made unless told to skip it (its own flag): the
+  // d20 was thrown when the test was rolled, and is not thrown again on every client (Foundry review #8).
   const flags = foundry.utils.mergeObject(source.flags ?? {}, {
-    [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered } }
+    [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered } },
+    'dice-so-nice': { skip: true }
   }, { inplace: false })
   // The same author, speaker, roll and visibility; no sound, since nothing new was rolled. The sound
   // is set to none, not left out: core gives a roll message without one the dice sound (review #5).

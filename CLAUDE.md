@@ -114,7 +114,14 @@ was reworded; review #6: an annotated release tag's message was read by no check
 enforces it**: `tools/dev/private-check.py` runs beside the book check from the same git hooks
 (staged changes, the message, every commit a push sends, messages included, and the message of
 every annotated tag it sends), which `npm run hooks` installs; `npm run check:private` audits the
-tree, every commit message on HEAD and every annotated tag's message. It matches patterns that
+tree, every commit message on HEAD, every annotated tag's message and every ref's name. It reads
+what else a push publishes too (review #8): each commit's author and committer, each annotated
+tag's tagger, and the name of every ref pushed. The part of an email before the @ is read for the
+patterns only, since the maintainer's own address holds a private name; the part after it is read
+in full. It reads the lockfile except its integrity hashes, the allow lists' comments, and itself,
+where a line spelling out a pattern carries `# private-check: own pattern`, which spares that line
+the patterns but not the names. Both checks run git with fixed options, whatever the local git
+config says, and stop with an error on a diff they cannot read rather than pass it. The private check matches patterns that
 name nothing themselves (private IPv4 addresses, container and VM numbers, probe-run ids, user and
 server paths, SSH and Proxmox commands, the maintainer's ops scripts, private host suffixes) and the
 maintainer's private names from a list kept outside the repository, not even hashed here. Exceptions
@@ -152,7 +159,10 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
 - **A check enforces it** (2026-11-30, after book text had to be scrubbed from the public history):
   `tools/dev/book-check.py` compares what a commit or push adds with the maintainer's PDFs in
   `reference/` and refuses book text: five words in a row, a quoted phrase of two words or more, or
-  an entry name the books set. Git hooks run it before every commit (staged changes and the
+  an entry name the books set. It reads every file but a binary one (a picture's, a font's or an
+  archive's, or one git would judge binary) and every file's path, and a phrase wrapped across
+  lines counts too: each hunk's added lines, each message and, in an audit, each whole file are
+  also read as one text (review #8). Git hooks run it before every commit (staged changes and the
   message) and every push (its commits, their messages, and the message of every annotated tag it
   sends: a rebase, a cherry-pick or a clone without the hooks makes commits the commit hook never
   read; review #6); install them on a clone with `npm run hooks`, and audit the whole tree, every

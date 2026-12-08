@@ -74,10 +74,12 @@ export function probe (label, { watchdogMs = 300000 } = {}) {
     return good
   }
 
+  // A cleanup that throws has left something of the probe's in the world, so it fails the run as a
+  // check would; the rest still run (Foundry review #8: it had been a note, and the probe could pass).
   async function runCleanups () {
     while (cleanups.length) {
       const fn = cleanups.pop()
-      try { await fn() } catch (err) { console.log(`  note  cleanup: ${String(err?.message ?? err).split('\n')[0]}`) }
+      try { await fn() } catch (err) { check(false, `a cleanup ran without throwing: ${String(err?.message ?? err).split('\n')[0]}`) }
     }
   }
 

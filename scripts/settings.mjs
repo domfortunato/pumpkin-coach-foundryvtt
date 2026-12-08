@@ -5,7 +5,8 @@
  * on/off setting per feature), the GM's books, each user's own preferences for the sheet, and the
  * records the system keeps for itself. A switch's onChange draws again what reads it.
  */
-import { SYSTEM_ID, SETTINGS } from './constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from './constants.mjs'
+import { redrawDrawn } from './chat/redraw.mjs'
 import { SOURCES } from './rulebook/catalogue.mjs'
 import { ImportApp } from './rulebook/import-app.mjs'
 import { POPOUT } from './sheet/popout.mjs'
@@ -168,7 +169,9 @@ export const registerSettings = () => {
     restricted: true,
     onChange: () => {
       redrawSheets()
-      ui.chat?.render()
+      // The system's cards the log shows draw again, so their Apply, Heal, Roll and follow-ups come and
+      // go with it (Foundry review #8: the log's render redraws no message once it has rendered).
+      redrawDrawn(message => Boolean(message.getFlag(FLAG_SCOPE, 'card')))
       // An open dashboard gains or loses its Damage page (dashboard/dashboard-app.mjs).
       refreshDamagePage()
     }

@@ -16,11 +16,14 @@
 // per section opening at its page with this system's sheet; a page the GM renamed is kept.
 // A table the GM renamed, built again, keeps the GM's name and the catalogue's stamp. A book whose PDF
 // cannot be opened is named (on its row and in a warning) and the others are still read.
+// The window keeps what the GM did in it when it is opened again, a Build running or not; a Build
+// running draws its button disabled and refuses a second; a fresh Read ticks every box again. A second
+// Build over the unchanged world writes no table's rows and no item again.
 // Counts and keys only: nothing read from the books is printed.
 import { PROBE_TAG, forceSetting, systemScript, probe, scaled, sidebarTab, until } from './lib.mjs'
 
-// Three reads of the books beside the window's own (a whole one, and two with a book missing): a long run.
-const p = probe('dev:import', { watchdogMs: 720000 })
+// Six reads of the books, four whole (two of them in the window) and two with a book missing: a long run.
+const p = probe('dev:import', { watchdogMs: 900000 })
 const READ_MS = 150000
 try {
   const page = await p.gmPage()
@@ -128,7 +131,8 @@ try {
   }, PROBE_TAG)
   if (cut) p.cleanup(() => page.evaluate(id => game.actors.get(id)?.delete(), cut.id))
 
-  // The window, from the sidebar's button: Read, then Build with everything it allows.
+  // The window, from the sidebar's button: Read, then Build with everything it allows but the one table
+  // the form's check below leaves unticked.
   await sidebarTab(page, 'tables')
   const opener = page.locator('#sidebar .pumpkin-coach-import-open').first()
   await opener.waitFor({ state: 'visible', timeout: scaled(15000) })
@@ -153,11 +157,111 @@ try {
   p.check(shown?.ticked === read.tables - 1, 'every other table is ticked to build', shown?.ticked)
   p.check(shown?.adventures === read.adventures && shown.peopleTicked === read.adventures, 'Other Characters shows a fold for each adventure, ticked to build', { adventures: shown?.adventures, ticked: shown?.peopleTicked })
 
+  // The form kept when the window is drawn again (Foundry review #8: opened again while open, from any of
+  // its entries, it was drawn afresh from the read and the settings, undoing what the GM had done). One
+  // creation table that builds no things is unticked and an invented line typed into its own box, so no
+  // Build writes the line; the core book's offset is changed in its field and not saved (only Read saves
+  // it). The last such table: the rename below (#16) takes the first two. Opened again, all three stay.
+  const OFFSET = 'rulebook-page-offset'
+  const offsetWas = await page.evaluate((key) => game.settings.get('pumpkin-coach', key), OFFSET)
+  // Put back however the probe ends, should a Read have saved the field as typed.
+  p.cleanup(() => page.evaluate(({ key, was }) => game.settings.get('pumpkin-coach', key) === was ? null : game.settings.set('pumpkin-coach', key, was), { key: OFFSET, was: offsetWas }))
+  const LINE = `99 ${PROBE_TAG} a ladle of soup`
+  const typed = await page.evaluate(async ({ cat, wi, rules, key, line }) => {
+    const { sectionOf, specKey } = await import(cat)
+    const { ITEM_TABLES } = await import(wi)
+    const { TABLES } = await import(rules)
+    const root = document.getElementById('pumpkin-coach-import')
+    // The window's tables are the API's read above, in the same order: its name on the row says so. Not
+    // one a Build reads for others (the Gifts' names, the shield's), so leaving it out changes nothing else.
+    const read = globalThis.__pcReadTables ?? []
+    const box = [...(root?.querySelectorAll('input[name^="build-"]:not([name^="build-c"])') ?? [])].filter(b => {
+      const t = read[Number(b.name.slice(6))]
+      return b.checked && !b.disabled && t && sectionOf(t) === 'creation' && !t.gift && !(specKey(t) in ITEM_TABLES) &&
+        ![TABLES.gift, TABLES.giftItems].includes(t.name) && b.closest('.pc-table')?.querySelector('.pc-name')?.textContent.trim() === t.name
+    }).at(-1)
+    const area = box && root.querySelector(`textarea[data-index="${box.name.slice(6)}"]`)
+    const offset = root?.querySelector(`input[name="${key}"]`)
+    if (!area || !offset) return null
+    const index = box.name.slice(6)
+    box.checked = false
+    area.value = `${area.value}\n${line}`
+    offset.value = String(Number(offset.value) < 20 ? Number(offset.value) + 1 : Number(offset.value) - 1)
+    globalThis.__pcOldBox = box
+    return { index, tableKey: specKey(read[Number(index)]), offset: offset.value }
+  }, { cat, wi, rules: systemScript('chargen/rules.mjs'), key: OFFSET, line: LINE })
+  // The form as the window draws it: the chosen box, its typed line, the offset field, the other boxes ticked.
+  const formNow = ({ index, offset, line, ticked }) => page.evaluate(({ index, offset, line, ticked, key }) => {
+    const root = document.getElementById('pumpkin-coach-import')
+    const box = root?.querySelector(`input[name="build-${index}"]`)
+    const boxes = [...(root?.querySelectorAll('input[name^="build-"]:not([name^="build-c"])') ?? [])]
+    return {
+      redrawn: Boolean(box) && box !== globalThis.__pcOldBox,
+      unticked: box?.checked === false,
+      text: Boolean(root?.querySelector(`textarea[data-index="${index}"]`)?.value.includes(line)),
+      offset: root?.querySelector(`input[name="${key}"]`)?.value === offset,
+      others: boxes.filter(b => b.checked).length === ticked - 1
+    }
+  }, { index, offset, line, ticked, key: OFFSET })
+  const asLeft = { ...typed, line: LINE, ticked: shown?.ticked }
+  // The API's openImport is ImportApp.open, as every entry to the window calls it.
+  if (typed) await page.evaluate(() => game.pumpkinCoach.openImport())
+  const reopened = typed ? await formNow(asLeft) : null
+  p.check(reopened?.redrawn && reopened.unticked && reopened.text && reopened.offset && reopened.others,
+    'opened again while open, the window keeps a box unticked, a line typed in a box and an offset typed but not saved', reopened ?? typed)
+
+  // The Build below is held at its last step, the Rulebook's pages (world-journal.mjs writeRulebook reads
+  // the pack first), so the window is opened and submitted again while it surely runs; its Done notices
+  // are counted. Both are put back here once it ends, and however the probe ends.
+  const unhold = () => page.evaluate(async (wj) => {
+    globalThis.__pcReleaseBuild?.()
+    const pack = (await import(wj)).rulebookPack()
+    if (pack && Object.hasOwn(pack, 'getDocuments')) delete pack.getDocuments
+    if (Object.hasOwn(ui.notifications, 'info')) delete ui.notifications.info
+    for (const k of ['__pcReleaseBuild', '__pcBuildHeld', '__pcDone']) delete globalThis[k]
+  }, wj)
+  p.cleanup(unhold)
+  await page.evaluate(async (wj) => {
+    const pack = (await import(wj)).rulebookPack()
+    const read = pack.getDocuments
+    const gate = new Promise(resolve => { globalThis.__pcReleaseBuild = resolve })
+    globalThis.__pcBuildHeld = false
+    pack.getDocuments = async function (...args) {
+      globalThis.__pcBuildHeld = true
+      await gate
+      return read.apply(this, args)
+    }
+    const info = ui.notifications.info
+    globalThis.__pcDone = 0
+    ui.notifications.info = function (message, ...rest) {
+      if (message === 'PUMPKINCOACH.Import.Done') globalThis.__pcDone++
+      return info.call(this, message, ...rest)
+    }
+  }, wj)
+
   await app.locator('button[type="submit"]').click()
   // Build disables its button while it writes the items, the tables and the characters; the
   // characters stand in the world already, so their count cannot say the Build has ended.
   const submit = '#pumpkin-coach-import button[type="submit"]'
   await until(page, sel => document.querySelector(sel)?.disabled, submit, { timeout: 10000, every: 100 })
+  // Held, the Build is running: the window opened again draws its button disabled (Foundry review #8: the
+  // redraw drew it enabled), and a second submit is refused. A second Build would wait at the hold too, so
+  // what the submit gives within a second tells which; the Done notices below settle it.
+  const held = await until(page, () => globalThis.__pcBuildHeld === true, null, { timeout: 120000, every: 250 })
+  // Not held, the Build may have ended: a submit then would be a Build of its own, so none is made.
+  const during = held
+    ? await page.evaluate(async () => {
+      const win = foundry.applications.instances.get('pumpkin-coach-import')
+      const old = win?.element?.querySelector('button[type="submit"]')
+      await game.pumpkinCoach.openImport()
+      const button = win?.element?.querySelector('button[type="submit"]')
+      const second = win ? await Promise.race([win.submit(), new Promise(resolve => setTimeout(() => resolve('running'), 1000))]) : 'no window'
+      return { redrawn: Boolean(button) && button !== old, disabled: button?.disabled === true, second: second ?? null }
+    })
+    : null
+  await page.evaluate(() => globalThis.__pcReleaseBuild?.())
+  p.check(Boolean(held) && during?.redrawn && during.disabled, 'opened again while its Build runs, the window draws the Build button disabled', { held, ...during })
+  p.check(during?.second === null, 'a second submit while the Build runs starts no second Build', during?.second)
   await until(page, sel => document.querySelector(sel)?.disabled === false, submit, { timeout: 120000, every: 250 })
   const done = await until(page, async ({ wt, id }) => {
     const { tableStatus } = await import(wt)
@@ -180,6 +284,21 @@ try {
   p.check(after.size === before.size && after.ids.join() === before.ids.join(), 'Build over a built world replaced the tables in place, creating none', { before: before.size, after: after.size })
   p.check(after.stale === 0, "every rebuilt table's digest matches its rows", after.stale)
   p.check(after.kept && done?.status === 'keep', "the GM's edited row survived the Build, and the table still reads as the GM's", { kept: after.kept, status: done?.status })
+
+  // The Build ended once, its button enabled again, and the window drawn after it keeps what the GM left:
+  // the box not built still unticked with its typed line, and the offset still as typed. Then the hold
+  // and the count go, and the offset is put back in its field, so the Read below saves nothing.
+  const afterBuild = {
+    ...(await page.evaluate(sel => ({ done: globalThis.__pcDone ?? null, enabled: document.querySelector(sel)?.disabled === false }), submit)),
+    ...(typed ? await formNow(asLeft) : {})
+  }
+  await unhold()
+  await page.evaluate(({ key, was }) => {
+    const field = document.querySelector(`#pumpkin-coach-import input[name="${key}"]`)
+    if (field) field.value = String(was)
+  }, { key: OFFSET, was: offsetWas })
+  p.check(afterBuild.done === 1 && afterBuild.enabled, 'the Build ran once, one Done notice, and its button is enabled again', afterBuild)
+  p.check(afterBuild.unticked && afterBuild.text && afterBuild.offset && afterBuild.others, 'drawn after the Build, the window keeps the box not built unticked with its typed line, and the offset as typed', afterBuild)
 
   // A table the GM renamed (#16): built again from the book, it keeps the GM's name, its stamp still the
   // catalogue's (so the next Build tells the rename again) and its digest matching. One of creation's
@@ -250,6 +369,57 @@ try {
   }, { cat })
   p.check(filed.root && filed.misfiled.length === 0 && filed.sections >= 10 && filed.nested,
     "each of the book's other tables stands in its section's subfolder, Monster Maker inside Monsters", filed)
+
+  // A fresh Read in the same window forgets the form (Foundry review #8): every box open to tick is ticked
+  // again, the box with the typed line shows the rows read, and the offset is the saved one (put back in
+  // its field above, so the Read saved nothing).
+  if (typed) {
+    await page.evaluate((index) => { globalThis.__pcOldBox = document.querySelector(`#pumpkin-coach-import input[name="build-${index}"]`) }, typed.index)
+    await app.locator('button[data-action="read"]').click()
+    const reread = await until(page, ({ index, line, key }) => {
+      const root = document.getElementById('pumpkin-coach-import')
+      const box = root?.querySelector(`input[name="build-${index}"]`)
+      if (!box || box === globalThis.__pcOldBox || root.querySelector('button[data-action="read"]')?.disabled) return null
+      const open = [...root.querySelectorAll('input[name^="build-"]')].filter(b => !b.disabled)
+      return {
+        open: open.length,
+        ticked: open.filter(b => b.checked).length,
+        box: box.checked,
+        line: Boolean(root.querySelector(`textarea[data-index="${index}"]`)?.value.includes(line)),
+        offset: Number(root.querySelector(`input[name="${key}"]`)?.value)
+      }
+    }, { ...typed, line: LINE, key: OFFSET }, { timeout: READ_MS, every: 500 })
+    const offsetNow = await page.evaluate((key) => game.settings.get('pumpkin-coach', key), OFFSET)
+    await page.evaluate(() => { delete globalThis.__pcOldBox })
+    p.check(reread?.open > 0 && reread.ticked === reread.open && reread.box && !reread.line, 'a fresh Read ticks every box again, and the typed line is gone from its box', reread)
+    p.check(reread?.offset === offsetWas && offsetNow === offsetWas, "with the offset put back in its field, the Read saves nothing: the book's offset is as it was", { field: reread?.offset, setting: offsetNow, was: offsetWas })
+  }
+
+  // A second Build over the world unchanged since the one above (Foundry review #8: every Build gave every
+  // table's rows new ids and wrote every item again): each built table keeps its rows' ids, and each built
+  // item its modified time. The table left unticked above is left out: that Build did not build it, so this
+  // one may be its first by this version. Submitted as the button submits, and awaited to its end.
+  const again = await page.evaluate(async ({ cat, skip }) => {
+    const { ALL_SPECS, specKey } = await import(cat)
+    const api = game.pumpkinCoach
+    const rows = () => Object.fromEntries(ALL_SPECS.filter(s => specKey(s) !== skip).map(s => api.worldTableByKey(specKey(s))).filter(Boolean)
+      .map(t => [t.id, t.results.map(r => r.id).sort().join()]))
+    const items = () => Object.fromEntries(game.items.filter(i => i.getFlag('pumpkin-coach', 'rulebook')).map(i => [i.id, i._stats?.modifiedTime ?? null]))
+    // Ids whose value changed or went, and ids that came.
+    const changed = (a, b) => Object.keys(a).filter(id => a[id] !== b[id]).length + Object.keys(b).filter(id => !(id in a)).length
+    const before = { rows: rows(), items: items() }
+    const report = await foundry.applications.instances.get('pumpkin-coach-import')?.submit()
+    const after = { rows: rows(), items: items() }
+    return {
+      rebuilt: report?.replaced?.length ?? 0,
+      tables: Object.keys(before.rows).length,
+      newIds: changed(before.rows, after.rows),
+      items: Object.keys(before.items).length,
+      written: changed(before.items, after.items)
+    }
+  }, { cat, skip: typed?.tableKey ?? null })
+  p.check(again.rebuilt > 0 && again.tables > 0 && again.newIds === 0, `a second Build over the unchanged world keeps every built table's row ids (${again.tables} tables)`, again)
+  p.check(again.items > 0 && again.written === 0, `and writes no built item again: each keeps its modified time (${again.items} items)`, again)
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
 
   // The characters: in Other Characters, a subfolder per adventure, each with its stats, a picture

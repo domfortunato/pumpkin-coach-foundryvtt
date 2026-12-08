@@ -15,8 +15,34 @@ export const SHOW_QUERY = 'pumpkin-coach.showTable'
 
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 
-/** A row's words: its full text when the table keeps one, else its name. */
-const rowText = r => r.description?.trim() ? r.description : esc(r.name ?? '')
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+/** An HTML fragment's plain words: tags dropped, entities read back, spaces run together, lower case. */
+const plainWords = html => String(html ?? '').replace(/<[^>]*>/g, ' ')
+  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m
+    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
+    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : m
+  })
+  .replace(/\s+/g, ' ').trim().toLowerCase()
+
+/**
+ * A row's words as core's results show them (templates/sheets/roll-table/result-details.hbs): its name
+ * in bold, then its description, the name at the head of the description's first paragraph. The name
+ * alone when there is no description, and the description alone when its words already hold the name
+ * (a Gift's paragraph, a thing's or a spell's whole row). Most of the book's tables keep the name apart
+ * from what follows it (row-shapes.mjs), so the description alone dropped every row's name there
+ * (Foundry review #8).
+ * @param {{ name?: string, description?: string }} r  a result's stored name (plain text) and description (HTML)
+ */
+export const rowText = r => {
+  const name = String(r.name ?? '').trim()
+  const description = String(r.description ?? '').trim()
+  if (!description) return esc(name)
+  if (!name || plainWords(description).includes(plainWords(name))) return description
+  const bold = `<strong>${esc(name)}</strong>`
+  const first = description.match(/^<p(\s[^>]*)?>/i)
+  return first ? `${first[0]}${bold} ${description.slice(first[0].length)}` : `${bold} ${description}`
+}
 
 /**
  * Roll a table and post core's own card, the table speaking for itself (no token's name), at the

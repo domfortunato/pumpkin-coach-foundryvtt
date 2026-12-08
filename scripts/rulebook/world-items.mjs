@@ -36,7 +36,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES, ITEM_TYPES, MAX_OWN_DICE, SHIELD_RE } from '../system-fields.mjs'
 import { pageKey } from '../sheet/magic-rules.mjs'
-import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, noDefaults, sameData, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { itemParts, keyOf, magicWeaponParts, namedParts, spellParts, weaponParts } from './row-shapes.mjs'
 import { flaggedFolder, replaceWhole } from './world-build.mjs'
 import { TABLES, armorParts, shieldName } from '../chargen/rules.mjs'
@@ -249,6 +249,22 @@ export const wholeItemDigest = (source, initial = noDefaults) => itemDigest({
  */
 export const itemSealed = item => sealedBy(item, s => itemDigest(s, systemDefaults), s => wholeItemDigest(s, systemDefaults))
 
+/** This system's flags on an item's stored data, less the digest: what a rebuild writes whole. Pure. */
+const ownFlags = source => {
+  const { rulebook = {}, ...rest } = source?.flags?.[FLAG_SCOPE] ?? {}
+  const { hash, ...book } = rulebook
+  return { ...rest, rulebook: book }
+}
+
+/**
+ * Whether a built item already holds what a rebuild would write (Foundry review #8, as writeCharacters
+ * leaves an unchanged character): the same digest (name, type, picture, system data less its initial
+ * values, uses) and the same flags of this system, its digest aside. Pure: both are stored data, the
+ * fresh one made by the model from the build's data (`toObject`).
+ */
+export const builtAlready = (stored, fresh, initial = noDefaults) =>
+  itemDigest(stored, initial) === itemDigest(fresh, initial) && sameData(ownFlags(stored), ownFlags(fresh))
+
 /** The world item built for this key, or null (the oldest, should a copy carry it too). */
 export const worldItem = key => (game.items ?? []).filter(i => i.getFlag(FLAG_SCOPE, 'key') === key)
   .sort((a, b) => (a._stats?.createdTime ?? 0) - (b._stats?.createdTime ?? 0))[0] ?? null
@@ -341,7 +357,9 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
     const links = report.links[tableKey] = {}
     for (const b of built) {
       let item = worldItem(b.key)
-      if (buildStatus(item, itemSealed) === 'keep') {
+      // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
+      const sealed = Boolean(item) && itemSealed(item)
+      if (buildStatus(item, () => sealed) === 'keep') {
         if (b.n !== null) links[b.n] = item.uuid
         report.kept.push(b.data.name)
         continue
@@ -350,6 +368,15 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       const flags = foundry.utils.mergeObject(b.data.flags ?? {}, {
         [FLAG_SCOPE]: { key: b.key, rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, table: tableKey, built: game.system?.version ?? null } }
       }, { inplace: false })
+      // Unchanged in the book and in the world: nothing to write (three requests an item before).
+      // Still listed as rebuilt and linked, so the copies and the tables see it as they did.
+      const ItemClass = CONFIG.Item.documentClass
+      if (sealed && builtAlready(item.toObject(), new ItemClass({ ...b.data, flags }).toObject(), systemDefaults)) {
+        report.replaced.push(b.data.name)
+        report.rebuilt.push({ type: b.data.type, description: b.data.system.description ?? '' })
+        if (b.n !== null) links[b.n] = item.uuid
+        continue
+      }
       if (item) {
         // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
         // The system data and this system's flags are set whole (a field the row no longer gives

@@ -1,8 +1,8 @@
 /**
  * Initiative (core page 50), pure: no Foundry here, so it is tested in Node. Air Bladder's turn order,
  * ported whole (docs/design.md, The combat tracker): there is no queue. When a fight breaks out each
- * Princess tests her WITS: a success acts before the enemies, a failure after them, in the same order
- * every round; the Princesses on one side choose their own order among themselves, which the GM sets
+ * Princess makes a WITS test: a success puts her ahead of the enemies, a failure behind them, an order
+ * kept round after round; the Princesses on one side choose their own order among themselves, which the GM sets
  * by dragging.
  * A natural 1 is a critical success: two Actions on her first turn. The enemies roll nothing.
  *
@@ -99,4 +99,29 @@ export const dropOrder = (turns, sourceId, targetId, after) => {
   const members = turns.filter(t => t.side === source.side && t.id !== sourceId)
   members.splice(members.findIndex(t => t.id === targetId) + (after ? 1 : 0), 0, source)
   return members.map((t, i) => ({ id: t.id, sort: (i + 1) * 10 }))
+}
+
+/**
+ * The drag sorts a set of rolls writes (Foundry review #8: an arrival read as sort 0 and landed
+ * anywhere on a dragged side, often at its top). A combatant a roll puts on a side it was not on (its
+ * first roll, or a change of side) goes last there when the GM has ordered that side by drag: one
+ * step (10) past the side's highest sort. On a side nobody has dragged it takes 0, which clears a
+ * number kept from the side it left, so core's order by id holds there. One that stays on its side
+ * keeps its place. The rolls are placed in the order given, each counting those placed before it.
+ * @param {{ id: string, side: ?string, sort?: number }[]} combatants  the combat's combatants as they stand
+ * @param {{ id: string, side: string }[]} rolls  the side each roll gives, in the order rolled
+ * @returns {Map<string, number>}  the sort to write, for each arrival whose stored sort differs (none reads 0)
+ */
+export const arrivalSorts = (combatants, rolls) => {
+  const now = new Map(combatants.map(c => [c.id, { side: c.side ?? null, sort: c.sort }]))
+  const writes = new Map()
+  for (const { id, side } of rolls) {
+    const was = now.get(id)
+    if (!was || was.side === side) continue
+    const dragged = [...now.values()].filter(c => c.side === side && Number.isFinite(c.sort) && c.sort !== 0).map(c => c.sort)
+    const sort = dragged.length ? Math.max(...dragged) + 10 : 0
+    now.set(id, { side, sort })
+    if ((was.sort ?? 0) !== sort) writes.set(id, sort)
+  }
+  return writes
 }

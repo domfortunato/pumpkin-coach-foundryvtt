@@ -2,7 +2,7 @@
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
 import { ALL_SPECS, specKey } from '../../scripts/rulebook/catalogue.mjs'
-import { ITEM_TABLES, ROW_MARKS, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, ROW_MARKS, builtAlready, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -156,6 +156,20 @@ describe('the digest', () => {
 
   test('its own flags (its key, where it came from) are no change', () => {
     expect(itemDigest(source)).toBe(itemDigest({ ...source, flags: { 'pumpkin-coach': { key: 'other', rulebook: { hash: 'x' } } } }))
+  })
+
+  test('a rebuild that would write what is stored writes nothing; any change it would make is written (Foundry review #8)', () => {
+    const book = { source: 'core', page: 12, table: 'hoard', built: '0.3.1' }
+    const stored = { ...source, flags: { 'pumpkin-coach': { key: 'hoard:ladle', uses: null, rulebook: { ...book, hash: 'abc' } }, core: { sheetClass: 'x' } } }
+    const fresh = { ...source, system: { weight: 2, grimoire: false }, flags: { 'pumpkin-coach': { key: 'hoard:ladle', uses: null, rulebook: book } } }
+    const initial = () => ({ weight: 0, grimoire: false })
+    // Its digest and another package's flags aside, the same: nothing to write.
+    expect(builtAlready(stored, fresh, initial)).toBe(true)
+    expect(builtAlready(stored, { ...fresh, system: { weight: 3 } }, initial)).toBe(false)
+    expect(builtAlready(stored, { ...fresh, name: 'Big Ladle' }, initial)).toBe(false)
+    // Where it came from has moved (a page, a version): written again, so its flags say so.
+    expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], rulebook: { ...book, page: 13 } } } }, initial)).toBe(false)
+    expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], uses: { value: 1, max: 1 } } } }, initial)).toBe(false)
   })
 })
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, PointerEvent, canvas, game, document, foundry */
+/* global CONFIG, CONST, PointerEvent, canvas, game, document, foundry, ui */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
 // on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
@@ -10,12 +10,14 @@
 // the dashboard is opened again, by its questions too, popped out or not. Tables: it opens on Your tables, which says how a table
 // gets there (a tab picked is kept while the window stays open, not when it opens anew); the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
-// the table's window and posts a public card; a book's table shows its page of the Rulebook
-// compendium, opening the PDF at the table's own page. The Rulebook fold lists the Rulebook's pages,
+// the table's window and posts a public card, each row named once; a book's table shows its page of the Rulebook
+// compendium, opening the PDF at the table's own page, and a Rulebook entry in multiple-page mode loads
+// no PDF by itself. The Rulebook fold lists the Rulebook's pages,
 // and its eye shows a page to the players or hides it (put back as it was found); a Party redraw
 // reads neither the Rulebook pack nor the tables. Damage and Wounds off takes the Damage page off
-// the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted; the
-// dashboard switch off closes it and takes its button. Popped out (core's detach), Give back spent
+// the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted, and
+// a combat shown in the tracker opens its list on an In combat fold, kept live, whose rows tick with
+// their twins and are hit once; the dashboard switch off closes it and takes its button. Popped out (core's detach), Give back spent
 // dice asks in the dashboard's own browser window. The Self-Care award reaches every Princess: the
 // others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
 import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
@@ -542,6 +544,270 @@ try {
     }, { root: damageRoot, made }, { timeout: 5000 })
     p.check(Boolean(left), 'a token removed from the scene leaves the list, and the copy left goes by its own name alone', left)
     await viewBack()
+
+    // The In combat fold (the user's ask, 2026-12-07; Foundry review #8: damage-rules.mjs
+    // damageTargetGroups, damage-targets.mjs): with a combat shown in the tracker, the list opens on a
+    // fold of those in it, in the tracker's order, each the same row as in its folder's fold and ticked
+    // with it, and a target ticked in both is hit once. A throwaway scene the GM views holds a probe
+    // Princess's token and three unlinked tokens of a throwaway character, and a second scene one more
+    // token of it; a combat on the first, shown in the GM's tracker, holds her and two of the three (one
+    // hidden), and later the one on the other scene. The combat, the scenes with their tokens (the hits
+    // land on the tokens' own actors), the character and its folder are deleted after, the tracker and
+    // the GM's view put back.
+    const fight = await page.evaluate(async ({ tag, princess }) => {
+      const folder = await foundry.documents.Folder.create({ name: `${tag} cupboard`, type: 'Actor' })
+      const npc = await foundry.documents.Actor.create({ name: `${tag} Gravy Boat`, type: 'npc', folder: folder.id, system: { hp: { value: 10, max: 10 }, armor: { value: 0 } } })
+      const scene = await foundry.documents.Scene.create({ name: `${tag} larder`, width: 1200, height: 900, tokenVision: false })
+      const elsewhere = await foundry.documents.Scene.create({ name: `${tag} cellar`, width: 1200, height: 900, tokenVision: false })
+      // One at a time, so their order on the scene is the order made.
+      const place = async (on, actor, x) => {
+        const data = (await actor.getTokenDocument({ x: on.grid.size * x, y: on.grid.size * 3, ...(actor.type === 'npc' ? { actorLink: false } : {}) })).toObject()
+        const [token] = await on.createEmbeddedDocuments('Token', [data])
+        return { id: token.id, uuid: token.uuid }
+      }
+      const her = await place(scene, game.actors.get(princess), 2)
+      const boats = []
+      for (const x of [4, 6, 8]) boats.push(await place(scene, npc, x))
+      const away = await place(elsewhere, npc, 4)
+      return { folder: folder.id, npc: npc.id, princess, scene: scene.id, elsewhere: elsewhere.id, her, boats, away }
+    }, { tag: PROBE_TAG, princess: ids[0] })
+    p.cleanup(() => page.evaluate(async ({ folder, npc, scene, elsewhere }) => {
+      for (const id of [scene, elsewhere]) await game.scenes.get(id)?.delete()
+      await game.actors.get(npc)?.delete()
+      await game.folders.get(folder)?.delete()
+    }, fight))
+    const fightViewBack = () => page.evaluate(async ({ kept, scene }) => {
+      if (canvas?.scene?.id !== scene) return
+      const back = kept ? game.scenes.get(kept) : null
+      if (back) await back.view()
+      else await game.scenes.get(scene)?.unview()
+    }, { kept: keptView, scene: fight.scene })
+    p.cleanup(fightViewBack)
+    await page.evaluate((sid) => game.scenes.get(sid)?.view(), fight.scene)
+    // Core's delete of the combat its tracker shows activates the one the tracker turns to next: the
+    // tracker lets go of the probe's combat first, so the world's own encounters stay as they were.
+    const keptCombat = await page.evaluate(() => ui.combat.viewed?.id ?? null)
+    const dropCombat = (id) => page.evaluate(async (id) => {
+      const combat = game.combats.get(id)
+      if (!combat) return
+      if (ui.combat.viewed === combat) ui.combat.viewed = null
+      await combat.delete()
+    }, id)
+    const trackerBack = () => page.evaluate(async (kept) => {
+      ui.combat.viewed = (kept && game.combats.get(kept)) || null
+      await ui.combat.render()
+    }, keptCombat)
+    p.cleanup(trackerBack)
+    const combatId = await page.evaluate(async (f) => {
+      const combat = await CONFIG.Combat.documentClass.create({ scene: f.scene })
+      const boat = (t, more = {}) => ({ actorId: f.npc, tokenId: t.id, sceneId: f.scene, ...more })
+      await combat.createEmbeddedDocuments('Combatant', [
+        { actorId: f.princess, tokenId: f.her.id, sceneId: f.scene },
+        boat(f.boats[0]),
+        boat(f.boats[2], { hidden: true })
+      ])
+      await ui.combat.render({ combat })
+      return combat.id
+    }, fight)
+    p.cleanup(() => dropCombat(combatId))
+
+    // With `want`, null until the In combat fold is first with its three rows.
+    const combatFold = ({ root, f, combatId, want = false }) => {
+      const folds = [...document.querySelectorAll(`${root} .pc-damage-groups > details.pc-damage-group`)]
+      const fold = folds[0]?.dataset.group === 'combat' ? folds[0] : null
+      const rows = [...(fold?.querySelectorAll('label.pc-damage-target') ?? [])]
+      const valueOf = label => label.querySelector('input[name=target]')?.value
+      const values = rows.map(valueOf)
+      // The tracker's order, each combatant as its row's value (a Princess her actor, an unlinked token itself), on the scene viewed.
+      const turns = (game.combat?.turns ?? []).map(c => {
+        const t = c.token
+        if (!t || t.parent?.id !== f.scene) return null
+        return t.baseActor?.type === 'character' ? t.actorId : t.uuid
+      }).filter(Boolean)
+      const others = folds.slice(1).flatMap(d => [...d.querySelectorAll('label.pc-damage-target')])
+      const twin = label => others.find(o => valueOf(o) === valueOf(label))
+      const r = {
+        viewed: game.combat?.id === combatId,
+        first: Boolean(fold),
+        combatFolds: folds.filter(d => d.dataset.group === 'combat').length,
+        open: fold?.open ?? null,
+        named: fold?.querySelector('.pc-damage-group-name')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Damage.InCombat'),
+        order: values.length > 0 && values.join('|') === turns.join('|'),
+        rows: values.length,
+        combatants: game.combat?.combatants.size ?? 0,
+        twins: rows.length > 0 && rows.every(l => twin(l)?.textContent.trim() === l.textContent.trim()),
+        her: values.includes(f.princess),
+        hidden: values.includes(f.boats[2].uuid),
+        hiddenThere: game.combat?.combatants.find(c => c.tokenId === f.boats[2].id)?.hidden === true,
+        away: Boolean(document.querySelector(`${root} input[name=target][value="${f.away.uuid}"]`))
+      }
+      return !want || (r.first && r.rows === 3) ? r : null
+    }
+    const foldArg = { root: damageRoot, f: fight, combatId }
+    const fought = (await until(page, combatFold, { ...foldArg, want: true }, { timeout: 10000 })) ?? await page.evaluate(combatFold, foldArg)
+    p.check(fought.viewed && fought.first && fought.combatFolds === 1 && fought.open === true && fought.named && fought.order && fought.her && fought.twins && fought.combatants === 3,
+      "a combat shown in the tracker puts an In combat fold first on the Damage page, open, named so, its rows in the tracker's order, each the same row as in its folder's fold", fought)
+
+    // A row ticked in the In combat fold ticks its twin in its folder's fold, both folds' counts saying
+    // 1 ticked; the twin unticked unticks both. Every tick taken off first.
+    const untickAll = () => page.evaluate((root) => {
+      for (const box of document.querySelectorAll(`${root} input[name=target]:checked`)) {
+        box.checked = false
+        box.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    }, damageRoot)
+    const boxIn = (fold, value, root = damageRoot) => page.locator(`${root} details.pc-damage-group[data-group="${fold}"] input[name=target][value="${value}"]`)
+    // A row's box in the In combat fold and in its folder's, and each fold's count; with `want`, null until both boxes are so.
+    const twinTicks = async ({ root, value, folder, i18n, want = null }) => {
+      const { plural } = await import(i18n)
+      const read = key => {
+        const fold = document.querySelector(`${root} details.pc-damage-group[data-group="${key}"]`)
+        const boxes = [...(fold?.querySelectorAll('input[name=target]') ?? [])]
+        const rows = plural('PUMPKINCOACH.Damage.FoldSize', boxes.length)
+        const count = fold?.querySelector('.pc-damage-group-count')?.textContent ?? null
+        return {
+          box: boxes.find(b => b.value === value)?.checked ?? null,
+          ticked: boxes.filter(b => b.checked).length,
+          saysOne: count === game.i18n.format('PUMPKINCOACH.Damage.FoldCount', { rows, ticked: plural('PUMPKINCOACH.Damage.FoldTicked', 1) }),
+          saysNone: count === game.i18n.format('PUMPKINCOACH.Damage.FoldCountNone', { rows })
+        }
+      }
+      const r = { combat: read('combat'), folder: read(folder) }
+      return want === null || (r.combat.box === want && r.folder.box === want) ? r : null
+    }
+    const boat = fight.boats[0].uuid
+    const twinArg = { root: damageRoot, value: boat, folder: fight.folder, i18n: systemScript('i18n.mjs') }
+    await untickAll()
+    await boxIn('combat', boat).check({ timeout: scaled(10000) })
+    const tickedTwins = (await until(page, twinTicks, { ...twinArg, want: true }, { timeout: 5000 })) ?? await page.evaluate(twinTicks, twinArg)
+    // The folder's fold is closed: opened, as the GM would, to reach the twin.
+    await page.evaluate(({ root, folder }) => {
+      const fold = document.querySelector(`${root} details.pc-damage-group[data-group="${folder}"]`)
+      if (fold) fold.open = true
+    }, { root: damageRoot, folder: fight.folder })
+    await boxIn(fight.folder, boat).uncheck({ timeout: scaled(10000) })
+    const untickedTwins = (await until(page, twinTicks, { ...twinArg, want: false }, { timeout: 5000 })) ?? await page.evaluate(twinTicks, twinArg)
+    p.check(tickedTwins.combat.box === true && tickedTwins.folder.box === true && tickedTwins.combat.ticked === 1 && tickedTwins.folder.ticked === 1 &&
+      tickedTwins.combat.saysOne && tickedTwins.folder.saysOne &&
+      untickedTwins.combat.box === false && untickedTwins.folder.box === false && untickedTwins.combat.saysNone && untickedTwins.folder.saysNone,
+    "a row ticked in the In combat fold ticks its twin in its folder's fold, both counts saying 1 ticked; the twin unticked unticks both", { ticked: tickedTwins, unticked: untickedTwins })
+
+    // Applied once: ticked in both folds, a target is hit once by Roll on the Damage page (3, its
+    // Heart Points 10 to 7) and by a damage card's Apply picker (2, put back to 10 first), whose list
+    // is the same, the In combat fold first. The cards are deleted after.
+    const hitOnce = ({ mark, f }) => {
+      const fresh = name => game.messages.contents.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === name)
+      const card = fresh('damage').find(m => m.getFlag('pumpkin-coach', 'damageApplied'))
+      if (!card) return null
+      const taken = fresh('damage-taken')
+      return {
+        hp: game.scenes.get(f.scene)?.tokens.get(f.boats[0].id)?.actor?.system.hp.value ?? null,
+        taken: taken.length,
+        onIt: taken.filter(m => m.speaker.token === f.boats[0].id).length,
+        applied: card.getFlag('pumpkin-coach', 'damageApplied')?.applied?.length ?? null,
+        cards: [card.id, ...taken.map(m => m.id)]
+      }
+    }
+    const dropCards = (ids) => page.evaluate((ids) => {
+      const left = ids.filter(id => game.messages.has(id))
+      return left.length ? foundry.documents.ChatMessage.deleteDocuments(left) : null
+    }, ids)
+    await boxIn('combat', boat).check({ timeout: scaled(10000) })
+    const rollBoth = await page.evaluate(twinTicks, twinArg)
+    await win.locator('#pc-damage-source').fill(`${PROBE_TAG} gravy`)
+    await win.locator('#pc-damage-formula').fill('3')
+    const rollOnce = await markMessages(page)
+    await win.locator('#pc-damage-roll').click()
+    const viaPage = await until(page, hitOnce, { mark: rollOnce, f: fight }, { timeout: 10000 })
+    if (viaPage) p.cleanup(() => dropCards(viaPage.cards))
+    p.check(rollBoth.combat.box === true && rollBoth.folder.box === true && viaPage?.hp === 7 && viaPage.taken === 1 && viaPage.onIt === 1 && viaPage.applied === 1,
+      'ticked in both folds, Roll on the Damage page hits the target once: its Heart Points drop by the total once, with one card', { both: { combat: rollBoth.combat.box, folder: rollBoth.folder.box }, hit: viaPage && { ...viaPage, cards: viaPage.cards.length } })
+    await page.evaluate(({ scene, id }) => game.scenes.get(scene)?.tokens.get(id)?.actor?.update({ 'system.hp.value': 10 }), { scene: fight.scene, id: fight.boats[0].id })
+
+    const pickOnce = await markMessages(page)
+    const pickCard = await page.evaluate(async ({ damage, tag }) => (await (await import(damage)).rollDashboardDamage({ source: `${tag} gravy ladle`, formula: '2', ids: [], physical: false }))?.id ?? null,
+      { damage: systemScript('sheet/damage.mjs'), tag: PROBE_TAG })
+    if (pickCard) p.cleanup(() => dropCards([pickCard]))
+    await sidebarTab(page, 'chat')
+    const applyShown = Boolean(pickCard) && Boolean(await until(page, (mid) => Boolean(document.querySelector(`[data-message-id="${mid}"] button.pc-damage-apply`)) || null, pickCard, { timeout: 10000 }))
+    const picker = { applyShown }
+    if (applyShown) {
+      const dialog = '.application.pc-damage-dialog'
+      await page.evaluate((mid) => document.querySelector(`[data-message-id="${mid}"] button.pc-damage-apply`)?.click(), pickCard)
+      await page.locator(`${dialog} details.pc-damage-group`).first().waitFor({ state: 'visible', timeout: scaled(10000) })
+      picker.list = await page.evaluate(({ dialog, root }) => {
+        const folds = [...document.querySelectorAll(`${dialog} .pc-damage-groups > details.pc-damage-group`)]
+        const values = d => [...(d?.querySelectorAll('input[name=target]') ?? [])].map(b => b.value).join('|')
+        const onPage = document.querySelector(`${root} details.pc-damage-group[data-group="combat"]`)
+        return {
+          first: folds[0]?.dataset.group === 'combat',
+          open: folds[0]?.open ?? null,
+          named: folds[0]?.querySelector('.pc-damage-group-name')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Damage.InCombat'),
+          same: Boolean(onPage) && values(folds[0]) === values(onPage)
+        }
+      }, { dialog, root: damageRoot })
+      await boxIn('combat', boat, dialog).check({ timeout: scaled(10000) })
+      const both = await page.evaluate(twinTicks, { ...twinArg, root: dialog })
+      picker.both = { combat: both.combat.box, folder: both.folder.box }
+      await page.locator(`${dialog} button[data-action="ok"]`).click({ timeout: scaled(10000) })
+      const pickHit = await until(page, hitOnce, { mark: pickOnce, f: fight }, { timeout: 10000 })
+      if (pickHit) p.cleanup(() => dropCards(pickHit.cards))
+      picker.hit = pickHit && { ...pickHit, cards: pickHit.cards.length }
+    }
+    p.check(picker.list?.first && picker.list.open && picker.list.named && picker.list.same && picker.both?.combat === true && picker.both.folder === true &&
+      picker.hit?.hp === 8 && picker.hit.taken === 1 && picker.hit.onIt === 1 && picker.hit.applied === 1,
+    "a damage card's Apply picker lists the In combat fold first, and a target ticked in both its folds is hit once", picker)
+    await page.evaluate(({ scene, id }) => game.scenes.get(scene)?.tokens.get(id)?.actor?.update({ 'system.hp.value': 10 }), { scene: fight.scene, id: fight.boats[0].id })
+
+    // A hidden combatant is listed (the list is the GM's); one whose unlinked token is on another scene
+    // is not, nor anywhere in the list, since that scene is not the one viewed. As it joins, core's
+    // server takes the combat off its scene, and core's tracker then picks again which encounter to
+    // show: it is pointed at the probe's combat again after that.
+    const awayJoined = await page.evaluate(async ({ combatId, f }) => {
+      const combat = game.combats.get(combatId)
+      const [made] = await combat.createEmbeddedDocuments('Combatant', [{ actorId: f.npc, tokenId: f.away.id, sceneId: f.elsewhere }])
+      await globalThis.__pcUntil(() => combat.scene === null, 2000)
+      await ui.combat.render({ combat })
+      return { made: Boolean(made), unlinked: combat.scene === null }
+    }, { combatId, f: fight })
+    // The list follows a combatant added after a debounce: given the time, an added row would be there.
+    await page.waitForTimeout(scaled(600))
+    const awayRead = await page.evaluate(combatFold, foldArg)
+    p.check(fought.hidden && fought.hiddenThere && awayJoined.made && awayRead.viewed && awayRead.combatants === 4 && awayRead.rows === 3 && awayRead.hidden && !awayRead.away,
+      'a hidden combatant is listed in the In combat fold; one whose unlinked token is on another scene is not, nor anywhere in the list', { before: fought, joined: awayJoined, after: awayRead })
+
+    // Live: a combatant added gets its row in the fold (the list follows the combat's hooks, debounced);
+    // taken off, its row leaves the fold but stays in its folder's, ticked; the combat deleted, the fold
+    // goes, the folder's rows and their ticks staying. With `want`, null until the list is so.
+    const liveRead = ({ root, value, folder, want = null }) => {
+      const fold = key => document.querySelector(`${root} details.pc-damage-group[data-group="${key}"]`)
+      const box = key => fold(key)?.querySelector(`input[name=target][value="${value}"]`) ?? null
+      const r = {
+        fold: Boolean(fold('combat')),
+        inCombat: box('combat')?.checked ?? null,
+        inFolder: box(folder)?.checked ?? null,
+        folderRows: fold(folder)?.querySelectorAll('input[name=target]').length ?? 0
+      }
+      const so = { joined: r.inCombat !== null, left: r.fold && r.inCombat === null, ended: !r.fold }[want]
+      return want === null || so ? r : null
+    }
+    const second = fight.boats[1].uuid
+    const liveArg = { root: damageRoot, value: second, folder: fight.folder }
+    await untickAll()
+    const joinedId = await page.evaluate(async ({ combatId, f }) => (await game.combats.get(combatId)?.createEmbeddedDocuments('Combatant', [{ actorId: f.npc, tokenId: f.boats[1].id, sceneId: f.scene }]))?.[0]?.id ?? null,
+      { combatId, f: fight })
+    const joined = (await until(page, liveRead, { ...liveArg, want: 'joined' }, { timeout: 5000 })) ?? await page.evaluate(liveRead, liveArg)
+    p.check(Boolean(joinedId) && joined.inCombat === false && joined.inFolder === false, "a combatant added to the combat gets its row in the In combat fold, beside its folder's", joined)
+    if (joined.inCombat !== null) await boxIn('combat', second).check({ timeout: scaled(10000) })
+    await page.evaluate(({ combatId, id }) => game.combats.get(combatId)?.combatants.get(id)?.delete(), { combatId, id: joinedId })
+    const leftCombat = (await until(page, liveRead, { ...liveArg, want: 'left' }, { timeout: 5000 })) ?? await page.evaluate(liveRead, liveArg)
+    p.check(leftCombat.fold && leftCombat.inCombat === null && leftCombat.inFolder === true, "that combatant taken off, its row leaves the In combat fold but stays in its folder's, keeping its tick", leftCombat)
+    await dropCombat(combatId)
+    const combatEnded = (await until(page, liveRead, { ...liveArg, want: 'ended' }, { timeout: 5000 })) ?? await page.evaluate(liveRead, liveArg)
+    p.check(!combatEnded.fold && combatEnded.inFolder === true && combatEnded.folderRows === 3, "the combat deleted, the In combat fold goes, and the folder's rows stay with their ticks", combatEnded)
+    await trackerBack()
+    await untickAll()
+    await fightViewBack()
   }
 
   // The Tables page.
@@ -606,6 +872,61 @@ try {
   p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
 
+  // A shown row names itself (Foundry review #8, tables.mjs rowText): a text row whose name is kept
+  // apart from its words shows the name in bold at the head of its first paragraph, then the words, in
+  // the reveal window and the chat card alike; a row whose words already hold its name shows them
+  // alone, the name once. A table the probe makes, of two invented rows, shown by its eye on Your
+  // tables; the table, its window and its card go after.
+  const drawerRows = [
+    { name: 'Crumpet Rack', description: '<p>Warm by the hearth.</p>', words: 'Warm by the hearth.' },
+    { name: 'Pickle Ladle', description: '<p>The pickle ladle drips.</p>', words: 'The pickle ladle drips.' }
+  ]
+  const drawer = await page.evaluate(async ({ tag, rows }) => (await foundry.documents.RollTable.create({
+    name: `${tag} kitchen drawer`,
+    formula: `1d${rows.length}`,
+    results: rows.map((r, i) => ({ type: 'text', name: r.name, description: r.description, range: [i + 1, i + 1] }))
+  })).id, { tag: PROBE_TAG, rows: drawerRows })
+  p.cleanup(() => page.evaluate(async (id) => {
+    await foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close()
+    await game.tables.get(id)?.delete()
+  }, drawer))
+  // The Tables page is drawn again for the new table (debounced) before its tab is picked.
+  const drawerPair = win.locator(`.pc-tables-body > .tab[data-tab="yours"] .pc-tables-pair[data-table="${drawer}"]`)
+  await drawerPair.waitFor({ state: 'attached', timeout: scaled(10000) })
+  await win.locator('.pc-tables-tabs [data-tab="yours"]').click()
+  const drawerMark = await markMessages(page)
+  await drawerPair.locator('button[data-action="showTable"]').click()
+  const named = await until(page, ({ mark, id, rows }) => {
+    const card = game.messages.contents.findLast(m => !mark.includes(m.id) && m.content.includes('pc-shown-table'))
+    const shownIn = document.getElementById(`pumpkin-coach-shown-${id}`)
+    if (!card || !shownIn?.querySelector('.pc-shown-row')) return null
+    const box = document.createElement('div')
+    box.innerHTML = card.content
+    const words = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+    const times = (text, name) => text.toLowerCase().split(name.toLowerCase()).length - 1
+    const read = root => {
+      const [first, second] = [...root.querySelectorAll('.pc-shown-row .pc-shown-text')]
+      const strong = first?.querySelector('strong')
+      const para = first?.querySelector('p')
+      return {
+        rows: root.querySelectorAll('.pc-shown-row').length,
+        bold: strong?.textContent.trim() === rows[0].name,
+        head: Boolean(strong) && strong.parentElement === para && para.firstChild === strong,
+        then: words(first) === `${rows[0].name} ${rows[0].words}`,
+        plain: Boolean(second) && !second.querySelector('strong'),
+        once: times(words(second), rows[1].name) === 1 && words(second) === rows[1].words
+      }
+    }
+    return { card: card.id, window: read(shownIn), chat: read(box) }
+  }, { mark: drawerMark, id: drawer, rows: drawerRows }, { timeout: 10000 })
+  if (named?.card) p.cleanup(() => page.evaluate((mid) => game.messages.get(mid)?.delete(), named.card))
+  const boldFirst = r => r?.rows === 2 && r.bold && r.head && r.then
+  p.check(boldFirst(named?.window) && boldFirst(named?.chat),
+    'a shown row whose name is kept apart from its words shows the name in bold at the head of its words, in the reveal window and the chat card', named && { window: named.window, chat: named.chat })
+  p.check(named?.window.plain && named.window.once && named.chat.plain && named.chat.once,
+    'a shown row whose words already hold its name shows them alone, the name once, in the reveal window and the chat card', named && { window: named.window, chat: named.chat })
+  await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), drawer)
+
   // The book: a Rollers table's page of the Rulebook compendium, at the table's own page.
   const pages = await ensureRulebook(page)
   p.cleanup(() => closeRulebook(page))
@@ -627,6 +948,56 @@ try {
   const at = await rulebookOpenAt(page, want)
   p.check(at === want, "the book's button opens the table's Rulebook page with the PDF at the table's own page", { want, at })
   await closeRulebook(page)
+
+  // A Rulebook entry in multiple-page mode draws every page's view at once, each on the whole book:
+  // none loads its PDF by itself, each keeping core's Load button; in single-page mode the page shown
+  // still loads at once (Foundry review #8, rulebook-sheet.mjs _onRender). An entry of the Rulebook
+  // pack with two pages or more, its sheet drawn in each mode as core's show gives it
+  // (Journal._showEntry: a whole entry in multiple-page mode, a page in single), then put back to the
+  // mode it had and closed.
+  const viewModes = await page.evaluate(async ({ wj, rs }) => {
+    const { rulebookPack } = await import(wj)
+    const { RulebookPageSheet } = await import(rs)
+    const pack = rulebookPack()
+    const entry = (pack ? await pack.getDocuments() : []).find(e => e.pages.filter(pg => pg.type === 'pdf' && pg.src).length >= 2)
+    if (!entry) return { entry: false }
+    const sheet = entry.sheet
+    const { MULTIPLE, SINGLE } = sheet.constructor.VIEW_MODES
+    const was = sheet.mode
+    // A page not loaded shows core's Load button; a loaded one, the viewer's frame in its place.
+    const pdf = 'iframe[src*="pdfjs/web/viewer.html"]'
+    const read = () => {
+      const views = [...(sheet.element?.querySelectorAll('article.journal-entry-page[data-page-id]') ?? [])]
+      return {
+        pages: views.length,
+        buttons: views.filter(a => a.querySelector('.load-pdf button[data-action="loadPDF"]')).length,
+        loaded: views.filter(a => a.querySelector(pdf)).length
+      }
+    }
+    const out = { entry: true, size: entry.pages.size }
+    try {
+      await sheet.render({ force: true, mode: MULTIPLE })
+      await globalThis.__pcUntil(() => { const r = read(); return r.pages === entry.pages.size && r.buttons + r.loaded === r.pages }, 10000)
+      // A load a page's own render started would have replaced its button by now.
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      out.multiple = { ...read(), isMultiple: sheet.isMultiple, ours: entry.pages.filter(pg => sheet.getPageSheet(pg.id) instanceof RulebookPageSheet).length }
+      const one = entry.pages.find(pg => pg.type === 'pdf' && pg.src)
+      await sheet.render({ mode: SINGLE, pageId: one.id })
+      const loaded = await globalThis.__pcUntil(() => sheet.element?.querySelector(`article.journal-entry-page[data-page-id="${one.id}"] ${pdf}`), 10000)
+      out.single = { loaded: Boolean(loaded), isSingle: !sheet.isMultiple }
+    } finally {
+      if (sheet.rendered && sheet.mode !== was) await sheet.render({ mode: was })
+      out.putBack = sheet.mode === was
+      await sheet.close({ animate: false })
+    }
+    return out
+  }, { wj: systemScript('rulebook/world-journal.mjs'), rs: systemScript('rulebook/rulebook-sheet.mjs') })
+  await closeRulebook(page)
+  p.check(viewModes.entry && viewModes.multiple?.isMultiple && viewModes.multiple.pages === viewModes.size && viewModes.multiple.ours === viewModes.size &&
+    viewModes.multiple.loaded === 0 && viewModes.multiple.buttons === viewModes.size,
+  "a Rulebook entry shown in multiple-page mode starts no PDF load in its pages, each keeping core's Load button", viewModes)
+  p.check(viewModes.single?.loaded && viewModes.single.isSingle && viewModes.putBack,
+    "in single-page mode a Rulebook page shown still loads its PDF at once, and the entry's view mode is put back", viewModes)
 
   // A Party redraw draws the Party part alone: it builds none of the Tables page's context (its
   // panels from the world's tables, the rolls' visibility choices, the Rulebook fold) and reads

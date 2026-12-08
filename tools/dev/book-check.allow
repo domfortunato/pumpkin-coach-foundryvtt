@@ -140,8 +140,6 @@ f09930c9efc53dc1  # scripts/chargen/rules.mjs
 f09930c9efc53dc1  # scripts/rulebook/catalogue.mjs
 f1a0b98384b24239  # CLAUDE.md
 f2c70ef687b9960c  # lang/en.json
-f34a34be73b6f20b  # scripts/rulebook/tables.mjs
-f34a34be73b6f20b  # tests/unit/tables.test.mjs
 f3877080ef74959b  # lang/en.json
 f64191f71b8f7019  # lang/en.json
 f94b59b3d2d5de56  # scripts/rulebook/catalogue.mjs
@@ -229,3 +227,5 @@ fc9bc873954ac4f6  # lang/en.json (a book title, allowed by the maintainer 2026-1
 cd663a880cfd998b  # tests/unit/gift-lookup.test.mjs
 06c82a02b0dd95f5  # lang/en.json (the tracker's two-Actions mark, allowed by the maintainer 2026-12-07)
 850abd514712bc84  # lang/en.json (the tracker's first side, allowed by the maintainer 2026-12-07)
+4f80fb65d09881bd  # lang/en.json (the damage list's combat fold, allowed by the maintainer 2026-12-07)
+6d2ab32712083f8a  # a published commit message of 2026-12-01, wrapped across lines (allowed by the maintainer 2026-12-07)

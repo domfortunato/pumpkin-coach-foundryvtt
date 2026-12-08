@@ -3,7 +3,8 @@
 #   tools/dev/book-check.py     no text from the Perils & Princesses books (Content policy)
 #   tools/dev/private-check.py  no private infrastructure: hosts, IPs, box numbers, paths (first paragraph of CLAUDE.md)
 # pre-commit (what is staged), commit-msg (the message) and pre-push (every commit a push sends,
-# messages included, and the message of every annotated tag it sends). Git hooks are local to a
+# messages included, and the message of every annotated tag it sends; the private check also reads
+# the commits' authors and committers, the tags' taggers and the refs' names). Git hooks are local to a
 # clone, so run this once per clone: npm run hooks
 set -eu
 top=$(git rev-parse --show-toplevel)

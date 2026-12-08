@@ -11,18 +11,22 @@ terminal only.
 
 Two kinds of match:
   - patterns anyone may read (they name nothing): private IPv4 addresses, container and VM
-    numbers ("CT 987", "VM 986"), probe-run ids (20260101T120000Z), local and server paths
-    (a Windows user folder, /home/<user>/, /mnt/pve/, /srv/), SSH and Proxmox commands, the
-    maintainer's ops scripts, hosts under private suffixes (.lan, .local, .internal);
+    numbers (CT or VM and three or four digits), probe-run ids (a date, T, a time and Z), local and
+    server paths (a Windows user folder, a Linux home folder, Proxmox's storage and config, /srv),
+    SSH and Proxmox commands, the maintainer's ops scripts, hosts under private suffixes (.lan,
+    .local, .internal);
   - names (the maintainer's nodes, hosts, domains, account names), from a list kept OUTSIDE the
     repository, one per line, matched as whole words in any case. Not even hashes of them are
     tracked: a short word's hash is undone by trying a word list. The list's path is
     $PUMPKIN_PRIVATE_NAMES, else ~/.config/pumpkin-coach/private-names.txt; without it only the
     patterns are checked, and the check says so.
 
-Files that are not text are checked too: a compiled or cache file (`__pycache__/`, `.pyc`) is
-refused whatever it holds, since Python writes the source's absolute path into it, and every other
-binary (pictures, fonts) has its runs of printable characters checked for the same patterns and names.
+Besides the files' text and the messages, it reads what else a push publishes: each commit's
+author and committer (a commit made where user.email is unset carries the machine's host name),
+each annotated tag's tagger, and the name of every ref pushed. Files that are not text are checked
+too: a compiled or cache file (`__pycache__/`, `.pyc`) is refused whatever it holds, since Python
+writes the source's absolute path into it, and every other binary (pictures, fonts) has its runs of
+printable characters checked for the same patterns and names.
 
 Known, allowed matches are listed in tools/dev/private-check.allow by a hash, as the book check's
 are. Adding to that list needs the maintainer's say-so.
@@ -31,11 +35,12 @@ Usage (python 3):
   python tools/dev/private-check.py --staged      what `git commit` would record (pre-commit hook)
   python tools/dev/private-check.py --worktree    every change since HEAD, untracked files too
   python tools/dev/private-check.py --unpushed    every commit on no remote branch, messages too
-  python tools/dev/private-check.py --pre-push    the commits a push sends, messages too, and the
-                                                  messages of the annotated tags it sends (hook stdin)
+  python tools/dev/private-check.py --pre-push    the commits a push sends, messages too, the
+                                                  annotated tags it sends and its refs' names (hook stdin)
   python tools/dev/private-check.py --text FILE   a text file, "-" for stdin (a commit message)
-  python tools/dev/private-check.py --all         every tracked file, whole, every commit message
-                                                  and every annotated tag's message
+  python tools/dev/private-check.py --all         every tracked file, whole, every commit on HEAD
+                                                  (message and identities), every annotated tag
+                                                  and every ref's name
 Exit 0 clean, 1 private infrastructure found, 2 the check could not run.
 """
 import hashlib
@@ -48,26 +53,43 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 ALLOW = os.path.join(ROOT, 'tools', 'dev', 'private-check.allow')
 NAMES = os.environ.get('PUMPKIN_PRIVATE_NAMES') or os.path.join(os.path.expanduser('~'), '.config', 'pumpkin-coach', 'private-names.txt')
-# This file and its allow list name the patterns themselves; the lockfile is npm's.
-SKIP_PATHS = ('reference/', 'tools/dev/private-check.py', 'tools/dev/private-check.allow', 'package-lock.json')
-TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.svg', '.yml', '.yaml', '.py', '.sh', '.gitignore', '.gitattributes')
+SKIP_PATHS = ('reference/',)
+TEXT_EXT = ('.mjs', '.js', '.json', '.hbs', '.css', '.md', '.txt', '.html', '.svg', '.yml', '.yaml', '.py', '.sh', '.gitignore', '.gitattributes', '.allow')
+# This file, the lockfile and the allow list are read too (Foundry review #8: they had been skipped
+# whole). This file's lines that spell out a pattern may match it: each ends with OWN, which spares
+# that line the patterns, never the private names, and only in this file.
+SELF = 'tools/dev/private-check.py'
+OWN = '# private-check: own pattern'
+# Where an email's user name is read, for the patterns only (identity()).
+USER_PART = '(user name of)'
 # Compiled and cache files carry the absolute path of the source they were made from.
 COMPILED = re.compile(r'(?:^|/)__pycache__/|\.py[cod]$', re.I)
 # A binary's printable runs: long enough to hold a path or a name, short of noise.
 PRINTABLE = re.compile(rb'[\x20-\x7e]{6,}')
 # Where a signed tag's signature starts: git takes the last line that opens with one of these.
 SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
+# Every git call reads paths as they are, and every diff names its files in the a/ b/ form, whatever
+# this clone's config says (Foundry review #8: diff.noprefix, diff.mnemonicPrefix or a quoted path had
+# every added line skipped unread).
+GIT = ('-c', 'core.quotePath=false', '-c', 'diff.noprefix=false', '-c', 'diff.mnemonicPrefix=false')
+DIFF = ('-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/')
+# git's escapes in a quoted path.
+ESCAPES = {'a': 7, 'b': 8, 't': 9, 'n': 10, 'v': 11, 'f': 12, 'r': 13, '"': 34, '\\': 92}
 
 OCTET = r'(?:25[0-5]|2[0-4]\d|1?\d?\d)'
 PATTERNS = [
     ('ip', re.compile(rf'(?<![\d.])(?:10\.{OCTET}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.{OCTET}\.{OCTET}(?![\d.]*\d)')),
     ('box', re.compile(r'\b(?:CT|VM|LXC|vmid)[ #-]?\d{3,4}\b', re.I)),
     ('run-id', re.compile(r'\b20\d{6}T\d{6}Z\b')),
-    ('path', re.compile(r'(?i)\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]|(?<![\w.])/c/users/|/home/[a-z_][\w-]*/|/mnt/pve\b|/srv/[a-z]|/etc/pve\b')),
+    ('path', re.compile(r'(?i)\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]|(?<![\w.])/c/users/|/home/[a-z_][\w-]*/|/mnt/pve\b|/srv/[a-z]|/etc/pve\b')),  # private-check: own pattern
     ('command', re.compile(r'\bssh\s+(?:-\S+\s+)*[\w.-]+@[\w.-]+|\bpct\s+(?:exec|push|pull|enter|snapshot|rollback|start|stop)\b|\bqm\s+(?:start|stop|snapshot|rollback)\b')),
     ('ops-script', re.compile(r'\b(?:fleet-runner|fleet-run|fleet-baseline|deploy-system|setup-conductor|audit-pack-drift)\.sh\b')),
     ('private-host', re.compile(r'\b[\w-]+(?:\.[\w-]+)*\.(?:lan|local|internal|home\.arpa)\b(?!\.)')),
 ]
+
+
+class Unparsed(Exception):
+    """A diff whose added lines name no file this check could read: refuse rather than pass them unread."""
 
 
 def norm(s):
@@ -79,7 +101,12 @@ def key(kind, text):
 
 
 def git(*args):
-    return subprocess.run(['git', *args], cwd=ROOT, capture_output=True, check=True).stdout
+    return subprocess.run(['git', *GIT, *args], cwd=ROOT, capture_output=True, check=True).stdout
+
+
+def paths_of(out):
+    """A NUL-separated list of paths (git's -z), which git prints unquoted."""
+    return [p for p in out.decode('utf-8', errors='replace').split('\0') if p]
 
 
 def load_names():
@@ -101,6 +128,21 @@ def matches(line, names_re):
     if names_re:
         found += [('name', m.group(1)) for m in names_re.finditer(line)]
     return found
+
+
+def lock_line(text):
+    """A lockfile line as read: all but an integrity hash, whose base64 may hold any short word. A
+    lockfile made against a private registry names its host in every `resolved` URL."""
+    return None if re.match(r'\s*"integrity"\s*:', text) else text
+
+
+def allow_comment(text):
+    """An allow line as read: its comment, which is free text; the hash before it is a hash."""
+    return text.split('#', 1)[1] if '#' in text else None
+
+
+# What is read of a file's line, for the files read only in part.
+VIEWS = {'package-lock.json': lock_line, 'tools/dev/private-check.allow': allow_comment}
 
 
 # --------------------------------------------------------------------------------------------
@@ -145,18 +187,50 @@ def blob(rev):
 
 
 def changed(*args):
-    return git('diff', '--name-only', '--no-renames', '--diff-filter=AM', *args).decode('utf-8', errors='replace').split('\n')
+    return paths_of(git('diff', '--name-only', '-z', '--no-renames', '--diff-filter=AM', *args))
+
+
+def unquote(name):
+    """A path as a diff's header prints it: in double quotes, with C escapes and its bytes above
+    0x7f in octal, when it holds a character git quotes; and followed by a tab when it holds a space."""
+    if name.endswith('\t'):
+        name = name[:-1]
+    if len(name) < 2 or name[0] != '"' or name[-1] != '"':
+        return name
+    body, out, i = name[1:-1], bytearray(), 0
+    while i < len(body):
+        c = body[i]
+        if c == '\\' and body[i + 1:i + 2] in ESCAPES:
+            out.append(ESCAPES[body[i + 1]])
+            i += 2
+        elif c == '\\' and re.match(r'[0-7]{3}', body[i + 1:i + 4]):
+            out.append(int(body[i + 1:i + 4], 8))
+            i += 4
+        else:
+            out += c.encode('utf-8')
+            i += 1
+    return out.decode('utf-8', errors='replace')
 
 
 def added_lines(diff):
-    path, line = None, 0
+    """Each added line. A `+++ ` line is a header only between a `diff ` line and the first hunk, so
+    an added line that starts with two pluses is read as one."""
+    path, name, line, header = None, None, 0, False
     for raw in diff.decode('utf-8', errors='replace').splitlines():
-        if raw.startswith('+++ '):
-            path = raw[6:] if raw.startswith('+++ b/') else None
+        if raw.startswith('diff '):
+            path, name, header = None, None, True
+        elif header and raw.startswith('+++ '):
+            name = unquote(raw[4:])
+            path = name[2:] if name.startswith('b/') else None
         elif raw.startswith('@@'):
+            header = False
             m = re.search(r'\+(\d+)', raw)
             line = int(m.group(1)) if m else 0
-        elif raw.startswith('+') and not raw.startswith('+++'):
+        elif header or raw.startswith('\\'):
+            continue
+        elif raw.startswith('+'):
+            if path is None:
+                raise Unparsed(f'a diff has added lines under a file it names as {name!r}')
             if checked(path):
                 yield path, line, raw[1:]
             line += 1
@@ -169,16 +243,33 @@ def whole_files(paths):
         if not checked(p):
             continue
         try:
-            text = io.open(os.path.join(ROOT, p), encoding='utf-8').read()
-        except (OSError, UnicodeDecodeError):
+            # Text that is not UTF-8 is read with its stray bytes replaced, as a diff is (Foundry
+            # review #8: it was skipped).
+            text = io.open(os.path.join(ROOT, p), encoding='utf-8', errors='replace').read()
+        except OSError:
             continue
         for i, l in enumerate(text.splitlines(), 1):
             yield p, i, l
 
 
+def identity(where, name, email):
+    """A name and an email as a commit or a tag publishes them (Foundry review #8: they were not read).
+    A commit made where user.email is unset carries git's guess, the login at the machine's host name:
+    the name and the part after the @ are read in full. The part before it is read for the patterns
+    only (USER_PART): it is the committer's own choice, and the maintainer's own address holds one of
+    the private names."""
+    user, _, host = email.rpartition('@')
+    yield where, None, f'{name} <{host}>'
+    if user:
+        yield f'{USER_PART} {where}', None, user
+
+
 def messages(revs):
+    """Each commit's message, and its author and committer."""
     for rev in revs:
-        body = git('log', '-1', '--format=%B', rev).decode('utf-8', errors='replace')
+        an, ae, cn, ce, body = git('log', '-1', '--format=%an%x00%ae%x00%cn%x00%ce%x00%B', rev).decode('utf-8', errors='replace').split('\0', 4)
+        yield from identity(f'(author {rev[:7]})', an, ae)
+        yield from identity(f'(committer {rev[:7]})', cn, ce)
         for i, l in enumerate(body.splitlines(), 1):
             yield f'(message {rev[:7]})', i, l
 
@@ -192,9 +283,16 @@ def annotation(sha):
 
 
 def tag_messages(tags):
-    """Each annotated tag's message, from (name, tag object) pairs. A tag's message is as public
-    as a commit's, and the commits a push sends do not hold it."""
+    """Each annotated tag's message, from (name, tag object) pairs, and its header's name and
+    tagger. A tag's message is as public as a commit's, and the commits a push sends do not hold it."""
     for name, sha in tags:
+        head = git('cat-file', 'tag', sha).decode('utf-8', errors='replace').partition('\n\n')[0]
+        for l in head.splitlines():
+            tagger = re.match(r'tagger (.*?) <([^>]*)>', l)
+            if tagger:
+                yield from identity(f'(tagger {name})', tagger.group(1), tagger.group(2))
+            elif l.startswith('tag '):
+                yield f'(tag {name} header)', None, l[4:]
         for i, l in enumerate(annotation(sha), 1):
             yield f'(tag {name})', i, l
 
@@ -207,11 +305,17 @@ def annotated_tags():
     return [(ref[len('refs/tags/'):], sha) for kind, sha, ref in refs if kind == 'tag']
 
 
+def ref_names(names):
+    """Each ref's name: a branch or a tag named after a host publishes it."""
+    for n in names:
+        yield f'(ref {n})', None, n
+
+
 def from_commits(revs):
     for rev in revs:
-        yield from added_lines(git('show', '--format=', '-U0', '--no-color', '--no-ext-diff', rev))
-        names = git('show', '--format=', '--name-only', '--no-renames', '--diff-filter=AM', rev)
-        yield from files_of(names.decode('utf-8', errors='replace').split('\n'), blob(rev))
+        yield from added_lines(git('show', '--format=', *DIFF, rev))
+        names = git('show', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=AM', rev)
+        yield from files_of(paths_of(names), blob(rev))
     yield from messages(revs)
 
 
@@ -220,14 +324,16 @@ def unpushed():
 
 
 def pre_push(stdin):
-    """The commits a push sends, and the annotated tags among its refs as (name, tag object). A
-    release tag is pushed after its commit is on the remote, so its message is all it adds."""
-    revs, tags = [], []
+    """The commits a push sends, the annotated tags among its refs as (name, tag object), and its
+    refs' names, local and remote. A release tag is pushed after its commit is on the remote, so
+    its message and its name are all it adds."""
+    revs, tags, refs = [], [], []
     for line in stdin.splitlines():
         parts = line.split()
         if len(parts) != 4 or set(parts[1]) == {'0'}:
             continue
         local, remote = parts[1], parts[3]
+        refs += [parts[0], parts[2]]
         if git('cat-file', '-t', local).decode().strip() == 'tag':
             tags.append((re.sub(r'^refs/tags/', '', parts[2]), local))
         rng = [local, '--not', '--remotes'] if set(remote) == {'0'} else [f'{remote}..{local}']
@@ -235,32 +341,33 @@ def pre_push(stdin):
             revs += git('rev-list', '--reverse', *rng).decode().split()
         except subprocess.CalledProcessError:
             revs += git('rev-list', '--reverse', local, '--not', '--remotes').decode().split()
-    return revs, tags
+    return revs, tags, refs
 
 
 def lines_for(mode, arg):
     if mode == '--staged':
-        staged = added_lines(git('diff', '--cached', '-U0', '--no-color', '--no-ext-diff'))
+        staged = added_lines(git('diff', '--cached', *DIFF))
         return (x for gen in (staged, files_of(changed('--cached'), blob(''))) for x in gen)
     if mode == '--worktree':
-        tracked = added_lines(git('diff', 'HEAD', '-U0', '--no-color', '--no-ext-diff'))
-        others = git('ls-files', '--others', '--exclude-standard').decode().split('\n')
+        tracked = added_lines(git('diff', 'HEAD', *DIFF))
+        others = paths_of(git('ls-files', '-z', '--others', '--exclude-standard'))
         untracked = whole_files(others)
         return (x for gen in (tracked, untracked, files_of(changed('HEAD') + others, disk)) for x in gen)
     if mode == '--unpushed':
         return from_commits(unpushed())
     if mode == '--pre-push':
-        revs, tags = pre_push(sys.stdin.read())
-        return (x for gen in (from_commits(revs), tag_messages(tags)) for x in gen)
+        revs, tags, refs = pre_push(sys.stdin.read())
+        return (x for gen in (from_commits(revs), tag_messages(tags), ref_names(refs)) for x in gen)
     if mode == '--text':
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
         # A commit message file: git's own comment lines are not part of it.
         return (('(text)', i, l) for i, l in enumerate(text.splitlines(), 1) if not l.startswith('#'))
     if mode == '--all':
-        tracked = git('ls-files').decode().split('\n')
+        tracked = paths_of(git('ls-files', '-z'))
         files = whole_files(tracked)
         commits = messages(git('rev-list', 'HEAD').decode().split())
-        return (x for gen in (files, files_of(tracked, disk), commits, tag_messages(annotated_tags())) for x in gen)
+        refs = git('for-each-ref', '--format=%(refname)').decode('utf-8', errors='replace').split()
+        return (x for gen in (files, files_of(tracked, disk), commits, tag_messages(annotated_tags()), ref_names(refs)) for x in gen)
     raise SystemExit(__doc__)
 
 
@@ -281,7 +388,16 @@ def main(argv):
     hits = []
     seen = set()
     for where, line, text in lines_for(mode, arg):
+        view = VIEWS.get(where)
+        if view:
+            text = view(text)
+            if text is None:
+                continue
         found = matches(text, names_re)
+        if where == SELF and text.rstrip().endswith(OWN):
+            found = [f for f in found if f[0] == 'name']
+        if where.startswith(USER_PART):
+            found = [f for f in found if f[0] != 'name']
         if where == '(path)' and COMPILED.search(text):
             found.append(('compiled', text))
         for kind, m in found:
@@ -306,4 +422,7 @@ if __name__ == '__main__':
         sys.exit(main(sys.argv))
     except subprocess.CalledProcessError as err:
         print(f'private-check: git failed ({err}); refusing to pass unchecked', file=sys.stderr)
+        sys.exit(2)
+    except Unparsed as err:
+        print(f'private-check: {err}; refusing to pass unchecked', file=sys.stderr)
         sys.exit(2)

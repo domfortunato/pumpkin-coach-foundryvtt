@@ -15,7 +15,7 @@
  */
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, LEVEL_HEART } from '../system-fields.mjs'
-import { diceUpdate, healed, heartKeys, heartSources, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
+import { diceUpdate, healed, heartKeys, heartSources, mealOf, restPatch, selfCareOn, spendPatch, unspentOf } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
@@ -24,7 +24,7 @@ import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { spoilGoodies } from './goodies.mjs'
 import { withUndo } from '../chat/undo.mjs'
-import { WOUND_EFFECTS, woundsView } from './damage.mjs'
+import { WOUND_EFFECTS, woundNames, woundsQueue } from './damage.mjs'
 import { needsHomely, restEnds } from './damage-rules.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -46,17 +46,18 @@ const homelyBox = actor => needsHomely(WOUND_EFFECTS, actor._source.system.wound
 
 /**
  * What a Rest or Picnic ends of her wounds (damage-rules.mjs restEnds): the update's part (her list
- * kept, the Ailments ended) and the ended wounds' names, the GM's table's, for the card.
+ * kept, the Ailments ended) and, for the card, each ended wound's row and the GM's table's name for
+ * it, '' for a row the table lacks, which each reader names in their own words (roll-cards.mjs;
+ * Foundry review #8: the poster's words were kept). Read and written in her wounds queue
+ * (damage.mjs woundsQueue), so a Wounded roll landing meanwhile is not lost.
  */
 const woundsEnded = (actor, kind, homely = false) => {
   const wounds = actor._source.system.wounds ?? []
   const { kept, ended, ailments } = restEnds({ effects: WOUND_EFFECTS, wounds, kind, homely })
   if (!ended.length) return { patch: {}, names: [] }
-  const named = woundsView(actor)
-  const names = ended.map(row => named.find(w => w.row === row)?.name ?? String(row))
   return {
     patch: { 'system.wounds': kept, ...Object.fromEntries(ailments.map(k => [`system.ailments.${k}`, false])) },
-    names
+    names: woundNames(ended)
   }
 }
 
@@ -109,7 +110,8 @@ export const restPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return hpQueue(actor, () => withUndo(async () => {
+  // Her Heart Points queue, then her wounds queue for the wounds it ends (damage.mjs woundsQueue).
+  return hpQueue(actor, () => woundsQueue(actor, () => withUndo(async () => {
     const sys = actor.system
     const hp = Number(sys.hp?.value) || 0
     const max = Number(sys.hp?.max) || 0
@@ -131,9 +133,11 @@ export const restPrincess = async (actor, { from } = {}) => {
     const meal = await eatMeal(actor)
     // The goodies she holds lose their potency (goodies.mjs).
     const spoiled = await spoilGoodies(actor)
-    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, woundsEnded: wounds.names, spoiled: spoiled.length })
+    // `care`: whether the world plays with Self-Care Dice, so the card's kept line names only the Bonus
+    // Die when it does not (Foundry review #8).
+    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, care: selfCareOn(), meal, ailments, woundsEnded: wounds.names, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
-  }))
+  })))
 }
 
 /**
@@ -159,7 +163,7 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     from
   })
   if (!answer) return null
-  return hpQueue(actor, () => withUndo(async () => {
+  return hpQueue(actor, () => woundsQueue(actor, () => withUndo(async () => {
     const sys = actor.system
     const left = unspentOf(sys.heartDice, heartKeys(actor))
     const dice = Math.max(0, Math.min(left, Math.round(Number(answer.dice) || 0)))
@@ -181,5 +185,5 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     if (roll) await postRollCard(actor, roll, 'picnic', data, { roll: { kind: 'picnic', dice } })
     else await postCardMessage(actor, 'picnic', data)
     return { dice, hp: now, meal }
-  }))
+  })))
 }

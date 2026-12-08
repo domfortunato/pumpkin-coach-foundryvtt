@@ -57,6 +57,31 @@ export const fitZone = (zone, steps) => {
   return steps.at(-1)
 }
 
+/** The name's sizes on the print page, in points: the stylesheet's, and the smallest it is fitted down to. */
+export const NAME_FIT = { max: 22, min: 14, step: 0.5 }
+
+/**
+ * Fit a one-line text to its box's width (the print page's name; the user, 2026-12-07: a long name had
+ * pushed the whole page past the paper's edge): its font size in points, stepped down from `max` while
+ * the text runs past the box, to `min` at most, where its ellipsis shows. The size kept.
+ */
+export const fitLine = (el, { max, min, step = 0.5 } = NAME_FIT) => {
+  if (!el) return null
+  let size = max
+  el.style.fontSize = `${size}pt`
+  while (size > min && el.scrollWidth > el.clientWidth + 1) {
+    size = Math.max(min, size - step)
+    el.style.fontSize = `${size}pt`
+  }
+  return size
+}
+
+/**
+ * A thing's uses as the paper starts them: full. The printed sheet is one to play from, not her state
+ * now (the user, 2026-12-07), so its dice, Ailments and Trauma print unticked and her Heart Points full too.
+ */
+export const fullUses = uses => (uses ? { ...uses, value: uses.max } : null)
+
 /** Her portrait: the actor's picture unless it is Foundry's blank one, then the prototype token's, else none. */
 export const portraitOf = ({ img, tokenImg, blank } = {}) => {
   const real = src => (src && src !== blank ? src : '')

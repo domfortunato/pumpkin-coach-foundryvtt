@@ -26,12 +26,16 @@
 // her player has no level select, and a level the player sends is refused. The welcome's marks and links
 // read on the parchment and its marks follow the core book's path. A fall to 0 Heart Points posts one
 // Wounded prompt; only her owner rolls it, once; the wound is listed, a Rest ends it, its cross takes it
-// off. Her dice, what spends
+// off, and a cross takes the wound it was drawn for; with Damage and Wounds off the prompt has no Roll and
+// none is made. The print page prints her fresh (nothing ticked, Heart Points and uses full), no wider than
+// its paper, a long name fitted; words typed in an open editor survive an outside update's redraw, on her
+// sheet and an NPC's, and the HP + button keeps the focus through one. Her dice, what spends
 // them and gives them back, damage and Heart Dice help are dev:dice's (e2e-dice.mjs). Settings it changes are
 // put back as they were found. Counts and the system's own markup only.
 import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until, withDice } from './lib.mjs'
 
-const p = probe('dev:sheet', { watchdogMs: 300000 })
+// Five minutes and two more since review #8's checks (the print page, typing kept, focus, wounds).
+const p = probe('dev:sheet', { watchdogMs: 420000 })
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -161,6 +165,8 @@ try {
       })(),
       looksOffPurse: !el.querySelector('.pc-tab-purse prose-mirror[name="system.appearance"]'),
       heartTip: el.querySelector('.pc-head .pc-heart-dice .pc-dice-title')?.dataset.pcTip ?? null,
+      // The tip names Self-Care dice only while the world plays with them (the self-care setting).
+      heartTipWant: game.settings.get('pumpkin-coach', 'self-care') === false ? 'heartDiceNoCare' : 'heartDice',
       noHeartHint: !el.querySelector('.pc-heart-hint'),
       heartOneLine: (() => {
         const box = q => el.querySelector(`.pc-head .pc-heart-dice ${q}`)?.getBoundingClientRect()
@@ -196,7 +202,7 @@ try {
   p.check(layout.hpTip, "the Heart Points bar's tip (what they are) comes from the GM's Heart Points table", layout.hpTip)
   p.check(layout.text === '15px' && layout.label === '20px' && layout.labelVariant === 'normal' && layout.virtueName === '34px', "the type is the system's 15px, with 20px labels (no small caps) and 34px Virtue names", layout)
   p.check(layout.heartInHead && layout.heartBoxes === layout.heartWant && layout.hearts >= layout.heartWant && layout.heartEmblem === 1 && layout.heartRoll, 'the Heart Dice sit in the head under Pronouns: a heart before the title, a d4 for each die she has, and their roll', layout)
-  p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === 'heartDice' && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
+  p.check(layout.looksInHead && layout.looksOffPurse && layout.heartTip === layout.heartTipWant && layout.noHeartHint, "her appearance sits in the head between Pronouns and the Heart Dice, not on the Purse, and the Heart Dice say their rule in the title's tooltip", layout)
   p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
   p.check(layout.heartOneLine, 'the Heart Dice are the title and Roll on one line, over the dice in their groups', layout.heartOneLine)
   p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0 && layout.levelSelect === 1, "the bar says Heart Points whole, the slots line is gone, and the head's one select is the GM's level", layout)
@@ -1189,7 +1195,8 @@ try {
     }
   }, null, { timeout: 8000 })
   // Its status marks and its links read on the parchment: at least 4.5:1 against the paper's average
-  // colour, a mark's own tint laid over it (core's notification colours on it had been 1.0 to 1.7:1).
+  // colour, every tint between it and the paper laid over it in turn (core's notification colours on it
+  // had been 1.0 to 1.7:1).
   const legible = await page.evaluate(() => {
     const w = foundry.applications.instances.get('pumpkin-coach-welcome')
     if (!w?.rendered) return null
@@ -1201,7 +1208,20 @@ try {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return Math.round((x + 0.05) / (y + 0.05) * 10) / 10 }
-    const of = el => { const c = getComputedStyle(el); const ground = over(rgba(c.backgroundColor), paper); return ratio(over(rgba(c.color), ground), ground) }
+    // The ground under an element: the element's own background and each ancestor's, up to the window or
+    // to the box that draws a picture (the parchment), composed over the paper's average from the
+    // outermost in, so a mark inside a tinted box is measured on both tints (Foundry review #8: the
+    // mark's own tint alone had been measured).
+    const groundOf = el => {
+      const tints = []
+      for (let n = el; n && n !== w.element; n = n.parentElement) {
+        const c = getComputedStyle(n)
+        if (c.backgroundImage !== 'none') break
+        tints.push(rgba(c.backgroundColor))
+      }
+      return tints.reverse().reduce((bg, fg) => over(fg, bg), paper)
+    }
+    const of = el => { const ground = groundOf(el); return ratio(over(rgba(getComputedStyle(el).color), ground), ground) }
     return {
       marks: [...w.element.querySelectorAll('.pc-steps-list .pc-status')].map(of),
       links: [...w.element.querySelectorAll('a[href]:not(.pc-buy)')].map(of)
@@ -1434,6 +1454,153 @@ try {
   p.check(print.mm >= 255 && print.mm <= 262 && !print.overflow, 'the print page is one 261 mm sheet and nothing runs past it', { mm: print.mm, overflow: print.overflow })
   p.check(print.fitted, "the Gift's lines are fitted to its box, or what is cut is marked", { fitted: print.fitted })
 
+  // The print page is one to play from, not her state now (print.mjs, print-layout.mjs; the user,
+  // 2026-12-07; Foundry review #8, where only its height was measured and a page wider than the paper got
+  // through). A throwaway Princess, her things taken out but one with uses below its most, her Heart Dice,
+  // Gift Dice, an Ailment and a Trauma box ticked and her Heart Points below her most. Her page is no wider
+  // than its paper, its one grid column within it; nothing prints ticked; her Heart Points print full, and
+  // the thing's uses; her abilities above her level are greyed and the rest not; the level and Talents
+  // lines are 12.5pt. Then a name of about sixty letters: fitted to its line between 14 and 22pt, the page
+  // no wider.
+  const printId = await rolledPrincess(p, page, 'printed')
+  if (!printId) throw new Error('the generator made no Princess to print')
+  const spice = `${PROBE_TAG} Spice tin`
+  const printSetUp = await page.evaluate(async ({ aid, spice }) => {
+    const a = game.actors.get(aid)
+    // The purse's rows are capped: with her own things gone, the probe's thing is surely on the page.
+    await a.deleteEmbeddedDocuments('Item', a.items.filter(i => i.type !== 'feature').map(i => i.id))
+    const s = a._source.system
+    const first = o => Object.keys(o ?? {})[0]
+    const patch = { 'system.hp.max': 6, 'system.hp.value': 3, 'system.ailments.weary': true }
+    for (const group of ['heartDice', 'giftDice', 'trauma']) if (first(s[group])) patch[`system.${group}.${first(s[group])}`] = true
+    await a.update(patch, { pcSilent: true })
+    await a.createEmbeddedDocuments('Item', [{ name: spice, type: 'item', flags: { 'pumpkin-coach': { uses: { value: 1, max: 4 } } } }], { pcSilent: true })
+    // Core's update writes the document's _id into the object it is given: only the system's keys are ticks.
+    return { ticked: Object.keys(patch).filter(k => k.startsWith('system.') && !k.startsWith('system.hp')).length, hp: a.system.hp.value, max: a.system.hp.max, name: a.name }
+  }, { aid: printId, spice })
+  const printRead = () => page.evaluate(async ({ aid, spice, js }) => {
+    const win = window.open('', '_blank')
+    if (!win) return { opened: false }
+    try {
+      const a = game.actors.get(aid)
+      await game.pumpkinCoach.buildPrintPage(win, a)
+      const d = win.document
+      const cs = el => win.getComputedStyle(el)
+      const box = d.querySelector('.sheet')
+      const h1 = d.querySelector('h1')
+      const level = Number(a.system.level?.value) || 1
+      const special = (await (await import(js)).printContext(a)).gift?.special ?? []
+      const abilities = [...d.querySelectorAll('.gift .ability')].filter(el => el.querySelector('.an .lv'))
+      const row = [...d.querySelectorAll('.purse .item')].find(el => el.querySelector('.nm')?.textContent.trim() === spice)
+      const flat = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? null
+      return {
+        opened: true,
+        wide: box ? box.scrollWidth > box.clientWidth + 1 : true,
+        column: box ? parseFloat(cs(box).gridTemplateColumns) <= box.clientWidth + 1 : false,
+        namePt: h1 ? Math.round(parseFloat(cs(h1).fontSize) * 0.75 * 100) / 100 : null,
+        on: d.querySelectorAll('.box.on').length,
+        hp: flat(d.querySelector('.strip .cell .val')),
+        uses: flat(row?.querySelectorAll('.num')[1]),
+        abilities: abilities.length === special.length && special.length > 0,
+        locked: abilities.filter(el => el.classList.contains('locked')).length,
+        // Her level as the Gifts page reads it (gift-view.mjs: an ability above it is not unlocked).
+        lockedWant: special.filter(s => !s.unlocked).length,
+        lockedRight: abilities.every((el, i) => el.classList.contains('locked') === (special[i]?.unlocked === false)),
+        grey: abilities.filter(el => el.classList.contains('locked')).every(el => cs(el).color === 'rgb(166, 166, 166)'),
+        plain: abilities.filter(el => !el.classList.contains('locked')).every(el => cs(el).color !== 'rgb(166, 166, 166)'),
+        level,
+        lines: [...d.querySelectorAll('.line')].map(el => Math.round(parseFloat(cs(el).fontSize) * 100) / 100)
+      }
+    } finally { win.close() }
+  }, { aid: printId, spice, js: systemScript('sheet/print.mjs') })
+  const paper = await printRead()
+  p.check(paper.opened && !paper.wide && paper.column && paper.namePt >= 14 && paper.namePt <= 22,
+    'the print page is no wider than its paper, its grid column within it, and her name between 14 and 22pt', paper)
+  p.check(printSetUp.ticked === 4 && printSetUp.hp < printSetUp.max && paper.on === 0, 'with her dice, an Ailment and a Trauma box ticked, the print page prints no box ticked', { ticked: printSetUp.ticked, on: paper.on })
+  p.check(paper.hp === `${printSetUp.max} / ${printSetUp.max}`, 'with her Heart Points below her most, the print page prints them full', { hp: paper.hp, max: printSetUp.max })
+  p.check(paper.uses === '4/4', "a thing's uses print full, though fewer are left", { uses: paper.uses })
+  p.check(paper.abilities && paper.lockedRight && paper.locked === paper.lockedWant && (paper.lockedWant > 0 || paper.level >= 4) && paper.grey && paper.plain,
+    'her Gift abilities above her level print greyed (#a6a6a6), and those at or below it do not', { abilities: paper.abilities, locked: paper.locked, lockedWant: paper.lockedWant, level: paper.level, grey: paper.grey, plain: paper.plain })
+  p.check(paper.lines.length >= 1 && paper.lines.every(px => Math.abs(px - 16.67) < 0.05), 'the level and Talents lines are 12.5pt', paper.lines)
+  await page.evaluate((aid) => game.actors.get(aid).update({ name: `${game.actors.get(aid).name} Marmalade-Crumpet of the Lower Pantry Shelves` }, { pcSilent: true }), printId)
+  const longPaper = await printRead()
+  await page.evaluate(({ aid, name }) => game.actors.get(aid).update({ name }, { pcSilent: true }), { aid: printId, name: printSetUp.name })
+  p.check(longPaper.opened && !longPaper.wide && longPaper.column && longPaper.namePt >= 14 && longPaper.namePt <= 22,
+    'with a name of about sixty letters the print page is no wider than its paper, the name fitted between 14 and 22pt', { wide: longPaper.wide, column: longPaper.column, namePt: longPaper.namePt })
+
+  // Typing in an open editor survives a redraw the form did not make (prose-drafts.mjs; Foundry review #8):
+  // an editor opened and typed in, never saved, then her Heart Points' most changed by an update from the
+  // page. The typed words are stored in that field alone, and the editor drawn again shows them. On her
+  // Story page, and on an NPC's notes (the plain sheet). The field and the number are put back.
+  const typedWords = 'kettle whistles twice'
+  const proseKept = async (aid, tab) => {
+    const opened = await page.evaluate(async ({ aid, tab }) => {
+      const a = game.actors.get(aid)
+      await a.sheet.render({ force: true })
+      if (tab) a.sheet.changeTab(tab, 'primary')
+      const editor = await globalThis.__pcUntil(() => a.sheet.element?.querySelector(`${tab ? `.pc-tab-${tab}.active ` : ''}prose-mirror[name]`), 8000)
+      if (!editor) return null
+      editor.__pcOld = true
+      editor.open = true
+      const ready = await globalThis.__pcUntil(() => editor.querySelector('.ProseMirror[contenteditable="true"]'), 8000)
+      return { name: editor.name, ready: Boolean(ready), stored: String(foundry.utils.getProperty(a._source, editor.name) ?? '') }
+    }, { aid, tab })
+    if (!opened?.ready) return { opened }
+    const area = page.locator(`[id*="${aid}"] prose-mirror[name="${opened.name}"] .ProseMirror`).first()
+    await area.click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type(` ${typedWords}`)
+    const out = await page.evaluate(async ({ aid, name, words }) => {
+      const a = game.actors.get(aid)
+      const field = () => String(foundry.utils.getProperty(a._source, name) ?? '')
+      const typed = a.sheet.element?.querySelector(`prose-mirror[name="${name}"]`)?.value?.includes(words) === true
+      const unsaved = !field().includes(words)
+      const max = Number(a.system.hp.max) || 0
+      await a.update({ 'system.hp.max': max + 1 }, { pcSilent: true })
+      const drawn = await globalThis.__pcUntil(() => {
+        const ed = a.sheet.element?.querySelector(`prose-mirror[name="${name}"]`)
+        return ed && !ed.__pcOld && field().includes(words) && ed.value.includes(words) ? ed : null
+      }, 8000)
+      const r = { typed, unsaved, stored: field().includes(words), shown: Boolean(drawn) }
+      await a.sheet.close({ animate: false })
+      await a.update({ 'system.hp.max': max }, { pcSilent: true })
+      return r
+    }, { aid, name: opened.name, words: typedWords })
+    await page.evaluate(({ aid, name, was }) => game.actors.get(aid).update({ [name]: was }, { pcSilent: true }), { aid, name: opened.name, was: opened.stored })
+    return { field: opened.name, ...out }
+  }
+  const storyKept = await proseKept(id, 'story')
+  p.check(storyKept.typed && storyKept.unsaved && storyKept.stored && storyKept.shown,
+    'words typed in her open Story editor and not saved are kept through a redraw from an outside update: stored in their field, and shown in the editor drawn again', storyKept)
+  const proseNpc = await page.evaluate(async (tag) => (await foundry.documents.Actor.create({ name: `${tag} kettle npc`, type: 'npc', system: { notes: '<p>A cook with a ladle.</p>' } }))?.id ?? null, PROBE_TAG)
+  if (proseNpc) p.cleanup(() => page.evaluate((i) => game.actors.get(i)?.delete(), proseNpc))
+  const notesKept = proseNpc ? await proseKept(proseNpc, null) : { npc: false }
+  p.check(notesKept.field === 'system.notes' && notesKept.typed && notesKept.unsaved && notesKept.stored && notesKept.shown,
+    "words typed in an NPC's open notes editor and not saved are kept the same way on the plain sheet", notesKept)
+
+  // A stepper keeps the keyboard's focus through a redraw (the ids on the sheet's steppers; Foundry review
+  // #8): the HP + button focused, then her Heart Points' most changed by an update from the page. The button
+  // drawn again has the focus (core gives it back by id).
+  const focusKept = await page.evaluate(async (aid) => {
+    const a = game.actors.get(aid)
+    await a.sheet.render({ force: true })
+    a.sheet.changeTab('virtues', 'primary')
+    const pick = () => a.sheet.element?.querySelector('.pc-hp button.pc-hp-step[data-step="1"]')
+    const up = await globalThis.__pcUntil(pick, 8000)
+    if (!up) return null
+    up.focus()
+    up.__pcOld = true
+    const out = { id: up.id, focused: document.activeElement === up }
+    const max = Number(a.system.hp.max) || 0
+    await a.update({ 'system.hp.max': max + 1 }, { pcSilent: true })
+    out.redrawn = Boolean(await globalThis.__pcUntil(() => pick() && !pick().__pcOld, 5000))
+    out.kept = Boolean(await globalThis.__pcUntil(() => document.activeElement === pick() && !pick().__pcOld, 2000))
+    await a.update({ 'system.hp.max': max }, { pcSilent: true })
+    return out
+  }, id)
+  p.check(Boolean(focusKept) && focusKept.id.length > 0 && focusKept.focused && focusKept.redrawn && focusKept.kept,
+    'the HP + button, focused, keeps the focus when an outside update draws the sheet again', focusKept)
+
   // An Observer: the sheet, without the owner's dice and tests.
   const other = await p.pageAs(viewer.name)
   await other.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), id)
@@ -1457,7 +1624,8 @@ try {
   // Ailment; the list's cross takes a wound off. The throwaway is the probe player's own.
   await forceSetting(p, page, 'damage', true)
   const damageJs = systemScript('sheet/damage.mjs')
-  const promptsFor = (pg, aid) => pg.evaluate((aid) => game.messages.filter(m => m.visible && m.getFlag('pumpkin-coach', 'woundPrompt') === aid).map(m => m.id), aid)
+  // A prompt's flag names her by her uuid, or by her id as it did first: either is taken here.
+  const promptsFor = (pg, aid) => pg.evaluate((aid) => game.messages.filter(m => m.visible && [aid, game.actors.get(aid)?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt'))).map(m => m.id), aid)
   const hurtId = await rolledPrincess(p, page, 'wounds', { owner: viewer.id })
   if (!hurtId) throw new Error('the generator made no Princess to wound')
   const fell = await page.evaluate(async (aid) => {
@@ -1471,36 +1639,76 @@ try {
     await a.sheet.close({ animate: false })
     return { hp: a.system.hp.value, owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true, chip: Boolean(chip) }
   }, hurtId)
-  await until(page, (aid) => game.messages.some(m => m.getFlag('pumpkin-coach', 'woundPrompt') === aid), hurtId, { timeout: 8000 })
+  await until(page, (aid) => game.messages.some(m => [aid, game.actors.get(aid)?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt'))), hurtId, { timeout: 8000 })
   await page.waitForTimeout(scaled(800))
   const fellPrompts = (await promptsFor(page, hurtId)).length
   p.check(fell.hp === 0 && fell.owed && fell.chip && fellPrompts === 1,
     'a step of her bar to 0 owes a Wounded roll: one prompt is posted, however many clients watch her, and her sheet shows the Roll', { ...fell, prompts: fellPrompts })
 
-  // The watcher: the GM drops the Princess the probe player only observes to 0.
-  const watchedHp = await page.evaluate(async (aid) => {
+  // With Damage and Wounds off, the roll owed is not made (damage.mjs bindWoundPrompt and rollWounded;
+  // Foundry review #8: the prompt's Roll still marked a wound): her prompt is drawn with no Roll button,
+  // in the GM's log too once the switch has drawn the cards again, and rollWounded gives null with the
+  // roll still owed. The switch is turned back on at once (and put back however the probe ends).
+  const promptDrawn = async (aid) => {
+    const a = game.actors.get(aid)
+    const m = game.messages.find(m => [aid, a?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt')))
+    if (!m) return null
+    const html = await m.renderHTML()
+    const li = document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
+    return { roll: Boolean(html?.querySelector('button.pc-wound-roll')), logged: li ? Boolean(li.querySelector('button.pc-wound-roll')) : null }
+  }
+  const onDrawn = await page.evaluate(promptDrawn, hurtId)
+  await forceSetting(p, page, 'damage', false)
+  const offDrawn = await until(page, async (aid) => {
+    const a = game.actors.get(aid)
+    const m = game.messages.find(m => [aid, a?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt')))
+    if (!m) return null
+    const html = await m.renderHTML()
+    const li = document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
+    const out = { roll: Boolean(html?.querySelector('button.pc-wound-roll')), logged: li ? Boolean(li.querySelector('button.pc-wound-roll')) : null }
+    return !out.roll && out.logged !== true ? out : null
+  }, hurtId, { timeout: 5000 })
+  const offRoll = await page.evaluate(async ({ aid, damageJs }) => {
+    const a = game.actors.get(aid)
+    const got = await (await import(damageJs)).rollWounded(a)
+    await new Promise(resolve => setTimeout(resolve, 500))
+    return { got, owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true, wounds: a._source.system.wounds?.length ?? 0 }
+  }, { aid: hurtId, damageJs })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
+  p.check(onDrawn?.roll === true && Boolean(offDrawn) && offRoll.got === null && offRoll.owed && offRoll.wounds === 0,
+    'with Damage and Wounds off, her Wounded prompt is drawn with no Roll button, and a roll asked for gives nothing and leaves it owed', { on: onDrawn, off: offDrawn, ...offRoll })
+
+  // The watcher: the GM drops the Princess the probe player only observes to 0. The prompt is posted
+  // after that write, by the GM tab's updateActor hook (main.mjs), so the GM waits for it and names it,
+  // and the watcher's client is asked about that very message once it has had time to arrive (Foundry
+  // review #8: a count taken at once was 0 whoever the prompt went to).
+  const watchedFall = await page.evaluate(async (aid) => {
     const a = game.actors.get(aid)
     const was = Number(a.system.hp.value) || 0
+    const before = game.messages.map(m => m.id)
     await a.update({ 'system.hp.value': 1 })
     await a.update({ 'system.hp.value': 0 })
-    return was
+    return { was, before }
   }, id)
-  const refused = await other.evaluate(async ({ aid, damageJs }) => {
+  const watchedPrompt = await until(page, ({ aid, before }) => game.messages.find(m => !before.includes(m.id) &&
+    [aid, game.actors.get(aid)?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt')))?.id ?? null, { aid: id, before: watchedFall.before }, { timeout: 8000 })
+  const refused = await other.evaluate(async ({ aid, mid, damageJs, settle }) => {
     const a = game.actors.get(aid)
     await globalThis.__pcUntil(() => a.getFlag('pumpkin-coach', 'wound')?.pending === true, 8000)
-    const seen = game.messages.filter(m => m.visible && m.getFlag('pumpkin-coach', 'woundPrompt') === aid).length
+    await new Promise(resolve => setTimeout(resolve, settle))
+    const seen = { message: game.messages.get(mid)?.visible === true, drawn: Boolean(document.querySelector(`[data-message-id="${mid}"]`)) }
     const got = await (await import(damageJs)).rollWounded(a)
     await new Promise(resolve => setTimeout(resolve, 500))
     return { owner: a.isOwner, seen, got, owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true, wounds: a._source.system.wounds?.length ?? 0 }
-  }, { aid: id, damageJs })
-  await page.evaluate(({ aid, hp }) => game.actors.get(aid).update({ 'flags.pumpkin-coach.wound.pending': false, 'system.hp.value': hp }), { aid: id, hp: watchedHp })
-  p.check(!refused.owner && refused.seen === 0 && refused.got === null && refused.owed && refused.wounds === 0,
-    'a player who only observes her sees no Wounded prompt, and her roll is refused: it is still owed', refused)
+  }, { aid: id, mid: watchedPrompt, damageJs, settle: scaled(1500) })
+  await page.evaluate(({ aid, hp }) => game.actors.get(aid).update({ 'flags.pumpkin-coach.wound.pending': false, 'system.hp.value': hp }), { aid: id, hp: watchedFall.was })
+  p.check(Boolean(watchedPrompt) && !refused.owner && !refused.seen.message && !refused.seen.drawn && refused.got === null && refused.owed && refused.wounds === 0,
+    'a player who only observes her sees no Wounded prompt (the one posted for the GM is neither in her messages nor drawn), and her roll is refused: it is still owed', { prompt: Boolean(watchedPrompt), ...refused })
 
   // Her owner: the prompt's Roll on her own client, the dice forced to the fifth face of the d8.
   await until(other, (aid) => game.actors.get(aid)?.isOwner === true, hurtId, { timeout: 8000 })
   const promptId = await until(other, (aid) => {
-    const m = game.messages.find(m => m.visible && m.getFlag('pumpkin-coach', 'woundPrompt') === aid)
+    const m = game.messages.find(m => m.visible && [aid, game.actors.get(aid)?.uuid ?? aid].includes(m.getFlag('pumpkin-coach', 'woundPrompt')))
     return m && document.querySelector(`.chat-log [data-message-id="${m.id}"] button.pc-wound-roll`) ? m.id : null
   }, hurtId, { timeout: 8000 })
   const woundRoll = await withDice(other, 0.4, () => other.evaluate(async ({ aid, mid }) => {
@@ -1554,6 +1762,31 @@ try {
     return { wounds: [...(a._source.system.wounds ?? [])] }
   }, hurtId)
   p.check(JSON.stringify(crossed.wounds) === '[7]', 'the cross on a listed wound takes that one off her list', crossed)
+
+  // A cross takes off the wound it was drawn for (damage-rules.mjs woundToRemove, the cross's data-row;
+  // Foundry review #8: it took whatever wound stood at its place by then). Two rows of the GM's Wounded
+  // table, a and b, listed a, b, a: the third cross takes the third. Then the list is written as b, a with
+  // no redraw, and the cross still drawn for a, at the first place, takes a, not b.
+  const [wa, wb] = [2, 7]
+  await page.evaluate(({ aid, list }) => game.actors.get(aid).update({ 'system.wounds': list }), { aid: hurtId, list: [wa, wb, wa] })
+  const byRow = await page.evaluate(async ({ aid, wa, wb }) => {
+    const a = game.actors.get(aid)
+    await a.sheet.render({ force: true })
+    const crosses = () => [...(a.sheet.element?.querySelectorAll('.pc-wounds button.pc-wound-remove') ?? [])]
+    await globalThis.__pcUntil(() => crosses().length === 3, 8000)
+    crosses()[2]?.click()
+    await globalThis.__pcUntil(() => (a._source.system.wounds ?? []).length === 2 && crosses().length === 2, 5000)
+    const third = [...(a._source.system.wounds ?? [])]
+    // Behind the sheet's back: written with no render, so the crosses drawn still say a, b.
+    await a.update({ 'system.wounds': [wb, wa] }, { render: false })
+    const stale = crosses().map(b => Number(b.dataset.row))
+    crosses().find(b => Number(b.dataset.row) === wa)?.click()
+    await globalThis.__pcUntil(() => (a._source.system.wounds ?? []).length === 1, 5000)
+    await a.sheet.close({ animate: false })
+    return { third, stale, left: [...(a._source.system.wounds ?? [])] }
+  }, { aid: hurtId, wa, wb })
+  p.check(JSON.stringify(byRow.third) === JSON.stringify([wa, wb]) && JSON.stringify(byRow.stale) === JSON.stringify([wa, wb]) && JSON.stringify(byRow.left) === JSON.stringify([wb]),
+    'a cross takes off the wound it was drawn for: the third of a, b, a takes the third, and with the list changed to b, a since it was drawn, the cross drawn for a takes a', byRow)
 
   // The GM's starting level (data/models.mjs _preCreate, chargen/level-fields.mjs startLevelData): at 2,
   // a new Princess made with no level stands at level 2, level 2 pending. In creation mode her sheet

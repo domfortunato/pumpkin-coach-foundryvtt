@@ -11,7 +11,7 @@
  */
 import { plural } from '../i18n.mjs'
 import { partyFolder } from '../dashboard/party-folder.mjs'
-import { damageTargetGroups, targetValueOfToken } from './damage-rules.mjs'
+import { IN_COMBAT, damageTargetGroups, targetValueOfToken } from './damage-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -27,7 +27,19 @@ const tokenFacts = token => {
 }
 
 /**
- * The rows now, in their folds, and whether a scene is viewed (its tokens listed).
+ * A combatant as damageTargetGroups reads it: its token's facts; with no token (a combatant made for
+ * an actor alone), its actor's, as a linked token's would be.
+ */
+const combatantFacts = combatant => {
+  const token = combatant.token
+  if (token) return tokenFacts(token)
+  return { uuid: null, name: combatant.name, actorId: combatant.actorId, linked: true, type: combatant.actor?.type ?? null, folder: null }
+}
+
+/**
+ * The rows now, in their folds, and whether a scene is viewed (its tokens listed). The In combat fold
+ * reads the combat the tracker shows (core's game.combat), its hidden combatants too: the list is the
+ * Game Master's.
  * @returns {{scene: boolean, groups: object[]}}
  */
 export const damageTargetsNow = () => {
@@ -35,6 +47,7 @@ export const damageTargetsNow = () => {
   const groups = damageTargetGroups({
     princesses: game.actors.filter(a => a.type === 'character').map(a => ({ id: a.id, name: a.name, folder: a.folder?.id ?? null })),
     tokens: scene ? scene.tokens.contents.map(tokenFacts) : [],
+    combatants: game.combat?.turns.map(combatantFacts) ?? [],
     folders: game.folders.filter(f => f.type === 'Actor').map(f => ({ id: f.id, name: f.name, parent: f.folder?.id ?? null })),
     party: partyFolder()?.id ?? null,
     lang: game.i18n.lang,
@@ -66,8 +79,8 @@ export const damageTargetOf = value => {
   return { actor: token.actor, token: true }
 }
 
-/** A fold's name: its folder's path, or the words for actors in no folder. */
-const foldName = group => group.path ?? L('PUMPKINCOACH.Damage.NoFolder')
+/** A fold's name: In combat, its folder's path, or the words for actors in no folder. */
+const foldName = group => (group.combat ? L('PUMPKINCOACH.Damage.InCombat') : group.path ?? L('PUMPKINCOACH.Damage.NoFolder'))
 
 /** A fold's count: how many it lists, and how many of those are ticked, so a closed fold never hides a tick. */
 const foldCount = (size, ticked) => {
@@ -78,8 +91,8 @@ const foldCount = (size, ticked) => {
 /** One tick: the box, then the name after it as text (a token's row names its token, lit while hovered). */
 const rowHtml = row => `<label class="checkbox pc-damage-target"${row.token ? ` data-token="${esc(row.token)}"` : ''}><input type="checkbox" name="target" value="${esc(row.value)}"> ${esc(row.name)}</label>`
 
-/** One fold: the Party's open, the rest closed, until the Game Master opens or closes one. */
-const foldHtml = group => `<details class="pc-damage-group" data-group="${esc(group.key)}"${group.party ? ' open' : ''}>` +
+/** One fold: In combat and the Party's open, the rest closed, until the Game Master opens or closes one. */
+const foldHtml = group => `<details class="pc-damage-group" data-group="${esc(group.key)}"${group.party || group.combat ? ' open' : ''}>` +
   `<summary class="pc-label"><span class="pc-damage-group-name">${esc(foldName(group))}</span> <span class="pc-damage-group-count">${esc(foldCount(group.rows.length, 0))}</span></summary>` +
   `<div class="pc-damage-group-rows">${group.rows.map(rowHtml).join('')}</div></details>`
 
@@ -153,7 +166,19 @@ export const unlightDamageList = root => {
 }
 
 /**
- * The list's behaviour, wherever it is drawn: each fold's count follows its ticks; a token's row
+ * The values ticked, each once: a row in the In combat fold and in its folder's fold is one target,
+ * hit once (both read their boxes through this).
+ */
+export const tickedTargets = root => [...new Set([...(root?.querySelectorAll('input[name=target]:checked') ?? [])].map(box => box.value))]
+
+/** A box's twins, the same row in another fold, ticked or unticked with it. */
+const mirrorTick = (root, box) => {
+  for (const twin of root.querySelectorAll('input[name=target]')) if (twin !== box && twin.value === box.value) twin.checked = box.checked
+}
+
+/**
+ * The list's behaviour, wherever it is drawn: each fold's count follows its ticks, a row's twin in
+ * another fold (In combat and its folder's) ticked with it; a token's row
  * lights the token on the map while hovered, core's own hover as the combat tracker gives it (only
  * where core would: the token layer active, the token seen), put back after; and "Tick selected
  * tokens" ticks the rows of the tokens selected. Bound once to each list element drawn.
@@ -162,7 +187,9 @@ export const bindDamageList = root => {
   if (!root || bound.has(root)) return
   bound.add(root)
   root.addEventListener('change', event => {
-    if (event.target?.matches?.('input[name=target]')) countTicks(root)
+    if (!event.target?.matches?.('input[name=target]')) return
+    mirrorTick(root, event.target)
+    countTicks(root)
   })
   root.addEventListener('pointerover', event => {
     const uuid = event.target?.closest?.('[data-token]')?.dataset.token
@@ -182,7 +209,9 @@ export const bindDamageList = root => {
  * The list brought up to date in place (the dashboard's live Damage page): rows added, renamed, moved
  * between folds or taken off, folds added, renamed or taken off, in order. An element already in its
  * place is never moved, so ticks, focus and each fold's open state stay; a row taken off goes with its
- * tick. A new fold opens only if it is the Party's.
+ * tick. A new fold opens only if it is In combat or the Party's. A row may be in two folds (In combat
+ * and its folder's): each fold keeps its own, a row moves only between folder folds, and a row drawn
+ * anew takes its twin's tick.
  */
 export const patchDamageList = (root, { scene, groups }) => {
   const list = root?.querySelector('.pc-damage-groups')
@@ -195,10 +224,30 @@ export const patchDamageList = (root, { scene, groups }) => {
   }
   const valueOf = label => label.querySelector('input[name=target]')?.value
   const wanted = new Set(groups.flatMap(g => g.rows.map(r => r.value)))
+  const ticked = new Set(tickedTargets(list))
+  // Each value's rows as drawn, with the fold each was in.
   const labels = new Map()
   for (const label of list.querySelectorAll('label.pc-damage-target')) {
-    if (wanted.has(valueOf(label))) labels.set(valueOf(label), label)
-    else label.remove()
+    const value = valueOf(label)
+    if (!wanted.has(value)) {
+      label.remove()
+      continue
+    }
+    if (!labels.has(value)) labels.set(value, [])
+    labels.get(value).push({ label, fold: label.closest('details.pc-damage-group')?.dataset.group })
+  }
+  // The row a fold keeps: its own; else, for a folder's fold, one a folder's fold had (the actor moved).
+  const take = (value, key) => {
+    const had = labels.get(value) ?? []
+    let i = had.findIndex(h => h.fold === key)
+    if (i < 0 && key !== IN_COMBAT) i = had.findIndex(h => h.fold !== IN_COMBAT)
+    return i < 0 ? null : had.splice(i, 1)[0].label
+  }
+  const fresh = row => {
+    const label = made(rowHtml(row))
+    const box = label.querySelector('input[name=target]')
+    if (box) box.checked = ticked.has(row.value)
+    return label
   }
   const keys = new Set(groups.map(g => g.key))
   const folds = new Map()
@@ -217,7 +266,7 @@ export const patchDamageList = (root, { scene, groups }) => {
     const body = fold.querySelector('.pc-damage-group-rows')
     let at = body.firstElementChild
     for (const row of group.rows) {
-      const label = labels.get(row.value) ?? made(rowHtml(row))
+      const label = take(row.value, group.key) ?? fresh(row)
       // The name is the text after the box, as rowHtml draws it.
       const text = label.lastChild?.nodeType === doc.TEXT_NODE ? label.lastChild : label.appendChild(doc.createTextNode(''))
       if (text.textContent !== ` ${row.name}`) text.textContent = ` ${row.name}`
@@ -227,6 +276,8 @@ export const patchDamageList = (root, { scene, groups }) => {
       else body.insertBefore(label, at)
     }
   }
+  // A row no fold took (a combatant gone from the combat, its folder's row still listed) goes.
+  for (const had of labels.values()) for (const { label } of had) label.remove()
   root.querySelector('.pc-damage-noscene')?.toggleAttribute('hidden', scene)
   root.querySelector('.pc-damage-none')?.toggleAttribute('hidden', groups.length > 0)
   const held = lit.get(root)

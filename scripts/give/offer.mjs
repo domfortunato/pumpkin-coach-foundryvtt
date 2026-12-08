@@ -16,6 +16,7 @@ import { accepted, arrivalData as arrivalOf, cancelled, declined, giftData, judg
 import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { listOf } from '../i18n.mjs'
+import { redrawDrawn } from '../chat/redraw.mjs'
 
 const FLAG = 'offer'
 /** A hand-over is on its own card, so the change log stays out of its writes (changelog/). */
@@ -30,10 +31,8 @@ export const giveEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.g
 export const canGive = item => giveEnabled() && item?.type === ITEM_TYPES.gear && Boolean(item.actor?.isOwner) && !item.getFlag(FLAG_SCOPE, 'coins') &&
   (Number(item.system?.quantity) || 0) >= 1
 
-/** Draw the offer cards in the log again, so their buttons follow the giving switch. */
-export const redrawOfferCards = () => {
-  for (const message of game.messages ?? []) if (message.getFlag(FLAG_SCOPE, FLAG)) ui.chat?.updateMessage(message)
-}
+/** Draw the offer cards the log shows again, so their buttons follow the giving switch (chat/redraw.mjs). */
+export const redrawOfferCards = () => redrawDrawn(message => Boolean(message.getFlag(FLAG_SCOPE, FLAG)))
 
 /**
  * What can be given to: a Princess in the world, not the giver herself; or an Item Pile, whose owner

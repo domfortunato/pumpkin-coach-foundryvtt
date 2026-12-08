@@ -8,10 +8,25 @@
 - **A Princess made at random above level 1** has every level rolled at once, by the generator and by Randomly Generate, with her Heart Points full and one level card for each level. One made by hand still levels up on her New level page.
 - **The welcome can be read on the parchment**: the steps' marks are dark on a pale tint, and they change while the welcome is open as you set your book's path or build tables.
 - **Links are rose** on the system's light windows (the welcome, the market, the sheets, and the guide in the light scheme), where core's orange could not be read.
-- **A Self-Care Dice setting** turns the Self-Care dice off for the whole world: off, no sheet shows them, the Game Master's included, no roll counts them, and the Party page has no lock toggle. It is off at first: turn it on to play with Self-Care dice. Each Princess's count is kept while it is off.
-- **A combat tracker** that rolls initiative as the book has it. Each Princess tests her WITS: a success acts before the enemies, a failure after them, and the enemies roll nothing. An ally on a friendly token tests its SAVE. The tracker shows the sides as Act first, Enemies and Act last, with no numbers, and the Game Master drags rows to order a side. A 1 gives two Actions on her first turn, said on the card and on her row in the tracker. An Ailment on WITS rolls it with disadvantage, and the curse that puts her first in a fight puts her there with no roll. The card is public, except for a hidden combatant's.
+- **A Self-Care Dice setting** turns the Self-Care dice off for the whole world: off, no sheet shows them, the Game Master's included, no roll counts them, and the Party page has no lock toggle. It is off at first: turn it on to play with Self-Care dice. Each Princess's count is kept while it is off. While it is off, only the Game Master gives back a spent Bonus Die, and no tooltip, confirmation or Rest card speaks of Self-Care dice.
+- **A combat tracker** that rolls initiative as the book has it. Each Princess tests her WITS: a success acts before the enemies, a failure after them, and the enemies roll nothing. An ally on a friendly token tests its SAVE. The tracker shows the sides as Act first, Enemies and Act last, with no numbers, and the Game Master drags rows to order a side. A 1 gives two Actions on her first turn, said on the card and on her row in the tracker. An Ailment on WITS rolls it with disadvantage, and the curse that puts her first in a fight puts her there with no roll. The card is public, except for a hidden combatant's. Someone rolled onto a side the Game Master has ordered goes last on it.
 - **Six more of Lydia Comer's portraits** in the portrait gallery, knights each with a token, so the gallery holds thirty-six.
-- **The Heart Dice's first group is labelled "Base"**, so "Level" no longer appears twice in the sheet's head.
+- **The Heart Dice's first group is labelled "Base"**, so "Level" no longer appears twice in the sheet's head; the tooltips, the Rest dialog and the guide call it Base too.
+
+- **Fixes**:
+  - text typed in an open editor (the Story, appearance, other talents, notes, a description) is kept when the sheet redraws for another reason, such as a change of Heart Points or a roll;
+  - keyboard focus stays on the Heart Points and Armor steps, the Armor box, a thing's − and + and a curse's tick after pressing them;
+  - turning Damage and Wounds off or on updates the chat cards' Apply, Heal and Mishap buttons at once, and Heal no longer heals while it is off;
+  - two Game Masters can no longer apply the same damage card twice;
+  - a healing card's Heal and a Mishap's buttons work only on a card whose author owns the Princess it speaks for;
+  - a Mishap's Wounded follow-up with no Wounded table built is marked done after one press;
+  - in a long chat, old gift offers no longer jump to the bottom when a setting redraws them;
+  - a friend's Heart Die no longer makes Dice So Nice throw the test's d20 again;
+  - a table shown from the dashboard shows each row's name in bold before its text, as Foundry's own results do;
+  - a book's Rulebook entry in multiple-page mode no longer opens a PDF viewer for every page at once;
+  - bold in a Gift's text no longer goes missing now and then when the book's typeface is slow to load;
+  - the welcome's art credit names the game-icons.net icons beside Lydia Comer's art;
+  - the release's download carries the art's and the fonts' credits.
 
 ## 0.3.0 (2026-12-06)
 
@@ -49,7 +64,7 @@
 
 ## 0.1.0 (2026-12-02)
 
-The first release. Pumpkin Coach began as a module on another system and became a game system of its own, with its own data models, fonts and dice, and Lydia Comer's portraits; worlds made on the old system cannot be opened by it.
+The first release. Pumpkin Coach began as a module on another system and became a game system of its own, with its own data models, fonts and dice, and Lydia Comer's portraits.
 
 - **The rulebook import**: the Game Master's own PDFs, read in the browser and reviewed before anything is written, become roll tables (the core book's, the Gifts' own and the supplements'), and the books' stat blocks become characters with their Heart Points, Save, Armor, attacks and an icon from game-icons.net. An edited table or character is never overwritten by a rebuild.
 - **Princess creation**: core's Create Actor rolls a Princess up, builds her by hand or leaves her blank. Her Creation page rolls any step again, picks it from its table or takes it away, her things following, and Roll the rest finishes her.

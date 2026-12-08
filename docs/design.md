@@ -1133,7 +1133,10 @@ change and the content policy, which every note here assumes ("see Content polic
   for the GM alone: "Rolls go to" Private to Gamemasters, the default, or Self Only; never the eye). The eye is public whatever the choice: each
   active player's client is asked to open the table's read-only window over a user query
   (`pumpkin-coach.showTable`, answered only when the server says a GM asked), and a public card keeps
-  the rows. Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
+  the rows. Each row shows as core's results do (`rowText`): its name in bold at the head of its
+  description, unless the description's words already hold the name (a Gift's paragraph, a thing's
+  whole row). The description alone had dropped every row's name on the tables that store it apart
+  (Foundry review #8). Probe `dev:dashboard`. **The switches reach an open window** (Foundry review #6), as the
   other feature switches redraw the sheets and close the shop. Turned off, the `dashboard` switch
   closes an open dashboard as its button goes. The `damage` switch adds or removes the Damage page's
   tab on the rail (only the rail part is drawn again). If the Damage page is showing when the switch
@@ -1186,7 +1189,10 @@ change and the content policy, which every note here assumes ("see Content polic
   passes the viewer only the file, and pdf.js reopens a PDF where that browser last left it, so the
   sheet returns the params with `#page=N` after them (core stringifies them in both its places), N
   being a shown page's start (`takeStart`) or the section's printed page plus the book's offset read
-  as it opens (so a changed offset needs no rebuild); in view mode it loads the PDF at once.
+  as it opens (so a changed offset needs no rebuild); in view mode it loads the PDF at once while its
+  entry shows one page. With the entry in multiple-page mode (core then draws every page's view sheet,
+  each on the whole book) each page keeps core's Load button (Foundry review #8). It reads the mode
+  from the entry's own sheet (`page.parent.sheet.isMultiple`), the sheet core's show opens.
   **Showing**: core's own Show Players works on a compendium page (`Journal.show` with force gives a
   temporary Observer, nothing written) and opens it at its section; the dashboard's book button on a
   table with the `rulebook` flag, and a GM-only title bar button on an item with one, open it at the
@@ -1261,6 +1267,14 @@ change and the content policy, which every note here assumes ("see Content polic
   short Gift prints whole and a long one shares its room; the zones themselves stay fixed. The portrait falls back to the prototype token's picture when it is Foundry's blank
   one. Nothing secret prints (enriched without secrets); a viewer with Limited permission has no
   print button and the action refuses. The Gift's text is the GM's tables', as on the sheet.
+  **The page is one to play from on paper, not a record of her state now** (the user, 2026-12-07:
+  someone may run their Princess from the sheet instead of the table): her dice, Ailments and Trauma
+  print unticked, and her Heart Points and her things' uses full. **The page has one column no wider
+  than itself** (`grid-template-columns: minmax(0, 1fr)`): the implicit column grew to a long name's
+  width and the paper cut off the page's right side. The name is fitted to its width instead
+  (`fitLine`, 22 pt down to 14 pt, then its ellipsis), and the level and Talents lines are larger,
+  12.5 pt (the user's ask, the same day). The abilities above her level print in a lighter grey
+  (`#a6a6a6`): the old `#888` read as black on paper.
 - **Creation is one path, and the record is its truth** (2026-11-30; `scripts/chargen/fields.mjs`):
   every step of the book's character creation is a field that knows its tables, how it rolls, what
   it writes on the actor and which items are its. The generator runs every field in the book's
@@ -1344,7 +1358,37 @@ change and the content policy, which every note here assumes ("see Content polic
   sheet accepts a non-owner's drop for that); dropped onto another Princess of the user's own, it
   moves. Drops onto the system's own sheet are out of scope: a V1 sheet never takes a non-owner's
   drop. One switch, `give`.
+- **Typing kept across a redraw** (Foundry review #8; `sheet/prose-drafts.mjs`). Core draws a part afresh
+  on every render, so an open `<prose-mirror toggled>` editor lost its typing to any redraw the form
+  did not cause (the GM's change of her Heart Points, a roll, an item's update). The editor saves
+  itself as it goes, but its change event fires on a node already out of the form, and core submits
+  only while rendered. So each sheet's `_preRender` (all four sheets) writes every editor typed in
+  since it opened to its own field alone, never the whole form, whose other fields are older than the
+  change being drawn and would write it back. A field written since the editor was drawn (a creation
+  roll of that field, another user's edit) keeps that write. The write passes `pcUndo`, so an open
+  Undo recording leaves it out: it is the user's typing, not the action's. The redraw shows the old
+  text closed for a moment, then the write's own render shows what was typed. Core's `isDirty()` was
+  passed over because a selection change marks it (an empty field would be written as `<p></p>`);
+  so were carrying the text into a reopened editor (core's save would then see no change and drop it)
+  and refusing renders while an editor is dirty, as core's journal page does (stale fields would
+  write back on the next submit).
+- **What the two checks read** (Foundry review #8; `tools/dev/book-check.py`, `private-check.py`). Both
+  run git with fixed options (paths unquoted, `a/` and `b/` prefixes, whatever the user's git config
+  says) and refuse, with exit 2, a diff whose added lines name no file they can read. The book check
+  reads every file except binaries (by extension, or a NUL byte in the first 8000 bytes, as git
+  judges), every path, and phrases wrapped across lines: each hunk, each message and, with `--all`,
+  each whole file joined, a quote across lines opening and closing at a word boundary. The private
+  check also reads each commit's author and committer, each tag's tagger and every ref name pushed.
+  The part of an email before the @ is read for the patterns only, since the maintainer's own
+  address holds a private name; the host part after it is read in full. It reads the lockfile except
+  its integrity hashes, the allow lists' comments, and itself, where a line spelling out a pattern
+  carries `# private-check: own pattern`, which spares it the patterns but not the names. A probe's
+  cleanup that throws fails the probe.
 - **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
+  A switch redraws only the cards the chat log shows (`chat/redraw.mjs redrawDrawn`): core's
+  `updateMessage` posts a visible message with no element as newly visible, at the log's foot, so old
+  prompts and offers had jumped to the bottom with live buttons (Foundry review #8). The Damage switch
+  redraws every drawn system card, since the log's own render redraws no message once it has rendered.
 - **Tables are the GM's.** The import builds world RollTables under the names the generator looks
   up, each carrying a hash of its rows as built. A rebuild replaces a table only when that hash still
   matches, and reports the ones it kept. A table the GM made or edited is never overwritten. Nor is
@@ -1832,6 +1876,11 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   out, and "Own", were passed over. The groups' code names (`LEVEL_HEART`, `heartDice.level`) stay.
 - Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
   migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
+- **A spent Bonus Die is held for a player while Self-Care Dice are locked, and always while the world
+  plays without them** (`holdingHeart`; Foundry review #8): a world left unlocked when the setting went
+  off has no lock on the Party page to close. Its tip there is `heartSpentHeldNoCare`. With the setting
+  off, the Heart Dice's tip (`heartDiceNoCare`), the Party page's restore confirm (`RestoreConfirmNoCare`)
+  and the Rest card (`HeartKeptBonus`) say nothing of Self-Care, and the guide names the setting.
 
 ### Rules terms in bold (2026-12-04)
 
@@ -1927,7 +1976,10 @@ log keeps display lines, and silent writes are not logged), so the system record
   takes it off and the card's Apply comes back; a Mishap's follow-up likewise gets its button back.
   Each follow-up's mark is a flag of its own on the roll's card (`followDone<index>`), so undoing
   one leaves any other used since as it is (review #6).
-- **Who is trusted (review #6)**: the record is the acting client's word. It sits on a card whose
+- **Who is trusted (review #6)**: a healing card's Heal and a Mishap's follow-ups also need the card's
+  author to own the Princess it speaks for, or be a GM (`authorOwns`), when drawn and when run: the
+  speaker is the author's word, and a GM's press of a forged card would have written to another
+  player's Princess (Foundry review #8, as `authorOwnsGiver` for gifts). The record is the acting client's word. It sits on a card whose
   author may rewrite it at will (a message's author owns it), and the GM's client runs it with the
   GM's rights. A hand-written record could have made a player a Game Master, or deleted a scene. So
   the GM's client judges the whole record before the dialog and again after it (`undo-rules.mjs
@@ -1985,7 +2037,13 @@ adventure under its title; the Gifts' shared tables; then each Gift's three tabl
 typed first, so the button is never disabled; Enter in a path or offset field reads too, and
 never submits the form (which is Build). A row corrected in a box is what the window keeps after
 Build, so a later Build writes the correction again, and the boxes keep their open state over a
-render (`details[data-sync]`). An uploaded PDF, like any file in the user data, can be fetched by
+render (`details[data-sync]`). **Every redraw keeps the form** (Foundry review #8): the ticks, every
+box's text, and a book's path or offset typed and not yet saved (kept only while it differs from the
+setting) are read from the window before it is drawn again, so opening the import while it is open
+(welcome, guide, generator, a sheet, the settings menu) or moving it between windows undoes nothing.
+Only a fresh Read, a new book path, and the render after a Build (which keeps the form itself, then
+shows the rows as built) draw from what is stored. A Build is a state: while one runs, the render
+draws its button disabled and a second Build is refused. An uploaded PDF, like any file in the user data, can be fetched by
 every user of the world, and its path is a world setting every client receives: the window, the
 setting's hint and the guide say so, and the GM decides (user's default, 2026-11-30: warn, keep
 the upload). Tables land in a "From your rulebook" folder under
@@ -2000,7 +2058,16 @@ table whose digest still matches; a hand-made or edited table shows "yours: kept
 locked, and is reported by name. The digest is cleared first on a replace and written last, and a
 table built from the book (`rulebook.built`) with no digest is built again: a Build cut off part way
 (a reload, a dropped connection) is finished by the next one instead of reading as the GM's own
-(review #3). A row stores a short `name` and, for gifts, named rows and
+(review #3). **A Build writes only what changed** (Foundry review #8: every Build rewrote every table,
+five requests each, and gave its rows new ids). A sealed table that already holds the rows and formula
+a rebuild would write (`sameRows`: every field the digest reads, compared whole) keeps its rows and
+their ids; only its name (by the stamp), folder and flags are brought up to date, and core sends
+nothing when they match. A sealed item whose digest and system flags (its digest aside) match the
+fresh item the model makes from the build's data (`builtAlready`) is not written, as `writeCharacters`
+already left an unchanged character. Both still count as replaced, and a skipped item is still linked
+and still offered to `repairCutCopies`. Anything that differs, or a Build cut off with no digest,
+takes the full path: digest cleared first, new rows created before the old are deleted, digest
+written last. A row stores a short `name` and, for gifts, named rows and
 weapons, the full text as `description`, so the generator can parse slots and damage from it.
 Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its
@@ -2050,7 +2117,9 @@ it keeps its uses and gets no attack; with its uses turned off it is a weapon ag
 `player-chargen` setting is on and core lets their role create actors; the `chargen` setting is the
 feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
 (blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table) and whether to
-open the sheet; `api.createPrincess(options)` does the same without the window.
+open the sheet; `api.createPrincess(options)` does the same without the window. The window keeps
+what was typed and picked when it is drawn again, as opening it again while open does to show tables
+built since (Foundry review #8).
 
 The procedure (`princess.mjs`) follows the book's four steps in order, and is pure: it takes `roll`,
 `draw`, `rows` and `random` services, so the tests run it on fakes and invented tables, and Foundry
@@ -2196,6 +2265,11 @@ fitted and `markClipped`) without printing, so a check can measure
 it; `printPrincess` opens the window in the click, builds and prints. A browser check measures the
 `.sheet` box against its content: it is 261 mm tall and nothing scrolls past it.
 
+**Focus after a step** (Foundry review #8): the Heart Points and Armor steps, the shield's box, the
+Purse's − and + and the curse ticks have ids built from core's `rootId`, unique per sheet and row,
+because core gives focus back after a render only by id or field name. First aid and the trash
+button have none, so a repeated Enter cannot fire a different action.
+
 ### Damage and Wounds (2026-12-04)
 
 The maintainer's ask after an audit of the books against the system: nothing happened when a
@@ -2219,7 +2293,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   for again while open (its button, `api.openDashboard`) is brought forward drawing every part but
   this one, then patches it (Foundry review #7: a whole redraw had wiped it). The roll and a card's Apply read the switch where they write
   (`rollDashboardDamage`, `applyDamageCard`): with Damage and Wounds off, nothing is rolled or
-  applied, even from a dashboard left open when it was turned off (review #6).
+  applied, even from a dashboard left open when it was turned off (review #6). After the picker the
+  card is read again: one applied meanwhile by another GM, or deleted, is not applied (Foundry review
+  #8). A remedy's Heal reads the switch where it writes too (`applyHealCard`).
 - **What differs from Air Bladder, and why.** The picker and the page list every Princess by her
   actor, map or no map, beside the other characters' tokens on the scene viewed (below), where Air
   Bladder lists the scene's tokens alone: this game is played without a battle map as often as with
@@ -2247,6 +2323,18 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     (numbers read as numbers). A folder with nobody listed is not drawn. The summary is the
     dashboard's fold heading (the Rulebook fold's `pc-label`) with how many it lists and how many of
     them are ticked, bold while any are, so a closed fold never hides a tick.
+  - **The combat's fold first** (the user's ask, 2026-12-07): above the folders, an open fold
+    (`IN_COMBAT`, `Damage.InCombat`) lists those in the combat the tracker shows
+    (core's `game.combat`, its hidden combatants too: the list is the GM's), in the tracker's order,
+    each once. A row there is a copy of its row in its folder's fold, the same value and name, so the
+    two are one target: a tick on either ticks both (`mirrorTick`), the page and the picker read each
+    value once (`tickedTargets`), and the patch keeps each fold's own row (a row moves only between
+    folder folds; one drawn anew takes its twin's tick). Only rows already listed: another character
+    whose token is on a scene other than the one viewed is left out there too, while a Princess is
+    listed wherever her token is. A combatant made for an actor alone is its actor's row. The fold's
+    name is the user's words, a phrase the books use too, allowed by hash in `book-check.allow` (the
+    maintainer, 2026-12-07). Live on the page through the combat's and the combatants' create, update and delete hooks
+    and the tracker's render (another combat shown).
   - **Copies told apart**: tokens of one name are numbered in their order on the scene ("… 1", "…
     2", `Damage.Copy`); a token the GM renamed goes by its own name. The number goes on the hit's
     card and on the damage card's stamp (kept with the token's entry, `applied[].name`), so the
@@ -2301,11 +2389,22 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   number, what the sheet can mark (an Ailment, two, or a Trauma), and it is marked without asking.
   With the table not built, the card says to roll in the book, and the roll is no longer owed. A
   Magic Mishap's Wounded follow-up rolls whether or not a fall's roll is owed and leaves it as it is.
+  The prompt names her by uuid, so an unlinked Princess token's own actor is the one read and rolled
+  for; a card from before, by id, is still read (Foundry review #8). An Undo's write (`pcUndo`) is
+  never a fall, even to 0: undoing a heal, first aid, Rest or Picnic that had raised her from 0 owes
+  no new roll, and the flag comes back from the record as any value does. While the setting is off a
+  prompt draws no Roll and `rollWounded` makes no owed roll. With the table not built it gives back
+  the card's facts, so a Mishap's Wounded follow-up reads as done.
 - **Her wounds are listed as reminders** (the user's ruling, 2026-12-07): `system.wounds`, a strict
   `ArrayField` of row numbers (no words stored, as the curses), each named on her sheet by the GM's
   row and its words as the tip, with a cross for her owner or a GM. **What a wound changes later is
   done by hand**: the list changes no number of hers. The change log does not follow it (a reminder
-  is not one of her numbers or ticks). A lasting mark a row leaves is the player's to note.
+  is not one of her numbers or ticks). A lasting mark a row leaves is the player's to note. A cross
+  passes its index and row; in her `wounds:` queue the list is read again and only that wound goes
+  (`woundToRemove`: in its place, else the first of its row, else none). The Wounded roll, a cross and
+  Rest's and Picnic's wound part share the queue, so a Rest confirmed while a roll lands keeps the new
+  wound (Foundry review #8). The Rest or Picnic card keeps each ended wound as `{ row, name }`, the name
+  empty for a row the GM's table lacks, named in each reader's language.
 - **Resting or picnicking ends the wounds whose row says so** (the user's ruling, 2026-12-07): the
   Wounded spec's `ends` per row, structure only (`rest`, `picnic`, or `homely`, a Rest in a homely
   place, which a box on the Rest dialog says, shown only while she has such a wound). Pure `restEnds`
@@ -2370,7 +2469,8 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   recorded on the message, a flag of its own for each (`followDone0`, `followDone1`; review #6:
   under one `followDone` object, undoing the first one used while a later one stayed done left it
   marked and its button never came back; an older card's object is still read), so a card drawn
-  again cannot do it twice, and it reads as done.
+  again cannot do it twice, and it reads as done. The card's author must own the Princess it speaks
+  for, or be a GM (`authorOwns`; Undo on a card, Who is trusted).
 - **Mishap damage is not physical**: Armor does not come off it. The die is rolled to a damage card
   and put on her at once; when it reaches those near her too, that card keeps the Game Master's
   Apply for the others. Damage avoided by a test says so on its button: she tests first, by hand.
@@ -2599,7 +2699,15 @@ nothing. The reasons where it differs or chooses:
 - **The GM drags rows within a side** to set the order the players choose (`flags.pumpkin-coach.combatSort`,
   10, 20, 30... written for the whole side in one batch); a drop across sides or onto a row not rolled
   is refused with a warning, since changing sides is a new roll. A reorder once the fight has started
-  puts the turn back on whoever had it (core's `setupTurns` keeps the turn as an index). A player who
+  keeps the turn on whoever had it: core's `Combatant._preUpdateOperation` works out the new order and
+  keeps the turn on the current combatant, with no turn events, for every combatant update (Foundry
+  review #8 removed a follow-up update of ours that never ran). **A roll that brings someone onto a
+  side** (a first roll, or a change of side) puts them last on it when the GM has dragged that side
+  (one step, 10, past its highest sort; a batch counts those placed before), and gives 0 on a side
+  nobody dragged, clearing a number kept from the side left (`arrivalSorts`; Foundry review #8: a
+  missing sort read as 0, so an arrival landed anywhere, often at the top). One who stays on a side
+  keeps their place, and a combat nobody dragged gets no sort at all, so core's order by side then id
+  holds. A player who
   owns a combatant may write its initiative and flags from the console, as core allows its owner: the
   GM-only drag is a gesture, not a wall (Air Bladder's accepted deviation).
 - **A combatant's own roll goes through its combat's** (`PumpkinCombatant`, an addition to the port):

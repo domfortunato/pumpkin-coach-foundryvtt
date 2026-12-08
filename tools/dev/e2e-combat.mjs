@@ -8,9 +8,12 @@
 // her row until her first turn passes; an Ailment on WITS rolls with disadvantage and the card names
 // it; the curse that puts her first acts first with no roll. The tracker shows dividers and words, no
 // number boxes, the roll button on rows not rolled, in a popped-out tracker too. A player rolls her own
-// and an id she does not own stays unrolled. The GM drags within a side in one write, the rows follow,
+// and an id she does not own stays unrolled; her tracker draws every row but the hidden one, none of them
+// to drag. The GM drags within a side in one write, the rows follow,
 // a drop across sides or onto a row not rolled is refused, a reorder mid-fight keeps the turn, and
-// another client reads the same order. The die is forced throughout (withDice): u 0.5 is a 10, u 0.999 a 1.
+// another client reads the same order. A roll writes no drag number before a drag; after it, one onto
+// the dragged side goes last there, and one onto a side nobody dragged takes 0. The die is forced
+// throughout (withDice): u 0.5 is a 10, u 0.999 a 1, u 0.001 a 20.
 import { PROBE_TAG, forceSetting, probe, probeUser, scaled, sweep, until, withDice } from './lib.mjs'
 
 const p = probe('dev:combat', { watchdogMs: 300000 })
@@ -195,11 +198,21 @@ try {
     const el = ui.combat.popout?.element
     const div = el?.querySelector('.pc-side-divider')
     const word = el?.querySelector('.pc-side-word')
-    const out = { id: el?.id ?? null, display: div ? getComputedStyle(div).display : null, caps: word ? getComputedStyle(word).fontVariant : null }
+    const out = {
+      id: el?.id ?? null,
+      display: div ? getComputedStyle(div).display : null,
+      caps: word ? getComputedStyle(word).fontVariant : null,
+      rolls: el?.querySelectorAll('button[data-action="rollInitiative"]').length ?? -1,
+      inputs: el?.querySelectorAll('input.initiative-input').length ?? -1
+    }
     await ui.combat.popout?.close()
     return out
   })
   p.check(pop.display === 'flex' && /small-caps/.test(pop.caps ?? ''), 'a popped-out tracker draws its dividers and words styled too', pop)
+  // The popout is the tracker's own parts drawn again: the roll button on each row not rolled, and no
+  // number box (Foundry review #8: the header said so, and only the styles were read).
+  const unrolled = want.filter(t => t === '(roll)').length
+  p.check(pop.rolls === unrolled && pop.inputs === 0, `a popped-out tracker has the roll button on the ${unrolled} rows not rolled, and no number box`, { rolls: pop.rolls, inputs: pop.inputs })
 
   // 5. A player: a hidden combatant's card stays hidden from her, she rolls her own, and an id she does
   // not own stays unrolled.
@@ -221,9 +234,28 @@ try {
   }, { combatId, cid }, { timeout: 8000 })
   p.check(!mine.threw && !mine.isGM && mine.owns && !mine.ownsOther && afterPlayer?.mine === 1 && afterPlayer.other === null,
     'a player rolls her own initiative, and an id she does not own stays unrolled', { ...mine, afterPlayer })
+  // Her tracker draws the rows she may see, the GM's order without the hidden one (core's Combatant#visible),
+  // none of them draggable. The rows are counted first, so a tracker drawn empty cannot pass for one with
+  // nothing to drag (Foundry review #8); check 8 reads the documents' order, this the rows drawn.
+  const shown = await gm.evaluate(({ combatId, hidden }) => {
+    const turns = game.combats.get(combatId).turns
+    return { visible: turns.filter(c => !c.hidden).map(c => c.id), hiddenIn: turns.some(c => c.id === hidden && c.hidden) }
+  }, { combatId, hidden: cid.Hidden })
   await view(pl)
-  const playerDrag = await pl.evaluate(() => document.querySelectorAll('#combat li.combatant[draggable="true"]').length)
-  p.check(playerDrag === 0, 'a player has no rows to drag', playerDrag)
+  await until(pl, (want) => JSON.stringify([...document.querySelectorAll('#combat li.combatant')].map(li => li.dataset.combatantId)) === JSON.stringify(want), shown.visible, { timeout: 8000 })
+  const playerRows = await pl.evaluate(() => ({
+    ids: [...document.querySelectorAll('#combat li.combatant')].map(li => li.dataset.combatantId),
+    drag: document.querySelectorAll('#combat li.combatant[draggable="true"]').length
+  }))
+  p.check(playerRows.ids.length > 0 && playerRows.drag === 0, 'a player has no rows to drag, though her tracker draws rows', { rows: playerRows.ids.length, drag: playerRows.drag })
+  p.check(shown.hiddenIn && JSON.stringify(playerRows.ids) === JSON.stringify(shown.visible) && !playerRows.ids.includes(cid.Hidden),
+    "a player's tracker draws the GM's rows in the GM's order, all but the hidden one", { drawn: playerRows.ids.length, want: shown.visible.length, hidden: playerRows.ids.includes(cid.Hidden) })
+
+  // Every roll so far, the player's too, came before any drag: a first roll onto a side, or a roll again
+  // that kept the side. None writes a drag number (initiative-rules.mjs arrivalSorts; Foundry review #8),
+  // so core's order by id holds until the GM drags.
+  const sortedEarly = await gm.evaluate((combatId) => game.combats.get(combatId).combatants.filter(c => c.getFlag('pumpkin-coach', 'combatSort') !== undefined).length, combatId)
+  p.check(sortedEarly === 0, 'the rolls before any drag leave every drag number unset', sortedEarly)
 
   // 6. The GM's drag within a side.
   await view(gm)
@@ -295,6 +327,40 @@ try {
   p.check(JSON.stringify(drag.domFirst) === JSON.stringify(drag.after), 'the drawn rows follow the order written', { dom: drag.domFirst.length, turns: drag.after.length })
   p.check(drag.crossUnchanged && drag.anchorUnchanged && drag.warned === 2, 'a drop across sides or onto a row not rolled is refused with a warning, and writes nothing', { cross: drag.crossUnchanged, anchor: drag.anchorUnchanged, warned: drag.warned })
   p.check(drag.activeBefore && drag.activeKept, 'a reorder once the fight has started keeps the turn on whoever had it', { before: drag.activeBefore, kept: drag.activeKept })
+
+  // A roll after the drag (combat.mjs rollInitiative, initiative-rules.mjs arrivalSorts; Foundry review #8:
+  // an arrival read as sort 0 and landed anywhere on a dragged side, often at its top). A friend joining
+  // the fight, rolled to succeed (a 10 against WITS 12), goes last on the first side, one step (10) past its
+  // highest number. A Princess of that side whose turn it is not, rolled again to fail (a 20), goes to the
+  // last side, which nobody has dragged, with 0, in id order there. Lucky keeps her place for check 7.
+  const joined = await gm.evaluate(async ({ combatId, sceneId, tag }) => {
+    const scene = game.scenes.get(sceneId)
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} Latecomer`, type: 'character', system: { virtues: { wits: { value: 12 } } }, prototypeToken: { disposition: 1 } })
+    const [t] = await scene.createEmbeddedDocuments('Token', [await a.getTokenDocument({ x: 1200, y: 100 })])
+    const [c] = await game.combats.get(combatId).createEmbeddedDocuments('Combatant', [{ actorId: a.id, tokenId: t.id, sceneId }])
+    return c.id
+  }, { combatId, sceneId: made.sceneId, tag })
+  const late = await withDice(gm, 0.5, () => gm.evaluate(async ({ combatId, id }) => {
+    const combat = game.combats.get(combatId)
+    const sortOf = c => c.getFlag('pumpkin-coach', 'combatSort') ?? null
+    const top = Math.max(0, ...combat.combatants.filter(c => c.initiative === 1).map(c => sortOf(c) ?? 0))
+    await combat.rollInitiative([id])
+    const c = combat.combatants.get(id)
+    return { init: c.initiative, sort: sortOf(c), top, last: combat.turns.filter(t => t.initiative === 1).at(-1)?.id === id }
+  }, { combatId, id: joined }))
+  p.check(late.init === 1 && late.top >= 10 && late.last && late.sort === late.top + 10, "a friend rolled into the fight after the drag goes last on the first side, one step past the side's highest number", late)
+  const moved = await withDice(gm, 0.001, () => gm.evaluate(async ({ combatId, cid }) => {
+    const combat = game.combats.get(combatId)
+    const sortOf = c => c.getFlag('pumpkin-coach', 'combatSort') ?? null
+    const id = [cid.Pass, cid.Neutral].find(id => id !== combat.combatant?.id)
+    const was = sortOf(combat.combatants.get(id))
+    await combat.rollInitiative([id])
+    const c = combat.combatants.get(id)
+    const last = combat.turns.filter(t => t.initiative === -1).map(t => t.id)
+    return { init: c.initiative, was, sort: sortOf(c), last: last.length, inLast: last.includes(id), byId: JSON.stringify(last) === JSON.stringify([...last].sort((a, b) => (a > b ? 1 : -1))) }
+  }, { combatId, cid }))
+  p.check(moved.init === -1 && moved.was > 0 && moved.sort === 0 && moved.inLast && moved.last >= 2 && moved.byId,
+    'a Princess of the dragged side rolled again to fail goes to the last side with 0, in id order there', moved)
 
   // 7. Two Actions show on her first turn only.
   const marks = await gm.evaluate(async ({ combatId, id }) => {

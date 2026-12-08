@@ -44,8 +44,8 @@ export const askD20 = ({ title, content, from, preset = 'normal', ailing = false
 })
 
 /**
- * The dice picker (dice-picker.mjs) under its label: `die` the glyph (d4 or d6), each die named "n
- * dice" in the user's language for a screen reader.
+ * The dice picker (dice-picker.mjs) under its label: `die` the glyph (d4 or d6), each die named by
+ * its count of dice in the user's language, for a screen reader.
  */
 export const pickerField = ({ label, name = 'count', max, value = 1, die = 'd6', zero = false }) =>
   `<div class="form-group pc-picker-group"><label>${foundry.utils.escapeHTML(label)}</label>` +

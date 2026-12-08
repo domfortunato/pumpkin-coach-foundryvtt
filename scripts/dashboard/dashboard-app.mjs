@@ -24,7 +24,7 @@ import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
-import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, unlightDamageList } from '../sheet/damage-targets.mjs'
+import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, tickedTargets, unlightDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
 import { dashboardTheme } from '../sheet/theme.mjs'
 import { THEMES } from '../system-fields.mjs'
@@ -306,7 +306,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
    * The Damage page's list follows the world and the Game Master's view while the window is open
    * (Foundry review #6; the folds and tokens, 2026-12-06): a Princess made, renamed, deleted or moved
    * to another folder; another character's token placed, renamed or removed on the scene viewed; another
-   * scene viewed; an Actors folder renamed, moved or deleted. The list is patched in place rather than
+   * scene viewed; an Actors folder renamed, moved or deleted; the combat shown in the tracker begun,
+   * ended or changed, a combatant added or taken off. The list is patched in place rather than
    * the part drawn again (sheet/damage-targets.mjs patchDamageList), so what the GM typed and ticked
    * stays, focus and each fold's open state with it, and a roll under way still clears the boxes it read.
    */
@@ -341,11 +342,13 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if (!page || !damageOn()) return
     const field = name => page.querySelector(`[name="${name}"]`)
     const ticked = [...page.querySelectorAll('[name=target]:checked')]
+    // Each target once: a row in two folds (In combat and its folder's) is ticked in both.
+    const ids = tickedTargets(page.querySelector('.pc-damage-targets'))
     return this.#whileDisabled(target, async () => {
       const message = await rollDashboardDamage({
         source: field('source')?.value,
         formula: field('formula')?.value,
-        ids: ticked.map(box => box.value),
+        ids,
         physical: Boolean(field('physical')?.checked),
         ignoreArmor: Boolean(field('ignoreArmor')?.checked)
       })
@@ -584,6 +587,9 @@ export const registerDashboard = () => {
   Hooks.on('updateToken', (token, changes) => { if (onView(token) && ['name', 'actorId', 'actorLink'].some(k => k in (changes ?? {}))) refreshDamageTargets() })
   Hooks.on('deleteToken', token => { if (onView(token)) refreshDamageTargets() })
   for (const hook of ['canvasReady', 'canvasTearDown']) Hooks.on(hook, () => refreshDamageTargets())
+  // ...and the In combat fold: a combat begun, ended or changed, a combatant added or taken off, and
+  // another combat shown in the tracker (its render; the patch changes nothing when nothing changed).
+  for (const hook of ['createCombat', 'updateCombat', 'deleteCombat', 'createCombatant', 'updateCombatant', 'deleteCombatant', 'renderCombatTracker']) Hooks.on(hook, () => refreshDamageTargets())
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
   for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') { refreshParty(); refreshDamageTargets() } })
   Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })

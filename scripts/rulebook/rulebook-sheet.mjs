@@ -5,7 +5,8 @@
  * page that browser last read; pdf.js takes a start page from the address's `#page=N`, so this sheet
  * adds it: the page left by a show (`takeStart`), else its section's printed page plus the book's
  * offset as the world has it now (so a changed offset needs no rebuild); the whole book at 1. In
- * view mode it loads at once, a page shown to a player being meant to be read. Only Rulebook pages
+ * view mode, its entry showing one page, it loads at once, a page shown to a player being meant to
+ * be read. Only Rulebook pages
  * name it (`flags.core.sheetClass`); it is no default, so the GM's other PDF pages stay core's.
  */
 import { FLAG_SCOPE, SYSTEM_ID } from '../constants.mjs'
@@ -31,9 +32,15 @@ export class RulebookPageSheet extends foundry.applications.sheets.journal.Journ
     return withHash(params, `page=${this.#start ?? pdfPageOf(flag.page ?? null, offset)}`)
   }
 
+  /**
+   * In view mode the PDF loads at once while its entry shows one page. Its entry's sheet in
+   * multiple-page mode draws every page's view sheet at once, each on the whole book: there each
+   * keeps core's Load button (Foundry review #8).
+   */
   async _onRender (context, options) {
     await super._onRender(context, options)
-    const button = this.isView ? this.element.querySelector('[data-action="loadPDF"]') : null
+    if (!this.isView || this.page.parent?.sheet?.isMultiple) return
+    const button = this.element.querySelector('[data-action="loadPDF"]')
     if (button && !button.disabled) this._onLoadPDF({ currentTarget: button })
   }
 }

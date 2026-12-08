@@ -35,7 +35,7 @@ export const titleCase = s => s.split(/\s+/).map((w, i) => {
 export const choices = text => text.split(/\s+or\s+/i).map(s => s.trim()).filter(Boolean)
 
 /**
- * The name a gift paragraph sets in capitals ("… a WILD HEART. Because …" -> "Wild Heart"): the first
+ * The name a gift paragraph sets in capitals ("… a TEA COSY. Because …" -> "Tea Cosy"): the first
  * run of two or more capitalised words, else the first capitalised word, else null.
  */
 export const giftName = text => {

@@ -170,13 +170,21 @@ describe('cardView', () => {
       '«AilmentsEnded»'
     ])
     expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null }, i18n).lines).not.toContain('0 «HeartKept»')
+    // A world without Self-Care Dice names only the Bonus Die; a card from before says both.
+    const bonus = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 1, care: false, meal: null }, i18n)
+    expect(bonus.lines).toContain('1 «HeartKeptBonus»')
+    expect(bonus.lines).not.toContain('1 «HeartKept»')
+    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 2, care: true, meal: null }, i18n).lines).toContain('2 «HeartKept»')
     const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, ailments: false }, i18n)
     expect(picnic.lines).toEqual(['«NoDice»', '«Hp»{"hp":4,"max":7,"healed":0}', '«NoFood»'])
   })
 
-  test("a Rest and a Picnic name the wounds they ended, in the GM's table's words", () => {
-    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null, woundsEnded: ['Spilt Tea', 'Dropped Pie'] }, i18n)
-    expect(rest.lines).toContain('«WoundsEnded»{"wounds":"Spilt Tea & Dropped Pie"}')
+  test("a Rest and a Picnic name the wounds they ended, in the GM's table's words, a row it lacks in the reader's", () => {
+    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null, woundsEnded: [{ row: 1, name: 'Spilt Tea' }, { row: 9, name: '' }] }, i18n)
+    expect(rest.lines).toContain(i18n.F('PUMPKINCOACH.Rest.WoundsEnded', { wounds: `Spilt Tea & ${i18n.F('PUMPKINCOACH.Wounded.Unnamed', { row: 9 })}` }))
+    // A card from before kept the names as words.
+    const old = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null, woundsEnded: ['Spilt Tea', 'Dropped Pie'] }, i18n)
+    expect(old.lines).toContain('«WoundsEnded»{"wounds":"Spilt Tea & Dropped Pie"}')
     const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, woundsEnded: [] }, i18n)
     expect(picnic.lines.some(l => l.startsWith('«WoundsEnded»'))).toBe(false)
   })

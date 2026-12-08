@@ -27,15 +27,18 @@
     <button type="button" class="pc-button pc-inline" data-action="openImport"><i class="fa-solid fa-table-list" inert></i> {{localize "PUMPKINCOACH.Sheet.GiftState.OpenImport"}}</button>
   </p>
   {{/if}}{{/unless}}
+  {{!-- The Heart Points and Armor steps and the shield's box write through actor.update, whose redraw
+        draws them afresh: each has an id of the sheet's own (rootId), so core gives the keyboard's
+        focus back to it (core restores focus by id or field name only; Foundry review #8). --}}
   <div class="pc-under">
     <div class="pc-under-col">
       <div class="pc-hp-head"><span></span><span class="pc-colhead">{{localize "PUMPKINCOACH.Sheet.HpCurrent"}} / {{localize "PUMPKINCOACH.Sheet.HpMax"}}</span></div>
       <div class="pc-hp{{#if hpZero}} pc-peril{{/if}}" data-pc-tip="hp"{{#if hpTip}} data-pc-tip-text="{{hpTip}}"{{/if}}>
         <div class="pc-hp-label">
           {{!-- At 0 the step down has nothing to take: first aid stands in its place (sheet/damage.mjs). --}}
-          {{#if editable}}{{#if firstAid}}<button type="button" class="pc-hp-step pc-first-aid" data-action="firstAid" aria-label="{{localize 'PUMPKINCOACH.FirstAid.Button'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.FirstAid.Tip'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-kit-medical pc-step-sign" inert></i></button>{{else}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}{{/if}}
+          {{#if editable}}{{#if firstAid}}<button type="button" class="pc-hp-step pc-first-aid" data-action="firstAid" aria-label="{{localize 'PUMPKINCOACH.FirstAid.Button'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.FirstAid.Tip'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-kit-medical pc-step-sign" inert></i></button>{{else}}<button type="button" id="{{rootId}}-hp-down" class="pc-hp-step" data-action="hpStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpDown'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}{{/if}}
           <span class="pc-hp-word">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</span>
-          {{#if editable}}<button type="button" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
+          {{#if editable}}<button type="button" id="{{rootId}}-hp-up" class="pc-hp-step" data-action="hpStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HpUp'}}"><i class="fa-solid fa-heart pc-step-heart" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
         </div>
         <div class="pc-hp-values">
           <span class="pc-hp-fill" style="width: {{hpPercent}}%"></span>
@@ -48,12 +51,12 @@
     <div class="pc-under-col">
       <div class="pc-armor-row" data-pc-tip="armor">
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Armor"}}</span>
-        {{#if editable}}<button type="button" class="pc-armor-step" data-action="armorStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
+        {{#if editable}}<button type="button" id="{{rootId}}-armor-down" class="pc-armor-step" data-action="armorStep" data-step="-1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorDown'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-minus pc-step-sign" inert></i></button>{{/if}}
         <span class="pc-shield{{#if armor.overridden}} pc-armor-overridden{{/if}}">
-          <input type="number" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else if armor.fromGift}}{{localize 'PUMPKINCOACH.Sheet.ArmorFromGift'}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
+          <input type="number" id="{{rootId}}-armor" class="pc-armor-input" value="{{armor.value}}" min="0" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.Armor'}}" data-tooltip-text="{{#if armor.overridden}}{{localize 'PUMPKINCOACH.Sheet.ArmorOverridden' worn=armor.worn}}{{else if armor.fromGift}}{{localize 'PUMPKINCOACH.Sheet.ArmorFromGift'}}{{else}}{{localize 'PUMPKINCOACH.Sheet.ArmorAuto'}}{{/if}}">
           {{#if armor.overridden}}{{#if editable}}<button type="button" class="pc-armor-reset" data-action="armorReset" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorReset' worn=armor.worn}}"><i class="fa-solid fa-rotate-left" inert></i></button>{{/if}}{{/if}}
         </span>
-        {{#if editable}}<button type="button" class="pc-armor-step" data-action="armorStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
+        {{#if editable}}<button type="button" id="{{rootId}}-armor-up" class="pc-armor-step" data-action="armorStep" data-step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.ArmorUp'}}"><i class="fa-solid fa-shield pc-step-shield" inert></i><i class="fa-solid fa-plus pc-step-sign" inert></i></button>{{/if}}
         {{!-- Rest and Picnic, while spent dice are kept track of (sheet/rest.mjs). --}}
         {{#if trackDice}}{{#if editable}}
         <div class="pc-rest-buttons">
@@ -93,7 +96,7 @@
       <span class="pc-label" data-pc-tip="wounds">{{localize "PUMPKINCOACH.Sheet.Wounds"}}</span>
       <div class="pc-wound-list">
         {{#each wounds}}
-        <span class="pc-wound"{{#if text}} data-tooltip-text="{{text}}"{{/if}}>{{name}}{{#if @root.editable}}<button type="button" class="pc-wound-remove" data-action="removeWound" data-index="{{index}}" aria-label="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}</span>
+        <span class="pc-wound"{{#if text}} data-tooltip-text="{{text}}"{{/if}}>{{name}}{{#if @root.editable}}<button type="button" class="pc-wound-remove" data-action="removeWound" data-index="{{index}}" data-row="{{row}}" aria-label="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}</span>
         {{/each}}
       </div>
     </div>

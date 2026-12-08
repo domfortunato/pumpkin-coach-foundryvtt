@@ -3,12 +3,13 @@
  * The frame the three plain sheets share (an NPC's, a thing's, a pile's): one themed page, submitted
  * on change, with the more-below cue over it (docs/design.md, A page with more below says so), its
  * emptied number boxes left out of the update and drawn back (docs/design.md, An emptied number box
- * keeps what it held), and a row's Edit left live for a viewer who cannot edit. The Princess sheet
- * runs the same helpers itself, around its rails, foot and pages; both read a prose field through
- * `proseView`.
+ * keeps what it held), its editors' typing kept across a redraw (prose-drafts.mjs), and a row's
+ * Edit left live for a viewer who cannot edit. The Princess sheet runs the same helpers itself,
+ * around its rails, foot and pages; both read a prose field through `proseView`.
  */
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { watchMore } from './more-below.mjs'
+import { saveProseDrafts, watchProse } from './prose-drafts.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 
@@ -49,10 +50,17 @@ export const PlainSheetMixin = Base => class extends HandlebarsApplicationMixin(
     return false
   }
 
+  /** Typing in an open editor is written before a redraw takes the editor away (prose-drafts.mjs; Foundry review #8). */
+  async _preRender (context, options) {
+    await super._preRender(context, options)
+    saveProseDrafts(this)
+  }
+
   async _onRender (context, options) {
     await super._onRender(context, options)
     // A viewer who cannot edit still opens a row's item, read-only; core disabled every button.
     if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
+    watchProse(this)
     // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
     this.#more?.disconnect()
     this.#more = watchMore(this, { page: ':scope > .pc-doc', foot: null })

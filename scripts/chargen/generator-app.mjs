@@ -38,11 +38,17 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext () {
+    // What was typed and picked, kept when the window is drawn again (opened again while open, to see
+    // tables built since): a redraw would otherwise clear it (Foundry review #8).
+    const kept = this.rendered ? new foundry.applications.ux.FormDataExtended(this.element).object : {}
     // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
-    const giftOptions = (worldServices().rows(TABLES.gift) ?? []).map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}` }))
+    const giftOptions = (worldServices().rows(TABLES.gift) ?? []).map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}`, selected: String(r.range[0]) === String(kept.gift ?? '') }))
     const missing = missingTables()
     return {
-      honorific: L('PUMPKINCOACH.Chargen.Honorific'),
+      honorific: kept.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
+      name: kept.name ?? '',
+      pronouns: kept.pronouns ?? '',
+      sheet: kept.sheet ?? true,
       giftOptions,
       missing: missing.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(missing) : '',
       noTables: missing.length === ALL_TABLES.length,

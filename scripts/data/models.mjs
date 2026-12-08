@@ -158,11 +158,14 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    * posted once the write lands, by this very tab (main.mjs, updateActor; tab-mark.mjs), keyed by actor
    * since a batch shares its options. Nothing while Damage and Wounds is off. `pcNoWound`: a hit of
    * double her most or more, which marks a Trauma in place of the roll. `pcWoundQuiet`: the caller
-   * posts the prompt itself, inside its own Undo (damage.mjs applyDamage).
+   * posts the prompt itself, inside its own Undo (damage.mjs applyDamage). `pcUndo`: an Undo setting
+   * her back (chat/undo.mjs) is no fall, even to 0 (an Undo of a heal, first aid or a Rest that raised
+   * her from 0): the flag is put back from the record as any other value is (Foundry review #8: such
+   * an Undo owed a new roll and posted a new prompt for a fall that never happened).
    */
   #markFall (changes, options) {
     const id = this.parent?.id
-    if (!id || options?.pcNoWound) return
+    if (!id || options?.pcNoWound || options?.pcUndo) return
     if (!fellToZero(this.hp?.value, foundry.utils.getProperty(changes, 'system.hp.value'))) return
     if (!game.settings.get(SYSTEM_ID, SETTINGS.damage)) return
     foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.wound.pending`, true)

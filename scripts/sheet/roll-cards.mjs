@@ -62,8 +62,15 @@ const stepLine = (s, { L, F, list }) => {
   return { label: L(`PUMPKINCOACH.Chargen.Step.${s.key}`), text, dice }
 }
 
-/** The wounds a Rest or Picnic ended (sheet/rest.mjs; their names the GM's table's), as one line, or none. */
-const woundsEndedLine = (names, { F, list }) => Array.isArray(names) && names.length ? [F('PUMPKINCOACH.Rest.WoundsEnded', { wounds: list(names) })] : []
+/**
+ * The wounds a Rest or Picnic ended (sheet/rest.mjs), as one line, or none: each `{ row, name }`, its
+ * name the GM's table's, or '' for a row the table lacked, named in this reader's language (Foundry
+ * review #8, as the curse badges); a card from before keeps plain names.
+ */
+const woundsEndedLine = (wounds, { F, list }) => {
+  const names = (Array.isArray(wounds) ? wounds : []).map(w => typeof w === 'string' ? w : String(w?.name ?? '') || F('PUMPKINCOACH.Wounded.Unnamed', { row: Number(w?.row) || 0 }))
+  return names.length ? [F('PUMPKINCOACH.Rest.WoundsEnded', { wounds: list(names) })] : []
+}
 
 /** The level-up card: the raise, or the steps of a level done (the ability's words are the GM's own). */
 const levelUpView = (data, { L, F, list }) => {
@@ -298,8 +305,10 @@ const viewOf = (name, data, i18n) => {
       lines: [
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
         F('PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
-        // Her Bonus Die and Self-Care dice that were spent stay spent (the maintainer's ruling, 2026-12-04).
-        ...(data.kept > 0 ? [P('PUMPKINCOACH.Rest.HeartKept', data.kept)] : []),
+        // Her Bonus Die and Self-Care dice that were spent stay spent (the maintainer's ruling, 2026-12-04);
+        // a world without Self-Care Dice (`care` false) names only the Bonus Die (Foundry review #8). A card
+        // from before keeps no `care`, and says both.
+        ...(data.kept > 0 ? [data.care === false ? P('PUMPKINCOACH.Rest.HeartKeptBonus', data.kept) : P('PUMPKINCOACH.Rest.HeartKept', data.kept)] : []),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
         ...woundsEndedLine(data.woundsEnded, i18n),

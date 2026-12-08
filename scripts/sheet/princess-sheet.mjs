@@ -41,6 +41,7 @@ import { askCount } from './count-dialog.mjs'
 import { countPlan, extraTogglePatch, giftKeys, heartSources, selfCareOn } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { proseView } from './plain-sheet.mjs'
+import { saveProseDrafts, watchProse } from './prose-drafts.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
@@ -76,6 +77,12 @@ const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
  * form's untick is refused (#guardHeartDice).
  */
 const heldHeart = () => game.user.isGM ? CARE_HEART : [BONUS_HEART, ...CARE_HEART]
+/**
+ * Whether heldHeart holds: while Self-Care Dice are locked, and always while the world plays without
+ * them (the self-care setting), when the Party page has no lock to open (Foundry review #8: a world
+ * left unlocked as the setting went off let a player give back a spent Bonus Die by hand).
+ */
+const holdingHeart = () => !selfCareOpen() || !selfCareOn()
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -346,6 +353,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too;
       // none at all while the world plays without them (the self-care setting).
       selfCare: {
+        // Whether the world plays with them: the Heart Dice's tip and a held Bonus Die's tip have words for each (Foundry review #8).
+        on: selfCareOn(),
         count: selfCareOf(source),
         max: MAX_SELF_CARE,
         locked: !selfCareOpen(),
@@ -397,6 +406,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return context
   }
 
+  /** Typing in an open editor is written before a redraw takes the editor away (prose-drafts.mjs; Foundry review #8). */
+  async _preRender (context, options) {
+    await super._preRender(context, options)
+    saveProseDrafts(this)
+  }
+
   async _onRender (context, options) {
     await super._onRender(context, options)
     const el = this.element
@@ -413,6 +428,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         if (!looks.open && !event.target.closest('a, button')) looks.open = true
       })
     }
+    watchProse(this)
     // The shield's number is no form field: typing one sets her Armor by hand (number-steps.mjs).
     bindArmorBox(this)
     // Her curses' ticks have no name: they write through their own handler, never the form.
@@ -553,7 +569,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * Her Heart Dice boxes in their three groups (print-layout.mjs heartBoxes, over dice-track.mjs
    * heartSources): each `{ key, label, checked }`, her Gift's extra Level die marked `fromGift` (drawn
-   * with a lock), and a spent die of heldHeart's marked `held` while Self-Care Dice are locked: drawn
+   * with a lock), and a spent die of heldHeart's marked `held` while it holds (holdingHeart): drawn
    * disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04; the GM held too for
    * Self-Care dice, the user's, 2026-12-05). A held Self-Care die is marked `careHeld` too, for its own
    * tip: the GM's next unlock gives it back, where the Bonus Die's says the GM does. A disabled box is
@@ -562,7 +578,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    */
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
-    const holding = selfCareOpen() ? [] : heldHeart()
+    const holding = holdingHeart() ? heldHeart() : []
     const mark = b => {
       const held = b.checked && holding.includes(b.key)
       return { ...b, fromGift: b.key === 'extraHeart', held, careHeld: held && CARE_HEART.includes(b.key) }
@@ -574,8 +590,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
    * submit of the form, so only a count that differs from hers is a change; anyone's while Self-Care
    * Dice are locked is dropped, the GM's too (the user's ruling, 2026-12-05), a crafted form included.
-   * A count lowered takes the ticks past it with it. While locked, nobody unticks a spent Self-Care
-   * die, and a player not a spent Bonus Die (heldHeart). Returns
+   * A count lowered takes the ticks past it with it. While locked (holdingHeart: or while the world
+   * plays without them), nobody unticks a spent Self-Care die, and a player not a spent Bonus Die
+   * (heldHeart). Returns
    * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
    * out that differs from hers, or a refused untick. The count follows the rule both sheets share
    * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
@@ -600,7 +617,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
       for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
     }
-    if (selfCareOpen()) return refused
+    if (!holdingHeart()) return refused
     for (const k of heldHeart()) {
       const path = `system.heartDice.${k}`
       if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) {
@@ -756,9 +773,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return rollWounded(this.actor)
   }
 
-  /** One of her wounds taken off her list, by its place there (damage.mjs). */
+  /**
+   * One of her wounds taken off her list: its place there and its row as the cross was drawn, so a
+   * list changed since takes off that wound or none (damage.mjs removeWound; Foundry review #8).
+   */
   static #onRemoveWound (_event, target) {
-    return removeWound(this.actor, target.dataset.index)
+    return removeWound(this.actor, target.dataset.index, target.dataset.row)
   }
 
   static #onPicnic () {

@@ -85,26 +85,46 @@ export const pageItems = (textContent, pageHeight, fonts = null) => textContent.
   .filter(it => typeof it.str === 'string' && it.str.trim())
   .map(it => ({ str: it.str, x: it.transform[4], y: pageHeight - it.transform[5], w: it.width, size: Math.hypot(it.transform[0], it.transform[1]), bold: isBoldFace(fonts?.[it.fontName]) }))
 
+/** How long fontNames waits for one face to load before it reads as unnamed (ms). */
+const FACE_WAIT = 2000
+
+/**
+ * A face's real name once pdf.js has it, or '' when it fails or takes longer than FACE_WAIT. pdf.js
+ * resolves a face only after its FontFace has loaded, which can come after the page's operator list:
+ * read at once, a face still loading threw, and lost its bold from one read to the next (Foundry
+ * review #8). get(id, callback, errorCallback) waits for it (PDFObjects in the pdf.js build Foundry
+ * serves).
+ */
+const faceName = (objs, id, wait) => new Promise(resolve => {
+  const timer = setTimeout(() => resolve(''), wait)
+  const done = name => {
+    clearTimeout(timer)
+    resolve(name)
+  }
+  try {
+    objs.get(id, font => done(String(font?.name ?? '')), () => done(''))
+  } catch {
+    done('')
+  }
+})
+
 /**
  * The real name of each face a page's text uses, by the items' `fontName`: pdf.js names a face
  * only once the page's drawing has loaded it. A face it cannot name is '' (never bold).
  * @param {object} page     a pdf.js page
  * @param {{items: object[]}} textContent
+ * @param {number} [wait]   how long to wait for each face (ms)
  */
-export const fontNames = async (page, textContent) => {
+export const fontNames = async (page, textContent, wait = FACE_WAIT) => {
   const names = {}
   try {
     await page.getOperatorList()
   } catch {
     return names
   }
-  for (const id of new Set(textContent.items.map(it => it.fontName).filter(Boolean))) {
-    try {
-      names[id] = String(page.commonObjs.get(id)?.name ?? '')
-    } catch {
-      names[id] = ''
-    }
-  }
+  const ids = [...new Set(textContent.items.map(it => it.fontName).filter(Boolean))]
+  const found = await Promise.all(ids.map(id => faceName(page.commonObjs, id, wait)))
+  ids.forEach((id, i) => { names[id] = found[i] })
   return names
 }
 

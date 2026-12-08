@@ -20,7 +20,8 @@
   @media print { body { padding: 10mm 0 0; } }
   @media screen { body { background: #ddd; padding: 12mm 0; } .sheet { background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35); } }
   img { display: block; }
-  .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-rows: 92px 64px minmax(0, 1fr) 150px 18px; row-gap: 8px; }
+  /* One column no wider than the page: an implicit one grew to a long name's width and pushed the right side off the paper. */
+  .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 92px 64px minmax(0, 1fr) 150px 18px; row-gap: 8px; }
   h1, h2 { font-family: "PC Heading", Georgia, serif; font-weight: normal; }
   /* Numbers in the text face, bold: the heading face's numerals are hard to read. */
   .ring .v { font-family: "PC Body", sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -38,9 +39,10 @@
   .portrait { width: 92px; height: 92px; flex: none; border: 1px solid #000; border-radius: 50%; overflow: hidden; }
   .portrait img { width: 100%; height: 100%; object-fit: cover; }
   .who { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
+  /* The name is fitted to its width (print.mjs, fitLine); the level and Talents lines larger (the user, 2026-12-07). */
   h1 { font-size: 22pt; line-height: 34px; height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .line { height: 15px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .line .k { margin-right: 2px; }
+  .line { font-size: 12.5pt; height: 20px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line .k { font-size: 8pt; margin-right: 4px; }
   .virtues { display: flex; gap: 8px; flex: none; }
   .virtue { width: 64px; text-align: center; }
   .ring { width: 58px; height: 58px; margin: 0 auto 3px; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
@@ -80,8 +82,9 @@
   .an { font-size: 8.5pt; line-height: 13px; height: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .an .lv { font-weight: normal; font-size: 6.5pt; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin-right: 3px; }
   .at { font-size: 8pt; line-height: 11px; max-height: calc(var(--at) * 11px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--at); }
-  .ability.locked { color: #888; }
-  .ability.locked .an .lv { color: #888; }
+  /* Above her level: a grey that reads as grey on paper (#888 printed close to black). */
+  .ability.locked { color: #a6a6a6; }
+  .ability.locked .an .lv { color: #a6a6a6; }
   .an .gf { font-weight: normal; font-style: italic; margin-right: 3px; }
   .mishap { display: flex; gap: 5px; padding: 2px 0; font-size: 8pt; line-height: 11px; }
   .mishap .mn { flex: none; width: 16px; color: #444; }

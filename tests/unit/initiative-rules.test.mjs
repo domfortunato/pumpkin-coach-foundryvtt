@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { SIDE_VALUE, compareCombatants, dropOrder, initiativeResult, initiativeSide, showsTwoActions, testsInitiative } from '../../scripts/combat/initiative-rules.mjs'
+import { SIDE_VALUE, arrivalSorts, compareCombatants, dropOrder, initiativeResult, initiativeSide, showsTwoActions, testsInitiative } from '../../scripts/combat/initiative-rules.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 import { CURSE_ACTS_FIRST } from '../../scripts/sheet/cursed.mjs'
 import { d20Outcome } from '../../scripts/sheet/attack.mjs'
@@ -71,6 +71,39 @@ describe('initiative', () => {
     expect(dropOrder(turns, 'a', 'n', true)).toBeNull()
     expect(dropOrder(turns, 'a', 'a', true)).toBeNull()
     expect(dropOrder(turns, 'gone', 'a', true)).toBeNull()
+  })
+
+  test('a roll that brings someone onto a side the GM dragged puts them last there; elsewhere it clears their old number', () => {
+    const order = rows => [...rows].sort(compareCombatants).map(r => r.id)
+    // The first side mixes dragged rows (a, b) with one never dragged (u); x has 0 from an undragged side.
+    const combat = [
+      { id: 'a', side: 'first', sort: 10 },
+      { id: 'b', side: 'first', sort: 20 },
+      { id: 'u', side: 'first' },
+      { id: 'n', side: null },
+      { id: 'm', side: null, sort: 30 },
+      { id: 'k', side: 'last', sort: 0 },
+      { id: 's', side: 'first', sort: 30 }
+    ]
+    // A first roll onto the dragged side, then another in the same batch: each goes one past the last.
+    const two = arrivalSorts(combat, [{ id: 'n', side: 'first' }, { id: 'k', side: 'first' }])
+    expect([...two]).toEqual([['n', 40], ['k', 50]])
+    const side = [...combat.filter(c => c.side === 'first'), { id: 'n', sort: 40 }, { id: 'k', sort: 50 }].map(c => ({ ...c, initiative: 1 }))
+    expect(order(side)).toEqual(['u', 'a', 'b', 's', 'n', 'k'])
+    // Leaving a dragged side for one nobody dragged: its old number goes (0). A first roll there writes nothing.
+    expect([...arrivalSorts(combat, [{ id: 's', side: 'last' }, { id: 'n', side: 'last' }])]).toEqual([['s', 0]])
+    // A stale number kept from an earlier fight is cleared on an undragged side too.
+    expect([...arrivalSorts(combat, [{ id: 'm', side: 'enemies' }])]).toEqual([['m', 0]])
+    // Staying on its side keeps its place, and an unknown id is passed over.
+    expect(arrivalSorts(combat, [{ id: 'a', side: 'first' }, { id: 'gone', side: 'first' }]).size).toBe(0)
+  })
+
+  test('a combat nobody dragged gets no drag numbers from its rolls, so core\'s order by side and id holds', () => {
+    const combat = [{ id: 'c', side: null }, { id: 'a', side: null }, { id: 'b', side: null }]
+    const rolls = [{ id: 'c', side: 'first' }, { id: 'a', side: 'enemies' }, { id: 'b', side: 'first' }]
+    expect(arrivalSorts(combat, rolls).size).toBe(0)
+    const rolled = [{ id: 'c', initiative: 1 }, { id: 'a', initiative: 0 }, { id: 'b', initiative: 1 }]
+    expect([...rolled].sort(compareCombatants).map(r => r.id)).toEqual(['b', 'c', 'a'])
   })
 
   test('the curse that puts her first is a row of the catalogue, by number only', () => {

@@ -11,7 +11,8 @@
  *   turn, said on the card and on her row in the tracker. An Ailment on WITS makes it disadvantage
  *   (the user's pick: no dialog, so Roll All stays one press), and the card names it. A Princess with
  *   the curse that puts her first acts first with no roll, and the card names the curse.
- * - The GM drags rows within a side to set their order (`combatSort`); changing sides is a new roll.
+ * - The GM drags rows within a side to set their order (`combatSort`); changing sides is a new roll,
+ *   and a roll that brings someone onto a side the GM has ordered puts them last there.
  *   A player who owns a combatant may write its initiative and flags, as core allows: the drag's
  *   GM-only gate is a gesture, not a wall (Air Bladder's accepted deviation, review #13 there).
  *
@@ -24,7 +25,7 @@
  * own (roll-cards.mjs `initiative`), drawn again in each reader's language like every roll card.
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
-import { COMBAT_SORT, SIDE_VALUE, TWO_ACTIONS, compareCombatants, dropOrder, initiativeResult, initiativeSide, showsTwoActions, testsInitiative } from './initiative-rules.mjs'
+import { COMBAT_SORT, SIDE_VALUE, TWO_ACTIONS, arrivalSorts, compareCombatants, dropOrder, initiativeResult, initiativeSide, showsTwoActions, testsInitiative } from './initiative-rules.mjs'
 import { D20, d20Outcome } from '../sheet/attack.mjs'
 import { ailmentHint } from '../sheet/damage.mjs'
 import { actsFirstCurse } from '../sheet/cursed.mjs'
@@ -111,6 +112,14 @@ export class PumpkinCombat extends foundry.documents.Combat {
       messages.push(chatData)
     }
     if (!updates.length) return this
+    // An arrival on a side the GM has ordered by drag goes last there; on another side its old drag
+    // number is cleared (initiative-rules.mjs arrivalSorts; Foundry review #8).
+    const sortPath = `flags.${FLAG_SCOPE}.${COMBAT_SORT}`
+    const sorts = arrivalSorts(
+      this.combatants.map(c => ({ id: c.id, side: initiativeSide(c.initiative), sort: c.flags?.[FLAG_SCOPE]?.[COMBAT_SORT] })),
+      updates.map(u => ({ id: u._id, side: initiativeSide(u.initiative) }))
+    )
+    for (const u of updates) if (sorts.has(u._id)) u[sortPath] = sorts.get(u._id)
     const updateOptions = { turnEvents: false }
     if (!updateTurn) updateOptions.combatTurn = this.turn
     await this.updateEmbeddedDocuments('Combatant', updates, updateOptions)
@@ -251,9 +260,10 @@ export class PumpkinCombatTracker extends foundry.applications.sidebar.tabs.Comb
 
   /**
    * A drop: refused across sides or onto a row not rolled (changing sides is a new roll), else the
-   * side's order written in one batch. Core's setupTurns keeps the turn as a number, so a reorder once
-   * the fight has started would hand the turn to whoever now stands there: it is put back on the
-   * combatant whose turn it was, with no turn events.
+   * side's order written in one batch. The turn stays with whoever had it: core's Combatant
+   * _preUpdateOperation works out the turns as they will stand and keeps the turn on the current
+   * combatant, with no turn events, for every combatant update (Foundry review #8: a follow-up
+   * update here never ran).
    */
   async #onDropReorder (sourceId, targetRow, clientY) {
     const combat = this.viewed
@@ -265,12 +275,7 @@ export class PumpkinCombatTracker extends foundry.applications.sidebar.tabs.Comb
       if (sourceId !== targetRow.dataset.combatantId) ui.notifications.warn('PUMPKINCOACH.Initiative.DragSide', { localize: true })
       return
     }
-    const currentId = combat.started ? combat.combatant?.id : null
     await combat.updateEmbeddedDocuments('Combatant', order.map(o => ({ _id: o.id, [`flags.${FLAG_SCOPE}.${COMBAT_SORT}`]: o.sort })), { turnEvents: false })
-    if (currentId && combat.combatant?.id !== currentId) {
-      const turn = combat.turns.findIndex(c => c.id === currentId)
-      if (turn >= 0) await combat.update({ turn }, { turnEvents: false })
-    }
   }
 }
 

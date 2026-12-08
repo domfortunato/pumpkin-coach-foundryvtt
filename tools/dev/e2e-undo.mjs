@@ -12,7 +12,8 @@
 // after it stays done. The dialog names the Princesses it changes under its question, each once, the
 // language's way and as text (a name with markup is not drawn): her for a write to her things too, both
 // Princesses a damage card hit, nobody when her only write was written over, and above the changed-since
-// line when there is one. Counts, keys, values and the probe's own names only.
+// line when there is one. An Undo of first aid that puts her back at 0 owes no Wounded roll and posts no
+// prompt. Counts, keys, values and the probe's own names only.
 import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, watchWithin } from './lib.mjs'
 
 const p = probe('dev:undo', { watchdogMs: 300000 })
@@ -451,6 +452,39 @@ try {
     } while (Date.now() < end)
     p.check(!text.includes(changedOne) && settled(out), 'undone, the Ailment is unticked and its button is back, while the follow-up used after it stays done', { ...out, saidChanged: text.includes(changedOne) })
   }
+
+  // 10. An Undo that puts her back at 0 is no fall (data/models.mjs #markFall, `pcUndo`; Foundry review #8:
+  // it owed a new Wounded roll and posted a new prompt). At 0 with no roll owed, a healing kit's first aid
+  // (no dice) brings her to 1; its Undo puts her back at 0, owes no roll and posts no prompt.
+  await gm.evaluate((id) => game.actors.get(id).update({ 'system.hp.value': 0, 'flags.pumpkin-coach.wound.pending': false }, { pcSilent: true, pcNoWound: true }), id)
+  const aidMark = await markMessages(gm)
+  await gm.evaluate(async ({ id, js }) => { (await import(js)).firstAid(game.actors.get(id)) }, { id, js: systemScript('sheet/damage.mjs') })
+  const kit = gm.locator('.application.pc-dialog input[name="kit"]').first()
+  await kit.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await kit.check()
+  await gm.locator('.application.pc-dialog button[data-action="normal"]').first().click()
+  const aided = await until(gm, ({ id, mark }) => {
+    const m = game.messages.find(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'first-aid' && m.getFlag('pumpkin-coach', 'undo'))
+    return m && game.actors.get(id).system.hp.value === 1 && document.querySelector(`.chat-log [data-message-id="${m.id}"] button.pc-undo`) ? m.id : null
+  }, { id, mark: aidMark }, { timeout: 10000 })
+  if (aided) {
+    const undoMark = await markMessages(gm)
+    await undo(aided)
+    const fell = await until(gm, (id) => game.actors.get(id).system.hp.value === 0 || null, id, { timeout: 8000 })
+    // Time for a prompt to be posted, were one owed.
+    await gm.waitForTimeout(scaled(1000))
+    const after = await gm.evaluate(({ id, mark }) => {
+      const a = game.actors.get(id)
+      return {
+        hp: a.system.hp.value,
+        owed: a.getFlag('pumpkin-coach', 'wound')?.pending === true,
+        prompts: game.messages.filter(m => !mark.includes(m.id) && [id, a.uuid].includes(m.getFlag('pumpkin-coach', 'woundPrompt'))).length
+      }
+    }, { id, mark: undoMark })
+    p.check(Boolean(fell) && after.hp === 0 && !after.owed && after.prompts === 0,
+      'an Undo of first aid puts her back at 0 Heart Points with no Wounded roll owed and no new prompt', after)
+  } else p.check(false, "a healing kit's first aid at 0, with its Undo", { aided })
+  await gm.evaluate((id) => { const a = game.actors.get(id); return a.update({ 'system.hp.value': a.system.hp.max, 'flags.pumpkin-coach.wound.pending': false }, { pcSilent: true }) }, id)
 } catch (err) {
   await p.threw(err)
 }

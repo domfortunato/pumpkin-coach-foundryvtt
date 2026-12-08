@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* global CONFIG, Event, game, foundry */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
-// sidebar for the GM and opens its window; Princesses rolled through the API land with every step
+// sidebar for the GM and opens its window, which keeps what was typed and picked when it is opened
+// again while open; Princesses rolled through the API land with every step
 // filled (no table skipped), Virtues and Heart Points in the book's dice ranges, a Gift the system
 // knows, items each flagged with their step, the record on the actor and a card in the chat. A Gift
 // chosen by number (a supplement's) is the one she gets. A blank Princess opens in creation mode with
@@ -120,6 +121,43 @@ try {
   const made = await page.evaluate((name) => game.actors.filter(a => a.name.includes(name)).length, twice)
   p.check(made === 1, 'Create, submitted twice at once, makes one Princess', made)
   await page.evaluate(() => [...foundry.applications.instances.values()].filter(a => a.constructor.name === 'GeneratorApp').forEach(a => a.close()))
+
+  // Opened again while open (to see tables built since, say), the window keeps what was typed and picked
+  // (Foundry review #8: the redraw cleared the form): a name, pronouns, a Gift and the open-sheet box
+  // unticked. Nothing is submitted, so no Princess is made; the window is closed after. Opened once the
+  // window above has gone: one still closing would take the redraw and then vanish.
+  await until(page, () => !foundry.applications.instances.get('pumpkin-coach-generator'), null, { timeout: 5000 })
+  const keptName = `${PROBE_TAG} Copper Kettle`
+  const keptForm = await page.evaluate(async (name) => {
+    const win = () => foundry.applications.instances.get('pumpkin-coach-generator')
+    await game.pumpkinCoach.openGenerator()
+    const form = win()?.element
+    const select = form?.querySelector('select[name="gift"]')
+    // The last Gift on the list: not the first option, which rolls one.
+    const gift = [...(select?.options ?? [])].map(o => o.value).filter(Boolean).at(-1)
+    if (!form || !gift) return null
+    const old = form.querySelector('input[name="name"]')
+    old.value = name
+    form.querySelector('input[name="pronouns"]').value = 'they/them'
+    select.value = gift
+    form.querySelector('input[name="sheet"]').checked = false
+    await game.pumpkinCoach.openGenerator()
+    const again = win()?.element
+    const out = {
+      redrawn: Boolean(again) && again.querySelector('input[name="name"]') !== old,
+      name: again?.querySelector('input[name="name"]')?.value === name,
+      pronouns: again?.querySelector('input[name="pronouns"]')?.value === 'they/them',
+      gift: again?.querySelector('select[name="gift"]')?.value === gift,
+      sheet: again?.querySelector('input[name="sheet"]')?.checked === false
+    }
+    await win()?.close()
+    return out
+  }, keptName)
+  await page.waitForTimeout(scaled(1000))
+  const keptMade = await page.evaluate((name) => game.actors.filter(a => a.name.includes(name)).length, keptName)
+  p.check(keptForm?.redrawn && keptForm.name && keptForm.pronouns && keptForm.gift && keptForm.sheet,
+    'the generator opened again while open keeps the name, the pronouns, the Gift picked and the open-sheet box unticked', keptForm)
+  p.check(keptMade === 0, 'and closing it makes no Princess', keptMade)
 
   // Rolled Princesses.
   const ids = []

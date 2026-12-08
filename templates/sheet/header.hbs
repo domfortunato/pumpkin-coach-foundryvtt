@@ -10,8 +10,10 @@
       the rail. While Self-Care Dice are locked a spent Self-Care die is held for everyone, the GM
       too (the user's ruling, 2026-12-05), and a spent Bonus Die for a player (the maintainer's,
       2026-12-04): disabled, so the form never sends it, greyed, and its tip says what gives it back
-      (a Self-Care die's, `careHeld`, the GM's next unlock). --}}
-{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die{{#if held}} pc-die-held{{/if}}"{{#if careHeld}} data-pc-tip="careSpentHeld"{{else if held}} data-pc-tip="heartSpentHeld"{{/if}}>
+      (a Self-Care die's, `careHeld`, the GM's next unlock). While the world plays without Self-Care
+      Dice (the self-care setting) the Bonus Die is held as under a lock, and its tip and the Heart
+      Dice's own say nothing of Self-Care (Foundry review #8). --}}
+{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die{{#if held}} pc-die-held{{/if}}"{{#if careHeld}} data-pc-tip="careSpentHeld"{{else if held}}{{#if @root.selfCare.on}} data-pc-tip="heartSpentHeld"{{else}} data-pc-tip="heartSpentHeldNoCare"{{/if}}{{/if}}>
   <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}}{{#if held}} disabled{{/if}} aria-label="{{label}}">
   <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
 </label>{{/inline}}
@@ -65,7 +67,7 @@
     <div class="pc-dice-panel pc-heart-dice">
       <div class="pc-dice-row pc-heart-top">
         <i class="fa-solid fa-heart pc-dice-emblem" aria-hidden="true"></i>
-        <span class="pc-label pc-dice-title" data-pc-tip="heartDice">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
+        <span class="pc-label pc-dice-title"{{#if selfCare.on}} data-pc-tip="heartDice"{{else}} data-pc-tip="heartDiceNoCare"{{/if}}>{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
         {{#if editable}}
         <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-roll-die" inert></i><i class="fa-solid fa-heart pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
         {{/if}}

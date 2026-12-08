@@ -73,6 +73,24 @@ export const woundList = (rows, stored, unnamed = n => String(n)) => [...(stored
   return { index, row, name: hit?.name || unnamed(row), text: hit?.description ?? '' }
 })
 
+/**
+ * Which of her wounds a cross takes off, read from her list as it is now (Foundry review #8): the one
+ * at `index` while it is still the row the cross was drawn for, else the first wound of that row, else
+ * none (-1). Her list may have changed since her sheet was drawn: a double click, a second cross
+ * pressed fast, a Rest or a Wounded roll landing.
+ * @param {number[]} list  her wounds, as stored
+ * @param {number|string} index  the wound's place when the cross was drawn
+ * @param {number|string} row  its row then
+ * @returns {number}
+ */
+export const woundToRemove = (list, index, row) => {
+  const wounds = [...(list ?? [])].map(Number)
+  const want = Number(row)
+  if (!Number.isInteger(want)) return -1
+  const i = Math.trunc(Number(index))
+  return i >= 0 && i < wounds.length && wounds[i] === want ? i : wounds.indexOf(want)
+}
+
 /** Whether any of her wounds ends only at a Rest in a homely place, so the Rest asks whether it is one. */
 export const needsHomely = (effects, wounds) => [...(wounds ?? [])].some(r => (effects?.[Number(r)]?.ends ?? []).includes('homely'))
 
@@ -134,6 +152,9 @@ export const ailmentFor = (byVirtue, ailments, virtue) => {
 /** The key of the fold for actors in no folder. */
 export const NO_FOLDER = 'none'
 
+/** The key of the fold for those in the combat the Game Master is viewing. */
+export const IN_COMBAT = 'combat'
+
 /**
  * What a token's row stands for, the value its tick carries: a Princess's token is her (her actor's
  * id); another character's linked token is its actor (the actor's id); an unlinked token is itself
@@ -160,17 +181,24 @@ export const targetValueOfToken = token => {
  *   goes by its own name.
  * - A fold is a folder with a row in it, its `path` the folder's names from the top (null for no
  *   folder). The Party folder first, then by path, the actors in no folder last; names within.
+ * - Before them all, the In combat fold (`combat: true`, the user's ask, 2026-12-07): the rows of
+ *   those in the combat viewed, in the tracker's order, each once. A row there is the same row as in
+ *   its folder's fold, the same value and name, so the list ticks both together. Only rows already
+ *   listed, so another character whose token is on a scene other than the one viewed is left out
+ *   there too; a Princess is listed wherever her token is, as she is in her folder's fold.
  * @param {object} world
  * @param {{id: string, name: string, folder: string|null}[]} [world.princesses]
  * @param {{uuid: string, name: string, actorId: string, linked: boolean, type: string|null, folder: string|null}[]} [world.tokens]
  *   the viewed scene's tokens in their order on it, each with its actor's type and folder
+ * @param {{uuid: string|null, actorId: string, linked: boolean, type: string|null}[]} [world.combatants]
+ *   the combat's combatants in the tracker's order, each as its token (targetValueOfToken)
  * @param {{id: string, name: string, parent: string|null}[]} [world.folders]  the Actors folders
  * @param {string|null} [world.party]  the Party folder's id
  * @param {string} [world.lang]
  * @param {(name: string, n: number) => string} [world.numbered]  a copy's name with its number
- * @returns {{key: string, path: string|null, party: boolean, rows: {value: string, name: string, token: string|null}[]}[]}
+ * @returns {{key: string, path: string|null, party: boolean, combat?: true, rows: {value: string, name: string, token: string|null}[]}[]}
  */
-export const damageTargetGroups = ({ princesses = [], tokens = [], folders = [], party = null, lang, numbered = (name, n) => `${name} ${n}` } = {}) => {
+export const damageTargetGroups = ({ princesses = [], tokens = [], combatants = [], folders = [], party = null, lang, numbered = (name, n) => `${name} ${n}` } = {}) => {
   const linked = new Set()
   const others = []
   for (const t of tokens) {
@@ -210,5 +238,12 @@ export const damageTargetGroups = ({ princesses = [], tokens = [], folders = [],
   const byName = (a, b) => String(a).localeCompare(String(b), lang, { numeric: true })
   for (const g of groups.values()) g.rows.sort((a, b) => byName(a.name, b.name))
   const rank = g => (g.party ? 0 : g.path === null ? 2 : 1)
-  return [...groups.values()].sort((a, b) => rank(a) - rank(b) || byName(a.path ?? '', b.path ?? ''))
+  const folds = [...groups.values()].sort((a, b) => rank(a) - rank(b) || byName(a.path ?? '', b.path ?? ''))
+  const listed = new Map(folds.flatMap(g => g.rows.map(r => [r.value, r])))
+  const fighting = new Map()
+  for (const c of combatants) {
+    const value = targetValueOfToken(c)
+    if (value && listed.has(value) && !fighting.has(value)) fighting.set(value, { ...listed.get(value) })
+  }
+  return fighting.size ? [{ key: IN_COMBAT, path: null, party: false, combat: true, rows: [...fighting.values()] }, ...folds] : folds
 }

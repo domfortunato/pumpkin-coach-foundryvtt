@@ -1,6 +1,6 @@
 // Damage, Wounds and first aid as numbers. No book text here.
 import { expect, test } from 'vitest'
-import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, fellToZero, needsHomely, nextTrauma, restEnds, woundEffects, woundList } from '../../scripts/sheet/damage-rules.mjs'
+import { AILMENT_OF, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, fellToZero, needsHomely, nextTrauma, restEnds, woundEffects, woundList, woundToRemove } from '../../scripts/sheet/damage-rules.mjs'
 import { BOOK_TABLES } from '../../scripts/rulebook/catalogue.mjs'
 import { AILMENTS, TRAUMA, VIRTUES } from '../../scripts/system-fields.mjs'
 
@@ -62,6 +62,24 @@ test("her wounds are listed in the order rolled, a row twice listed twice, named
     { index: 3, row: 7, name: 'Wound 7', text: '' }
   ])
   expect(woundList(null, undefined)).toEqual([])
+})
+
+test("a wound's cross takes off the wound it was drawn for, read from her list as it is now, and no other", () => {
+  // Still in its place: that one.
+  expect(woundToRemove([4, 1, 7], 1, 1)).toBe(1)
+  // Her list changed under the cross (a roll landed first, another cross pressed): the first of its row.
+  expect(woundToRemove([2, 4, 1, 7], 1, 1)).toBe(2)
+  expect(woundToRemove([4, 1, 4], 0, 4)).toBe(0)
+  expect(woundToRemove([1, 4], 0, 4)).toBe(1)
+  // A double click: the second press finds that wound gone, and takes none.
+  expect(woundToRemove([1, 7], 1, 4)).toBe(-1)
+  expect(woundToRemove([], 0, 4)).toBe(-1)
+  // The sheet's data attributes are strings.
+  expect(woundToRemove([4, 1, 7], '2', '7')).toBe(2)
+  // No row given, or none readable: nothing is taken.
+  expect(woundToRemove([4, 1], 0, undefined)).toBe(-1)
+  expect(woundToRemove([4, 1], 0, 'x')).toBe(-1)
+  expect(woundToRemove(null, 0, 4)).toBe(-1)
 })
 
 test('resting or picnicking ends the wounds that end that way, and only the Ailments no wound kept still brings', () => {

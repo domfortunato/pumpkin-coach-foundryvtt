@@ -18,7 +18,7 @@ import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { serial } from '../serial.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
 import { D20, d20Outcome, modeButtons } from './attack.mjs'
-import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects, woundList } from './damage-rules.mjs'
+import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects, woundList, woundToRemove } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
@@ -27,6 +27,7 @@ import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
 import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, unlightDamageList } from './damage-targets.mjs'
+import { redrawDrawn } from '../chat/redraw.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -101,10 +102,25 @@ export const woundOwed = actor => Boolean(actor?.getFlag?.(FLAG_SCOPE, 'wound')?
  * The prompt at her fall to 0 (the user's ruling, 2026-12-07: her owner and the GM are asked to roll):
  * a card whispered to the GMs and her owners, its Roll button theirs (bindWoundPrompt); her sheet has
  * the same button while the roll is owed. Posted once: by the tab that wrote the fall (main.mjs,
- * updateActor), or by applyDamage inside its own Undo.
+ * updateActor), or by applyDamage inside its own Undo. It names her by uuid (Foundry review #8): an
+ * unlinked token's own actor is the one that fell, its flag on the token's delta, and by id the card
+ * read the sidebar actor instead.
  */
-export const promptWounded = actor => whisperCard(actor, 'wound-prompt', { name: actor.name }, { [WOUND_PROMPT]: actor.id })
+export const promptWounded = actor => whisperCard(actor, 'wound-prompt', { name: actor.name }, { [WOUND_PROMPT]: actor.uuid })
   .catch(err => console.warn('Pumpkin Coach | the Wounded prompt could not be posted', err))
+
+/** The Princess a prompt names: by uuid, or by id on a card from before (Foundry review #8); null for anything else. */
+const promptActor = ref => {
+  if (typeof ref !== 'string' || !ref) return null
+  const actor = ref.includes('.') ? foundry.utils.fromUuidSync(ref, { strict: false }) : game.actors.get(ref)
+  return actor?.documentName === 'Actor' && !actor.pack ? actor : null
+}
+
+/** Whether a prompt names her: by her uuid, or by her id on a card from before. */
+const promptFor = (message, actor) => {
+  const ref = message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT)
+  return Boolean(ref) && (ref === actor.uuid || ref === actor.id)
+}
 
 /**
  * Roll on the GM's Wounded table for a Princess who fell to 0, once (the user's ruling, 2026-12-07):
@@ -113,11 +129,15 @@ export const promptWounded = actor => whisperCard(actor, 'wound-prompt', { name:
  * step is). One write: what the row marks (damage-rules.mjs woundEffects: an Ailment, a Trauma), the
  * row on her list of wounds (`system.wounds`, a reminder: what a wound changes later is changed by
  * hand), and the roll no longer owed; then the row's words on a card. With the table not built, the
- * card says to roll in the book, and the roll is no longer owed. `owed: false`, a roll asked for by
- * something else (a Magic Mishap's follow-up, mishap-card.mjs, which keeps its own once-only): rolled
- * whether or not a fall's roll is owed, which it leaves as it is.
+ * card says to roll in the book, and the roll is no longer owed; its card's facts are still given back,
+ * so a follow-up that asked for it is done (Foundry review #8: given nothing, its button stayed and
+ * each press posted another card). `owed: false`, a roll asked for by something else (a Magic Mishap's
+ * follow-up, mishap-card.mjs, which keeps its own once-only and reads the switch itself): rolled
+ * whether or not a fall's roll is owed, which it leaves as it is. A fall's roll is not made while
+ * Damage and Wounds is off: the write happens here, so the switch is read here (Foundry review #8).
  */
 export const rollWounded = async (actor, { owed = true } = {}) => {
+  if (owed && !damageOn()) return null
   if (!actor?.isOwner) {
     ui.notifications.warn('PUMPKINCOACH.Wounded.NotYours', { format: { name: actor?.name ?? '' } })
     return null
@@ -127,12 +147,13 @@ export const rollWounded = async (actor, { owed = true } = {}) => {
     ui.notifications.info('PUMPKINCOACH.Wounded.NotOwed', { format: { name: actor.name } })
     return null
   }
-  return serial(`wounds:${actor.uuid}`, () => withUndo(async () => {
+  return woundsQueue(actor, () => withUndo(async () => {
     if (owed && !woundOwed(actor)) return notOwed()
     if (!worldServices().rows(WOUNDED_TABLE)) {
       if (owed) await actor.update(rolled, { pcSilent: true })
-      await postCardMessage(actor, 'wounded', { name: actor.name, unbuilt: true })
-      return null
+      const unbuilt = { name: actor.name, unbuilt: true }
+      await postCardMessage(actor, 'wounded', unbuilt)
+      return unbuilt
     }
     // Silent on an unreadable formula: the notice is worded for the GM, and this may be a player's roll.
     const got = await rollOnTable(WOUNDED_TABLE, { warn: false })
@@ -155,33 +176,52 @@ export const rollWounded = async (actor, { owed = true } = {}) => {
 }
 
 /**
- * Take one wound off her list (`index`, its place there), when her owner or a GM says it is over: a
- * reminder taken away, nothing else changed (the user's ruling, 2026-12-07: a wound's changes are made
- * by hand). The change log does not follow the list (changelog/audit.mjs TRACKED): a reminder is not
- * one of her numbers or ticks.
+ * Run `job` in her wounds queue: the Wounded roll, a cross, and the wounds part of a Rest or Picnic
+ * each read her list inside it and write it there, so none loses another's write (Foundry review #8).
  */
-export const removeWound = async (actor, index) => {
+export const woundsQueue = (actor, job) => serial(`wounds:${actor.uuid}`, job)
+
+/**
+ * Take one wound off her list, when her owner or a GM says it is over: a reminder taken away, nothing
+ * else changed (the user's ruling, 2026-12-07: a wound's changes are made by hand). `index` is its
+ * place and `row` its row when the cross was drawn; in her wounds queue the list is read again and
+ * only that wound is taken (damage-rules.mjs woundToRemove), so a double click or two crosses pressed
+ * fast take no other (Foundry review #8). The change log does not follow the list (changelog/audit.mjs
+ * TRACKED): a reminder is not one of her numbers or ticks.
+ */
+export const removeWound = async (actor, index, row) => {
   if (!actor?.isOwner) return null
-  const list = [...(actor._source.system.wounds ?? [])]
-  const i = Math.trunc(Number(index))
-  if (!(i >= 0 && i < list.length)) return null
-  list.splice(i, 1)
-  return actor.update({ 'system.wounds': list })
+  return woundsQueue(actor, () => {
+    const list = [...(actor._source.system.wounds ?? [])]
+    const i = woundToRemove(list, index, row)
+    if (i < 0) return null
+    list.splice(i, 1)
+    return actor.update({ 'system.wounds': list })
+  })
 }
 
 /** Her wounds as her sheet lists them (damage-rules.mjs woundList), named by the GM's Wounded table. */
 export const woundsView = actor => woundList(worldServices().rows(WOUNDED_TABLE) ?? [], actor._source.system.wounds, n => F('PUMPKINCOACH.Wounded.Unnamed', { row: n }))
 
 /**
+ * The rows given, each with the GM's Wounded table's name for it, or '' when the table lacks it: a
+ * card's facts keep the GM's words and the row, never the system's in the poster's language, so
+ * each reader names a missing row in their own (roll-cards.mjs; Foundry review #8).
+ */
+export const woundNames = rows => woundList(worldServices().rows(WOUNDED_TABLE) ?? [], rows, () => '').map(({ row, name }) => ({ row, name }))
+
+/**
  * A Wounded prompt's card, drawn (the `renderChatMessageHTML` hook): while the roll is owed, a Roll
  * button for her owner or a GM; once rolled, a line saying so. main.mjs draws the prompts again when
- * the roll is made, so no stale button stays.
+ * the roll is made, so no stale button stays. Nothing while Damage and Wounds is off, as the damage
+ * cards (Foundry review #8: its Roll still marked a wound); the switch draws the cards again.
  */
 export const bindWoundPrompt = (message, html) => {
-  const id = message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT)
-  if (!id) return
+  if (!damageOn()) return
+  const ref = message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT)
+  if (!ref) return
   const box = html?.querySelector?.('.pc-chat')
-  const actor = game.actors.get(id)
+  const actor = promptActor(ref)
   if (!box || !actor || box.querySelector('.pc-card-control, .pc-card-applied')) return
   if (!woundOwed(actor)) {
     box.append(stamp(L('PUMPKINCOACH.Wounded.PromptDone')))
@@ -200,12 +240,8 @@ export const bindWoundPrompt = (message, html) => {
   box.append(button)
 }
 
-/** Draw her Wounded prompts again, once the roll owed changed (main.mjs, updateActor). */
-export const redrawWoundPrompts = actor => {
-  for (const message of game.messages ?? []) {
-    if (message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT) === actor.id) ui.chat?.updateMessage?.(message)
-  }
-}
+/** Draw her Wounded prompts the log shows again, once the roll owed changed (main.mjs, updateActor; chat/redraw.mjs). */
+export const redrawWoundPrompts = actor => redrawDrawn(message => promptFor(message, actor))
 
 /* -------------------------------------------- */
 /*  Damage                                       */
@@ -293,7 +329,8 @@ const askDamageTargets = async ({ amount, from } = {}) => {
     ok: { label: 'PUMPKINCOACH.Damage.Apply', icon: 'fa-solid fa-burst' }
   }).finally(() => unlightDamageList(list))
   if (!answer) return null
-  const ids = [answer.target].flat().filter(Boolean)
+  // A row in two folds (In combat and its folder's) sends its value twice: it is one target.
+  const ids = [...new Set([answer.target].flat().filter(Boolean))]
   return ids.length ? { ids, physical: Boolean(answer.physical), ignoreArmor: Boolean(answer.ignoreArmor) } : null
 }
 
@@ -333,9 +370,18 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
     let how = { ids: [...ids], physical, ignoreArmor }
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
+    // The picker waits on the GM while others play on: the card is read again after it (Foundry review
+    // #8). Applied meanwhile by another GM, it is not applied twice; deleted, there is nothing to stamp,
+    // and stamping it would throw inside the Undo and lose the record.
+    const live = game.messages.get(message.id)
+    if (!live) return []
+    if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) {
+      ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
+      return []
+    }
     // What it is from, for each Princess's card: the damage card's source, the thing's name or the
     // attack's weapon, or the key of the system's words (a Mishap's damage reaching those near her).
-    const card = message.getFlag(FLAG_SCOPE, 'card')?.data
+    const card = live.getFlag(FLAG_SCOPE, 'card')?.data
     const source = String(card?.source || card?.name || card?.weapon || '')
     const sourceKey = String(card?.sourceKey ?? '')
     // Each hit's card names it as its row does (a token's copy numbered), read as the hit lands.
@@ -350,7 +396,7 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
         const landed = await applyDamage(target.actor, { amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey, name })
         if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
       }
-      if (applied.length) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+      if (applied.length) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
       return applied
     })
   } finally {
@@ -411,6 +457,43 @@ const healOfCard = message => {
   const actor = game.actors.get(message.speaker?.actor)
   const total = Number(message.rolls?.[0]?.total)
   return actor?.type === 'character' && Number.isFinite(total) ? { actor, total } : null
+}
+
+/**
+ * Whether a card's author owns the Princess it speaks for, or is a Game Master (Foundry review #8). A
+ * card's speaker is its author's word, written freely: a player's card speaking as another player's
+ * Princess would have a GM's press of its Heal or a Mishap's follow-ups write to her. As giving's
+ * `authorOwnsGiver` and the Undo's judge (docs/design.md, Undo on a card: Who is trusted), the
+ * author is `message.author`, which the server sets.
+ */
+export const authorOwns = (message, actor) => {
+  const author = message?.author
+  return Boolean(actor && author && (author.isGM || actor.testUserPermission?.(author, 'OWNER')))
+}
+
+/** Whether this user may use a healing card: its Princess theirs, the card theirs or they a GM, and the card's author hers. */
+const mayHeal = (message, heal) => Boolean(heal?.actor.isOwner && (message.isAuthor || game.user.isGM) && authorOwns(message, heal.actor))
+
+/**
+ * Use a healing card, once: its roll put on the Princess who rolled it. Nothing while Damage and
+ * Wounds is off: the write happens here, so the switch is read here, as applyDamageCard reads it
+ * (Foundry review #8: a Heal drawn before the switch was turned off still healed).
+ */
+export const applyHealCard = async message => {
+  if (!damageOn()) return null
+  const heal = healOfCard(message)
+  if (!mayHeal(message, heal) || message.getFlag(FLAG_SCOPE, HEAL_APPLIED) || applying.has(message.id)) return null
+  applying.add(message.id)
+  try {
+    return await withUndo(async () => {
+      const card = message.getFlag(FLAG_SCOPE, 'card')?.data
+      const done = await applyHeal(heal.actor, heal.total, { source: card?.name ?? '', sourceKey: card?.sourceKey ?? '' })
+      if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
+      return done
+    })
+  } finally {
+    applying.delete(message.id)
+  }
 }
 
 /**
@@ -487,7 +570,8 @@ export const stamp = text => {
 /**
  * A rendered message (the `renderChatMessageHTML` hook, after the card is drawn again): a damage
  * card's Apply for the Game Master, or who it was applied to once it is spent; a healing card's
- * Heal for its author or a GM who owns the Princess, or that it was used.
+ * Heal for its author or a GM who owns the Princess, when the author owns her too (mayHeal), or that
+ * it was used.
  */
 export const bindDamageCard = (message, html) => {
   if (!damageOn()) return
@@ -512,21 +596,9 @@ export const bindDamageCard = (message, html) => {
   if (!heal) return
   if (message.getFlag(FLAG_SCOPE, HEAL_APPLIED)) {
     box.append(stamp(F('PUMPKINCOACH.Heal.Applied', { name: heal.actor.name })))
-  } else if (heal.actor.isOwner && (message.isAuthor || game.user.isGM)) {
+  } else if (mayHeal(message, heal)) {
     const button = control('pc-heal-apply', 'fa-solid fa-heart-circle-plus', F('PUMPKINCOACH.Heal.Apply', { name: heal.actor.name, amount: heal.total }))
-    button.addEventListener('click', async () => {
-      if (message.getFlag(FLAG_SCOPE, HEAL_APPLIED) || applying.has(message.id)) return
-      applying.add(message.id)
-      try {
-        await withUndo(async () => {
-          const card = message.getFlag(FLAG_SCOPE, 'card')?.data
-          const done = await applyHeal(heal.actor, heal.total, { source: card?.name ?? '', sourceKey: card?.sourceKey ?? '' })
-          if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
-        })
-      } finally {
-        applying.delete(message.id)
-      }
-    })
+    button.addEventListener('click', () => applyHealCard(message))
     box.append(button)
   }
 }
