@@ -107,6 +107,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollVirtue: editable(PrincessSheet.#onRollVirtue),
       rollD20: editable(rollD20),
       rollPool: editable(PrincessSheet.#onRollPool),
+      // The dice rail's red splotch: the Attack window (attack-window.mjs), on the weapon she last attacked with.
+      attack: editable(PrincessSheet.#onAttack),
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       rest: editable(PrincessSheet.#onRest),
@@ -828,10 +830,15 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     else this.#openDesc.delete(id)
   }
 
-  /** A weapon's attack: the Virtue test, and on a hit its damage (rolls.mjs weaponAttack). */
+  /** A weapon's attack: the Attack window on that weapon (rolls.mjs weaponAttack). */
   static #onItemAttack (_event, target) {
     const item = rowItem(this.actor, target)
     if (item) return weaponAttack(this.actor, item, { from: this })
+  }
+
+  /** The dice rail's Attack: the Attack window, on the weapon she last attacked with, else her first. */
+  static #onAttack () {
+    return weaponAttack(this.actor, null, { from: this })
   }
 
   /** The presses on a consumable's - and +, one at a time, each reading the uses the last one left. */

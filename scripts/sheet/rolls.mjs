@@ -7,7 +7,8 @@
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { rollFormula } from '../system-fields.mjs'
-import { D20, attackOutcome, attackVirtue, critFormula, d20Outcome, modeButtons } from './attack.mjs'
+import { D20, IMPROVISED, UNARMED, UNARMED_FORMULA, attackOutcome, critFormula, d20Outcome, improvisedFormula, modeButtons } from './attack.mjs'
+import { askAttack } from './attack-window.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
 import { diceUpdate, giftKeys, heartKeys, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
@@ -309,38 +310,57 @@ export const postAbility = async (actor, { name, text = '', kind = '' }) => {
 }
 
 /**
- * A weapon's attack: the dialog picks the Virtue (RESOLVE at hand, GRACE ranged, the weapon's own by
- * default, since some weapons may test the other) and how the d20 is rolled; a hit rolls the damage
- * at once, two dice on a critical 1; a 20 always misses. One card carries both rolls, made as core's Roll#toMessage makes
- * a message, so the user's message mode applies.
+ * What an Attack window's answer attacks with: her thing (its name, die and roll data), Improvised (the
+ * die typed, a d4 when it cannot be rolled; what with, as she typed it) or Unarmed (1). `kind` keeps the
+ * reader's word for the last two (roll-cards.mjs); null when her thing is gone.
  */
-export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
-  const formula = rollFormula(item.system.roll)
-  if (!formula) return null
-  // A hotbar macro names its Virtue (attack-macro.mjs); otherwise the weapon's own way.
-  const preferred = virtue ?? attackVirtue({ name: item.name, description: item.system.description })
-  const virtues = ['resolve', 'grace'].map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Virtue.${key}`), value: Number(actor.system.virtues?.[key]?.value) || 0 }))
-  const esc = foundry.utils.escapeHTML
-  const radio = v => `<label class="pc-attack-virtue"><input type="radio" name="virtue" value="${v.key}"${v.key === preferred ? ' checked' : ''}> ` +
-    `${esc(F(v.key === 'grace' ? 'PUMPKINCOACH.Sheet.Roll.AttackRanged' : 'PUMPKINCOACH.Sheet.Roll.AttackAtHand', { virtue: v.label, value: v.value }))}</label>`
-  // An Ailment on either Virtue is told; one on the Virtue ticked to start makes disadvantage the default, its button glowing.
-  const ailing = ailmentHint(actor, ['resolve', 'grace'])
-  const ailingPreset = ailing.keys.includes(preferred)
-  const choice = await foundry.applications.api.DialogV2.wait({
-    ...dialogWindow(F('PUMPKINCOACH.Sheet.Roll.AttackTitle', { weapon: item.name }), from),
-    classes: dialogClasses(actor),
-    content: `${dialogLead(L('PUMPKINCOACH.Sheet.Roll.AttackAsk'), D20_ICON)}<div class="pc-attack-virtues">${virtues.map(radio).join('')}</div>${ailing.html}`,
-    rejectClose: false,
-    buttons: modeButtons((mode, _event, button) => ({ mode, virtue: button.form?.elements?.virtue?.value }), ailingPreset ? 'disadvantage' : 'normal', { ailing: ailingPreset })
-  })
+const attackWeapon = (actor, { weaponId, what = '', formula = '' }) => {
+  if (weaponId === IMPROVISED) return { name: what, kind: IMPROVISED, formula: improvisedFormula(formula, f => Roll.validate(f)), item: null }
+  if (weaponId === UNARMED) return { name: '', kind: UNARMED, formula: UNARMED_FORMULA, item: null }
+  const item = actor.items.get(weaponId)
+  const f = item ? rollFormula(item.system.roll) : ''
+  return f ? { name: item.name, kind: null, formula: f, item } : null
+}
+
+/**
+ * A Princess's attack (the user's ask, 2026-12-08; docs/design.md, Damage and Wounds: A Princess's
+ * Attack window): the Attack window asks who, with what, which Virtue and how the d20 is rolled
+ * (attack-window.mjs askAttack), opened on `item` when one is given (the Purse's d20, a hotbar macro,
+ * with its `virtue`). The Virtue is tested; a hit rolls the damage once, for every target (the books
+ * give an area one amount for all), two dice on a critical 1; a 20 always misses. One card carries
+ * both rolls and the targets, made as core's Roll#toMessage makes a message, so the user's message mode
+ * applies; the GM's Apply on a hit hits the targets it names (damage.mjs applyDamageCard).
+ */
+export const weaponAttack = async (actor, item = null, { from, virtue } = {}) => {
+  const choice = await askAttack(actor, { weaponId: item?.id, virtue, from })
   if (!choice) return null
-  const v = virtues.find(x => x.key === choice.virtue) ?? virtues.find(x => x.key === preferred)
-  const attack = await new Roll(D20[choice.mode]).evaluate()
-  const { success, critical, fumble } = attackOutcome(attack.total, v.value)
-  const damageFormula = success ? (critical ? critFormula(formula) : formula) : null
-  const damage = damageFormula ? await new Roll(damageFormula, item.getRollData()).evaluate() : null
+  const weapon = attackWeapon(actor, choice)
+  if (!weapon) {
+    ui.notifications.warn('PUMPKINCOACH.Attack.Gone', { localize: true })
+    return null
+  }
+  const v = ['resolve', 'grace'].includes(choice.virtue) ? choice.virtue : 'resolve'
+  const value = Number(actor.system.virtues?.[v]?.value) || 0
+  const attack = await new Roll(D20[choice.mode] ?? D20.normal).evaluate()
+  const { success, critical, fumble } = attackOutcome(attack.total, value)
+  const damageFormula = success ? (critical ? critFormula(weapon.formula) : weapon.formula) : null
+  const damage = damageFormula ? await new Roll(damageFormula, weapon.item?.getRollData() ?? {}).evaluate() : null
+  // Read before the message is made from the rolls (ChatMessage takes the list it is given).
+  const total = damage?.total ?? null
+  const targets = (choice.targets ?? []).filter(t => t?.value).map(t => ({ value: String(t.value), name: String(t.name ?? '') }))
   const { flavor, flag } = await rollCard('attack', withBadges(actor, 'attack', {
-    weapon: item.name, virtue: v.key, value: v.value, success, critical, fumble, damage: damage?.total ?? null, damageFormula, mode: choice.mode
+    weapon: weapon.name,
+    // Improvised and Unarmed are named in each reader's words, and so is what a hit by them is from.
+    ...(weapon.kind ? { weaponKind: weapon.kind, sourceKey: weapon.kind } : {}),
+    virtue: v,
+    value,
+    success,
+    critical,
+    fumble,
+    damage: total,
+    damageFormula,
+    mode: choice.mode,
+    ...(targets.length ? { targets } : {})
   }))
   const Message = foundry.utils.getDocumentClass('ChatMessage')
   const msg = new Message({
@@ -349,7 +369,7 @@ export const weaponAttack = async (actor, item, { from, virtue } = {}) => {
     flavor,
     sound: CONFIG.sounds.dice,
     rolls: damage ? [attack, damage] : [attack],
-    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: item.uuid, virtue: v.key, success, critical, fumble, damage: damage?.total ?? null } } }
+    flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'attack', item: weapon.item?.uuid ?? null, virtue: v, success, critical, fumble, damage: total } } }
   })
   msg.applyMode(game.settings.get('core', 'messageMode'))
   await withUndoFor(actor, () => Message.create(msg))

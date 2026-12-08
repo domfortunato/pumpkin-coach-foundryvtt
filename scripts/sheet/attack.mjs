@@ -17,6 +17,80 @@ export const isRanged = ({ name, description } = {}) => RANGED_RE.test(`${name ?
 /** The Virtue a weapon tests by default: GRACE when ranged, else RESOLVE. */
 export const attackVirtue = weapon => (isRanged(weapon) ? 'grace' : 'resolve')
 
+/* -------------------------------------------- */
+/*  The Attack window's rules (attack-window.mjs) */
+/* -------------------------------------------- */
+
+/**
+ * The window's two attacks that are no thing of hers: Improvised, a d4 by the table's ruling (the book
+ * has no rule for it, and its everyday weapons are d4s), its die hers to change; and Unarmed, 1 damage
+ * by the core book's Fighting page. Both are at hand.
+ */
+export const IMPROVISED = 'improvised'
+export const UNARMED = 'unarmed'
+export const IMPROVISED_FORMULA = '1d4'
+export const UNARMED_FORMULA = '1'
+
+/**
+ * The window's weapons: hers ({ id, name, formula, description }, in the sheet's order as given), each
+ * with the Virtue its way tests (attackVirtue), then Improvised and Unarmed, at hand. Their names are
+ * the reader's words, given by the window.
+ * @returns {{id: string, name: string, formula: string, virtue: string}[]}
+ */
+export const attackChoices = (weapons = []) => [
+  ...weapons.map(w => ({ id: String(w?.id ?? ''), name: String(w?.name ?? ''), formula: String(w?.formula ?? ''), virtue: attackVirtue(w) })),
+  { id: IMPROVISED, name: '', formula: IMPROVISED_FORMULA, virtue: 'resolve' },
+  { id: UNARMED, name: '', formula: UNARMED_FORMULA, virtue: 'resolve' }
+]
+
+/** The weapon the window opens on: the one asked for when it is offered, else the one last attacked with, else the first. */
+export const openingWeapon = (choices = [], { preselect, last } = {}) => {
+  const offered = id => Boolean(id) && choices.some(c => c.id === id)
+  return offered(preselect) ? preselect : offered(last) ? last : choices[0]?.id ?? null
+}
+
+/**
+ * Improvised's damage: the die typed, when `valid` says Foundry can roll it, else the d4.
+ * @param {string} typed
+ * @param {(formula: string) => boolean} valid  Roll.validate
+ */
+export const improvisedFormula = (typed, valid = () => false) => {
+  const f = String(typed ?? '').trim()
+  return f && valid(f) ? f : IMPROVISED_FORMULA
+}
+
+/**
+ * The window's targets in two groups: Others (characters who are no Princess), then Princesses, each by
+ * name. Each is listed once (a linked token's actor at its first token, ticked if any of its tokens is
+ * her target); `own`, the attacker, is left out.
+ * @param {{value: string, name: string, princess: boolean, token: string|null, targeted: boolean}[]} rows
+ *   the tokens she may be told about, `value` as damage-rules.mjs targetValueOfToken gives it
+ * @returns {{key: 'others'|'princesses', rows: {value: string, name: string, token: string|null, targeted: boolean}[]}[]}
+ */
+export const attackTargetGroups = (rows = [], { own = null, lang } = {}) => {
+  const byValue = new Map()
+  for (const r of rows) {
+    const value = String(r?.value ?? '')
+    if (!value || value === own) continue
+    const had = byValue.get(value)
+    if (had) {
+      had.targeted ||= Boolean(r.targeted)
+      continue
+    }
+    byValue.set(value, { value, name: String(r.name ?? ''), token: r.token ?? null, targeted: Boolean(r.targeted), princess: Boolean(r.princess) })
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name, lang, { numeric: true })
+  const all = [...byValue.values()]
+  const strip = ({ princess, ...row }) => row
+  return [
+    { key: 'others', rows: all.filter(r => !r.princess).sort(byName).map(strip) },
+    { key: 'princesses', rows: all.filter(r => r.princess).sort(byName).map(strip) }
+  ].filter(g => g.rows.length)
+}
+
+/** The Target fold's head: null for nobody, else the first name ticked and how many more. */
+export const targetHead = (names = []) => names.length ? { name: String(names[0]), more: names.length - 1 } : null
+
 /** The three ways to roll the d20: with advantage, plain, with disadvantage. */
 export const D20 = { advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' }
 export const D20_MODES = Object.keys(D20)

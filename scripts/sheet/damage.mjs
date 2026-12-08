@@ -334,6 +334,15 @@ const askDamageTargets = async ({ amount, from } = {}) => {
   return ids.length ? { ids, physical: Boolean(answer.physical), ignoreArmor: Boolean(answer.ignoreArmor) } : null
 }
 
+/**
+ * The targets a card names that are still here (a Princess's attack: the Attack window's ticks,
+ * attack-window.mjs), each a tick's value (damageTargetOf), or [].
+ */
+const cardTargets = message => {
+  const targets = message?.getFlag?.(FLAG_SCOPE, 'card')?.data?.targets
+  return Array.isArray(targets) ? [...new Set(targets.map(t => String(t?.value ?? '')))].filter(v => v && damageTargetOf(v)) : []
+}
+
 /** The two boxes that say how a hit lands: from a physical source (Armor counts), and ignoring Armor. */
 export const howFields = () =>
   `<div class="form-group"><label class="checkbox"><input type="checkbox" name="physical" checked> ${esc(L('PUMPKINCOACH.Damage.Physical'))}</label></div>` +
@@ -343,8 +352,8 @@ export const howFields = () =>
 const applying = new Set()
 
 /**
- * Apply a damage card to those given, once: the Game Master's alone. With none given, the picker
- * asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
+ * Apply a damage card to those given, once: the Game Master's alone. With none given, the targets the
+ * card names (a Princess's attack), else the picker asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
  * character by actor id, an unlinked token by its uuid. The card is stamped with who took what,
  * which is what shows it spent and what refuses a second apply; a token's entry keeps the name its
  * row gave it, a copy's number with it. `amounts`, each target's own roll by its id (the Damage page's
@@ -368,7 +377,10 @@ export const applyDamageCard = async (message, { ids = [], amounts = null, physi
   if (amount == null || applying.has(message.id)) return []
   applying.add(message.id)
   try {
-    let how = { ids: [...ids], physical, ignoreArmor }
+    // A card that names its targets (a Princess's attack, attack-window.mjs) hits them with no picker,
+    // those still here; one naming nobody, or only the gone, asks.
+    const named = ids.length ? [] : cardTargets(message)
+    let how = { ids: ids.length ? [...ids] : named, physical, ignoreArmor }
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
     // The picker waits on the GM while others play on: the card is read again after it (Foundry review
@@ -624,7 +636,10 @@ export const bindDamageCard = (message, html) => {
       box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
     } else if (game.user.isGM) {
       const button = control('pc-damage-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Damage.Apply'))
-      button.dataset.tooltipText = L('PUMPKINCOACH.Damage.ApplyTip')
+      // A card naming its targets says who the Apply hits; any other, that it asks.
+      const named = message.getFlag(FLAG_SCOPE, 'card')?.data?.targets
+      const names = cardTargets(message).map(v => named.find(t => t?.value === v)?.name).filter(Boolean)
+      button.dataset.tooltipText = names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names) }) : L('PUMPKINCOACH.Damage.ApplyTip')
       button.addEventListener('click', () => applyDamageCard(message))
       box.append(button)
     }

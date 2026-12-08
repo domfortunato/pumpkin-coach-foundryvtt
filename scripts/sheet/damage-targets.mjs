@@ -21,7 +21,7 @@ const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 const viewedScene = () => canvas?.scene ?? null
 
 /** A token as damageTargetGroups reads it: its actor's type and folder are its sidebar actor's. */
-const tokenFacts = token => {
+export const tokenFacts = token => {
   const base = token.baseActor
   return { uuid: token.uuid, name: token.name, actorId: token.actorId, linked: Boolean(token.actorLink), type: base?.type ?? null, folder: base?.folder?.id ?? null }
 }

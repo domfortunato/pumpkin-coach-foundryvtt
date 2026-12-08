@@ -376,6 +376,8 @@
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die { transition: background-color 0.12s, transform 0.15s ease; }
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die i { font-size: 28px; }
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die:hover { transform: translateY(-2px); background-color: var(--pc-soft); }
+/* The Attack under the dice (attack-window.mjs): Font Awesome's splotch, in the failure red. */
+.pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die-attack { color: var(--pc-failure); }
 .pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails { left: auto; right: 100%; align-items: flex-end; }
 .pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails > nav {
   border-left: 2px solid var(--pc-accent);
@@ -1111,8 +1113,21 @@
 .pc-chat.pc-change-log .pc-change-log-by { margin: 0 0 2px; font-size: var(--font-size-12, 12px); opacity: 0.8; }
 .pc-chat.pc-change-log ul { margin: 0; padding-left: 18px; }
 
-/* The attack dialog's Virtue choice (rolls.mjs weaponAttack). */
-.pc-dialog .pc-attack-virtues { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+/* The Attack window (attack-window.mjs): three folds, closed to start, each head saying its pick, so the
+   window opens a few lines tall; the Target fold is also the Gift Dice and cast dialogs' (area-damage.mjs). */
+.pc-dialog .pc-attack { display: flex; flex-direction: column; gap: 4px; }
+.pc-dialog .pc-attack-fold { border: 1px solid var(--pc-rule); border-radius: 6px; background: var(--pc-field); }
+.pc-dialog .pc-attack-fold > summary { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; cursor: pointer; white-space: normal; }
+.pc-dialog .pc-attack-fold-name { flex: none; font-family: var(--pc-display); font-size: 17px; font-weight: 600; color: var(--pc-ink); }
+.pc-dialog .pc-attack-fold-head { flex: 1; min-width: 0; font-family: var(--pc-body); font-size: 13px; color: var(--pc-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.pc-dialog .pc-attack-fold-body { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 6px 22px; }
+.pc-dialog .pc-attack-group-name { margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--pc-ink-soft); }
+.pc-dialog .pc-attack-target, .pc-dialog .pc-attack-weapon { display: flex; align-items: center; gap: 6px; }
+.pc-dialog .pc-attack-weapon-name { flex: 1; min-width: 0; }
+.pc-dialog .pc-attack-die { flex: none; font-variant-numeric: tabular-nums; color: var(--pc-ink-soft); }
+.pc-dialog .pc-attack-improvised { padding: 2px 0 4px 22px; }
+.pc-dialog .pc-attack-improvised[hidden] { display: none; }
+.pc-dialog .pc-attack-virtues { display: flex; flex-direction: column; gap: 4px; margin: 2px 0; }
 .pc-dialog .pc-attack-virtue { display: flex; align-items: center; gap: 6px; }
 
 /* The dice picker (sheet/dice-picker.mjs): the dice themselves, lit up to the one picked, the rest

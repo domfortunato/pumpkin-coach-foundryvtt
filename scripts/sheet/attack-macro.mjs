@@ -71,7 +71,7 @@ export const onHotbarDrop = (_bar, data, slot) => {
   return false
 }
 
-/** The macro's call: the weapon's attack testing the macro's Virtue (still changeable in its dialog), for one who owns its Princess. */
+/** The macro's call: her Attack window on the weapon, the macro's Virtue picked (still changeable there), for one who owns its Princess. */
 export const attackFromMacro = async (uuid, { virtue } = {}) => {
   const item = await foundry.utils.fromUuid(uuid)
   if (!isWeapon(item) || item.actor?.type !== 'character') return ui.notifications.warn('PUMPKINCOACH.Macro.Gone', { localize: true })

@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+/* global CONFIG, CONST, Event, canvas, game, document, foundry */
+// dev:attack: a Princess's Attack window (sheet/attack-window.mjs; docs/design.md, Damage and Wounds: A
+// Princess's Attack window). The player's sheet has a red splotch under the dice; it opens the window on
+// three closed folds, each head saying its pick: her weapons with dice (a thing of uses left out), then
+// Improvised and Unarmed. Where the tabs draw a canvas, a throwaway scene holds her token, a friend's (a
+// Princess of the GM's, Armor 2) and four unlinked tokens of a character who is no Princess (Armor 1), the
+// third hidden and the fourth secret: her Target fold lists the friend and the first two, not her own nor
+// the hidden or secret ones, her Foundry target ticked to start. With that target and her friend ticked
+// and a forced hit (a d20 15 against RESOLVE 16, a 5 on her d6), one card names both, with one damage roll;
+// the GM's Apply asks nothing and hits both, each less their own Armor (4 and 3), the second token
+// untouched. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
+// what with on the card); Unarmed on a natural 1 does 2. The window then opens on the weapon last used. An
+// Ailment on the Virtue picked makes disadvantage the default, glowing, and the default follows the
+// Virtue. With Damage and Wounds off, there is no Target fold and a hit's card has no Apply. Everything
+// made is removed, the GM's view put back.
+import { PROBE_TAG, forceSetting, markMessages, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, withDice } from './lib.mjs'
+
+const p = probe('dev:attack', { watchdogMs: 300000 })
+try {
+  const page = await p.gmPage()
+  p.cleanup(() => sweep(page))
+  const posted = await messagesSince(page)
+  p.cleanup(async () => {
+    const ids = await posted()
+    await page.evaluate((ids) => foundry.documents.ChatMessage.deleteDocuments(ids.filter(id => game.messages.has(id))), ids)
+  })
+  await forceSetting(p, page, 'damage', true)
+
+  // The cast: A, the player's (RESOLVE 16, GRACE 10), with a rolling pin (d6) and a tonic of uses; B, a
+  // friend of the GM's, Armor 2; W, a character who is no Princess, Armor 1. Thirty Heart Points each.
+  const player = await probeUser(p, page, 'attacker')
+  const a = await rolledPrincess(p, page, 'kettle', { owner: player.id })
+  const b = await rolledPrincess(p, page, 'ladle')
+  if (!a || !b) throw new Error('the generator made no Princesses for the probe')
+  const made = await page.evaluate(async ({ a, b, tag }) => {
+    const reset = (id, armor) => game.actors.get(id).update({ 'system.hp.value': 30, 'system.hp.max': 30, 'system.armor.override': armor, 'system.virtues.resolve.value': 16, 'system.virtues.grace.value': 10, 'system.ailments': Object.fromEntries(Object.keys(game.actors.get(id).system.ailments).map(k => [k, false])) }, { pcSilent: true })
+    await reset(a, 0)
+    await reset(b, 2)
+    const die = (diceSize) => ({ diceNum: 1, diceSize, diceBonus: '' })
+    const [pin, tonic] = await game.actors.get(a).createEmbeddedDocuments('Item', [
+      { name: `${tag} rolling pin`, type: 'item', sort: -100000, system: { roll: die('d6') } },
+      { name: `${tag} tonic`, type: 'item', system: { roll: die('d4') }, flags: { 'pumpkin-coach': { uses: { max: 3 } } } }
+    ], { pcSilent: true })
+    const w = await CONFIG.Actor.documentClass.create({ name: `${tag} whisk`, type: 'npc', system: { save: { value: 16 }, hp: { value: 30, max: 30 }, armor: { value: 1 } } })
+    return { pin: pin.id, tonic: tonic.id, w: w.id }
+  }, { a, b, tag: PROBE_TAG })
+  p.cleanup(() => page.evaluate((w) => game.actors.get(w)?.delete(), made.w))
+  const hpOf = (pg, value) => pg.evaluate((value) => {
+    const actor = game.actors.get(value) ?? foundry.utils.fromUuidSync(value, { strict: false })?.actor
+    return actor?.system.hp.value ?? null
+  }, value)
+
+  // The player, on her sheet.
+  const pp = await p.pageAs(player.name)
+  await sidebarTab(pp, 'chat')
+  const canvasOn = (pg) => pg.evaluate(() => !game.settings.get('core', 'noCanvas') && Boolean(canvas?.initialized))
+  const drawn = (await canvasOn(page)) && (await canvasOn(pp))
+  let scene = null
+  if (!drawn) console.log("  note  a tab draws no canvas: the Target fold's tokens are left out")
+  else {
+    const keptView = await page.evaluate(() => canvas.scene?.id ?? null)
+    scene = await page.evaluate(async ({ a, b, w, tag }) => {
+      const s = await foundry.documents.Scene.create({ name: `${tag} scullery`, width: 1600, height: 900, tokenVision: false, ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER } })
+      const size = s.grid.size
+      const place = async (actor, x, extra) => {
+        const data = { ...(await actor.getTokenDocument({ x: size * x, y: size * 3 })).toObject(), ...extra }
+        const [t] = await s.createEmbeddedDocuments('Token', [data])
+        return { id: t.id, uuid: t.uuid }
+      }
+      const npc = game.actors.get(w)
+      // One at a time, so their order on the scene is the order made (a copy's number).
+      const own = await place(game.actors.get(a), 1, { actorLink: true })
+      const friend = await place(game.actors.get(b), 2, { actorLink: true })
+      const ws = []
+      for (const [x, extra] of [[4, {}], [6, {}], [8, { hidden: true }], [10, { disposition: CONST.TOKEN_DISPOSITIONS.SECRET }]]) ws.push(await place(npc, x, { actorLink: false, ...extra }))
+      return { id: s.id, own, friend, ws }
+    }, { a, b, w: made.w, tag: PROBE_TAG })
+    p.cleanup(() => page.evaluate((id) => game.scenes.get(id)?.delete(), scene.id))
+    p.cleanup(() => page.evaluate(async ({ kept, id }) => {
+      if (canvas?.scene?.id !== id) return
+      const back = kept ? game.scenes.get(kept) : null
+      if (back) await back.view()
+      else await game.scenes.get(id)?.unview()
+    }, { kept: keptView, id: scene.id }))
+    await page.evaluate((id) => game.scenes.get(id)?.view(), scene.id)
+    await pp.evaluate((id) => game.scenes.get(id)?.view(), scene.id)
+    const viewing = await until(pp, ({ id, t }) => canvas?.scene?.id === id && canvas.tokens?.get(t) ? true : null, { id: scene.id, t: scene.ws[0].id }, { timeout: 20000 })
+    if (!viewing) throw new Error("the player's tab never showed the probe's scene")
+    await pp.evaluate((t) => canvas.tokens.get(t)?.setTarget(true, { releaseOthers: true }), scene.ws[0].id)
+  }
+  const names = await page.evaluate(({ b, w }) => ({
+    friend: game.actors.get(b).name,
+    w1: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 1 }),
+    w2: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 2 }),
+    more: game.i18n.format('PUMPKINCOACH.Attack.TargetMore', { name: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 1 }), n: 1 }),
+    nobody: game.i18n.localize('PUMPKINCOACH.Attack.NoTarget'),
+    improvised: game.i18n.format('PUMPKINCOACH.Attack.ImprovisedWith', { what: 'teapot' })
+  }), { b, w: made.w })
+
+  await pp.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), a)
+  const sheet = pp.locator('.pc-sheet').first()
+  await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
+  const dialog = pp.locator('.application.pc-attack-dialog').first()
+  // The window as drawn: its folds, their heads, the choices and the footer's default.
+  const windowState = () => pp.evaluate(() => {
+    const root = document.querySelector('.application.pc-attack-dialog')
+    if (!root) return null
+    const folds = [...root.querySelectorAll('.pc-attack-fold')]
+    const submit = [...root.querySelectorAll('footer button[data-action]')].find(b => b.type === 'submit')
+    return {
+      folds: folds.map(f => f.dataset.fold),
+      open: folds.map(f => f.open),
+      heads: Object.fromEntries(folds.map(f => [f.dataset.fold, f.querySelector('.pc-attack-fold-head')?.textContent.trim() ?? ''])),
+      weapons: [...root.querySelectorAll('input[name="weapon"]')].map(r => r.value),
+      weapon: root.querySelector('input[name="weapon"]:checked')?.value ?? null,
+      virtue: root.querySelector('input[name="virtue"]:checked')?.value ?? null,
+      targets: [...root.querySelectorAll('input[name="target"]')].map(b => ({ value: b.value, ticked: b.checked, name: b.closest('label')?.textContent.trim() })),
+      noScene: Boolean(root.querySelector('.pc-attack-fold[data-fold="target"] .pc-hint')),
+      submit: submit?.dataset.action ?? null,
+      glow: Boolean(submit?.classList.contains('pc-ailing-default'))
+    }
+  })
+  const pick = (selector) => pp.evaluate((selector) => {
+    const el = document.querySelector(`.application.pc-attack-dialog ${selector}`)
+    if (!el) return false
+    el.checked = true
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }, selector)
+  const newestAttack = (pg, mark) => until(pg, (mark) => game.messages.contents.findLast(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'attack')?.id ?? null, mark, { timeout: 10000 })
+  const attackOf = (pg, id) => pg.evaluate((id) => {
+    const m = game.messages.get(id)
+    const data = m?.getFlag('pumpkin-coach', 'card')?.data ?? {}
+    const el = document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-attack`)
+    return {
+      data,
+      rolls: m?.rolls.map(r => ({ formula: r.formula, total: r.total })) ?? [],
+      title: el?.querySelector('.pc-chat-title')?.textContent.trim() ?? null,
+      against: el?.querySelector('.pc-chat-against')?.textContent.trim() ?? null
+    }
+  }, id)
+  const roll = async (values, mode = 'normal') => {
+    const mark = await markMessages(pp)
+    const id = await withDice(pp, values, async () => {
+      await dialog.locator(`footer button[data-action="${mode}"]`).click()
+      return newestAttack(pp, mark)
+    })
+    await dialog.waitFor({ state: 'detached', timeout: scaled(5000) }).catch(() => {})
+    return id
+  }
+
+  // The rail's splotch.
+  const rail = await pp.evaluate(() => {
+    const button = document.querySelector('.pc-sheet nav.pc-dice-rail button[data-action="attack"]')
+    const dice = [...document.querySelectorAll('.pc-sheet nav.pc-dice-rail button')]
+    return button ? { last: dice.at(-1) === button, icon: button.querySelector('i')?.className ?? '' } : null
+  })
+  await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const opened = await windowState()
+  p.check(Boolean(rail) && rail.last && rail.icon.includes('fa-splotch') && Boolean(opened) && opened.open.every(o => !o) &&
+    opened.folds.join() === 'target,weapon,virtue' &&
+    Object.values(opened.heads).every(Boolean) && opened.weapons.includes(made.pin) && !opened.weapons.includes(made.tonic) &&
+    opened.weapons.slice(-2).join() === 'improvised,unarmed',
+  'the red splotch, last on the dice rail, opens the Attack window on three closed folds, each head saying its pick; her weapons with dice are listed, a thing of uses left out, then Improvised and Unarmed', { rail, opened })
+
+  if (drawn) {
+    const values = opened.targets.map(t => t.value).sort()
+    const want = [b, scene.ws[0].uuid, scene.ws[1].uuid].sort()
+    const first = opened.targets.find(t => t.value === scene.ws[0].uuid)
+    p.check(values.join() === want.join() && first?.ticked && first.name === names.w1 && opened.targets.filter(t => t.ticked).length === 1 &&
+      opened.targets.find(t => t.value === b)?.name === names.friend && opened.heads.target === names.w1,
+    "the Target fold lists her friend and the tokens she may see, numbered as the GM's list numbers them, not her own nor a hidden or secret one; her Foundry target is ticked to start and heads the fold", { targets: opened.targets, want, head: opened.heads.target })
+    await pick(`input[name="target"][value="${b}"]`)
+  } else {
+    p.check(opened.noScene && opened.heads.target === names.nobody, 'with no scene drawn, the Target fold says so and its head names no one', opened)
+  }
+  await pick(`input[name="weapon"][value="${made.pin}"]`)
+  const ready = await windowState()
+  if (drawn) {
+    p.check(ready.heads.target === names.more && ready.weapon === made.pin && ready.virtue === 'resolve' && ready.submit === 'normal',
+      "a second tick turns the Target fold's head to the first name and one more; the rolling pin picked sets RESOLVE, and Enter rolls plain", ready)
+  }
+  const hpBefore = drawn ? { w1: await hpOf(page, scene.ws[0].uuid), w2: await hpOf(page, scene.ws[1].uuid), b: await hpOf(page, b) } : null
+  const hitId = await roll(0.27)
+  const hit = hitId ? await until(pp, ({ id }) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-attack`) ? true : null, { id: hitId }, { timeout: 8000 }).then(() => attackOf(pp, hitId)) : null
+  const named = hit?.data?.targets?.map(t => t.value).sort() ?? []
+  p.check(Boolean(hit) && hit.data.success === true && hit.rolls.length === 2 && hit.rolls[1].total === 5 && hit.data.damage === 5 &&
+    (!drawn || (named.join() === [b, scene.ws[0].uuid].sort().join() && hit.against?.includes(names.friend) && hit.against.includes(names.w1))),
+  'a forced hit (a d20 15 against RESOLVE 16) rolls the damage once, a 5, on one card naming both targets', { hit, named })
+
+  // The GM's Apply: no picker, both hit, each less their own Armor.
+  await sidebarTab(page, 'chat')
+  const applyButton = page.locator(`.chat-log [data-message-id="${hitId}"] .pc-damage-apply`).first()
+  const shown = hitId ? await applyButton.waitFor({ state: 'visible', timeout: scaled(10000) }).then(() => true, () => false) : false
+  if (drawn && shown) {
+    const tip = await applyButton.getAttribute('data-tooltip-text')
+    const mark = await markMessages(page)
+    await applyButton.click()
+    const landed = await until(page, (mark) => {
+      const cards = game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken')
+      return cards.length >= 2 ? cards.map(m => m.getFlag('pumpkin-coach', 'card').data).map(d => ({ name: d.name, raw: d.raw, armor: d.armor, taken: d.taken })) : null
+    }, mark, { timeout: 10000 })
+    const picker = await page.evaluate(() => Boolean(document.querySelector('.application.pc-damage-dialog')))
+    const after = { w1: await hpOf(page, scene.ws[0].uuid), w2: await hpOf(page, scene.ws[1].uuid), b: await hpOf(page, b) }
+    const stamped = await page.evaluate((id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'damageApplied')?.applied?.length ?? 0, hitId)
+    p.check(Boolean(landed) && !picker && after.w1 === hpBefore.w1 - 4 && after.b === hpBefore.b - 3 && after.w2 === hpBefore.w2 && stamped === 2 &&
+      tip.includes(names.friend) && tip.includes(names.w1),
+    "the GM's Apply, its tip naming both, asks nothing and hits both, each less their own Armor (4 and 3), the second token untouched, and the card is stamped", { tip, landed, picker, hpBefore, after, stamped })
+  } else {
+    p.check(shown, "a hit's card shows the GM's Apply", { hitId, shown })
+  }
+
+  // The Purse's d20 opens the window on its weapon; Improvised rolls the die typed.
+  await sheet.locator('nav [data-tab="purse"]').first().click()
+  await sheet.locator(`.pc-item[data-item-id="${made.pin}"] .pc-attack`).first().click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const fromPurse = await windowState()
+  await pick('input[name="weapon"][value="improvised"]')
+  await pp.evaluate(() => {
+    const root = document.querySelector('.application.pc-attack-dialog')
+    for (const [name, value] of [['what', 'teapot'], ['formula', '1d8']]) {
+      const input = root.querySelector(`input[name="${name}"]`)
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    for (const box of root.querySelectorAll('input[name="target"]:checked')) {
+      box.checked = false
+      box.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+  const improvisedHead = (await windowState())?.heads.weapon
+  const impId = await roll(0.27)
+  const imp = impId ? await attackOf(pp, impId) : null
+  p.check(fromPurse?.weapon === made.pin && Boolean(imp) && imp.data.weaponKind === 'improvised' && imp.data.weapon === 'teapot' && imp.data.damageFormula === '1d8' &&
+    imp.rolls[1]?.total === 6 && imp.title?.includes(names.improvised) && improvisedHead?.includes('1d8') && !imp.data.targets,
+  "the Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8), what with on the card, and no one ticked names no one", { fromPurse: fromPurse?.weapon, imp, improvisedHead })
+
+  // The rail opens on the weapon last used; Unarmed on a natural 1 does 2.
+  await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const reopened = await windowState()
+  await pick('input[name="weapon"][value="unarmed"]')
+  const unId = await roll(0.999)
+  const un = unId ? await attackOf(pp, unId) : null
+  p.check(reopened?.weapon === 'improvised' && Boolean(un) && un.data.weaponKind === 'unarmed' && un.data.critical === true && un.rolls[1]?.total === 2,
+    'the rail opens on the weapon last used; Unarmed on a natural 1 is a critical hit for 2', { reopened: reopened?.weapon, un })
+
+  // An Ailment on the Virtue picked makes disadvantage the default, glowing; the default follows the Virtue.
+  await page.evaluate((a) => game.actors.get(a).update({ 'system.ailments.weary': true }, { pcSilent: true }), a)
+  await until(pp, (a) => game.actors.get(a).system.ailments.weary || null, a, { timeout: 5000 })
+  await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const ailing = await windowState()
+  await pick('input[name="virtue"][value="grace"]')
+  const graceNow = await windowState()
+  await dialog.locator('header [data-action="close"]').first().click()
+  await dialog.waitFor({ state: 'detached', timeout: scaled(5000) }).catch(() => {})
+  await page.evaluate((a) => game.actors.get(a).update({ 'system.ailments.weary': false }, { pcSilent: true }), a)
+  p.check(ailing?.virtue === 'resolve' && ailing.submit === 'disadvantage' && ailing.glow && graceNow?.submit === 'normal' && !graceNow.glow,
+    'Weary makes disadvantage the default on RESOLVE, glowing; GRACE picked, plain is the default again', { ailing, graceNow })
+
+  // With Damage and Wounds off: no Target fold, and a hit's card has no Apply.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
+  await until(pp, () => game.settings.get('pumpkin-coach', 'damage') === false || null, null, { timeout: 5000 })
+  await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const off = await windowState()
+  await pick(`input[name="weapon"][value="${made.pin}"]`)
+  const offId = await roll(0.27)
+  const offApply = offId
+    ? await until(page, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat`) ? { apply: Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] .pc-damage-apply`)) } : null, offId, { timeout: 8000 })
+    : null
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
+  p.check(Boolean(off) && !off.folds.includes('target') && Boolean(offApply) && offApply.apply === false,
+    'with Damage and Wounds off the window has no Target fold, and a hit has no Apply', { folds: off?.folds, offApply })
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

@@ -871,7 +871,8 @@ try {
   }
   p.check(countOk && countOk.cancelKept && countOk.spentSaved && countOk.spent?.tag && countOk.spent.throwAway && countOk.spent.steps === 1 && countOk.spent.marks === 6 && countOk.offSaved && countOk.plain === '2' && countOk.back,
     'a click on the uses opens the count dialog, whose Cancel writes nothing; it sets most uses and uses left; none left fades the row with a Spent chip and Throw away; uses taken away count by quantity', countOk)
-  // A weapon's attack: its d20 asks for the Virtue (the weapon's own checked) and rolls the damage on a hit.
+  // A weapon's attack: its d20 opens the Attack window (attack-window.mjs) on that weapon, the weapon's own
+  // Virtue checked in its fold, and rolls the damage on a hit.
   const weaponRow = await page.evaluate(() => {
     const row = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')].find(r => r.querySelector('.pc-attack'))
     return row ? { item: row.dataset.itemId, formula: row.querySelector('[data-action="itemRoll"]')?.textContent.trim() ?? '' } : null
@@ -887,6 +888,8 @@ try {
     // Enter on the Virtue submits the plain roll: the only submit button, so never advantage. With the
     // Ailment that weighs on that Virtue (a rolled Princess may be Weary from her load), disadvantage is the default.
     ailing = await page.evaluate(({ id, virtue }) => Boolean(game.actors.get(id).system.ailments?.[{ resolve: 'weary', grace: 'woozy' }[virtue]]), { id, virtue: checked })
+    // The Virtue's fold opened, so its radio can take the key.
+    await page.locator('.application.pc-attack-dialog .pc-attack-fold[data-fold="virtue"] > summary').first().click()
     await page.locator('input[name="virtue"]:checked').first().press('Enter')
     attack = await until(page, (before) => {
       const m = game.messages.contents.findLast(m => !before.includes(m.id) && String(m.flavor ?? '').includes('pc-chat-attack'))

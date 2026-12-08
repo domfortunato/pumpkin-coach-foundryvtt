@@ -1,7 +1,8 @@
-{{!-- A weapon's attack (scripts/sheet/rolls.mjs weaponAttack): the weapon, the Virtue tested and its value,
-      how the d20 was rolled, hit or miss (a critical 1 named), a natural 1 or 20 as a chip, and on a hit the damage rolled. --}}
+{{!-- A weapon's attack (scripts/sheet/rolls.mjs weaponAttack): the weapon, who it is against (the Attack
+      window's targets, when any were ticked), the Virtue tested and its value, how the d20 was rolled, hit or miss (a critical 1 named), a natural 1 or 20 as a chip, and on a hit the damage rolled. --}}
 <div class="pc-chat pc-chat-attack">
   <h3 class="pc-chat-title">{{localize "PUMPKINCOACH.Sheet.Roll.AttackTitle" weapon=weapon}}</h3>
+  {{#if against}}<p class="pc-chat-line pc-chat-against">{{against}}</p>{{/if}}
   <p class="pc-chat-line">{{localize "PUMPKINCOACH.Sheet.Roll.AttackAgainst" virtue=virtue value=value}}{{#unless plain}} &middot; {{modeLabel}}{{/unless}}</p>
   <div class="pc-chat-result {{#if success}}pc-success{{else}}pc-failure{{/if}}">{{#if critical}}{{localize "PUMPKINCOACH.Sheet.Roll.CriticalHit"}}{{else if success}}{{localize "PUMPKINCOACH.Sheet.Roll.Hit"}}{{else}}{{localize "PUMPKINCOACH.Sheet.Roll.Miss"}}{{/if}}</div>
   {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}

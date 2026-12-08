@@ -11,7 +11,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { diceRangeKey, isDiceRange } from './magic-rules.mjs'
 import { textBlocks } from './gift-lookup.mjs'
 import { helpedOutcome } from './heart-help.mjs'
-import { numberList, plural } from '../i18n.mjs'
+import { listOf, numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
 import { CURSE_ICON, cursesOn } from './cursed.mjs'
 import { AILMENT_OF } from './damage-rules.mjs'
@@ -164,7 +164,19 @@ const sappedLines = (data, { L }, nowKey = 'PUMPKINCOACH.Sheet.Roll.SappedNow') 
  * ('mishap': a Mishap row with no name, or none read), which the flag keeps as that key, never as
  * words in the poster's language (review #6); '' when neither.
  */
-export const fromWords = (words, key, { L }) => String(words ?? '') || (key === 'mishap' ? L('PUMPKINCOACH.Mishap.Source') : '')
+export const fromWords = (words, key, { L }) => String(words ?? '') || (SOURCE_KEYS[key] ? L(SOURCE_KEYS[key]) : '')
+
+/** The system's words a card's `sourceKey` names: a Mishap's, and an attack's Improvised or Unarmed (rolls.mjs weaponAttack). */
+const SOURCE_KEYS = { mishap: 'PUMPKINCOACH.Mishap.Source', improvised: 'PUMPKINCOACH.Attack.Improvised', unarmed: 'PUMPKINCOACH.Attack.Unarmed' }
+
+/**
+ * An attack's weapon in this reader's words: a thing's name; Improvised, with what she typed; Unarmed.
+ */
+const weaponWords = (data, { L, F }) => {
+  if (data.weaponKind === 'unarmed') return L('PUMPKINCOACH.Attack.Unarmed')
+  if (data.weaponKind === 'improvised') return data.weapon ? F('PUMPKINCOACH.Attack.ImprovisedWith', { what: data.weapon }) : L('PUMPKINCOACH.Attack.Improvised')
+  return String(data.weapon ?? '')
+}
 
 /** A damage or healing card's "From" line, when it is from something (fromWords). */
 const fromLines = (data, i18n) => {
@@ -301,7 +313,10 @@ const viewOf = (name, data, i18n) => {
     case 'd20': return { crit: critView(data.natural, i18n), ...modeView }
     case 'attack': {
       const natural = data.critical ? 1 : data.fumble ? 20 : null
-      return { weapon: data.weapon, virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+      // Who it is against (the Attack window's targets, attack-window.mjs), named as when it was rolled.
+      const targets = Array.isArray(data.targets) ? data.targets.map(t => String(t?.name ?? '')).filter(Boolean) : []
+      const names = i18n.names ?? (a => a.join(', '))
+      return { weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
     }
     case 'heart-dice': return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.HeartDiceN', data.n), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
@@ -467,7 +482,8 @@ export const i18nHere = () => ({
   F: (k, d) => game.i18n.format(k, d),
   has: k => game.i18n.has(k),
   P: (k, n, d) => plural(k, n, d),
-  list: numberList
+  list: numberList,
+  names: listOf
 })
 
 /* -------------------------------------------- */
