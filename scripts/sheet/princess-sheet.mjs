@@ -107,7 +107,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollVirtue: editable(PrincessSheet.#onRollVirtue),
       rollD20: editable(rollD20),
       rollPool: editable(PrincessSheet.#onRollPool),
-      // The dice rail's red splotch: the Attack window (attack-window.mjs), on the weapon she last attacked with.
+      // The dice rail's red burst: the Attack window (attack-window.mjs), on the weapon she last attacked with.
       attack: editable(PrincessSheet.#onAttack),
       rollGiftDice: editable(PrincessSheet.#onRollGiftDice),
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),

@@ -6,7 +6,7 @@
       sheet this user cannot edit (turning a page is reading). The icon is inert so a press on it reaches
       the button core reads the page from. With one page only (a Limited viewer's Story) the page rail is
       drawn hidden: a part must still render one element. The dice are the owner's: a viewer who cannot
-      edit her gets no dice rail at all. Under the dice, the red splotch opens her Attack window
+      edit her gets no dice rail at all. Under the dice, the red burst opens her Attack window
       (scripts/sheet/attack-window.mjs; the user's ask, 2026-12-08). --}}
 <div class="pc-rails">
   <nav class="tabs pc-tab-rail" aria-label="{{localize 'PUMPKINCOACH.Sheet.Rail'}}"{{#unless railShown}} hidden{{/unless}}>
@@ -22,7 +22,7 @@
     <button type="button" class="pc-die pc-die-d20" data-action="rollD20" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d20'}}"><i class="fa-solid fa-dice-d20" inert></i></button>
     <button type="button" class="pc-die pc-die-d6" data-action="rollPool" data-die="d6" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d6'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d6'}}"><i class="fa-solid fa-dice-d6" inert></i></button>
     <button type="button" class="pc-die pc-die-d4" data-action="rollPool" data-die="d4" aria-label="{{localize 'PUMPKINCOACH.Sheet.Dice.d4'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Dice.d4'}}"><i class="fa-solid fa-dice-d4" inert></i></button>
-    <button type="button" class="pc-die pc-die-attack" data-action="attack" aria-label="{{localize 'PUMPKINCOACH.Attack.Rail'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Attack.Rail'}}"><i class="fa-solid fa-splotch" inert></i></button>
+    <button type="button" class="pc-die pc-die-attack" data-action="attack" aria-label="{{localize 'PUMPKINCOACH.Attack.Rail'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Attack.Rail'}}"><i class="fa-solid fa-burst" inert></i></button>
   </nav>
   {{/if}}
 </div>

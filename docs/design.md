@@ -2503,8 +2503,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     of another character's made, changed or deleted (the Attack select).
 - **A Princess's Attack window** (the user's ask, 2026-12-08; Air Bladder's `askAttack` ported, with
   its `nameableTokens`): `sheet/attack-window.mjs`, its pure part in `attack.mjs`. One window for every
-  attack of hers, so there is one attack path: the dice rail's red splotch (Font Awesome's `fa-splotch`
-  in `--pc-failure`, under the d4, for an owner only as the dice are) opens it on the weapon she last
+  attack of hers, so there is one attack path: the dice rail's red burst (Font Awesome's `fa-burst`, the
+  mark of the cards' Apply damage, the user's word on seeing a splotch there, 2026-12-08; in
+  `--pc-failure`, under the d4, for an owner only as the dice are) opens it on the weapon she last
   attacked with this session, else her first; the Purse's d20 on a weapon and her hotbar macro open it
   on their weapon (the macro's Virtue too). `rolls.mjs weaponAttack` rolls its answer.
   - **Folds, to keep it small** (the user's word): Target, Weapon and Virtue, closed to start, each

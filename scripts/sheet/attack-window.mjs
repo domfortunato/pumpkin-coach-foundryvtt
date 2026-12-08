@@ -2,7 +2,7 @@
 /**
  * A Princess's Attack window (the user's ask, 2026-12-08; docs/design.md, Damage and Wounds: A
  * Princess's Attack window), Air Bladder's `askAttack` ported: one window for every attack of hers,
- * opened by the dice rail's splotch, the Purse's d20 on a weapon (on that weapon) and her hotbar macro
+ * opened by the dice rail's burst, the Purse's d20 on a weapon (on that weapon) and her hotbar macro
  * (on its weapon and Virtue). Three folds, closed to start, each head saying what is picked, so the
  * window opens a few lines tall:
  *
@@ -171,7 +171,7 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
   }
   let root = null
   const answer = await foundry.applications.api.DialogV2.wait({
-    window: { title: F('PUMPKINCOACH.Attack.Title', { name: actor.name }), icon: 'fa-solid fa-splotch' },
+    window: { title: F('PUMPKINCOACH.Attack.Title', { name: actor.name }), icon: 'fa-solid fa-burst' },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor, 'pc-attack-dialog'),
     position: { width: 400 },

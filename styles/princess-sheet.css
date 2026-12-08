@@ -376,7 +376,7 @@
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die { transition: background-color 0.12s, transform 0.15s ease; }
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die i { font-size: 28px; }
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die:hover { transform: translateY(-2px); background-color: var(--pc-soft); }
-/* The Attack under the dice (attack-window.mjs): Font Awesome's splotch, in the failure red. */
+/* The Attack under the dice (attack-window.mjs): Font Awesome's burst, the cards' Apply damage mark, in the failure red. */
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die-attack { color: var(--pc-failure); }
 .pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails { left: auto; right: 100%; align-items: flex-end; }
 .pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails > nav {

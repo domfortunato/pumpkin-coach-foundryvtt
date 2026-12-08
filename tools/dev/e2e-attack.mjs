@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global CONFIG, CONST, Event, canvas, game, document, foundry */
 // dev:attack: a Princess's Attack window (sheet/attack-window.mjs; docs/design.md, Damage and Wounds: A
-// Princess's Attack window). The player's sheet has a red splotch under the dice; it opens the window on
+// Princess's Attack window). The player's sheet has a red burst under the dice; it opens the window on
 // three closed folds, each head saying its pick: her weapons with dice (a thing of uses left out), then
 // Improvised and Unarmed. Where the tabs draw a canvas, a throwaway scene holds her token, a friend's (a
 // Princess of the GM's, Armor 2) and four unlinked tokens of a character who is no Princess (Armor 1), the
@@ -150,7 +150,7 @@ try {
     return id
   }
 
-  // The rail's splotch.
+  // The rail's burst.
   const rail = await pp.evaluate(() => {
     const button = document.querySelector('.pc-sheet nav.pc-dice-rail button[data-action="attack"]')
     const dice = [...document.querySelectorAll('.pc-sheet nav.pc-dice-rail button')]
@@ -159,11 +159,11 @@ try {
   await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
   await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
   const opened = await windowState()
-  p.check(Boolean(rail) && rail.last && rail.icon.includes('fa-splotch') && Boolean(opened) && opened.open.every(o => !o) &&
+  p.check(Boolean(rail) && rail.last && rail.icon.includes('fa-burst') && Boolean(opened) && opened.open.every(o => !o) &&
     opened.folds.join() === 'target,weapon,virtue' &&
     Object.values(opened.heads).every(Boolean) && opened.weapons.includes(made.pin) && !opened.weapons.includes(made.tonic) &&
     opened.weapons.slice(-2).join() === 'improvised,unarmed',
-  'the red splotch, last on the dice rail, opens the Attack window on three closed folds, each head saying its pick; her weapons with dice are listed, a thing of uses left out, then Improvised and Unarmed', { rail, opened })
+  'the red burst, last on the dice rail, opens the Attack window on three closed folds, each head saying its pick; her weapons with dice are listed, a thing of uses left out, then Improvised and Unarmed', { rail, opened })
 
   if (drawn) {
     const values = opened.targets.map(t => t.value).sort()
