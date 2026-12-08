@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/* global Event, Hooks, foundry, game, getComputedStyle */
+// dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
+// world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
+// every world setting with a name is in exactly one group, each group a registered key; no system row is
+// loose on core's list but each user's own three (client scope); the buttons stand in their order with
+// the import beside the Rulebooks and the guide last, each naming what it opens, and core's search finds
+// a setting behind its button (and, as a control, not without the hidden index). Each window draws its
+// rows in the declared order, a hint under each that has one, a rule under every row but the last, the
+// books' file pickers and the portrait folder's folder picker, and the Virtues formula's two choices.
+// Save through the real form writes, closes and shows again; values switched on are written first; Reset
+// Defaults puts the form back and writes nothing; a sub-option greys while its master is unticked. Every
+// setting the probe changes is put back.
+import { forceSetting, probe, systemScript } from './lib.mjs'
+
+const p = probe('dev:settings', { watchdogMs: 300000 })
+try {
+  const page = await p.gmPage()
+  const settingsUrl = systemScript('settings.mjs')
+
+  /* ---- The registry against SETTING_GROUPS ---- */
+  const r = await page.evaluate(async (url) => {
+    const { SETTING_GROUPS } = await import(url)
+    const NS = 'pumpkin-coach'
+    const mine = [...game.settings.settings.values()].filter(s => s.namespace === NS)
+    const grouped = SETTING_GROUPS.flatMap(g => g.keys)
+    const perPerson = ['sheet-tooltips', 'sheet-popout', 'sheet-rail']
+    return {
+      groups: SETTING_GROUPS.map(g => ({ id: g.id, keys: g.keys })),
+      grouped,
+      duplicates: grouped.filter((k, i) => grouped.indexOf(k) !== i),
+      phantoms: grouped.filter(k => !game.settings.settings.has(`${NS}.${k}`)),
+      // A setting the Game Master configures: the world's, with a name. The records have none.
+      ungrouped: mine.filter(s => s.scope === 'world' && s.name && !grouped.includes(s.key)).map(s => s.key),
+      unnamedGrouped: grouped.filter(k => !game.settings.settings.get(`${NS}.${k}`)?.name),
+      flatVisible: mine.filter(s => s.config && !perPerson.includes(s.key)).map(s => s.key),
+      perPerson: perPerson.map(k => ({ key: k, scope: game.settings.settings.get(`${NS}.${k}`)?.scope, config: game.settings.settings.get(`${NS}.${k}`)?.config })),
+      menus: [...game.settings.menus.keys()].filter(k => k.startsWith(`${NS}.`)).map(k => k.slice(NS.length + 1)),
+      restricted: SETTING_GROUPS.every(g => game.settings.menus.get(`${NS}.${g.id}`)?.restricted === true)
+    }
+  }, settingsUrl)
+  p.check(r.groups.length === 5 && r.groups[0].id === 'character-creation', 'five groups, Character Creation first', r.groups.map(g => g.id))
+  p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
+  p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
+  p.check(!r.ungrouped.length, 'every world setting with a name is in a group (the records, which have none, in no group)', r.ungrouped)
+  p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
+  p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
+  p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
+  const menuOrder = ['character-creation', 'rulebooks', 'import', 'rules-play', 'items-sharing', 'gm-tools', 'guide']
+  p.check(JSON.stringify(r.menus) === JSON.stringify(menuOrder), 'the menus stand in order: the import beside the Rulebooks, the guide last', r.menus)
+  p.check(r.restricted, 'every submenu is restricted to those who may change the world\'s settings')
+
+  /* ---- The settings window: a button per group, searchable by what is behind it ---- */
+  const ui = await page.evaluate(async (url) => {
+    const { SETTING_GROUPS } = await import(url)
+    const NS = 'pumpkin-coach'
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const settled = async (test) => {
+      const deadline = Date.now() + 6000
+      while (!test() && Date.now() < deadline) await sleep(150)
+      return test()
+    }
+    const out = {}
+    const app = new foundry.applications.settings.SettingsConfig()
+    await app.render({ force: true })
+    await sleep(800)
+    try {
+      const root = app.element
+      const buttons = [...root.querySelectorAll(`button[data-action="openSubmenu"][data-key^="${NS}."]`)]
+      out.buttonKeys = buttons.map(b => b.dataset.key.slice(NS.length + 1))
+      const groupButtons = buttons.filter(b => SETTING_GROUPS.some(g => `${NS}.${g.id}` === b.dataset.key))
+      out.buttonText = groupButtons.map(b => b.textContent.trim())
+      out.expectedText = SETTING_GROUPS.map(g => game.i18n.localize(g.button))
+      out.looseRows = [...root.querySelectorAll(`[name^="${NS}."]`)].map(i => i.name.slice(NS.length + 1))
+      out.indexed = groupButtons.map(b => Boolean(b.closest('.form-group')?.querySelector('[data-searchable]')))
+      const search = root.querySelector('input[type=search]')
+      out.hasSearch = Boolean(search)
+      if (!search) return out
+      const ids = SETTING_GROUPS.map(g => g.id)
+      const rowOf = id => root.querySelector(`button[data-key="${NS}.${id}"]`)?.closest('.form-group')
+      const hidden = () => Object.fromEntries(ids.map(id => [id, Boolean(rowOf(id)?.hidden)]))
+      const q = text => {
+        search.value = text
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      q('zzqx-no-such-setting')
+      await settled(() => ids.every(id => rowOf(id)?.hidden))
+      out.noMatch = hidden()
+      // A setting's own label, read from its registration: only the button holding it stays.
+      out.label = game.i18n.localize(game.settings.settings.get(`${NS}.virtue-dice`).name)
+      q(out.label)
+      await settled(() => rowOf('character-creation') && !rowOf('character-creation').hidden && rowOf('rules-play')?.hidden)
+      out.oneGroup = hidden()
+      q('')
+      await settled(() => ids.every(id => !rowOf(id)?.hidden))
+      out.cleared = hidden()
+      // The control: without the hidden index the same query hides every button.
+      root.querySelectorAll('[data-searchable]').forEach(el => el.remove())
+      q(out.label)
+      await settled(() => ids.every(id => rowOf(id)?.hidden))
+      out.control = hidden()
+      q('')
+      await settled(() => ids.every(id => !rowOf(id)?.hidden))
+      return out
+    } finally {
+      await app.close()
+    }
+  }, settingsUrl)
+  p.check(JSON.stringify(ui.buttonKeys) === JSON.stringify(menuOrder) && ui.hasSearch, "core's settings window shows the seven buttons in order, and its search box", ui.buttonKeys)
+  p.check(JSON.stringify(ui.looseRows) === JSON.stringify(['sheet-tooltips', 'sheet-popout', 'sheet-rail']), "the only system rows beside them are each user's own three", ui.looseRows)
+  p.check(JSON.stringify(ui.buttonText) === JSON.stringify(ui.expectedText) && ui.expectedText.every(t => t && !t.startsWith('PUMPKINCOACH.')), 'each button names what it opens', ui.buttonText)
+  p.check(ui.indexed?.length === 5 && ui.indexed.every(Boolean), "each submenu's row carries a hidden index of its settings", ui.indexed)
+  p.check(ui.noMatch && Object.values(ui.noMatch).every(Boolean), 'a search that matches nothing hides every button', ui.noMatch)
+  p.check(ui.oneGroup?.['character-creation'] === false && Object.entries(ui.oneGroup ?? {}).every(([id, h]) => id === 'character-creation' || h), `a setting's label finds only its button ("${ui.label}" → Character Creation)`, ui.oneGroup)
+  p.check(ui.cleared && Object.values(ui.cleared).every(h => !h), 'clearing the search brings the buttons back', ui.cleared)
+  p.check(ui.control && Object.values(ui.control).every(Boolean), 'control: without the index the same search hides every button', ui.control)
+
+  /* ---- Every window: its rows, hints, rules, pickers and buttons ---- */
+  const apps = await page.evaluate(async (url) => {
+    const { SETTING_GROUPS } = await import(url)
+    const NS = 'pumpkin-coach'
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const out = []
+    for (const g of SETTING_GROUPS) {
+      const menu = game.settings.menus.get(`${NS}.${g.id}`)
+      const rec = { id: g.id, keys: g.keys, registered: Boolean(menu) }
+      if (!menu) {
+        out.push(rec)
+        continue
+      }
+      const MenuApp = menu.type
+      const app = new MenuApp()
+      await app.render({ force: true })
+      await sleep(600)
+      const root = app.element
+      rec.title = app.title
+      rec.expectedTitle = game.i18n.localize(g.title)
+      rec.rendered = [...root.querySelectorAll(`.pc-settings-rows [name^="${NS}."]`)].map(i => i.name.slice(NS.length + 1))
+      rec.hints = g.keys.map(k => {
+        const hint = root.querySelector(`[name="${NS}.${k}"]`)?.closest('.form-group')?.querySelector('.hint')
+        return { key: k, shown: Boolean(hint) && getComputedStyle(hint).display !== 'none' && Boolean(hint.textContent.trim()), expected: Boolean(game.settings.settings.get(`${NS}.${k}`)?.hint) }
+      })
+      rec.rules = [...root.querySelectorAll('.pc-settings-rows > .form-group')].map(fg => parseFloat(getComputedStyle(fg).borderBottomWidth) > 0)
+      rec.hasSave = Boolean(root.querySelector('button[type="submit"]'))
+      rec.resetLabel = root.querySelector('button[data-action="resetDefaults"]')?.textContent.trim() ?? ''
+      rec.pickers = [...root.querySelectorAll('file-picker')].map(fp => ({ name: fp.getAttribute('name')?.slice(NS.length + 1), type: fp.getAttribute('type'), value: fp.value, stored: game.settings.get(NS, fp.getAttribute('name')?.slice(NS.length + 1)) }))
+      const select = root.querySelector(`select[name="${NS}.virtue-dice"]`)
+      if (select) rec.virtueDice = { options: [...select.options].map(o => [o.value, o.textContent.trim()]), value: select.value, stored: game.settings.get(NS, 'virtue-dice') }
+      await app.close()
+      out.push(rec)
+    }
+    return { groups: out, coreReset: game.i18n.localize('SETTINGS.Reset') }
+  }, settingsUrl)
+  for (const g of apps.groups) {
+    if (!p.check(g.registered, `the "${g.id}" submenu is registered`)) continue
+    p.check(g.title === g.expectedTitle, `"${g.title}": the window is titled for its group`, g.title)
+    p.check(JSON.stringify(g.rendered) === JSON.stringify(g.keys), `"${g.title}" draws exactly its ${g.keys.length} settings, in order`, g.rendered)
+    const wrong = g.hints.filter(h => h.shown !== h.expected)
+    p.check(!wrong.length, `"${g.title}": a hint under each row that has one`, wrong)
+    p.check(g.rules.length === g.keys.length && g.rules.slice(0, -1).every(Boolean) && g.rules.at(-1) === false, `"${g.title}": a rule under every row but the last`, g.rules)
+    p.check(g.hasSave && g.resetLabel === apps.coreReset, `"${g.title}": Save, and Reset Defaults in core's words`, { save: g.hasSave, reset: g.resetLabel })
+  }
+  const books = apps.groups.find(g => g.id === 'rulebooks')
+  const bookPickers = books?.pickers ?? []
+  p.check(bookPickers.length === 3 && bookPickers.every(fp => /-pdf$/.test(fp.name ?? '') && fp.value === fp.stored), "the Rulebooks window has a file picker for each book's PDF, showing its stored path", bookPickers.map(({ name, type }) => ({ name, type })))
+  const creation = apps.groups.find(g => g.id === 'character-creation')
+  const folder = creation?.pickers?.find(fp => fp.name === 'portrait-folder')
+  p.check(folder?.type === 'folder' && folder.value === folder.stored, 'the Character Creation window has a folder picker for the portrait folder, showing its stored folder', folder)
+  const vd = creation?.virtueDice
+  p.check(JSON.stringify(vd?.options) === JSON.stringify([['book', "4d4 (the book's)"], ['plus4', '3d4+4']]) && vd.value === vd.stored, "the Virtues formula offers the book's 4d4 and 3d4+4, showing the stored one", vd)
+
+  /* ---- Saving through the real form ---- */
+  await forceSetting(p, page, 'virtue-reroll', false)
+  await forceSetting(p, page, 'virtue-dice', 'book')
+  await forceSetting(p, page, 'player-chargen', true)
+  await forceSetting(p, page, 'chargen', true)
+  const save = await page.evaluate(async () => {
+    const NS = 'pumpkin-coach'
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const menu = game.settings.menus.get(`${NS}.character-creation`)
+    const open = async () => {
+      const MenuApp = menu.type
+      const app = new MenuApp()
+      await app.render({ force: true })
+      await sleep(600)
+      return app
+    }
+    const out = {}
+    const writes = []
+    const hook = Hooks.on('updateSetting', doc => { if (doc.key.startsWith(`${NS}.`)) writes.push(`${doc.key.slice(NS.length + 1)}=${doc.value}`) })
+    try {
+      const app = await open()
+      const reroll = app.element.querySelector(`[name="${NS}.virtue-reroll"]`)
+      const players = app.element.querySelector(`[name="${NS}.player-chargen"]`)
+      const dice = app.element.querySelector(`[name="${NS}.virtue-dice"]`)
+      out.shown = { reroll: reroll.checked, players: players.checked, dice: dice.value }
+      // One switched off ahead of one switched on in the form's order, and the formula changed.
+      players.checked = false
+      players.dispatchEvent(new Event('change', { bubbles: true }))
+      reroll.checked = true
+      reroll.dispatchEvent(new Event('change', { bubbles: true }))
+      dice.value = 'plus4'
+      dice.dispatchEvent(new Event('change', { bubbles: true }))
+      app.element.requestSubmit()
+      await sleep(1500)
+      out.closed = !app.rendered
+      out.after = { reroll: game.settings.get(NS, 'virtue-reroll'), players: game.settings.get(NS, 'player-chargen'), dice: game.settings.get(NS, 'virtue-dice') }
+      out.writes = [...writes]
+      const again = await open()
+      out.reopened = {
+        reroll: again.element.querySelector(`[name="${NS}.virtue-reroll"]`).checked,
+        players: again.element.querySelector(`[name="${NS}.player-chargen"]`).checked,
+        dice: again.element.querySelector(`[name="${NS}.virtue-dice"]`).value
+      }
+      await again.close()
+    } finally {
+      Hooks.off('updateSetting', hook)
+    }
+    return out
+  })
+  p.check(save.shown?.reroll === false && save.shown?.players === true && save.shown?.dice === 'book', 'the Character Creation window shows the stored values', save.shown)
+  p.check(save.closed && save.after?.reroll === true && save.after?.players === false && save.after?.dice === 'plus4', 'Save through the real form writes the settings and closes the window', save.after)
+  const firstOn = save.writes?.indexOf('virtue-reroll=true')
+  const firstOff = save.writes?.indexOf('player-chargen=false')
+  p.check(firstOn >= 0 && firstOff >= 0 && firstOn < firstOff, 'the value switched on is written before the one switched off', save.writes)
+  p.check(save.reopened?.reroll === true && save.reopened?.players === false && save.reopened?.dice === 'plus4', 'the window opened again shows what was saved', save.reopened)
+
+  /* ---- Reset Defaults, and a sub-option greyed while its master is off ---- */
+  const reset = await page.evaluate(async () => {
+    const NS = 'pumpkin-coach'
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const out = {}
+    const stored = { reroll: game.settings.get(NS, 'virtue-reroll'), dice: game.settings.get(NS, 'virtue-dice'), chargen: game.settings.get(NS, 'chargen') }
+    const Creation = game.settings.menus.get(`${NS}.character-creation`).type
+    const app = new Creation()
+    await app.render({ force: true })
+    await sleep(600)
+    try {
+      const el = name => app.element.querySelector(`[name="${NS}.${name}"]`)
+      const greyed = () => ({ disabled: el('player-chargen').disabled, grey: el('player-chargen').closest('.form-group').classList.contains('pc-setting-disabled') })
+      out.masterOn = greyed()
+      el('chargen').checked = false
+      el('chargen').dispatchEvent(new Event('change', { bubbles: true }))
+      out.masterOff = greyed()
+      el('chargen').checked = true
+      el('chargen').dispatchEvent(new Event('change', { bubbles: true }))
+      out.masterBack = greyed()
+      app.element.querySelector('button[data-action="resetDefaults"]').click()
+      await sleep(300)
+      out.afterReset = { reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, players: el('player-chargen').checked }
+      out.defaults = { reroll: game.settings.settings.get(`${NS}.virtue-reroll`).default, dice: game.settings.settings.get(`${NS}.virtue-dice`).default, players: game.settings.settings.get(`${NS}.player-chargen`).default }
+    } finally {
+      await app.close()
+    }
+    out.untouched = game.settings.get(NS, 'virtue-reroll') === stored.reroll && game.settings.get(NS, 'virtue-dice') === stored.dice && game.settings.get(NS, 'chargen') === stored.chargen
+    // The marketplace's sub-option, read from the form the same way.
+    const Items = game.settings.menus.get(`${NS}.items-sharing`).type
+    const items = new Items()
+    await items.render({ force: true })
+    await sleep(600)
+    try {
+      const market = items.element.querySelector(`[name="${NS}.market"]`)
+      const shop = items.element.querySelector(`[name="${NS}.player-market"]`)
+      market.checked = false
+      market.dispatchEvent(new Event('change', { bubbles: true }))
+      out.shopOff = shop.disabled && shop.closest('.form-group').classList.contains('pc-setting-disabled')
+      market.checked = true
+      market.dispatchEvent(new Event('change', { bubbles: true }))
+      out.shopOn = !shop.disabled && !shop.closest('.form-group').classList.contains('pc-setting-disabled')
+    } finally {
+      await items.close()
+    }
+    return out
+  })
+  p.check(!reset.masterOn?.disabled && !reset.masterOn?.grey, 'with Create a Princess ticked, Players may create Princesses is live', reset.masterOn)
+  p.check(reset.masterOff?.disabled && reset.masterOff?.grey, 'unticked in the form, before any Save, its sub-option is greyed and disabled', reset.masterOff)
+  p.check(!reset.masterBack?.disabled && !reset.masterBack?.grey, 'ticked again, the sub-option is live again', reset.masterBack)
+  p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
+  p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
+  p.check(reset.shopOff && reset.shopOn, 'Players may shop greys while the marketplace is unticked, and comes back', { off: reset.shopOff, on: reset.shopOn })
+  // Make sure a Character Creation window the probe opened is gone before the settings are put back.
+  await page.evaluate(() => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith('pc-settings-')) app.close() })
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

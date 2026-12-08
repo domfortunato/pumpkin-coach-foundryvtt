@@ -17,7 +17,8 @@ import { pickRow } from './pick-dialog.mjs'
 import { promptGift } from './gift-picker.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
-import { creationServices } from '../chargen/gift-switch.mjs'
+import { creationServices, virtueDice } from '../chargen/gift-switch.mjs'
+import { VIRTUES } from '../chargen/rules.mjs'
 import { portraitIfDefault } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -85,6 +86,9 @@ const commit = async (actor, record, keys) => {
   await writeRecord(actor, record, actorPatch(record, s, keys))
 }
 
+/** The fields to write: these, and all three Virtues when the roll rolled them again (fields.mjs rerollLowVirtues). */
+const withRerolled = (ctx, keys) => (ctx.rerolls ? [...new Set([...keys, ...VIRTUES])] : keys)
+
 /**
  * Roll one field of a Princess in creation mode again, or take the row at `value` (and the offer
  * at `offer` of an "X or Y" row), or with `clear` take its value away. The record, the actor's
@@ -105,7 +109,7 @@ const applyFieldNow = async (actor, key, options) => {
   const ctx = context(creationServices(), record, { notes })
   if (options.clear) field.clear(record)
   else await field.roll(ctx, options)
-  await commit(actor, record, [key])
+  await commit(actor, record, withRerolled(ctx, [key]))
   await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
 }
@@ -122,7 +126,7 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
   const notes = []
   const ctx = context(creationServices(), record, { notes })
   for (const key of keys) await FIELDS[key].roll(ctx, {})
-  await commit(actor, record, keys)
+  await commit(actor, record, withRerolled(ctx, keys))
   // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
   await portraitIfDefault(actor).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
   await reportSteps(actor, notes, ctx.steps, { mode: true })
@@ -181,11 +185,14 @@ export const changeGift = (actor, key) => serial(actor?.uuid, async () => {
 /** The Creation page: every step in the book's order, with what it gave her and what can be done to it. */
 export const chargenView = actor => {
   const record = recordOf(actor)
+  // A Virtue's button names the formula the world rolls Virtues with (the virtue-dice setting).
+  const virtues = virtueDice()
   const rows = ORDER.map(key => {
     const field = FIELDS[key]
     const has = field.has(record)
-    const rollLabel = field.dice
-      ? F('PUMPKINCOACH.Chargen.RollDice', { formula: field.dice })
+    const formula = field.virtue ? virtues : field.dice
+    const rollLabel = formula
+      ? F('PUMPKINCOACH.Chargen.RollDice', { formula })
       : field.list ? L('PUMPKINCOACH.Chargen.DealKit') : L('PUMPKINCOACH.Chargen.RollStep')
     return {
       key,

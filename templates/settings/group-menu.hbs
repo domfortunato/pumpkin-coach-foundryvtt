@@ -1,0 +1,12 @@
+{{!-- One Configure Settings submenu (scripts/settings-menus.mjs): the rows of one group, drawn with
+     core's own formGroup helper as core's settings window draws them (label, control, hint beneath),
+     a folder setting with core's folder picker. One element at the top, as a part must render. --}}
+<div class="pc-settings-rows">
+{{#each entries as |entry|}}
+{{#if entry.folderPicker}}
+{{formGroup entry.field value=entry.value elementType="file-picker" type="folder" rootId=@root.rootId localize=true}}
+{{else}}
+{{formGroup entry.field value=entry.value input=entry.input rootId=@root.rootId localize=true}}
+{{/if}}
+{{/each}}
+</div>

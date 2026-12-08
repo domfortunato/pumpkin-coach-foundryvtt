@@ -48,6 +48,41 @@
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "StartLevel": "New Princesses start at level",
       "StartLevelHint": "Above 1, a new Princess is made at level 1 with each level above it waiting on her sheet's New level page, where it is rolled as a level-up once her creation is done. The Core Rulebook (page 45) suggests level 2 for a game played in a single session. A Princess a player makes always starts here; one a Game Master copies or imports at a level above 1 keeps her level.",
+      "VirtueDice": "Formula for Rolling Virtues",
+      "VirtueDiceHint": "How each of a new Princess's three Virtues is rolled, by Create a Princess and on her sheet's Creation page. The Core Rulebook's 4d4 gives 4 to 16; 3d4+4 gives 7 to 16. Level-ups are not affected.",
+      "VirtueDiceChoice": {
+        "book": "4d4 (the book's)",
+        "plus4": "3d4+4"
+      },
+      "VirtueReroll": "Re-roll the Virtues until one is above 10",
+      "VirtueRerollHint": "When a new Princess's three Virtues are rolled and none is above 10, all three are rolled again, as many times as it takes, and her creation card says how many times. On her sheet's Creation page, the roll that completes the three rolls the other two again as well, whatever her sheet shows. Level-ups are not affected. This is not a rule of the book.",
+      "Groups": {
+        "creation": {
+          "Title": "Character Creation",
+          "Button": "Configure Character Creation",
+          "Hint": "Create a Princess, whether players may create, the starting level, the portrait folder, and how Virtues are rolled."
+        },
+        "rulebooks": {
+          "Title": "Rulebooks",
+          "Button": "Configure Rulebooks",
+          "Hint": "Your rulebook PDFs on this server, and their page offsets."
+        },
+        "rules": {
+          "Title": "Rules and Play",
+          "Button": "Configure Rules and Play",
+          "Hint": "Spent dice, Self-Care Dice, encumbrance, damage and wounds, the initiative prompt, and abilities from other Gifts."
+        },
+        "items": {
+          "Title": "Items and Sharing",
+          "Button": "Configure Items and Sharing",
+          "Hint": "The marketplace, whether players may shop, giving items, and item piles."
+        },
+        "tools": {
+          "Title": "Game Master's Tools",
+          "Button": "Configure Game Master's Tools",
+          "Hint": "The Game Master's dashboard and the change log."
+        }
+      },
       "AbundantGifts": "Abilities from other Gifts",
       "AbundantGiftsHint": "The Core Rulebook's optional rule on page 45: when a Princess levels up, she may take the next ability of another Gift instead of her own, starting at its first. Her Innate Abilities stay her own Gift's.",
       "SelfCare": "Self-Care Dice",
@@ -272,7 +307,7 @@
       "NeedBog": "The Secret of the Night Market, an adventure that comes with the Bog Wisdom Gift: one more Gift",
       "BuyBog": "Buy it from Outrider Creative on itch.io",
       "Steps": "First things first",
-      "Step1": "Put your PDFs where the server can read them: the import window uploads them from this computer, or set their paths in the system's settings.",
+      "Step1": "Put your PDFs where the server can read them: the import window uploads them from this computer, or set their paths in the system's Rulebooks settings.",
       "Step1Set": "the Core Rulebook's path is set",
       "Step1Unset": "no path set yet",
       "Step2": "Read the tables out of the books, look them over, and build them into this world.",
@@ -340,7 +375,7 @@
       "NotAllowed": "Only the Game Master may create Princesses here. The Game Master can let players do it too, from the dashboard's Party page.",
       "NoGm": "A Game Master must be logged in for you to create a Princess.",
       "NoAnswer": "The Game Master's Foundry did not answer. Look in the Actors tab before trying again: she may have been made.",
-      "Off": "Create a Princess is turned off in Pumpkin Coach's settings.",
+      "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings.",
       "Blank": "A blank Princess",
       "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
       "ModeButton": "Creation mode: roll or pick each step of her creation on a page of its own",
@@ -388,7 +423,12 @@
         "purse": "Purse",
         "bonus": "Bonus item",
         "bonusItem": "Bonus item",
-        "weapon": "Weapon"
+        "weapon": "Weapon",
+        "rerolled": "Virtues"
+      },
+      "Rerolled": {
+        "one": "Rolled again {n} time, until one was above {above}.",
+        "other": "Rolled again {n} times, until one was above {above}."
       },
       "Note": {
         "table": "{step}: the table \"{table}\" is not built, so this step was skipped.",

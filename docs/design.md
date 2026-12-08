@@ -1148,9 +1148,13 @@ change and the content policy, which every note here assumes ("see Content polic
   her RESOLVE and red past double, as the sheet's Purse shows it since encumbrance (2026-12-04; it
   was amber only at double). Colour does the warning: red at no Heart Points, no dice
   left, no meals, no light uses, any Trauma; amber below her most Heart Points. **A hurt Princess's
-  Heart Points wear a red splotch** before the numbers (the user's ask and pick of a live trial,
-  2026-12-06, `fa-splotch` over a burst and a drop): in the failure red, its tip and label "Hurt: 3 of
-  6 Heart Points" (`isHurt` in `rows.mjs`, below her most; nothing at her most). The bulk buttons (the
+  Heart Points wear a red burst** before the numbers (the user's ask, 2026-12-06; a splotch was picked
+  then from a live trial, and on 2026-12-08 the user asked for `fa-burst`, the mark of the cards' Apply
+  damage and the sheet's Attack, so every hurt and damage mark is one icon): in the failure red, its
+  tip and label "Hurt: 3 of 6 Heart Points" (`isHurt` in `rows.mjs`, below her most; nothing at her
+  most). **A Gift's cell has the Gift's introduction as its tip** (the user's ask, 2026-12-08;
+  `giftTip`), the words the Gift picker's panel shows, from the GM's Gifts table: a Gift not built from
+  the books has none. Air Bladder's party sheet has no tip on its background column, so this is new. The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
   Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
@@ -1483,6 +1487,26 @@ change and the content policy, which every note here assumes ("see Content polic
   `updateMessage` posts a visible message with no element as newly visible, at the log's foot, so old
   prompts and offers had jumped to the bottom with live buttons (Foundry review #8). The Damage switch
   redraws every drawn system card, since the log's own render redraws no message once it has rendered.
+- **Settings in submenus** (the user's ask, 2026-12-08, after Air Bladder's). Air Bladder's
+  `settings-menus.js` is ported whole as `settings-menus.mjs`: one `registerMenu` button per group of
+  `SETTING_GROUPS` (settings.mjs), each opening a small ApplicationV2 whose rows are core's own
+  `formGroup` rows (label, control, hint beneath). Core has no grouping inside its list, and a menu is
+  its own way, as its Dice Configuration is. Five groups, their names and places proposed with the plan
+  and approved: **Character Creation** (Create a Princess, Players may create Princesses, the starting
+  level, the portrait folder, the Virtues' formula, the re-roll), **Rulebooks** (the three PDFs and
+  their offsets), **Rules and Play** (spent dice, Self-Care Dice, encumbrance, Damage and Wounds, the
+  initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, Players may shop, giving,
+  piles) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
+  Rulebooks, the guide's last. Every grouped setting is `config: false` and otherwise unchanged (scope,
+  default, onChange, stored value), so no world needs a migration. With the port come: values switched
+  on are written before values switched off; each window's own Reset Defaults (core's skips
+  `config: false` settings), which skips a disabled row; a sub-option greyed while its master is
+  unticked (player-chargen under chargen, player-market under market); and a hidden index of each
+  group's labels and hints on its button's row, so core's search still finds a setting behind a
+  button. One addition Air Bladder has no need of: core's file and folder pickers, built as core
+  builds them, for the books' PDFs and the portrait folder. Each user's own settings (the sheet's
+  tooltips, pop-out and rail) stay on core's list: only a user who may change the world's settings can
+  open a submenu, so a player would lose them there. `dev:settings` checks all of it.
 - **Tables are the GM's.** The import builds world RollTables under the names the generator looks
   up, each carrying a hash of its rows as built. A rebuild replaces a table only when that hash still
   matches, and reports the ones it kept. A table the GM made or edited is never overwritten. Nor is
@@ -2258,6 +2282,22 @@ select or in the Gift picker its list icon opens) and whether to open the sheet;
 `api.createPrincess(options)` does the same without the window. The window keeps
 what was typed and picked when it is drawn again, as opening it again while open does to show tables
 built since (Foundry review #8).
+
+**The Virtues' formula and the re-roll** (the user's asks, 2026-12-08): two Character Creation
+settings, read through `creationServices()` (gift-switch.mjs), so every way of making a Princess has
+them: the generator, a player's Princess made by the GM's client, creation mode's Roll and Roll the
+rest, and Randomly Generate after core's Create Actor. `virtue-dice` is a dropdown over a fixed list
+(`VIRTUE_DICE`, rules.mjs), as Air Bladder's ability dice are, so nothing typed can fail at roll time:
+the book's 4d4, the default, or 3d4 + 4, which gives 7 to 16, inside 4d4's range, so the data model
+needs nothing. The Creation page's Roll for a Virtue names the formula in use. `virtue-reroll`, off by
+default since the book has no such rule, rolls all three Virtues again while none is above 10 (11 or
+more), at most 200 times (`VIRTUE_REROLL`; with 4d4 about one Princess in five needs it). It runs
+after any Virtue roll that leaves all three set (`rerollLowVirtues`, fields.mjs), so in creation mode
+the roll that completes them rolls the other two again as well. The test reads the record's rolls, and
+the re-roll writes all three, over a value typed on the sheet too (the user's approval of the plan);
+creation mode then writes all three fields (`withRerolled`). The card keeps the Virtues kept, their
+dice thrown as before, and one line of the count (a `rerolled` step); the rolls thrown away are not
+listed. Level-ups are not affected.
 
 **A player's Princess is made by the GM's client** when core lets the player's role create no actor
 (the user's pick, 2026-12-08; Air Bladder's and Base Knavery's way). Until then a player needed core's

@@ -18,6 +18,7 @@ import { AILMENT_OF } from './damage-rules.mjs'
 import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
 import { damageTargetOf, damageTargetsNow, targetNames, worldTargetName } from './damage-targets.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
+import { VIRTUE_REROLL } from '../chargen/rules.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
 export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative', 'defend']
@@ -52,8 +53,12 @@ export const noteLine = (n, { L, F, has }) => {
   return F('PUMPKINCOACH.Chargen.Note.table', { table: n.table, step: has(stepKey) ? L(stepKey) : n.key })
 }
 
-/** A creation step as the card shows it: its label, what came of it (the GM's table's words), and the dice. */
-const stepLine = (s, { L, F, list }) => {
+/**
+ * A creation step as the card shows it: its label, what came of it (the GM's table's words), and the
+ * dice; or the line saying how many times the Virtues were rolled again (fields.mjs rerollLowVirtues).
+ */
+const stepLine = (s, { L, F, P, list }) => {
+  if (s.key === 'rerolled') return { label: L('PUMPKINCOACH.Chargen.Step.rerolled'), text: P('PUMPKINCOACH.Chargen.Rerolled', Number(s.roll) || 0, { above: VIRTUE_REROLL.above }), dice: '' }
   let text = s.text ?? (s.roll != null ? String(s.roll) : '')
   if (s.formula && s.text) text = `${s.roll} ${s.text}`
   if (s.chosen) text = F('PUMPKINCOACH.Chargen.Chose', { offers: s.text, chosen: s.chosen })

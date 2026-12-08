@@ -119,6 +119,8 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
     player: playersOf(actor),
     pronouns: sys.pronouns?.value ?? '',
     gift: gift?.name ?? key ?? '',
+    // The Gift's introduction as the cell's tip (the user's ask, 2026-12-08), the words the Gift picker's panel shows.
+    giftTip: gift?.intro ?? '',
     level,
     // A level the GM raised her to that she has still to work through (sheet/level-up.mjs).
     levelPending: currentLevel(actor.getFlag?.(FLAG_SCOPE, 'levelUp')),

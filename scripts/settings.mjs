@@ -1,9 +1,11 @@
 /* global foundry, game, ui, Hooks */
 /**
- * The system's settings and its two settings menus, registered at init (main.mjs) in the order the
- * Configure Settings window lists them: the world's switches, one per feature (docs/design.md, One
- * on/off setting per feature), the GM's books, each user's own preferences for the sheet, and the
- * records the system keeps for itself. A switch's onChange draws again what reads it.
+ * The system's settings and its settings menus, registered at init (main.mjs): the world's switches,
+ * one per feature (docs/design.md, One on/off setting per feature), the GM's books, each user's own
+ * preferences for the sheet, and the records the system keeps for itself. A switch's onChange draws
+ * again what reads it. The world's settings sit behind five submenus (SETTING_GROUPS below,
+ * settings-menus.mjs; docs/design.md, Settings in submenus), so each is registered `config: false`;
+ * each user's own preferences stay on core's list, where a player, who may open no submenu, finds them.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS } from './constants.mjs'
 import { redrawDrawn } from './chat/redraw.mjs'
@@ -23,6 +25,62 @@ import { registerPortraitSettings } from './portraits/folder.mjs'
 import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshDashboardTheme, refreshParty } from './dashboard/dashboard-app.mjs'
 import { levelChoices } from './chargen/level-fields.mjs'
 import { THEMES } from './system-fields.mjs'
+import { VIRTUE_DICE } from './chargen/rules.mjs'
+import { indexSettingMenus, registerSettingMenus } from './settings-menus.mjs'
+
+/**
+ * The submenus of Configure Settings, in the order of their buttons, each with its settings in the
+ * order of their rows (settings-menus.mjs SettingGroup; Air Bladder's SETTING_GROUPS). Every world
+ * setting the Game Master configures is in exactly one group (dev:settings checks it); the records
+ * kept by the system and each user's own preferences are in none.
+ */
+export const SETTING_GROUPS = [
+  {
+    id: 'character-creation',
+    title: 'PUMPKINCOACH.Settings.Groups.creation.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.creation.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.creation.Hint',
+    icon: 'fa-solid fa-wand-magic-sparkles',
+    keys: [SETTINGS.chargen, SETTINGS.playerChargen, SETTINGS.startLevel, SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
+    subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen] }
+  },
+  {
+    id: 'rulebooks',
+    title: 'PUMPKINCOACH.Settings.Groups.rulebooks.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.rulebooks.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.rulebooks.Hint',
+    icon: 'fa-solid fa-book',
+    keys: Object.values(SOURCES).flatMap(source => [source.settings.pdf, source.settings.offset])
+  },
+  {
+    id: 'rules-play',
+    title: 'PUMPKINCOACH.Settings.Groups.rules.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.rules.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.rules.Hint',
+    icon: 'fa-solid fa-dice',
+    keys: [SETTINGS.trackDice, SETTINGS.selfCare, SETTINGS.encumbrance, SETTINGS.damage, SETTINGS.initiativePrompt, SETTINGS.abundantGifts]
+  },
+  {
+    id: 'items-sharing',
+    title: 'PUMPKINCOACH.Settings.Groups.items.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.items.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.items.Hint',
+    icon: 'fa-solid fa-store',
+    keys: [SETTINGS.market, SETTINGS.playerMarket, SETTINGS.give, SETTINGS.piles],
+    subOptions: { master: SETTINGS.market, keys: [SETTINGS.playerMarket] }
+  },
+  {
+    id: 'gm-tools',
+    title: 'PUMPKINCOACH.Settings.Groups.tools.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.tools.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.tools.Hint',
+    icon: 'fa-solid fa-crown',
+    keys: [SETTINGS.dashboard, SETTINGS.changeLog]
+  }
+]
+
+// Core's settings search finds a setting behind its submenu's button (settings-menus.mjs indexSettingMenus).
+Hooks.on('renderSettingsConfig', (_app, element) => indexSettingMenus(element, SYSTEM_ID, SETTING_GROUPS))
 
 // The giving switch's hint names core's permission in the user's language, once the languages are loaded.
 Hooks.once('i18nInit', () => {
@@ -51,12 +109,12 @@ const redrawFeature = () => {
 }
 
 /**
- * A world switch in the settings window, under its name and hint (each key written out whole, so
- * tests/unit/lang.test.mjs checks it). Core keeps the object as given, so a key a switch does not
- * have is left out rather than set to undefined.
+ * A world switch, under its name and hint (each key written out whole, so tests/unit/lang.test.mjs
+ * checks it), drawn in its group's submenu rather than core's list. Core keeps the object as given,
+ * so a key a switch does not have is left out rather than set to undefined.
  */
 const toggle = (key, name, hint, { initial = true, restricted, onChange } = {}) => {
-  const config = { name, hint, scope: 'world', config: true, type: Boolean, default: initial }
+  const config = { name, hint, scope: 'world', config: false, type: Boolean, default: initial }
   if (restricted !== undefined) config.restricted = restricted
   if (onChange) config.onChange = onChange
   game.settings.register(SYSTEM_ID, key, config)
@@ -80,7 +138,7 @@ export const registerSettings = () => {
       name: `PUMPKINCOACH.Settings.${source.lang}Pdf`,
       hint: `PUMPKINCOACH.Settings.${source.lang}PdfHint`,
       scope: 'world',
-      config: true,
+      config: false,
       type: String,
       filePicker: 'text',
       default: ''
@@ -89,7 +147,7 @@ export const registerSettings = () => {
       name: `PUMPKINCOACH.Settings.${source.lang}Offset`,
       hint: 'PUMPKINCOACH.Settings.OffsetHint',
       scope: 'world',
-      config: true,
+      config: false,
       type: Number,
       range: { min: 0, max: 20, step: 1 },
       default: source.offset
@@ -133,12 +191,28 @@ export const registerSettings = () => {
     name: 'PUMPKINCOACH.Settings.StartLevel',
     hint: 'PUMPKINCOACH.Settings.StartLevelHint',
     scope: 'world',
-    config: true,
+    config: false,
     restricted: true,
     type: Number,
     choices: levelChoices(1),
     default: 1
   })
+  // The formula new Princesses' Virtues are rolled with (the user's ask, 2026-12-08): a dropdown over a
+  // fixed list (chargen/rules.mjs VIRTUE_DICE), the book's 4d4 the default. Read as each Princess is
+  // rolled, and by the Creation page's Roll buttons, which open sheets show when next drawn.
+  game.settings.register(SYSTEM_ID, SETTINGS.virtueDice, {
+    name: 'PUMPKINCOACH.Settings.VirtueDice',
+    hint: 'PUMPKINCOACH.Settings.VirtueDiceHint',
+    scope: 'world',
+    config: false,
+    type: String,
+    choices: Object.fromEntries(Object.keys(VIRTUE_DICE).map(k => [k, `PUMPKINCOACH.Settings.VirtueDiceChoice.${k}`])),
+    default: 'book',
+    onChange: redrawSheets
+  })
+  // Three Virtues none above 10 rolled again until one is (the user's ask, 2026-12-08; chargen/fields.mjs
+  // rerollLowVirtues). Off by default: the book has no such rule. Read as each Princess is rolled.
+  toggle(SETTINGS.virtueReroll, 'PUMPKINCOACH.Settings.VirtueReroll', 'PUMPKINCOACH.Settings.VirtueRerollHint', { initial: false })
   // The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs; Air Bladder's Warden
   // eye, the user's ruling, 2026-12-08): a record, set from the picker's eyes, not the settings menu. The
   // sheets and the generator draw again, so a Gift switched off leaves their lists at once.
@@ -189,6 +263,9 @@ export const registerSettings = () => {
   // players is on (the user's ask and answers, 2026-12-08; combat/initiative-prompt.mjs). Read when a
   // combatant is made, so nothing draws again.
   toggle(SETTINGS.initiativePrompt, 'PUMPKINCOACH.Settings.InitiativePrompt', 'PUMPKINCOACH.Settings.InitiativePromptHint', { restricted: true })
+  // The submenus' buttons, with the import beside the Rulebooks and the guide last.
+  const [creation, rulebooks, ...rest] = SETTING_GROUPS
+  registerSettingMenus(SYSTEM_ID, [creation, rulebooks])
   game.settings.registerMenu(SYSTEM_ID, 'import', {
     name: 'PUMPKINCOACH.Import.MenuName',
     label: 'PUMPKINCOACH.Import.MenuLabel',
@@ -197,6 +274,7 @@ export const registerSettings = () => {
     type: launcher(ImportApp),
     restricted: true
   })
+  registerSettingMenus(SYSTEM_ID, rest)
   // The marketplace (market/market.mjs): its switch, whether players may shop, and the GM's prices by item.
   toggle(SETTINGS.market, 'PUMPKINCOACH.Settings.Market', 'PUMPKINCOACH.Settings.MarketHint', { onChange: redrawFeature })
   toggle(SETTINGS.playerMarket, 'PUMPKINCOACH.Settings.PlayerMarket', 'PUMPKINCOACH.Settings.PlayerMarketHint', { onChange: redrawFeature })

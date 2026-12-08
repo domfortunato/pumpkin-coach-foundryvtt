@@ -10,6 +10,7 @@ import { SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { isGiftOff, toggledOff } from './gift-pick.mjs'
+import { virtueFormula } from './rules.mjs'
 
 /** The ids of the Gifts switched off. */
 export const switchedOff = () => new Set(game.settings.get(SYSTEM_ID, SETTINGS.disabledGifts) ?? [])
@@ -44,5 +45,16 @@ const toggleNow = async gift => {
   return next
 }
 
-/** The creation procedure's services (fields.mjs context): the world's tables and dice, and the Gifts switched off. */
-export const creationServices = () => ({ ...worldServices(), giftOff: giftIsOff })
+/** The formula the world rolls new Princesses' Virtues with (the virtue-dice setting; the book's 4d4 by default). */
+export const virtueDice = () => virtueFormula(game.settings.get(SYSTEM_ID, SETTINGS.virtueDice))
+
+/** Whether three Virtues none above 10 are rolled again (the virtue-reroll setting; off by default). */
+export const virtueReroll = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.virtueReroll))
+
+/**
+ * The creation procedure's services (fields.mjs context): the world's tables and dice, the Gifts
+ * switched off, and the Character Creation settings for the Virtues. Every way of making a Princess
+ * comes through here: the generator, a player's Princess made by the GM's client, creation mode's
+ * Roll and Roll the rest, and Randomly Generate after core's Create Actor.
+ */
+export const creationServices = () => ({ ...worldServices(), giftOff: giftIsOff, virtueDice: virtueDice(), virtueReroll: virtueReroll() })

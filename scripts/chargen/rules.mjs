@@ -12,6 +12,25 @@ export const VIRTUES = ['resolve', 'grace', 'wits']
 /** The book's dice for the steps that are not a table. */
 export const DICE = { virtue: '4d4', hp: '1d4 + 4' }
 
+/**
+ * The formulas a Game Master may roll new Princesses' Virtues with, by the virtue-dice setting's
+ * stored key (the user's ask, 2026-12-08): the book's first and the default. A dropdown over this
+ * fixed list, as Air Bladder's ability dice, so nothing typed can fail at roll time.
+ */
+export const VIRTUE_DICE = { book: DICE.virtue, plus4: '3d4 + 4' }
+
+/** The formula for a stored key; anything else is the book's. */
+export const virtueFormula = key => (Object.hasOwn(VIRTUE_DICE, key) ? VIRTUE_DICE[key] : DICE.virtue)
+
+/**
+ * The virtue-reroll setting's rule (the user's ask, 2026-12-08): when a Princess's three Virtues are
+ * rolled and none is above `above`, all three are rolled again, at most `tries` times.
+ */
+export const VIRTUE_REROLL = { above: 10, tries: 200 }
+
+/** Whether all three Virtues are set and none is above the line: the case the re-roll answers. */
+export const virtuesLow = virtues => VIRTUES.every(v => Number.isFinite(virtues?.[v])) && VIRTUES.every(v => virtues[v] <= VIRTUE_REROLL.above)
+
 /** The tables the generator draws from, by catalogue name (scripts/rulebook/catalogue.mjs). */
 export const TABLES = {
   first: 'First Names',

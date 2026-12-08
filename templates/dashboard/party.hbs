@@ -70,9 +70,9 @@
           <td class="pc-party-name" data-col="name"><a data-action="openSheet"><img src="{{row.img}}" alt="" loading="lazy">{{row.name}}</a></td>
           <td class="pc-party-wrap" data-col="player">{{row.player}}</td>
           <td class="pc-party-wrap" data-col="pronouns">{{row.pronouns}}</td>
-          <td class="pc-party-wrap" data-col="gift">{{row.gift}}</td>
+          <td class="pc-party-wrap" data-col="gift"{{#if row.giftTip}} data-tooltip-text="{{row.giftTip}}"{{/if}}>{{row.gift}}</td>
           <td class="pc-party-num" data-col="level">{{row.level}}{{#if row.levelPending}} <i class="fa-solid fa-arrow-up pc-level-badge" data-tooltip-text="{{localize 'PUMPKINCOACH.Level.Pending' level=row.levelPending}}" aria-label="{{localize 'PUMPKINCOACH.Level.Pending' level=row.levelPending}}"></i>{{/if}}</td>
-          <td class="pc-party-num pc-tone-{{row.hp.tone}}" data-col="hp" data-tone="{{row.hp.tone}}">{{#if row.hp.hurt}}<i class="fa-solid fa-splotch pc-party-hurt" role="img" data-tooltip-text="{{row.hp.hurtTip}}" aria-label="{{row.hp.hurtTip}}"></i>{{/if}}{{row.hp.value}}/{{row.hp.max}}</td>
+          <td class="pc-party-num pc-tone-{{row.hp.tone}}" data-col="hp" data-tone="{{row.hp.tone}}">{{#if row.hp.hurt}}<i class="fa-solid fa-burst pc-party-hurt" role="img" data-tooltip-text="{{row.hp.hurtTip}}" aria-label="{{row.hp.hurtTip}}"></i>{{/if}}{{row.hp.value}}/{{row.hp.max}}</td>
           {{#each row.virtues}}<td class="pc-party-num" data-col="{{key}}">{{value}}</td>{{/each}}
           <td class="pc-party-num" data-col="armor">{{row.armor}}</td>
           <td class="pc-party-num" data-col="coins">{{row.coins}}</td>

@@ -18,9 +18,13 @@
 // Gift with its tagline, its panel following the row checked; Choose, Cancel and Random do what they say,
 // in creation mode and in the generator; the GM's eye switches a Gift off, and rolls and the generator
 // then leave it out, the last one never off. The Party page's switch lets players create: a player core
-// lets create no actor has their Princess made by the GM's client, and switched off, is refused. Counts,
-// keys and ranges only.
-import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
+// lets create no actor has their Princess made by the GM's client, and switched off, is refused. The
+// Character Creation settings for the Virtues: at 3d4+4 the generator's Virtues fall between 7 and 16,
+// each step rolled on it and the Creation page's Roll naming it; with the re-roll off, three Virtues
+// forced low stay low; on, the roll in creation mode that completes the three rolls all three again
+// and her card counts it, and every Princess the generator makes has a Virtue above 10, her card's
+// dice still hers. Counts, keys and ranges only.
+import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
@@ -369,6 +373,87 @@ try {
   p.check(blank?.restDice?.rolls === 4 && blank.restDice.sound && blank?.nameDice?.rolls === 0 && !blank.nameDice.sound,
     '"Roll the rest" throws the dice of her Virtues and Heart Points with the dice sound; her name rolled again throws none', blank && { rest: blank.restDice, name: blank.nameDice })
   p.check(blank?.off, 'creation mode turns off')
+
+  // The Character Creation settings for the Virtues (the user's asks, 2026-12-08). The formula first.
+  await forceSetting(p, page, 'virtue-dice', 'plus4')
+  await forceSetting(p, page, 'virtue-reroll', false)
+  const plus = []
+  for (let i = 1; i <= 3; i++) {
+    const id = await rolledPrincess(p, page, `chargen plus ${i}`)
+    if (id) plus.push(id)
+  }
+  const virtueFacts = ({ ids, rules, mode }) => page.evaluate(async ({ ids, rules, mode }) => {
+    const { VIRTUES } = await import(rules)
+    const { chargenView } = await import(mode)
+    return ids.map(id => {
+      const a = game.actors.get(id)
+      const card = game.messages.find(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card')
+      const steps = card?.getFlag('pumpkin-coach', 'card')?.data?.steps ?? []
+      const virtues = VIRTUES.map(v => Number(a.system.virtues[v].value))
+      return {
+        virtues,
+        formulas: steps.filter(s => VIRTUES.includes(s.key)).map(s => s.formula),
+        stepRolls: steps.filter(s => VIRTUES.includes(s.key)).map(s => s.roll),
+        thrown: card ? card.rolls.map(r => r.total) : [],
+        want: [...virtues, Number(a.system.hp.max)],
+        label: chargenView(a).rows.find(r => r.key === 'resolve')?.rollLabel ?? ''
+      }
+    })
+  }, { ids, rules, mode })
+  const facts = { rules: systemScript('chargen/rules.mjs'), mode: systemScript('sheet/chargen-mode.mjs') }
+  const plusSeen = await virtueFacts({ ids: plus, ...facts })
+  p.check(plus.length === 3 && plusSeen.every(s => s.virtues.every(v => v >= 7 && v <= 16)), 'at 3d4+4, each Virtue the generator rolls is between 7 and 16', plusSeen.map(s => s.virtues))
+  p.check(plusSeen.length === 3 && plusSeen.every(s => s.formulas.length === 3 && s.formulas.every(f => f === '3d4 + 4')), "...each Virtue's step on her card rolled 3d4 + 4", plusSeen.map(s => s.formulas))
+  p.check(plusSeen.length > 0 && plusSeen.every(s => s.label.includes('3d4 + 4')), "...and the Creation page's Roll for a Virtue names it", plusSeen[0]?.label)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-dice', 'book'))
+
+  // The re-roll, in creation mode, on dice forced to 1s for the first three Virtues and 4s after them.
+  const lowThenHigh = [...Array(12).fill(0.999), ...Array(12).fill(0.001)]
+  const rerollRun = async (name, reroll) => {
+    const id = await page.evaluate(async ({ name, reroll }) => {
+      await game.settings.set('pumpkin-coach', 'virtue-reroll', reroll)
+      return (await game.pumpkinCoach.createBlankPrincess({ name, sheet: false }))?.id ?? null
+    }, { name: `${PROBE_TAG} ${name}`, reroll })
+    if (!id) return null
+    p.cleanup(() => deleteWithCards(page, id))
+    return withDice(page, lowThenHigh, () => page.evaluate(async ({ id, rules, cards }) => {
+      const { VIRTUES } = await import(rules)
+      const { cardView, i18nHere } = await import(cards)
+      for (const v of VIRTUES) await game.pumpkinCoach.chargen.applyField(game.actors.get(id), v)
+      const a = game.actors.get(id)
+      const card = game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card').at(-1)
+      const data = card?.getFlag('pumpkin-coach', 'card')?.data
+      return {
+        sheet: VIRTUES.map(v => a.system.virtues[v].value),
+        record: VIRTUES.map(v => a.getFlag('pumpkin-coach', 'chargen')?.record?.virtues?.[v] ?? null),
+        steps: (data?.steps ?? []).map(s => [s.key, s.roll]),
+        thrown: card ? card.rolls.map(r => r.total) : [],
+        line: data ? cardView('chargen-card', data, i18nHere()).steps.at(-1)?.text ?? '' : '',
+        expected: game.i18n.format('PUMPKINCOACH.Chargen.Rerolled.one', { n: 1, above: 10 })
+      }
+    }, { id, rules: facts.rules, cards: systemScript('sheet/roll-cards.mjs') }))
+  }
+  const rerollOff = await rerollRun('reroll off', false)
+  p.check(JSON.stringify(rerollOff?.sheet) === '[4,4,4]' && !rerollOff?.steps.some(([k]) => k === 'rerolled'), 'with the re-roll off, three Virtues none above 10 stay as rolled', rerollOff)
+  const rerollOn = await rerollRun('reroll on', true)
+  p.check(JSON.stringify(rerollOn?.sheet) === '[16,16,16]' && JSON.stringify(rerollOn?.record) === '[16,16,16]',
+    'on, the roll in creation mode that completes three Virtues none above 10 rolls all three again, on her sheet and her record', rerollOn && { sheet: rerollOn.sheet, record: rerollOn.record })
+  p.check(JSON.stringify(rerollOn?.steps) === JSON.stringify([['resolve', 16], ['grace', 16], ['wits', 16], ['rerolled', 1]]) && JSON.stringify(rerollOn?.thrown) === '[16,16,16]',
+    '...her card shows the Virtues kept, their dice thrown, and a line of the count', rerollOn && { steps: rerollOn.steps, thrown: rerollOn.thrown })
+  p.check(Boolean(rerollOn?.line) && rerollOn.line === rerollOn.expected, "...that line in the reader's words", rerollOn?.line)
+
+  // On, every Princess the generator makes has a Virtue above 10, and her card's dice are still hers.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', true))
+  const high = []
+  for (let i = 1; i <= 3; i++) {
+    const id = await rolledPrincess(p, page, `chargen high ${i}`)
+    if (id) high.push(id)
+  }
+  const highSeen = await virtueFacts({ ids: high, ...facts })
+  p.check(high.length === 3 && highSeen.every(s => Math.max(...s.virtues) >= 11), 'with the re-roll on, every Princess the generator makes has a Virtue above 10', highSeen.map(s => s.virtues))
+  p.check(highSeen.length === 3 && highSeen.every(s => JSON.stringify(s.stepRolls) === JSON.stringify(s.virtues) && JSON.stringify(s.thrown) === JSON.stringify(s.want)),
+    "...her card's Virtue steps and thrown dice are the Virtues she kept", highSeen.map(s => ({ steps: s.stepRolls, thrown: s.thrown, want: s.want })))
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', false))
 
   // The picker's Cancel takes nothing: DialogV2 answers a callback that returns null with the button's
   // action, and the word 'cancel' once rolled the step at random.

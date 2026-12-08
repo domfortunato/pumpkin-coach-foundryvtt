@@ -27,7 +27,7 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { ARMOR_VALUES } from '../system-fields.mjs'
 import { escapeHtml } from '../rulebook/marks.mjs'
 import { weaponParts } from '../rulebook/row-shapes.mjs'
-import { DICE, TABLES, VIRTUES, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName, tidySpaces } from './rules.mjs'
+import { DICE, TABLES, VIRTUES, VIRTUE_REROLL, armorParts, armorText, bonusColumn, giftItems, giftKeyFor, giftTalents, itemFromText, kitLine, offersOf, shieldName, tidySpaces, virtuesLow } from './rules.mjs'
 
 /** The four personality rows, and the sheet's question each one answers. */
 const PERSONALITY = { appearance: 'personalityQuestion1', reputation: 'personalityQuestion2', secret: 'personalityQuestion3', motivation: 'personalityQuestion4' }
@@ -91,12 +91,14 @@ export const SKIP_TRIES = 20
 
 /**
  * The procedure's context over the services (roll, draw, rows, random, and the optional giftOff, a
- * Gift the GM switched off: chargen/gift-switch.mjs; see princess.mjs): the
+ * Gift the GM switched off: chargen/gift-switch.mjs; virtueDice, the Virtues' formula, the book's
+ * by default; virtueReroll, whether three low Virtues are rolled again; see princess.mjs): the
  * record being filled, the steps taken (for the card), the notes of what was skipped, and the
- * helpers the fields roll with. By default the notes are the record's own.
+ * helpers the fields roll with. By default the notes are the record's own. `rerolls` counts the
+ * times the Virtues were rolled again, so a caller writes all three when they were.
  */
-export const context = ({ roll, draw, rows, random, giftOff = () => false }, record, { steps = [], notes = record.notes } = {}) => {
-  const ctx = { record, steps, notes, draw, rows, random, giftOff }
+export const context = ({ roll, draw, rows, random, giftOff = () => false, virtueDice = DICE.virtue, virtueReroll = false }, record, { steps = [], notes = record.notes } = {}) => {
+  const ctx = { record, steps, notes, draw, rows, random, giftOff, virtueDice, virtueReroll, rerolls: 0 }
   ctx.note = (key, table) => notes.push({ key, table })
   /**
    * Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is
@@ -190,10 +192,36 @@ const namePart = (key, table, { offers = false } = {}) => tableField(key, table,
   get: r => r[key],
   patch: (r, s) => ({ name: nameOf(r, s) })
 })
+/**
+ * The Virtues rolled again while none is above the line (rules.mjs VIRTUE_REROLL; the virtue-reroll
+ * setting), all three each time, as many times as it takes up to the cap. The card keeps only the
+ * rolls that were kept: the Virtues' earlier steps go, and one step says how many times they were
+ * rolled again. Runs after any Virtue roll that leaves all three set, so in creation mode the roll
+ * that completes them rolls the other two again too, whatever the sheet showed.
+ */
+export const rerollLowVirtues = async ctx => {
+  const { record, steps } = ctx
+  let tries = 0
+  while (virtuesLow(record.virtues) && tries < VIRTUE_REROLL.tries) {
+    tries++
+    for (let i = steps.length - 1; i >= 0; i--) if (steps[i].formula && VIRTUES.includes(steps[i].key)) steps.splice(i, 1)
+    for (const v of VIRTUES) record.virtues[v] = await ctx.dice(v, ctx.virtueDice)
+  }
+  if (!tries) return
+  ctx.rerolls += tries
+  const at = steps.findLastIndex(s => s.key === 'rerolled')
+  if (at >= 0) steps.splice(at, 1)
+  steps.push({ key: 'rerolled', roll: ctx.rerolls })
+}
+
 const virtueField = v => ({
   tables: [],
   dice: DICE.virtue,
-  roll: async ctx => { ctx.record.virtues[v] = await ctx.dice(v, DICE.virtue) },
+  virtue: true,
+  roll: async ctx => {
+    ctx.record.virtues[v] = await ctx.dice(v, ctx.virtueDice)
+    if (ctx.virtueReroll) await rerollLowVirtues(ctx)
+  },
   patch: r => (r.virtues[v] != null ? { system: { virtues: { [v]: { value: r.virtues[v] } } } } : {}),
   has: r => r.virtues[v] != null,
   clear: r => { r.virtues[v] = null },

@@ -38,7 +38,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 
 1. Install the system and create a world with it.
 2. Put your PDFs where the server can read them: the import window uploads them from your
-   computer, or set their paths in the system's settings.
+   computer, or set their paths in the system's Rulebooks settings.
 3. Run the PDF import and select which tables will be imported.
 4. Click the button at the bottom of the Actors sidebar to create a Princess using either random generation, manual selection, or a combination of both.
 

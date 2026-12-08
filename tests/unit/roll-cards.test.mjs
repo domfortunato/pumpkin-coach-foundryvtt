@@ -232,6 +232,11 @@ describe('cardView', () => {
     expect(cardView('chargen-card', { name: 'X' }, i18n).title).toBe('«CardTitle»{"name":"X"}')
   })
 
+  test('the creation card says how many times the Virtues were rolled again, with no dice', () => {
+    const view = cardView('chargen-card', { name: 'X', steps: [{ key: 'rerolled', text: null, roll: 3, formula: null, dice: [], chosen: null, table: null }] }, i18n)
+    expect(view.steps).toEqual([{ label: '«rerolled»', text: '3 «Rerolled»', dice: '' }])
+  })
+
   test('a note of a step the language has no line for names the step', () => {
     expect(noteLine({ key: 'oddity', table: 'Oddities' }, i18n)).toBe('«table»{"table":"Oddities","step":"«oddity»"}')
   })

@@ -116,21 +116,32 @@ try {
   const hurtMark = await until(page, ({ ids, cells }) => {
     const [hurt, full] = cells.map(c => document.querySelector(c))
     if (hurt?.textContent.trim() !== '3/6' || full?.textContent.trim() !== '6/6') return null
-    const mark = hurt.querySelector('i.fa-splotch')
+    const mark = hurt.querySelector('i.fa-burst')
     const want = game.i18n.format('PUMPKINCOACH.Dashboard.Party.Hurt.other', { n: 6, value: 3 })
     return {
       first: Boolean(mark) && hurt.firstElementChild === mark,
       tip: mark?.dataset.tooltipText === want && mark.getAttribute('aria-label') === want,
-      full: !full.querySelector('.fa-splotch')
+      full: !full.querySelector('.fa-burst')
     }
   }, { ids, cells: ids.map(hpCell) }, { timeout: 10000 })
-  p.check(hurtMark?.first && hurtMark.tip && hurtMark.full, "a hurt Princess's Heart Points wear a red splotch before them, saying so as its tip; one at her most wears none", hurtMark)
+  p.check(hurtMark?.first && hurtMark.tip && hurtMark.full, "a hurt Princess's Heart Points wear a red burst before them, saying so as its tip; one at her most wears none", hurtMark)
   await page.evaluate((id) => game.actors.get(id).update({ 'system.hp.value': 6 }), ids[0])
   const healedMark = await until(page, (cell) => {
     const el = document.querySelector(cell)
-    return el?.textContent.trim() === '6/6' ? { gone: !el.querySelector('.fa-splotch') } : null
+    return el?.textContent.trim() === '6/6' ? { gone: !el.querySelector('.fa-burst') } : null
   }, hpCell(ids[0]), { timeout: 10000 })
-  p.check(healedMark?.gone, 'healed back to her most, her splotch goes', healedMark)
+  p.check(healedMark?.gone, 'healed back to her most, her burst goes', healedMark)
+  // A Gift's introduction is its cell's tip (the user's ask, 2026-12-08), the words the Gift picker shows.
+  const giftTips = await page.evaluate(async ({ ids, js }) => {
+    const { giftRows, giftRowFor, giftOf } = await import(js)
+    const rows = giftRows()
+    return ids.map(id => {
+      const want = giftRowFor(rows, giftOf(game.actors.get(id)))?.intro ?? ''
+      const cell = document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="gift"]`)
+      return { want: want.length, ok: Boolean(cell) && Boolean(want) && cell.dataset.tooltipText === want }
+    })
+  }, { ids, js: systemScript('sheet/gift-view.mjs') })
+  p.check(giftTips.every(t => t.ok), "each Princess's Gift cell has her Gift's introduction as its tip", giftTips)
 
   // The dashboard's own theme (the user's pick of a live trial, 2026-12-06): the Theme select in the foot
   // under every page; Green picked there is worn at once (the window's data-theme, so its accent) and kept

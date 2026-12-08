@@ -230,3 +230,4 @@ cd663a880cfd998b  # tests/unit/gift-lookup.test.mjs
 4f80fb65d09881bd  # lang/en.json (the damage list's combat fold, allowed by the maintainer 2026-12-07)
 6d2ab32712083f8a  # a published commit message of 2026-12-01, wrapped across lines (allowed by the maintainer 2026-12-07)
 83f1f085d14be6fa  # docs/design.md, gift-lookup.mjs and its test (a rules term the sheet bolds, allowed by the maintainer 2026-12-08)
+31288d379b9b2be1  # lang/en.json (the settings section the user named, allowed 2026-12-08)

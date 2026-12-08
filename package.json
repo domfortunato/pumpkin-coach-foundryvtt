@@ -24,6 +24,7 @@
     "dev:combat": "node tools/dev/e2e-combat.mjs",
     "dev:defend": "node tools/dev/e2e-defend.mjs",
     "dev:attack": "node tools/dev/e2e-attack.mjs",
+    "dev:settings": "node tools/dev/e2e-settings.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"
   },
