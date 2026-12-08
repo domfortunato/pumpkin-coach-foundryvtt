@@ -50,6 +50,8 @@
       "StartLevelHint": "Above 1, a new Princess is made at level 1 with each level above it waiting on her sheet's New level page, where it is rolled as a level-up once her creation is done. The Core Rulebook (page 45) suggests level 2 for a game played in a single session. A Princess a player makes always starts here; one a Game Master copies or imports at a level above 1 keeps her level.",
       "AbundantGifts": "Abilities from other Gifts",
       "AbundantGiftsHint": "The Core Rulebook's optional rule on page 45: when a Princess levels up, she may take the next ability of another Gift instead of her own, starting at its first. Her Innate Abilities stay her own Gift's.",
+      "SelfCare": "Self-Care Dice",
+      "SelfCareHint": "On, each Princess may have up to five Self-Care Heart Dice, which the Game Master unlocks and locks on the dashboard's Party page. Off, they are on no sheet and in no Heart Dice roll, and the Party page has no lock; each Princess's count is kept for when they are turned on again.",
       "PortraitFolder": "Portrait folder",
       "PortraitFolderHint": "A folder of your own portraits, at the root of your user data (never inside the system, which an update replaces). The sheet's portrait picker shows its pictures beside the gallery that comes with Pumpkin Coach, a tile for each subfolder, and the die on the portrait rolls one. It is created if it is not there, and scanned when you log in or press Refresh in the picker.",
       "Dashboard": "Game Master's dashboard",

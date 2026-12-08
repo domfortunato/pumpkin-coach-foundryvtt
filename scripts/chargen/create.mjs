@@ -10,10 +10,10 @@
 import { orderItems } from './order.mjs'
 import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { realRows, worldServices } from '../rulebook/world-rows.mjs'
-import { actorData, blankRecord, itemData } from './fields.mjs'
+import { actorData, blankRecord, itemData, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { ALL_TABLES } from './rules.mjs'
-import { i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
+import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -49,23 +49,29 @@ const stepFacts = s => ({ key: s.key, text: s.text ?? null, roll: s.roll ?? null
 /**
  * The card of some steps and notes, whispered to the GM and the actor's owners (whisper.mjs says when
  * to fewer); `mode` titles it as creation mode's. It keeps its facts and each reader draws it in
- * their own language (sheet/roll-cards.mjs).
+ * their own language (sheet/roll-cards.mjs). Her Virtues' and Heart Points' rolls ride on it, so
+ * their dice are thrown and sound (fields.mjs thrownRolls).
  */
 const postCard = async (actor, { notes = [] }, steps, { mode = false } = {}) => whisperCard(actor, 'chargen-card', {
   title: mode ? 'mode' : 'card',
   name: actor.name,
   steps: steps.map(stepFacts),
   notes: notes.map(n => ({ key: n.key, table: n.table ?? null }))
-}, { chargen: { actorId: actor.id } })
+}, { chargen: { actorId: actor.id } }, { rolls: thrownRolls(steps) })
 
 /**
  * What a roll gave, for the generator and the sheet's creation mode alike: a warning for the steps a
  * missing table skipped, then the card of the steps, whispered (`mode` titles it as creation mode's).
+ * @returns {Promise<ChatMessage|null>} the card, for a caller that waits on its dice
  */
 export const reportSteps = async (actor, notes, steps, { mode = false } = {}) => {
   if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
   // The step is written by now: a card the server refuses must not read as the step failing.
-  if (steps.length) await postCard(actor, { notes }, steps, { mode }).catch(err => console.warn('Pumpkin Coach | the creation card could not be posted', err))
+  if (!steps.length) return null
+  return postCard(actor, { notes }, steps, { mode }).catch(err => {
+    console.warn('Pumpkin Coach | the creation card could not be posted', err)
+    return null
+  })
 }
 
 /** Whether this user may create at all, said in a notice when not. */
@@ -96,6 +102,7 @@ export const createPrincess = async (options = {}) => {
   }
   const honorific = options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
   let actor = null
+  let card = null
   try {
     const { record, steps } = await rollPrincess(worldServices(), { ...options, honorific })
     const data = { ...actorData(record, strings(), { version: version() }), ...ownership() }
@@ -105,7 +112,7 @@ export const createPrincess = async (options = {}) => {
     // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
     actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
     // She is made: a card the server refuses is said in the console, not as a failure to create her.
-    await reportSteps(actor, record.notes, steps)
+    card = await reportSteps(actor, record.notes, steps)
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
@@ -116,7 +123,11 @@ export const createPrincess = async (options = {}) => {
   // when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the console.
   await import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor))
     .catch(err => console.error('Pumpkin Coach | her starting levels could not be rolled', err))
-  if (options.sheet !== false) actor.sheet?.render({ force: true })
+  if (options.sheet !== false) {
+    // Her dice get their moment before the sheet covers them (sheet/roll-cards.mjs diceGlimpse).
+    await diceGlimpse(card?.id)
+    actor.sheet?.render({ force: true })
+  }
   return actor
 }
 

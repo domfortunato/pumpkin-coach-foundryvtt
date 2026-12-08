@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- **Creation rolls dice.** Making a Princess at random, Roll the rest, or rolling her Virtues or Heart Points on the Creation page throws those dice with Dice So Nice, and the card makes the dice sound once. A Princess made at random above level 1 throws each level's dice on its level card too. The table rolls (names, Gift, things) stay silent.
 - **A fall to 0 Heart Points asks for the Wounded roll**, however she gets there: Apply damage, her sheet's bar, a typed number or a token's bar. Her owner and the Game Master get a card with a Roll button, and her sheet shows the same button. Only her owner or a Game Master can roll it, once. A hit of double her Heart Points or more still marks a Trauma instead.
 - **Wounds are listed on her sheet** as reminders, named by your Wounded table, each with a cross to take it off. What a wound changes later is up to the table. Resting or picnicking takes off the wounds that end that way and ends their Ailments; the Rest asks whether it is in a homely place when one of her wounds needs that.
 - **A Princess made at random above level 1** has every level rolled at once, by the generator and by Randomly Generate, with her Heart Points full and one level card for each level. One made by hand still levels up on her New level page.
 - **The welcome can be read on the parchment**: the steps' marks are dark on a pale tint, and they change while the welcome is open as you set your book's path or build tables.
 - **Links are rose** on the system's light windows (the welcome, the market, the sheets, and the guide in the light scheme), where core's orange could not be read.
+- **A Self-Care Dice setting** turns the Self-Care dice off for the whole world: off, no sheet shows them, the Game Master's included, no roll counts them, and the Party page has no lock toggle. It is off at first: turn it on to play with Self-Care dice. Each Princess's count is kept while it is off.
+- **Six more of Lydia Comer's portraits** in the portrait gallery, knights each with a token, so the gallery holds thirty-six.
 - **The Heart Dice's first group is labelled "Base"**, so "Level" no longer appears twice in the sheet's head.
 
 ## 0.3.0 (2026-12-06)

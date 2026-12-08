@@ -144,6 +144,17 @@ export const registerSettings = () => {
     redrawSheets()
     refreshParty()
   })
+  // Whether the world plays with Self-Care Dice at all (the user's ask, 2026-12-07; off at first, the
+  // user's ruling the same day): off, they leave every sheet and every pool, and the Party page's lock
+  // goes (sheet/dice-track.mjs selfCareOn).
+  toggle(SETTINGS.selfCare, 'PUMPKINCOACH.Settings.SelfCare', 'PUMPKINCOACH.Settings.SelfCareHint', {
+    initial: false,
+    restricted: true,
+    onChange: () => {
+      redrawSheets()
+      refreshParty()
+    }
+  })
   // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that
   // showed 4 to 6, a Heart Dice roll the dice rolled, and the sheet gains Rest and Picnic.
   toggle(SETTINGS.trackDice, 'PUMPKINCOACH.Settings.TrackDice', 'PUMPKINCOACH.Settings.TrackDiceHint', { restricted: true, onChange: redrawSheets })

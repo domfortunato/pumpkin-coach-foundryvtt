@@ -38,7 +38,7 @@ import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
-import { countPlan, extraTogglePatch, giftKeys, heartSources } from './dice-track.mjs'
+import { countPlan, extraTogglePatch, giftKeys, heartSources, selfCareOn } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { proseView } from './plain-sheet.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
@@ -343,12 +343,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       heartDice: this.#heartGroups(source),
       // The GM gives or takes the Bonus Die; a player sees it only once given.
       bonus: { has: hasBonus(source), gm: game.user.isGM && this.isEditable },
-      // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too.
+      // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too;
+      // none at all while the world plays without them (the self-care setting).
       selfCare: {
         count: selfCareOf(source),
         max: MAX_SELF_CARE,
         locked: !selfCareOpen(),
-        show: !limited && (selfCareOf(source) > 0 || selfCareOpen() || game.user.isGM)
+        show: !limited && selfCareOn() && (selfCareOf(source) > 0 || selfCareOpen() || game.user.isGM)
       },
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
@@ -588,7 +589,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       sent: foundry.utils.getProperty(submitData, 'system.selfCare'),
       stored: selfCareOf(stored),
       max: MAX_SELF_CARE,
-      allowed: selfCareOpen(),
+      // Never while the world plays without them: the box is not drawn, so only a crafted form sends it.
+      allowed: selfCareOpen() && selfCareOn(),
       keys: CARE_HEART
     })
     if (plan?.drop) {

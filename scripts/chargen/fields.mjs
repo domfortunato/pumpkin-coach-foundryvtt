@@ -115,7 +115,8 @@ export const context = ({ roll, draw, rows, random }, record, { steps = [], note
   }
   ctx.dice = async (key, formula, text = null) => {
     const r = await roll(formula)
-    steps.push({ key, formula, roll: r.total, dice: r.dice, text })
+    // `thrown`: the Roll itself when Foundry's dice made it (rulebook/world-rows.mjs foundryRoll), for the card's dice.
+    steps.push({ key, formula, roll: r.total, dice: r.dice, text, ...(r.roll ? { thrown: r.roll } : {}) })
     return r.total
   }
   /** The record's items of one source, replaced. */
@@ -382,6 +383,18 @@ export const FIELDS = {
 }
 
 /** The fields in the book's order: the procedure, and the Creation page's rows. */
+/**
+ * The rolls a creation card carries, so Dice So Nice throws them and core plays its dice sound once
+ * for the card (the user's ruling, 2026-12-07, Air Bladder's way): her Virtues' and Heart Points'
+ * alone; the table rolls stay silent. Rolls with no dice go last (Air Bladder's lesson: Dice So Nice
+ * throws nothing for a message whose first roll has none).
+ */
+export const THROWN_KEYS = Object.freeze(new Set([...VIRTUES, 'hp']))
+export const thrownRolls = steps => {
+  const rolls = (steps ?? []).filter(s => s?.thrown && THROWN_KEYS.has(s.key)).map(s => s.thrown)
+  return [...rolls.filter(r => r.dice?.length), ...rolls.filter(r => !r.dice?.length)]
+}
+
 export const ORDER = ['first', 'adjective', 'place', 'godmother', 'gift', ...VIRTUES, 'hp', ...Object.keys(PERSONALITY), 'talent', 'kit', 'clothing', 'armor', 'purse', 'weapon']
 
 const isPlain = v => v !== null && typeof v === 'object' && !Array.isArray(v)

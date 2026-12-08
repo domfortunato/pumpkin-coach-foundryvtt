@@ -1,6 +1,6 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { countPlan, diceUpdate, extraTogglePatch, giftSpent, healed, heartGroups, heartKeys, heartSources, hpStepValue, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { countPlan, diceUpdate, extraTogglePatch, giftSpent, healed, heartGroups, heartKeys, heartSources, hpStepValue, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, selfCareOn, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
 import { CARE_HEART, EXTRA_HEART_GIFTS, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT, MAX_SELF_CARE } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
@@ -220,4 +220,23 @@ test('a step of the Heart Points bar stays between 0 and her maximum, and goes d
   expect(hpStepValue(12, 0, 1)).toBe(13)
   expect(hpStepValue('5', '6', 1)).toBe(6)
   expect(hpStepValue(undefined, undefined, -1)).toBe(0)
+})
+
+test('with the world playing without Self-Care Dice, her Self-Care dice are in no group and no pool; her count stays', () => {
+  const her = { level: { value: 2 }, extraDice: { heart: true }, selfCare: 3, heartDice: { care1: true } }
+  const was = globalThis.game
+  try {
+    globalThis.game = { settings: { get: (scope, key) => !(scope === 'pumpkin-coach' && key === 'self-care') } }
+    expect(selfCareOn()).toBe(false)
+    expect(heartSources(her)).toEqual({ level: ['heart1', 'heart2'], bonus: ['bonusHeart'], care: [] })
+    expect(heartKeys({ system: her })).toEqual(['heart1', 'heart2', 'bonusHeart'])
+    expect(her.selfCare).toBe(3)
+    globalThis.game = { settings: { get: () => true } }
+    expect(selfCareOn()).toBe(true)
+    expect(heartSources(her).care).toEqual(['care1', 'care2', 'care3'])
+  } finally {
+    globalThis.game = was
+  }
+  // With no game at all (these tests), they are on.
+  expect(selfCareOn()).toBe(true)
 })

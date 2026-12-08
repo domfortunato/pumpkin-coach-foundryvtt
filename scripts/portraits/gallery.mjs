@@ -11,7 +11,7 @@ export const ART_URL = 'https://linktr.ee/lydiadidmyink'
 export const GALLERY = [
   'Banditleader',
   ...Array.from({ length: 23 }, (_, i) => `Femme${String(i + 1).padStart(2, '0')}`),
-  'Knight04',
+  ...['04', '05', '06', '09', '10', '11', '13'].map(n => `Knight${n}`),
   ...Array.from({ length: 5 }, (_, i) => `NB0${i + 1}`)
 ]
 

@@ -19,7 +19,7 @@ import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
 import { selfCareOpen } from '../sheet/rolls.mjs'
-import { diceUpdate, giftKeys, heartKeys, restPatch } from '../sheet/dice-track.mjs'
+import { diceUpdate, giftKeys, heartKeys, restPatch, selfCareOn } from '../sheet/dice-track.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { dashboardTheme, themedDialogClasses } from '../sheet/theme.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
@@ -178,8 +178,9 @@ export const partyContext = (picks, ailment) => {
     nonePicked: !rows.some(r => r.picked),
     ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
-    // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings.
-    selfCare: { can: game.user.isGM && mayWriteWorld(), on: selfCareOpen() }
+    // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings, while the world
+    // plays with Self-Care Dice (the self-care setting).
+    selfCare: { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() }
   }
 }
 
@@ -339,7 +340,7 @@ export class PartyPage {
    * when nothing happened.
    */
   async toggleSelfCare ({ confirmed = false } = {}) {
-    if (!game.user.isGM || !mayWriteWorld()) return null
+    if (!game.user.isGM || !mayWriteWorld() || !selfCareOn()) return null
     const on = !selfCareOpen()
     if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.SelfCare.ConfirmTitle'), L('PUMPKINCOACH.SelfCare.Confirm'))) return null
     if (on) {

@@ -10,8 +10,10 @@ It is the only art that comes with Pumpkin Coach, and the portrait picker's defa
 
 ## Shape
 
-Thirty characters, each as a square portrait (`portraits/`, 1000×1000) and the round token cut
-from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its token.
+Thirty-six characters, each as a square portrait (`portraits/`, 1000×1000) and the round token cut
+from it (`tokens/`, 400×400), paired by file name: picking a portrait sets its token. Six of the
+knights (Knight05, 06, 09, 10, 11 and 13) came with the artist's files of 2026-12-07, given by the
+maintainer under the same licence, and were treated as the rest.
 
 The six drawings in `readme/` (250×250) are six of the gallery's characters in the artist's
 transparent cut, white-filled so they read on light and dark pages; they head the system's README.

@@ -45,6 +45,12 @@ export const SETTINGS = {
    * changes them, the GM included (sheet/rolls.mjs selfCareOpen). The key keeps its first name.
    */
   selfCareAward: 'self-care-award',
+  /**
+   * Whether the world plays with Self-Care Dice at all (the user's ask, 2026-12-07; off by default,
+   * the user's ruling the same day). Off, they are on no sheet and in no pool, and the Party page has no lock;
+   * each Princess's count is kept for when it is on again (sheet/dice-track.mjs selfCareOn).
+   */
+  selfCare: 'self-care',
   /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */
   trackDice: 'track-dice',
   /** Encumbrance (encumbrance.mjs): the Purse's note and count, the Encumbered chip, and Weary by her load. */

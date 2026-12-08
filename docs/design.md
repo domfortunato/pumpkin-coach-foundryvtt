@@ -1768,6 +1768,16 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
 - **Only the Level dice come back at a Rest** (`restPatch` over `LEVEL_HEART`); the Rest card says
   how many Bonus and Self-Care dice stay spent. The dashboard's "Give back spent dice" gives back the
   Level dice and the Bonus Die, not the Self-Care ones.
+- **The Self-Care Dice setting** (`self-care`, a world setting, GM only; the user's ask, 2026-12-07:
+  a game setting to turn them on and off, with no Self-Care box on the sheet while off; the only
+  control had been the Party page's lock, under which the GM still saw the group). **Off at first**
+  (the user's ruling the same day): a GM turns it on to play with them, and the probes that check
+  Self-Care dice turn it on for their run. Off, Self-Care dice are out of the game: `heartFacts`
+  counts none (`selfCareOn` in `dice-track.mjs`), so they leave `heartKeys` and with it every roll,
+  the Picnic, the Rest card, the help on a failed test, the print and the dashboard; the sheet draws
+  no Self-Care group for anyone, the GM included; the submit guard drops a count sent anyway; and
+  the Party page has no lock toggle. Her stored count and ticks are kept, not cleared, so turning it
+  on again brings back what she had. A change redraws every open sheet and the Party page.
 - **Self-Care Dice: Unlocked / Locked** (`self-care-award`, a world setting off the settings menu,
   switched by a toggle on the dashboard's Party page, `toggleSelfCare`; first built as "Award
   Self-Care Dice", on or off, and renamed by the user, 2026-12-05). Unlocking asks, then sets every
@@ -2073,7 +2083,19 @@ actor (see Design decisions). A shield is an item,
 not armor value, since it counts only while wielded. Each item carries `flags.pumpkin-coach.source`.
 
 The card is whispered to the GM and the actor's owners, and lists every step with its dice. A
-player's Princess is owned by that player. The actor also carries the record itself
+player's Princess is owned by that player. **Her Virtues' and Heart Points' dice are thrown** (the
+user's ask, 2026-12-07: random creation and the Creation page's rolls should always roll dice, with
+the dice sound and Dice So Nice; Air Bladder's `postGenerationRolls`, ported): those steps' Rolls
+ride on the card (`thrownRolls` over the steps, `whisperCard`'s `rolls`), so Dice So Nice throws them
+with no call of ours and core gives the message its dice sound, once a card (the user's pick over a
+sound per die). The table rolls (names, the Gift, things) stay silent (the user's pick over
+throwing every roll). It covers the generator, Randomly Generate, Roll the rest and a step rolled
+on the Creation page, and each level's card at a starting level above 1 (its d4 and d20s,
+`rollLevels`' `thrown`). The New level page in play is unchanged. A reader the card is not whispered
+to sees core's "rolled privately" line, as for any private roll. The generator gives the dice two
+seconds before her sheet opens over them (`diceGlimpse`, Air Bladder's `awaitDiceAnimation`). No
+setting of its own, unlike Air Bladder's: there the setting posted the whole card, which here is
+always posted, and core's volume and Dice So Nice's settings already turn the sound and the dice down. The actor also carries the record itself
 (`flags.pumpkin-coach.chargen.record`, with the module's version, the Gift's number and name,
 `mode` and `handBuilt`), for the sheet's creation mode.
 

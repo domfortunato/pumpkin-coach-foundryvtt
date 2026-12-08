@@ -190,7 +190,7 @@ const doneFacts = (actor, level, steps, max = Number(actor._source.system.hp?.ma
 }
 
 /** Whisper a level-up card to the Game Masters and her owners. */
-const postLevelCard = (actor, data) => whisperCard(actor, 'level-up', data)
+const postLevelCard = (actor, data, rolls = []) => whisperCard(actor, 'level-up', data, {}, { rolls })
 
 /** Done: the level comes off her pending list, and its card is posted; the next pending level opens. */
 export const finishLevel = actor => serial(actor?.uuid, async () => {
@@ -240,7 +240,8 @@ export const rollStartLevels = actor => serial(actor?.uuid, async () => {
   }
   await actor.update(update, SILENT())
   for (const l of result.levels) {
-    await postLevelCard(actor, doneFacts(actor, l.level, { hp: l.hp, virtues: l.virtues, ability: l.ability }, l.max))
+    // The level's d4 and d20s ride on its card, so their dice are thrown and sound (roll-cards.mjs whisperCard).
+    await postLevelCard(actor, doneFacts(actor, l.level, { hp: l.hp, virtues: l.virtues, ability: l.ability }, l.max), l.thrown)
       .catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
   }
   return result.levels

@@ -41,6 +41,8 @@ try {
   // offers them with the rest of her pool. Locked, the count is locked for everyone, the GM too (the
   // user's ruling, 2026-12-05).
   await sheet.locator('nav [data-tab="virtues"]').first().click()
+  // Self-Care Dice are off at first (the user's ruling, 2026-12-07): on for this probe, which checks them throughout.
+  await forceSetting(p, page, 'self-care', true)
   await forceSetting(p, page, 'self-care-award', true)
   const careInput = await until(page, () => Boolean(document.querySelector('.pc-sheet input[name="system.selfCare"]:not([readonly])')), null, { timeout: 8000 })
   await page.evaluate(() => {
@@ -104,6 +106,23 @@ try {
   }, id, { timeout: 8000 })
   p.check(Boolean(locked) && !locked.open && locked.lockTip === 'heartCareLocked' && locked.spent && locked.spentTip === 'careSpentHeld' && Boolean(kept),
     'Self-Care Dice locked hold the GM too: the count read-only and a count typed anyway dropped, a spent Self-Care die held with its own tip', { locked, kept })
+  // The Self-Care Dice setting off (the user's ask, 2026-12-07): no Self-Care group on her sheet, the GM's
+  // included, and none in her pool; her count is kept, and on again they come back.
+  await forceSetting(p, page, 'self-care', false)
+  const careOff = await until(page, async ({ id, diceTrack }) => {
+    if (document.querySelector('.pc-sheet .pc-heart-care')) return null
+    const { heartKeys } = await import(diceTrack)
+    const a = game.actors.get(id)
+    const keys = heartKeys(a)
+    return { care: keys.filter(k => k.startsWith('care')).length, drawn: document.querySelectorAll('.pc-sheet .pc-heart-die').length, keys: keys.length, count: a.system.selfCare }
+  }, { id, diceTrack: systemScript('sheet/dice-track.mjs') }, { timeout: 8000 })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
+  const careBack = await until(page, () => {
+    const n = document.querySelectorAll('.pc-sheet .pc-heart-care .pc-heart-die').length
+    return n ? { careDrawn: n } : null
+  }, null, { timeout: 8000 })
+  p.check(Boolean(careOff) && careOff.care === 0 && careOff.drawn === careOff.keys && careOff.count === 3 && careBack?.careDrawn === 3,
+    'with the Self-Care Dice setting off her sheet has no Self-Care group and her pool none, her count kept; on again, they come back', { careOff, careBack })
 
   // Spent dice kept track of (the track-dice setting, on by default): a Gift Dice roll ticks a box for each
   // face of 4 to 6, a Heart Dice roll one for each die; Picnic heals by its roll, ticks those dice and eats a

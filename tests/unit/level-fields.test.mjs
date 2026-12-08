@@ -162,6 +162,15 @@ describe('every level at once, for a Princess made at random above level 1', () 
     const blind = await rollLevels({ roll: dice(1, 1, 1, 1), system: her, pending: [2], own: { key: null, row: null } })
     expect(blind.levels[0].ability).toBeNull()
   })
+
+  test('each level keeps the Rolls its card throws, its d4 then its d20s; none from dice that give no Roll', async () => {
+    let n = 0
+    const withRolls = async () => { n += 1; return { total: 1, dice: [1], roll: { id: n, dice: [{}] } } }
+    const out = await rollLevels({ roll: withRolls, system: her, pending: [2, 3], own })
+    expect(out.levels.map(l => l.thrown.map(r => r.id))).toEqual([[1, 2, 3, 4], [5, 6, 7, 8]])
+    const bare = await rollLevels({ roll: dice(1, 1, 1, 1), system: her, pending: [2], own })
+    expect(bare.levels[0].thrown).toEqual([])
+  })
 })
 
 describe('the level-up card', () => {

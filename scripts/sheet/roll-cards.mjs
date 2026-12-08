@@ -472,17 +472,45 @@ export const postRollCard = async (actor, roll, name, data, flags = {}, { messag
 /**
  * Post a card whispered to the GMs and the actor's owners (whisper.mjs says when to fewer), spoken
  * by the actor: the creation card, the level-up card and the market note. `flags` sits beside the
- * card in the system's flags.
+ * card in the system's flags. `rolls` ride on it so their dice are thrown (Air Bladder's way, the
+ * user's ruling, 2026-12-07): Dice So Nice throws a created message's rolls with no call of ours, and
+ * core gives a message with rolls its dice sound, once. The card's content still shows (core draws
+ * rolls only into an empty one); a reader it is not whispered to sees core's "rolled privately"
+ * line, as for any private roll, and bindRollCard leaves that hidden.
  */
-export const whisperCard = async (actor, name, data, flags = {}) => {
+export const whisperCard = async (actor, name, data, flags = {}, { rolls = [] } = {}) => {
   const { html, flag } = await postedCard(name, data)
   const Message = CONFIG.ChatMessage.documentClass
   return Message.create({
     speaker: Message.getSpeaker({ actor }),
     whisper: whisperToOwners(actor),
     content: html,
+    ...(rolls.length ? { rolls } : {}),
     flags: { [FLAG_SCOPE]: { card: flag, ...flags } }
   })
+}
+
+/**
+ * Give a card's dice their moment before a sheet covers them: two seconds at most (Air Bladder's
+ * awaitDiceAnimation, its ruling of 2026-09-02: the sheet may cover dice still rolling, not at
+ * once). Dice So Nice's own wait resolves at once when it shows nothing; with no Dice So Nice
+ * there is nothing to wait for. A dice module's failure never holds a Princess up.
+ * @returns {Promise<boolean>} whether the animation finished
+ */
+export const diceGlimpse = async (messageId, { timeoutMs = 2000 } = {}) => {
+  if (!messageId || typeof game.dice3d?.waitFor3DAnimationByMessageID !== 'function') return false
+  let timer = null
+  try {
+    return await Promise.race([
+      Promise.resolve(game.dice3d.waitFor3DAnimationByMessageID(messageId)).then(() => true),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), timeoutMs) })
+    ])
+  } catch (err) {
+    console.warn('Pumpkin Coach | waiting on the dice failed', err)
+    return false
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }
 
 /** The partial that draws words in paragraphs of runs (gift-lookup.mjs textBlocks), on the cards, the Gifts page and the ability card. */

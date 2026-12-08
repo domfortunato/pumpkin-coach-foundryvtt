@@ -200,6 +200,8 @@ try {
   const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: 10000 })
   p.check(cleared, 'Clear takes it off again, without asking')
 
+  // Self-Care Dice are off at first (the user's ruling, 2026-12-07): on for the checks of them below.
+  await forceSetting(p, page, 'self-care', true)
   // A spent die each, then Give back spent dice.
   await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true, 'system.selfCare': 1, 'system.heartDice.care1': true }))), ids)
   await win.locator('#pc-party-bulk-restoreDice').click()
@@ -264,6 +266,12 @@ try {
   const ended = await until(page, (before) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
     game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
   p.check(ended, 'Self-Care Dice locked, with no question, post their card', ended)
+  // The Self-Care Dice setting off takes the toggle off the Party page; on again, it is back.
+  await forceSetting(p, page, 'self-care', false)
+  const toggleGone = await until(page, () => !document.querySelector('#pc-party-self-care') && Boolean(document.querySelector('.pc-dashboard')), null, { timeout: 10000 })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
+  await win.locator('#pc-party-self-care').waitFor({ state: 'visible', timeout: scaled(10000) })
+  p.check(toggleGone, 'with the Self-Care Dice setting off the Party page has no Self-Care toggle, and on again it is back', toggleGone)
 
   // The marching order, and a note.
   const moved = await page.evaluate(async ({ app, ids }) => {

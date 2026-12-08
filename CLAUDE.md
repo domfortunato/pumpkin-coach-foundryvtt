@@ -86,7 +86,7 @@ structure that would break on Foundry 15; the module repository is discontinued.
   of them were allowed by the maintainer (2026-12-02, by hash in `tools/dev/private-check.allow`) so
   their icons came back, and the other two stay out of the word lists. A first cut used such silhouettes for the Purse's kinds and
   was rejected (`docs/design.md`); these are only the characters' portraits and the pile's picture.
-- **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty characters, each
+- **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty-six characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
   `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above
   the GM's own folder with her name and the licence; a gallery portrait sets its paired token, and

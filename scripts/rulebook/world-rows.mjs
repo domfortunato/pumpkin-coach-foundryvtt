@@ -36,11 +36,12 @@ export const realRows = name => realResults(name)[1]
 
 /**
  * The generator's dice are its own, never the user's manual dice entry (Configure Dice), which
- * would ask for every die of every step.
+ * would ask for every die of every step. `roll` is the Roll itself, for a card that throws it
+ * (chargen/fields.mjs thrownRolls): kept off every flag, since a step's facts are copied by name.
  */
 export const foundryRoll = async formula => {
   const r = await new Roll(formula).evaluate({ allowInteractive: false })
-  return { total: r.total, dice: r.dice.flatMap(d => d.results.map(x => x.result)) }
+  return { total: r.total, dice: r.dice.flatMap(d => d.results.map(x => x.result)), roll: r }
 }
 
 const warnedFormulas = new Set()

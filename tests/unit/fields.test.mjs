@@ -1,7 +1,7 @@
 // The fields of character creation: one at a time, as the sheet's creation mode uses them, and all
 // together, as the generator does. Invented tables in the book's shape; no book text here.
 import { expect, test } from 'vitest'
-import { FIELDS, ORDER, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf, recordFrom } from '../../scripts/chargen/fields.mjs'
+import { FIELDS, ORDER, THROWN_KEYS, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf, recordFrom, thrownRolls } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
 import { TABLES, VIRTUES } from '../../scripts/chargen/rules.mjs'
 import { chargenFakes, chargenWorld, rows } from './stand-ins.mjs'
@@ -253,4 +253,20 @@ test('armor dealt from a row of armor and a shield with no text takes the class 
   const record = blankRecord()
   await FIELDS.armor.roll(context(fakes(world), record), { value: 1 })
   expect(itemsOf(record, 'armor').map(i => [i.name, i.description ?? ''])).toEqual([['Heavy', 'Plates.'], ['Shield', '']])
+})
+
+test('a creation card throws the Rolls of her Virtues and Heart Points alone, those with dice first', async () => {
+  const record = blankRecord()
+  const made = []
+  const services = { ...fakes(), roll: async formula => { const roll = { formula, dice: [{}] }; made.push(roll); return { total: 7, dice: [3, 4], roll } } }
+  const ctx = context(services, record)
+  for (const v of VIRTUES) await FIELDS[v].roll(ctx, {})
+  await FIELDS.hp.roll(ctx, {})
+  await ctx.dice('kit', '2d6', 'coins')
+  expect([...THROWN_KEYS].sort()).toEqual([...VIRTUES, 'hp'].sort())
+  expect(thrownRolls(ctx.steps)).toEqual(made.slice(0, VIRTUES.length + 1))
+  const flat = { formula: '3', dice: [] }
+  const withFlat = [{ key: 'hp', thrown: flat }, { key: VIRTUES[0], thrown: made[0] }, { key: 'first', text: 'Clementine' }]
+  expect(thrownRolls(withFlat)).toEqual([made[0], flat])
+  expect(thrownRolls(null)).toEqual([])
 })

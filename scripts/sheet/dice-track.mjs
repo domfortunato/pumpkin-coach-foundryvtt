@@ -10,6 +10,7 @@
 import { USES_PATH, itemKind } from '../chargen/order.mjs'
 import { usesOf } from './uses-rules.mjs'
 import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasBonus, hasExtra, levelOf, selfCareOf } from '../system-fields.mjs'
+import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 
 /** The numbered boxes, before the extra one. */
 const NUMBERED = 4
@@ -65,8 +66,16 @@ export const heartGroups = ({ level, gift = false, bonus = false, care = 0 }) =>
  */
 export const heartPool = her => Object.values(heartGroups(her)).flat()
 
+/**
+ * Whether the world plays with Self-Care Dice (the `self-care` setting; the user's ask, 2026-12-07).
+ * Off, her Self-Care dice are in no group and no pool, so no sheet, roll, Picnic, Rest, help or
+ * print page counts them; her stored count is kept for when it is on again. Read where Foundry runs,
+ * where it is off at first; on in Node's tests, which have no game.
+ */
+export const selfCareOn = () => globalThis.game?.settings?.get?.(SYSTEM_ID, SETTINGS.selfCare) !== false
+
 /** What her Heart Dice are drawn from, read off her system data (system-fields.mjs). */
-const heartFacts = system => ({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOf(system) })
+const heartFacts = system => ({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOn() ? selfCareOf(system) : 0 })
 
 /** Her Heart Dice by source (heartGroups): Level, Bonus, Self-Care. */
 export const heartSources = system => heartGroups(heartFacts(system))

@@ -186,9 +186,9 @@ export const withDone = (done, level) => sorted([...(done ?? []), level])
  * @param {Record<number, {key, row, n}>} [args.abilities]  the abilities taken by level
  * @param {{key: string|null, row: number|null}} [args.own]  her Gift
  * @returns {Promise<{system: Record<string, number>, pending: number[], done: number[],
- *   levels: Array<{level:number, hp:object, virtues:object, ability:object|null, max:number}>}>}
- *   `system` the patch on her system data, as update paths; `levels` each level's results and her
- *   most Heart Points after it, for its card.
+ *   levels: Array<{level:number, hp:object, virtues:object, ability:object|null, max:number, thrown:object[]}>}>}
+ *   `system` the patch on her system data, as update paths; `levels` each level's results, her most
+ *   Heart Points after it and the Rolls its card throws (none from a service that gives no `roll`).
  */
 export const rollLevels = async ({ roll, system, pending = [], done = [], abilities = {}, own = {} }) => {
   const worked = new Set(sorted(done ?? []))
@@ -200,14 +200,21 @@ export const rollLevels = async ({ roll, system, pending = [], done = [], abilit
   let max = whole(system?.hp?.max)
   const out = []
   for (const level of levels) {
-    const hp = await rollHp(roll)
+    // The level's Rolls, when Foundry's dice made them (`roll` on what the service gives), for its card's dice.
+    const thrown = []
+    const take = async formula => {
+      const r = await roll(formula)
+      if (r?.roll) thrown.push(r.roll)
+      return r
+    }
+    const hp = await rollHp(take)
     max += whole(hp.gain)
-    const rolled = await rollVirtues(roll, virtues)
+    const rolled = await rollVirtues(take, virtues)
     for (const v of VIRTUES) virtues[v] += whole(rolled[v]?.gain)
     const next = known ? nextAbility(taken, own, own, level) : null
     const ability = next ? { key: next.key, row: next.row, n: next.n } : null
     if (ability) taken[level] = ability
-    out.push({ level, hp, virtues: rolled, ability, max })
+    out.push({ level, hp, virtues: rolled, ability, max, thrown })
   }
   if (!out.length) return { system: {}, pending: sorted(pending ?? []), done: sorted(done ?? []), levels: [] }
   const patch = { 'system.hp.max': max, 'system.hp.value': max }

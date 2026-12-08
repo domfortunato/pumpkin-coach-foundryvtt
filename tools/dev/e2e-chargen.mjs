@@ -12,7 +12,8 @@
 // rest" asked twice at once, each do their work once. Two tabs of one GM: a level raise posts its
 // card once (sent with noHook too), and core's Create Actor asks how to make her in the tab that made
 // her only. At a starting level of 2, both ways of making her at random roll her level 2 at once.
-// Counts, keys and ranges only.
+// The creation and level cards carry her Virtues' and Heart Points' rolls, so their dice are thrown
+// with core's dice sound; a step with no such roll carries none. Counts, keys and ranges only.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -147,6 +148,12 @@ try {
         card: game.messages.some(m => m.speaker?.actor === id),
         // The creation card keeps its facts, so each reader draws it in their own language (sheet/roll-cards.mjs).
         cardFacts: game.messages.some(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card' && (m.getFlag('pumpkin-coach', 'card').data?.steps?.length ?? 0) > 0),
+        // Her Virtues' and Heart Points' rolls ride on the card, so Dice So Nice throws them and core
+        // sounds its dice once (chargen/fields.mjs thrownRolls): the totals are hers, in the book's order.
+        thrown: (() => {
+          const m = game.messages.find(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card')
+          return m ? { rolls: m.rolls.length, dice: m.rolls.every(r => r.dice.length > 0), sound: m.sound === CONFIG.sounds.dice, totals: m.rolls.map(r => r.total), want: [...VIRTUES.map(v => Number(s.virtues?.[v]?.value)), Number(s.hp?.max)] } : null
+        })(),
         sheet: a.sheet?.constructor?.name
       }
     })
@@ -162,6 +169,8 @@ try {
   p.check(SOURCES.every(src => seen.some(s => s.sources.includes(src))), 'the kit, purse, weapon, armor and Gift steps all gave items', [...new Set(seen.flatMap(s => s.sources))])
   p.check(all(s => s.card), 'each has a creation card in the chat')
   p.check(all(s => s.cardFacts), "each creation card keeps its steps' facts, for every reader's own language", seen.map(s => s.cardFacts))
+  p.check(all(s => s.thrown && s.thrown.rolls === s.thrown.want.length && s.thrown.dice && s.thrown.sound && JSON.stringify(s.thrown.totals) === JSON.stringify(s.thrown.want)),
+    "each creation card carries her Virtues' and Heart Points' rolls, its dice to throw, with core's dice sound", seen.map(s => s.thrown))
   p.check(all(s => s.sheet === 'PrincessSheet'), "each opens in the system's Princess sheet", seen.map(s => s.sheet))
 
   // Air Bladder's order: weapons first, then armor and shields, the rest, the lights, the food; a thing added later goes to the bottom.
@@ -294,6 +303,13 @@ try {
     // Twice at once, as a double click would: the second waits, then finds nothing left to roll.
     const [first, second] = await Promise.all([api.chargen.rollRest(a), api.chargen.rollRest(a)])
     const after = game.actors.get(a.id)
+    const cards = () => game.messages.filter(m => m.speaker?.actor === a.id && m.getFlag('pumpkin-coach', 'card')?.name === 'chargen-card')
+    const restCard = cards().at(-1)
+    at.restDice = restCard ? { rolls: restCard.rolls.length, sound: restCard.sound === CONFIG.sounds.dice } : null
+    // A step that rolls no Virtue or Heart Points (her first name, rolled again) throws no dice.
+    await api.chargen.applyField(after, 'first')
+    const nameCard = cards().at(-1)
+    at.nameDice = nameCard && nameCard !== restCard ? { rolls: nameCard.rolls.length, sound: nameCard.sound ?? null } : null
     at.rolled = after.items.size
     at.once = first?.length > 0 && Array.isArray(second) && second.length === 0 &&
       after.items.size === (after.getFlag('pumpkin-coach', 'chargen')?.record?.items?.length ?? -1)
@@ -307,6 +323,8 @@ try {
   p.check(blank?.mode && blank?.handBuilt && blank?.items === 0, 'a blank Princess starts in creation mode, hand-built, with nothing', blank)
   p.check(blank?.rolled >= 5 && blank?.gift && blank?.notes === 0, '"Roll the rest" fills every step', blank && { items: blank.rolled, gift: blank.gift, notes: blank.notes })
   p.check(blank?.once, '"Roll the rest" twice at once rolls once, and her things match her record', blank)
+  p.check(blank?.restDice?.rolls === 4 && blank.restDice.sound && blank?.nameDice?.rolls === 0 && !blank.nameDice.sound,
+    '"Roll the rest" throws the dice of her Virtues and Heart Points with the dice sound; her name rolled again throws none', blank && { rest: blank.restDice, name: blank.nameDice })
   p.check(blank?.off, 'creation mode turns off')
 
   // The picker's Cancel takes nothing: DialogV2 answers a callback that returns null with the button's
@@ -423,14 +441,21 @@ try {
       max: a.system.hp.max,
       ability: Boolean(a.getFlag('pumpkin-coach', 'abilities')?.[2]),
       cards: game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length,
+      // The level's d4 and d20s ride on its card, to be thrown with the dice sound.
+      levelDice: game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').map(m => [m.rolls.length, m.sound === CONFIG.sounds.dice]),
       page: Boolean(a.sheet?.rendered && a.sheet.element?.querySelector('.pc-tab-levelup'))
     }
   }, id, { timeout: 20000 })
-  const levelled = s => Boolean(s) && s.level === 2 && JSON.stringify(s.done) === '[2]' && s.hp === s.max && s.max >= 6 && s.max <= 12 && s.ability && s.cards === 1 && !s.page
+  // Her level cards, read again once posted: how many, and each one's rolls and sound.
+  const levelCards = (id) => page.evaluate((id) => {
+    const cards = game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up')
+    return { cards: cards.length, levelDice: cards.map(m => [m.rolls.length, m.sound === CONFIG.sounds.dice]) }
+  }, id)
+  const levelled = s => Boolean(s) && s.level === 2 && JSON.stringify(s.done) === '[2]' && s.hp === s.max && s.max >= 6 && s.max <= 12 && s.ability && s.cards === 1 && !s.page && JSON.stringify(s.levelDice) === '[[4,true]]'
   const genAt2 = await rolledPrincess(p, page, 'level two')
   const genLevelled = genAt2 ? await atLevel2(genAt2) : null
   await page.waitForTimeout(scaled(800))
-  if (genLevelled) genLevelled.cards = await page.evaluate((id) => game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length, genAt2)
+  if (genLevelled) Object.assign(genLevelled, await levelCards(genAt2))
   p.check(levelled(genLevelled), 'at a starting level of 2, the generator rolls her level 2 at once: nothing pending, Heart Points full, its ability chosen, one level card', genLevelled)
   const coreAt2 = await page.evaluate(async () => {
     const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
@@ -441,7 +466,7 @@ try {
   if (coreAt2?.id) p.cleanup(() => deleteWithCards(page, coreAt2.id))
   const coreLevelled = coreAt2?.asked ? await atLevel2(coreAt2.id) : null
   await page.waitForTimeout(scaled(800))
-  if (coreLevelled) coreLevelled.cards = await page.evaluate((id) => game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length, coreAt2.id)
+  if (coreLevelled) Object.assign(coreLevelled, await levelCards(coreAt2.id))
   p.check(levelled(coreLevelled), "at a starting level of 2, core's Create Actor's Randomly Generate rolls her level 2 at once, as the generator does", coreLevelled)
   if (coreAt2?.id) await page.evaluate((id) => game.actors.get(id)?.sheet?.close({ animate: false }), coreAt2.id)
   await page.evaluate((was) => game.settings.set('pumpkin-coach', 'start-level', was), startWas)

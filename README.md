@@ -20,7 +20,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
   the Game Master's own copy, and writes what it reads only into the Game Master's world. Without
   the books it cannot build Princesses.
 - **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**, under
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty character
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty-six character
   portraits with their tokens, the portrait picker's default gallery. Lydia made them with her own brain.
   The characters the import builds from the books' stat blocks, and the Item Pile, wear icons from
   [game-icons.net](https://game-icons.net), human-made, under
