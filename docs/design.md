@@ -2818,6 +2818,15 @@ hand, to the commit of a named release. The build job's checkout keeps no creden
 token as an input. The README pictures' `-row` copies (for the foundryvtt.com page) are
 `export-ignore`.
 
+**The release page's text is the version's CHANGELOG section** (the maintainer's go-ahead,
+2026-12-08: GitHub's generated notes had left each release page with only a "Full Changelog"
+compare link, and that page is what foundryvtt.com links as the version's notes).
+`.github/scripts/release-notes.sh vX.Y.Z` prints the section, from its `## X.Y.Z` heading to the
+next `## ` heading, and fails when it is missing or empty; the workflow passes it to the release
+action as `bodyFile`, and keeps `generateReleaseNotes`, so GitHub adds the compare link after it.
+The four releases made before it (0.1.0 to 0.4.0) were given the same text by hand: each version's
+section as the CHANGELOG has it now (cut to about a third on 2026-12-06), then its compare link.
+
 The workflow's last step adds the version to the foundryvtt.com package listing through Foundry's
 Package Release API (`POST https://foundryvtt.com/_api/packages/release_version/`, header
 `Authorization` = the package's release token, `fvttp_…`), in `.github/scripts/foundry-release.sh`.

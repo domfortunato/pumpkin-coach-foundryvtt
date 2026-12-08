@@ -89,10 +89,15 @@ jobs:
           grep -q -F "Version $version is the latest release" README.md || { echo "README.md does not say Version $version is the latest release"; exit 1; }
           grep -E '^## ' CHANGELOG.md | cut -d' ' -f2 | grep -q -x -F "$version" || { echo "CHANGELOG.md has no '## $version' heading"; exit 1; }
           if grep -n -E '^## Unreleased' CHANGELOG.md; then echo "CHANGELOG.md still has an Unreleased heading (above)"; exit 1; fi
+      - name: The release's notes, from the CHANGELOG
+        # The version's CHANGELOG section is the release page's text; GitHub's generated notes (the
+        # compare link) follow it. The page is what foundryvtt.com links as the version's notes.
+        run: bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
       # Pinned to a commit: the job may write to the repository, and a moved tag would change what it runs.
       - uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
           artifacts: "system.json,system.zip"
+          bodyFile: release-notes.md
           generateReleaseNotes: true
       - name: Add the version to the foundryvtt.com listing
         # Foundry's Package Release API, so Setup screens offer the new version
