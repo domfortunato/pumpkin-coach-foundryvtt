@@ -42,17 +42,19 @@ const nameOf = (names, id, target) => names.get(id) ?? (target.token ? target.ac
  * Ask the targets ticked (`ids`, the Damage page's tick values) for a test before the damage: one card,
  * spoken by the Game Master as the damage card is, and public whatever the chat mode, so each player
  * sees her Test button. The GM's alone; nothing while Damage and Wounds is off. The formula is checked
- * now and rolled at Apply.
+ * now and rolled at Apply; or `amount`, damage already rolled (a Gift ability's or a spell's [SUM],
+ * area-damage.mjs), is kept as the card's roll, so Apply rolls nothing.
  * @returns {Promise<ChatMessage|null>}
  */
-export const askDefend = async ({ source = '', formula = '', ids = [], virtue = 'grace', onSuccess = 'none', each = false, physical = true, ignoreArmor = false } = {}) => {
+export const askDefend = async ({ source = '', formula = '', amount = null, ids = [], virtue = 'grace', onSuccess = 'none', each = false, physical = true, ignoreArmor = false } = {}) => {
   if (!damageOn()) return null
   if (!game.user.isGM) {
     ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
     return null
   }
-  const dice = String(formula ?? '').trim()
-  if (!dice || !Roll.validate(dice)) {
+  const fixed = amount != null && Number.isFinite(Number(amount)) ? Math.max(0, Math.round(Number(amount))) : null
+  const dice = fixed != null ? String(fixed) : String(formula ?? '').trim()
+  if (!dice || (fixed == null && !Roll.validate(dice))) {
     ui.notifications.warn('PUMPKINCOACH.Damage.BadFormula', { localize: true })
     return null
   }
@@ -71,10 +73,12 @@ export const askDefend = async ({ source = '', formula = '', ids = [], virtue = 
     formula: dice,
     virtue: DEFEND_VIRTUES.includes(virtue) ? virtue : DEFEND_VIRTUES[0],
     onSuccess: ON_SUCCESS.includes(onSuccess) ? onSuccess : ON_SUCCESS[0],
-    each: Boolean(each),
+    // One amount already rolled is one roll for all.
+    each: fixed == null && Boolean(each),
     physical: Boolean(physical),
     ignoreArmor: Boolean(ignoreArmor),
-    rolled: null,
+    rolled: fixed,
+    ...(fixed != null ? { fixed: true } : {}),
     targets
   }
   const { html, flag } = await postedCard(DEFEND_CARD, data)

@@ -58,7 +58,8 @@ const tokenTargets = actor => {
     const princess = facts.type === 'character'
     rows.push({ value, name: princess ? game.actors.get(value)?.name ?? token.name : names.get(value) ?? token.name, princess, token: token.uuid, targeted: targeted.has(token.id) })
   }
-  return { scene: true, groups: attackTargetGroups(rows, { own: actor?.id ?? null, lang: game.i18n.lang }) }
+  // Her own left out: an unlinked token's actor is that token (its uuid), anyone else their actor.
+  return { scene: true, groups: attackTargetGroups(rows, { own: actor?.token?.uuid ?? actor?.id ?? null, lang: game.i18n.lang }) }
 }
 
 /** The Target fold's head words: no one in particular, a name, or a name and how many more. */

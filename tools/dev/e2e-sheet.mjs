@@ -53,7 +53,8 @@ try {
   p.check(true, "the Princess's sheet opens as the system's sheet")
 
   // It opens on Virtues, the first page; its pages are a rail of icon tabs hung OUTSIDE the frame (Air
-  // Bladder's), on the left unless this user moved it, with her three dice on a second rail beneath; the
+  // Bladder's), on the left unless this user moved it, with her three dice and the Attack's splotch on a
+  // second rail beneath; the
   // setting moves them without a render, and a side with no room hands them to the other.
   const rail = () => page.evaluate(() => {
     const frame = document.querySelector('.pc-sheet')
@@ -70,7 +71,8 @@ try {
       button: Math.round(nav?.querySelector('button[data-tab]')?.getBoundingClientRect().width ?? 0),
       die: Math.round(dice?.querySelector('button.pc-die')?.getBoundingClientRect().width ?? 0),
       purseGlyph: (() => { const i = nav?.querySelector('button[data-tab="purse"] i'); return i ? getComputedStyle(i, '::before').content.length > 2 : false })(),
-      dice: dice ? dice.querySelectorAll('button.pc-die[data-action][data-tooltip-text]').length : 0,
+      dice: dice ? dice.querySelectorAll('button.pc-die[data-action][data-tooltip-text]:not([data-action="attack"])').length : 0,
+      attack: Boolean(dice?.querySelector('button.pc-die[data-action="attack"]:last-child')),
       diceBelow: g && d ? d.top >= g.bottom && Math.abs(d.left - g.left) <= 1 && d.width > 0 : null,
       diceOutside: f && d ? d.right <= f.left + 1 || d.left >= f.right - 1 : null,
       leftClass: Boolean(frame?.classList.contains('pc-rail-left')),
@@ -83,7 +85,7 @@ try {
   p.check(first.order.join() === 'virtues,gifts,purse,story,special', 'the rail runs Virtues, Gifts, Purse, Story, Special', first.order)
   p.check(first.button === 40 && first.die === 40 && first.purseGlyph, "the rail's pages and dice are 40px squares, the Purse's glyph drawn", { button: first.button, die: first.die, purseGlyph: first.purseGlyph })
   p.check(first.icons >= 5 && first.leftClass && first.outsideLeft === true, 'the pages are a rail of icon tabs hung outside the frame on the left', first)
-  p.check(first.dice === 3 && first.diceBelow === true && first.diceOutside === true, 'her three dice are a second rail beneath the pages, outside the frame too', { dice: first.dice, below: first.diceBelow, outside: first.diceOutside })
+  p.check(first.dice === 3 && first.attack && first.diceBelow === true && first.diceOutside === true, "her three dice, then the Attack's splotch, are a second rail beneath the pages, outside the frame too", { dice: first.dice, attack: first.attack, below: first.diceBelow, outside: first.diceOutside })
   const renders = await page.evaluate(() => { const app = [...foundry.applications.instances.values()].find(a => a.element?.classList.contains('pc-sheet')); app.__pcRenders = 0; Hooks.on('renderPrincessSheet', () => { app.__pcRenders++ }); return 0 })
   const railWas = await forceSetting(p, page, 'sheet-rail', 'right')
   const moved = await until(page, () => !document.querySelector('.pc-sheet')?.classList.contains('pc-rail-left'), null, { timeout: 8000 })

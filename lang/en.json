@@ -1159,6 +1159,18 @@
       "Against": "Against {names}",
       "Gone": "That weapon is no longer in her Purse."
     },
+    "Area": {
+      "Title": "Damage from {source}",
+      "Untitled": "magic",
+      "Ask": "Who is caught, and how much do they take? Monsters test their SAVE and Princesses a Virtue first, or the damage lands at once.",
+      "Amount": "Damage",
+      "Test": "Ask for a test first",
+      "Half": "Passing takes half",
+      "Virtue": "A Princess tests",
+      "Apply": "Apply {amount} damage",
+      "ApplyTip": "Pick who is caught and how the damage lands. It is applied once.",
+      "SentToTest": "Sent to a test."
+    },
     "Defend": {
       "Ask": "Ask for tests",
       "Title": "Defend",
@@ -1169,6 +1181,7 @@
       "OnSuccessHalf": "A success takes half, rounded down.",
       "EachRoll": "Everyone hit has a roll of their own.",
       "Rolled": "Rolled: {total}.",
+      "Fixed": "Damage {total}, already rolled.",
       "Waiting": "Waiting for a {virtue} test.",
       "Passed": "Passed: {total} against {value}.",
       "Failed": "Failed: {total} against {value}.",

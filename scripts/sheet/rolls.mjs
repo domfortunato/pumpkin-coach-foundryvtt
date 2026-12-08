@@ -8,7 +8,7 @@
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { rollFormula } from '../system-fields.mjs'
 import { D20, IMPROVISED, UNARMED, UNARMED_FORMULA, attackOutcome, critFormula, d20Outcome, improvisedFormula, modeButtons } from './attack.mjs'
-import { askAttack } from './attack-window.mjs'
+import { askAttack, bindTargetFold, readTargets, releaseTargetFold, targetFold } from './attack-window.mjs'
 import { doubles, textBlocks } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
 import { diceUpdate, giftKeys, heartKeys, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
@@ -192,9 +192,10 @@ export const giftAbilities = actor => {
 }
 
 /**
- * Asks which ability the Gift Dice are for and how many to roll: { count, ability } (ability null
- * for Other), or null when dismissed. Other comes first and is the default; then her unlocked
- * Special Abilities under their heading.
+ * Asks which ability the Gift Dice are for, how many to roll, and, while Damage and Wounds is on, who
+ * it is aimed at (attack-window.mjs targetFold, closed; for the GM's Apply on an ability that deals
+ * damage, area-damage.mjs): { count, ability, targets } (ability null for Other), or null when
+ * dismissed. Other comes first and is the default; then her unlocked Special Abilities under their heading.
  */
 const askGiftDice = async (actor, { value, max, from }) => {
   const esc = foundry.utils.escapeHTML
@@ -208,17 +209,27 @@ const askGiftDice = async (actor, { value, max, from }) => {
     `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
     group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
     traumaHint(actor) + pickerField({ label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }), max: top, value, die: 'd6' })
+  const target = targetFold(actor)
+  let root = null
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), from),
     classes: dialogClasses(actor, 'pc-picker-dialog'),
-    content,
+    content: content + target.html,
     rejectClose: false,
-    render: (_event, dialog) => bindDicePickers(dialog.element),
-    ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
-  })
+    render: (_event, dialog) => {
+      root = dialog.element
+      bindDicePickers(root)
+      bindTargetFold(root)
+    },
+    ok: {
+      label: 'PUMPKINCOACH.Sheet.Roll.Roll',
+      icon: 'fa-solid fa-dice',
+      callback: (_event, button) => ({ ...new foundry.applications.ux.FormDataExtended(button.form).object, targets: readTargets(button.form, target.names) })
+    }
+  }).finally(() => releaseTargetFold(root))
   if (!result) return null
   const picked = abilities.find(a => a.id === result.ability)
-  return { count: pickerValue({ max: top, value: result.count }), ability: picked ? { name: picked.name, text: picked.text } : null }
+  return { count: pickerValue({ max: top, value: result.count }), ability: picked ? { name: picked.name, text: picked.text } : null, targets: result.targets ?? [] }
 }
 
 /**
@@ -237,8 +248,9 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
     return null
   }
   const value = Math.min(left, count ?? 1)
+  // Asked for without the dialog, the dice are aimed at her Foundry targets.
   const asked = count != null && ability !== undefined
-    ? { count: Math.max(1, Math.min(left, Math.round(Number(count) || 1))), ability: ability?.name ? { name: String(ability.name), text: String(ability.text ?? '') } : null }
+    ? { count: Math.max(1, Math.min(left, Math.round(Number(count) || 1))), ability: ability?.name ? { name: String(ability.name), text: String(ability.text ?? '') } : null, targets: targetFold(actor).ticked }
     : await askGiftDice(actor, { value, max: left, from })
   if (!asked) return null
   const n = asked.count
@@ -261,6 +273,8 @@ export const rollGiftDice = async (actor, { count, ability, from } = {}) => {
     n,
     sum: roll.total,
     ...(asked.ability ? { ability: asked.ability } : {}),
+    // Who it was aimed at, for the GM's Apply on an ability that deals damage (area-damage.mjs).
+    ...(asked.ability && asked.targets?.length ? { targets: asked.targets } : {}),
     ...(baked ? { goodie: goodieName(baked.spell.name) } : {}),
     doubled,
     mishaps,

@@ -2501,6 +2501,51 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     picked while it is still there, and a select's options are written only when they differ, so a list
     held open is not shut. Another character made now refreshes it too, and so does a thing or feature
     of another character's made, changed or deleted (the Attack select).
+- **A Princess's Attack window** (the user's ask, 2026-12-08; Air Bladder's `askAttack` ported, with
+  its `nameableTokens`): `sheet/attack-window.mjs`, its pure part in `attack.mjs`. One window for every
+  attack of hers, so there is one attack path: the dice rail's red splotch (Font Awesome's `fa-splotch`
+  in `--pc-failure`, under the d4, for an owner only as the dice are) opens it on the weapon she last
+  attacked with this session, else her first; the Purse's d20 on a weapon and her hotbar macro open it
+  on their weapon (the macro's Virtue too). `rolls.mjs weaponAttack` rolls its answer.
+  - **Folds, to keep it small** (the user's word): Target, Weapon and Virtue, closed to start, each
+    head saying the pick and following it; the d20's three ways are the footer, the Ailment default
+    glowing as before and following the Virtue picked.
+  - **Target**, shown only while Damage and Wounds is on (nothing else would use it): ticks for the
+    viewed scene's tokens she may be told about (no hidden token she does not own, no secret one), her
+    own left out, Others then Princesses (abilities and spells catch friends, so friends are listed);
+    her Foundry targets ticked to start; none ticked is no one in particular. A copy is numbered among
+    all the scene's tokens of its name, as the GM's list numbers it, so the card's names and the Apply's
+    stamp agree; a player may so learn a hidden copy exists, and that is accepted. Rows light their token
+    as the Damage page's do.
+  - **Weapon**: her things and features with a damage die that are no thing of uses (`attacksOf`), then
+    **Improvised**, a d4 with its die and what with typed (the book has no rule; its everyday weapons
+    are d4s; the user's ruling), and **Unarmed**, 1 (the core book's Fighting page). Both test RESOLVE
+    to start. A die that cannot be rolled falls back to the d4. Picking a weapon sets the Virtue to its way.
+  - **One damage roll for every target** (the books give an area one amount for all; the user asked
+    whether more were needed, and they are not); a natural 1 doubles it, so Unarmed's 1 becomes 2.
+  - **No save against a weapon**: monsters test their SAVE only against spells and Gift abilities (the
+    user dropped the ask once told).
+  - **The card names its targets** (`targets`, each a tick's value and its name; Improvised and Unarmed
+    kept as `weaponKind`, named in each reader's words). **The GM's Apply hits them with no picker**
+    (Air Bladder's way), each less their own Armor, in one Undo; its tip names them. A card naming no
+    one, or only the gone, still asks.
+- **Area damage from Gift abilities and spells** (the user's yes, 2026-12-08; `sheet/area-damage.mjs`,
+  pure part `damage-rules.mjs areaDamage` and `saveVirtueOf`). A Gift Dice card for an ability, or a
+  spell's card, gets the GM's Apply when its words (the GM's own table's) mention damage (the user's
+  pick over every such card); its amount is the card's [SUM].
+  - **Targets at the roll** (the user's pick): the Gift Dice and cast dialogs carry the Attack window's
+    Target fold, closed; a scroll, a spell cast at will and a Gift Dice roll asked for without its
+    dialog take the caster's Foundry targets. An unlinked token's actor leaves out its own token.
+  - **Apply asks** in a small window: who (the Damage page's list, the card's targets ticked: the caster
+    and friends can be picked, since these hit friends), the damage (the [SUM], the GM's to change, for a
+    spell whose bolts each deal a die's face), Ask for a test first and Passing takes half (both ticked:
+    the book has these take half on a passed SAVE), the Virtue a Princess tests (the spell's listed
+    one, the core book's spell list giving one for each; GRACE for a Gift ability, which names none),
+    and Physical, unticked (magic, as Mishap damage).
+  - **With the test**, a defend card for the ticked holds the amount as already rolled (`askDefend`'s
+    `amount`: `rolled` set, `fixed` saying so on the card), so its Apply rolls nothing. Without it, each
+    takes the amount at once. Either way the card is stamped once (`damageApplied`: who took what, or the
+    defend card's id), which refuses a second Apply, and the GM's Undo takes the stamp off with the rest.
 - **A fall to 0 asks her owner and the GM to roll Wounded** (the user's ruling, 2026-12-07; until
   then only the GM's Apply damage rolled it, by itself, so a fall from the sheet's bar, a typed number
   or a token's bar rolled nothing). Every fall from above 0 to 0, by any write, owes the roll:
@@ -2575,7 +2620,7 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)
   and read her inside the job, so two at once land in the order made and neither loses the
   other's write.
-- Not done here: an unarmed attack row, and healing from a spell's card.
+- Not done here: healing from a spell's card.
 
 ### Mishap follow-ups (2026-12-04)
 

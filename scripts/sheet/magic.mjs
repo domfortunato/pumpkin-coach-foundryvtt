@@ -32,6 +32,7 @@ import { postRollCard } from './roll-cards.mjs'
 import { pickerField, trackDice } from './rolls.mjs'
 import { bindDicePickers, pickerValue } from './dice-picker.mjs'
 import { dialogClasses } from './theme.mjs'
+import { bindTargetFold, readTargets, releaseTargetFold, targetFold } from './attack-window.mjs'
 import { damageOn, traumaHint } from './damage.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { eatGoodie } from './goodies.mjs'
@@ -58,13 +59,15 @@ const stop = why => {
 }
 
 /**
- * Asks which page and how many dice: { page, dice }, or null when dismissed. A thing with no pages
- * (a scroll, a spell she knows, an enchanted weapon's own power) asks the dice alone; a scroll asks
- * nothing, having one die, nor does a spell cast at will, which always rolls two.
+ * Asks which page, how many dice and, while Damage and Wounds is on, who it is aimed at (attack-window.mjs
+ * targetFold, closed; for the GM's Apply on a spell that deals damage, area-damage.mjs): { page, dice,
+ * targets }, or null when dismissed. A thing with no pages (a scroll, a spell she knows, an enchanted
+ * weapon's own power) asks the dice alone; a scroll asks nothing, having one die, nor does a spell cast
+ * at will, which always rolls two: those are aimed at the caster's Foundry targets.
  */
 const askCast = async (actor, item, { source, pages, max, from }) => {
-  if (source === 'scroll') return { page: null, dice: 1 }
-  if (source === 'atWill') return { page: null, dice: AT_WILL_DICE }
+  if (source === 'scroll') return { page: null, dice: 1, targets: targetFold(actor).ticked }
+  if (source === 'atWill') return { page: null, dice: AT_WILL_DICE, targets: targetFold(actor).ticked }
   const pageSelect = pages.length
     ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Magic.Spell'))}</label><div class="form-fields"><select name="page">${pages.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join('')}</select></div></div>`
     : ''
@@ -72,26 +75,32 @@ const askCast = async (actor, item, { source, pages, max, from }) => {
   // Sapped, a line saying a 3 is spent too: on her own dice and a thing's own alike (docs/design.md, Magic).
   const sappedLine = actor.system.sapped ? `<p class="pc-cast-sapped"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i> ${esc(L(castsAsPrincess(actor) ? 'PUMPKINCOACH.Magic.CastSapped' : 'PUMPKINCOACH.Magic.CastSappedNpc'))}</p>` : ''
   const diceSelect = sappedLine + pickerField({ label: F('PUMPKINCOACH.Magic.DicePick', { max }), name: 'dice', max, value: 1, die: 'd6' })
+  const target = targetFold(actor)
+  let root = null
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: F('PUMPKINCOACH.Magic.CastTitle', { item: item.name }), icon: 'fa-solid fa-hand-sparkles' },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor, 'pc-picker-dialog'),
     position: { width: 400 },
-    content: pageSelect + traumaHint(actor) + diceSelect,
+    content: pageSelect + traumaHint(actor) + diceSelect + target.html,
     rejectClose: false,
-    render: (_event, dialog) => bindDicePickers(dialog.element),
+    render: (_event, dialog) => {
+      root = dialog.element
+      bindDicePickers(root)
+      bindTargetFold(root)
+    },
     buttons: [
       {
         action: 'cast',
         label: 'PUMPKINCOACH.Magic.Cast',
         icon: 'fa-solid fa-hand-sparkles',
         default: true,
-        callback: (_event, button) => ({ page: String(button.form?.elements?.page?.value ?? ''), dice: Number(button.form?.elements?.dice?.value) || 1 })
+        callback: (_event, button) => ({ page: String(button.form?.elements?.page?.value ?? ''), dice: Number(button.form?.elements?.dice?.value) || 1, targets: readTargets(button.form, target.names) })
       },
       // false, never null: DialogV2 answers a null callback with the button's action (docs/design.md).
       { action: 'cancel', label: 'COMMON.Cancel', icon: 'fa-solid fa-xmark', callback: () => false }
     ]
-  })
+  }).finally(() => releaseTargetFold(root))
   return answer && typeof answer === 'object' ? answer : null
 }
 
@@ -159,6 +168,8 @@ export const castFrom = (actor, item, { from } = {}) => serial(`cast:${item?.uui
     mishaps,
     sapped,
     sappedNow,
+    // Who it was aimed at, for the GM's Apply on a spell that deals damage (area-damage.mjs).
+    ...(answer.targets?.length ? { targets: answer.targets } : {}),
     // Anyone else's dice are worded as theirs, with no Rest (roll-cards.mjs): a fact, not words.
     ...(castsAsPrincess(actor) ? {} : { npc: true }),
     ...(spend ? { spent: spend.spent, kept: spend.kept, short: spend.short } : {})

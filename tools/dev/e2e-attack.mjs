@@ -14,7 +14,7 @@
 // Ailment on the Virtue picked makes disadvantage the default, glowing, and the default follows the
 // Virtue. With Damage and Wounds off, there is no Target fold and a hit's card has no Apply. Everything
 // made is removed, the GM's view put back.
-import { PROBE_TAG, forceSetting, markMessages, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, withDice } from './lib.mjs'
+import { PROBE_TAG, forceSetting, markMessages, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
 const p = probe('dev:attack', { watchdogMs: 300000 })
 try {
@@ -260,6 +260,119 @@ try {
   await page.evaluate((a) => game.actors.get(a).update({ 'system.ailments.weary': false }, { pcSilent: true }), a)
   p.check(ailing?.virtue === 'resolve' && ailing.submit === 'disadvantage' && ailing.glow && graceNow?.submit === 'normal' && !graceNow.glow,
     'Weary makes disadvantage the default on RESOLVE, glowing; GRACE picked, plain is the default again', { ailing, graceNow })
+
+  // A Gift ability's and a spell's card whose words mention damage get the GM's Apply (area-damage.mjs).
+  await forceSetting(p, page, 'track-dice', false)
+  const rollsJs = systemScript('sheet/rolls.mjs')
+  const magicJs = systemScript('sheet/magic.mjs')
+  const newestCard = (pg, name, mark) => until(pg, ({ name, mark }) => game.messages.contents.findLast(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === name)?.id ?? null, { name, mark }, { timeout: 10000 })
+  const areaOn = (id) => page.evaluate((id) => {
+    const el = document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat`)
+    const data = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data
+    return el ? { apply: Boolean(el.querySelector('.pc-area-apply')), applied: el.querySelector('.pc-area-applied')?.textContent.trim() ?? null, targets: (data?.targets ?? []).map(t => t.value) } : null
+  }, id)
+  const areaWhen = async (id, test) => {
+    const end = Date.now() + scaled(10000)
+    let seen = await areaOn(id)
+    while (!(seen && test(seen)) && Date.now() < end) {
+      await page.waitForTimeout(150)
+      seen = await areaOn(id)
+    }
+    return seen
+  }
+  // One die, a forced 5 (no doubles, so no Mishap): an ability whose words mention damage, and one whose words do not.
+  const giftRoll = async (name, text) => {
+    const mark = await markMessages(pp)
+    await withDice(pp, 0.27, () => pp.evaluate(async ({ js, a, name, text }) => { await (await import(js)).rollGiftDice(game.actors.get(a), { count: 1, ability: { name, text } }) }, { js: rollsJs, a, name, text }))
+    return newestCard(pp, 'gift-dice', mark)
+  }
+  const giftId = await giftRoll(`${PROBE_TAG} Kettle Whistle`, 'A jet of steam scalds the room for [SUM] damage.')
+  const quietId = await giftRoll(`${PROBE_TAG} Tea Leaves`, 'Read the leaves for [SUM] minutes.')
+  const gift = giftId ? await areaWhen(giftId, s => s.apply) : null
+  const quiet = quietId ? await areaWhen(quietId, () => true) : null
+  p.check(Boolean(gift?.apply) && quiet?.apply === false && (!drawn || gift.targets.join() === scene.ws[0].uuid),
+    "a Gift Dice card for an ability whose words mention damage shows the GM's Apply, aimed at her Foundry target; one whose words do not shows none", { gift, quiet })
+
+  // Apply with no test: the one ticked takes the sum, Armor not counting (magic).
+  const who = drawn ? scene.ws[0].uuid : b
+  const areaDialog = page.locator('.application.pc-area-dialog').first()
+  const areaState = () => page.evaluate(() => {
+    const root = document.querySelector('.application.pc-area-dialog')
+    return root
+      ? { ticked: [...root.querySelectorAll('input[name="target"]:checked')].map(x => x.value), amount: root.querySelector('input[name="amount"]')?.value, test: root.querySelector('input[name="test"]')?.checked, half: root.querySelector('input[name="half"]')?.checked, virtue: root.querySelector('select[name="virtue"]')?.value, physical: root.querySelector('input[name="physical"]')?.checked }
+      : null
+  })
+  const setBox = (selector, on) => page.evaluate(({ selector, on }) => {
+    const box = document.querySelector(`.application.pc-area-dialog ${selector}`)
+    if (!box || box.checked === on) return
+    box.checked = on
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+  }, { selector, on })
+  let applied = null
+  if (gift?.apply) {
+    const before = await hpOf(page, who)
+    await page.locator(`.chat-log [data-message-id="${giftId}"] .pc-area-apply`).click()
+    await areaDialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+    const asked = await areaState()
+    await setBox(`input[name="target"][value="${who}"]`, true)
+    await setBox('input[name="test"]', false)
+    await areaDialog.locator('footer button[data-action="ok"]').click()
+    const stamped = await areaWhen(giftId, s => s.applied)
+    applied = { asked, before, after: await hpOf(page, who), stamped }
+  }
+  p.check(Boolean(applied) && applied.asked.amount === '5' && applied.asked.test && applied.asked.half && applied.asked.virtue === 'grace' && applied.asked.physical === false &&
+    (!drawn || applied.asked.ticked.includes(who)) && applied.after === applied.before - 5 && Boolean(applied.stamped?.applied) && !applied.stamped.apply,
+  'its Apply opens on the sum, a test asked for with half on a pass, GRACE, Armor not counting, the target ticked; with no test the one ticked takes all 5, and the card is stamped', applied)
+
+  // A spell: the cast dialog has the Target fold; Apply with the test posts a defend card holding the sum.
+  const spell = await page.evaluate(async ({ a, tag }) => (await game.actors.get(a).createEmbeddedDocuments('Item', [{ name: `${tag} Saucepan Storm`, type: 'spell', system: { save: 'WITS', range: 'Nearby', description: '<p>Pans rain down on everyone near for [SUM] damage.</p>' } }], { pcSilent: true }))[0].id, { a, tag: PROBE_TAG })
+  let mark = await markMessages(pp)
+  await pp.evaluate(async ({ js, a, spell }) => { (await import(js)).castFrom(game.actors.get(a), game.actors.get(a).items.get(spell)) }, { js: magicJs, a, spell })
+  const castDialog = pp.locator('.application.pc-picker-dialog').filter({ has: pp.locator('button[data-action="cast"]') }).first()
+  await castDialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const castFold = await pp.evaluate(() => {
+    const fold = document.querySelector('.application.pc-picker-dialog .pc-attack-fold[data-fold="target"]')
+    return fold ? { open: fold.open, ticked: [...fold.querySelectorAll('input[name="target"]:checked')].map(x => x.value) } : null
+  })
+  const spellId = await withDice(pp, 0.27, async () => {
+    await castDialog.locator('footer button[data-action="cast"]').click()
+    return newestCard(pp, 'spell', mark)
+  })
+  const cast = spellId ? await areaWhen(spellId, s => s.apply) : null
+  p.check(Boolean(castFold) && !castFold.open && (!drawn || castFold.ticked.join() === scene.ws[0].uuid) && Boolean(cast?.apply) && (!drawn || cast.targets.join() === scene.ws[0].uuid),
+    "the cast dialog has the Target fold, closed, her target ticked; the spell's card, whose words mention damage, shows the GM's Apply aimed at it", { castFold, cast })
+
+  let asked = null
+  if (cast?.apply) {
+    await page.locator(`.chat-log [data-message-id="${spellId}"] .pc-area-apply`).click()
+    await areaDialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+    const state = await areaState()
+    await setBox(`input[name="target"][value="${b}"]`, true)
+    mark = await markMessages(page)
+    await areaDialog.locator('footer button[data-action="ok"]').click()
+    const defendId = await newestCard(page, 'defend', mark)
+    const data = defendId ? await page.evaluate((id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data, defendId) : null
+    asked = { state, defendId, data, stamped: await areaWhen(spellId, s => s.applied) }
+  }
+  p.check(Boolean(asked?.data) && asked.state.virtue === 'wits' && asked.data.fixed === true && asked.data.rolled === 5 && asked.data.virtue === 'wits' && asked.data.onSuccess === 'half' &&
+    asked.data.physical === false && asked.data.targets.some(t => t.id === b && t.princess) && Boolean(asked.stamped?.applied) && !asked.stamped.apply,
+  "with the test, Apply posts a defend card holding the sum already rolled, half on a pass, a Princess testing the spell's WITS, Armor not counting; the spell's card says it went to a test", asked)
+
+  if (drawn && asked?.defendId) {
+    // The token's SAVE (a forced 15 against 16) passes: Apply deals half of 5, rolling no dice.
+    const before = await hpOf(page, scene.ws[0].uuid)
+    await withDice(page, 0.27, async () => {
+      await page.locator(`.chat-log [data-message-id="${asked.defendId}"] .pc-defend-saves`).click()
+      await until(page, ({ id, t }) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.find(x => x.id === t)?.result || null, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
+    })
+    mark = await markMessages(page)
+    await page.locator(`.chat-log [data-message-id="${asked.defendId}"] .pc-defend-apply`).click()
+    const row = await until(page, ({ id, t }) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.find(x => x.id === t)?.hit || null, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
+    const dice = await page.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage').length, mark)
+    const after = await hpOf(page, scene.ws[0].uuid)
+    p.check(Boolean(row) && row.half && row.dealt === 2 && after === before - 2 && dice === 0,
+      "the token's SAVE passes and the defend card's Apply deals half the sum, 2, rolling no dice", { row, before, after, dice })
+  }
 
   // With Damage and Wounds off: no Target fold, and a hit's card has no Apply.
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))

@@ -234,10 +234,11 @@ const defendView = (data, i18n, virtue) => {
     title: source ? F('PUMPKINCOACH.Defend.TitleFrom', { source }) : L('PUMPKINCOACH.Defend.Title'),
     lines: [
       F('PUMPKINCOACH.Defend.Tests', { virtue }),
-      F('PUMPKINCOACH.Defend.Dice', { formula: String(data.formula ?? '') }),
+      // Damage already rolled (a Gift ability's or a spell's [SUM], area-damage.mjs) is said once, as rolled.
+      data.fixed ? F('PUMPKINCOACH.Defend.Fixed', { total: Number(data.rolled) || 0 }) : F('PUMPKINCOACH.Defend.Dice', { formula: String(data.formula ?? '') }),
       L(data.onSuccess === 'half' ? 'PUMPKINCOACH.Defend.OnSuccessHalf' : 'PUMPKINCOACH.Defend.OnSuccessNone'),
       ...(data.each ? [L('PUMPKINCOACH.Defend.EachRoll')] : []),
-      ...(data.rolled != null ? [F('PUMPKINCOACH.Defend.Rolled', { total: Number(data.rolled) || 0 })] : [])
+      ...(data.rolled != null && !data.fixed ? [F('PUMPKINCOACH.Defend.Rolled', { total: Number(data.rolled) || 0 })] : [])
     ],
     rows
   }

@@ -30,6 +30,7 @@ import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.m
 import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts } from './sheet/damage.mjs'
 import { bindDefendCard, onDefendTest } from './sheet/defend.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
+import { bindAreaCard } from './sheet/area-damage.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
@@ -208,6 +209,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindDefendCard(message, html)
   // A Mishap's follow-ups on a Gift Dice or spell card (sheet/mishap-card.mjs).
   bindMishapCard(message, html)
+  // The GM's Apply on a Gift ability's or a spell's card whose words mention damage (sheet/area-damage.mjs).
+  bindAreaCard(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
   themeChatCard(message, html)
   bindChatCard(message, html)

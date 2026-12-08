@@ -258,6 +258,29 @@ export const DEFEND_VIRTUES = ['grace', 'resolve', 'wits']
 /** What a success on that test does: no damage (the core book's attacks) or half (its blasts and breath). */
 export const ON_SUCCESS = ['none', 'half']
 
+/**
+ * The Virtue a Princess tests against a spell (the core book's spell list gives one for each): the
+ * spell's Save word read as a Virtue, GRACE when it names none (a Gift ability names none).
+ */
+export const saveVirtueOf = save => DEFEND_VIRTUES.find(v => new RegExp(`\\b${v}\\b`, 'i').test(String(save ?? ''))) ?? DEFEND_VIRTUES[0]
+
+/** The word that says an ability or a spell deals damage, in the GM's own table's words. */
+const DAMAGE_WORD = /\bdamage\b/i
+
+/**
+ * The damage a Gift Dice card for an ability, or a spell's card, hands to the GM's Apply (the user's
+ * ask, 2026-12-08; sheet/area-damage.mjs): its [SUM], when its words (the GM's table's) mention
+ * damage; else null. A Gift Dice card keeps its sum; a spell's is its roll's total.
+ * @param {{name?: string, data?: object, total?: number|null}} card  the card's name, its facts, its roll's total
+ * @returns {number|null}
+ */
+export const areaDamage = ({ name, data, total = null } = {}) => {
+  const text = name === 'gift-dice' ? data?.ability?.text : name === 'spell' ? data?.text : null
+  if (!text || !DAMAGE_WORD.test(String(text))) return null
+  const sum = name === 'gift-dice' ? data?.sum ?? total : total
+  return sum == null || !Number.isFinite(Number(sum)) ? null : whole(sum)
+}
+
 /** Half of a hit, rounded down (the maintainer's call, 2026-12-08: the book does not say). */
 export const halfDamage = n => Math.floor(whole(n) / 2)
 
