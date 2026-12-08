@@ -225,7 +225,9 @@ try {
       delete flags['pumpkin-coach'].damageApplied
       const wrong = values.map((value, i) => ({ value, name: `${tag} Wrong Spoon ${i + 1}` }))
       flags['pumpkin-coach'].card.data.targets = wrong
-      const m = await foundry.documents.ChatMessage.create({ speaker: src.speaker, content: src.content, rolls: [...src.rolls], flags })
+      // An attack card is drawn in its message's flavor (rolls.mjs weaponAttack): without it the copy has no
+      // card for its Apply to sit on.
+      const m = await foundry.documents.ChatMessage.create({ speaker: src.speaker, flavor: src.flavor, content: src.content, rolls: [...src.rolls], flags })
       return { id: m.id, wrong: wrong.map(t => t.name) }
     }, { id: hitId, values, tag: PROBE_TAG })
     const misTip = await until(page, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-damage-apply`)?.dataset.tooltipText ?? null, misnamed.id, { timeout: 8000 })

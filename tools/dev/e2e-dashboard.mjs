@@ -875,14 +875,17 @@ try {
   p.check(shown?.public && shown.rows > 0, 'the eye opens the table in a window and posts it publicly to the chat', shown)
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), tableId)
 
-  // A shown row names itself (Foundry review #8, tables.mjs rowText): a text row whose name is kept
-  // apart from its words shows the name in bold at the head of its first paragraph, then the words, in
-  // the reveal window and the chat card alike; a row whose words already hold its name shows them
-  // alone, the name once. A table the probe makes, of two invented rows, shown by its eye on Your
-  // tables; the table, its window and its card go after.
+  // A shown row names itself (Foundry review #8 and #9, tables.mjs rowText): a text row whose name is
+  // kept apart from its words shows the name in bold at the head of its first paragraph, then the
+  // words, in the reveal window and the chat card alike. On a table not built from the books (no
+  // `rulebook.kind`), a row whose words open with its name shows them alone, the name once; a row
+  // whose words say its name only later keeps the bold name at their head. A table the probe makes,
+  // of three invented rows in that order, shown by its eye on Your tables; the table, its window and
+  // its card go after.
   const drawerRows = [
     { name: 'Crumpet Rack', description: '<p>Warm by the hearth.</p>', words: 'Warm by the hearth.' },
-    { name: 'Pickle Ladle', description: '<p>The pickle ladle drips.</p>', words: 'The pickle ladle drips.' }
+    { name: 'Pickle Ladle', description: '<p>Pickle ladle, still dripping.</p>', words: 'Pickle ladle, still dripping.' },
+    { name: 'Toast Rack', description: '<p>Crumbs fill the toast rack.</p>', words: 'Crumbs fill the toast rack.' }
   ]
   const drawer = await page.evaluate(async ({ tag, rows }) => (await foundry.documents.RollTable.create({
     name: `${tag} kitchen drawer`,
@@ -907,27 +910,39 @@ try {
     box.innerHTML = card.content
     const words = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? ''
     const times = (text, name) => text.toLowerCase().split(name.toLowerCase()).length - 1
+    // A row's text read back: its name in bold at the head of its first paragraph, then its words.
+    const boldHead = (el, r) => {
+      const strong = el?.querySelector('strong')
+      const para = el?.querySelector('p')
+      return {
+        bold: strong?.textContent.trim() === r.name,
+        head: Boolean(strong) && strong.parentElement === para && para.firstChild === strong,
+        then: words(el) === `${r.name} ${r.words}`
+      }
+    }
     const read = root => {
-      const [first, second] = [...root.querySelectorAll('.pc-shown-row .pc-shown-text')]
-      const strong = first?.querySelector('strong')
-      const para = first?.querySelector('p')
+      const [apart, opens, later] = [...root.querySelectorAll('.pc-shown-row .pc-shown-text')]
       return {
         rows: root.querySelectorAll('.pc-shown-row').length,
-        bold: strong?.textContent.trim() === rows[0].name,
-        head: Boolean(strong) && strong.parentElement === para && para.firstChild === strong,
-        then: words(first) === `${rows[0].name} ${rows[0].words}`,
-        plain: Boolean(second) && !second.querySelector('strong'),
-        once: times(words(second), rows[1].name) === 1 && words(second) === rows[1].words
+        apart: boldHead(apart, rows[0]),
+        opens: {
+          plain: Boolean(opens) && !opens.querySelector('strong'),
+          once: times(words(opens), rows[1].name) === 1 && words(opens) === rows[1].words
+        },
+        later: { ...boldHead(later, rows[2]), twice: times(words(later), rows[2].name) === 2 }
       }
     }
     return { card: card.id, window: read(shownIn), chat: read(box) }
   }, { mark: drawerMark, id: drawer, rows: drawerRows }, { timeout: 10000 })
   if (named?.card) p.cleanup(() => page.evaluate((mid) => game.messages.get(mid)?.delete(), named.card))
-  const boldFirst = r => r?.rows === 2 && r.bold && r.head && r.then
-  p.check(boldFirst(named?.window) && boldFirst(named?.chat),
-    'a shown row whose name is kept apart from its words shows the name in bold at the head of its words, in the reveal window and the chat card', named && { window: named.window, chat: named.chat })
-  p.check(named?.window.plain && named.window.once && named.chat.plain && named.chat.once,
-    'a shown row whose words already hold its name shows them alone, the name once, in the reveal window and the chat card', named && { window: named.window, chat: named.chat })
+  const seen = part => named && { window: { rows: named.window.rows, ...named.window[part] }, chat: { rows: named.chat.rows, ...named.chat[part] } }
+  const both = test => [named?.window, named?.chat].every(r => r?.rows === drawerRows.length && test(r))
+  p.check(both(r => r.apart.bold && r.apart.head && r.apart.then),
+    'a shown row whose name is kept apart from its words shows the name in bold at the head of its words, in the reveal window and the chat card', seen('apart'))
+  p.check(both(r => r.opens.plain && r.opens.once),
+    "on a table of the GM's own, a shown row whose words open with its name shows the words alone, the name once, in the reveal window and the chat card", seen('opens'))
+  p.check(both(r => r.later.bold && r.later.head && r.later.then && r.later.twice),
+    "on a table of the GM's own, a shown row whose words say its name only later still shows the name in bold at their head, in the reveal window and the chat card", seen('later'))
   await page.evaluate((id) => foundry.applications.instances.get(`pumpkin-coach-shown-${id}`)?.close(), drawer)
 
   // The book: a Rollers table's page of the Rulebook compendium, at the table's own page.
