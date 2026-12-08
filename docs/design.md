@@ -944,7 +944,8 @@ change and the content policy, which every note here assumes ("see Content polic
   the Silver of four palettes: Charcoal, Silver, Plum and Oxblood): black paper (core's parchment
   under a dark veil, so its grain still shows), light gray ink, gray frames and silver edges, and
   lighter success, failure and warning tones. It sets again every colour the light themes share, the
-  Mishap's green box in the chat and the links among them, and its themed windows wear core's dark
+  Mishap's green box in the chat, the links and core's scrollbars (gray, not the dark scheme's
+  crimson) among them, and its themed windows wear core's dark
   scheme in place of the light one (`schemeOf`), so core's fields read on the black paper. In the foot the Theme
   select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
   dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box

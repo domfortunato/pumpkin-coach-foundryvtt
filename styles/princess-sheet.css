@@ -79,6 +79,8 @@
   --pc-warn: #dcae5a;
   --pc-rule: rgba(226, 222, 227, 0.2);
   --pc-mark-ink: #e2dee3;
+  /* Core's scrollbars in a gray of the frames, not its dark scheme's crimson, which clashed on the black paper. */
+  --color-scrollbar: #7d7982;
 }
 
 /* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
