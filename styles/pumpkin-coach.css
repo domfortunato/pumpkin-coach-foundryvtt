@@ -187,3 +187,45 @@
 .pc-portrait-dialog .pc-portrait-head { margin: 6px 0 4px; font-weight: 600; }
 .pc-portrait-dialog .pc-portrait-licence { font-weight: 400; font-size: 12px; opacity: 0.75; }
 .pc-portrait-dialog .pc-portrait-shipped { max-height: 240px; }
+
+/* The combat tracker's sides (scripts/combat/combat.mjs; Air Bladder's looks). The list wears core's skin, in
+   core's light or dark: these rules add only the dividers, the side's word that stands where core shows a number,
+   the Two Actions mark and the GM's drag marks, with no colours of their own but the drop line's. Scoped to the
+   list, not #combat, so a popped-out tracker (another application, #combat-popout) looks the same. */
+ol.combat-tracker .pc-side-divider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 0;
+  font-variant: small-caps;
+  letter-spacing: 0.5px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+ol.combat-tracker .pc-side-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid currentColor;
+  opacity: 0.4;
+}
+ol.combat-tracker .pc-side-word {
+  font-variant: small-caps;
+  letter-spacing: 0.3px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+ol.combat-tracker .pc-two-actions {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-variant: small-caps;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--color-text-emphatic);
+}
+ol.combat-tracker li.combatant[draggable="true"] { cursor: grab; }
+ol.combat-tracker li.combatant.pc-dragging { opacity: 0.5; }
+ol.combat-tracker li.combatant.pc-drop-above { box-shadow: inset 0 2px 0 var(--color-warm-2); }
+ol.combat-tracker li.combatant.pc-drop-below { box-shadow: inset 0 -2px 0 var(--color-warm-2); }

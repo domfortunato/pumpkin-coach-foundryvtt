@@ -1193,6 +1193,23 @@
       "Wants": "Wants: {text}.",
       "Lore": "Lore: {text}",
       "Missing": "A random monster needs the Monster Maker tables. Read your rulebook in the import and build them first (missing: {tables})."
+    },
+    "Initiative": {
+      "CardTitle": "Initiative",
+      "Title": "Initiative: {virtue}",
+      "ActsFirst": "Acts before the enemies",
+      "ActsLast": "Acts after the enemies",
+      "TwoActions": "A 1 on initiative: two Actions on her first turn.",
+      "TwoActionsMark": "2 Actions",
+      "Ailing": "Rolled with disadvantage: {ailment}.",
+      "CurseFirst": "No roll: {curse} puts her first in a fight.",
+      "First": "First",
+      "Enemies": "—",
+      "Last": "Last",
+      "ActFirst": "Acts first",
+      "EnemiesHeader": "Enemies",
+      "ActLast": "Acts last",
+      "DragSide": "Changing sides takes a new initiative roll, not a drag: move a combatant only within its own side."
     }
   },
   "TYPES": {

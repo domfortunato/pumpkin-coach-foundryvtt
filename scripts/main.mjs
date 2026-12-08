@@ -47,6 +47,7 @@ import { dashboardEnabled, openDashboard, registerDashboard } from './dashboard/
 import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
 import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 import { registerSettings } from './settings.mjs'
+import { registerCombat, registerCombatOrderGuard } from './combat/combat.mjs'
 
 /** A button at the foot of a sidebar directory, replacing an earlier one of the same class. */
 const footerButton = (html, className, icon, label, onClick) => {
@@ -87,6 +88,8 @@ Hooks.once('init', () => {
   }
   // Only the formula: the rest of core's initiative settings stay core's.
   CONFIG.Combat.initiative.formula = '1d20'
+  // Initiative as the book has it, and the tracker that shows its sides (combat/combat.mjs).
+  registerCombat()
   // The sheets. Core has no sheet of its own for these documents to unregister.
   const { Actors, Items } = foundry.documents.collections
   Actors.registerSheet(SYSTEM_ID, PrincessSheet, { types: ['character'], makeDefault: true, label: 'PUMPKINCOACH.Sheet.Label' })
@@ -130,6 +133,8 @@ Hooks.once('init', () => {
 })
 
 Hooks.once('ready', () => {
+  // After Dice So Nice's own tracker hook, registered at init, so the tracker's order has the last word (combat/combat.mjs).
+  registerCombatOrderGuard()
   // The active GM gives the armor of Princesses made before 2026-12-02 its Armor, once (data/armor-upgrade.mjs).
   upgradeArmor()
     .then(() => upgradeShields())

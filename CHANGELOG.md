@@ -9,6 +9,7 @@
 - **The welcome can be read on the parchment**: the steps' marks are dark on a pale tint, and they change while the welcome is open as you set your book's path or build tables.
 - **Links are rose** on the system's light windows (the welcome, the market, the sheets, and the guide in the light scheme), where core's orange could not be read.
 - **A Self-Care Dice setting** turns the Self-Care dice off for the whole world: off, no sheet shows them, the Game Master's included, no roll counts them, and the Party page has no lock toggle. It is off at first: turn it on to play with Self-Care dice. Each Princess's count is kept while it is off.
+- **A combat tracker** that rolls initiative as the book has it. Each Princess tests her WITS: a success acts before the enemies, a failure after them, and the enemies roll nothing. An ally on a friendly token tests its SAVE. The tracker shows the sides as Acts first, Enemies and Acts last, with no numbers, and the Game Master drags rows to order a side. A 1 gives two Actions on her first turn, said on the card and on her row in the tracker. An Ailment on WITS rolls it with disadvantage, and the curse that puts her first in a fight puts her there with no roll. The card is public, except for a hidden combatant's.
 - **Six more of Lydia Comer's portraits** in the portrait gallery, knights each with a token, so the gallery holds thirty-six.
 - **The Heart Dice's first group is labelled "Base"**, so "Level" no longer appears twice in the sheet's head.
 

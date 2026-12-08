@@ -1,0 +1,78 @@
+{{!--
+  The tracker part, copied from core's templates/sidebar/tabs/combat/tracker.hbs (the same in 14.369 and
+  14.371; Air Bladder's copy, ported). Nothing pins it to a core version: compare it with core's at every
+  verified bump. What changed, all for initiative as the book has it (scripts/combat/combat.mjs; docs/design.md,
+  The combat tracker), which has sides and not numbers:
+
+  - a divider opens each side (Acts first, Enemies, Acts last), set on the first row of its side by
+    PumpkinCombatTracker._prepareTrackerContext;
+  - the initiative slot shows the side's word where core shows a number box: 1, 0 and -1 are how the side is
+    stored, not something to read. A row not rolled keeps core's roll button;
+  - a Princess who rolled a 1 wears the two-Actions mark in her controls row until her first turn has passed;
+  - a rolled row is draggable for the GM, within its side (combat.mjs #onDropReorder). A row not rolled is not:
+    its state is the roll button, not a place.
+
+  Everything else is core's markup as it is, its words included.
+--}}
+<ol class="combat-tracker plain">
+    {{#each turns}}
+    {{#if sideHeader}}
+    <li class="pc-side-divider">{{ sideHeader }}</li>
+    {{/if}}
+    <li class="combatant {{ css }}" data-combatant-id="{{ id }}" data-action="activateCombatant"
+        {{#if sideWord}}{{#if @root.user.isGM}}draggable="true"{{/if}}{{/if}}>
+        {{!-- Image --}}
+        <img class="token-image" src="{{ img }}" alt="{{ name }}" loading="lazy">
+
+        {{!-- Name & Controls --}}
+        <div class="token-name">
+            <strong class="name">{{ name }}</strong>
+            <div class="combatant-controls">
+                {{#if @root.user.isGM}}
+                <button type="button" class="inline-control combatant-control icon fa-solid fa-eye-slash {{#if hidden}}active{{/if}}"
+                        data-action="toggleHidden" data-tooltip aria-label="{{ localize (ifThen hidden "COMBATANT.Show" "COMBATANT.Hide") }}"></button>
+                <button type="button" class="inline-control combatant-control icon fa-solid fa-skull {{#if isDefeated}}active{{/if}}"
+                        data-action="toggleDefeated" data-tooltip
+                        aria-label="{{ localize (ifThen isDefeated "COMBATANT.UnmarkDefeated" "COMBATANT.MarkDefeated") }}"></button>
+                {{/if}}
+                {{#if canPing}}
+                <button type="button" class="inline-control combatant-control icon fa-solid fa-bullseye-arrow"
+                        data-action="pingCombatant" data-tooltip
+                        aria-label="{{ localize "COMBATANT.Ping" }}"></button>
+                {{/if}}
+                {{#unless @root.user.isGM}}
+                <button type="button" class="inline-control combatant-control icon fa-solid fa-arrows-to-eye"
+                        data-action="panToCombatant" data-tooltip
+                        aria-label="{{ localize "COMBATANT.PanTo" }}"></button>
+                {{/unless}}
+                {{#if twoActions}}
+                <span class="pc-two-actions" data-tooltip="{{ localize "PUMPKINCOACH.Initiative.TwoActions" }}">{{ localize "PUMPKINCOACH.Initiative.TwoActionsMark" }}</span>
+                {{/if}}
+                <div class="token-effects" data-tooltip-html="{{ effects.tooltip }}">
+                    {{#each effects.icons}}
+                    <img class="token-effect" src="{{ img }}" alt="{{ name }}">
+                    {{/each}}
+                </div>
+            </div>
+        </div>
+
+        {{!-- Resource --}}
+        {{#if resource includeZero=true}}
+        <div class="token-resource">
+            <span class="resource">{{ resource }}</span>
+        </div>
+        {{/if}}
+
+        {{!-- The side (initiative as the book has it: the WITS test's outcome, never a number) --}}
+        <div class="token-initiative">
+            {{#if sideWord}}
+            <span class="pc-side-word">{{ sideWord }}</span>
+            {{else if isOwner}}
+            <button type="button" class="combatant-control roll" data-action="rollInitiative" data-tooltip
+                    aria-label="{{ localize "COMBAT.InitiativeRoll" }}"
+                    style="--initiative-icon: url('{{ @root.initiativeIcon.icon }}'); --initiative-icon-hover: url('{{ @root.initiativeIcon.hover }}');"></button>
+            {{/if}}
+        </div>
+    </li>
+    {{/each}}
+</ol>

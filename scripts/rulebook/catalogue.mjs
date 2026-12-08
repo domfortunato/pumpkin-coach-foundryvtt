@@ -206,7 +206,10 @@ export const BOOK_TABLES = [
       10: { of: 2, keep: [1] },
       11: { of: 3, keep: [1, 2] },
       12: { of: 3, keep: [1, 2] }
-    }
+    },
+    // `actsFirst`: the row whose curse puts her first in a fight with no roll, by its number (the
+    // user's pick, 2026-12-07; combat/combat.mjs, docs/design.md, The combat tracker).
+    actsFirst: [11]
   }),
   // Strangers: a name (d20) or a nickname (d12) side by side, and how they react (2d6, ranges).
   d20('Stranger Names', { pages: [80], region: span(0, 0.31), section: 'strangers' }),

@@ -22,13 +22,18 @@ const check = (keys, where) => {
   }
 }
 
+// The combat tracker's part is core's template copied (scripts/combat/combat.mjs): its own words are core's
+// keys, which core's language files hold, not this system's.
+const CORE_COPY = /[\\/]sidebar[\\/]combat-tracker\.hbs$/
+const CORE_KEY = /^(COMBAT|COMBATANT)\./
+
 test('every key a template localizes is a string', () => {
   const files = walk(dir('templates'), '.hbs')
   expect(files.length).toBeGreaterThan(5)
   for (const file of files) {
     const html = readFileSync(file, 'utf8')
     const keys = [...html.matchAll(/localize\s+["']([A-Za-z0-9_.]+)["']/g)].map(m => m[1])
-    check(keys, file)
+    check(CORE_COPY.test(file) ? keys.filter(k => !CORE_KEY.test(k)) : keys, file)
   }
 })
 

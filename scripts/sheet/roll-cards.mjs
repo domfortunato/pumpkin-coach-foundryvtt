@@ -19,14 +19,14 @@ import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative']
 
 /**
  * The cards that wear the roller's badges, her Ailments and curses at the roll (the user's asks,
  * 2026-12-05 and 2026-12-06): a die she rolled, her test, her attack, her dice, her cast, her help.
  * Never a card about a curse, nor one about what befell her.
  */
-export const BADGE_CARDS = new Set(['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help'])
+export const BADGE_CARDS = new Set(['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'spell', 'first-aid', 'picnic', 'heart-help', 'initiative'])
 
 /** Every card drawn again: its template (none for a card built here) and the element it replaces. */
 const CARDS = {
@@ -224,6 +224,27 @@ const viewOf = (name, data, i18n) => {
           lines: helps.map(h => F('PUMPKINCOACH.HeartHelp.Line', { name: h.name ?? '', face: Number(h.face) || 0 })),
           now: F('PUMPKINCOACH.HeartHelp.Now', { total: outcome.lowered })
         }
+      }
+    }
+    // An initiative test (combat/combat.mjs): her WITS, or an ally's SAVE, against the d20; the side it
+    // puts her on; two Actions on a natural 1; the Ailment that made it disadvantage. With `curse` her
+    // curse put her first and nothing was rolled: the GM's row's name, or the row's number for one the
+    // table lacks (docs/design.md, The combat tracker).
+    case 'initiative': {
+      if (data.curse) {
+        const curse = String(data.curse.name ?? '') || F('PUMPKINCOACH.Sheet.CurseN', { n: Number(data.curse.row) || 0 })
+        return { title: L('PUMPKINCOACH.Initiative.CardTitle'), cursed: F('PUMPKINCOACH.Initiative.CurseFirst', { curse }), success: true, outcome: L('PUMPKINCOACH.Initiative.ActsFirst') }
+      }
+      const natural = Number(data.natural)
+      return {
+        title: F('PUMPKINCOACH.Initiative.Title', { virtue }),
+        value: data.value,
+        ...modeView,
+        ailing: data.ailment ? F('PUMPKINCOACH.Initiative.Ailing', { ailment: L(`PUMPKINCOACH.Sheet.Ailment.${data.ailment}`) }) : null,
+        success: Boolean(data.success),
+        outcome: L(data.success ? 'PUMPKINCOACH.Initiative.ActsFirst' : 'PUMPKINCOACH.Initiative.ActsLast'),
+        crit: critView(data.natural, i18n),
+        twoActions: natural === 1 ? L('PUMPKINCOACH.Initiative.TwoActions') : null
       }
     }
     // A friend's Heart Die, rolled for a failed Virtue test: who helps whom, and the face taken off.

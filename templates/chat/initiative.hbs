@@ -1,0 +1,17 @@
+{{!-- An initiative test's card (scripts/combat/combat.mjs; docs/design.md, The combat tracker): her WITS, or an
+      ally's SAVE, against the d20 and how it was rolled, the Ailment that made it disadvantage, the side it puts her
+      on, a natural 1 or 20 as a chip and the two Actions a 1 brings. A curse that puts her first, with no roll, says
+      so instead. --}}
+<div class="pc-chat pc-chat-initiative">
+  <h3 class="pc-chat-title">{{title}}</h3>
+  {{#if cursed}}
+  <p class="pc-chat-line">{{cursed}}</p>
+  {{else}}
+  <p class="pc-chat-line">{{localize "PUMPKINCOACH.Sheet.Roll.Against" value=value}}{{#unless plain}} &middot; {{modeLabel}}{{/unless}}</p>
+  {{#if ailing}}<p class="pc-chat-line pc-hint">{{ailing}}</p>{{/if}}
+  {{/if}}
+  <div class="pc-chat-result {{#if success}}pc-success{{else}}pc-failure{{/if}}">{{outcome}}</div>
+  {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}
+  {{#if twoActions}}<p class="pc-chat-line pc-chat-two-actions"><strong>{{twoActions}}</strong></p>{{/if}}
+  {{> "systems/pumpkin-coach/templates/parts/chat-badges.hbs"}}
+</div>

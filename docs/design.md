@@ -664,7 +664,9 @@ change and the content policy, which every note here assumes ("see Content polic
   facts and wear "Critical success" or "Critical failure"; a card posted before has none. Two hints,
   in the system's words, follow the book's other natural rolls without automating them: a GRACE 20
   (a blow taken while defending ignores her Armor) and a WITS 1 (two Actions on her first turn at
-  initiative), since the system cannot tell a defence or an initiative test from any other.
+  initiative), since the system cannot tell a defence from any other GRACE test, nor a WITS test made
+  at the table from any other. Initiative rolled from the combat tracker is told apart: its own card
+  says the two Actions outright (The combat tracker, below).
 - **Magic, Air Bladder's cast flow in this book's rules** (the maintainer's ask, 2026-12-02; no
   setting gates it; `sheet/magic.mjs`, pure `sheet/magic-rules.mjs`, the `spell` card). The rules are
   the core book's (pages 54, 55 and 59): a spell rolls [DICE] Gift Dice and fills [SUM]; 4 to 6 are
@@ -2558,6 +2560,59 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
   Its rows draw no pages, so the shared row lookup, which reads a page's `data-page-of` too, finds
   the same rows. Its drop and drag rules (`_onDropItem`, `_canDragStart`, `_canDragDrop`) and
   their reasons above stay its own.
+
+## The combat tracker (2026-12-07)
+
+Air Bladder's combat tracker, ported whole at the user's ask (`scripts/combat/combat.mjs`, pure
+`combat/initiative-rules.mjs`, `templates/sidebar/combat-tracker.hbs`, the `initiative` card), with the
+book's initiative in place of its DEX save. The book's rule (core page 50, and its quick reference), in
+short: each Princess tests WITS as the fight starts; passing puts her ahead of the enemies, failing
+behind them, the Princesses ahead choosing their own order among themselves, and the order holds
+every round; a natural 1 is critical and brings two Actions on her first turn; the enemies roll
+nothing. The reasons where it differs or chooses:
+
+- **Sides, not numbers** (Air Bladder's): the side is stored as the combatant's initiative, 1, 0 or
+  -1, so core's descending sort orders the sides by itself; a combatant not rolled keeps null and
+  sorts last under the roll button. The tracker shows a divider for each side (Acts first, Enemies,
+  Acts last) and the side's word on each row where core shows a number box. A number typed by hand
+  still reads as a side (above 0 first, below last).
+- **Who tests** (the user's pick of Air Bladder's rule): every Princess, whatever her token's
+  disposition, and anyone on a friendly token, a companion or a hireling, who tests the SAVE, since
+  only a Princess has WITS. Everyone else is an enemy, set to 0 with no roll and no card.
+- **A natural 1 brings two Actions to whoever rolled it**, an ally too: the book ties it to the
+  initiative roll, not to WITS. It is said on the card and, at the user's ask, on her row in the tracker (a mark, 2 Actions, in its controls row, so rows keep their height), from the roll until the turn moves
+  past her in round 1. `flags.pumpkin-coach.twoActions` holds it; every roll writes it, so a new roll
+  clears it.
+- **An Ailment on WITS gives disadvantage with no dialog** (the user's pick: the roll button, Roll All
+  and Roll NPCs stay one press), as a WITS test offers it first on the sheet (Damage and Wounds; nothing
+  while that setting is off). The card names the Ailment.
+- **The curse that puts her first** (the Curses table, core page 79, row 11; the user's pick): a Princess
+  with it ticked acts first with no roll and no dice, and the card names the curse, in the GM's words
+  or by its row's number. The row is the catalogue's `actsFirst`, structure only. Only those who test
+  are looked at: an enemy with it still acts with the enemies, who roll nothing.
+- **One batched write and one dice sound** for a set, as core does (`rollInitiative` overridden, never
+  patched after core's), and **a public card whatever the message mode** (Air Bladder's ruling: the
+  sides are the turn order, which the table sees); a hidden combatant's card goes to the GMs and stays
+  hidden from players. A caller's own message mode still wins.
+- **The GM drags rows within a side** to set the order the players choose (`flags.pumpkin-coach.combatSort`,
+  10, 20, 30... written for the whole side in one batch); a drop across sides or onto a row not rolled
+  is refused with a warning, since changing sides is a new roll. A reorder once the fight has started
+  puts the turn back on whoever had it (core's `setupTurns` keeps the turn as an index). A player who
+  owns a combatant may write its initiative and flags from the console, as core allows its owner: the
+  GM-only drag is a gesture, not a wall (Air Bladder's accepted deviation).
+- **A combatant's own roll goes through its combat's** (`PumpkinCombatant`, an addition to the port):
+  core's `Combatant#rollInitiative` writes the bare d20 total, which would read as acting first. Core's
+  tracker never calls it, but a macro or a module may.
+- **The order guard** (Air Bladder's finding): Dice So Nice's initiative mask, a tracker render hook
+  keyed on core's `initiativeRoll` mark (which the card keeps), appends the rows again in the previous
+  render's order. A hook registered at ready, after the module's, puts the rows and dividers back.
+- **The tracker part is core's template copied**, the same in 14.369 and 14.371; nothing pins it, so it
+  is compared with core's at every verified bump. Its words are core's keys, which the language test
+  leaves to core.
+- **Left out of the port**: Air Bladder's monster names in the reader's language (this system has no
+  such names) and its DEX 0 rule (the book has none for WITS: a 1 always succeeds). The card is this
+  system's own, drawn again in each reader's language like every roll card, so Air Bladder's per-viewer
+  flavor rebuild is not needed. No Undo: initiative changes combatants, not Princesses.
 
 ## Releasing
 

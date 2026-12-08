@@ -21,6 +21,9 @@ export const CURSE_ICON = 'fa-solid fa-eye-evil'
 /** The catalogue's reading of which sentences of each book row say what the curse does. */
 export const CURSE_EFFECTS = BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.effects ?? {}
 
+/** The rows whose curse puts her first in a fight, with no initiative roll (catalogue.mjs `actsFirst`). */
+export const CURSE_ACTS_FIRST = Object.freeze([...(BOOK_TABLES.find(s => s.name === CURSE_TABLE)?.actsFirst ?? [])])
+
 /** The GM's Curses rows, or null while the table is not built. */
 export const curseRows = () => worldServices().rows(CURSE_TABLE)
 
@@ -35,3 +38,9 @@ export const unnamedCurse = n => game.i18n.format('PUMPKINCOACH.Sheet.CurseN', {
 export const cursesOn = (actor, rows = curseRows(), unnamed = unnamedCurse) =>
   curseList(rows, actor?._source?.system?.curses ?? actor?.system?.curses, unnamed, CURSE_EFFECTS)
     .filter(c => c.checked).map(({ row, name, tip }) => ({ row, name, tip }))
+
+/**
+ * The ticked curse that puts her first in a fight (CURSE_ACTS_FIRST), as { row, name }, or null. The
+ * name is the GM's row's, or '' for a row the table lacks, to be named in each reader's language.
+ */
+export const actsFirstCurse = (actor, rows = curseRows()) => cursesOn(actor, rows, () => '').find(c => CURSE_ACTS_FIRST.includes(c.row)) ?? null
