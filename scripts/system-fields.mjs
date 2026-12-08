@@ -7,8 +7,11 @@ import { VIRTUES } from './chargen/rules.mjs'
 
 export { VIRTUES }
 
-/** The sheet's colour themes, as `princessTheme.value` stores them; an empty value means the first. */
-export const THEMES = ['default', 'candy', 'dragon', 'market']
+/**
+ * The sheet's colour themes, as `princessTheme.value` stores them; an empty value means the first. Goth,
+ * the one dark theme, is last (the user's ask, 2026-12-08).
+ */
+export const THEMES = ['default', 'candy', 'dragon', 'market', 'goth']
 
 /**
  * The Heart Dice are one pool from three sources (the maintainer's ruling, 2026-12-04; docs/design.md,

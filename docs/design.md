@@ -939,7 +939,13 @@ change and the content policy, which every note here assumes ("see Content polic
   accent; the module's chat cards (rolls, attack, items, offers, the change log, the creation card)
   wear their speaker's theme, put on at every render (`themeChatCard` in `renderChatMessageHTML`),
   so a card follows a theme changed later. The print page stays ink on white, for paper. The
-  theme's colours are one block for all of them in `princess-sheet.css`. In the foot the Theme
+  theme's colours are one block for all of them in `princess-sheet.css`. **Goth, the fifth theme
+  and the one dark one, is last in the list** (the user's ask and pick of a live trial, 2026-12-08,
+  the Silver of four palettes: Charcoal, Silver, Plum and Oxblood): black paper (core's parchment
+  under a dark veil, so its grain still shows), light gray ink, gray frames and silver edges, and
+  lighter success, failure and warning tones. It sets again every colour the light themes share, the
+  Mishap's green box in the chat and the links among them, and its themed windows wear core's dark
+  scheme in place of the light one (`schemeOf`), so core's fields read on the black paper. In the foot the Theme
   select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
   dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box
   in the light scheme draws its tick layer over its box layer, which showed as two ticks in the Rest

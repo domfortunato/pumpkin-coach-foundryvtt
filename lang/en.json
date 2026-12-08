@@ -437,7 +437,8 @@
         "default": "Pink",
         "candy": "Purple",
         "dragon": "Green",
-        "market": "Gold"
+        "market": "Gold",
+        "goth": "Goth"
       },
       "Virtue": {
         "resolve": "Resolve",

@@ -1029,9 +1029,9 @@ try {
   // The dialog wears her theme, as everything the sheet makes does.
   const want = await page.evaluate((id) => {
     const v = game.actors.get(id).system.princessTheme?.value
-    return ['default', 'candy', 'dragon', 'market'].includes(v) ? v : 'default'
+    return ['default', 'candy', 'dragon', 'market', 'goth'].includes(v) ? v : 'default'
   }, id)
-  const themedDialog = await page.evaluate((want) => Boolean(document.querySelector(`.application.pc-dialog.pc-themed.pc-theme-${want}.theme-light button[data-action="normal"]`)), want)
+  const themedDialog = await page.evaluate((want) => Boolean(document.querySelector(`.application.pc-dialog.pc-themed.pc-theme-${want}.${want === 'goth' ? 'theme-dark' : 'theme-light'} button[data-action="normal"]`)), want)
   await normal.click()
   const vcard = await until(page, (before) => game.messages.contents.some(m => !before.includes(m.id) && `${m.flavor}${m.content}`.includes('pc-chat-virtue')), fresh.mark, { timeout: 10000 })
   p.check(Boolean(vcard), 'a Virtue test clicked on the sheet posts its card')
@@ -1183,6 +1183,39 @@ try {
     return color === accent ? { color } : null
   }, null, { timeout: 5000 })
   p.check(Boolean(pumpkin), "the foot's pumpkin wears the theme's accent", pumpkin)
+  // Goth, the one dark theme, last in the select (the user's ask and pick of a live trial, 2026-12-08):
+  // light ink on black paper, and what the sheet opens wears it with core's dark scheme. Her theme is
+  // put back after.
+  const goth = await page.evaluate(async ({ id, back, themeJs }) => {
+    const { dialogClasses } = await import(themeJs)
+    const select = document.querySelector('.pc-sheet select[name="system.princessTheme.value"]')
+    const last = select?.options[select.options.length - 1]
+    const lastOk = last?.value === 'goth' && last.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Themes.goth')
+    const pick = async value => {
+      const sel = document.querySelector('.pc-sheet select[name="system.princessTheme.value"]')
+      sel.value = value
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      return globalThis.__pcUntil(() => document.querySelector('.pc-sheet')?.dataset.theme === value && game.actors.get(id).system.princessTheme?.value === value, 5000)
+    }
+    await pick('goth')
+    const el = document.querySelector('.pc-sheet')
+    const lum = c => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
+    const label = el?.querySelector('.pc-label')
+    const panel = el?.querySelector('.pc-head')
+    const classes = dialogClasses(game.actors.get(id))
+    const r = {
+      lastOk,
+      shown: el?.dataset.theme,
+      ink: label ? Math.round(lum(getComputedStyle(label).color) * 100) / 100 : null,
+      veiled: panel ? getComputedStyle(panel).backgroundImage.includes('linear-gradient') : null,
+      dialog: classes.includes('pc-theme-goth') && classes.includes('theme-dark') && !classes.includes('theme-light')
+    }
+    await pick(back)
+    r.back = document.querySelector('.pc-sheet')?.dataset.theme === back
+    return r
+  }, { id, back: theme.want, themeJs: systemScript('sheet/theme.mjs') })
+  p.check(goth.lastOk && goth.shown === 'goth' && goth.ink > 0.7 && goth.veiled && goth.dialog && goth.back,
+    'Goth is the last theme: light ink on the veiled black paper, its dialogs in the dark scheme of core', goth)
   // The foot's pumpkin opens the system's welcome.
   await sheet.locator('.pc-foot button[data-action="openWelcome"]').first().click()
   // It is headed by the publisher's Compatible logo, loaded, over the system's notice, and says where to buy the books.

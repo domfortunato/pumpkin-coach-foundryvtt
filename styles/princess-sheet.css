@@ -60,6 +60,26 @@
 .pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #c09a4a; }
 /* The border ink of a card, a window or the Princess sheet's more-below cue: the accent deepened toward the ink, so a pastel still shows on paper. */
 .pc-sheet, .pc-themed, .pc-chat, .pc-card { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
+/* Goth, the one dark theme (the user's ask and pick of a live trial, 2026-12-08: the Silver of four):
+   black paper (core's parchment under a dark veil, its grain still showing), light gray ink, gray
+   frames with silver edges. It sets again every colour the light themes share, after the edge above so
+   its own edge wins; its windows wear core's dark scheme (sheet/theme.mjs schemeOf). The ink is 15:1 on
+   the paper, the soft ink 9:1. */
+.pc-sheet[data-theme="goth"], .pc-theme-goth {
+  --pc-accent: #5e5a62;
+  --pc-edge: #aaa6ae;
+  --pc-ink: #e2dee3;
+  --pc-ink-soft: #b9b4bb;
+  --pc-paper-color: #141316;
+  --pc-paper: linear-gradient(rgba(10, 9, 11, 0.93), rgba(10, 9, 11, 0.93)), url("../../../ui/parchment.jpg") repeat;
+  --pc-field: rgba(255, 255, 255, 0.07);
+  --pc-soft: rgba(160, 155, 165, 0.14);
+  --pc-success: #8fb898;
+  --pc-failure: #d9737c;
+  --pc-warn: #dcae5a;
+  --pc-rule: rgba(226, 222, 227, 0.2);
+  --pc-mark-ink: #e2dee3;
+}
 
 /* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
    the head (with the Virtues page), the open page, which scrolls itself (so core keeps its place over
@@ -1049,6 +1069,8 @@
 .pc-chat .pc-gift-ability .pc-gift-ability-text p { margin: 0 0 4px; }
 .pc-chat .pc-gift-ability .pc-gift-ability-text p:last-child { margin-bottom: 0; }
 .pc-chat .pc-mishap { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 6px; border-radius: 6px; background: #c8d1c5; }
+/* On Goth's black paper the Mishap's green box is a dark green wash, so its light ink still reads. */
+.pc-chat.pc-theme-goth .pc-mishap { background: rgba(143, 184, 152, 0.16); }
 .pc-chat .pc-mishap-n { flex: 0 0 auto; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; line-height: 1; }
 .pc-chat .pc-mishap-text::before { content: ": "; }
 .pc-chat .pc-hint { color: var(--pc-ink-soft); }

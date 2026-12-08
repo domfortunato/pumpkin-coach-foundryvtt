@@ -4,7 +4,8 @@
  * css and colors to everything that is produced by the character sheet"): its dialogs, its picker,
  * the market window shopping for her, and the chat cards she speaks. A themed window wears
  * `pc-themed` and `pc-theme-<theme>` (styles/princess-sheet.css gives both the sheet's colours) and
- * core's light scheme, so core's own fields read on the sheet's paper. The Game Master's dashboard
+ * core's light scheme, so core's own fields read on the sheet's paper, or its dark one in Goth, the
+ * one dark theme (`schemeOf`). The Game Master's dashboard
  * wears its GM's own theme (`dashboard-theme`), and so do the dialogs it opens.
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
@@ -24,8 +25,15 @@ export const themeOf = actor => known(actor?.system?.princessTheme?.value)
  */
 export const dashboardTheme = () => known(game.settings.get(SYSTEM_ID, SETTINGS.dashboardTheme))
 
+/**
+ * Core's colour scheme for a themed window in `theme`: light on the parchment, so core's fields read on
+ * it, and dark on Goth's black paper (the one dark theme, the user's ask, 2026-12-08).
+ */
+const DARK_THEMES = new Set(['goth'])
+export const schemeOf = theme => (DARK_THEMES.has(known(theme)) ? 'theme-dark' : 'theme-light')
+
 /** The classes of a dialog in `theme`, with any of the dialog's own. */
-export const themedDialogClasses = (theme, ...extra) => ['pumpkin-coach', 'pc-dialog', ...extra, 'themed', 'theme-light', 'pc-themed', `pc-theme-${known(theme)}`]
+export const themedDialogClasses = (theme, ...extra) => ['pumpkin-coach', 'pc-dialog', ...extra, 'themed', schemeOf(theme), 'pc-themed', `pc-theme-${known(theme)}`]
 
 /** The classes of a dialog the sheet opens for `actor`, with any of the dialog's own. */
 export const dialogClasses = (actor, ...extra) => themedDialogClasses(themeOf(actor), ...extra)
@@ -37,11 +45,14 @@ export const dialogClasses = (actor, ...extra) => themedDialogClasses(themeOf(ac
  */
 export const dialogLead = (text, icon) => `<p class="pc-callout"><i class="${icon}" inert></i><span>${foundry.utils.escapeHTML(String(text ?? ''))}</span></p>`
 
-/** Put `actor`'s theme on an element, replacing any other theme it wore. */
+/** Put `actor`'s theme on an element, replacing any other theme it wore, with its scheme on a themed window. */
 export const dressElement = (el, actor) => {
   if (!el) return
   el.classList.remove(...THEME_CLASSES)
   el.classList.add('pc-themed', `pc-theme-${themeOf(actor)}`)
+  if (!el.classList.contains('themed')) return
+  el.classList.remove('theme-light', 'theme-dark')
+  el.classList.add(schemeOf(themeOf(actor)))
 }
 
 /** A chat card of the system's wears its speaker's theme, read afresh on every render (main.mjs). */

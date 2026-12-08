@@ -101,6 +101,8 @@
 .pc-welcome a[href]:not(.pc-buy), .pc-market a[href]:not(.pc-buy), .pc-sheet a[href]:not(.pc-buy), .pc-themed a[href]:not(.pc-buy), body.theme-light .pc-guide a[href] {
   color: #8a2a44; text-decoration: underline; text-underline-offset: 2px;
 }
+/* On Goth's black paper (the dark theme) a link is a light silver, still underlined. */
+.pc-sheet[data-theme="goth"] a[href]:not(.pc-buy), .pc-themed.pc-theme-goth a[href]:not(.pc-buy) { color: #d6d2da; }
 .pc-welcome a[href]:not(.pc-buy):hover, .pc-market a[href]:not(.pc-buy):hover, .pc-sheet a[href]:not(.pc-buy):hover, .pc-themed a[href]:not(.pc-buy):hover, body.theme-light .pc-guide a[href]:hover {
   text-shadow: none; text-decoration-thickness: 2px;
 }
