@@ -1,7 +1,7 @@
 // The pure parts of the 2026-12-04 playtest asks, over invented values (kitchen things).
 import { describe, expect, test } from 'vitest'
 import { ARMOR_MAX, armorFrom, equipSwaps, isBodyArmor, isShield, shieldLacksArmor } from '../../scripts/system-fields.mjs'
-import { PICKER_MAX, dicePicker, pickerMax, pickerValue } from '../../scripts/sheet/dice-picker.mjs'
+import { PICKER_MAX, dicePicker, pickerDieOf, pickerMax, pickerValue } from '../../scripts/sheet/dice-picker.mjs'
 import { itemKind } from '../../scripts/chargen/order.mjs'
 import { shieldUpdates } from '../../scripts/data/armor-upgrade.mjs'
 import { giftItems, shieldName, titleCase } from '../../scripts/chargen/rules.mjs'
@@ -75,6 +75,29 @@ describe('the dice picker', () => {
     expect(picnic).toContain('pc-pick-none')
     expect(picnic).toContain('value="2" checked')
     expect(picnic).toContain('data-zero')
+  })
+
+  test('six dice and a dropdown up to twelve, kept in step: a count past the dice lights the last', () => {
+    const html = dicePicker({ name: 'count', max: 6, more: 12, die: 'd6', label: 'How many?', moreLabel: 'Plenty', labelOf: n => `${n} spoons` })
+    expect(html.match(/type="radio"/g)).toHaveLength(6)
+    expect(html).toContain('value="1" checked')
+    expect(html.match(/<option /g)).toHaveLength(12)
+    expect(html).toContain('<option value="1" selected>1 spoons</option>')
+    expect(html).toContain('<select name="more"')
+    expect(html).toContain('Plenty')
+    // A count past the dice: the last die lit, the dropdown on the count.
+    const nine = dicePicker({ max: 6, more: 12, value: 9 })
+    expect(nine).toContain('value="6" checked')
+    expect(nine).toContain('<option value="9" selected>')
+    // No dropdown unless it reaches past the dice; without one, the picker is as before.
+    expect(dicePicker({ max: 6, more: 6 })).not.toContain('<select')
+    expect(dicePicker({ max: 3, die: 'd4', label: 'How many?' })).toBe(dicePicker({ max: 3, die: 'd4', label: 'How many?', more: null }))
+    expect(dicePicker({ max: 3 })).not.toContain('pc-dice-pick"')
+    expect(pickerDieOf(4, 6)).toBe(4)
+    expect(pickerDieOf(9, 6)).toBe(6)
+    expect(pickerDieOf('12', 6)).toBe(6)
+    expect(pickerDieOf(0, 6)).toBe(1)
+    expect(pickerDieOf(40, 6)).toBe(6)
   })
 
   test('labels are escaped', () => {

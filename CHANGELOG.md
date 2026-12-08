@@ -15,6 +15,7 @@
 - **Pick the attacker** on the Damage page: any character who isn't a Princess, from the scene you're viewing or the sidebar, then one of their attacks. Source and Damage fill themselves in, and you can still change them.
 - **An Attack window for Princesses.** A red burst under the dice on her sheet, the same mark as Apply damage on its cards, opens it, and so do the Purse's d20 on a weapon and her hotbar macros. It asks, in three small folds: who she attacks (one or more tokens on the scene, her friends included, her current targets ticked), with what (her weapons, Improvised at 1d4 with what she uses, or Unarmed for 1), and which Virtue. The d20's three ways are its buttons. A hit rolls the damage once for everyone she picked, and the Game Master's Apply on the card hits them all, each less their own Armor, without asking who.
 - **Gift abilities and spells that deal damage get the Game Master's Apply.** The Gift Dice and cast windows have the same Target fold. Apply opens on the roll's total and the targets picked, and can ask for a test first: anyone who isn't a Princess tests their Save and a Princess the spell's Virtue (Grace for a Gift ability), a pass taking half. Without the test, the damage lands at once. Armor doesn't count unless you tick it.
+- **The d6 and d4 under the dice show six dice**, one picked, with a dropdown beside them to roll up to 12.
 
 ## 0.4.0 (2026-12-08)
 

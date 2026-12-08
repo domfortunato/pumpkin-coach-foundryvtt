@@ -584,6 +584,7 @@
         "HeartDiceN": { "one": "Heart Die: {n}d4", "other": "Heart Dice: {n}d4" },
         "PickDice": { "one": "{n} die", "other": "{n} dice" },
         "PickNone": "None",
+        "PickMore": "Total",
         "GiftDiceTitle": "Roll Gift Dice",
         "GiftDiceN": { "one": "Gift Die: {n}d6", "other": "Gift Dice: {n}d6" },
         "Roll": "Roll",

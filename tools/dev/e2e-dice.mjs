@@ -14,7 +14,8 @@
 // the dashboard's damage applied once; with Damage and Wounds off the dashboard's damage does nothing.
 // A Mishap's follow-up button does it once and posts its own card.
 // The sheet's d20 asks the three ways (Advantage 2d20kl, Disadvantage 2d20kh) and, in core's GM-only message
-// mode, whispers its card to the GMs; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
+// mode, whispers its card to the GMs; the rail's d6 and d4 show six dice and a dropdown up to 12, kept in
+// step, its count the one rolled; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
 // her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
 // each done once. With the GM's Self-Care award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled,
 // greyed, tipped; a click or a crafted untick changes nothing), lets them go when the award comes on and holds
@@ -533,6 +534,59 @@ try {
   "the d20's Advantage rolls 2d20kl and keeps the lower die, its Disadvantage 2d20kh and keeps the higher", { advantage: pickD20(adv.card), disadvantage: pickD20(dis.card) })
   p.check(gmOnly.card?.speaker && gmOnly.card.toGms && gmOnly.card.whispers > 0 && !gmOnly.card.blind,
     "with core's message mode set to GM-only, the d20's card is whispered to the GM users alone", gmOnly.card && { whispers: gmOnly.card.whispers, toGms: gmOnly.card.toGms, blind: gmOnly.card.blind })
+
+  // The rail's d6 and d4 (rolls.mjs rollPool; the user's ask, 2026-12-08): six dice, one picked, and a
+  // dropdown of 1 to 12 at 1, kept in step (dice-picker.mjs `more`): a die picked sets the dropdown, a
+  // count past the dice lights them all, a count within them picks its die; the dropdown's count is rolled.
+  const poolWindow = async die => {
+    await dialogGone()
+    await sheet.locator(`.pc-dice-rail button[data-action="rollPool"][data-die="${die}"]`).first().click()
+    await page.locator('.application.pc-dialog .pc-dice-pick select[name="more"]').first().waitFor({ state: 'visible', timeout: scaled(10000) })
+  }
+  const readPool = () => page.evaluate(() => {
+    const root = document.querySelector('.application.pc-dialog .pc-dice-pick')
+    const select = root?.querySelector('select[name="more"]')
+    return {
+      dice: root?.querySelectorAll('.pc-pick-die[data-n]').length ?? 0,
+      picked: Number(root?.querySelector('.pc-dice-picker input:checked')?.value ?? 0),
+      options: select ? [...select.options].map(o => o.value).join(',') : '',
+      more: Number(select?.value ?? 0),
+      d4: Boolean(root?.querySelector('.fa-dice-d4')),
+      d6: Boolean(root?.querySelector('.fa-dice-d6'))
+    }
+  })
+  const poolSelect = () => page.locator('.application.pc-dialog .pc-dice-pick select[name="more"]').first()
+  let poolOpen, poolFour, poolNine, poolThree, poolCard, poolD4
+  try {
+    await poolWindow('d6')
+    poolOpen = await readPool()
+    await page.locator('.application.pc-dialog .pc-dice-picker .pc-pick-die[data-n="4"]').first().click()
+    poolFour = await readPool()
+    await poolSelect().selectOption('9')
+    poolNine = await readPool()
+    await poolSelect().selectOption('3')
+    poolThree = await readPool()
+    await poolSelect().selectOption('9')
+    const before = await markMessages(page)
+    await page.locator('.application.pc-dialog button[data-action="ok"]').first().click()
+    poolCard = await until(page, ({ before, id }) => {
+      const m = game.messages.contents.find(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'pool')
+      const r = m?.rolls?.[0]
+      return r ? { formula: r.formula, dice: (r.dice ?? []).reduce((n, d) => n + d.results.length, 0), speaker: m.speaker?.actor === id } : null
+    }, { before, id }, { timeout: 10000 })
+    await poolWindow('d4')
+    poolD4 = await readPool()
+  } finally {
+    await closeDialogs()
+  }
+  p.check(poolOpen?.dice === 6 && poolOpen.picked === 1 && poolOpen.options === '1,2,3,4,5,6,7,8,9,10,11,12' && poolOpen.more === 1 && poolOpen.d6 && !poolOpen.d4,
+    "the rail's d6 window shows six d6s, one picked, and a dropdown of 1 to 12 at 1", poolOpen)
+  p.check(poolFour?.more === 4 && poolNine?.picked === 6 && poolNine.more === 9 && poolThree?.picked === 3 && poolThree.more === 3,
+    'the dice and the dropdown keep in step: die 4 sets it to 4, 9 lights all six, 3 picks die 3', { four: poolFour, nine: poolNine, three: poolThree })
+  p.check(poolCard?.formula === '9d6' && poolCard.dice === 9 && poolCard.speaker,
+    "the dropdown's count is what is rolled: 9 posts her card for 9d6", poolCard)
+  p.check(poolD4?.dice === 6 && poolD4.picked === 1 && poolD4.more === 1 && poolD4.d4 && !poolD4.d6,
+    "the rail's d4 window draws six d4s, one picked, with the same dropdown", poolD4)
 
   // An ailing, cursed test (the user's asks, 2026-12-05, and picks of a live trial, 2026-12-06; docs/design.md,
   // Damage and Wounds and Curses): Woozy (GRACE) and her Curses table's first row ticked, her GRACE test's

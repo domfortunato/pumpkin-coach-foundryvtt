@@ -632,6 +632,11 @@ change and the content policy, which every note here assumes ("see Content polic
   has left (12 at most). The arrow keys move between dice and Enter submits (`bindDicePickers`, a
   DialogV2 `render` callback). The Picnic's starts on what an average roll needs, and a click on its
   only lit die clears it to spend none. While she is Sapped the cast dialog says so above the dice.
+  **The rail's d6 and d4 show six dice and a dropdown up to twelve** (the user's ask, 2026-12-08:
+  twelve dice in two rows was too much for a count that is rarely above a few): the dropdown sits at
+  the row's end (`dicePicker`'s `more`), kept in step with the dice: a die picked sets it, a count of
+  six or fewer there picks its die, a larger one lights all six, and its count is the one rolled. The
+  other pickers stay as they are, each held to the dice she has left.
   A magic thing's Purse row shows its own dice as marks, filled for each left and hollow for each
   spent, and "n of m"; a grimoire's row shows her Gift Dice the same way, since it casts with hers.
 - **Show in the chat is a hover icon** (the maintainer's ask, 2026-12-04): a `fa-comment` at the end

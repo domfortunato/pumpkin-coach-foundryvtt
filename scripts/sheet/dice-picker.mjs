@@ -8,6 +8,11 @@
  *
  * `zero` adds a hidden choice of none, for the Picnic, which may spend no die: a click on the die
  * already picked, while it is the only one lit, clears the row.
+ *
+ * `more`, above `max`, adds a dropdown of 1 to `more` at the row's end, for a count past the dice
+ * shown (the user's ask, 2026-12-08: the rail's d6 and d4 windows show six dice, and roll up to
+ * twelve). The two are kept in step: a die picked sets the dropdown, a count picked there lights its
+ * die, or every die past the last; the form reads the count from the dropdown, under `more`.
  */
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -29,13 +34,24 @@ export const pickerValue = ({ max, value = 1, zero = false } = {}) => {
 /** The dice a picker shows: `max` held within 1 and PICKER_MAX. */
 export const pickerMax = max => Math.max(1, Math.min(PICKER_MAX, Math.round(Number(max)) || 1))
 
+/** The die a count lights in a picker of `max` dice: its own, or the last when the count is past them. */
+export const pickerDieOf = (count, max) => Math.min(pickerValue({ max: PICKER_MAX, value: count }), pickerMax(max))
+
+/** A dropdown's top: `more` held within PICKER_MAX, and null unless it is above the dice shown. */
+const moreOf = (more, top) => {
+  const m = more == null ? 0 : pickerMax(more)
+  return m > top ? m : null
+}
+
 /**
  * The picker's HTML. `label` is the group's accessible name (already in the user's language);
  * `die` names the glyph (`d4` or `d6`); `labelOf(n)` gives each die's accessible name.
  */
-export const dicePicker = ({ name = 'count', max, value = 1, die = 'd6', zero = false, label = '', labelOf = n => String(n) } = {}) => {
+export const dicePicker = ({ name = 'count', max, value = 1, die = 'd6', zero = false, label = '', labelOf = n => String(n), more = null, moreLabel = '' } = {}) => {
   const top = pickerMax(max)
-  const start = pickerValue({ max: top, value, zero })
+  const most = moreOf(more, top)
+  const count = pickerValue({ max: most ?? top, value, zero })
+  const start = most ? pickerDieOf(count, top) : count
   const glyph = PICKER_DICE[die] ?? PICKER_DICE.d6
   const radio = n => `<input type="radio" name="${esc(name)}" value="${n}"${n === start ? ' checked autofocus' : ''}`
   const none = zero
@@ -44,7 +60,12 @@ export const dicePicker = ({ name = 'count', max, value = 1, die = 'd6', zero = 
   const dice = Array.from({ length: top }, (_, i) => i + 1).map(n =>
     `<label class="pc-pick-die" data-n="${n}">${radio(n)} aria-label="${esc(labelOf(n))}">` +
     `<i class="fa-solid ${glyph}" aria-hidden="true"></i><span class="pc-pick-n" aria-hidden="true">${n}</span></label>`).join('')
-  return `<div class="pc-dice-picker" role="radiogroup" aria-label="${esc(label)}"${zero ? ' data-zero' : ''}>${none}${dice}</div>`
+  const picker = `<div class="pc-dice-picker" role="radiogroup" aria-label="${esc(label)}"${zero ? ' data-zero' : ''}>${none}${dice}</div>`
+  if (!most) return picker
+  const options = Array.from({ length: most }, (_, i) => i + 1)
+    .map(n => `<option value="${n}"${n === count ? ' selected' : ''}>${esc(labelOf(n))}</option>`).join('')
+  return `<div class="pc-dice-pick">${picker}<label class="pc-pick-more"><span>${esc(moreLabel)}</span>` +
+    `<select name="more" data-dtype="Number">${options}</select></label></div>`
 }
 
 /**
@@ -63,6 +84,23 @@ export const bindDicePickers = root => {
       event.preventDefault()
       form.requestSubmit(form.querySelector('button[autofocus]') ?? undefined)
     })
+    // A dropdown past the dice (`more`): each follows the other.
+    const select = picker.closest('.pc-dice-pick')?.querySelector('.pc-pick-more select')
+    if (select) {
+      const dice = picker.querySelectorAll('.pc-pick-die[data-n]').length
+      picker.addEventListener('change', event => {
+        if (event.target?.type === 'radio') select.value = event.target.value
+      })
+      select.addEventListener('change', () => {
+        const input = picker.querySelector(`input[value="${pickerDieOf(select.value, dice)}"]`)
+        if (input) input.checked = true
+      })
+      select.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || !select.form) return
+        event.preventDefault()
+        select.form.requestSubmit(select.form.querySelector('button[autofocus]') ?? undefined)
+      })
+    }
     if (picker.dataset.zero === undefined) continue
     // The click lands on the label before its radio changes: note whether the die was the only one lit.
     picker.addEventListener('pointerdown', event => {

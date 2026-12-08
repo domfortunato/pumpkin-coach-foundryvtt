@@ -1150,6 +1150,11 @@
 .pc-dialog .pc-pick-die:has(input:checked) ~ .pc-pick-die .pc-pick-n { opacity: 0.55; }
 .pc-dialog .pc-pick-die:hover i { transform: translateY(-1px); }
 .pc-dialog .pc-pick-die:has(input:focus-visible) i { outline: 2px solid var(--pc-ink); outline-offset: 2px; border-radius: 3px; }
+/* A count past the dice shown (the rail's d6 and d4 windows: six dice, up to twelve): a dropdown at the
+   row's end, kept in step with the dice (dice-picker.mjs `more`). */
+.pc-dialog .pc-dice-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1; }
+.pc-dialog .pc-pick-more { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; white-space: nowrap; }
+.pc-dialog .pc-pick-more select { flex: none; width: auto; }
 .pc-dialog .pc-cast-sapped { font-style: italic; }
 
 /* The Game Master's dashboard (scripts/dashboard/; Air Bladder's Warden's Dashboard and Party sheet, in

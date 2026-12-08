@@ -48,26 +48,28 @@ export const askD20 = ({ title, content, from, preset = 'normal', ailing = false
  * The dice picker (dice-picker.mjs) under its label: `die` the glyph (d4 or d6), each die named by
  * its count of dice in the user's language, for a screen reader.
  */
-export const pickerField = ({ label, name = 'count', max, value = 1, die = 'd6', zero = false }) =>
+export const pickerField = ({ label, name = 'count', max, value = 1, die = 'd6', zero = false, more = null }) =>
   `<div class="form-group pc-picker-group"><label>${foundry.utils.escapeHTML(label)}</label>` +
-  `<div class="form-fields">${dicePicker({ name, max, value, die, zero, label, labelOf: n => n ? plural('PUMPKINCOACH.Sheet.Roll.PickDice', n) : L('PUMPKINCOACH.Sheet.Roll.PickNone') })}</div></div>`
+  `<div class="form-fields">${dicePicker({ name, max, value, die, zero, label, more, moreLabel: L('PUMPKINCOACH.Sheet.Roll.PickMore'), labelOf: n => n ? plural('PUMPKINCOACH.Sheet.Roll.PickDice', n) : L('PUMPKINCOACH.Sheet.Roll.PickNone') })}</div></div>`
 
 /**
  * Asks how many dice to roll (1 to `max`, 12 at most) on the dice picker, one die picked at first
  * unless `value` says otherwise (the maintainer's ask, 2026-12-04); the count, or null when dismissed.
+ * `more`, above `max`, adds the picker's dropdown up to that count, which is then the answer.
  */
-const askDice = async ({ title, label, value = 1, from, max = 12, die = 'd6' } = {}) => {
+const askDice = async ({ title, label, value = 1, from, max = 12, more = null, die = 'd6' } = {}) => {
   const top = pickerMax(max)
+  const most = more ? Math.max(top, pickerMax(more)) : top
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(title, from),
     classes: dialogClasses(from?.actor, 'pc-picker-dialog'),
-    content: pickerField({ label, max: top, value, die }),
+    content: pickerField({ label, max: top, value, die, more }),
     rejectClose: false,
     render: (_event, dialog) => bindDicePickers(dialog.element),
     ok: { label: 'PUMPKINCOACH.Sheet.Roll.Roll', icon: 'fa-solid fa-dice' }
   })
   if (!result) return null
-  return pickerValue({ max: top, value: result.count })
+  return pickerValue({ max: most, value: result.more ?? result.count })
 }
 
 /**
@@ -142,10 +144,13 @@ export const rollD20 = async (actor, { from } = {}) => {
   return roll
 }
 
-/** A pool of one die size (d4 or d6), as many as asked. */
+/**
+ * A pool of one die size (d4 or d6), as many as asked: six dice shown, one picked, and a dropdown up
+ * to twelve (the user's ask, 2026-12-08; docs/design.md, Dice are counted on the dice).
+ */
 export const rollPool = async (actor, die, { count = 1, from } = {}) => {
   if (!/^d\d+$/.test(die)) return null
-  const n = await askDice({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, die, from })
+  const n = await askDice({ title: F('PUMPKINCOACH.Sheet.Roll.PoolTitle', { die }), label: F('PUMPKINCOACH.Sheet.Roll.PoolAsk', { die }), value: count, die, from, max: 6, more: 12 })
   if (!n) return null
   const roll = await new Roll(`${n}${die}`).evaluate()
   await withUndoFor(actor, () => postRollCard(actor, roll, 'pool', { formula: roll.formula }))
