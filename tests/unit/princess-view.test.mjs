@@ -1,7 +1,7 @@
 // The Princess sheet's pure rules (sheet/princess-view.mjs), over invented kitchen values.
 import { describe, expect, test } from 'vitest'
 import { EXTRA_HEART_GIFTS } from '../../scripts/system-fields.mjs'
-import { extraRows, giftSelect, giftTitle, loadNote, talentsLine } from '../../scripts/sheet/princess-view.mjs'
+import { extraRows, giftTitle, loadNote, talentsLine } from '../../scripts/sheet/princess-view.mjs'
 
 /** Core's HTML escaping (foundry.utils.escapeHTML): the same five characters, the same entities. */
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' }
@@ -32,28 +32,6 @@ describe('the extra die of each row', () => {
     expect(extraRows(granted, { extraDice: { gift: true, fromItem: true } }).gift).toEqual({ has: true, fromGift: false, fromItem: false, give: false })
     // Her Gift's lock is the Heart row's: the Gift row still takes the worn thing's.
     expect(extraRows(heartGift, { ...heartGift, extraDice: { fromItem: true } }).gift.fromItem).toBe(true)
-  })
-})
-
-describe('the Gift select', () => {
-  const rows = [
-    { key: 'ladle', n: 1, name: 'Ladle Lore' },
-    { key: null, n: 2, name: 'Keyless Kettle' },
-    { key: 'whisk', n: 3, name: 'Whisk Wisdom' }
-  ]
-
-  test('no Gift first, then the rows with a system key, under their names', () => {
-    expect(giftSelect(rows, '', 'No Gift')).toEqual([
-      { value: '', label: 'No Gift' },
-      { value: 'ladle', label: 'Ladle Lore' },
-      { value: 'whisk', label: 'Whisk Wisdom' }
-    ])
-    expect(giftSelect(rows, 'whisk', 'No Gift')).toHaveLength(3)
-  })
-
-  test('a stored key not among them is offered as itself', () => {
-    expect(giftSelect(rows, 'teapot', 'No Gift').at(-1)).toEqual({ value: 'teapot', label: 'teapot' })
-    expect(giftSelect([], 'teapot', 'None')).toEqual([{ value: '', label: 'None' }, { value: 'teapot', label: 'teapot' }])
   })
 })
 

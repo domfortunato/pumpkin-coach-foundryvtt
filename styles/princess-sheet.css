@@ -272,6 +272,10 @@
 .pc-sheet .pc-select-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pc-sheet .pc-select-field select { flex: 0 1 auto; width: auto; min-width: 180px; max-width: 100%; }
 .pc-sheet .pc-gift-choice { align-self: flex-start; max-width: 340px; }
+/* The Gift's name box, die and list icon (Air Bladder's background box, ported; the user's ask,
+   2026-12-08): the box reads as a field that opens the Gift picker, not one to type in. */
+.pc-sheet .pc-gift-pick-field { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pc-sheet .pc-gift-pick-field .pc-gift-name { flex: 1 1 auto; width: 220px; min-width: 0; cursor: pointer; }
 
 /* The foot of every page (footer.hbs): the Theme select, as wide as its longest name, and a Font
    Awesome pumpkin at 40px in the theme's accent (the user's ask, 2026-12-01: the publisher's logo

@@ -5,13 +5,14 @@
 // second rail beneath it, the head with the Virtues page only, a foot with the Theme and the pumpkin on
 // every page; the Heart Dice sit in the head under Pronouns as d4s with a heart ending the row, and roll d4s; each Virtue's name
 // carries the d20 that tests it, and its tip and examples come from the GM's Virtue Examples table; each Ailment's
-// tip from the GM's Ailments table, the Ailments and Trauma one line across. The Gift select heads the Gifts page,
+// tip from the GM's Ailments table, the Ailments and Trauma one line across. The Gift chooser heads the Gifts page,
 // not the page's width, the Gift Dice under it as dice with gifts.
 // Each page opens from the rail; the Gifts page shows the Gift from the GM's built tables (not the "not built" hint); a Virtue
 // test and the Gift Dice, clicked, post the system's own chat cards (a natural 1 or 20, forced, wears
 // its chip and hint); the tooltips go and come back
 // with the client setting; the theme select restyles the sheet; the creation-mode wand adds and
-// removes the Creation page; the print page fits its one sheet of paper. A player with Observer
+// removes the Creation page; the print page is two sheets of paper, her Mishaps whole on the second,
+// then her curses and a space for notes. A player with Observer
 // permission sees the sheet with no dice or tests. The Special Abilities above her level are folded
 // away. Her curses fold on the Special page ticks rows of the GM's Curses table, a tick puts the Cursed chip
 // on the Virtues page, and the random curse ticks one and posts its card. A throwaway Princess's load ticks and
@@ -27,8 +28,10 @@
 // read on the parchment and its marks follow the core book's path. A fall to 0 Heart Points posts one
 // Wounded prompt; only her owner rolls it, once; the wound is listed, a Rest ends it, its cross takes it
 // off, and a cross takes the wound it was drawn for; with Damage and Wounds off the prompt has no Roll and
-// none is made. The print page prints her fresh (nothing ticked, Heart Points and uses full), no wider than
-// its paper, a long name fitted; words typed in an open editor survive an outside update's redraw, on her
+// none is made. The print page prints her fresh (nothing ticked, uses full, her Heart Points' Current blank
+// to write in), no wider than its paper, a long name and the level line fitted, the Virtue names bold, only
+// the Special Abilities she has reached, and one Talents section saying where each came from, a Princess
+// with no Gift only her other talents; words typed in an open editor survive an outside update's redraw, on her
 // sheet and an NPC's, and the HP + button keeps the focus through one. Her dice, what spends
 // them and gives them back, damage and Heart Dice help are dev:dice's (e2e-dice.mjs). Settings it changes are
 // put back as they were found. Counts and the system's own markup only.
@@ -600,7 +603,7 @@ try {
     return {
       title: Boolean(t?.querySelector('.pc-gift-title')?.textContent.trim()),
       unbuilt: Boolean(t?.querySelector('.pc-gift-unbuilt')),
-      noSelect: !t?.querySelector('select[name="system.giftChoice.value"]'),
+      noSelect: !t?.querySelector('.pc-gift-select'),
       headFirst: Boolean(head) && t.firstElementChild === head,
       diceNext: Boolean(dice) && head?.nextElementSibling === dice,
       cardsNext: dice?.nextElementSibling?.classList.contains('pc-innate') ?? false,
@@ -628,7 +631,7 @@ try {
     }
   }, id)
   p.check(gifts.title && !gifts.unbuilt, "the Gifts page shows her Gift from the GM's tables", gifts)
-  p.check(gifts.noSelect && gifts.headFirst, "outside creation mode there is no Gift select, and her Gift's name heads the Gifts page", gifts)
+  p.check(gifts.noSelect && gifts.headFirst, "outside creation mode there is no Gift chooser, and her Gift's name heads the Gifts page", gifts)
   p.check(gifts.diceNext && gifts.boxes === gifts.want && gifts.gifts >= gifts.want && gifts.emblem === 1, 'the Gift Dice come right under it: a gift before the title, a d6 for each die she has', gifts)
   p.check(gifts.cardsNext && gifts.cardsSide && gifts.cardNames.every(f => f === '28px'), 'the Innate Abilities come right under the Gift Dice, as cards side by side, their names at 28px', gifts)
   p.check(gifts.kitCards, "her Gift's talents and items follow the Mishaps as cards side by side", gifts.kitCards)
@@ -1320,16 +1323,28 @@ try {
   const chargenParts = await partOrder(`.pc-sheet[id*="${id}"] .window-content`)
   p.check(chargenParts.at(-1) === 'footer' && chargenParts.includes('chargen') && chargenParts.indexOf('chargen') === chargenParts.indexOf('header') + 1,
     'the Creation page, coming on in an open sheet, sits under the head and the foot stays last', chargenParts)
-  // In creation mode the Gift select heads the Gifts page, its name under it, shown whole.
+  // In creation mode the Gift chooser heads the Gifts page, its name under it: Air Bladder's background
+  // box, ported (the user's ask, 2026-12-08): her Gift's name in a box no one types in, a die that rolls
+  // the Gift and a list icon that opens the Gift picker; no select, and nothing it sends with the form.
   await sheet.locator('nav [data-tab="gifts"]').first().click()
   const giftSelect = await until(page, () => {
     const t = document.querySelector('.pc-sheet .pc-tab-gifts.active')
     const choice = t?.querySelector(':scope > .pc-gift-select')
-    if (!choice?.querySelector('select[name="system.giftChoice.value"]')) return null
-    return { first: t.firstElementChild === choice, titleNext: choice.nextElementSibling?.classList.contains('pc-gift-head') ?? false, narrow: choice.querySelector('.pc-gift-choice').getBoundingClientRect().width < t.clientWidth * 0.75 }
+    const box = choice?.querySelector('input.pc-gift-name')
+    if (!box) return null
+    return {
+      first: t.firstElementChild === choice,
+      titleNext: choice.nextElementSibling?.classList.contains('pc-gift-head') ?? false,
+      narrow: choice.querySelector('.pc-gift-choice').getBoundingClientRect().width < t.clientWidth * 0.75,
+      box: box.readOnly && !box.name && box.dataset.action === 'giftPick',
+      whole: box.scrollWidth <= box.clientWidth + 1,
+      die: Boolean(choice.querySelector('button[data-action="chargenRoll"][data-field="gift"]')),
+      list: Boolean(choice.querySelector('button[data-action="giftPick"]')),
+      noSelect: !choice.querySelector('select')
+    }
   }, null, { timeout: 8000 })
-  const giftWidth = await measure('system.giftChoice.value')
-  p.check(Boolean(giftSelect) && giftSelect.first && giftSelect.titleNext && giftSelect.narrow && giftWidth.width >= giftWidth.natural, 'in creation mode the Gift select heads the Gifts page, narrower than the page and shown whole', { giftSelect, giftWidth })
+  p.check(Boolean(giftSelect) && giftSelect.first && giftSelect.titleNext && giftSelect.narrow && giftSelect.box && giftSelect.whole && giftSelect.die && giftSelect.list && giftSelect.noSelect,
+    'in creation mode the Gift chooser heads the Gifts page: a name box shown whole, a die and a list icon, narrower than the page, no select', giftSelect)
   await page.locator('.pc-sheet button[data-action="toggleChargen"]').first().click()
   const done = await until(page, () => !document.querySelector('.pc-sheet .pc-tab-chargen'), null, { timeout: 8000 })
   p.check(creating && done, 'the wand adds the Creation page, and takes it away again', { creating, done })
@@ -1437,38 +1452,100 @@ try {
   p.check(hidden && stayed && shownRow.ok && shownRow.ticked && answered === 'b',
     'the picker with no row shown has Choose off and Enter answers nothing; a row shown again is ticked and Choose answers with it', { hidden, stayed, ...shownRow, answered })
 
-  // The print page, built into a window of its own: one sheet of paper, nothing scrolling past it.
-  const print = await page.evaluate(async (id) => {
+  // The print page, built into a window of its own: two sheets of paper by construction (print.mjs; the
+  // user's ruling, 2026-12-08: on one page the Mishaps were always cut short). Each sheet is 261 mm with
+  // nothing running past it, and page 2 starts on a page of its own (the print rule breaking before it).
+  // Page 1 has no Mishaps and no curses field in its Story column, and the Gift's lines are fitted to
+  // its box, or what is cut is marked. Page 2 has her Mishaps, every row of the GM's table in its order
+  // and none clamped or cut, then her curses section under the field's label, then the Notes space: a
+  // heading and nothing else, no lines and no box. The curses take about a third of the Notes (the grid's
+  // 1fr to 3fr), and the Notes at least 100 mm, or 60 mm when the Mishaps run past 105 mm.
+  const print = await page.evaluate(async ({ id, js }) => {
     const win = window.open('', '_blank')
     if (!win) return { opened: false }
     try {
-      await game.pumpkinCoach.buildPrintPage(win, game.actors.get(id))
-      const box = win.document.querySelector('.sheet')
-      const mm = box ? box.getBoundingClientRect().height * 25.4 / 96 : 0
-      const gift = win.document.querySelector('.gift')
-      const fitted = Boolean(gift?.style.getPropertyValue('--at')) && (gift.scrollHeight <= gift.clientHeight + 1 || gift.classList.contains('clipped'))
-      return { opened: true, mm: Math.round(mm), overflow: box ? box.scrollHeight > box.clientHeight + 1 : true, name: win.document.body.textContent.includes(game.actors.get(id).name), fitted }
+      const a = game.actors.get(id)
+      await game.pumpkinCoach.buildPrintPage(win, a)
+      const d = win.document
+      const L = k => game.i18n.localize(k)
+      const r = el => el.getBoundingClientRect()
+      const mm = el => (el ? Math.round(r(el).height * 25.4 / 96 * 10) / 10 : 0)
+      const flat = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+      const sheets = [...d.querySelectorAll('.sheet')]
+      const [one, two] = sheets
+      const gift = one?.querySelector('.gift')
+      const want = (await import(js)).giftView(a)?.mishaps ?? []
+      const mishaps = two?.querySelector('.mishaps')
+      const rows = [...(mishaps?.querySelectorAll('.mishap') ?? [])]
+      const curses = two?.querySelector('.curses')
+      const notes = two?.querySelector('.notes')
+      const cursesLabel = L('PUMPKINCOACH.Sheet.Story.curses')
+      // The print stylesheet's page break: a rule under @media print that breaks before what comes just before page 2.
+      const breaker = two?.previousElementSibling
+      const turn = Boolean(breaker) && [...d.styleSheets].some(sheet => [...sheet.cssRules].some(rule => rule.media?.mediaText === 'print' &&
+        [...rule.cssRules].some(inner => inner.style?.breakBefore === 'page' && breaker.matches(inner.selectorText))))
+      return {
+        opened: true,
+        name: d.body.textContent.includes(a.name),
+        pages: sheets.length,
+        mm: sheets.map(mm),
+        overflow: sheets.map(s => s.scrollHeight > s.clientHeight + 1),
+        turn,
+        fitted: Boolean(gift?.style.getPropertyValue('--at')) && (gift.scrollHeight <= gift.clientHeight + 1 || gift.classList.contains('clipped')),
+        oneMishaps: Boolean(one?.querySelector('.mishap')) || [...(one?.querySelectorAll('h3') ?? [])].some(h => flat(h) === L('PUMPKINCOACH.Sheet.Mishaps')),
+        mishapsHead: flat(mishaps?.querySelector('h3')) === L('PUMPKINCOACH.Sheet.Mishaps'),
+        rows: rows.length,
+        want: want.length,
+        order: rows.map(el => flat(el.querySelector('.mt b'))).join('|') === want.map(m => m.name).join('|'),
+        whole: rows.every(el => {
+          const text = el.querySelector('.mt')
+          return text && text.scrollHeight <= text.clientHeight + 1 && win.getComputedStyle(text).webkitLineClamp === 'none' && r(el).bottom <= r(mishaps).bottom + 1
+        }),
+        oneCurses: [...(one?.querySelectorAll('.story .k') ?? [])].some(k => flat(k) === cursesLabel),
+        cursesHead: flat(curses?.querySelector('h3')) === cursesLabel,
+        between: Boolean(mishaps && curses && notes) && r(mishaps).bottom <= r(curses).top + 1 && r(curses).bottom <= r(notes).top + 1,
+        ratio: curses && notes ? Math.round(r(curses).height / r(notes).height * 100) / 100 : 0,
+        mishapsMm: mm(mishaps),
+        notesMm: mm(notes),
+        notesBare: Boolean(notes) && notes.children.length === 1 && Boolean(notes.querySelector(':scope > h3')) && flat(notes) === L('PUMPKINCOACH.Print.Notes') &&
+          ['Top', 'Right', 'Bottom', 'Left'].every(side => win.getComputedStyle(notes)[`border${side}Style`] === 'none') && win.getComputedStyle(notes).backgroundImage === 'none'
+      }
     } finally { win.close() }
-  }, id)
+  }, { id, js: systemScript('sheet/gift-view.mjs') })
   p.check(print.opened && print.name, 'the print page opens and names her', print)
-  p.check(print.mm >= 255 && print.mm <= 262 && !print.overflow, 'the print page is one 261 mm sheet and nothing runs past it', { mm: print.mm, overflow: print.overflow })
-  p.check(print.fitted, "the Gift's lines are fitted to its box, or what is cut is marked", { fitted: print.fitted })
+  p.check(print.pages === 2 && print.mm.every(mm => mm >= 255 && mm <= 262) && !print.overflow.some(Boolean) && print.turn,
+    'the print page is two 261 mm sheets, nothing runs past either, and the second starts a page of its own', { pages: print.pages, mm: print.mm, overflow: print.overflow, turn: print.turn })
+  p.check(!print.oneMishaps && print.fitted, "page 1 has no Mishaps, and the Gift's lines are fitted to its box or what is cut is marked", { oneMishaps: print.oneMishaps, fitted: print.fitted })
+  p.check(print.mishapsHead && print.rows === 6 && print.rows === print.want && print.order && print.whole,
+    "page 2's Mishaps are the six rows of the GM's table, in its order, none clamped or cut", { head: print.mishapsHead, rows: print.rows, want: print.want, order: print.order, whole: print.whole })
+  p.check(!print.oneCurses && print.cursesHead && print.between && print.ratio >= 0.25 && print.ratio <= 0.42,
+    "page 1's Story column has no curses field; page 2's curses section comes between the Mishaps and the Notes, about a third of the Notes' height",
+    { oneCurses: print.oneCurses, cursesHead: print.cursesHead, between: print.between, ratio: print.ratio })
+  p.check(print.notesBare && (print.notesMm >= 100 || (print.mishapsMm > 105 && print.notesMm >= 60)),
+    'the Notes space is a heading and empty space, no lines and no box, at least 100 mm tall (60 mm past long Mishaps)', { notesBare: print.notesBare, notesMm: print.notesMm, mishapsMm: print.mishapsMm })
 
   // The print page is one to play from, not her state now (print.mjs, print-layout.mjs; the user,
-  // 2026-12-07; Foundry review #8, where only its height was measured and a page wider than the paper got
-  // through). A throwaway Princess, her things taken out but one with uses below its most, her Heart Dice,
-  // Gift Dice, an Ailment and a Trauma box ticked and her Heart Points below her most. Her page is no wider
-  // than its paper, its one grid column within it; nothing prints ticked; her Heart Points print full, and
-  // the thing's uses; her abilities above her level are greyed and the rest not; the level and Talents
-  // lines are 12.5pt. Then a name of about sixty letters: fitted to its line between 14 and 22pt, the page
-  // no wider.
+  // 2026-12-07 and 2026-12-08; Foundry review #8, where only its height was measured and a page wider than
+  // the paper got through). A throwaway Princess raised to level 2, her things taken out but one with uses
+  // below its most, her Heart Dice, Gift Dice, an Ailment and a Trauma box ticked, her Heart Points below
+  // her most, and her other talents and her curses written. Her pages are no wider than their paper, each
+  // grid column within it; nothing prints ticked; her Heart Points print her maximum and a Current box with
+  // nothing in it, wide enough to write two digits in; the thing's uses print full. Only her two Special
+  // Abilities at or below her level print. The head has no Talents line: the Story column's one Talents
+  // section holds her Gift's talents, under a label naming the Gift and each printed once, then her other
+  // talents. Her curses print at the top of page 2's section. The level line is fitted between 9.5 and
+  // 12.5pt and not cut; the Virtue names are 8.5pt or more, bold, each within its column. Then a name of
+  // about sixty letters: fitted to its line between 14 and 22pt, the pages no wider, the level line whole.
   const printId = await rolledPrincess(p, page, 'printed')
   if (!printId) throw new Error('the generator made no Princess to print')
   const spice = `${PROBE_TAG} Spice tin`
-  const printSetUp = await page.evaluate(async ({ aid, spice }) => {
+  const otherTalents = 'Stacking tin cups'
+  const cursesText = 'Scalded by the copper kettle'
+  const printSetUp = await page.evaluate(async ({ aid, spice, otherTalents, cursesText }) => {
     const a = game.actors.get(aid)
     // The purse's rows are capped: with her own things gone, the probe's thing is surely on the page.
     await a.deleteEmbeddedDocuments('Item', a.items.filter(i => i.type !== 'feature').map(i => i.id))
+    await a.update({ 'system.level.value': 2, 'system.otherTalents': `<p>${otherTalents}</p>`, 'system.cursesWounds': `<p>${cursesText}</p>` }, { pcSilent: true })
     const s = a._source.system
     const first = o => Object.keys(o ?? {})[0]
     const patch = { 'system.hp.max': 6, 'system.hp.value': 3, 'system.ailments.weary': true }
@@ -1476,8 +1553,8 @@ try {
     await a.update(patch, { pcSilent: true })
     await a.createEmbeddedDocuments('Item', [{ name: spice, type: 'item', flags: { 'pumpkin-coach': { uses: { value: 1, max: 4 } } } }], { pcSilent: true })
     // Core's update writes the document's _id into the object it is given: only the system's keys are ticks.
-    return { ticked: Object.keys(patch).filter(k => k.startsWith('system.') && !k.startsWith('system.hp')).length, hp: a.system.hp.value, max: a.system.hp.max, name: a.name }
-  }, { aid: printId, spice })
+    return { ticked: Object.keys(patch).filter(k => k.startsWith('system.') && !k.startsWith('system.hp')).length, hp: a.system.hp.value, max: a.system.hp.max, name: a.name, level: a.system.level.value }
+  }, { aid: printId, spice, otherTalents, cursesText })
   const printRead = () => page.evaluate(async ({ aid, spice, js }) => {
     const win = window.open('', '_blank')
     if (!win) return { opened: false }
@@ -1486,47 +1563,115 @@ try {
       await game.pumpkinCoach.buildPrintPage(win, a)
       const d = win.document
       const cs = el => win.getComputedStyle(el)
-      const box = d.querySelector('.sheet')
-      const h1 = d.querySelector('h1')
-      const level = Number(a.system.level?.value) || 1
-      const special = (await (await import(js)).printContext(a)).gift?.special ?? []
-      const abilities = [...d.querySelectorAll('.gift .ability')].filter(el => el.querySelector('.an .lv'))
+      const pt = el => Math.round(parseFloat(cs(el).fontSize) * 0.75 * 100) / 100
+      const flat = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+      const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      // A talent as a whole phrase: not counted inside a longer word.
+      const count = (text, t) => (t ? (text.match(new RegExp(`(?<![\\p{L}\\p{N}])${esc(t)}(?![\\p{L}\\p{N}])`, 'gu')) ?? []).length : 0)
+      const sheets = [...d.querySelectorAll('.sheet')]
+      const [one, two] = sheets
+      const h1 = one?.querySelector('h1')
+      const line = one?.querySelector('.who .line')
+      const view = (await import(js)).giftView(a)
+      const reached = (view?.special ?? []).filter(s => s.unlocked)
+      const abilities = [...(one?.querySelectorAll('.gift .ability') ?? [])].filter(el => el.querySelector('.an .lv'))
       const row = [...d.querySelectorAll('.purse .item')].find(el => el.querySelector('.nm')?.textContent.trim() === spice)
-      const flat = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? null
+      const hp = one?.querySelector('.strip .cell.hp')
+      const current = hp?.querySelector('.hp-current')
+      const sections = [...(one?.querySelectorAll('.talents') ?? [])]
+      const giftPart = sections[0]?.querySelector('[data-part="gift"]')
+      const otherPart = sections[0]?.querySelector('[data-part="other"]')
+      const talents = view?.talents ?? []
+      const who = flat(one?.querySelector('.who'))
+      const write = two?.querySelector('.curses .write')
+      const cursesHead = two?.querySelector('.curses h3')
       return {
         opened: true,
-        wide: box ? box.scrollWidth > box.clientWidth + 1 : true,
-        column: box ? parseFloat(cs(box).gridTemplateColumns) <= box.clientWidth + 1 : false,
-        namePt: h1 ? Math.round(parseFloat(cs(h1).fontSize) * 0.75 * 100) / 100 : null,
+        wide: !sheets.length || sheets.some(s => s.scrollWidth > s.clientWidth + 1),
+        column: sheets.length === 2 && sheets.every(s => parseFloat(cs(s).gridTemplateColumns) <= s.clientWidth + 1),
+        namePt: h1 ? pt(h1) : null,
+        levelPt: line ? pt(line) : null,
+        levelCut: !line || line.classList.contains('clipped') || line.scrollWidth > line.clientWidth + 1,
+        lines: one?.querySelectorAll('.who .line').length ?? 0,
+        headTalents: who.includes(game.i18n.localize('PUMPKINCOACH.Sheet.Talents')),
+        virtues: [...(one?.querySelectorAll('.virtue .vk') ?? [])].map(el => ({ pt: pt(el), bold: Number(cs(el).fontWeight) >= 700, fits: el.scrollWidth <= el.clientWidth + 1 })),
         on: d.querySelectorAll('.box.on').length,
-        hp: flat(d.querySelector('.strip .cell .val')),
-        uses: flat(row?.querySelectorAll('.num')[1]),
-        abilities: abilities.length === special.length && special.length > 0,
-        locked: abilities.filter(el => el.classList.contains('locked')).length,
-        // Her level as the Gifts page reads it (gift-view.mjs: an ability above it is not unlocked).
-        lockedWant: special.filter(s => !s.unlocked).length,
-        lockedRight: abilities.every((el, i) => el.classList.contains('locked') === (special[i]?.unlocked === false)),
-        grey: abilities.filter(el => el.classList.contains('locked')).every(el => cs(el).color === 'rgb(166, 166, 166)'),
-        plain: abilities.filter(el => !el.classList.contains('locked')).every(el => cs(el).color !== 'rgb(166, 166, 166)'),
-        level,
-        lines: [...d.querySelectorAll('.line')].map(el => Math.round(parseFloat(cs(el).fontSize) * 100) / 100)
+        hpMax: flat(hp?.querySelector('.hp-max')),
+        hpNumbers: flat(hp).match(/\d+/g) ?? [],
+        hpCurrent: current ? flat(current) : null,
+        hpCurrentMm: current ? Math.round(current.getBoundingClientRect().width * 25.4 / 96 * 10) / 10 : 0,
+        uses: flat(row?.querySelectorAll('.num')[1]) || null,
+        level: Number(a.system.level?.value) || 1,
+        printed: abilities.length,
+        reached: reached.length,
+        omitted: (view?.special ?? []).length - reached.length,
+        lvs: abilities.map(el => Number(/\d+/.exec(flat(el.querySelector('.an .lv')))?.[0])),
+        lvWant: reached.map(s => s.level),
+        sections: sections.length,
+        inStory: Boolean(sections[0]?.closest('.side .story')),
+        talents: talents.length,
+        giftLabel: talents.length ? flat(giftPart).startsWith(game.i18n.format('PUMPKINCOACH.Print.TalentsFromGift', { gift: view?.name ?? view?.key ?? '' })) : !giftPart,
+        each: talents.map(t => count(`${who} ${flat(giftPart)}`, t)),
+        other: flat(otherPart),
+        otherLabel: game.i18n.localize('PUMPKINCOACH.Print.TalentsOther'),
+        curses: flat(write),
+        cursesTop: write && cursesHead ? Math.round(write.getBoundingClientRect().top - cursesHead.getBoundingClientRect().bottom) : null
       }
     } finally { win.close() }
-  }, { aid: printId, spice, js: systemScript('sheet/print.mjs') })
+  }, { aid: printId, spice, js: systemScript('sheet/gift-view.mjs') })
   const paper = await printRead()
   p.check(paper.opened && !paper.wide && paper.column && paper.namePt >= 14 && paper.namePt <= 22,
-    'the print page is no wider than its paper, its grid column within it, and her name between 14 and 22pt', paper)
+    'the print pages are no wider than their paper, each grid column within it, and her name between 14 and 22pt', paper)
   p.check(printSetUp.ticked === 4 && printSetUp.hp < printSetUp.max && paper.on === 0, 'with her dice, an Ailment and a Trauma box ticked, the print page prints no box ticked', { ticked: printSetUp.ticked, on: paper.on })
-  p.check(paper.hp === `${printSetUp.max} / ${printSetUp.max}`, 'with her Heart Points below her most, the print page prints them full', { hp: paper.hp, max: printSetUp.max })
+  p.check(paper.hpMax === String(printSetUp.max) && paper.hpCurrent === '' && JSON.stringify(paper.hpNumbers) === JSON.stringify([String(printSetUp.max)]) && paper.hpCurrentMm >= 8,
+    'with her Heart Points below her most, the print page prints her maximum and leaves Current blank, a box wide enough to write two digits in',
+    { hpMax: paper.hpMax, max: printSetUp.max, hpCurrent: paper.hpCurrent, hpNumbers: paper.hpNumbers, hpCurrentMm: paper.hpCurrentMm })
   p.check(paper.uses === '4/4', "a thing's uses print full, though fewer are left", { uses: paper.uses })
-  p.check(paper.abilities && paper.lockedRight && paper.locked === paper.lockedWant && (paper.lockedWant > 0 || paper.level >= 4) && paper.grey && paper.plain,
-    'her Gift abilities above her level print greyed (#a6a6a6), and those at or below it do not', { abilities: paper.abilities, locked: paper.locked, lockedWant: paper.lockedWant, level: paper.level, grey: paper.grey, plain: paper.plain })
-  p.check(paper.lines.length >= 1 && paper.lines.every(px => Math.abs(px - 16.67) < 0.05), 'the level and Talents lines are 12.5pt', paper.lines)
+  p.check(printSetUp.level === 2 && paper.level === 2 && paper.printed === 2 && paper.reached === 2 && paper.lvs.join() === paper.lvWant.join() && paper.lvs.every(n => n <= 2) && paper.omitted > 0,
+    'at level 2 the print page shows exactly her two Special Abilities reached, none above her level',
+    { level: paper.level, printed: paper.printed, reached: paper.reached, omitted: paper.omitted, lvs: paper.lvs, lvWant: paper.lvWant })
+  p.check(paper.lines === 1 && !paper.headTalents, 'the head has no Talents line, only the level line under her name', { lines: paper.lines, headTalents: paper.headTalents })
+  p.check(paper.sections === 1 && paper.inStory && paper.talents > 0 && paper.giftLabel && paper.each.every(n => n === 1) && paper.other.startsWith(paper.otherLabel) && paper.other.endsWith(otherTalents),
+    "the Story column has one Talents section: her Gift's talents under a label naming the Gift, each printed once, then her other talents",
+    { sections: paper.sections, inStory: paper.inStory, talents: paper.talents, giftLabel: paper.giftLabel, each: paper.each, other: paper.other })
+  p.check(paper.curses === cursesText && paper.cursesTop !== null && paper.cursesTop >= 0 && paper.cursesTop < 6, "her curses print at the top of page 2's section", { curses: paper.curses, cursesTop: paper.cursesTop })
+  p.check(paper.levelPt >= 9.5 && paper.levelPt <= 12.5 && !paper.levelCut, 'the level line is fitted between 9.5 and 12.5pt and not cut', { levelPt: paper.levelPt, levelCut: paper.levelCut })
+  p.check(paper.virtues.length === 3 && paper.virtues.every(v => v.pt >= 8.5 && v.bold && v.fits), 'the Virtue names under the rings are 8.5pt or more, bold, and each fits its column', paper.virtues)
   await page.evaluate((aid) => game.actors.get(aid).update({ name: `${game.actors.get(aid).name} Marmalade-Crumpet of the Lower Pantry Shelves` }, { pcSilent: true }), printId)
   const longPaper = await printRead()
   await page.evaluate(({ aid, name }) => game.actors.get(aid).update({ name }, { pcSilent: true }), { aid: printId, name: printSetUp.name })
-  p.check(longPaper.opened && !longPaper.wide && longPaper.column && longPaper.namePt >= 14 && longPaper.namePt <= 22,
-    'with a name of about sixty letters the print page is no wider than its paper, the name fitted between 14 and 22pt', { wide: longPaper.wide, column: longPaper.column, namePt: longPaper.namePt })
+  p.check(longPaper.opened && !longPaper.wide && longPaper.column && longPaper.namePt >= 14 && longPaper.namePt <= 22 && longPaper.levelPt >= 9.5 && !longPaper.levelCut,
+    'with a name of about sixty letters the print pages are no wider than their paper, the name fitted between 14 and 22pt, the level line whole',
+    { wide: longPaper.wide, column: longPaper.column, namePt: longPaper.namePt, levelPt: longPaper.levelPt, levelCut: longPaper.levelCut })
+
+  // A Princess with no Gift (a blank one, nothing rolled): her Talents section holds only her other
+  // talents, and page 2's Mishaps have no rows, only the no-Gift note.
+  const giftless = await page.evaluate(async ({ name, otherTalents }) => {
+    const a = await game.pumpkinCoach.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    await a.update({ 'system.otherTalents': `<p>${otherTalents}</p>` }, { pcSilent: true })
+    const out = { id: a.id, opened: false }
+    const win = window.open('', '_blank')
+    if (!win) return out
+    try {
+      await game.pumpkinCoach.buildPrintPage(win, a)
+      const d = win.document
+      const flat = el => el?.textContent.replace(/\s+/g, ' ').trim() ?? ''
+      const [one, two] = [...d.querySelectorAll('.sheet')]
+      const section = one?.querySelector('.talents')
+      return {
+        ...out,
+        opened: true,
+        parts: [...(section?.querySelectorAll('.part') ?? [])].map(el => el.dataset.part),
+        other: flat(section?.querySelector('[data-part="other"]')),
+        rows: two?.querySelectorAll('.mishaps .mishap').length ?? -1,
+        note: flat(two?.querySelector('.mishaps .note')) === game.i18n.localize('PUMPKINCOACH.Sheet.NoGift')
+      }
+    } finally { win.close() }
+  }, { name: `${PROBE_TAG} giftless`, otherTalents })
+  if (giftless?.id) p.cleanup(() => deleteWithCards(page, giftless.id))
+  p.check(Boolean(giftless?.opened) && giftless.parts.join() === 'other' && giftless.other.endsWith(otherTalents) && giftless.rows === 0 && giftless.note,
+    'a Princess with no Gift prints only her other talents, and her Mishaps say she has no Gift', giftless)
 
   // Typing in an open editor survives a redraw the form did not make (prose-drafts.mjs; Foundry review #8):
   // an editor opened and typed in, never saved, then her Heart Points' most changed by an update from the

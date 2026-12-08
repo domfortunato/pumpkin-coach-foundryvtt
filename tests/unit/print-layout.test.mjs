@@ -1,6 +1,6 @@
 // The print page's arithmetic, over invented values.
 import { expect, test } from 'vitest'
-import { FEATURE_ROWS, GIFT_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, absoluteUrl, capRows, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, portraitOf, splitColumns } from '../../scripts/sheet/print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, LINE_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, portraitOf, splitColumns, talentParts, wholeLines } from '../../scripts/sheet/print-layout.mjs'
 
 test('the page is the A4 and Letter intersection, and the caps are set', () => {
   expect(PAGE).toEqual({ width: 186, height: 261 })
@@ -21,8 +21,19 @@ test('each fit step is no roomier than the one before it', () => {
       for (const key of Object.keys(steps[0])) expect(steps[i][key]).toBeLessThanOrEqual(steps[i - 1][key])
     }
   }
-  expect(GIFT_FIT.at(-1)).toEqual({ intro: 1, items: 1, at: 3, mishap: 1 })
+  expect(GIFT_FIT.at(-1)).toEqual({ intro: 1, items: 1, at: 3 })
   expect(STORY_FIT.at(-1)).toEqual({ story: 3 })
+})
+
+test('the Gift column fits no Mishaps, and its first step gives the abilities more room than one page did', () => {
+  // The Mishaps print whole on page 2: no step sets a line count for them.
+  expect(GIFT_FIT.every(step => !('mishap' in step))).toBe(true)
+  for (const step of GIFT_FIT) expect(Object.keys(step).sort()).toEqual(['at', 'intro', 'items'])
+  // The one-page sheet's roomiest step was 8 lines an ability and 4 for the introduction.
+  expect(GIFT_FIT[0].at).toBeGreaterThan(8)
+  expect(GIFT_FIT[0].intro).toBeGreaterThanOrEqual(4)
+  // Its curses field gone to page 2, the Story column's roomiest step is roomier too.
+  expect(STORY_FIT[0].story).toBeGreaterThan(5)
 })
 
 /** A zone whose content is 20 px a line of `at`, in a box of `room` px. */
@@ -143,6 +154,66 @@ test('a long name steps down to fit its width, never below the smallest size', (
   expect(longer.style.fontSize).toBe('20pt')
   expect(fitLine(line(50))).toBe(NAME_FIT.min)
   expect(fitLine(null)).toBe(null)
+})
+
+test('the level line starts at 12.5pt and steps down to fit, to 9.5pt at the least', () => {
+  expect(LINE_FIT).toEqual({ max: 12.5, min: 9.5 })
+  expect(fitLine(line(300), LINE_FIT)).toBe(12.5)
+  // 15 px a point: 10.5pt is the first size within 160 px (and its pixel of rounding).
+  const longer = line(160)
+  expect(fitLine(longer, LINE_FIT)).toBe(10.5)
+  expect(longer.style.fontSize).toBe('10.5pt')
+  expect(fitLine(line(50), LINE_FIT)).toBe(9.5)
+})
+
+test('the Virtue names start at 9pt and step down to fit their column', () => {
+  expect(VIRTUE_FIT.max).toBe(9)
+  expect(VIRTUE_FIT.min).toBeLessThan(VIRTUE_FIT.max)
+  expect(fitLine(line(200), VIRTUE_FIT)).toBe(9)
+  expect(fitLine(line(120), VIRTUE_FIT)).toBe(8)
+  expect(fitLine(line(10), VIRTUE_FIT)).toBe(VIRTUE_FIT.min)
+})
+
+test('a box holds so many whole lines, a pixel of rounding allowed', () => {
+  expect(wholeLines(60, 15)).toBe(4)
+  expect(wholeLines(59, 15)).toBe(4)
+  expect(wholeLines(58, 15)).toBe(3)
+  expect(wholeLines(14, 15)).toBe(1)
+  expect(wholeLines(0, 15)).toBe(0)
+  expect(wholeLines(-30, 15)).toBe(0)
+  expect(wholeLines(60, 0)).toBe(0)
+  expect(wholeLines(undefined, 15)).toBe(0)
+})
+
+/** A box `room` px tall whose custom properties are kept. */
+const box = room => {
+  const props = {}
+  return { props, clientHeight: room, style: { setProperty: (k, v) => { props[k] = v } } }
+}
+
+test('a text is clamped to the whole lines its box holds, one at the least', () => {
+  const roomy = box(90)
+  expect(clampToBox(roomy, 15)).toBe(6)
+  expect(roomy.props['--lines']).toBe('6')
+  const between = box(50)
+  expect(clampToBox(between, 15)).toBe(3)
+  const squeezed = box(4)
+  expect(clampToBox(squeezed, 15)).toBe(1)
+  expect(squeezed.props['--lines']).toBe('1')
+  expect(clampToBox(null, 15)).toBe(null)
+})
+
+test("the Talents section names each part's source, and leaves out a part with nothing in it", () => {
+  const labels = { gift: 'From the copper kettle', other: 'Besides' }
+  expect(talentParts({ gift: 'ladle tossing, kettle humming and spoon balancing', other: 'tin cup stacking' }, labels)).toEqual([
+    { key: 'gift', label: 'From the copper kettle', text: 'ladle tossing, kettle humming and spoon balancing' },
+    { key: 'other', label: 'Besides', text: 'tin cup stacking' }
+  ])
+  // No Gift, or its talents table not built: only her other talents.
+  expect(talentParts({ gift: '', other: ' tin cup stacking ' }, labels)).toEqual([{ key: 'other', label: 'Besides', text: 'tin cup stacking' }])
+  expect(talentParts({ gift: 'ladle tossing', other: '' }, labels).map(p => p.key)).toEqual(['gift'])
+  expect(talentParts({ gift: '  ', other: null }, labels)).toEqual([])
+  expect(talentParts()).toEqual([])
 })
 
 test("the paper starts a thing's uses full", () => {

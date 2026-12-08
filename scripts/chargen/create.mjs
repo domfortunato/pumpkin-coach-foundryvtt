@@ -9,9 +9,10 @@
  */
 import { orderItems } from './order.mjs'
 import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
-import { realRows, worldServices } from '../rulebook/world-rows.mjs'
+import { realRows } from '../rulebook/world-rows.mjs'
 import { actorData, blankRecord, itemData, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
+import { creationServices } from './gift-switch.mjs'
 import { ALL_TABLES } from './rules.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
@@ -104,7 +105,7 @@ export const createPrincess = async (options = {}) => {
   let actor = null
   let card = null
   try {
-    const { record, steps } = await rollPrincess(worldServices(), { ...options, honorific })
+    const { record, steps } = await rollPrincess(creationServices(), { ...options, honorific })
     const data = { ...actorData(record, strings(), { version: version() }), ...ownership() }
     // The actor and her items in one write: a failure leaves no Princess without her things.
     // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).

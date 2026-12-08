@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **A Gift picker.** In creation mode the Gifts page shows her Gift in a box with a die and a list icon. The box or the icon opens a window of every Gift, grouped by book, each with the first sentence of its introduction; the Gift checked shows its whole introduction beside the list. Choose takes it with its items and talents, and Random rolls it. The generator has the same list icon beside its Gift.
+- **The Game Master can switch a Gift off** with the eye beside it in the picker. Players no longer see it, rolls skip it, and Abundant Gifts offers none of its abilities. A Princess who has it keeps it. One Gift always stays on.
+- **The printed sheet is two pages.** Page 2 has the Mishaps in full, then "My curses, injuries and trauma" with room to write, then space for notes. Page 1's Gift has the room the Mishaps left.
+- **Her talents print in one place**, in the left column: her Gift's talents and her other talents, each saying where they came from.
+- **Heart Points print as her Max and a blank Current**, to write in.
+- **The printed Virtue names are larger and bold.**
+- **The printed sheet leaves out the Special Abilities above her level.**
+- The printed level line shrinks to fit instead of being cut short.
+
 ## 0.4.0 (2026-12-08)
 
 - **Creation rolls dice.** Making a Princess at random, Roll the rest, or rolling her Virtues or Heart Points on the Creation page throws those dice with Dice So Nice, and the card makes the dice sound once. A Princess made at random above level 1 throws each level's dice on its level card too. The table rolls (names, Gift, things) stay silent.

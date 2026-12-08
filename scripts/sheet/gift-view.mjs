@@ -141,7 +141,7 @@ export const giftView = actor => {
     talents: giftTalents(sharedRow(TABLES.giftTalents, n)),
     innate: family('innate'),
     special,
-    /** The Special Abilities above the Princess's level, which the sheet folds away (the print page shows all four). */
+    /** The Special Abilities above the Princess's level, which the sheet folds away (the print page leaves them out). */
     specialLocked: special.filter(s => !s.unlocked),
     mishaps: family('mishaps'),
     built: Boolean(row) || missing.length < Object.keys(GIFT_FAMILIES).length,

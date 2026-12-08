@@ -39,6 +39,8 @@ export const SETTINGS = {
   startLevel: 'start-level',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',
+  /** The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs): their keys, or "#n" by number. */
+  disabledGifts: 'disabled-gifts',
   /**
    * Self-Care Dice: Unlocked (true) or Locked (dashboard's Party page). Unlocked, each player sets her
    * Self-Care Heart Dice, 0 to 5, and unlocking sets every Princess's back to none; locked, nobody

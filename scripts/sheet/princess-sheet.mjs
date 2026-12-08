@@ -7,7 +7,7 @@
  * system's own fields (system-fields.mjs) through the form, and shows a Gift's text from the GM's
  * tables (gift-view.mjs), never from the system itself. Its tooltips (tooltips.mjs) and its pop-out
  * into a browser window of its own (popout.mjs, on core's detach) are each user's own preference;
- * its print button (print.mjs) puts the Princess on one page through the browser's print dialog.
+ * its print button (print.mjs) puts the Princess on two pages through the browser's print dialog.
  * Its creation mode (chargen-mode.mjs) adds a Creation page where each step of the rulebook's
  * character creation is rolled again, picked by hand or taken away.
  */
@@ -21,10 +21,10 @@ import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
-import { applyField, canUseMode, changeGift, chargenView, inMode, pickField, rollRest, setMode } from './chargen-mode.mjs'
+import { applyField, canUseMode, chargenView, inMode, pickField, pickGift, rollRest, setMode } from './chargen-mode.mjs'
 import { canLevel, clearLevelStep, finishLevel, levelView, pendingText, rollLevelStep } from './level-up.mjs'
 import { levelChoices } from '../chargen/level-fields.mjs'
-import { giftRows, giftView } from './gift-view.mjs'
+import { giftView } from './gift-view.mjs'
 import { abilityToShare } from './gift-lookup.mjs'
 import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
@@ -59,7 +59,7 @@ import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
 import { themeOf } from './theme.mjs'
-import { extraRows, giftSelect, giftTitle, loadNote, talentsLine } from './princess-view.mjs'
+import { extraRows, giftTitle, loadNote, talentsLine } from './princess-view.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -156,6 +156,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       toggleChargen: PrincessSheet.#onToggleChargen,
       chargenRoll: PrincessSheet.#onChargenRoll,
       chargenPick: PrincessSheet.#onChargenPick,
+      // Her Gift chosen in the Gift picker (gift-picker.mjs): the Gifts page's name box and list icon.
+      giftPick: PrincessSheet.#onGiftPick,
       chargenClear: PrincessSheet.#onChargenClear,
       chargenRest: PrincessSheet.#onChargenRest,
       levelRoll: PrincessSheet.#onLevelRoll,
@@ -322,7 +324,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       theme,
       themeOptions: THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme })),
       // The GM's Gifts rows that match a system key, and a stored key not among them as itself (princess-view.mjs).
-      giftOptions: giftSelect(giftRows(), source.giftChoice?.value ?? '', L('PUMPKINCOACH.Sheet.NoGift')),
       level,
       // What each Virtue is tested for, from the GM's Virtue Examples table (virtue-view.mjs): the tip and the examples.
       virtues: VIRTUES.map(key => {
@@ -433,6 +434,13 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     bindArmorBox(this)
     // Her curses' ticks have no name: they write through their own handler, never the form.
     bindCurseTicks(this)
+    // The Gift's name box opens the picker on Enter and Space too, as Air Bladder's background box does;
+    // a click is its data-action. Enter must not submit the sheet's form.
+    el.querySelector('.pc-gift-name')?.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      pickGift(this.actor, { from: this })
+    })
     this.#nameWatch?.disconnect()
     this.#nameWatch = watchName(el.querySelector('input.pc-name'))
     this.#more?.disconnect()
@@ -545,8 +553,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /**
-   * In creation mode, a Gift chosen on the Gifts page takes the Gifts row's items and talents with
-   * it, once the form's own update has gone through. Her Self-Care count is held to 0 to 5 and set
+   * Her Self-Care count is held to 0 to 5 and set
    * only while the GM's award is on (a GM always); while it is off, a player may not give back a
    * spent Bonus or Self-Care die by hand (the maintainer's ruling, 2026-12-04: only the award's next
    * turn on resets them). A change dropped here or in _processFormData is drawn back when no update
@@ -554,11 +561,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    */
   async _processSubmitData (event, form, submitData, options) {
     const refused = this.#guardHeartDice(submitData)
-    const before = this.actor._source.system.giftChoice?.value ?? ''
-    const result = await submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), refused)
-    const after = foundry.utils.getProperty(submitData, 'system.giftChoice.value')
-    if (after !== undefined && after !== before && this.#creating) await changeGift(this.actor, after)
-    return result
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), refused)
   }
 
   /** The fold's label over the Special Abilities above her level, in the language's plural form. */
@@ -941,6 +944,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static #onChargenPick (_event, target) {
     return pickField(this.actor, target.dataset.field, { from: this })
+  }
+
+  static #onGiftPick () {
+    return pickGift(this.actor, { from: this })
   }
 
   static #onChargenClear (_event, target) {

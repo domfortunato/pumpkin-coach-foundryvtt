@@ -14,8 +14,10 @@ import { worldServices } from '../rulebook/world-rows.mjs'
 import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom } from '../chargen/fields.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
+import { promptGift } from './gift-picker.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
+import { creationServices } from '../chargen/gift-switch.mjs'
 import { portraitIfDefault } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -100,7 +102,7 @@ const applyFieldNow = async (actor, key, options) => {
   if (!field || !canUseMode(actor)) return null
   const record = recordOf(actor)
   const notes = []
-  const ctx = context(worldServices(), record, { notes })
+  const ctx = context(creationServices(), record, { notes })
   if (options.clear) field.clear(record)
   else await field.roll(ctx, options)
   await commit(actor, record, [key])
@@ -118,7 +120,7 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
     return []
   }
   const notes = []
-  const ctx = context(worldServices(), record, { notes })
+  const ctx = context(creationServices(), record, { notes })
   for (const key of keys) await FIELDS[key].roll(ctx, {})
   await commit(actor, record, keys)
   // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
@@ -131,6 +133,7 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
 export const pickField = async (actor, key, { from } = {}) => {
   const field = FIELDS[key]
   if (!field?.pick || !canUseMode(actor)) return null
+  if (key === 'gift') return pickGift(actor, { from })
   const table = field.tables[0]
   const rows = worldServices().rows(table)
   if (!rows) {
@@ -140,6 +143,22 @@ export const pickField = async (actor, key, { from } = {}) => {
   const choice = await pickRow({ title: F('PUMPKINCOACH.Chargen.Pick.Title', { step: stepLabel(key) }), entries: pickEntries(rows), from })
   if (!choice) return null
   return applyField(actor, key, choice === RANDOM ? {} : parseChoice(choice) ?? {})
+}
+
+/**
+ * Her Gift chosen in the Gift picker (gift-picker.mjs; Air Bladder's background picker, ported, the
+ * user's ask, 2026-12-08), from the Gifts page's name box and list icon and the Creation page's pick:
+ * the Gift chosen is taken with its items and talents, Random rolls the step, and the Gift she has
+ * already changes nothing (as Air Bladder's changeBackground). Null when dismissed or not allowed.
+ */
+export const pickGift = async (actor, { from } = {}) => {
+  if (!canUseMode(actor)) return null
+  const current = recordOf(actor).gift?.n ?? null
+  const choice = await promptGift({ current, from, actor })
+  if (!choice) return null
+  if (choice.random) return applyField(actor, 'gift')
+  if (choice.n === current) return []
+  return applyField(actor, 'gift', { value: choice.n })
 }
 
 /**

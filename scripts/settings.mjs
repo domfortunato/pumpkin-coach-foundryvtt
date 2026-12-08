@@ -15,6 +15,7 @@ import { DEFAULT_RAIL_SIDE, RAIL, placeEveryRail } from './sheet/tab-rail.mjs'
 import { syncTooltips } from './sheet/tooltips.mjs'
 import { redrawOfferCards } from './give/offer.mjs'
 import { MARKET_ID } from './market/market-app.mjs'
+import { GENERATOR_ID } from './chargen/generator-app.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
@@ -136,6 +137,13 @@ export const registerSettings = () => {
     type: Number,
     choices: levelChoices(1),
     default: 1
+  })
+  // The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs; Air Bladder's Warden
+  // eye, the user's ruling, 2026-12-08): a record, set from the picker's eyes, not the settings menu. The
+  // sheets and the generator draw again, so a Gift switched off leaves their lists at once.
+  record(SETTINGS.disabledGifts, Array, [], () => {
+    redrawSheets()
+    foundry.applications.instances.get(GENERATOR_ID)?.render()
   })
   // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
   toggle(SETTINGS.abundantGifts, 'PUMPKINCOACH.Settings.AbundantGifts', 'PUMPKINCOACH.Settings.AbundantGiftsHint', { initial: false, restricted: true, onChange: redrawSheets })

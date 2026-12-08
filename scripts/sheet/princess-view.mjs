@@ -1,6 +1,6 @@
 /**
  * The rules of the Princess sheet's context that need no Foundry (princess-sheet.mjs), pure, so they
- * are tested in Node: each row's extra die, the Gift select, her Gift's title and talents line (the
+ * are tested in Node: each row's extra die, her Gift's title and talents line (the
  * print page's too, print.mjs), and the Purse's encumbrance note. The sheet passes in what is
  * Foundry's: the GM's Gifts rows, the language's words and formats, and core's HTML escaping.
  */
@@ -18,17 +18,6 @@ export const extraRows = (source, system) => Object.fromEntries(['heart', 'gift'
   fromItem: row === 'gift' && !extraFromGift(source, row) && !source.extraDice?.gift && Boolean(system.extraDice?.fromItem),
   give: row === 'gift' && !hasExtra(system, row)
 }]))
-
-/**
- * The Gift select: no Gift (`noneLabel`) first, then the GM's Gifts table rows (`rows`, gift-view.mjs
- * giftRows) that match a system key, under the GM's names, plus the stored key (`current`) by itself
- * when it is not among them (the table not built, or named otherwise).
- */
-export const giftSelect = (rows, current, noneLabel) => {
-  const options = rows.filter(r => r.key).map(r => ({ value: r.key, label: r.name }))
-  if (current && !options.some(o => o.value === current)) options.push({ value: current, label: current })
-  return [{ value: '', label: noneLabel }, ...options]
-}
 
 /** Her Gift's title (gift-view.mjs giftView): the GM's name for it, else its key; '' with none. */
 export const giftTitle = gift => gift?.name ?? gift?.key ?? ''

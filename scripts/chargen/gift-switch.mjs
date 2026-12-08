@@ -1,0 +1,48 @@
+/* global game, ui */
+/**
+ * The Gifts the GM has switched off (Air Bladder's Warden eye on its background picker, ported; the
+ * user's ruling, 2026-12-08). Kept in a world setting, never on the tables, so a rebuild keeps them:
+ * each id a Gift's system key, or "#n" by its number in the Gifts table (chargen/gift-pick.mjs). A Gift
+ * switched off is left off every list a Gift is chosen from, and the rolls roll again when they land
+ * on it (fields.mjs, the Gift step); a Princess who has it keeps it.
+ */
+import { SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
+import { giftRows } from '../sheet/gift-view.mjs'
+import { isGiftOff, toggledOff } from './gift-pick.mjs'
+
+/** The ids of the Gifts switched off. */
+export const switchedOff = () => new Set(game.settings.get(SYSTEM_ID, SETTINGS.disabledGifts) ?? [])
+
+/** Whether a Gift ({ key, n }) is switched off. */
+export const giftIsOff = gift => isGiftOff(switchedOff(), gift)
+
+/** Whether this user may switch Gifts off and on: a GM who may write the world's settings. */
+export const maySwitchGifts = () => mayWriteWorld()
+
+/**
+ * Switch a Gift ({ key, n }) off, or on again. One at a time (Air Bladder's review #34): each toggle
+ * reads the setting only once the one before has written it, so two eyes pressed together cannot each
+ * write a stale list. Switching off the last Gift on is refused with a warning.
+ * @returns {Promise<Set<string>|null>} the ids now off, or null when refused
+ */
+export const toggleGift = gift => {
+  const run = chain.then(() => toggleNow(gift))
+  chain = run.catch(() => {})
+  return run
+}
+let chain = Promise.resolve()
+
+const toggleNow = async gift => {
+  if (!maySwitchGifts()) return null
+  const next = toggledOff(switchedOff(), gift, giftRows().map(r => ({ key: r.key, n: r.n })))
+  if (!next) {
+    ui.notifications.warn('PUMPKINCOACH.GiftPick.LastGift', { localize: true })
+    return null
+  }
+  await game.settings.set(SYSTEM_ID, SETTINGS.disabledGifts, [...next])
+  return next
+}
+
+/** The creation procedure's services (fields.mjs context): the world's tables and dice, and the Gifts switched off. */
+export const creationServices = () => ({ ...worldServices(), giftOff: giftIsOff })

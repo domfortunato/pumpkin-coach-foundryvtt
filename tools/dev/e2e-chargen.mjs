@@ -14,7 +14,10 @@
 // card once (sent with noHook too), and core's Create Actor asks how to make her in the tab that made
 // her only. At a starting level of 2, both ways of making her at random roll her level 2 at once.
 // The creation and level cards carry her Virtues' and Heart Points' rolls, so their dice are thrown
-// with core's dice sound; a step with no such roll carries none. Counts, keys and ranges only.
+// with core's dice sound; a step with no such roll carries none. The Gift picker lists Random and every
+// Gift with its tagline, its panel following the row checked; Choose, Cancel and Random do what they say,
+// in creation mode and in the generator; the GM's eye switches a Gift off, and rolls and the generator
+// then leave it out, the last one never off. Counts, keys and ranges only.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -381,6 +384,180 @@ try {
   }, `${PROBE_TAG} pick`)
   if (picked) p.cleanup(() => deleteWithCards(page, picked.id))
   p.check(picked?.dialog && picked.result === null && picked.same && picked.items === 0, "the picker's Cancel takes nothing: the step stays as it was", picked)
+
+  // The Gift picker's windows, for the three blocks below. `opened(ask)` runs ask and finds the
+  // window it opened as the one that was not in the page before: a picker just answered stays in the page
+  // while it fades out, and a click on it does nothing. `answer(promise, stage, el, out)` awaits a
+  // picker's answer with a cap, so one that never answers fails its check, naming the step, and is
+  // cancelled, rather than stopping the probe.
+  await page.evaluate(() => {
+    const STALL = Symbol('stall')
+    const all = () => [...document.querySelectorAll('.application.pc-gift-pick-dialog')]
+    globalThis.__pcGiftPicker = {
+      opened: async ask => {
+        const old = new Set(all())
+        const asked = ask()
+        const el = await globalThis.__pcUntil(() => all().find(d => !old.has(d) && d.querySelector('input[name="gift"]')) ?? null, 8000)
+        return { asked, el }
+      },
+      answer: async (promise, stage, el, out) => {
+        const got = await Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(STALL), 15000))])
+        if (got !== STALL) return got
+        out.stall ??= stage
+        el?.querySelector('button[data-action="cancel"]')?.click()
+        return undefined
+      }
+    }
+  })
+
+  // The Gift picker (sheet/gift-picker.mjs; Air Bladder's background picker, ported, the user's ask,
+  // 2026-12-08): Random first and checked while she has no Gift, then every Gift of the GM's table under
+  // its book, each with the first sentence of its introduction; the panel follows the row checked; Choose
+  // takes that Gift with its items, Cancel nothing, Random rolls; opened again, her Gift is checked. The
+  // words are compared in the page; only counts and facts are printed.
+  const giftPick = await page.evaluate(async (name) => {
+    const api = game.pumpkinCoach
+    const { opened, answer } = globalThis.__pcGiftPicker
+    const a = await api.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    const open = () => opened(() => api.chargen.pickField(game.actors.get(a.id), 'gift'))
+    const out = { id: a.id }
+    let { asked, el } = await open()
+    if (!el) {
+      out.stall = 'opened'
+      return out
+    }
+    const radios = [...el.querySelectorAll('input[name="gift"]')]
+    const rows = radios.filter(r => r.value !== 'random')
+    out.randomFirst = radios[0]?.value === 'random' && radios[0].checked
+    out.gifts = rows.length
+    out.groups = el.querySelectorAll('.pc-gift-pick-group').length
+    out.taglines = rows.every(r => r.closest('label').querySelector('.pc-gift-pick-tag'))
+    out.eyes = el.querySelectorAll('.pc-gift-pick-eye').length === rows.length
+    const panel = el.querySelector('.pc-gift-pick-desc')
+    const randomText = panel.textContent.trim()
+    const pick = rows[1] ?? rows[0]
+    pick.checked = true
+    pick.dispatchEvent(new Event('change'))
+    const tag = pick.closest('label').querySelector('.pc-gift-pick-tag').textContent.trim()
+    const text = panel.textContent.trim()
+    out.follows = Boolean(text) && text !== randomText && (!tag || text.startsWith(tag))
+    el.querySelector('button[data-action="choose"]').click()
+    const chosen = await answer(asked, 'choose', el, out)
+    let after = game.actors.get(a.id)
+    out.chosen = Number(pick.value)
+    out.took = Array.isArray(chosen) && api.chargen.recordOf(after).gift?.n === out.chosen
+    out.gifted = after.items.filter(i => i.getFlag('pumpkin-coach', 'source') === 'gift').length
+    // Opened again: her Gift is checked; Cancel changes nothing.
+    ;({ asked, el } = await open())
+    out.current = el?.querySelector('input[name="gift"]:checked')?.value === String(out.chosen)
+    const before = JSON.stringify(api.chargen.recordOf(game.actors.get(a.id)))
+    el?.querySelector('button[data-action="cancel"]')?.click()
+    out.cancel = (await answer(asked, 'cancel', el, out)) === null && JSON.stringify(api.chargen.recordOf(game.actors.get(a.id))) === before
+    // Random rolls the step.
+    ;({ asked, el } = await open())
+    const random = el?.querySelector('input[name="gift"][value="random"]')
+    if (random) {
+      random.checked = true
+      random.dispatchEvent(new Event('change'))
+    }
+    el?.querySelector('button[data-action="choose"]')?.click()
+    const rolled = await answer(asked, 'random', el, out)
+    after = game.actors.get(a.id)
+    out.random = Array.isArray(rolled) && rolled.some(s => s.key === 'gift') && api.chargen.recordOf(after).gift?.n >= 1
+    return out
+  }, `${PROBE_TAG} giftpick`)
+  if (giftPick) p.cleanup(() => deleteWithCards(page, giftPick.id))
+  if (giftPick?.stall) await p.shot(page, `gift-picker-${giftPick.stall}`)
+  p.check(!giftPick?.stall, 'the Gift picker answers every time: opened, Choose, Cancel and Random', giftPick && { stall: giftPick.stall ?? null })
+  p.check(giftPick?.randomFirst && giftPick.gifts >= 8 && giftPick.groups >= 1 && giftPick.taglines,
+    'the Gift picker lists Random first, checked, then every Gift under its book with its tagline', giftPick && { gifts: giftPick.gifts, groups: giftPick.groups, randomFirst: giftPick.randomFirst })
+  p.check(giftPick?.follows, "the Gift picker's panel follows the row checked, with that Gift's introduction", giftPick && { follows: giftPick.follows })
+  p.check(giftPick?.eyes, 'the GM sees an eye on every Gift in the picker', giftPick && { eyes: giftPick.eyes })
+  p.check(giftPick?.took && giftPick.gifted >= 1, 'Choose in the Gift picker takes the Gift checked, with its items', giftPick && { took: giftPick.took, gifted: giftPick.gifted })
+  p.check(giftPick?.current && giftPick.cancel, 'opened again the Gift picker has her Gift checked, and Cancel changes nothing', giftPick && { current: giftPick.current, cancel: giftPick.cancel })
+  p.check(giftPick?.random, 'Random in the Gift picker rolls her Gift', giftPick && { random: giftPick.random })
+
+  // The GM switches a Gift off with its eye (Air Bladder's Warden eye, ported; the user's "yes" the same
+  // day): the row greys and its radio is disabled. With every Gift but one switched off, each roll of the
+  // Gift lands on the one left, the generator offers only that one, and its eye is refused (one must stay
+  // on). The setting is put back after.
+  await forceSetting(p, page, 'disabled-gifts', [])
+  const giftSwitch = await page.evaluate(async (name) => {
+    const api = game.pumpkinCoach
+    const offNow = () => game.settings.get('pumpkin-coach', 'disabled-gifts') ?? []
+    const a = await api.createBlankPrincess({ name, sheet: false })
+    if (!a) return null
+    const out = { id: a.id }
+    const { opened, answer } = globalThis.__pcGiftPicker
+    const open = () => opened(() => api.chargen.pickField(game.actors.get(a.id), 'gift'))
+    let { asked, el } = await open()
+    if (!el?.querySelector('.pc-gift-pick-eye')) {
+      out.stall = 'opened'
+      await game.settings.set('pumpkin-coach', 'disabled-gifts', [])
+      return out
+    }
+    const rows = [...el.querySelectorAll('input[name="gift"]')].map(r => r.value).filter(v => v !== 'random').map(Number)
+    const eye = el.querySelector('.pc-gift-pick-eye')
+    eye.click()
+    const switched = await globalThis.__pcUntil(() => (offNow().length === 1 ? true : null), 5000)
+    const row = eye.closest('.pc-gift-pick-row')
+    out.greyed = Boolean(switched) && row.classList.contains('pc-gift-pick-off') && row.querySelector('input').disabled
+    el.querySelector('button[data-action="cancel"]').click()
+    await answer(asked, 'cancel after the eye', el, out)
+    // Every Gift but the last switched off, by number.
+    const left = rows.at(-1)
+    await game.settings.set('pumpkin-coach', 'disabled-gifts', rows.slice(0, -1).map(n => `#${n}`))
+    const got = []
+    for (let i = 0; i < 4; i++) {
+      await api.chargen.applyField(game.actors.get(a.id), 'gift')
+      got.push(api.chargen.recordOf(game.actors.get(a.id)).gift?.n)
+    }
+    out.skips = got.every(n => n === left)
+    // The generator's select offers only the Gift left on.
+    await game.pumpkinCoach.openGenerator()
+    const gen = foundry.applications.instances.get('pumpkin-coach-generator')
+    const offered = [...(gen?.element?.querySelector('select[name="gift"]')?.options ?? [])].map(o => o.value).filter(Boolean)
+    out.generator = offered.length === 1 && Number(offered[0]) === left
+    await gen?.close()
+    // The last Gift on: the GM still sees every Gift, the others greyed; its eye is refused.
+    ;({ asked, el } = await open())
+    out.gmSeesAll = el?.querySelectorAll('input[name="gift"]:not([value="random"])').length === rows.length
+    const before = JSON.stringify(offNow())
+    el?.querySelector(`.pc-gift-pick-eye[data-n="${left}"]`)?.click()
+    await new Promise(resolve => setTimeout(resolve, 400))
+    out.lastKept = JSON.stringify(offNow()) === before && !el?.querySelector(`input[name="gift"][value="${left}"]`)?.disabled
+    el?.querySelector('button[data-action="cancel"]')?.click()
+    await answer(asked, 'cancel with one Gift on', el, out)
+    await game.settings.set('pumpkin-coach', 'disabled-gifts', [])
+    return out
+  }, `${PROBE_TAG} giftswitch`)
+  if (giftSwitch) p.cleanup(() => deleteWithCards(page, giftSwitch.id))
+  if (giftSwitch?.stall) await p.shot(page, `gift-switch-${giftSwitch.stall.replace(/\W+/g, '-')}`)
+  p.check(!giftSwitch?.stall, 'the Gift picker answers every time the GM opens it to switch Gifts off', giftSwitch && { stall: giftSwitch.stall ?? null })
+  p.check(giftSwitch?.greyed, "the GM's eye switches a Gift off: its row greys and can't be checked", giftSwitch && { greyed: giftSwitch.greyed })
+  p.check(giftSwitch?.skips, 'with every Gift but one switched off, the Gift is rolled again until it lands on the one left', giftSwitch && { skips: giftSwitch.skips })
+  p.check(giftSwitch?.generator, "the generator's Gift list leaves out the Gifts switched off", giftSwitch && { generator: giftSwitch.generator })
+  p.check(giftSwitch?.gmSeesAll && giftSwitch.lastKept, 'the GM still sees the Gifts switched off, and the last Gift on cannot be switched off', giftSwitch && { gmSeesAll: giftSwitch.gmSeesAll, lastKept: giftSwitch.lastKept })
+
+  // The generator's list icon opens the Gift picker, and the Gift chosen goes into its select.
+  const genPick = await page.evaluate(async () => {
+    await game.pumpkinCoach.openGenerator()
+    const gen = foundry.applications.instances.get('pumpkin-coach-generator')
+    const form = gen?.element
+    const { el } = await globalThis.__pcGiftPicker.opened(() => form?.querySelector('.pc-gift-pick-open')?.click())
+    if (!el) {
+      await gen?.close()
+      return { opened: false }
+    }
+    const pick = [...el.querySelectorAll('input[name="gift"]')].filter(r => r.value !== 'random').at(-1)
+    pick.checked = true
+    el.querySelector('button[data-action="choose"]').click()
+    const set = await globalThis.__pcUntil(() => (form.querySelector('select[name="gift"]').value === pick.value ? true : null), 5000)
+    await gen.close()
+    return { opened: true, set: Boolean(set) }
+  })
+  p.check(genPick?.opened && genPick.set, "the generator's list icon opens the Gift picker, and the Gift chosen is set in its select", genPick)
   // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and Randomly
   // Generate rolls every step, her name included (a default name is no name).
   const coreMade = await page.evaluate(async () => {

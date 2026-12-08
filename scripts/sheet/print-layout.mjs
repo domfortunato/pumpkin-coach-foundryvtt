@@ -1,10 +1,13 @@
 /**
- * The print page's arithmetic (print.mjs), pure: the page, the row caps, the portrait's fallback,
- * text out of enriched HTML, absolute URLs for a page with no base of its own, and the dice boxes
- * the sheet and the page both draw.
+ * The print pages' arithmetic (print.mjs), pure: the page, the row caps, the line fits, the Talents
+ * section's parts, the portrait's fallback, text out of enriched HTML, absolute URLs for a page with
+ * no base of its own, and the dice boxes the sheet and the page both draw.
  */
 
-/** One fixed page in mm: the A4 and US Letter intersection, so a Princess is one page on either paper. */
+/**
+ * Each of the two fixed pages in mm: the A4 and US Letter intersection, so a Princess is two pages on
+ * either paper (docs/design.md, Printing is a browser print page).
+ */
 export const PAGE = { width: 186, height: 261 }
 /** Rows the purse prints before "+N more" (in two lists side by side), and the features. */
 export const PURSE_ROWS = 14
@@ -15,18 +18,29 @@ export const FEATURE_ROWS = 6
  * How many lines each clamped text of a zone may take, roomiest first (CSS custom properties on the
  * zone). The page tries each in turn and keeps the first whose text fits the zone's fixed box, so a
  * short Gift prints whole and a long one shares its room out; the last step is the tightest.
+ *
+ * The Gift column on page 1 holds the introduction, the items, the Innate Abilities and the Special
+ * Abilities she has reached. Its first steps are roomy because the Mishaps, which shared the column
+ * and were always cut, now print whole on page 2 (the user, 2026-12-08), and the abilities above her
+ * level are no longer printed: the room goes to the abilities she has, so fewer are cut short.
  */
 export const GIFT_FIT = [
-  { intro: 4, items: 3, at: 8, mishap: 3 },
-  { intro: 4, items: 2, at: 7, mishap: 2 },
-  { intro: 3, items: 2, at: 6, mishap: 2 },
-  { intro: 3, items: 2, at: 5, mishap: 2 },
-  { intro: 3, items: 2, at: 5, mishap: 1 },
-  { intro: 2, items: 2, at: 4, mishap: 1 },
-  { intro: 2, items: 1, at: 4, mishap: 1 },
-  { intro: 1, items: 1, at: 3, mishap: 1 }
+  { intro: 5, items: 3, at: 12 },
+  { intro: 4, items: 3, at: 10 },
+  { intro: 4, items: 3, at: 9 },
+  { intro: 4, items: 2, at: 8 },
+  { intro: 4, items: 2, at: 7 },
+  { intro: 3, items: 2, at: 6 },
+  { intro: 3, items: 2, at: 5 },
+  { intro: 2, items: 2, at: 4 },
+  { intro: 2, items: 1, at: 4 },
+  { intro: 1, items: 1, at: 3 }
 ]
-export const STORY_FIT = [{ story: 5 }, { story: 4 }, { story: 3 }]
+/**
+ * The Story column's steps: every field, her appearance and the two parts of the Talents section
+ * take the same count. Its curses field moved to page 2, so a roomier first step can fit.
+ */
+export const STORY_FIT = [{ story: 6 }, { story: 5 }, { story: 4 }, { story: 3 }]
 
 /** The first `cap` rows, and how many were left off. */
 export const capRows = (rows, cap) => {
@@ -59,6 +73,17 @@ export const fitZone = (zone, steps) => {
 
 /** The name's sizes on the print page, in points: the stylesheet's, and the smallest it is fitted down to. */
 export const NAME_FIT = { max: 22, min: 14, step: 0.5 }
+/**
+ * The level line's sizes ("Level N · pronouns · Gift"), in points: 12.5 as the user set it (2026-12-07),
+ * fitted down as the name is, since a long Gift name or long pronouns would otherwise end in an
+ * ellipsis with nothing saying so (the user, 2026-12-08).
+ */
+export const LINE_FIT = { max: 12.5, min: 9.5 }
+/**
+ * The Virtue names' sizes under their rings, in points: larger and bold (the user, 2026-12-08), and
+ * fitted down if a language's longest name would not fit its column, so the head keeps its height.
+ */
+export const VIRTUE_FIT = { max: 9, min: 7 }
 
 /**
  * Fit a one-line text to its box's width (the print page's name; the user, 2026-12-07: a long name had
@@ -76,9 +101,41 @@ export const fitLine = (el, { max, min, step = 0.5 } = NAME_FIT) => {
   return size
 }
 
+/** The whole lines of `linePx` that `px` holds (a pixel's rounding allowed), none below zero. */
+export const wholeLines = (px, linePx) => {
+  const h = Number(px)
+  const line = Number(linePx)
+  if (!(h > 0) || !(line > 0)) return 0
+  return Math.floor((h + 1) / line)
+}
+
+/**
+ * Clamp a text to the whole lines its box holds, as the `--lines` custom property its stylesheet
+ * reads (page 2's curses section: its box is a share of the page, not a count of lines, so a text
+ * longer than it would otherwise be cut through a line). At least one line; the count set.
+ */
+export const clampToBox = (el, linePx) => {
+  if (!el) return null
+  const n = Math.max(1, wholeLines(el.clientHeight, linePx))
+  el.style.setProperty('--lines', String(n))
+  return n
+}
+
+/**
+ * The Talents section's parts (docs/design.md, Printing is a browser print page; the user,
+ * 2026-12-08: the talents in one place, saying where each came from): her Gift's talents, then her
+ * other talents, each `{ key, label, text }`, a part with no text left out. `gift` and `other` are the
+ * texts, `labels` the language's labels for them.
+ */
+export const talentParts = ({ gift = '', other = '' } = {}, labels = {}) => [
+  { key: 'gift', label: labels.gift ?? '', text: String(gift ?? '').trim() },
+  { key: 'other', label: labels.other ?? '', text: String(other ?? '').trim() }
+].filter(part => part.text)
+
 /**
  * A thing's uses as the paper starts them: full. The printed sheet is one to play from, not her state
- * now (the user, 2026-12-07), so its dice, Ailments and Trauma print unticked and her Heart Points full too.
+ * now (the user, 2026-12-07), so its dice, Ailments and Trauma print unticked, and her Heart Points
+ * print her maximum beside a blank Current to write in (the user, 2026-12-08).
  */
 export const fullUses = uses => (uses ? { ...uses, value: uses.max } : null)
 

@@ -1,5 +1,7 @@
-{{!-- The Gifts page (the user's asks, 2026-12-01): in creation mode only, the Gift's select at the top,
-      not the page's width (the Gift is chosen while she is made); her Gift's name and introduction;
+{{!-- The Gifts page (the user's asks, 2026-12-01): in creation mode only, the Gift's chooser at the top,
+      not the page's width (the Gift is chosen while she is made): Air Bladder's background box, ported
+      (the user's ask, 2026-12-08): her Gift's name in a box that opens the Gift picker, a die that rolls
+      the Gift, and a list icon that opens the picker (sheet/gift-picker.mjs); her Gift's name and introduction;
       the Gift Dice right under them, made prominent (a gift before the title, Font Awesome's d6s, a
       spent one hollow, and their roll); the Innate Abilities as cards side by side, so the player sees
       what the dice are for; the Special Abilities; the Mishaps in a closed fold; her talents and items
@@ -9,12 +11,14 @@
 <section class="tab pc-tab pc-tab-gifts {{tab.cssClass}}" data-group="primary" data-tab="gifts">
   {{#if creating}}
   <div class="pc-block pc-gift-select">
-    <label class="pc-select-field pc-gift-choice" data-pc-tip="gift">
+    <div class="pc-select-field pc-gift-choice" data-pc-tip="gift">
       <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Gift"}}</span>
-      <select name="system.giftChoice.value">
-        {{selectOptions giftOptions selected=source.giftChoice.value valueAttr="value" labelAttr="label"}}
-      </select>
-    </label>
+      <div class="pc-gift-pick-field">
+        <input type="text" class="pc-gift-name" value="{{giftTitle}}" placeholder="{{localize 'PUMPKINCOACH.Sheet.NoGift'}}" readonly data-action="giftPick" aria-label="{{localize 'PUMPKINCOACH.Sheet.Gift'}}" aria-haspopup="dialog">
+        <button type="button" class="pc-icon" data-action="chargenRoll" data-field="gift" aria-label="{{localize 'PUMPKINCOACH.GiftPick.Roll'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.GiftPick.Roll'}}"><i class="fa-solid fa-dice-d20" inert></i></button>
+        <button type="button" class="pc-icon" data-action="giftPick" aria-label="{{localize 'PUMPKINCOACH.GiftPick.Open'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.GiftPick.Open'}}"><i class="fa-solid fa-list-ul" inert></i></button>
+      </div>
+    </div>
   </div>
   {{/if}}
   {{#if gift}}

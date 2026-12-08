@@ -394,6 +394,23 @@
       "HowRoll": "Randomly Generate",
       "HowHand": "Choose results"
     },
+    "GiftPick": {
+      "Title": "Choose a Gift",
+      "Open": "Choose from the Gifts, each with its introduction",
+      "Roll": "Roll her Gift",
+      "Choose": "Choose",
+      "Random": "Random",
+      "RandomHint": "Rolls on the Gifts table.",
+      "NoIntro": "The Gifts table has no introduction for this Gift.",
+      "SwitchOff": "Switch this Gift off: players can't choose it, and rolls skip it",
+      "SwitchOn": "Switch this Gift on again",
+      "LastGift": "At least one Gift must stay on.",
+      "Book": {
+        "core": "Core Rulebook",
+        "dragon": "The Princess and the Dragon",
+        "bog": "Bog Wisdom"
+      }
+    },
     "Sheet": {
       "Label": "Princess sheet",
       "PopOut": "Pop the sheet out into a window of its own",
@@ -676,7 +693,12 @@
       "Blocked": "The browser did not allow the print page. Allow pop-ups from this site and try again.",
       "More": "+{n} more",
       "Clipped": "Text cut short here is whole on the sheet.",
-      "Footer": "Printed from Foundry Virtual Tabletop with {system} {version}"
+      "Footer": "Printed from Foundry Virtual Tabletop with {system} {version}",
+      "TalentsFromGift": "From her Gift ({gift})",
+      "TalentsOther": "Her other talents",
+      "HpMax": "Max",
+      "HpCurrent": "Current",
+      "Notes": "Notes"
     },
     "Macro": {
       "AskTitle": "A macro for {weapon}",

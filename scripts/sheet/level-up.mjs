@@ -12,6 +12,7 @@ import { foundryRoll } from '../rulebook/world-rows.mjs'
 import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollLevels, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { chargenEnabled } from '../chargen/create.mjs'
+import { giftIsOff } from '../chargen/gift-switch.mjs'
 import { serial } from '../serial.mjs'
 import { inMode } from './chargen-mode.mjs'
 import { giftList, giftNameOf, ownGift, specialAbility } from './gift-view.mjs'
@@ -98,11 +99,16 @@ const writeStep = (actor, level, key, result, patch) => actor.update({
   [`flags.${FLAG_SCOPE}.levelUp.steps.${level}.${key}`]: result
 }, SILENT())
 
-/** The abilities she may take now, each with its name and text, her own first. */
+/**
+ * The abilities she may take now, each with its name and text, her own first. Under Abundant Gifts, a
+ * Gift the GM switched off offers none (chargen/gift-switch.mjs; the recommendation taken with the plan,
+ * 2026-12-08): the GM took it off the table. Her own Gift's is offered whatever.
+ */
 export const abilityOptions = actor => {
   const level = pendingLevel(actor)
   if (level == null) return []
-  return abilityChoices({ abilities: abilitiesOf(actor), own: ownGift(actor), gifts: giftList(), level, abundant: abundantGifts() })
+  const gifts = giftList().filter(g => !giftIsOff({ key: g.key, n: g.row }))
+  return abilityChoices({ abilities: abilitiesOf(actor), own: ownGift(actor), gifts, level, abundant: abundantGifts() })
     .map(c => ({ ...c, view: abilityView(actor, c) }))
 }
 

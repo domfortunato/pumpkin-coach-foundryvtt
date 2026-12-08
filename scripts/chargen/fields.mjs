@@ -86,23 +86,43 @@ const wanted = value => {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
+/** How many times a roll is made again when it lands on a row the GM switched off (ctx.take's `skip`). */
+export const SKIP_TRIES = 20
+
 /**
- * The procedure's context over the services (roll, draw, rows, random; see princess.mjs): the
+ * The procedure's context over the services (roll, draw, rows, random, and the optional giftOff, a
+ * Gift the GM switched off: chargen/gift-switch.mjs; see princess.mjs): the
  * record being filled, the steps taken (for the card), the notes of what was skipped, and the
  * helpers the fields roll with. By default the notes are the record's own.
  */
-export const context = ({ roll, draw, rows, random }, record, { steps = [], notes = record.notes } = {}) => {
-  const ctx = { record, steps, notes, draw, rows, random }
+export const context = ({ roll, draw, rows, random, giftOff = () => false }, record, { steps = [], notes = record.notes } = {}) => {
+  const ctx = { record, steps, notes, draw, rows, random, giftOff }
   ctx.note = (key, table) => notes.push({ key, table })
-  /** Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is not there. */
-  ctx.take = async (key, table, value) => {
+  /**
+   * Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is
+   * not there. A drawn row that `skip` refuses (a Gift the GM switched off, gift-switch.mjs) is rolled
+   * again, as Air Bladder's pool leaves out a background switched off; past SKIP_TRIES, a row it lets
+   * through is taken at random, and the step shows no roll. A row taken by `value` is never refused.
+   */
+  ctx.take = async (key, table, value, { skip } = {}) => {
     const given = wanted(value)
-    const row = await draw(table, { value: given })
+    let row = await draw(table, { value: given })
+    let rolled = given == null
+    if (row && rolled && skip) {
+      for (let i = 0; i < SKIP_TRIES && skip(row); i++) row = (await draw(table, {})) ?? row
+      if (skip(row)) {
+        const open = ((await rows(table)) ?? []).filter(r => !skip(r))
+        if (open.length) {
+          row = (await draw(table, { value: open[random(open.length)].range[0] })) ?? row
+          rolled = false
+        }
+      }
+    }
     if (!row) {
       ctx.note(key, table)
       return null
     }
-    steps.push({ key, table, roll: given == null ? row.total : null, text: row.name })
+    steps.push({ key, table, roll: rolled ? row.total : null, text: row.name })
     return row
   }
   /** A row that offers two choices: the one at `offer`, else one at random; the step shows both. */
@@ -216,7 +236,7 @@ export const FIELDS = {
     itemSource: 'gift',
     roll: async (ctx, { value } = {}) => {
       const { record } = ctx
-      const row = await ctx.take('gift', TABLES.gift, value)
+      const row = await ctx.take('gift', TABLES.gift, value, { skip: r => ctx.giftOff({ key: giftKeyFor(r.name), n: r.range?.[0] ?? null }) })
       record.gift = null
       dropItems(record, 'gift')
       if (!row) return

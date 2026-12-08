@@ -441,8 +441,10 @@ change and the content policy, which every note here assumes ("see Content polic
   publisher's Compatible logo, which did not read at that size and now heads the welcome (the
   user's asks, 2026-12-01), a button that opens the
   module's welcome for anyone (`openWelcome`, `data-always-live`; the user's ask, 2026-12-01); **the Gifts page** (the user's
-  asks, 2026-12-01): the Gift select at its top **in creation mode only** (the Gift is chosen
-  while she is made; outside the mode one line says how: the wand, or ask the GM), then her
+  asks, 2026-12-01): the Gift's chooser at its top **in creation mode only** (the Gift is chosen
+  while she is made; outside the mode one line says how: the wand, or ask the GM): since 2026-12-08
+  Air Bladder's background box, a name box that opens the Gift picker, a die that rolls the Gift and
+  a list icon that opens the picker (see "The Gift picker"), in place of a select, then her
   Gift's name and introduction, the Gift Dice right under them, then **the Innate Abilities as
   cards side by side** (`.pc-innate-cards`, two columns, each name at 28px), so a player sees what the dice are for,
   then the Special Abilities (each "Level N" and name at 28px, as the cards'), then **the Mishaps in a closed fold** (`details[data-sync]`, its
@@ -997,7 +999,7 @@ change and the content policy, which every note here assumes ("see Content polic
   height. Its die has no `pc-portrait-roll` class, which names the head's alone.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
-  render; the print page still shows all four, the locked ones grey.
+  render; the print page leaves them out (the user's ruling, 2026-12-08).
 - **The change log** (user, 2026-11-30, Air Bladder's ported; `scripts/changelog/`): a change a user
   makes to a Princess (Heart Points and their maximum, the Virtues, Armor, Level, the Ailment,
   Trauma, Heart Dice and Gift Dice ticks, things added or taken away, a thing's quantity or name;
@@ -1256,25 +1258,56 @@ change and the content policy, which every note here assumes ("see Content polic
   core's settings window builds `new type()` for a menu, which for a window with a fixed id would
   replace an open import (its tables read, not built) with a blank one. The menus' type is a
   launcher that is never drawn and calls the window's own `open()`.
-- **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): one fixed
-  186 × 261 mm page, the A4 and US Letter intersection, written into a window opened synchronously
-  in the click (a popup blocker allows `window.open` only inside the gesture) from the sheet's own
-  browser window, then handed to the browser's print dialog. Every zone has a fixed height in px,
-  so the page count never depends on the machine's fonts; a text that was cut is marked and the
-  foot says so. **Inside the Gift and the Story, the lines each text may take are fitted** (user
-  request, 2026-12-01: "give the Gift more room"; `fitZone` with `GIFT_FIT` / `STORY_FIT` in
-  `print-layout.mjs`): roomiest first, the first step whose text fits the zone's box is kept, so a
-  short Gift prints whole and a long one shares its room; the zones themselves stay fixed. The portrait falls back to the prototype token's picture when it is Foundry's blank
-  one. Nothing secret prints (enriched without secrets); a viewer with Limited permission has no
-  print button and the action refuses. The Gift's text is the GM's tables', as on the sheet.
+- **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): two
+  fixed 186 × 261 mm pages, the A4 and US Letter intersection, written into a window opened
+  synchronously in the click (a popup blocker allows `window.open` only inside the gesture) from the
+  sheet's own browser window, then handed to the browser's print dialog. **Two pages by
+  construction** (the user's ruling, 2026-12-08, which replaced one page: on one page her Mishaps
+  were always cut short, and Perils & Princesses needs a two-page sheet). Page 1 is her sheet; page 2
+  starts a page of its own (`break-before: page` on a spacer before it, which also gives it the 10 mm
+  top that page 1 takes from the body's padding, since a margin at a break may be truncated; on
+  screen the spacer is the gap between the two pages, stacked). Every zone has a fixed height, or a
+  fixed share of its page, so the page count never depends on the machine's fonts; a text that was
+  cut is marked, on either page, and page 1's foot says so. **Inside the Gift and the Story, the
+  lines each text may take are fitted** (user request, 2026-12-01: "give the Gift more room";
+  `fitZone` with `GIFT_FIT` / `STORY_FIT` in `print-layout.mjs`): roomiest first, the first step
+  whose text fits the zone's box is kept, so a short Gift prints whole and a long one shares its
+  room; the zones themselves stay fixed. With the Mishaps on page 2 and the curses field gone from
+  the Story column, both start roomier, so the room goes to the abilities and the Story fields.
+  The portrait falls back to the prototype token's picture when it is Foundry's blank one. Nothing
+  secret prints (enriched without secrets); a viewer with Limited permission has no print button and
+  the action refuses. The Gift's text is the GM's tables', as on the sheet.
+  **Page 2** is a grid as page 1 is: a one-line head (her name and her Gift's, small in the heading
+  face, so a loose page still says whose it is); her Mishaps under page 1's Mishaps heading, every
+  row whole with no line clamp, sized to their content; her curses, injuries and trauma, moved from
+  page 1's Story column (the user, 2026-12-08), in a section headed with the field's label, her text
+  at its top and the rest space to write in, clamped to the whole lines its share holds and marked
+  when cut (`clampToBox`); then Notes, a heading and empty space to the foot, with no ruled lines and
+  no box (the user's words: a space, not lines; a Princess has no notes field, so nothing prints
+  there). The curses take `1fr` to the Notes' `3fr`, about a third. The foot is page 1's line
+  without the word about cut text. With no Gift, or her Mishaps table not built, the Mishaps show the
+  notes page 1 showed for them. **Her talents are in one place, each part saying where its talents
+  came from** (the user, 2026-12-08: page 1 listed them twice, in the head and the Story column): the
+  head has no Talents line, and the Story column's last field is one Talents section (`talentParts`)
+  of two parts, labelled `Print.TalentsFromGift` (her Gift's talents from the GM's Gift Talents
+  table, as the sheet shows them, `talentsLine`) and `Print.TalentsOther` (her `otherTalents` text).
+  A part with nothing in it is left out, so a Princess with no Gift shows only her other talents. It
+  is fitted with the rest of the Story column.
   **The page is one to play from on paper, not a record of her state now** (the user, 2026-12-07:
   someone may run their Princess from the sheet instead of the table): her dice, Ailments and Trauma
-  print unticked, and her Heart Points and her things' uses full. **The page has one column no wider
-  than itself** (`grid-template-columns: minmax(0, 1fr)`): the implicit column grew to a long name's
-  width and the paper cut off the page's right side. The name is fitted to its width instead
-  (`fitLine`, 22 pt down to 14 pt, then its ellipsis), and the level and Talents lines are larger,
-  12.5 pt (the user's ask, the same day). The abilities above her level print in a lighter grey
-  (`#a6a6a6`): the old `#888` read as black on paper.
+  print unticked and her things' uses full. Her Heart Points print as Max, her maximum, beside
+  Current, an empty box to write in (the user's ruling, 2026-12-08, which replaced printing them
+  full). **Only the Special Abilities she has reached print** (the user's ruling, 2026-12-08, which
+  replaced all four with those above her level in grey): their room goes to the ones she has,
+  through `GIFT_FIT`, and a Gift whose table is not built still shows the not-built note. **The page
+  has one column no wider than itself** (`grid-template-columns: minmax(0, 1fr)`): the implicit
+  column grew to a long name's width and the paper cut off the page's right side. The name is fitted
+  to its width instead (`fitLine`, 22 pt down to 14 pt, then its ellipsis). The level line is larger,
+  12.5 pt (the user's ask, the same day), and fitted the same way (2026-12-08; `LINE_FIT`, down to
+  9.5 pt, then marked), since a long Gift name or long pronouns would end it in an ellipsis nothing
+  marked. **The Virtue names under the rings are larger, bold and black** (the user's ask,
+  2026-12-08): 9 pt, fitted down to 7 pt within their 64 px columns (`VIRTUE_FIT`), so a longer
+  translation keeps the head's height.
 - **Creation is one path, and the record is its truth** (2026-11-30; `scripts/chargen/fields.mjs`):
   every step of the book's character creation is a field that knows its tables, how it rolls, what
   it writes on the actor and which items are its. The generator runs every field in the book's
@@ -2116,10 +2149,41 @@ it keeps its uses and gets no attack; with its uses turned off it is a weapon ag
 **Create a Princess**, at the foot of the Actors sidebar for the GM (and for players when the
 `player-chargen` setting is on and core lets their role create actors; the `chargen` setting is the
 feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
-(blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table) and whether to
-open the sheet; `api.createPrincess(options)` does the same without the window. The window keeps
+(blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table, chosen in its
+select or in the Gift picker its list icon opens) and whether to open the sheet;
+`api.createPrincess(options)` does the same without the window. The window keeps
 what was typed and picked when it is drawn again, as opening it again while open does to show tables
 built since (Foundry review #8).
+
+**The Gift picker** (the user's ask, 2026-12-08: see each Gift's description while choosing it;
+`sheet/gift-picker.mjs`, its rules pure in `chargen/gift-pick.mjs`): **Air Bladder's background
+picker, ported whole** (`promptBackground`; Base Knavery's career picker lists names only). A DialogV2
+of two columns: on the left a list of radio rows, Random first, then the GM's Gifts grouped under the
+book each comes from (core, then the supplements, as Air Bladder groups by archetype), each row the
+Gift's name and a tagline, the first sentence of its introduction; on the right a panel that follows
+the row checked, arrow keys too, holding **the Gift's introduction only** (the user's answer, the same
+day). Air Bladder's rules come with it: the group opens with a row checked (her Gift, else Random: a
+radio group with none checked draws its circles invisible in core's styles), the buttons answer at once
+and a wrapped `close()` covers X and Escape behind a guard, and the answer is read from the Gifts the
+picker was built from (`pickedGift`), never from the form's value. The panel's words go in as text. It
+opens from the Gifts page's name box (a click, Enter or Space) and list icon, the Creation page's pick
+on the Gift step, and the generator's list icon; on the sheet it opens beside it, in a popped-out
+sheet's window. Left out of the port: Air Bladder's guide link for custom backgrounds (there are no
+custom Gifts), its translation overlay and secret blocks (the GM's tables are in the GM's words and
+hold no secrets) and its one-column Barebones layout (every Gift has an introduction).
+
+**The GM may switch a Gift off** (Air Bladder's Warden eye, the user's "yes", 2026-12-08;
+`chargen/gift-switch.mjs`): an eye on each row, for a GM who may write the world's settings. A Gift
+switched off is greyed and struck through, its radio disabled (a check on it goes to Random); the ids
+are kept in the world setting `disabled-gifts` (config: false), each a Gift's system key or "#n" by its
+number, never on the tables, so a rebuild keeps them. Toggles run one at a time, so two eyes pressed
+together cannot write a stale list, and the last Gift on cannot be switched off. **A player never
+sees a Gift switched off**: it is left out of the picker and the generator's select. **Rolls skip
+it**: the Gift step (in creation mode, Roll the rest, the generator) rolls again when it lands on one
+(`fields.mjs` `ctx.take`'s `skip`, `SKIP_TRIES` times, then a Gift still on at random, the step
+showing no roll); a row taken by number is never refused. **Abundant Gifts offers no ability of a
+Gift switched off** (`level-up.mjs abilityOptions`; the plan's recommendation, taken at approval).
+A Princess who has the Gift keeps it, its abilities and its items.
 
 The procedure (`princess.mjs`) follows the book's four steps in order, and is pure: it takes `roll`,
 `draw`, `rows` and `random` services, so the tests run it on fakes and invented tables, and Foundry
@@ -2186,13 +2250,13 @@ pronouns, then her appearance; the foot of every page the theme (`princessTheme`
 `data-theme` on the sheet with one accent variable each, labelled Pink, Purple, Green and Gold, the
 user's words, 2026-12-02: no adjectives; Market gold was dropped the same day and brought back,
 darker, `#c09a4a` in place of the washed-out `#cec58e`) and a pumpkin in its accent; the
-Gift (a select of the GM's Gifts rows that match a system key, under the GM's names; a stored key
-not among them is offered as itself) is on the Gifts page; the d20/d6/d4 buttons are the
+Gift (its name box, die and list icon, the Gift picker's way in; see "The Gift picker") is on the
+Gifts page; the d20/d6/d4 buttons are the
 dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (only the dice
 she has, since 2026-12-03: The extra die, and Heart Dice from three sources). Virtues: the
 three Virtues in rings with a banner each that runs the test, Heart Points, Armor, then the
 Ailments (each with its tip from the GM's Ailments table) and Trauma on one line. Story: six `<prose-mirror>` editors under the headings the
-fields are named for (see the upstream quirk above). Gifts: the Gift select (in creation mode only), the Gift's name and introduction, the Gift Dice and
+fields are named for (see the upstream quirk above). Gifts: the Gift's chooser (in creation mode only), the Gift's name and introduction, the Gift Dice and
 their roll, the Innate Abilities as cards, Special Abilities (one per level, those above the
 Princess's level folded away), the Mishaps table in a closed fold, its talents and items, and the
 other-talents editor. Purse:
@@ -2235,9 +2299,11 @@ the sheet makes wears the Princess's theme"), led by the page's own rail glyph (
 rules scoped to `.pc-tab-chargen` and `.pc-tab-levelup`, so hints elsewhere keep their italics. Each
 apply rolls the field into the record (`fields.mjs`), writes the record and the field's patch in
 one update, replaces the actor's items whose `source` is the field's (the new ones created
-first), warns of a skipped table and whispers a card of the steps. A Gift chosen in the head of
-the sheet while the mode is on swaps the Gift's items and talents (`_processSubmitData`); a key
-the GM's Gifts table has no row for keeps the key and only takes the old items away. A Princess
+first), warns of a skipped table and whispers a card of the steps. A Gift chosen in the Gift picker
+while the mode is on (`chargen-mode.mjs pickGift`, from the Gifts page and the Creation page's pick)
+takes that row of the Gifts table with its items and talents, Random rolls the step, and her own Gift
+changes nothing. `changeGift(actor, key)` stays in the API for a key: a key the GM's Gifts table has
+no row for keeps the key and only takes the old items away. A Princess
 with no record (made by hand, or before the mode) gets a blank one that keeps her name as its
 first name, so a roll of the realm adds to it and only a roll of the first name replaces it. The `sheet-popout`
 client setting (`popout.mjs`) calls `detachWindow()` from `_onFirstRender` without awaiting it (the
@@ -2253,17 +2319,20 @@ scripts name is a string (a key naming a group showed on the sheet as the key it
 The print page (`print.mjs`, `templates/print/princess-print.hbs`) is self-contained HTML, styles
 inline and URLs absolute (`absoluteUrl`: a URL of its own passes through, a path goes through
 `foundry.utils.getRoute` and the origin), ink on white with no fills, the system's heading font by
-URL as its art is. Its grid, top to bottom: the head (round portrait, name, "Level N · pronouns ·
-Gift", the Gift's talents, the three Virtues in rings), a strip (Heart Points, Armor, Heart Dice,
-Gift Dice, Ailments, Trauma as tick boxes), a narrow left column (64 mm) of the Story fields and
-appearance (3 to 5 lines each, fitted) over the features (6 rows), beside the Gift (introduction,
-items, Innate, Special with the locked ones grey, Mishaps; line counts fitted from the roomiest
-step down, see Design decisions), the purse in two lists of 7 side by side (14 rows then "+N
-more", the slots carried), and a foot with the system's line. `buildPrintPage(win, actor)` writes
-and settles the page (fonts and portrait awaited, three seconds at most, then the Gift and the Story
-fitted and `markClipped`) without printing, so a check can measure
-it; `printPrincess` opens the window in the click, builds and prints. A browser check measures the
-`.sheet` box against its content: it is 261 mm tall and nothing scrolls past it.
+URL as its art is. Two `.sheet` boxes, the second `.page2`. Page 1's grid, top to bottom: the head
+(round portrait, name, "Level N · pronouns · Gift", the three Virtues in rings, their names bold), a
+strip (Heart Points as Max and a blank Current, Armor, Heart Dice, Gift Dice, Ailments, Trauma as
+tick boxes), a narrow left column (64 mm) of the Story fields but the curses, appearance and the
+Talents section (3 to 6 lines each, fitted) over the features (6 rows), beside the Gift
+(introduction, items, Innate, the Special Abilities she has reached; line counts fitted from the
+roomiest step down, see Design decisions), the purse in two lists of 7 side by side (14 rows then
+"+N more", the slots carried), and a foot with the system's line. Page 2's: a one-line head, the
+Mishaps, the curses section and Notes (`1fr` to `3fr`), and the same foot. `buildPrintPage(win,
+actor)` writes and settles the pages (fonts and portrait awaited, three seconds at most, then the
+name, the level line and the Virtue names fitted, the Gift and the Story fitted, the curses
+clamped and `markClipped`) without printing, so a check can measure them; `printPrincess` opens the
+window in the click, builds and prints. A browser check measures each `.sheet` box against its
+content: each is 261 mm tall and nothing scrolls past it.
 
 **Focus after a step** (Foundry review #8): the Heart Points and Armor steps, the shield's box, the
 Purse's − and + and the curse ticks have ids built from core's `rootId`, unique per sheet and row,

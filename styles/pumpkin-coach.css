@@ -38,6 +38,8 @@
 /* ---- The Create a Princess window (scripts/chargen/generator-app.mjs) ---- */
 .pc-chargen .window-content { padding: 8px 12px; }
 .pc-chargen .pc-body { display: flex; flex-direction: column; gap: 8px; }
+/* The Gift picker's list icon beside the Gift select (scripts/sheet/gift-picker.mjs). */
+.pc-chargen .pc-gift-pick-open { flex: 0 0 auto; width: auto; padding: 0 8px; }
 .pc-chargen .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
 .pc-chargen .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
 .pc-chargen .pc-tools { display: flex; align-items: center; gap: 6px; }
@@ -71,6 +73,25 @@
 .pc-pick-dialog .pc-pick-label { font-weight: bold; }
 .pc-pick-dialog .pc-pick-random .pc-pick-label { font-style: italic; font-weight: normal; }
 .pc-pick-dialog .pc-pick-hint { font-size: var(--font-size-11); color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- The Gift picker (scripts/sheet/gift-picker.mjs): Air Bladder's background picker, ported ----
+   Its `.bg-pick-*` rules under this system's names (the user's ask, 2026-12-08): the list and the
+   introduction of the Gift checked side by side, the books as small-caps headings, a Gift the GM
+   switched off greyed and struck through with a slashed eye. */
+.pc-gift-pick-dialog .pc-gift-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pc-gift-pick-dialog .pc-gift-pick-list { max-height: 380px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 4px; padding: 4px; }
+.pc-gift-pick-dialog .pc-gift-pick-group { font-variant: small-caps; font-weight: bold; color: var(--color-text-subtle); margin: 6px 4px 2px; border-bottom: 1px solid var(--color-border); }
+.pc-gift-pick-dialog .pc-gift-pick-row { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 6px; padding: 3px 4px; border-radius: 3px; cursor: pointer; }
+.pc-gift-pick-dialog .pc-gift-pick-row:hover { background: var(--color-cool-5, rgba(128, 128, 128, 0.15)); }
+.pc-gift-pick-dialog .pc-gift-pick-row input[type="radio"] { grid-column: 1; grid-row: 1 / 3; }
+.pc-gift-pick-dialog .pc-gift-pick-name { grid-column: 2; font-weight: bold; }
+.pc-gift-pick-dialog .pc-gift-pick-tag { grid-column: 2; font-size: 12px; color: var(--color-text-subtle); }
+.pc-gift-pick-dialog .pc-gift-pick-eye { grid-column: 3; grid-row: 1 / 3; align-self: center; width: auto; background: transparent; border: none; padding: 0 4px; color: var(--color-text-subtle); cursor: pointer; line-height: 1; }
+.pc-gift-pick-dialog .pc-gift-pick-eye:hover { color: inherit; }
+.pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-name, .pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-tag { opacity: 0.45; }
+.pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-name { text-decoration: line-through; }
+.pc-gift-pick-dialog .pc-gift-pick-desc { font-size: 13px; overflow-y: auto; max-height: 380px; padding-right: 4px; }
+.pc-gift-pick-dialog .pc-gift-pick-desc p { margin: 0 0 6px; }
 
 /* ---- Links on the light windows ---- */
 /* Core draws every link in its orange accent, about 1.6:1 on the parchment (the user, 2026-12-07: it

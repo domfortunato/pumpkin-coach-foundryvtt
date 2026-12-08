@@ -1,10 +1,14 @@
 <!DOCTYPE html>
-{{!-- The printable Princess sheet (scripts/sheet/print.mjs): one fixed 186 × 261 mm box, the A4 and
-      Letter intersection, so she is one page on either paper by construction. Self-contained: styles
-      inline, URLs absolute; ink on white, no fills (print dialogs ship with backgrounds off). Every
-      zone has a fixed height in px, so the page count never depends on the machine's fonts; inside the
-      Gift and the Story, the lines each text may take are custom properties that print.mjs fits to the
-      box (fitZone); a text that was cut is marked (data-elastic) and the foot says so. Every value renders escaped. --}}
+{{!-- The printable Princess sheet (scripts/sheet/print.mjs): two fixed 186 × 261 mm boxes, the A4 and
+      Letter intersection, so she is two pages on either paper by construction (the user's ruling,
+      2026-12-08: on one page her Mishaps were always cut short, and Perils & Princesses needs a
+      two-page sheet). Page 1 is her sheet; page 2 holds her Mishaps whole, her curses, injuries and
+      trauma, and a space for notes. Self-contained: styles inline, URLs absolute; ink on white, no
+      fills (print dialogs ship with backgrounds off). Every zone has a fixed height, or a fixed share
+      of its page, so the page count never depends on the machine's fonts; inside the Gift and the
+      Story, the lines each text may take are custom properties that print.mjs fits to the box
+      (fitZone); a text that was cut is marked (data-elastic) and page 1's foot says so. Every value
+      renders escaped. --}}
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
@@ -19,6 +23,11 @@
   body { font-family: "PC Body", "Segoe UI", Arial, sans-serif; font-size: 9pt; line-height: 15px; }
   @media print { body { padding: 10mm 0 0; } }
   @media screen { body { background: #ddd; padding: 12mm 0; } .sheet { background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35); } }
+  /* Between the pages: on screen the gap between the two stacked sheets; on paper the page break,
+     then page 2's top margin, the 10mm the body's padding gives page 1 (a spacer, since a margin at a
+     break may be truncated). */
+  .page-turn { height: 12mm; }
+  @media print { .page-turn { height: 10mm; break-before: page; } }
   img { display: block; }
   /* One column no wider than the page: an implicit one grew to a long name's width and pushed the right side off the paper. */
   .sheet { width: 186mm; height: 261mm; margin: 0 auto; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 92px 64px minmax(0, 1fr) 150px 18px; row-gap: 8px; }
@@ -34,20 +43,21 @@
   .box.on::before, .box.on::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid #000; transform: rotate(45deg); }
   .box.on::after { transform: rotate(-45deg); }
 
-  /* Head: portrait, name and lines, the three Virtues in rings */
+  /* Head: portrait, name and level line, the three Virtues in rings */
   .head { display: flex; align-items: flex-start; gap: 5mm; height: 92px; }
   .portrait { width: 92px; height: 92px; flex: none; border: 1px solid #000; border-radius: 50%; overflow: hidden; }
   .portrait img { width: 100%; height: 100%; object-fit: cover; }
   .who { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
-  /* The name is fitted to its width (print.mjs, fitLine); the level and Talents lines larger (the user, 2026-12-07). */
+  /* The name and the level line are fitted to their width (print.mjs, fitLine), the level line from
+     12.5pt (the user, 2026-12-07) down to 9.5pt, then marked if still cut. */
   h1 { font-size: 22pt; line-height: 34px; height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line { font-size: 12.5pt; height: 20px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .line .k { font-size: 8pt; margin-right: 4px; }
   .virtues { display: flex; gap: 8px; flex: none; }
   .virtue { width: 64px; text-align: center; }
   .ring { width: 58px; height: 58px; margin: 0 auto 3px; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
   .ring .v { font-size: 19pt; line-height: 1; }
-  .virtue .k { line-height: 13px; }
+  /* The Virtue names larger, bold and black (the user, 2026-12-08), fitted to the column (print.mjs). */
+  .virtue .vk { font-size: 9pt; line-height: 14px; font-weight: 700; color: #000; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Strip: Heart Points, Armor, the dice, Ailments, Trauma */
   .strip { display: flex; height: 64px; border-top: 1px solid #000; border-bottom: 1px solid #000; }
@@ -56,7 +66,10 @@
   .cell.dice { flex: 1.5 1 0; }
   .lbl { font-size: 6.5pt; line-height: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #444; white-space: nowrap; overflow: hidden; }
   .val { font-size: 15pt; line-height: 30px; font-weight: bold; white-space: nowrap; }
-  .val .of { font-size: 9pt; font-weight: normal; color: #444; }
+  /* Heart Points: her maximum, and Current as an empty box to write in (the user, 2026-12-08). */
+  .hp-parts { display: flex; gap: 8px; }
+  .hp-part { min-width: 0; }
+  .hp-current { width: 40px; height: 26px; margin-top: 2px; border: 1px solid #000; }
   .boxes { display: flex; gap: 7px; padding-top: 6px; }
   .bx { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6.5pt; line-height: 9px; color: #333; }
   .bx.beyond { color: #aaa; }
@@ -71,24 +84,19 @@
   .field { margin-bottom: 5px; }
   .field .k { display: block; height: 13px; }
   .clamp { font-size: 9pt; line-height: 15px; max-height: calc(var(--story, 3) * 15px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--story, 3); }
-  .clamp.two { max-height: 30px; -webkit-line-clamp: 2; }
-  .gift { --intro: 1; --items: 1; --at: 3; --mishap: 1; }
+  /* The Talents section's parts, each led by where its talents came from. */
+  .talents .src { font-style: italic; color: #444; }
+  .gift { --intro: 1; --items: 1; --at: 3; }
   .intro, .items { font-size: 9pt; line-height: 15px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
   .intro { max-height: calc(var(--intro) * 15px); -webkit-line-clamp: var(--intro); }
   .items { max-height: calc(var(--items) * 15px); -webkit-line-clamp: var(--items); }
   h2 { font-size: 15pt; line-height: 20px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  h3 { font-size: 7.5pt; line-height: 13px; height: 13px; margin: 2px 0; text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 1px solid #000; white-space: nowrap; }
+  h3 { font-size: 7.5pt; line-height: 13px; height: 13px; margin: 2px 0; text-transform: uppercase; letter-spacing: 0.1em; border-bottom: 1px solid #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ability { margin-bottom: 3px; }
   .an { font-size: 8.5pt; line-height: 13px; height: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .an .lv { font-weight: normal; font-size: 6.5pt; letter-spacing: 0.06em; text-transform: uppercase; color: #444; margin-right: 3px; }
   .at { font-size: 8pt; line-height: 11px; max-height: calc(var(--at) * 11px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--at); }
-  /* Above her level: a grey that reads as grey on paper (#888 printed close to black). */
-  .ability.locked { color: #a6a6a6; }
-  .ability.locked .an .lv { color: #a6a6a6; }
   .an .gf { font-weight: normal; font-style: italic; margin-right: 3px; }
-  .mishap { display: flex; gap: 5px; padding: 2px 0; font-size: 8pt; line-height: 11px; }
-  .mishap .mn { flex: none; width: 16px; color: #444; }
-  .mishap .mt { flex: 1 1 auto; min-width: 0; max-height: calc(var(--mishap) * 11px); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--mishap); }
 
   /* The bottom: the purse, two lists side by side, then "+N more" and the slots carried */
   .bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) 14px; column-gap: 6mm; height: 150px; }
@@ -103,10 +111,26 @@
   .num { text-align: right; white-space: nowrap; overflow: hidden; }
   .more, .foot, .purse-foot { height: 14px; line-height: 14px; font-size: 7.5pt; color: #333; }
 
-  /* The foot: the system's line, and a word when text was cut */
+  /* The foot: the system's line, and on page 1 a word when text was cut */
   footer { display: flex; justify-content: space-between; gap: 8px; height: 18px; font-size: 7pt; line-height: 17px; color: #555; border-top: 1px solid #999; white-space: nowrap; overflow: hidden; }
   footer .continues { display: none; font-style: italic; }
   .sheet.clipped footer .continues { display: inline; }
+
+  /* Page 2: a one-line head, the Mishaps as long as they need, then her curses and the notes at one
+     to three of what is left, the foot. */
+  .sheet.page2 { grid-template-rows: 24px auto minmax(0, 1fr) minmax(0, 3fr) 18px; }
+  .head2 { font-family: "PC Heading", Georgia, serif; font-size: 12pt; line-height: 24px; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The Mishaps keep their content's height as the row's least: Mishaps too long for the page run past
+     its box, which a check sees, rather than under the curses. */
+  .mishaps { min-width: 0; }
+  .curses, .notes { min-width: 0; min-height: 0; }
+  .mishap { display: flex; gap: 6px; padding: 3px 0; font-size: 8.5pt; line-height: 13px; }
+  .mishap .mn { flex: none; width: 18px; color: #444; }
+  .mishap .mt { flex: 1 1 auto; min-width: 0; }
+  .curses { display: flex; flex-direction: column; overflow: hidden; }
+  .curses h3 { flex: none; }
+  /* Her own words at the top, the rest space to write in; clamped to the whole lines its share holds (print.mjs). */
+  .curses .write { flex: 0 1 auto; min-height: 0; font-size: 9pt; line-height: 15px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, none); max-height: calc(var(--lines, 999) * 15px); }
 </style>
 </head>
 <body>
@@ -115,16 +139,15 @@
     <div class="portrait">{{#if portrait}}<img src="{{portrait}}" alt="">{{/if}}</div>
     <div class="who">
       <h1>{{name}}</h1>
-      <div class="line">{{levelLine}}</div>
-      {{#if giftTalents}}<div class="line"><span class="k">{{localize "PUMPKINCOACH.Sheet.Talents"}}</span>{{giftTalents}}</div>{{/if}}
+      <div class="line" data-elastic>{{levelLine}}</div>
     </div>
     <div class="virtues">
-      {{#each virtues}}<div class="virtue"><div class="ring"><span class="v">{{value}}</span></div><div class="k">{{label}}</div></div>{{/each}}
+      {{#each virtues}}<div class="virtue"><div class="ring"><span class="v">{{value}}</span></div><div class="vk" data-elastic>{{label}}</div></div>{{/each}}
     </div>
   </header>
 
   <section class="strip" data-zone="strip">
-    <div class="cell"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</div><div class="val">{{hp.value}} <span class="of">/ {{hp.max}}</span></div></div>
+    <div class="cell hp"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</div><div class="hp-parts"><div class="hp-part"><div class="lbl">{{localize "PUMPKINCOACH.Print.HpMax"}}</div><div class="val hp-max">{{hpMax}}</div></div><div class="hp-part"><div class="lbl">{{localize "PUMPKINCOACH.Print.HpCurrent"}}</div><div class="hp-current"></div></div></div></div>
     <div class="cell"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.Armor"}}</div><div class="val">{{armor}}</div></div>
     <div class="cell dice"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</div><div class="boxes">{{#each heartDice}}<span class="bx{{#if beyond}} beyond{{/if}}"><i class="box{{#if checked}} on{{/if}}"></i><span>{{label}}</span></span>{{/each}}</div></div>
     <div class="cell dice"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.GiftDice"}}</div><div class="boxes">{{#each giftDice}}<span class="bx{{#if beyond}} beyond{{/if}}"><i class="box{{#if checked}} on{{/if}}"></i><span>{{label}}</span></span>{{/each}}</div></div>
@@ -137,7 +160,7 @@
       <div class="col story" data-zone="story" data-elastic>
         {{#each story}}<div class="field"><span class="k">{{label}}</span><div class="clamp" data-elastic>{{text}}</div></div>{{/each}}
         <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.Appearance"}}</span><div class="clamp" data-elastic>{{appearance}}</div></div>
-        <div class="field"><span class="k">{{localize "PUMPKINCOACH.Sheet.OtherTalents"}}</span><div class="clamp two" data-elastic>{{otherTalents}}</div></div>
+        <div class="field talents"><span class="k">{{localize "PUMPKINCOACH.Sheet.Talents"}}</span>{{#each talents}}<div class="clamp part" data-part="{{key}}" data-elastic><span class="src">{{label}}:</span> {{text}}</div>{{/each}}</div>
       </div>
       <div class="col features" data-zone="features">
         <h3 class="cols"><span>{{localize "PUMPKINCOACH.Sheet.Tab.special"}}</span><span class="num">{{localize "PUMPKINCOACH.Sheet.Purse.Roll"}}</span></h3>
@@ -153,9 +176,7 @@
       <h3>{{localize "PUMPKINCOACH.Sheet.Innate"}}</h3>
       {{#each gift.innate}}<div class="ability"><div class="an">{{name}}</div><div class="at" data-elastic>{{#each blocks}}{{#each this}}{{#if bold}}<b>{{text}}</b>{{else}}{{text}}{{/if}}{{/each}} {{/each}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
       <h3>{{localize "PUMPKINCOACH.Sheet.SpecialAbilities"}}</h3>
-      {{#each gift.special}}<div class="ability{{#unless unlocked}} locked{{/unless}}"><div class="an"><span class="lv">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span>{{#if from}}<span class="gf">{{from}}</span>{{/if}}{{name}}</div><div class="at" data-elastic>{{#each blocks}}{{#each this}}{{#if bold}}<b>{{text}}</b>{{else}}{{text}}{{/if}}{{/each}} {{/each}}</div></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
-      <h3>{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</h3>
-      {{#each gift.mishaps}}<div class="mishap"><span class="mn">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="mt" data-elastic><b>{{name}}</b>{{#if text}} {{text}}{{/if}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}
+      {{#each gift.special}}<div class="ability"><div class="an"><span class="lv">{{localize "PUMPKINCOACH.Sheet.LevelN" n=level}}</span>{{#if from}}<span class="gf">{{from}}</span>{{/if}}{{name}}</div><div class="at" data-elastic>{{#each blocks}}{{#each this}}{{#if bold}}<b>{{text}}</b>{{else}}{{text}}{{/if}}{{/each}} {{/each}}</div></div>{{else}}{{#unless gift.specialBuilt}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/unless}}{{/each}}
       {{else}}
       <h2>{{localize "PUMPKINCOACH.Sheet.Gift"}}</h2>
       <div class="note">{{localize "PUMPKINCOACH.Sheet.NoGift"}}</div>
@@ -172,6 +193,27 @@
   </section>
 
   <footer data-zone="footer"><span>{{footer}}</span><span class="continues">{{localize "PUMPKINCOACH.Print.Clipped"}}</span></footer>
+</div>
+
+<div class="page-turn"></div>
+<div class="sheet page2">
+  <header class="head2" data-zone="head2" data-elastic>{{name}}{{#if gift}} · {{gift.name}}{{/if}}</header>
+
+  <section class="mishaps" data-zone="mishaps">
+    <h3>{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</h3>
+    {{#if gift}}{{#each gift.mishaps}}<div class="mishap"><span class="mn">{{localize "PUMPKINCOACH.Sheet.Doubled" n=n}}</span><span class="mt"><b>{{name}}</b>{{#if text}} {{text}}{{/if}}</span></div>{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</div>{{/each}}{{else}}<div class="note">{{localize "PUMPKINCOACH.Sheet.NoGift"}}</div>{{/if}}
+  </section>
+
+  <section class="curses" data-zone="curses">
+    <h3>{{curses.label}}</h3>
+    <div class="write" data-elastic>{{curses.text}}</div>
+  </section>
+
+  <section class="notes" data-zone="notes">
+    <h3>{{localize "PUMPKINCOACH.Print.Notes"}}</h3>
+  </section>
+
+  <footer data-zone="footer"><span>{{footer}}</span></footer>
 </div>
 </body>
 </html>

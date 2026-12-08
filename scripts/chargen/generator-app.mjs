@@ -1,13 +1,16 @@
 /* global foundry, game */
 /**
  * The Create a Princess window: a title, a name (or none, to roll one), pronouns, the Gift (rolled,
- * or one of the Gifts table's rows), and whether to open the sheet; then Roll and create.
+ * or one of the Gifts table's rows, chosen in its select or in the Gift picker beside it), and whether
+ * to open the sheet; then Roll and create. A Gift the GM switched off is on neither (gift-switch.mjs).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 import { canGenerate, createBlankPrincess, createPrincess, missingTables } from './create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
-import { ALL_TABLES, TABLES } from './rules.mjs'
+import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
+import { giftIsOff } from './gift-switch.mjs'
+import { promptGift } from '../sheet/gift-picker.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
@@ -22,7 +25,7 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     window: { title: 'PUMPKINCOACH.Chargen.Title', icon: 'fa-solid fa-wand-magic-sparkles' },
     position: { width: 480 },
     form: { handler: GeneratorApp.#onCreate, closeOnSubmit: true },
-    actions: { openImport: GeneratorApp.#onOpenImport, createBlank: GeneratorApp.#onCreateBlank }
+    actions: { openImport: GeneratorApp.#onOpenImport, createBlank: GeneratorApp.#onCreateBlank, pickGift: GeneratorApp.#onPickGift }
   }
 
   static PARTS = {
@@ -42,7 +45,9 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // tables built since): a redraw would otherwise clear it (Foundry review #8).
     const kept = this.rendered ? new foundry.applications.ux.FormDataExtended(this.element).object : {}
     // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
-    const giftOptions = (worldServices().rows(TABLES.gift) ?? []).map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}`, selected: String(r.range[0]) === String(kept.gift ?? '') }))
+    const giftOptions = (worldServices().rows(TABLES.gift) ?? [])
+      .filter(r => !giftIsOff({ key: giftKeyFor(r.name), n: r.range[0] }))
+      .map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}`, selected: String(r.range[0]) === String(kept.gift ?? '') }))
     const missing = missingTables()
     return {
       honorific: kept.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
@@ -50,6 +55,7 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
       pronouns: kept.pronouns ?? '',
       sheet: kept.sheet ?? true,
       giftOptions,
+      noGifts: !giftOptions.length,
       missing: missing.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(missing) : '',
       noTables: missing.length === ALL_TABLES.length,
       isGM: game.user.isGM
@@ -58,6 +64,15 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onOpenImport () {
     ImportApp.open()
+  }
+
+  /** The Gift picker: the Gift chosen goes into the select, Random sets it back to rolling. */
+  static async #onPickGift () {
+    const select = this.element.querySelector('select[name="gift"]')
+    if (!select) return
+    const choice = await promptGift({ current: select.value ? Number(select.value) : null, from: this })
+    if (!choice) return
+    select.value = choice.random ? '' : String(choice.n)
   }
 
   /** The window's fields as the generator's options. */
