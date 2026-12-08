@@ -1126,7 +1126,16 @@
       "RollsEach": "One roll for each",
       "TestHint": "Everyone ticked gets a row on one card, with a Test button for whoever plays them. Press its Apply damage once the tests are in.",
       "EachNeedsTargets": "Tick who takes it: with One roll for each, everyone ticked gets a roll of their own.",
-      "EachLine": "{name}: {total}."
+      "EachLine": "{name}: {total}.",
+      "Attacker": "Attacker",
+      "AttackerNone": "None: type the source",
+      "AttackerScene": "On the scene you are viewing",
+      "Attack": "Attack",
+      "AttackPick": "Pick one of their attacks",
+      "AttackNone": "They have no attack with dice",
+      "AttackOption": "{name} ({formula})",
+      "AttackSource": "{attack} ({attacker})",
+      "AttackHint": "Picking an attack fills in Source and Damage. You can still change both."
     },
     "Defend": {
       "Ask": "Ask for tests",

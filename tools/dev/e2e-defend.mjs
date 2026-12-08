@@ -2,7 +2,12 @@
 /* global CONFIG, Event, game, document, foundry */
 // dev:defend: a test before the damage (sheet/defend.mjs; docs/design.md, Damage and Wounds: Ask for a
 // test first). The dashboard's Damage page shows the test's Virtue and what a success does only with Ask for
-// a test first, its Damage roll either way, and the button's words follow. Ask posts one public card with a
+// a test first, its Damage roll either way, and the button's words follow. Its Attacker lists a character
+// who is no Princess (none first, no Princess listed); their Attack lists their attacks with dice, a thing
+// of uses left out; picking one fills Source and the damage; an attack added to them joins the list, kept
+// picked; a character made while the page is open is listed, and with one attack it is picked and filled
+// at once (the scene's tokens are left to the target list's checks: a probe's tab may draw no canvas).
+// Ask posts one public card with a
 // row for each Princess ticked, the ticks cleared. A player who owns one of them sees a Test button on her
 // row alone and no Game Master's buttons; her test (a forced 15 against GRACE 13) lands on her row as failed,
 // and a friend's Heart Die (a forced 3) turns it to passed before Apply. The GM's Test on the other row with
@@ -42,7 +47,18 @@ try {
   const { c, w } = await page.evaluate(async (tag) => {
     const Actor = CONFIG.Actor.documentClass
     const c = await Actor.create({ name: `${tag} colander`, type: 'character', system: { virtues: { grace: { value: 8 } } } }, { pcSilent: true })
-    const w = await Actor.create({ name: `${tag} whisk`, type: 'npc', system: { save: { value: 16 }, hp: { value: 30, max: 30 }, armor: { value: 0 } } })
+    // W's attacks for the attacker picker: two with dice, and a tonic of uses (no attack).
+    const die = (diceSize, diceNum = 1, diceBonus = '') => ({ diceNum, diceSize, diceBonus })
+    const w = await Actor.create({
+      name: `${tag} whisk`,
+      type: 'npc',
+      system: { save: { value: 16 }, hp: { value: 30, max: 30 }, armor: { value: 0 } },
+      items: [
+        { name: `${tag} rolling pin`, type: 'feature', sort: 100, system: { roll: die('d4', 2, '1') } },
+        { name: `${tag} butter knife`, type: 'item', sort: 200, system: { roll: die('d8') } },
+        { name: `${tag} tonic`, type: 'item', sort: 50, system: { roll: die('d4') }, flags: { 'pumpkin-coach': { uses: { max: 3 } } } }
+      ]
+    })
     return { c: c.id, w: w.id }
   }, PROBE_TAG)
   await page.evaluate(async ({ a, b, d }) => {
@@ -125,6 +141,53 @@ try {
   p.check(!atOnce.virtue && !atOnce.onSuccess && atOnce.each && atOnce.nobodyHint && !atOnce.testHint && atOnce.label === words.roll &&
     asking.virtue && asking.onSuccess && asking.each && !asking.nobodyHint && asking.testHint && asking.label === words.ask,
   "the Damage page shows the test's Virtue and what a success does only with Ask for a test first, its Damage roll either way, and the button's words follow", { atOnce, asking })
+
+  // The attacker picker (sheet/attacker-picker.mjs).
+  const pickerState = () => page.evaluate(() => {
+    const root = document.querySelector('#pumpkin-coach-dashboard .pc-damage')
+    const attacker = root.querySelector('[name=attacker]')
+    const attack = root.querySelector('[name=attack]')
+    return {
+      attackers: [...attacker.options].map(o => o.value),
+      attacker: attacker.value,
+      attackShown: !attack.closest('.form-group').hidden,
+      attacks: [...attack.options].map(o => ({ value: o.value, text: o.textContent })),
+      attack: attack.value,
+      source: root.querySelector('[name=source]').value,
+      formula: root.querySelector('[name=formula]').value
+    }
+  })
+  const itemIds = await page.evaluate((w) => Object.fromEntries(game.actors.get(w).items.map(i => [i.name.split(' ').slice(1).join(' '), i.id])), w)
+  const listed = await pickerState()
+  p.check(listed.attackers[0] === '' && listed.attackers.includes(w) && ![a, b, d].some(id => listed.attackers.includes(id)) && !listed.attackShown,
+    'the Attacker select lists a character who is no Princess after a line for none, no Princess, and the Attack select waits for a pick', { listed: listed.attackers.includes(w), first: listed.attackers[0], attackShown: listed.attackShown })
+  await win.locator('#pc-damage-attacker').selectOption(w)
+  const picked = await pickerState()
+  const pickWords = await page.evaluate(({ tag }) => ({
+    pick: game.i18n.localize('PUMPKINCOACH.Damage.AttackPick'),
+    pin: game.i18n.format('PUMPKINCOACH.Damage.AttackOption', { name: `${tag} rolling pin`, formula: '2d4 + 1' }),
+    knife: game.i18n.format('PUMPKINCOACH.Damage.AttackOption', { name: `${tag} butter knife`, formula: '1d8' }),
+    source: game.i18n.format('PUMPKINCOACH.Damage.AttackSource', { attack: `${tag} rolling pin`, attacker: `${tag} whisk` })
+  }), { tag: PROBE_TAG })
+  p.check(picked.attackShown && JSON.stringify(picked.attacks.map(o => o.text)) === JSON.stringify([pickWords.pick, pickWords.pin, pickWords.knife]) && picked.attack === '',
+    "their Attack select lists their attacks with dice in the sheet's order, a thing of uses left out, after a line asking for one", picked.attacks)
+  await win.locator('#pc-damage-attack').selectOption(itemIds['rolling pin'])
+  const filled = await pickerState()
+  p.check(filled.source === pickWords.source && filled.formula === '2d4 + 1', 'picking an attack fills Source with it and who makes it, and the damage with its dice', { source: filled.source, formula: filled.formula, want: pickWords.source })
+  await page.evaluate(({ w, tag }) => game.actors.get(w).createEmbeddedDocuments('Item', [{ name: `${tag} sieve`, type: 'feature', sort: 300, system: { roll: { diceNum: 1, diceSize: 'd10', diceBonus: '' } } }]), { w, tag: PROBE_TAG })
+  const grown = await until(page, () => {
+    const attack = document.querySelector('#pumpkin-coach-dashboard .pc-damage [name=attack]')
+    return attack.options.length === 4 ? { kept: attack.selectedOptions[0]?.textContent ?? null, last: attack.options[3].textContent } : null
+  }, null, { timeout: 5000 })
+  p.check(grown?.kept === pickWords.pin && grown.last.includes('1d10'), 'an attack added to the attacker joins the Attack select while the page is open, the one picked kept', grown)
+  const v = await page.evaluate((tag) => CONFIG.Actor.documentClass.create({ name: `${tag} teapot`, type: 'npc', items: [{ name: `${tag} spout`, type: 'feature', system: { roll: { diceNum: 1, diceSize: 'd6', diceBonus: '' } } }] }).then(x => x.id), PROBE_TAG)
+  const joined = await until(page, (v) => [...document.querySelectorAll('#pumpkin-coach-dashboard .pc-damage [name=attacker] option')].some(o => o.value === v) || null, v, { timeout: 5000 })
+  if (joined) await win.locator('#pc-damage-attacker').selectOption(v)
+  const only = await pickerState()
+  const onlySource = await page.evaluate((tag) => game.i18n.format('PUMPKINCOACH.Damage.AttackSource', { attack: `${tag} spout`, attacker: `${tag} teapot` }), PROBE_TAG)
+  p.check(joined && only.attack !== '' && only.source === onlySource && only.formula === '1d6',
+    'a character made while the page is open joins the Attacker select, and with one attack it is picked and filled at once', { joined, attack: only.attack, source: only.source, formula: only.formula })
+  await win.locator('#pc-damage-attacker').selectOption('')
 
   // Ask A and B for GRACE, no damage on a success, 6 for all.
   await win.locator('#pc-damage-source').fill(`${PROBE_TAG} saucepan`)

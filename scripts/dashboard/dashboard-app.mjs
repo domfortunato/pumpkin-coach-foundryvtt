@@ -25,6 +25,7 @@ import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
 import { damageOn, rollDashboardDamage } from '../sheet/damage.mjs'
 import { askDefend } from '../sheet/defend.mjs'
+import { bindAttackerPicker, patchAttackers } from '../sheet/attacker-picker.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, tickedTargets, unlightDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
 import { dashboardTheme } from '../sheet/theme.mjs'
@@ -49,7 +50,7 @@ const TABLE_LEADS = {
 }
 
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
-export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 640 } }
+export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 720 } }
 const pageSizes = {}
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
@@ -263,6 +264,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       bindDamageList(page?.querySelector('.pc-damage-targets'))
       page?.querySelector('[name=when]')?.addEventListener('change', () => showDamageMode(page))
       showDamageMode(page)
+      // Its Attacker and Attack (sheet/attacker-picker.mjs).
+      bindAttackerPicker(page, damageTargetsNow())
     }
     // The foot's Theme: the GM's pick worn at once, then kept (the setting's change applies it again, a no-op here).
     if ((options.parts ?? []).includes('foot')) {
@@ -318,8 +321,13 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
    * stays, focus and each fold's open state with it, and a roll under way still clears the boxes it read.
    */
   syncDamageTargets () {
-    const list = this.element?.querySelector('.pc-damage .pc-damage-targets')
-    if (list) patchDamageList(list, damageTargetsNow())
+    const page = this.element?.querySelector('.pc-damage')
+    const list = page?.querySelector('.pc-damage-targets')
+    if (!list) return
+    const targets = damageTargetsNow()
+    patchDamageList(list, targets)
+    // The Attacker select follows the same world, its picks kept while still there (sheet/attacker-picker.mjs).
+    patchAttackers(page, targets)
   }
 
   /** A token the Damage page lit is put back when the window closes with the pointer on its row (Foundry review #7). */
@@ -597,10 +605,19 @@ export const registerDashboard = () => {
   Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) refreshTables() })
   const princess = actor => actor?.type === 'character'
   // The Damage page's list follows a Princess made, renamed, moved or deleted, and another character's
-  // sidebar actor moved or deleted (its tokens' fold); not every change, since its own hits change
+  // sidebar actor made, renamed, moved or deleted (its tokens' fold, the Attacker select); not every change, since its own hits change
   // Heart Points. A token's own actor never names a row: its token does.
   const listed = actor => ['character', 'npc'].includes(actor?.type) && !actor.isToken
-  Hooks.on('createActor', actor => { if (princess(actor)) { refreshParty(); refreshDamageTargets() } })
+  Hooks.on('createActor', actor => {
+    // Another character made joins the Attacker select (sheet/attacker-picker.mjs).
+    if (listed(actor)) refreshDamageTargets()
+    if (princess(actor)) refreshParty()
+  })
+  // ...and the Attack select, a character's attacks: a thing or feature of theirs made, changed or deleted.
+  const attackOf = item => item?.parent?.documentName === 'Actor' && item.parent.type === 'npc'
+  Hooks.on('createItem', item => { if (attackOf(item)) refreshDamageTargets() })
+  Hooks.on('updateItem', (item, changes) => { if (attackOf(item) && ['name', 'system', 'sort', 'flags'].some(k => k in (changes ?? {}))) refreshDamageTargets() })
+  Hooks.on('deleteItem', item => { if (attackOf(item)) refreshDamageTargets() })
   Hooks.on('updateActor', (actor, changes) => {
     if (listed(actor) && ('name' in (changes ?? {}) || 'folder' in (changes ?? {}))) refreshDamageTargets()
     if (princess(actor)) refreshParty()

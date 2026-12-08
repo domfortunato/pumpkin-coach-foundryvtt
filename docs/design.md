@@ -2477,11 +2477,30 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     maintainer's picks; the book says neither), or nothing. Each is `applyDamage` as before (Armor, the
     Wounded prompt, Trauma, her card), all in one Undo with the card's rows. **Waiting rows stay
     waiting**, so Apply can be pressed again once they test; each row is hit once.
-  - **Source stays free text** (no attacker picker: not asked for).
+  - **Source stays free text**, which the attacker picker (next entry) fills.
   - **Apply at once with One roll for each:** every ticked target has a roll of their own, named on the
     one damage card, and takes it (`applyDamageCard` with an amount for each); it needs someone ticked.
   - Unchanged: the folds, Tick selected tokens, Physical and Ignores Armor (which the card passes on),
     GM only, and nothing at all while Damage and Wounds is off.
+- **The attacker picker** (the user's yes, 2026-12-08, to the offer made with Ask for a test first; Air
+  Bladder has none: its monsters attack from their own sheets, and its Damage page reads the attacker off
+  that roll card). Two selects above Source on the Damage page (`sheet/attacker-picker.mjs`, pure part
+  `attacker-rules.mjs`); they only fill fields, and nothing about the attacker is stored on a card.
+  - **Attacker** lists every character who is no Princess, each once: their tokens on the scene viewed
+    first, named as the target list names them (a copy numbered), then the sidebar's characters by
+    Actors folder, so one with no token placed can be picked too. Princesses attack from their own
+    sheets (the weapon's test), so they are not listed. The first line is none, for a typed source.
+  - **Attack** lists that character's attacks: their things and features with a damage die that are no
+    thing of uses (`chargen/order.mjs itemKind`'s weapons, so a remedy is left out), in the sheet's order,
+    read from an unlinked token's own actor. Spells are not listed: they have no damage die of their own.
+  - **Picking an attack** fills Source with the attack and who makes it ("the attack (the attacker)", a
+    format of my choosing, so the cards read "Damage: ..." or "Defend: ...") and the damage with its dice;
+    both stay editable. An attacker with one attack has it picked at once; one with none fills Source with
+    their name. Nothing else changes: the Test, Physical and the rest stay as the GM set them.
+  - **Live**, as the target list: the lists are patched with it (`syncDamageTargets`), keeping what was
+    picked while it is still there, and a select's options are written only when they differ, so a list
+    held open is not shut. Another character made now refreshes it too, and so does a thing or feature
+    of another character's made, changed or deleted (the Attack select).
 - **A fall to 0 asks her owner and the GM to roll Wounded** (the user's ruling, 2026-12-07; until
   then only the GM's Apply damage rolled it, by itself, so a fall from the sheet's bar, a typed number
   or a token's bar rolled nothing). Every fall from above 0 to 0, by any write, owes the roll:
