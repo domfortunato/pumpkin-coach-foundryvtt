@@ -2573,14 +2573,16 @@ nothing. The reasons where it differs or chooses:
 
 - **Sides, not numbers** (Air Bladder's): the side is stored as the combatant's initiative, 1, 0 or
   -1, so core's descending sort orders the sides by itself; a combatant not rolled keeps null and
-  sorts last under the roll button. The tracker shows a divider for each side (Acts first, Enemies,
-  Acts last) and the side's word on each row where core shows a number box. A number typed by hand
-  still reads as a side (above 0 first, below last).
+  sorts last under the roll button. The tracker shows a divider for each side (Act first, Enemies,
+  Act last) and the side's word on each row where core shows a number box. A number typed by hand
+  still reads as a side (above 0 first, below last). The words of the first side and of the
+  two-Actions mark are the book's own; the book check flags them, and the maintainer allowed both
+  (2026-12-07; they had been reworded to pass it).
 - **Who tests** (the user's pick of Air Bladder's rule): every Princess, whatever her token's
   disposition, and anyone on a friendly token, a companion or a hireling, who tests the SAVE, since
   only a Princess has WITS. Everyone else is an enemy, set to 0 with no roll and no card.
 - **A natural 1 brings two Actions to whoever rolled it**, an ally too: the book ties it to the
-  initiative roll, not to WITS. It is said on the card and, at the user's ask, on her row in the tracker (a mark, 2 Actions, in its controls row, so rows keep their height), from the roll until the turn moves
+  initiative roll, not to WITS. It is said on the card and, at the user's ask, on her row in the tracker (a mark, Two Actions, in its controls row, so rows keep their height), from the roll until the turn moves
   past her in round 1. `flags.pumpkin-coach.twoActions` holds it; every roll writes it, so a new roll
   clears it.
 - **An Ailment on WITS gives disadvantage with no dialog** (the user's pick: the roll button, Roll All

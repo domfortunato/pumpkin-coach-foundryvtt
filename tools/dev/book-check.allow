@@ -227,3 +227,5 @@ fc9bc873954ac4f6  # lang/en.json (a book title, allowed by the maintainer 2026-1
 1f0597276bb394db  # tests/unit/gift-lookup.test.mjs
 54dec673c4066849  # tests/unit/gift-lookup.test.mjs
 cd663a880cfd998b  # tests/unit/gift-lookup.test.mjs
+06c82a02b0dd95f5  # lang/en.json (the tracker's two-Actions mark, allowed by the maintainer 2026-12-07)
+850abd514712bc84  # lang/en.json (the tracker's first side, allowed by the maintainer 2026-12-07)
