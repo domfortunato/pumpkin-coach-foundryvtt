@@ -83,6 +83,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       partyBulk: Dashboard.#onPartyBulk,
       fileParty: Dashboard.#onFileParty,
       selfCare: Dashboard.#onSelfCare,
+      playerChargen: Dashboard.#onPlayerChargen,
       postCurse: Dashboard.#onPostCurse,
       rollDamage: Dashboard.#onRollDamage
     }
@@ -427,6 +428,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   static async #onSelfCare (_event, target) {
     await this.#whileDisabled(target, () => this.party.toggleSelfCare())
+  }
+
+  static async #onPlayerChargen (_event, target) {
+    await this.#whileDisabled(target, () => this.party.togglePlayerChargen())
   }
 
   /** A curse chip on the Party page: the curse shown in the chat (the user's ask, 2026-12-05; sheet/curses.mjs). */

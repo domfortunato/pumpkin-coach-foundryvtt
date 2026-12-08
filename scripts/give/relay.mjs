@@ -17,7 +17,9 @@ export const QUERIES = {
   /** A Heart Die's help written onto a Virtue test's card (sheet/heart-help-card.mjs). */
   heartHelp: 'pumpkin-coach.heartHelp',
   /** A thing dropped into the Dropped Item Pile by the active GM's client (piles/pile.mjs). */
-  pileDrop: 'pumpkin-coach.pileDrop'
+  pileDrop: 'pumpkin-coach.pileDrop',
+  /** A player's Princess made by the active GM's client (chargen/create.mjs serveCreate). */
+  createPrincess: 'pumpkin-coach.createPrincess'
 }
 
 /** This tab's identity for the election. */

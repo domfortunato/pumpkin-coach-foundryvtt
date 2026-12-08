@@ -19,6 +19,13 @@
     <span class="pc-hint">{{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.TipOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.TipOff"}}{{/if}}</span>
   </div>
   {{/if}}
+  {{#if playerChargen.can}}
+  {{!-- Whether players create Princesses (the user's ask, 2026-12-08): the player-chargen setting, switched here. --}}
+  <div class="pc-party-session">
+    <button type="button" id="pc-party-chargen" class="pc-button{{#if playerChargen.on}} pc-on{{/if}}" data-action="playerChargen" aria-pressed="{{#if playerChargen.on}}true{{else}}false{{/if}}"><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOff"}}{{/if}}</button>
+    <span class="pc-hint">{{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff"}}{{/if}}</span>
+  </div>
+  {{/if}}
   {{#if rows.length}}
   <div class="pc-party-bulk" role="toolbar" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.BulkLabel'}}">
     <span class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Party.BulkLabel"}}</span>

@@ -19,6 +19,7 @@
 - **A Princess added to a combat asks for her initiative.** Her player gets a window to roll it, or the Game Master does when none of her players is logged in. Princesses added together are asked about in one window, and it closes by itself once they are rolled some other way. A setting turns it off.
 - **The import window says what a Build would change.** Each table reads new, will change, unchanged or yours, and the things it makes and each adventure's characters are counted as new, to change, unchanged and kept. A character owed something by a newer version, such as a caster's Gift Dice, now shows as to change.
 - **Playing a character from the books no longer makes it yours.** Heart Points lost, Gift Dice spent, Sapped, Ailments, Trauma and curses don't count as changes, so a Build still updates the character, and it keeps them.
+- **A switch on the dashboard's Party page lets players create Princesses.** They no longer need Foundry's Create New Actors permission: the Game Master's Foundry makes their Princess for them, so a Game Master must be logged in. A player whose role can create actors still makes their own without one.
 - **Cards keep the [SUM] and [DICE] labels with their numbers**, as [SUM: 4] and [DICE: 3], on Gift Dice abilities, spells, goodies and Mishaps, and a goodie's badge in her Purse.
 - **A fifth theme, Goth**, last in the list on the Princess sheet and the Game Master's dashboard: black paper, light gray text, gray frames with silver edges. Her dialogs, the market and her chat cards wear it too.
 - **Fixes**:

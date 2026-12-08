@@ -34,6 +34,10 @@ import { CURSE_ICON } from '../sheet/cursed.mjs'
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 
+/** The generator's switch and whether players may use it (read as chargen/create.mjs reads them). */
+const chargenOn = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.chargen))
+const playersCreate = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.playerChargen))
+
 /** The GM's note on a Princess: her flag, hidden from the sheet but not secret (it rides the actor). */
 export const NOTE_FLAG = 'gmNote'
 export const NOTE_MAX = 200
@@ -184,7 +188,10 @@ export const partyContext = (picks, ailment) => {
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
     // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings, while the world
     // plays with Self-Care Dice (the self-care setting).
-    selfCare: { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() }
+    selfCare: { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() },
+    // Whether players create Princesses (togglePlayerChargen), for a GM who may write settings, while
+    // the generator is on (the chargen setting).
+    playerChargen: { can: game.user.isGM && mayWriteWorld() && chargenOn(), on: playersCreate() }
   }
 }
 
@@ -357,6 +364,19 @@ export class PartyPage {
     await game.settings.set(SYSTEM_ID, SETTINGS.selfCareAward, on)
     const { html, flag } = await postedCard('self-care', { on })
     await foundry.utils.getDocumentClass('ChatMessage').create({ author: game.user.id, content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
+    return on
+  }
+
+  /**
+   * Whether players create Princesses (the user's ask, 2026-12-08: a switch on the dashboard), the
+   * player-chargen setting the settings menu shows too. A player whose role core lets create no actor
+   * has their Princess made by the active GM's client (chargen/create.mjs askGm), so the switch is all it takes.
+   * The new state, or null when this user may not switch it.
+   */
+  async togglePlayerChargen () {
+    if (!game.user.isGM || !mayWriteWorld() || !chargenOn()) return null
+    const on = !playersCreate()
+    await game.settings.set(SYSTEM_ID, SETTINGS.playerChargen, on)
     return on
   }
 

@@ -71,8 +71,9 @@ const record = (key, type, initial, onChange) => {
 
 export const registerSettings = () => {
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
-  toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: redrawFeature })
-  toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', { initial: false, onChange: redrawFeature })
+  // Both read by the dashboard's Party page too, whose switch sets player-chargen (dashboard/party.mjs).
+  toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: () => { redrawFeature(); refreshParty() } })
+  toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', { initial: false, onChange: () => { redrawFeature(); refreshParty() } })
   // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
   for (const source of Object.values(SOURCES)) {
     game.settings.register(SYSTEM_ID, source.settings.pdf, {

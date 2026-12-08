@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, Event, game, foundry */
+/* global CONFIG, CONST, Event, game, foundry, ui */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
 // sidebar for the GM and opens its window, which keeps what was typed and picked when it is opened
 // again while open; Princesses rolled through the API land with every step
@@ -17,8 +17,10 @@
 // with core's dice sound; a step with no such roll carries none. The Gift picker lists Random and every
 // Gift with its tagline, its panel following the row checked; Choose, Cancel and Random do what they say,
 // in creation mode and in the generator; the GM's eye switches a Gift off, and rolls and the generator
-// then leave it out, the last one never off. Counts, keys and ranges only.
-import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
+// then leave it out, the last one never off. The Party page's switch lets players create: a player core
+// lets create no actor has their Princess made by the GM's client, and switched off, is refused. Counts,
+// keys and ranges only.
+import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
@@ -730,6 +732,63 @@ try {
   tabbed.push(p.check(inOne?.asked && elsewhere === false, "core's Create Actor made in one of two tabs of one GM asks how to make her in that tab only", { asked: inOne?.asked, otherTab: elsewhere }))
   if (elsewhere) await tab.evaluate(() => document.querySelectorAll('.application.pc-dialog [data-action="close"]').forEach(b => b.click()))
   if (!tabbed.every(Boolean)) await p.shot(tab, 'second-tab')
+
+  // Players create Princesses (the user's ask, 2026-12-08). The switch on the dashboard's Party page sets
+  // player-chargen. A player whose role core lets create no actor (a Player, by core's default) has their
+  // Princess made by the active GM's client and owned by them alone: a rolled one with her card, a blank
+  // one in creation mode. Switched off, their button goes, and a request sent anyway is refused.
+  await forceSetting(p, page, 'player-chargen', false)
+  const chargenPlayer = await probeUser(p, page, 'Chargen Player')
+  const canCreate = await page.evaluate((id) => game.users.get(id)?.can('ACTOR_CREATE') ?? null, chargenPlayer.id)
+  p.check(canCreate === false, "core lets the probe's player create no actor, as by its default", canCreate)
+  const flip = (pressed) => until(page, (was) => {
+    const b = document.querySelector('#pc-party-chargen')
+    if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
+    b.click()
+    return true
+  }, pressed, { timeout: 10000 })
+  const reads = (on) => until(page, (on) => (game.settings.get('pumpkin-coach', 'player-chargen') === on && document.querySelector('#pc-party-chargen')?.getAttribute('aria-pressed') === String(on)) || null, on, { timeout: 10000 })
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  const turnedOn = await flip('false') && await reads(true)
+  p.check(Boolean(turnedOn), "the Party page's switch, Off, turns players' creation on and then reads On", turnedOn)
+  const pl = await p.pageAs(chargenPlayer.name)
+  await sidebarTab(pl, 'actors')
+  const button = await until(pl, () => Boolean(ui.actors.element?.querySelector('.pumpkin-coach-chargen-open')) || null, null, { timeout: 10000 })
+  const asked = await pl.evaluate(async (tag) => {
+    const api = game.pumpkinCoach
+    const facts = a => a && {
+      id: a.id,
+      owner: a.ownership[game.user.id] === CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
+      others: Object.keys(a.ownership).filter(k => k !== game.user.id && k !== 'default').length,
+      seenByAll: a.ownership.default ?? 0,
+      items: a.items.size,
+      mode: Boolean(a.getFlag('pumpkin-coach', 'chargen')?.mode)
+    }
+    const rolled = facts(await api.createPrincess({ name: `${tag} Crumpet`, sheet: false }))
+    const blank = facts(await api.createBlankPrincess({ name: `${tag} Teacake`, sheet: false }))
+    return { rolled, blank }
+  }, PROBE_TAG)
+  for (const made of [asked?.rolled, asked?.blank]) if (made?.id) p.cleanup(() => deleteWithCards(page, made.id))
+  const cardOf = ({ id, user }) => {
+    const m = game.messages.contents.find(x => x.getFlag('pumpkin-coach', 'chargen')?.actorId === id)
+    return m ? { gmWrote: game.users.get(m.author?.id ?? m.author)?.isGM === true, toPlayer: m.whisper.includes(user) } : null
+  }
+  const card = asked?.rolled?.id && await until(page, cardOf, { id: asked.rolled.id, user: chargenPlayer.id }, { timeout: 10000 })
+  p.check(Boolean(button), 'switched on, the player has Create a Princess at the foot of their Actors tab', button)
+  p.check(asked?.rolled?.owner && asked.rolled.others === 0 && asked.rolled.seenByAll === 0 && asked.rolled.items > 0 && !asked.rolled.mode && card?.gmWrote && card.toPlayer,
+    "a player core lets create no actor rolls a Princess: the GM's client makes her with her things, the player her one owner, and her card goes to the player", { rolled: asked?.rolled, card })
+  p.check(asked?.blank?.owner && asked.blank.others === 0 && asked.blank.mode,
+    'and a blank one, made the same way, is in creation mode', asked?.blank)
+  const turnedOff = await flip('true') && await reads(false)
+  const gone = await until(pl, () => !ui.actors.element?.querySelector('.pumpkin-coach-chargen-open') || null, null, { timeout: 10000 })
+  const forged = await pl.evaluate(async ({ relay, tag }) => {
+    const { QUERIES, queryUser } = await import(relay)
+    const answer = await queryUser(game.users.activeGM, QUERIES.createPrincess, { kind: 'blank', name: `${tag} Scone` }).catch(err => ({ error: String(err?.message ?? err) }))
+    await globalThis.__pcSleep(1000)
+    return { answer, made: game.actors.some(a => a.name.includes(`${tag} Scone`)) }
+  }, { relay: systemScript('give/relay.mjs'), tag: PROBE_TAG })
+  p.check(Boolean(turnedOff) && Boolean(gone), "switched off on the Party page, the player's Create a Princess goes", { turnedOff, gone })
+  p.check(forged?.answer?.refused === 'notAllowed' && !forged.made, "a request the player's client sends anyway while it is off is refused, and nothing is made", forged)
 } catch (err) {
   await p.threw(err)
 }

@@ -1,19 +1,22 @@
-/* global CONFIG, CONST, game, ui */
+/* global CONFIG, CONST, foundry, game, ui */
 /**
  * The generator on Foundry: the GM's world tables and Foundry's dice as the procedure's services
  * (princess.mjs; the services are rulebook/world-rows.mjs), the record as a Princess actor with its
  * items (fields.mjs), a chat card of every roll whispered to the GM and the owners, and the sheet
  * opened. Everything is written through the Document API, never through a sheet (docs/design.md,
  * Design decisions). A blank Princess is the same actor with nothing rolled, opened in the sheet's
- * creation mode.
+ * creation mode. A player whose role core lets create no actor has their Princess made by the active
+ * GM's client (askGm, serveCreate).
  */
 import { orderItems } from './order.mjs'
 import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { realRows } from '../rulebook/world-rows.mjs'
 import { actorData, blankRecord, itemData, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
-import { creationServices } from './gift-switch.mjs'
-import { ALL_TABLES } from './rules.mjs'
+import { creationServices, giftIsOff } from './gift-switch.mjs'
+import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
+import { refusalKey, requestOf } from './request.mjs'
+import { QUERIES, queryUser } from '../give/relay.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
@@ -25,8 +28,16 @@ const version = () => game.system?.version ?? null
 export const chargenEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.chargen))
 /** Whether the GM lets players create, and use the sheet's creation mode on their own Princesses. */
 export const playersMayCreate = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.playerChargen))
-/** Who may create: the GM always; a player when the GM allows it and core lets them create actors. */
-export const canGenerate = () => chargenEnabled() && (game.user.isGM || (playersMayCreate() && game.user.can('ACTOR_CREATE')))
+/**
+ * Who may create: the GM always; a player when the GM allows it. A player whose role core lets create
+ * actors makes their Princess on their own client; any other has hers made by the active GM's client
+ * (askGm; Air Bladder's and Base Knavery's way, the user's pick, 2026-12-08), so no role needs core's
+ * Create New Actors for it.
+ */
+export const canGenerate = () => chargenEnabled() && (game.user.isGM || playersMayCreate())
+
+/** Whether this user's Princess is made by the active GM's client: a player core lets create no actor. */
+const viaGm = () => !game.user.isGM && !game.user.can('ACTOR_CREATE')
 
 /** The language file's texts the record's patches need (fields.mjs), so that file stays pure. */
 export const strings = () => ({
@@ -43,6 +54,11 @@ export const missingTables = () => ALL_TABLES.filter(n => !realRows(n).length)
 
 /** A note of a skipped step, as the card and the warning say it (sheet/roll-cards.mjs). */
 const noteText = n => noteLine(n, i18nHere())
+
+/** The warning for the steps a missing table skipped, when any were. */
+const warnSkipped = notes => {
+  if (notes?.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
+}
 
 /** A step's facts as the card keeps them: keys, numbers and the GM's own words, never the system's. */
 const stepFacts = s => ({ key: s.key, text: s.text ?? null, roll: s.roll ?? null, formula: s.formula ?? null, dice: s.dice ?? [], chosen: s.chosen ?? null, table: s.table ?? null })
@@ -65,8 +81,8 @@ const postCard = async (actor, { notes = [] }, steps, { mode = false } = {}) => 
  * missing table skipped, then the card of the steps, whispered (`mode` titles it as creation mode's).
  * @returns {Promise<ChatMessage|null>} the card, for a caller that waits on its dice
  */
-export const reportSteps = async (actor, notes, steps, { mode = false } = {}) => {
-  if (notes.length) ui.notifications.warn('PUMPKINCOACH.Chargen.Skipped', { format: { list: notes.map(noteText).join(' ') } })
+export const reportSteps = async (actor, notes, steps, { mode = false, warn = true } = {}) => {
+  if (warn) warnSkipped(notes)
   // The step is written by now: a card the server refuses must not read as the step failing.
   if (!steps.length) return null
   return postCard(actor, { notes }, steps, { mode }).catch(err => {
@@ -82,8 +98,55 @@ const allowed = () => {
   return false
 }
 
-/** A player's Princess is the player's own. */
-const ownership = () => (game.user.isGM ? {} : { ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE, [game.user.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } })
+/** A player's Princess is the player's own: `owner` is that player's id, or null for a GM's own. */
+const ownershipFor = owner => (owner ? { ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE, [owner]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } } : {})
+
+/** Who owns a Princess this client makes for itself: none for a GM, else this player. */
+const ownOwner = () => (game.user.isGM ? null : game.user.id)
+
+/**
+ * Roll a Princess and write her: the actor and her things in one write, then her card. The work of
+ * createPrincess and of the GM's client making a player's (serveCreate). Throws when she cannot be
+ * written. `warn: false` leaves the skipped steps' warning to the asking player's client.
+ * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[]}>}
+ */
+const makePrincess = async (options, owner, { warn = true } = {}) => {
+  const { record, steps } = await rollPrincess(creationServices(), options)
+  const data = { ...actorData(record, strings(), { version: version() }), ...ownershipFor(owner) }
+  // The actor and her items in one write: a failure leaves no Princess without her things.
+  // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
+  const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
+  // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
+  const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
+  // She is made: a card the server refuses is said in the console, not as a failure to create her.
+  const card = await reportSteps(actor, record.notes, steps, { warn })
+  return { actor, card, notes: record.notes }
+}
+
+/**
+ * Above level 1 (the GM's starting level), every level rolled at once and her Heart Points filled,
+ * after her creation card (sheet/level-up.mjs rollStartLevels; the user's ruling, 2026-12-07). Imported
+ * when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the console.
+ */
+const startLevels = actor => import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor))
+  .catch(err => console.error('Pumpkin Coach | her starting levels could not be rolled', err))
+
+/** A blank Princess written, nothing rolled, in creation mode. Throws when she cannot be written. */
+const makeBlank = (options, owner) => {
+  const record = blankRecord({
+    honorific: options.honorific,
+    pronouns: options.pronouns ?? '',
+    first: String(options.name ?? '').trim() || null
+  })
+  return CONFIG.Actor.documentClass.create({ ...actorData(record, strings(), { version: version(), mode: true, handBuilt: true }), ...ownershipFor(owner) })
+}
+
+/** Whether no table the generator reads is built, said in a notice when so. */
+const noTables = () => {
+  if (missingTables().length !== ALL_TABLES.length) return false
+  ui.notifications.warn('PUMPKINCOACH.Chargen.NoTables', { localize: true })
+  return true
+}
 
 /**
  * Roll and create a Princess.
@@ -97,39 +160,24 @@ const ownership = () => (game.user.isGM ? {} : { ownership: { default: CONST.DOC
  */
 export const createPrincess = async (options = {}) => {
   if (!allowed()) return null
-  if (missingTables().length === ALL_TABLES.length) {
-    ui.notifications.warn('PUMPKINCOACH.Chargen.NoTables', { localize: true })
-    return null
-  }
   const honorific = options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
-  let actor = null
-  let card = null
+  if (viaGm()) return askGm('rolled', { ...options, honorific })
+  if (noTables()) return null
+  let made
   try {
-    const { record, steps } = await rollPrincess(creationServices(), { ...options, honorific })
-    const data = { ...actorData(record, strings(), { version: version() }), ...ownership() }
-    // The actor and her items in one write: a failure leaves no Princess without her things.
-    // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
-    const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
-    // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
-    actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
-    // She is made: a card the server refuses is said in the console, not as a failure to create her.
-    card = await reportSteps(actor, record.notes, steps)
+    made = await makePrincess({ ...options, honorific }, ownOwner())
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
-    return actor
+    return null
   }
-  // Above level 1 (the GM's starting level), every level rolled at once and her Heart Points filled,
-  // after her creation card (sheet/level-up.mjs rollStartLevels; the user's ruling, 2026-12-07). Imported
-  // when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the console.
-  await import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor))
-    .catch(err => console.error('Pumpkin Coach | her starting levels could not be rolled', err))
+  await startLevels(made.actor)
   if (options.sheet !== false) {
     // Her dice get their moment before the sheet covers them (sheet/roll-cards.mjs diceGlimpse).
-    await diceGlimpse(card?.id)
-    actor.sheet?.render({ force: true })
+    await diceGlimpse(made.card?.id)
+    made.actor.sheet?.render({ force: true })
   }
-  return actor
+  return made.actor
 }
 
 /**
@@ -140,15 +188,11 @@ export const createPrincess = async (options = {}) => {
  */
 export const createBlankPrincess = async (options = {}) => {
   if (!allowed()) return null
-  const record = blankRecord({
-    honorific: options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
-    pronouns: options.pronouns ?? '',
-    first: String(options.name ?? '').trim() || null
-  })
+  const honorific = options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
+  if (viaGm()) return askGm('blank', { ...options, honorific })
   let actor = null
   try {
-    const data = { ...actorData(record, strings(), { version: version(), mode: true, handBuilt: true }), ...ownership() }
-    actor = await CONFIG.Actor.documentClass.create(data)
+    actor = await makeBlank({ ...options, honorific }, ownOwner())
   } catch (err) {
     console.error('Pumpkin Coach | creating a blank Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
@@ -156,4 +200,93 @@ export const createBlankPrincess = async (options = {}) => {
   }
   if (options.sheet !== false) actor.sheet?.render({ force: true })
   return actor
+}
+
+/** How long a player waits for the GM's client: the rolls, her things, her card and her starting levels. */
+const GM_WAIT = 60000
+
+/** How long a player waits for the Princess made for them to reach their client after the answer. */
+const ARRIVAL_WAIT = 5000
+
+/** Resolves with the world actor of this id once this client has it, or null after ARRIVAL_WAIT. */
+const arrived = id => new Promise(resolve => {
+  const end = Date.now() + ARRIVAL_WAIT
+  const look = () => {
+    const actor = game.actors.get(id)
+    if (actor || Date.now() > end) resolve(actor ?? null)
+    else setTimeout(look, 100)
+  }
+  look()
+})
+
+/**
+ * A player's Princess made by the active GM's client (serveCreate), then shown on the player's client
+ * as one made there is: the skipped steps' warning, her dice's moment and her sheet. Null, with a notice, when
+ * no GM is here, the GM's client does not answer, or it refuses.
+ */
+const askGm = async (kind, options) => {
+  const gm = game.users.activeGM
+  if (!gm) {
+    ui.notifications.warn('PUMPKINCOACH.Chargen.NoGm', { localize: true })
+    return null
+  }
+  let answer = null
+  try {
+    answer = await queryUser(gm, QUERIES.createPrincess, requestOf({ ...options, kind }), { timeout: GM_WAIT })
+  } catch (err) {
+    console.warn('Pumpkin Coach | the Game Master did not answer the request for a Princess', err)
+    ui.notifications.error('PUMPKINCOACH.Chargen.NoAnswer', { localize: true })
+    return null
+  }
+  if (typeof answer?.id !== 'string') {
+    ui.notifications.warn(refusalKey(answer?.refused), { localize: true })
+    return null
+  }
+  const actor = await arrived(answer.id)
+  if (!actor) {
+    ui.notifications.error('PUMPKINCOACH.Chargen.NoAnswer', { localize: true })
+    return null
+  }
+  if (kind === 'rolled') warnSkipped(Array.isArray(answer.notes) ? answer.notes : [])
+  if (options.sheet !== false) {
+    if (kind === 'rolled') await diceGlimpse(typeof answer.card === 'string' ? answer.card : null)
+    actor.sheet?.render({ force: true })
+  }
+  return actor
+}
+
+/** Whether the Gifts table's row of this number is one the GM switched off, or no row at all. */
+const giftUnoffered = n => {
+  const row = realRows(TABLES.gift).find(r => r.range[0] <= n && n <= r.range[1])
+  return !row || giftIsOff({ key: giftKeyFor(row.name), n: row.range[0] })
+}
+
+/**
+ * A player's Princess, made on the active GM's client (askGm asks; registered in main.mjs). Who
+ * asked is the server's word (the query's `user`), never the payload's, and the payload is rebuilt
+ * (request.mjs requestOf): she is made only while creation and players' creation are on, owned by the
+ * player who asked alone, and a Gift the GM switched off is rolled for instead, as the player's
+ * picker never offers one. Answers `{ id, card, notes }`, or `{ refused }` naming a REFUSALS key.
+ */
+export const serveCreate = async (data, { user } = {}) => {
+  if (!game.user.isGM || !user || user.isGM) return { refused: 'failed' }
+  if (!chargenEnabled()) return { refused: 'off' }
+  if (!playersMayCreate()) return { refused: 'notAllowed' }
+  const request = requestOf(data)
+  const options = {
+    name: request.name || undefined,
+    honorific: request.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
+    pronouns: request.pronouns || undefined,
+    ...(request.gift && !giftUnoffered(request.gift) ? { gift: request.gift } : {})
+  }
+  try {
+    if (request.kind === 'blank') return { id: (await makeBlank(options, user.id)).id }
+    if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
+    const made = await makePrincess(options, user.id, { warn: false })
+    await startLevels(made.actor)
+    return { id: made.actor.id, card: made.card?.id ?? null, notes: made.notes.map(n => ({ key: n.key, table: n.table ?? null })) }
+  } catch (err) {
+    console.error(`Pumpkin Coach | the Princess ${user.name} asked for could not be made`, err)
+    return { refused: 'failed' }
+  }
 }

@@ -3,7 +3,7 @@
 // settings and their two menus (settings.mjs), the features' hooks, the buttons at the foot of the
 // Rollable Tables and Actors sidebars, and a small API at game.pumpkinCoach.
 import { FLAG_SCOPE, SYSTEM_ID } from './constants.mjs'
-import { canGenerate, createBlankPrincess, createPrincess } from './chargen/create.mjs'
+import { canGenerate, createBlankPrincess, createPrincess, serveCreate } from './chargen/create.mjs'
 import { GeneratorApp } from './chargen/generator-app.mjs'
 import { ImportApp } from './rulebook/import-app.mjs'
 import { readRulebookTables } from './rulebook/reader.mjs'
@@ -116,8 +116,9 @@ Hooks.once('init', () => {
   registerMarketHooks()
   // Giving items (give/offer.mjs): the questions one client asks another.
   registerOfferQueries()
-  // Item Piles and Drop (piles/pile.mjs): the drop the active GM's client does.
-  registerQueries({ [QUERIES.pileDrop]: handlePileDrop })
+  // Item Piles and Drop (piles/pile.mjs): the drop the active GM's client does; and a player's Princess
+  // the active GM's client makes for a player core lets create no actor (chargen/create.mjs).
+  registerQueries({ [QUERIES.pileDrop]: handlePileDrop, [QUERIES.createPrincess]: serveCreate })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
   registerHeartHelpQuery()
   // Another GM's Apply on a defend card, run by the active GM's client, the card's one writer (sheet/defend.mjs).

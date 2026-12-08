@@ -1960,6 +1960,12 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   core disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
   whether that look should change (a live trial of a lock on each die, or the plain spent look,
   was offered), the maintainer kept it as built (2026-12-04).
+- **Players create Princesses: On / Off** (the user's ask, 2026-12-08: a switch on the dashboard):
+  the `player-chargen` setting, still in the settings menu too, switched by a toggle on the Party page
+  (`togglePlayerChargen`), shown to a GM who may write settings while the `chargen` setting is on.
+  Both settings redraw the Party page and every client's Actors sidebar, so a player's Create a
+  Princess comes and goes at once. The switch is all it takes: a player whose role core lets create
+  no actor has their Princess made by the active GM's client (The generator, below).
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -2245,13 +2251,32 @@ it keeps its uses and gets no attack; with its uses turned off it is a weapon ag
 ## The generator (2026-11-29)
 
 **Create a Princess**, at the foot of the Actors sidebar for the GM (and for players when the
-`player-chargen` setting is on and core lets their role create actors; the `chargen` setting is the
-feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
+`player-chargen` setting is on, which the dashboard's Party page switches too; the `chargen` setting
+is the feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
 (blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table, chosen in its
 select or in the Gift picker its list icon opens) and whether to open the sheet;
 `api.createPrincess(options)` does the same without the window. The window keeps
 what was typed and picked when it is drawn again, as opening it again while open does to show tables
 built since (Foundry review #8).
+
+**A player's Princess is made by the GM's client** when core lets the player's role create no actor
+(the user's pick, 2026-12-08; Air Bladder's and Base Knavery's way). Until then a player needed core's
+Create New Actors as well as the setting, and a world with the setting on and that permission off
+showed players nothing. The other way offered, the switch giving and taking core's permission for
+Players and Trusted Players, was not taken: while on, players could make any actor from core's
+Create Actor. A player whose role core lets create actors still makes their own on their client, with
+no GM needed; any other asks the active GM's client over a user query (`pumpkin-coach.createPrincess`,
+`serveCreate`, give/relay.mjs's claim first). Who asked is the server's word, never the payload's,
+and the payload is rebuilt (`chargen/request.mjs requestOf`): known fields only, strings cut short,
+the kind blank or rolled, a Gift a whole number. The GM's client makes her only while `chargen` and
+`player-chargen` are on, owned by that player alone (default None), and rolls for a Gift the GM has
+switched off instead of taking it, as the player's picker never offers one. A rolled Princess gets
+her card and her starting levels there, and the answer carries her id, her card's and the skipped
+steps; the player's client then warns of those steps, gives her dice their moment and opens her
+sheet. A refusal answers one of `REFUSALS`, and the player is shown that key alone. With no GM logged
+in the player is told one must be (`NoGm`). An answer that has not come within a minute is said
+(`NoAnswer`), with a word that she may still have been made. The cost of this way: with no GM
+logged in, a player creates a Princess only if the GM gives their role core's permission.
 
 **The Gift picker** (the user's ask, 2026-12-08: see each Gift's description while choosing it;
 `sheet/gift-picker.mjs`, its rules pure in `chargen/gift-pick.mjs`): **Air Bladder's background
