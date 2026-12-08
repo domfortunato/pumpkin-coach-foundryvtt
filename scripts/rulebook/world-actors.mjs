@@ -420,11 +420,13 @@ export const writeCharacters = async adventures => {
         const tokenPatch = {}
         if (token.name === actor.name) tokenPatch.name = data.name
         if (token.texture?.src === actor.img) tokenPatch['texture.src'] = data.img
-        // Her play stays (PLAY_STATE is not in the data written): Heart Points she has lost stay lost,
-        // within her new most; at her most, she takes the new most.
+        // Her play stays (the update drops every PLAY_STATE field): Heart Points she has lost stay
+        // lost, within her new most; at her most, she takes the new most.
         const hp = actor._source.system.hp
         const value = hp.value >= hp.max ? data.system.hp.max : Math.min(hp.value, data.system.hp.max)
-        await actor.update({ name: data.name, img: data.img, system: { ...data.system, hp: { ...data.system.hp, value } }, prototypeToken: tokenPatch, folder: actor.folder?.id ?? folder.id, flags })
+        const system = { ...data.system, hp: { ...data.system.hp, value } }
+        for (const key of PLAY_STATE) delete system[key]
+        await actor.update({ name: data.name, img: data.img, system, prototypeToken: tokenPatch, folder: actor.folder?.id ?? folder.id, flags })
         report.replaced.push(row.name)
       } else {
         actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder.id, flags })
