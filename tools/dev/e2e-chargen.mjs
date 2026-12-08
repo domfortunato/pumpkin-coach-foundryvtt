@@ -11,8 +11,9 @@
 // thing named as a shield made with no Armor takes a shield's. Create submitted twice, and "roll the
 // rest" asked twice at once, each do their work once. Two tabs of one GM: a level raise posts its
 // card once (sent with noHook too), and core's Create Actor asks how to make her in the tab that made
-// her only. Counts, keys and ranges only.
-import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
+// her only. At a starting level of 2, both ways of making her at random roll her level 2 at once.
+// Counts, keys and ranges only.
+import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
@@ -404,6 +405,46 @@ try {
   const wantLabels = await page.evaluate(() => ['PUMPKINCOACH.Chargen.HowRoll', 'PUMPKINCOACH.Chargen.HowHand'].map(k => game.i18n.localize(k)))
   p.check(left?.asked && left.inFront && left.rollDefault && JSON.stringify(left.labels) === JSON.stringify(wantLabels), 'the new-Princess dialog opens in front of her sheet, with Randomly Generate (the default) and Choose results', left)
   p.check(left?.marked && left.items === 0 && !left.copyAsked, 'closing the dialog leaves her blank and marked, and her copy is not asked about', left)
+
+  // The GM's starting level at 2 (chargen/level-fields.mjs rollLevels, sheet/level-up.mjs rollStartLevels;
+  // the user's ruling, 2026-12-07): a Princess made at random, by the generator or by core's Create
+  // Actor's Randomly Generate, has every level rolled at once: level 2, nothing pending, level 2 done,
+  // her Heart Points full at a level-2 most, the level's ability chosen, one level card, and no New level
+  // page. A Princess made by hand keeps level 2 pending (dev:sheet). The setting is put back after.
+  const startWas = await forceSetting(p, page, 'start-level', 2)
+  const atLevel2 = (id) => until(page, (id) => {
+    const a = game.actors.get(id)
+    const up = a?.getFlag('pumpkin-coach', 'levelUp')
+    if (!a || (up?.pending ?? []).length || !(up?.done ?? []).includes(2)) return null
+    return {
+      level: a.system.level.value,
+      done: up.done,
+      hp: a.system.hp.value,
+      max: a.system.hp.max,
+      ability: Boolean(a.getFlag('pumpkin-coach', 'abilities')?.[2]),
+      cards: game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length,
+      page: Boolean(a.sheet?.rendered && a.sheet.element?.querySelector('.pc-tab-levelup'))
+    }
+  }, id, { timeout: 20000 })
+  const levelled = s => Boolean(s) && s.level === 2 && JSON.stringify(s.done) === '[2]' && s.hp === s.max && s.max >= 6 && s.max <= 12 && s.ability && s.cards === 1 && !s.page
+  const genAt2 = await rolledPrincess(p, page, 'level two')
+  const genLevelled = genAt2 ? await atLevel2(genAt2) : null
+  await page.waitForTimeout(scaled(800))
+  if (genLevelled) genLevelled.cards = await page.evaluate((id) => game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length, genAt2)
+  p.check(levelled(genLevelled), 'at a starting level of 2, the generator rolls her level 2 at once: nothing pending, Heart Points full, its ability chosen, one level card', genLevelled)
+  const coreAt2 = await page.evaluate(async () => {
+    const a = await CONFIG.Actor.documentClass.create({ name: 'Princess', type: 'character' })
+    const roll = await globalThis.__pcUntil(() => document.querySelector('.application.pc-dialog button[data-action="roll"]'), 8000)
+    roll?.click()
+    return { id: a.id, asked: Boolean(roll) }
+  })
+  if (coreAt2?.id) p.cleanup(() => deleteWithCards(page, coreAt2.id))
+  const coreLevelled = coreAt2?.asked ? await atLevel2(coreAt2.id) : null
+  await page.waitForTimeout(scaled(800))
+  if (coreLevelled) coreLevelled.cards = await page.evaluate((id) => game.messages.filter(m => m.speaker?.actor === id && m.getFlag('pumpkin-coach', 'card')?.name === 'level-up').length, coreAt2.id)
+  p.check(levelled(coreLevelled), "at a starting level of 2, core's Create Actor's Randomly Generate rolls her level 2 at once, as the generator does", coreLevelled)
+  if (coreAt2?.id) await page.evaluate((id) => game.actors.get(id)?.sheet?.close({ animate: false }), coreAt2.id)
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'start-level', was), startWas)
 
   // Two tabs of one Gamemaster (tab-mark.mjs): a document hook's userId is the same in both, and both get
   // the operation's options, so only the tab whose mark is in them may act. A raise made in one tab

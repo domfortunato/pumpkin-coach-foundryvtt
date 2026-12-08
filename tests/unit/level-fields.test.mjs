@@ -1,6 +1,6 @@
 // Levelling up, pure (chargen/level-fields.mjs), and its card (sheet/roll-cards.mjs). Invented Gifts.
 import { describe, expect, test } from 'vitest'
-import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelChoices, levelReady, nextAbility, rollHp, rollVirtues, sameGift, startLevelData, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
+import { MAX_LEVEL, abilitiesBelow, abilityChoices, currentLevel, hasStep, levelChange, levelChoices, levelReady, nextAbility, rollHp, rollLevels, rollVirtues, sameGift, startLevelData, stepPatch, stepsOf, withDone, withoutLevel } from '../../scripts/chargen/level-fields.mjs'
 import { cardView } from '../../scripts/sheet/roll-cards.mjs'
 
 /** Dice that give these totals in turn. */
@@ -121,6 +121,46 @@ describe('which ability comes next', () => {
     ])
     const took = { 2: { key: null, row: 5, n: 1 } }
     expect(abilityChoices({ abilities: took, own, gifts, level: 3, abundant: true }).map(c => [c.row, c.n])).toEqual([[3, 2], [5, 2]])
+  })
+})
+
+describe('every level at once, for a Princess made at random above level 1', () => {
+  const own = { key: 'kettle', row: 3 }
+  const her = { hp: { value: 6, max: 6 }, virtues: { resolve: { value: 10 }, grace: { value: 9 }, wits: { value: 8 } } }
+
+  test('each level in turn: its d4 on her most, its d20s against her Virtues as they then stand, her own Gift\'s next ability; then her Heart Points full', async () => {
+    // Level 2: d4 3; d20s 12 (RESOLVE 10 up), 9 (GRACE 9 stays), 9 (WITS 8 up). Level 3: d4 2; d20s 11 (RESOLVE now 11, stays), 15 (GRACE up), 3.
+    const out = await rollLevels({ roll: dice(3, 12, 9, 9, 2, 11, 15, 3), system: her, pending: [2, 3], own })
+    expect(out.system).toEqual({
+      'system.hp.max': 11,
+      'system.hp.value': 11,
+      'system.virtues.resolve.value': 11,
+      'system.virtues.grace.value': 10,
+      'system.virtues.wits.value': 9
+    })
+    expect(out.pending).toEqual([])
+    expect(out.done).toEqual([2, 3])
+    expect(out.levels.map(l => [l.level, l.hp.gain, l.max, l.ability])).toEqual([
+      [2, 3, 9, { key: 'kettle', row: 3, n: 2 }],
+      [3, 2, 11, { key: 'kettle', row: 3, n: 3 }]
+    ])
+    expect(out.levels[1].virtues.resolve).toEqual({ roll: 11, before: 11, gain: 0 })
+  })
+
+  test('a level she has worked through is not rolled again, and with nothing pending nothing changes', async () => {
+    const out = await rollLevels({ roll: dice(4, 1, 1, 1), system: her, pending: [2, 3], done: [2], own })
+    expect(out.levels.map(l => l.level)).toEqual([3])
+    expect(out.done).toEqual([2, 3])
+    expect(out.system).toEqual({ 'system.hp.max': 10, 'system.hp.value': 10 })
+    expect(await rollLevels({ roll: dice(), system: her, pending: [], own })).toEqual({ system: {}, pending: [], done: [], levels: [] })
+  })
+
+  test('her own Gift\'s next even when another Gift\'s was taken before; none when her Gift is not known', async () => {
+    const took = { 2: { key: null, row: 5, n: 1 } }
+    const out = await rollLevels({ roll: dice(1, 1, 1, 1), system: her, pending: [3], abilities: took, own })
+    expect(out.levels[0].ability).toEqual({ key: 'kettle', row: 3, n: 2 })
+    const blind = await rollLevels({ roll: dice(1, 1, 1, 1), system: her, pending: [2], own: { key: null, row: null } })
+    expect(blind.levels[0].ability).toBeNull()
   })
 })
 

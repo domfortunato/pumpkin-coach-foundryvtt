@@ -143,13 +143,16 @@ export const BOOK_TABLES = [
   d6('Town Wrinkles', { pages: [47], region: span(0.45, 1), below: 'd6 TOWN', section: 'wrinkles' }),
   // `effects`: what a row marks on her that the sheet keeps (sheet/damage-rules.mjs woundEffects), by
   // the row's number, the maintainer's reading (2026-12-04): Ailments, or a Trauma. The rest is the row's words.
+  // `ends`: what ends a row's Ailments and takes the wound off her list (damage-rules.mjs restEnds; the
+  // maintainer's ruling, 2026-12-07): a Rest, a Picnic, or 'homely', a Rest in a homely place. A row
+  // with none is ended by hand.
   d8('Wounded', {
     pages: [52],
     region: 'full',
     below: 'wounded table',
     kind: 'colon',
     section: 'wounds',
-    effects: { 2: { ailments: ['weary'] }, 3: { ailments: ['woozy'] }, 5: { ailments: ['befuddled'] }, 6: { ailments: ['weary', 'woozy'] }, 8: { trauma: true } }
+    effects: { 2: { ailments: ['weary'] }, 3: { ailments: ['woozy'], ends: ['rest', 'picnic'] }, 5: { ailments: ['befuddled'], ends: ['rest'] }, 6: { ailments: ['weary', 'woozy'], ends: ['homely'] }, 8: { trauma: true } }
   }),
   // Magic: the Mishaps by the doubled face, the spells, then the magic things.
   // `saps`: the doubled face whose Mishap saps her, this cast included (sheet/dice-track.mjs sapsFrom).

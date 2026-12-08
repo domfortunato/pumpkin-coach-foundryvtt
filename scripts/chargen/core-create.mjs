@@ -15,6 +15,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { canUseMode, recordOf, rollRest, setMode } from '../sheet/chargen-mode.mjs'
+import { rollStartLevels } from '../sheet/level-up.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
 import { fromThisTab } from '../tab-mark.mjs'
@@ -62,6 +63,8 @@ export const howToMake = async actor => {
   if (choice === 'roll') {
     // Every step in the book's order, her name included: a default name is no name (chargen-mode.mjs).
     await rollRest(actor)
+    // Above level 1, every level too, her Heart Points filled (the user's ruling, 2026-12-07).
+    await rollStartLevels(actor)
     return 'roll'
   }
   if (choice === 'hand') {

@@ -32,7 +32,7 @@ import { ROMAN, diceBoxes, heartBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
 import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
-import { damageOn, firstAid } from './damage.mjs'
+import { damageOn, firstAid, removeWound, rollWounded, woundOwed, woundsView } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
 import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
@@ -104,6 +104,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollHeartDice: editable(PrincessSheet.#onRollHeartDice),
       rest: editable(PrincessSheet.#onRest),
       firstAid: editable(PrincessSheet.#onFirstAid),
+      rollWound: editable(PrincessSheet.#onRollWound),
+      removeWound: editable(PrincessSheet.#onRemoveWound),
       extraToggle: editable(PrincessSheet.#onExtraToggle),
       picnic: editable(PrincessSheet.#onPicnic),
       hpStep: editable(PrincessSheet.#onHpStep),
@@ -328,6 +330,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       hpZero: hp <= 0,
       // First aid is offered while she is at 0 (damage.mjs).
       firstAid: damageOn() && hp <= 0 && hpMax > 0,
+      // A Wounded roll owed since her fall to 0, and her wounds as reminders (damage.mjs).
+      woundOwed: !limited && damageOn() && woundOwed(actor),
+      wounds: limited ? [] : woundsView(actor),
       // What Heart Points are, from the GM's Heart Points table (hp-view.mjs), as the bar's tip.
       hpTip: limited ? '' : hpTip(worldServices().rows(HP_TABLE)),
       // Her Armor, worked out from what she wears unless a value was typed over it (armorFrom).
@@ -742,6 +747,16 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** First aid for her at 0 Heart Points (damage.mjs). */
   static #onFirstAid () {
     return firstAid(this.actor, { from: this })
+  }
+
+  /** The Wounded roll owed since her fall to 0 (damage.mjs). */
+  static #onRollWound () {
+    return rollWounded(this.actor)
+  }
+
+  /** One of her wounds taken off her list, by its place there (damage.mjs). */
+  static #onRemoveWound (_event, target) {
+    return removeWound(this.actor, target.dataset.index)
   }
 
   static #onPicnic () {

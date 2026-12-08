@@ -111,6 +111,11 @@ export const createPrincess = async (options = {}) => {
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
     return actor
   }
+  // Above level 1 (the GM's starting level), every level rolled at once and her Heart Points filled,
+  // after her creation card (sheet/level-up.mjs rollStartLevels; the user's ruling, 2026-12-07). Imported
+  // when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the console.
+  await import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor))
+    .catch(err => console.error('Pumpkin Coach | her starting levels could not be rolled', err))
   if (options.sheet !== false) actor.sheet?.render({ force: true })
   return actor
 }

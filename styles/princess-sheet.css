@@ -453,6 +453,16 @@
 .pc-sheet .pc-state-box input[type="checkbox"]:checked::after { left: 8px; top: 3px; width: 7px; height: 12px; border-width: 0 3px 3px 0; }
 .pc-sheet .pc-state-box .pc-box-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 22px; }
 .pc-sheet .pc-ailments-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+/* Her wounds (sheet/damage.mjs), reminders in the panels' style: each the GM's row's name, its words as
+   its tooltip, with a small cross for her owner or a GM to take it off. Shown only while she has one. */
+.pc-sheet .pc-state-group.pc-wounds { flex: 1 1 auto; }
+.pc-sheet .pc-wound-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pc-sheet .pc-wound { display: inline-flex; align-items: center; gap: 4px; font-family: var(--pc-display); font-size: 18px; font-weight: 600; line-height: 22px; color: var(--pc-ink); }
+.pc-sheet .pc-wound-remove { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; min-height: 0; padding: 0; border: none; background: none; font-size: 12px; line-height: 1; color: var(--pc-ink-soft); cursor: pointer; }
+.pc-sheet .pc-wound-remove:hover, .pc-sheet .pc-wound-remove:focus-visible { color: var(--pc-failure); box-shadow: none; text-shadow: none; }
+/* The roll owed since her fall to 0: the Cursed chip's pill, in the alert red, so it is not missed. */
+.pc-sheet .pc-cursed-chip.pc-wound-chip { border-color: var(--pc-failure); color: var(--pc-failure); text-shadow: none; }
+.pc-sheet button.pc-cursed-chip.pc-wound-chip:hover, .pc-sheet button.pc-cursed-chip.pc-wound-chip:focus-visible { box-shadow: 0 0 6px var(--pc-failure), 0 0 14px var(--pc-failure); }
 
 /* The Heart Dice (in the head, under Pronouns) and the Gift Dice (under the Gift's select), made
    prominent (the user's asks, 2026-12-01): a panel washed in the theme's colour, the title at the

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A fall to 0 Heart Points asks for the Wounded roll**, however she gets there: Apply damage, her sheet's bar, a typed number or a token's bar. Her owner and the Game Master get a card with a Roll button, and her sheet shows the same button. Only her owner or a Game Master can roll it, once. A hit of double her Heart Points or more still marks a Trauma instead.
+- **Wounds are listed on her sheet** as reminders, named by your Wounded table, each with a cross to take it off. What a wound changes later is up to the table. Resting or picnicking takes off the wounds that end that way and ends their Ailments; the Rest asks whether it is in a homely place when one of her wounds needs that.
+- **A Princess made at random above level 1** has every level rolled at once, by the generator and by Randomly Generate, with her Heart Points full and one level card for each level. One made by hand still levels up on her New level page.
+- **The welcome can be read on the parchment**: the steps' marks are dark on a pale tint, and they change while the welcome is open as you set your book's path or build tables.
+- **Links are rose** on the system's light windows (the welcome, the market, the sheets, and the guide in the light scheme), where core's orange could not be read.
+- **The Heart Dice's first group is labelled "Base"**, so "Level" no longer appears twice in the sheet's head.
+
 ## 0.3.0 (2026-12-06)
 
 - **Damage and Wounds**, with a setting to turn them off. The Game Master applies a damage roll from its card (Apply damage, then pick who takes it), or rolls one on the dashboard's new Damage page. The page lists who can take a hit in folds by Actors folder, the Party's first and open, with each fold's count of rows and ticks. Other characters are listed as their tokens on the scene you are viewing: copies of one character are numbered, pointing at a row lights its token, and Tick selected tokens ticks what is selected on the map. Armor comes off a physical hit and Heart Points drop, and each Princess gets a card saying what landed. A Princess who falls to 0 rolls on your Wounded table at once, and the Ailment or Trauma its row brings is marked; a single hit of double her Heart Points or more marks a Trauma. Another character takes a hit on that token alone, with no Wounded roll. A Princess's attack that hits can be applied straight from its card. A remedy's roll has a Heal button on its card, and a Princess at 0 Heart Points offers First aid: a friend's WITS test, or a healing kit or talent with no roll.

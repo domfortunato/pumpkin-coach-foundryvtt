@@ -7,7 +7,10 @@
  * - a Picnic spends the Heart Dice she chooses, rolls them and heals their sum, up to her maximum,
  *   and gives no dice back;
  * - each eats one meal from her Purse, and warns when she has none (it still goes ahead: the GM may
- *   allow it); each may end her Ailments, which the book leaves to the GM, so the dialog asks.
+ *   allow it); each may end her Ailments, which the book leaves to the GM, so the dialog asks;
+ * - each ends the wounds on her list that it ends (damage-rules.mjs restEnds; the user's ruling,
+ *   2026-12-07), and their Ailments no other wound still brings: a Rest asks whether it is in a homely
+ *   place while she has a wound only that ends.
  * Each posts a card of its own in each reader's language, so its writes keep the change log quiet.
  */
 import { bySortThenName } from '../chargen/order.mjs'
@@ -21,6 +24,8 @@ import { bindDicePickers } from './dice-picker.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { spoilGoodies } from './goodies.mjs'
 import { withUndo } from '../chat/undo.mjs'
+import { WOUND_EFFECTS, woundsView } from './damage.mjs'
+import { needsHomely, restEnds } from './damage-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -33,6 +38,27 @@ const ailmentsEnded = () => Object.fromEntries(AILMENTS.map(k => [`system.ailmen
 const ailmentBox = actor => AILMENTS.some(k => actor.system.ailments?.[k])
   ? `<div class="form-group"><label class="checkbox"><input type="checkbox" name="ailments"> ${esc(L('PUMPKINCOACH.Rest.EndAilments'))}</label></div>`
   : ''
+
+/** The Rest dialog's box for a homely place, shown only while she has a wound only such a Rest ends. */
+const homelyBox = actor => needsHomely(WOUND_EFFECTS, actor._source.system.wounds)
+  ? `<div class="form-group"><label class="checkbox"><input type="checkbox" name="homely"> ${esc(L('PUMPKINCOACH.Rest.Homely'))}</label></div>`
+  : ''
+
+/**
+ * What a Rest or Picnic ends of her wounds (damage-rules.mjs restEnds): the update's part (her list
+ * kept, the Ailments ended) and the ended wounds' names, the GM's table's, for the card.
+ */
+const woundsEnded = (actor, kind, homely = false) => {
+  const wounds = actor._source.system.wounds ?? []
+  const { kept, ended, ailments } = restEnds({ effects: WOUND_EFFECTS, wounds, kind, homely })
+  if (!ended.length) return { patch: {}, names: [] }
+  const named = woundsView(actor)
+  const names = ended.map(row => named.find(w => w.row === row)?.name ?? String(row))
+  return {
+    patch: { 'system.wounds': kept, ...Object.fromEntries(ailments.map(k => [`system.ailments.${k}`, false])) },
+    names
+  }
+}
 
 /**
  * The Princesses with a Rest or Picnic dialog open on this client: one at a time each, so a double click
@@ -77,7 +103,7 @@ export const restPrincess = async (actor, { from } = {}) => {
   if (!actor?.isOwner) return null
   const answer = await ask(actor, {
     title: F('PUMPKINCOACH.Rest.Title', { name: actor.name }),
-    content: dialogLead(L('PUMPKINCOACH.Rest.Ask'), 'fa-solid fa-bed') + ailmentBox(actor),
+    content: dialogLead(L('PUMPKINCOACH.Rest.Ask'), 'fa-solid fa-bed') + ailmentBox(actor) + homelyBox(actor),
     label: 'PUMPKINCOACH.Rest.Button',
     icon: 'fa-solid fa-bed',
     from
@@ -94,16 +120,18 @@ export const restPrincess = async (actor, { from } = {}) => {
     const gift = restPatch(sys.giftDice, GIFT_DICE)
     const now = max > 0 ? Math.max(hp, max) : hp
     const ailments = Boolean(answer.ailments)
+    const wounds = woundsEnded(actor, 'rest', Boolean(answer.homely))
     await actor.update({
       'system.hp.value': now,
       ...diceUpdate('heartDice', heart.patch),
       ...diceUpdate('giftDice', gift.patch),
+      ...wounds.patch,
       ...(ailments ? ailmentsEnded() : {})
     }, { pcSilent: true })
     const meal = await eatMeal(actor)
     // The goodies she holds lose their potency (goodies.mjs).
     const spoiled = await spoilGoodies(actor)
-    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, spoiled: spoiled.length })
+    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, woundsEnded: wounds.names, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
   }))
 }
@@ -141,13 +169,15 @@ export const picnicPrincess = async (actor, { from } = {}) => {
     const now = healed(hp, max, roll?.total ?? 0)
     const spend = spendPatch(sys.heartDice, heartKeys(actor), dice)
     const ailments = Boolean(answer.ailments)
+    const wounds = woundsEnded(actor, 'picnic')
     await actor.update({
       'system.hp.value': now,
       ...diceUpdate('heartDice', spend.patch),
+      ...wounds.patch,
       ...(ailments ? ailmentsEnded() : {})
     }, { pcSilent: true })
     const meal = await eatMeal(actor)
-    const data = { name: actor.name, dice, hp: now, max, healed: now - hp, meal, ailments }
+    const data = { name: actor.name, dice, hp: now, max, healed: now - hp, meal, ailments, woundsEnded: wounds.names }
     if (roll) await postRollCard(actor, roll, 'picnic', data, { roll: { kind: 'picnic', dice } })
     else await postCardMessage(actor, 'picnic', data)
     return { dice, hp: now, meal }

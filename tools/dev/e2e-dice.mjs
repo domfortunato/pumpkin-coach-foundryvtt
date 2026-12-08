@@ -10,8 +10,9 @@
 // only the Level dice; with the setting off nothing is ticked. The extra Heart Die is hers only when granted
 // (or locked on by her Gift), the roll offers no more dice than she has left, and with none left it asks
 // nothing. A Gift's own Armor counts while she carries none. Damage and Wounds: Armor off a hit, one Wounded
-// card at 0, a Trauma, healing up to her maximum, the dashboard's damage applied once; with Damage and Wounds
-// off the dashboard's damage does nothing. A Mishap's follow-up button does it once and posts its own card.
+// prompt at 0 (no roll by itself), a Trauma and no prompt at double her maximum, healing up to her maximum,
+// the dashboard's damage applied once; with Damage and Wounds off the dashboard's damage does nothing.
+// A Mishap's follow-up button does it once and posts its own card.
 // The sheet's d20 asks the three ways (Advantage 2d20kl, Disadvantage 2d20kh) and, in core's GM-only message
 // mode, whispers its card to the GMs; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
 // her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
@@ -316,8 +317,8 @@ try {
   p.check(unarmored.low === 1 && unarmored.high === 2, "her Gift's Armor counts while she carries no armor: 1, then 2 from level 4", unarmored)
   await page.evaluate(({ id, gift, off }) => game.actors.get(id).update({ ...off, 'system.giftChoice.value': gift }), { id, gift: giftWas, off: DICE_OFF })
 
-  // Damage and Wounds (sheet/damage.mjs): Armor off a hit, a fall to 0 rolls Wounded, a hit of double her
-  // maximum marks a Trauma, healing stops at her maximum, the dashboard's roll is applied once, and an
+  // Damage and Wounds (sheet/damage.mjs): Armor off a hit, a fall to 0 owes a Wounded roll and posts its
+  // prompt (rolling nothing by itself), a hit of double her maximum marks a Trauma and owes nothing, healing stops at her maximum, the dashboard's roll is applied once, and an
   // Ailment makes disadvantage the default. Her state is put back after. The dashboard's roll card has no
   // speaker (neither her id nor PROBE_TAG): it is deleted by its flag and time when the probe ends.
   await forceSetting(p, page, 'damage', true)
@@ -336,10 +337,16 @@ try {
     const armored = await applyDamage(a, { amount: 3 })
     const ignored = await applyDamage(a, { amount: 1, ignoreArmor: true })
     const woundsBefore = cards('wounded')
+    const promptsBefore = cards('wound-prompt')
     const fell = await applyDamage(a, { amount: 4, physical: false })
     const wounds = cards('wounded') - woundsBefore
+    const prompts = cards('wound-prompt') - promptsBefore
+    const owed = a.getFlag('pumpkin-coach', 'wound')?.pending === true
     const healed = await applyHeal(a, 99)
+    await a.update({ 'flags.pumpkin-coach.wound.pending': false })
     const big = await applyDamage(a, { amount: 12, physical: false })
+    const bigPrompts = cards('wound-prompt') - promptsBefore - prompts
+    const bigOwed = a.getFlag('pumpkin-coach', 'wound')?.pending === true
     const traumaMarked = Object.values(a.system.trauma).filter(Boolean).length
     await a.update({ ...clear, 'system.hp.value': 6, 'system.ailments.woozy': true })
     const hint = ailmentHint(a, ['resolve', 'grace', 'wits'])
@@ -347,12 +354,12 @@ try {
     const applied = message?.getFlag('pumpkin-coach', 'damageApplied')?.applied ?? []
     const again = message ? await applyDamageCard(message, { ids: [id] }) : null
     const hpAfter = a.system.hp.value
-    await a.update({ ...clear, 'system.hp.max': was.max, 'system.hp.value': was.hp, 'system.armor.override': was.override, ...Object.fromEntries(Object.entries(was.ailments).map(([k, v]) => [`system.ailments.${k}`, v])), ...Object.fromEntries(Object.entries(was.trauma).map(([k, v]) => [`system.trauma.${k}`, v])) })
-    return { armored, ignored, fell, wounds, healed, big, traumaMarked, hint: hint.keys, applied, again: again?.length, hpAfter }
+    await a.update({ ...clear, 'flags.pumpkin-coach.wound.pending': false, 'system.hp.max': was.max, 'system.hp.value': was.hp, 'system.armor.override': was.override, ...Object.fromEntries(Object.entries(was.ailments).map(([k, v]) => [`system.ailments.${k}`, v])), ...Object.fromEntries(Object.entries(was.trauma).map(([k, v]) => [`system.trauma.${k}`, v])) })
+    return { armored, ignored, fell, wounds, prompts, owed, healed, big, bigPrompts, bigOwed, traumaMarked, hint: hint.keys, applied, again: again?.length, hpAfter }
   }, { id, damageJs: systemScript('sheet/damage.mjs') })
   p.check(hurt.armored?.taken === 2 && hurt.armored.hp === 4 && hurt.ignored?.taken === 1 && hurt.ignored.hp === 3, 'Armor comes off a physical hit, and not off one that ignores it', hurt)
-  p.check(hurt.fell?.hp === 0 && hurt.fell.wounded && !hurt.fell.trauma && hurt.wounds === 1, 'a fall to 0 Heart Points posts one Wounded card', hurt)
-  p.check(hurt.healed?.hp === 6 && hurt.big?.trauma && hurt.traumaMarked >= 1, 'healing stops at her maximum; a hit of double it marks a Trauma', hurt)
+  p.check(hurt.fell?.hp === 0 && hurt.fell.wounded && !hurt.fell.trauma && hurt.wounds === 0 && hurt.prompts === 1 && hurt.owed, 'a fall to 0 Heart Points owes a Wounded roll and posts one prompt for it, rolling nothing by itself', hurt)
+  p.check(hurt.healed?.hp === 6 && hurt.big?.trauma && hurt.traumaMarked >= 1 && hurt.bigPrompts === 0 && !hurt.bigOwed, 'healing stops at her maximum; a hit of double it marks a Trauma and owes no Wounded roll', hurt)
   p.check(hurt.applied.length === 1 && hurt.applied[0].taken === 2 && hurt.again === 0 && hurt.hpAfter === 4, "the dashboard's damage is applied to the Princess ticked, once", hurt)
   p.check(hurt.hint.length === 1 && hurt.hint[0] === 'grace', 'an Ailment makes disadvantage the default for its Virtue alone', hurt)
   // Switched off, the dashboard's damage (a dashboard left open, or a caller of the export) rolls nothing.

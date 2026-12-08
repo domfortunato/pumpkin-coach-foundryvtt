@@ -9,7 +9,7 @@
  */
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { foundryRoll } from '../rulebook/world-rows.mjs'
-import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../chargen/level-fields.mjs'
+import { LEVEL_DICE, LEVEL_STEPS, abilityChoices, currentLevel, hasStep, levelReady, nextAbility, rollHp, rollLevels, rollVirtues, sameGift, stepPatch, stepsOf, withDone, withoutLevel } from '../chargen/level-fields.mjs'
 import { VIRTUES } from '../chargen/rules.mjs'
 import { chargenEnabled } from '../chargen/create.mjs'
 import { serial } from '../serial.mjs'
@@ -176,14 +176,14 @@ export const clearLevelStep = (actor, key) => serial(actor?.uuid, async () => {
   return true
 })
 
-/** The level's card facts: keys, numbers and the GM's own words. */
-const doneFacts = (actor, level, steps) => {
+/** The level's card facts: keys, numbers and the GM's own words. `max`, her most Heart Points after the level. */
+const doneFacts = (actor, level, steps, max = Number(actor._source.system.hp?.max) || 0) => {
   const ability = abilityView(actor, steps.ability)
   return {
     kind: 'done',
     name: actor.name,
     level,
-    hp: steps.hp ? { roll: steps.hp.roll, dice: steps.hp.dice ?? [], max: Number(actor._source.system.hp?.max) || 0 } : null,
+    hp: steps.hp ? { roll: steps.hp.roll, dice: steps.hp.dice ?? [], max } : null,
     virtues: VIRTUES.map(v => ({ key: v, roll: steps.virtues?.[v]?.roll ?? null, value: (steps.virtues?.[v]?.before ?? 0) + (steps.virtues?.[v]?.gain ?? 0), up: Boolean(steps.virtues?.[v]?.gain) })),
     ability: ability ? { n: ability.n, name: ability.name, gift: ability.gift } : null
   }
@@ -207,6 +207,43 @@ export const finishLevel = actor => serial(actor?.uuid, async () => {
   }, SILENT())
   await postLevelCard(actor, facts).catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
   return facts
+})
+
+/**
+ * A Princess made at random above level 1 (chargen/create.mjs createPrincess, and core-create.mjs's
+ * Randomly Generate): every pending level rolled at once and written in one update, her Heart Points
+ * filled, then one level card per level, as Done posts (the user's ruling and picks, 2026-12-07;
+ * chargen/level-fields.mjs rollLevels). Nothing while she is being made by hand: canLevel is false in
+ * creation mode, and her New level page opens as the mode ends.
+ * @returns {Promise<object[]|null>} each level's results, or null when nothing was pending
+ */
+export const rollStartLevels = actor => serial(actor?.uuid, async () => {
+  if (!canLevel(actor)) return null
+  const state = levelState(actor)
+  const result = await rollLevels({
+    roll: foundryRoll,
+    system: actor._source.system,
+    pending: state.pending,
+    done: state.done,
+    abilities: abilitiesOf(actor),
+    own: ownGift(actor)
+  })
+  if (!result.levels.length) return null
+  const update = {
+    ...result.system,
+    [`flags.${FLAG_SCOPE}.levelUp.pending`]: result.pending,
+    [`flags.${FLAG_SCOPE}.levelUp.done`]: result.done
+  }
+  for (const { level, ability } of result.levels) {
+    if (state.steps?.[level]) update[`flags.${FLAG_SCOPE}.levelUp.steps.${level}`] = DELETE()
+    if (ability) update[`flags.${FLAG_SCOPE}.abilities.${level}`] = ability
+  }
+  await actor.update(update, SILENT())
+  for (const l of result.levels) {
+    await postLevelCard(actor, doneFacts(actor, l.level, { hp: l.hp, virtues: l.virtues, ability: l.ability }, l.max))
+      .catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
+  }
+  return result.levels
 })
 
 /**
@@ -234,4 +271,4 @@ export const pendingText = actor => {
 }
 
 /** Exposed for probes. */
-export const levelApi = { levelState, pendingLevel, levelView, abilityOptions, rollLevelStep, clearLevelStep, finishLevel }
+export const levelApi = { levelState, pendingLevel, levelView, abilityOptions, rollLevelStep, clearLevelStep, finishLevel, rollStartLevels }

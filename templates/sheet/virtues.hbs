@@ -87,6 +87,21 @@
         {{/each}}
       </div>
     </div>
+    {{!-- Her wounds, reminders only, each named by the GM's Wounded table; her owner or a GM takes one off when it is over (sheet/damage.mjs). --}}
+    {{#if wounds.length}}
+    <div class="pc-state-group pc-wounds">
+      <span class="pc-label" data-pc-tip="wounds">{{localize "PUMPKINCOACH.Sheet.Wounds"}}</span>
+      <div class="pc-wound-list">
+        {{#each wounds}}
+        <span class="pc-wound"{{#if text}} data-tooltip-text="{{text}}"{{/if}}>{{name}}{{#if @root.editable}}<button type="button" class="pc-wound-remove" data-action="removeWound" data-index="{{index}}" aria-label="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Wounded.Remove' name=name}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}</span>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+    {{!-- The Wounded roll owed since her fall to 0, for her owner or a GM (sheet/damage.mjs). --}}
+    {{#if woundOwed}}{{#if editable}}
+    <button type="button" class="pc-cursed-chip pc-wound-chip" data-action="rollWound" data-tooltip-text="{{localize 'PUMPKINCOACH.Wounded.RollTip'}}"><i class="fa-solid fa-bandage" inert></i> {{localize "PUMPKINCOACH.Wounded.Roll"}}</button>
+    {{/if}}{{/if}}
     {{!-- Cursed: a chip while any curse is ticked, its tooltip naming them; a click opens the Special page. --}}
     {{#if curses.cursed}}
     <button type="button" class="pc-cursed-chip" data-action="openSpecial" data-always-live aria-label="{{curses.chipTip}}" data-tooltip-text="{{curses.chipTip}}"><i class="{{curses.icon}}" inert></i> {{localize "PUMPKINCOACH.Sheet.Cursed"}}</button>

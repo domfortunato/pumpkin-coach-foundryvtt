@@ -174,6 +174,21 @@ describe('cardView', () => {
     expect(picnic.lines).toEqual(['«NoDice»', '«Hp»{"hp":4,"max":7,"healed":0}', '«NoFood»'])
   })
 
+  test("a Rest and a Picnic name the wounds they ended, in the GM's table's words", () => {
+    const rest = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null, woundsEnded: ['Spilt Tea', 'Dropped Pie'] }, i18n)
+    expect(rest.lines).toContain('«WoundsEnded»{"wounds":"Spilt Tea & Dropped Pie"}')
+    const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, woundsEnded: [] }, i18n)
+    expect(picnic.lines.some(l => l.startsWith('«WoundsEnded»'))).toBe(false)
+  })
+
+  test('the Wounded prompt names her and asks for the roll; it wears no badges', () => {
+    expect(cardView('wound-prompt', { name: 'Clementine' }, i18n)).toEqual({
+      title: '«PromptTitle»{"name":"Clementine"}',
+      lines: ['«PromptText»{"name":"Clementine"}']
+    })
+    expect(BADGE_CARDS.has('wound-prompt')).toBe(false)
+  })
+
   test("the creation card titles itself in the reader's words and keeps the tables' own", () => {
     const view = cardView('chargen-card', {
       title: 'mode',

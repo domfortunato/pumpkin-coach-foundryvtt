@@ -19,7 +19,7 @@ import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'first-aid', 'healed', 'mishap-mark']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark']
 
 /**
  * The cards that wear the roller's badges, her Ailments and curses at the roll (the user's asks,
@@ -61,6 +61,9 @@ const stepLine = (s, { L, F, list }) => {
   else if (s.roll != null) dice = F('PUMPKINCOACH.Chargen.Rolled', { roll: s.roll, table: s.table })
   return { label: L(`PUMPKINCOACH.Chargen.Step.${s.key}`), text, dice }
 }
+
+/** The wounds a Rest or Picnic ended (sheet/rest.mjs; their names the GM's table's), as one line, or none. */
+const woundsEndedLine = (names, { F, list }) => Array.isArray(names) && names.length ? [F('PUMPKINCOACH.Rest.WoundsEnded', { wounds: list(names) })] : []
 
 /** The level-up card: the raise, or the steps of a level done (the ability's words are the GM's own). */
 const levelUpView = (data, { L, F, list }) => {
@@ -278,6 +281,7 @@ const viewOf = (name, data, i18n) => {
         ...(data.kept > 0 ? [P('PUMPKINCOACH.Rest.HeartKept', data.kept)] : []),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
+        ...woundsEndedLine(data.woundsEnded, i18n),
         ...(data.spoiled > 0 ? [P('PUMPKINCOACH.Goodie.Spoiled', data.spoiled)] : [])
       ]
     }
@@ -287,7 +291,8 @@ const viewOf = (name, data, i18n) => {
         data.dice > 0 ? P('PUMPKINCOACH.Picnic.Spent', data.dice) : L('PUMPKINCOACH.Picnic.NoDice'),
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
         mealLine(data.meal, i18n),
-        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : [])
+        ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
+        ...woundsEndedLine(data.woundsEnded, i18n)
       ]
     }
     // A random curse (sheet/curses.mjs): the curse's name and text are the GM's table's, kept as they are.
@@ -313,6 +318,11 @@ const viewOf = (name, data, i18n) => {
       alerts: data.other
         ? (data.down ? [F('PUMPKINCOACH.Damage.Down', { name: data.name ?? '' })] : [])
         : [...(data.trauma ? [L('PUMPKINCOACH.Damage.Trauma')] : []), ...(data.wounded && !data.trauma ? [L('PUMPKINCOACH.Damage.Wounded')] : [])]
+    }
+    // The prompt at her fall to 0 (sheet/damage.mjs promptWounded); its Roll button is added as it is drawn.
+    case 'wound-prompt': return {
+      title: F('PUMPKINCOACH.Wounded.PromptTitle', { name: data.name ?? '' }),
+      lines: [F('PUMPKINCOACH.Wounded.PromptText', { name: data.name ?? '' })]
     }
     case 'wounded': return {
       title: F('PUMPKINCOACH.Wounded.CardTitle', { name: data.name ?? '' }),

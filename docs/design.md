@@ -791,8 +791,15 @@ change and the content policy, which every note here assumes ("see Content polic
   at creation: her creation card tells her. **The New level page waits for Creation**: while she is
   in creation mode (the creation feature on) `canLevel` is false, because a step rolled again on the
   Creation page writes her Heart Points and Virtues over a level-up already rolled; the page opens by
-  itself as the mode ends (the sheet's `#wasLeveling`), and at once after Randomly Generate or the
-  generator, which never turn the mode on.
+  itself as the mode ends (the sheet's `#wasLeveling`). **Made at random, every level is rolled at
+  once** (the user's ruling, 2026-12-07, after a Princess made at level 2 had to roll her level by hand
+  and ended below full Heart Points): the generator (`createPrincess`) and core's Create Actor's
+  Randomly Generate (`core-create.mjs`, after `rollRest`) call `rollStartLevels`, which rolls each
+  pending level, lowest first, through the pure `rollLevels`: its d4 onto her most, its d20s against
+  her Virtues as they then stand, and her own Gift's next ability (with Abilities from other Gifts on
+  too: a random Princess makes no pick); then **her Heart Points are set to her new most**, since she
+  starts the game whole, not hurt by a level gained in play. One silent write, then one level card
+  per level, as Done posts it. A Princess made by hand keeps her levels pending for the New level page.
 - **Curses, on every character** (the user's asks, 2026-12-03; `sheet/curse-view.mjs` pure,
   `sheet/curses.mjs`, the partial `templates/sheet/curses.hbs`). The core book's Curses table (the
   d12 on printed page 79, catalogued since the Rollers) is the GM's world table, found by the
@@ -1279,7 +1286,21 @@ change and the content policy, which every note here assumes ("see Content polic
   ruling and links, 2026-12-01: three separate purchases, the third named as the adventure to
   buy). The books are one list, `BOOKS` in `welcome-app.mjs`, and the welcome's body scrolls
   inside a window at most 88% of the screen tall, so more books only lengthen the list; then what the
-  module does and the three things to do first, with where each stands in this world.
+  module does and the three things to do first, with where each stands in this world. **Those marks
+  stay current and readable** (the user, 2026-12-07: after a Build they could not be read, and they
+  did not change): each is a tinted pill with a border in literal colours, done `#24502f` and not
+  yet `#6b4300` (5.8:1 and 5.5:1 on the parchment's average with the tint laid over it; the user's
+  pick of two, from a page of live copies), because core's `--color-level-*-bg` are notification
+  grounds made for white text and read 1.0 to 1.7:1 with their own text colours on the parchment;
+  and `registerWelcome` re-renders an open welcome, debounced, when a world roll table is made,
+  deleted, renamed or re-keyed, or the core book's path setting is written (a world setting, so its
+  document's hooks fire on every client). **Links on the system's light windows are rose**
+  (`#8a2a44`, the welcome's heading colour, underlined, 5.9:1; the user's pick of three, 2026-12-07):
+  core draws every `a[href]` in its orange accent, about 1.6:1 on the parchment. The rule covers the
+  welcome, the market, the Princess sheet and the plain sheets (`pc-themed`), and the guide in the
+  light scheme only (it follows core's scheme, and core's orange reads on the dark one); the filled
+  Buy buttons keep their own colours. The system's layer comes after core's element rules, so a
+  plain selector wins.
   The guide is a window anyone may open from the module's settings, a template in English
   (`templates/guide.hbs`) that explains the module and links to the shop; it carries nothing of
   the book, and no compendium pack is involved (the Rulebook compendium is made in each world by its
@@ -1792,7 +1813,11 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   layout (221px, smaller dice, an icon-only Roll) was offered and passed over. The print page draws
   the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care). The
   sheet and the page build their boxes with one function (`heartBoxes` in `print-layout.mjs`), each
-  with its own labels; the sheet adds only its lock (`fromGift`) and its `held` mark.
+  with its own labels; the sheet adds only its lock (`fromGift`) and its `held` mark. **The Level
+  dice's label is "Base"** (the user's pick of four, 2026-12-07; it was "Level"): beside the head's
+  Level field the word stood twice, which confused players. "Base" says they are the dice she always
+  has, against the Bonus and Self-Care ones; the tip still says one die per level. Leaving the label
+  out, and "Own", were passed over. The groups' code names (`LEVEL_HEART`, `heartDice.level`) stay.
 - Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
   migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
 
@@ -2234,11 +2259,34 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   actor's uuid (`hpQueue`), so a token's hits queue apart from those on its sidebar actor. Undo,
   for the GM, puts their Heart Points back (Undo on a card, Who is trusted). Healing and first aid stay a
   Princess's.
-- **Wounded is rolled automatically** on a fall to 0 from above it, on the GM's Wounded table, as
-  Air Bladder rolls its table. The catalogue's `effects` on the Wounded spec says, by row number,
-  what the sheet can mark (an Ailment, two, or a Trauma), and it is marked without asking; the
-  lasting changes a row describes stay words on the card for the table to act on. With the table
-  not built, the card says to roll in the book.
+- **A fall to 0 asks her owner and the GM to roll Wounded** (the user's ruling, 2026-12-07; until
+  then only the GM's Apply damage rolled it, by itself, so a fall from the sheet's bar, a typed number
+  or a token's bar rolled nothing). Every fall from above 0 to 0, by any write, owes the roll:
+  `CharacterData._preUpdate` (pure `fellToZero`) adds `flags.pumpkin-coach.wound.pending` to the same
+  write, in the model's pre-step so Undo, which records through the `preUpdateActor` hook that runs
+  after it, records it too. The tab that wrote the fall (the tab's mark, keyed by actor in the
+  options as a level raise is) posts **a prompt card whispered to the GMs and her owners**, with a
+  Roll button for them while the roll is owed and a line saying it was rolled once it is not (every
+  prompt naming her is drawn again as the flag changes); her sheet shows the same Roll as an alert
+  chip beside her Ailments. Apply damage posts the prompt itself, inside its own Undo, and a hit that
+  marks a Trauma owes none. **Only her owner or a GM may roll it, once**: `rollWounded` refuses anyone
+  else, looks at the flag again after the dice, and clears it in the same write as the row's marks,
+  so the first press wins and a later one is told it was rolled. The state is on the actor because a
+  player may not write a GM's card. The roll is on the GM's Wounded table: a player's client may roll
+  it as its casts roll the Magic Mishaps. The catalogue's `effects` on the Wounded spec says, by row
+  number, what the sheet can mark (an Ailment, two, or a Trauma), and it is marked without asking.
+  With the table not built, the card says to roll in the book, and the roll is no longer owed. A
+  Magic Mishap's Wounded follow-up rolls whether or not a fall's roll is owed and leaves it as it is.
+- **Her wounds are listed as reminders** (the user's ruling, 2026-12-07): `system.wounds`, a strict
+  `ArrayField` of row numbers (no words stored, as the curses), each named on her sheet by the GM's
+  row and its words as the tip, with a cross for her owner or a GM. **What a wound changes later is
+  done by hand**: the list changes no number of hers. The change log does not follow it (a reminder
+  is not one of her numbers or ticks). A lasting mark a row leaves is the player's to note.
+- **Resting or picnicking ends the wounds whose row says so** (the user's ruling, 2026-12-07): the
+  Wounded spec's `ends` per row, structure only (`rest`, `picnic`, or `homely`, a Rest in a homely
+  place, which a box on the Rest dialog says, shown only while she has such a wound). Pure `restEnds`
+  takes those wounds off her list and ends their Ailments, keeping any a kept wound still brings; the
+  card names the wounds ended. The dialog's own box to end every Ailment stays for the rest.
 - **Trauma at double or more** (the maintainer's ruling): a hit that takes double her maximum Heart
   Points or more marks the next Trauma box in place of the Wounded roll. The book's rule and its
   example differ by the case of exactly double; the example is followed.

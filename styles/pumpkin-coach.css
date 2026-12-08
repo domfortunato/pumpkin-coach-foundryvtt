@@ -72,6 +72,18 @@
 .pc-pick-dialog .pc-pick-random .pc-pick-label { font-style: italic; font-weight: normal; }
 .pc-pick-dialog .pc-pick-hint { font-size: var(--font-size-11); color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
+/* ---- Links on the light windows ---- */
+/* Core draws every link in its orange accent, about 1.6:1 on the parchment (the user, 2026-12-07: it
+   can't be read). On the system's light windows a link is the welcome's rose, underlined: 5.9:1 on the
+   parchment's average (the user's pick from three, 2026-12-07). The filled Buy buttons keep their own;
+   the guide follows core's scheme, so only its light one. */
+.pc-welcome a[href]:not(.pc-buy), .pc-market a[href]:not(.pc-buy), .pc-sheet a[href]:not(.pc-buy), .pc-themed a[href]:not(.pc-buy), body.theme-light .pc-guide a[href] {
+  color: #8a2a44; text-decoration: underline; text-underline-offset: 2px;
+}
+.pc-welcome a[href]:not(.pc-buy):hover, .pc-market a[href]:not(.pc-buy):hover, .pc-sheet a[href]:not(.pc-buy):hover, .pc-themed a[href]:not(.pc-buy):hover, body.theme-light .pc-guide a[href]:hover {
+  text-shadow: none; text-decoration-thickness: 2px;
+}
+
 /* ---- The welcome (scripts/welcome/welcome-app.mjs) ---- */
 .pc-welcome { max-height: 88vh; }
 /* The body scrolls, so a longer list of books never pushes the window off the screen. */
@@ -95,9 +107,12 @@
 .pc-welcome .pc-buy:hover, .pc-welcome .pc-buy:focus-visible { background: #8a2a44; color: #fff; text-shadow: none; }
 .pc-welcome .pc-steps-list { margin: 0; padding-left: 1.4em; }
 .pc-welcome .pc-steps-list li { margin: 2px 0; }
-.pc-welcome .pc-status { margin-left: 4px; padding: 0 6px; border-radius: 8px; font-size: var(--font-size-11); white-space: nowrap; }
-.pc-welcome .pc-status.pc-done { background: var(--color-level-success-bg, rgba(64, 160, 96, 0.25)); color: var(--color-level-success, #4a9a5c); }
-.pc-welcome .pc-status.pc-todo { background: var(--color-level-warning-bg, rgba(200, 150, 50, 0.25)); color: var(--color-level-warning, #c89632); }
+/* Each step's mark, a tinted pill with a border in literal colours (the user's pick, 2026-12-07): core's
+   notification colours are grounds made for white text, so on the parchment they read 1.0 to 1.7:1.
+   Done 5.8:1, not yet 5.5:1, the tint laid over the parchment's average. */
+.pc-welcome .pc-status { margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 8px; font-size: var(--font-size-11); font-weight: 600; white-space: nowrap; }
+.pc-welcome .pc-status.pc-done { background: rgba(156, 194, 171, 0.35); color: #24502f; }
+.pc-welcome .pc-status.pc-todo { background: rgba(214, 150, 0, 0.15); color: #6b4300; }
 .pc-welcome .pc-tools { display: flex; gap: 6px; margin-top: 4px; }
 .pc-welcome .pc-tools button { flex: 1; }
 .pc-welcome .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }

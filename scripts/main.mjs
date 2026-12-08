@@ -2,7 +2,7 @@
 // Pumpkin Coach: the system's entry point. Registers its documents, data models and sheets, the
 // settings and their two menus (settings.mjs), the features' hooks, the buttons at the foot of the
 // Rollable Tables and Actors sidebars, and a small API at game.pumpkinCoach.
-import { SYSTEM_ID } from './constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID } from './constants.mjs'
 import { canGenerate, createBlankPrincess, createPrincess } from './chargen/create.mjs'
 import { GeneratorApp } from './chargen/generator-app.mjs'
 import { ImportApp } from './rulebook/import-app.mjs'
@@ -27,7 +27,7 @@ import { bindOfferCard, offerItem, onCanvasDrop, registerOfferQueries } from './
 import { MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
-import { bindDamageCard } from './sheet/damage.mjs'
+import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts } from './sheet/damage.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
@@ -38,7 +38,7 @@ import { fromThisTab, registerTabMarks } from './tab-mark.mjs'
 import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
-import { WelcomeApp, welcomeDue } from './welcome/welcome-app.mjs'
+import { WelcomeApp, registerWelcome, welcomeDue } from './welcome/welcome-app.mjs'
 import { upgradeArmor, upgradeShields } from './data/armor-upgrade.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { scanOnReady } from './portraits/folder.mjs'
@@ -125,6 +125,8 @@ Hooks.once('init', () => {
   registerShowQuery()
   registerShowPageQuery()
   registerDashboard()
+  // The welcome's status marks follow the core book's path and the built tables (welcome/welcome-app.mjs).
+  registerWelcome()
 })
 
 Hooks.once('ready', () => {
@@ -194,6 +196,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindHeartHelp(message, html)
   // A damage card's Apply for the Game Master, a healing card's Heal (sheet/damage.mjs).
   bindDamageCard(message, html)
+  // A Wounded prompt's Roll for her owner or a GM, while the roll is owed (sheet/damage.mjs).
+  bindWoundPrompt(message, html)
   // A Mishap's follow-ups on a Gift Dice or spell card (sheet/mishap-card.mjs).
   bindMishapCard(message, html)
   // A card of the system's wears the theme of the Princess who speaks it (sheet/theme.mjs).
@@ -216,6 +220,14 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 Hooks.on('updateActor', (actor, _changed, options, userId) => {
   const raise = options?.pcLevelRaise?.[actor.id]
   if (raise && fromThisTab(options, userId)) postRaise(actor, raise)
+})
+
+// A Princess's fall to 0 (data/models.mjs marks it, in the fall's own write): the Wounded prompt, posted
+// once, by the very tab that wrote it, as the raise's card is. And on every client, once the roll owed
+// changes (rolled, or an Undo), her prompts are drawn again, so no stale Roll button stays.
+Hooks.on('updateActor', (actor, changed, options, userId) => {
+  if (options?.pcWoundOwed?.[actor.id] && fromThisTab(options, userId)) promptWounded(actor)
+  if (foundry.utils.hasProperty(changed, `flags.${FLAG_SCOPE}.wound`)) redrawWoundPrompts(actor)
 })
 
 // An item dropped on an Item Pile's token: moved onto it, or offered to its owner (piles/pile.mjs); first,

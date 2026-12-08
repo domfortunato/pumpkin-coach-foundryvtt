@@ -54,6 +54,48 @@ export const woundEffects = (effects, row) => {
   return { ailments: [...(e.ailments ?? [])], trauma: Boolean(e.trauma) }
 }
 
+/**
+ * Whether a write takes her Heart Points from above 0 to 0, however it is made (a hit, the sheet's
+ * bar, a typed value, the token's bar): she falls, and a Wounded roll is owed (the user's
+ * ruling, 2026-12-07). `after` undefined: the write leaves her Heart Points alone.
+ */
+export const fellToZero = (before, after) => after !== undefined && after !== null && whole(before) > 0 && whole(after) === 0
+
+/**
+ * Her wounds as her sheet lists them, reminders only (the user's ruling, 2026-12-07: a wound's later
+ * changes are made by hand): each stored row in order, a row twice listed twice, with the GM's table
+ * row's name and words (`rows`, worldServices().rows: { name, description, range }), or `unnamed(n)`
+ * when the table has no such row. `index` is its place in the stored list, for its removal.
+ */
+export const woundList = (rows, stored, unnamed = n => String(n)) => [...(stored ?? [])].map((value, index) => {
+  const row = Number(value)
+  const hit = (rows ?? []).find(r => Number(r.range?.[0]) === row)
+  return { index, row, name: hit?.name || unnamed(row), text: hit?.description ?? '' }
+})
+
+/** Whether any of her wounds ends only at a Rest in a homely place, so the Rest asks whether it is one. */
+export const needsHomely = (effects, wounds) => [...(wounds ?? [])].some(r => (effects?.[Number(r)]?.ends ?? []).includes('homely'))
+
+/**
+ * What her Rest or her Picnic ends of her wounds (the user's ruling, 2026-12-07; rulebook/catalogue.mjs,
+ * the Wounded spec's `effects[row].ends`: 'rest', 'picnic', or 'homely', a Rest the dialog's box says
+ * is in a homely place). `kind` 'rest' or 'picnic'. Returns the wounds kept (in order), the rows
+ * ended, and the Ailments to end: those of the wounds ended that no wound kept still brings.
+ * @returns {{kept: number[], ended: number[], ailments: string[]}}
+ */
+export const restEnds = ({ effects, wounds, kind, homely = false }) => {
+  const ends = row => {
+    const e = effects?.[row]?.ends ?? []
+    return e.includes(kind) || (kind === 'rest' && homely && e.includes('homely'))
+  }
+  const kept = []
+  const ended = []
+  for (const value of wounds ?? []) (ends(Number(value)) ? ended : kept).push(Number(value))
+  const still = new Set(kept.flatMap(r => effects?.[r]?.ailments ?? []))
+  const ailments = [...new Set(ended.flatMap(r => effects?.[r]?.ailments ?? []))].filter(a => !still.has(a))
+  return { kept, ended, ailments }
+}
+
 /** Whether first aid may be tried on her: she is at 0 Heart Points and has a maximum to come back to. */
 export const canFirstAid = ({ hp, max }) => whole(max) > 0 && whole(hp) === 0
 

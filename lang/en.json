@@ -61,7 +61,7 @@
       "Encumbrance": "Encumbrance",
       "EncumbranceHint": "A Princess may carry as many things as her RESOLVE. Past it she is ticked Weary, and unticked again once her load is back within it (unless something else made her Weary), and an Encumbered chip shows on her sheet; past double her RESOLVE the chip reads Overloaded. Her Purse tells the rule and counts her load. Nothing is ever refused.",
       "Damage": "Damage and Wounds",
-      "DamageHint": "The Game Master applies a damage roll from its card (an attack that hit among them) or the dashboard's Damage page, to Princesses or to other characters' tokens on the scene viewed: Armor comes off, Heart Points drop, and a Princess who falls to 0 rolls on your Wounded table, with the Ailment or Trauma its row brings marked. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, an Ailment sets its Virtue's tests to disadvantage, and a Mishap's card has buttons for what it asks."
+      "DamageHint": "The Game Master applies a damage roll from its card (an attack that hit among them) or the dashboard's Damage page, to Princesses or to other characters' tokens on the scene viewed: Armor comes off, Heart Points drop, and a Princess who falls to 0, however it happens, has her player and you asked to roll on your Wounded table, with the Ailment or Trauma its row brings marked and the wound listed on her sheet. A remedy's roll can heal from its card, a Princess at 0 can be given first aid, an Ailment sets its Virtue's tests to disadvantage, and a Mishap's card has buttons for what it asks."
     },
     "Import": {
       "MenuName": "Tables from your rulebook",
@@ -431,7 +431,7 @@
       "HeartDice": "Heart Dice",
       "RollHeartDice": "Roll Heart Dice",
       "RollShort": "Roll",
-      "HeartLevel": "Level",
+      "HeartLevel": "Base",
       "HeartBonus": "Bonus",
       "HeartCare": "Self-Care",
       "HeartCareCount": "Self-Care Heart Dice",
@@ -468,6 +468,7 @@
         "befuddled": "Befuddled"
       },
       "Trauma": "Trauma",
+      "Wounds": "Wounds",
       "Extra": "Extra",
       "Doubled": "{n}s",
       "Story": {
@@ -619,6 +620,7 @@
       "MoreBelow": "More below: scroll down"
     },
     "Tip": {
+      "wounds": "Her wounds, as reminders: what a wound changes later is changed by hand. Resting or picnicking takes off the ones that end that way; take any other off when it is over.",
       "level": "Her level, 1 to 4. It decides how many Heart Dice and Gift Dice she has, and which of her Special Abilities are hers yet.",
       "theme": "The sheet's colours, worn by everything the sheet makes.",
       "gift": "Her Gift. The Gifts page shows what it gives her, as the tables built from the rulebook have it.",
@@ -1017,6 +1019,7 @@
       "Title": "Rest: {name}",
       "Ask": "A good night's sleep, warm and fed: her Heart Points fill up, her spent Gift Dice and Level Heart Dice come back, and she eats a meal.",
       "EndAilments": "End her Ailments too",
+      "Homely": "She rests somewhere safe and homely, in a real bed: it ends a wound that needs one",
       "CardTitle": "{name} rests",
       "Hp": "Heart Points {hp} of {max} (+{healed}).",
       "Dice": "Back: {heart}, {gift}.",
@@ -1026,7 +1029,8 @@
       "Ate": "Ate one meal: {food}.",
       "NoFood": "No food to eat.",
       "NoFoodWarn": "{name} has no food left to eat.",
-      "AilmentsEnded": "Her Ailments are over."
+      "AilmentsEnded": "Her Ailments are over.",
+      "WoundsEnded": "Over now, with their Ailments: {wounds}."
     },
     "Picnic": {
       "Button": "Picnic",
@@ -1086,7 +1090,16 @@
       "Unbuilt": "Build the Wounded table in the import window to have it rolled here. For now, roll it in the book.",
       "NoRow": "The roll of {total} found no row in the table.",
       "Marked": "{ailment} is ticked on her sheet.",
-      "Trauma": "A Trauma is marked on her sheet."
+      "Trauma": "A Trauma is marked on her sheet.",
+      "PromptTitle": "{name} fell to 0 Heart Points",
+      "PromptText": "{name} is Wounded: her player or the Game Master rolls on the Wounded table.",
+      "PromptDone": "The Wounded roll was made.",
+      "Roll": "Roll for her wound",
+      "RollTip": "She fell to 0 Heart Points and owes a Wounded roll. Her player or the Game Master rolls it, once.",
+      "NotYours": "Only {name}'s player or the Game Master can roll her wound.",
+      "NotOwed": "{name} has no Wounded roll waiting: it was made already.",
+      "Remove": "{name} is over: take it off her list",
+      "Unnamed": "Wound {row}"
     },
     "FirstAid": {
       "Button": "Give first aid",

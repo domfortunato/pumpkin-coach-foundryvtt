@@ -9,6 +9,7 @@
  *   dice     one more Gift Die and Heart Die: they follow her level already (system-fields.mjs)
  *
  * A new Princess starts at the Game Master's starting level, the levels above 1 pending (startLevelData).
+ * One made at random has them all rolled at once, her Heart Points full (rollLevels).
  *
  * The state is `flags.pumpkin-coach.levelUp`: { pending: [levels], steps: { [level]: { hp, virtues,
  * ability } }, done: [levels] }. A step keeps what it added, so a Game Master's clear takes exactly that away. The
@@ -168,3 +169,53 @@ export const withoutLevel = (pending, level) => sorted(pending ?? []).filter(l =
 
 /** The levels she has worked through once `level` is done. */
 export const withDone = (done, level) => sorted([...(done ?? []), level])
+
+/**
+ * Every pending level rolled at once, lowest first, for a Princess made at random above level 1 (the
+ * user's ruling, 2026-12-07: everything rolled at once, her Heart Points at their most). Each level:
+ * the d4 onto her most Heart Points, the d20 for each Virtue against the Virtue as it then stands, and
+ * her own Gift's next ability, Abundant Gifts or not (the user's pick; null when her Gift is not
+ * known, or past the fourth). Then her Heart Points are filled to the new most: she is new, and
+ * unhurt. A level-up in play raises the most only, as the book says (stepPatch). A level she has
+ * worked through already (`done`) is not rolled again.
+ * @param {object} args
+ * @param {(formula:string) => Promise<{total:number, dice?:number[]}>} args.roll
+ * @param {object} args.system  her system data as stored
+ * @param {number[]} [args.pending]  her pending levels
+ * @param {number[]} [args.done]  the levels she has worked through
+ * @param {Record<number, {key, row, n}>} [args.abilities]  the abilities taken by level
+ * @param {{key: string|null, row: number|null}} [args.own]  her Gift
+ * @returns {Promise<{system: Record<string, number>, pending: number[], done: number[],
+ *   levels: Array<{level:number, hp:object, virtues:object, ability:object|null, max:number}>}>}
+ *   `system` the patch on her system data, as update paths; `levels` each level's results and her
+ *   most Heart Points after it, for its card.
+ */
+export const rollLevels = async ({ roll, system, pending = [], done = [], abilities = {}, own = {} }) => {
+  const worked = new Set(sorted(done ?? []))
+  const levels = sorted(pending ?? []).filter(l => !worked.has(l))
+  const was = Object.fromEntries(VIRTUES.map(v => [v, whole(system?.virtues?.[v]?.value)]))
+  const virtues = { ...was }
+  const taken = { ...(abilities ?? {}) }
+  const known = own?.key != null || own?.row != null
+  let max = whole(system?.hp?.max)
+  const out = []
+  for (const level of levels) {
+    const hp = await rollHp(roll)
+    max += whole(hp.gain)
+    const rolled = await rollVirtues(roll, virtues)
+    for (const v of VIRTUES) virtues[v] += whole(rolled[v]?.gain)
+    const next = known ? nextAbility(taken, own, own, level) : null
+    const ability = next ? { key: next.key, row: next.row, n: next.n } : null
+    if (ability) taken[level] = ability
+    out.push({ level, hp, virtues: rolled, ability, max })
+  }
+  if (!out.length) return { system: {}, pending: sorted(pending ?? []), done: sorted(done ?? []), levels: [] }
+  const patch = { 'system.hp.max': max, 'system.hp.value': max }
+  for (const v of VIRTUES) if (virtues[v] !== was[v]) patch[`system.virtues.${v}.value`] = virtues[v]
+  return {
+    system: patch,
+    pending: sorted(pending ?? []).filter(l => !out.some(o => o.level === l)),
+    done: out.reduce((list, o) => withDone(list, o.level), sorted(done ?? [])),
+    levels: out
+  }
+}

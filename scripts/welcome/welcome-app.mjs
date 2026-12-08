@@ -1,4 +1,4 @@
-/* global foundry, game */
+/* global foundry, game, Hooks */
 /**
  * The welcome: a window the Game Master sees at each login, on ready, while the box in its foot
  * ("Show each time a Game Master loads the world", `welcome-on-start`, on by default; Air Bladder's
@@ -108,4 +108,23 @@ export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static #onDismiss () {
     return this.close()
   }
+}
+
+/**
+ * The hooks that keep an open welcome's two status marks current: the core book's path set or
+ * cleared (a world setting, so its document's hooks fire on every client), and the world's tables
+ * built, renamed or deleted. They cost a lookup where no welcome is open; a burst (a build makes
+ * dozens of tables) draws once.
+ */
+export const registerWelcome = () => {
+  const redraw = foundry.utils.debounce(() => {
+    const app = foundry.applications.instances.get(WELCOME_ID)
+    if (app?.rendered) app.render()
+  }, 100)
+  const world = doc => !doc?.pack
+  Hooks.on('createRollTable', doc => { if (world(doc)) redraw() })
+  Hooks.on('deleteRollTable', doc => { if (world(doc)) redraw() })
+  Hooks.on('updateRollTable', (doc, changes) => { if (world(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) redraw() })
+  const key = `${SYSTEM_ID}.${SOURCES.core.settings.pdf}`
+  for (const hook of ['createSetting', 'updateSetting']) Hooks.on(hook, setting => { if (setting?.key === key) redraw() })
 }

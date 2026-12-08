@@ -15,6 +15,7 @@ import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
 import { levelChange, startLevelData } from '../chargen/level-fields.mjs'
 import { markTab } from '../tab-mark.mjs'
+import { fellToZero } from '../sheet/damage-rules.mjs'
 
 const fields = foundry.data.fields
 
@@ -72,6 +73,10 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       // Sapped (core page 54; the user's ask, 2026-12-03): while ticked, a Gift Die showing 3 is used
       // up too, hers and her magic things' own alike. A Mishap that saps her ticks it; only a hand unticks it.
       sapped: bool(),
+      // Her wounds, by the row of the GM's Wounded table (its range's first number), in the order rolled,
+      // a row twice when rolled twice: reminders, never the book's words (sheet/damage.mjs; the user's
+      // ruling, 2026-12-07). A Rest or Picnic takes off the rows it ends; her owner or a GM, any other.
+      wounds: new fields.ArrayField(new fields.NumberField({ required: true, nullable: false, integer: true, min: 1 })),
       ...Object.fromEntries(PROSE_FIELDS.map(k => [k, html()]))
     }
   }
@@ -120,6 +125,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    */
   async _preUpdate (changes, options, user) {
     if ((await super._preUpdate(changes, options, user)) === false) return false
+    this.#markFall(changes, options)
     const to = foundry.utils.getProperty(changes, 'system.level.value')
     if (to === undefined) return undefined
     const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
@@ -143,6 +149,27 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       markTab(options)
     }
     return undefined
+  }
+
+  /**
+   * A fall to 0 Heart Points, however it is written (a hit, the sheet's bar, a typed value, the token's
+   * bar): a Wounded roll is owed (the user's ruling, 2026-12-07; sheet/damage.mjs). The
+   * mark goes in the same write, so an Undo of the fall takes it away too, and the prompt's card is
+   * posted once the write lands, by this very tab (main.mjs, updateActor; tab-mark.mjs), keyed by actor
+   * since a batch shares its options. Nothing while Damage and Wounds is off. `pcNoWound`: a hit of
+   * double her most or more, which marks a Trauma in place of the roll. `pcWoundQuiet`: the caller
+   * posts the prompt itself, inside its own Undo (damage.mjs applyDamage).
+   */
+  #markFall (changes, options) {
+    const id = this.parent?.id
+    if (!id || options?.pcNoWound) return
+    if (!fellToZero(this.hp?.value, foundry.utils.getProperty(changes, 'system.hp.value'))) return
+    if (!game.settings.get(SYSTEM_ID, SETTINGS.damage)) return
+    foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.wound.pending`, true)
+    if (options.pcWoundQuiet) return
+    options.pcWoundOwed ??= {}
+    options.pcWoundOwed[id] = true
+    markTab(options)
   }
 
   /**

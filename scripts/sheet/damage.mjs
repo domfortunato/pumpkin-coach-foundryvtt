@@ -4,9 +4,10 @@
  * Damage and Wounds). Air Bladder's damage, ported: a damage roll's card carries an Apply control
  * for the Game Master alone, who picks who takes it (damage-targets.mjs: the Princesses, and other
  * characters as their tokens on the scene viewed); each takes it once, Armor off it, and a card of
- * their own tells what landed. A Princess who falls to 0 Heart Points rolls on the GM's Wounded
- * table at once, and what its row marks (an Ailment, a Trauma) is marked; another character at 0 is
- * down. The dashboard's Damage page rolls a formula and applies it the same way.
+ * their own tells what landed. A Princess who falls to 0 Heart Points, however it happens, has her
+ * owner and the GM asked to roll on the GM's Wounded table (a card and her sheet); what its row marks
+ * (an Ailment, a Trauma) is marked and the wound listed on her sheet; another character at 0 is down.
+ * The dashboard's Damage page rolls a formula and applies it the same way.
  *
  * The system's own, where Air Bladder has nothing: a thing with uses and a die (a potion) heals
  * the Princess who rolled it from its card, and a Princess at 0 is given first aid from her sheet.
@@ -17,11 +18,11 @@ import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { serial } from '../serial.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
 import { D20, d20Outcome, modeButtons } from './attack.mjs'
-import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects } from './damage-rules.mjs'
+import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects, woundList } from './damage-rules.mjs'
 import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
-import { postCardMessage, postRollCard, rollCard } from './roll-cards.mjs'
+import { postCardMessage, postRollCard, rollCard, whisperCard } from './roll-cards.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
 import { withUndo } from '../chat/undo.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
@@ -31,8 +32,8 @@ const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 
-/** What each row of the Wounded table (damage-rules.mjs WOUNDED_TABLE) marks on her, by the catalogue. */
-const WOUND_EFFECTS = BOOK_TABLES.find(s => s.name === WOUNDED_TABLE)?.effects ?? {}
+/** What each row of the Wounded table (damage-rules.mjs WOUNDED_TABLE) marks on her and what ends it, by the catalogue. */
+export const WOUND_EFFECTS = BOOK_TABLES.find(s => s.name === WOUNDED_TABLE)?.effects ?? {}
 
 /** The message flags: who a damage card was applied to, and that a healing card was used. */
 export const DAMAGE_APPLIED = 'damageApplied'
@@ -87,31 +88,123 @@ const princesses = () => game.actors.filter(a => a.type === 'character').sort((a
 /*  Wounded                                      */
 /* -------------------------------------------- */
 
+/** The message flag that names the Princess a Wounded prompt is for. */
+export const WOUND_PROMPT = 'woundPrompt'
+
 /**
- * Roll on the GM's Wounded table for a Princess who fell to 0: the row's words on a card, and what
- * the row marks (damage-rules.mjs woundEffects) marked on her. With the table not built, the card
- * says to roll in the book.
+ * Whether a Wounded roll is owed for her: she fell to 0 (data/models.mjs marks it in the
+ * fall's own write) and nobody has rolled it yet.
  */
-export const rollWounded = async actor => {
-  if (!actor?.isOwner) return null
-  if (!worldServices().rows(WOUNDED_TABLE)) return postCardMessage(actor, 'wounded', { name: actor.name, unbuilt: true })
+export const woundOwed = actor => Boolean(actor?.getFlag?.(FLAG_SCOPE, 'wound')?.pending)
+
+/**
+ * The prompt at her fall to 0 (the user's ruling, 2026-12-07: her owner and the GM are asked to roll):
+ * a card whispered to the GMs and her owners, its Roll button theirs (bindWoundPrompt); her sheet has
+ * the same button while the roll is owed. Posted once: by the tab that wrote the fall (main.mjs,
+ * updateActor), or by applyDamage inside its own Undo.
+ */
+export const promptWounded = actor => whisperCard(actor, 'wound-prompt', { name: actor.name }, { [WOUND_PROMPT]: actor.id })
+  .catch(err => console.warn('Pumpkin Coach | the Wounded prompt could not be posted', err))
+
+/**
+ * Roll on the GM's Wounded table for a Princess who fell to 0, once (the user's ruling, 2026-12-07):
+ * only her owner or a GM may, and only while the roll is owed. The first press wins; a later one, on
+ * another card or another client, is told it was rolled (looked at again after the dice, as a level-up
+ * step is). One write: what the row marks (damage-rules.mjs woundEffects: an Ailment, a Trauma), the
+ * row on her list of wounds (`system.wounds`, a reminder: what a wound changes later is changed by
+ * hand), and the roll no longer owed; then the row's words on a card. With the table not built, the
+ * card says to roll in the book, and the roll is no longer owed. `owed: false`, a roll asked for by
+ * something else (a Magic Mishap's follow-up, mishap-card.mjs, which keeps its own once-only): rolled
+ * whether or not a fall's roll is owed, which it leaves as it is.
+ */
+export const rollWounded = async (actor, { owed = true } = {}) => {
+  if (!actor?.isOwner) {
+    ui.notifications.warn('PUMPKINCOACH.Wounded.NotYours', { format: { name: actor?.name ?? '' } })
+    return null
+  }
+  const rolled = owed ? { [`flags.${FLAG_SCOPE}.wound.pending`]: false } : {}
+  const notOwed = () => {
+    ui.notifications.info('PUMPKINCOACH.Wounded.NotOwed', { format: { name: actor.name } })
+    return null
+  }
   return serial(`wounds:${actor.uuid}`, () => withUndo(async () => {
+    if (owed && !woundOwed(actor)) return notOwed()
+    if (!worldServices().rows(WOUNDED_TABLE)) {
+      if (owed) await actor.update(rolled, { pcSilent: true })
+      await postCardMessage(actor, 'wounded', { name: actor.name, unbuilt: true })
+      return null
+    }
     // Silent on an unreadable formula: the notice is worded for the GM, and this may be a player's roll.
     const got = await rollOnTable(WOUNDED_TABLE, { warn: false })
     if (!got) return null
+    if (owed && !woundOwed(actor)) return notOwed()
     const { roll, hit, row } = got
     const effects = woundEffects(WOUND_EFFECTS, row)
     const ailments = effects.ailments.filter(k => AILMENTS.includes(k) && !actor.system.ailments?.[k])
     const traumaKey = effects.trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
-    const update = {
+    await actor.update({
       ...Object.fromEntries(ailments.map(k => [`system.ailments.${k}`, true])),
-      ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {})
-    }
-    if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
+      ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}),
+      ...(Number.isInteger(row) ? { 'system.wounds': [...(actor._source.system.wounds ?? []), row] } : {}),
+      ...rolled
+    }, { pcSilent: true })
     const data = { name: actor.name, total: roll.total, row: Number.isInteger(row) ? row : null, wound: hit?.name ?? '', text: hit?.description ?? '', ailments, trauma: Boolean(traumaKey) }
     await postRollCard(actor, roll, 'wounded', data, { roll: { kind: 'wounded' } })
     return data
   }))
+}
+
+/**
+ * Take one wound off her list (`index`, its place there), when her owner or a GM says it is over: a
+ * reminder taken away, nothing else changed (the user's ruling, 2026-12-07: a wound's changes are made
+ * by hand). The change log does not follow the list (changelog/audit.mjs TRACKED): a reminder is not
+ * one of her numbers or ticks.
+ */
+export const removeWound = async (actor, index) => {
+  if (!actor?.isOwner) return null
+  const list = [...(actor._source.system.wounds ?? [])]
+  const i = Math.trunc(Number(index))
+  if (!(i >= 0 && i < list.length)) return null
+  list.splice(i, 1)
+  return actor.update({ 'system.wounds': list })
+}
+
+/** Her wounds as her sheet lists them (damage-rules.mjs woundList), named by the GM's Wounded table. */
+export const woundsView = actor => woundList(worldServices().rows(WOUNDED_TABLE) ?? [], actor._source.system.wounds, n => F('PUMPKINCOACH.Wounded.Unnamed', { row: n }))
+
+/**
+ * A Wounded prompt's card, drawn (the `renderChatMessageHTML` hook): while the roll is owed, a Roll
+ * button for her owner or a GM; once rolled, a line saying so. main.mjs draws the prompts again when
+ * the roll is made, so no stale button stays.
+ */
+export const bindWoundPrompt = (message, html) => {
+  const id = message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT)
+  if (!id) return
+  const box = html?.querySelector?.('.pc-chat')
+  const actor = game.actors.get(id)
+  if (!box || !actor || box.querySelector('.pc-card-control, .pc-card-applied')) return
+  if (!woundOwed(actor)) {
+    box.append(stamp(L('PUMPKINCOACH.Wounded.PromptDone')))
+    return
+  }
+  if (!actor.isOwner) return
+  const button = control('pc-wound-roll', 'fa-solid fa-bandage', L('PUMPKINCOACH.Wounded.Roll'))
+  button.addEventListener('click', async () => {
+    button.disabled = true
+    try {
+      await rollWounded(actor)
+    } finally {
+      button.disabled = false
+    }
+  })
+  box.append(button)
+}
+
+/** Draw her Wounded prompts again, once the roll owed changed (main.mjs, updateActor). */
+export const redrawWoundPrompts = actor => {
+  for (const message of game.messages ?? []) {
+    if (message.getFlag?.(FLAG_SCOPE, WOUND_PROMPT) === actor.id) ui.chat?.updateMessage?.(message)
+  }
 }
 
 /* -------------------------------------------- */
@@ -128,7 +221,9 @@ const fromData = (source, sourceKey) => ({ source: String(source ?? ''), ...(sou
 /**
  * One Princess takes a hit: her Armor off it (a physical hit that does not ignore it), her Heart
  * Points written, a Trauma marked when the hit was double her maximum or more, and her own card.
- * Fallen to 0 without that Trauma, she rolls on the Wounded table.
+ * Fallen to 0 without that Trauma, her owner and the GM are asked for the Wounded roll, as at
+ * any fall to 0 (the user's ruling, 2026-12-07: it was rolled at once here, and nowhere else); the
+ * prompt is posted here, inside the hit's Undo, so an Undo takes it away with the fall.
  *
  * Another character (an `npc`, a token's own actor when unlinked) takes it the same way down to 0,
  * Armor and all, but the Wounded table and Trauma are a Princess's: at 0 their card says they are
@@ -138,7 +233,7 @@ const fromData = (source, sourceKey) => ({ source: String(source ?? ''), ...(sou
 export const applyDamage = async (actor, { amount, physical = true, ignoreArmor = false, source = '', sourceKey = '', name = '' } = {}) => {
   if (!actor?.isOwner) return null
   const princess = actor.type === 'character'
-  // One Undo for the hit and the Wounded roll it brings (chat/undo.mjs: an action inside another joins it).
+  // One Undo for the hit and the Wounded prompt it brings (chat/undo.mjs: an action inside another joins it).
   return withUndo(async () => {
     const landed = await hpQueue(actor, async () => {
       const hp = Number(actor.system.hp?.value) || 0
@@ -150,13 +245,14 @@ export const applyDamage = async (actor, { amount, physical = true, ignoreArmor 
       const down = !princess && after.hp === 0
       const traumaKey = trauma ? nextTrauma(actor.system.trauma, TRAUMA) : null
       const update = { ...(after.hp !== hp ? { 'system.hp.value': after.hp } : {}), ...(traumaKey ? { [`system.trauma.${traumaKey}`]: true } : {}) }
-      if (Object.keys(update).length) await actor.update(update, { pcSilent: true })
+      // The fall's mark is the model's (data/models.mjs): none in place of a Trauma, and the prompt posted below.
+      if (Object.keys(update).length) await actor.update(update, { pcSilent: true, ...(trauma ? { pcNoWound: true } : { pcWoundQuiet: true }) })
       await postCardMessage(actor, 'damage-taken', {
         name: String(name || actor.token?.name || actor.name), ...fromData(source, sourceKey), raw: hit.raw, armor: hit.armor, taken: hit.taken, ignoreArmor: Boolean(ignoreArmor && physical), hp: after.hp, max, wounded, trauma, ...(princess ? {} : { other: true, down })
       })
       return { taken: hit.taken, hp: after.hp, wounded, trauma, down }
     })
-    if (landed?.wounded && !landed.trauma) await rollWounded(actor)
+    if (landed?.wounded && !landed.trauma && woundOwed(actor)) await promptWounded(actor)
     return landed
   })
 }

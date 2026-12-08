@@ -122,7 +122,7 @@ const run = async (actor, f) => {
     case 'heal': return rollOnto(actor, f)
     case 'ailment': return markAilment(actor, f)
     case 'curse': return f.row ? markCurse(actor, f.row) : rollCurse(actor)
-    case 'wounded': return rollWounded(actor)
+    case 'wounded': return rollWounded(actor, { owed: false })
     case 'spell': return randomSpell(actor, f)
     default: return null
   }
