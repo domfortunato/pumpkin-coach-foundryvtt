@@ -18,6 +18,7 @@
 - **The d6 and d4 under the dice show six dice**, one picked, with a dropdown beside them to roll up to 12.
 - **A Princess added to a combat asks for her initiative.** Her player gets a window to roll it, or the Game Master does when none of her players is logged in. Princesses added together are asked about in one window, and it closes by itself once they are rolled some other way. A setting turns it off.
 - **The import window says what a Build would change.** Each table reads new, will change, unchanged or yours, and the things it makes and each adventure's characters are counted as new, to change, unchanged and kept. A character owed something by a newer version, such as a caster's Gift Dice, now shows as to change.
+- **Playing a character from the books no longer makes it yours.** Heart Points lost, Gift Dice spent, Sapped, Ailments, Trauma and curses don't count as changes, so a Build still updates the character, and it keeps them.
 - **A fifth theme, Goth**, last in the list on the Princess sheet and the Game Master's dashboard: black paper, light gray text, gray frames with silver edges. Her dialogs, the market and her chat cards wear it too.
 - **Fixes**:
   - the Gifts page's ability cards wear the sheet's theme (they were always pink);

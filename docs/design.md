@@ -2182,7 +2182,15 @@ box shows at the next draw. A character's count reads the world's spells as they
 the same Build changes shows only after it. A thing built by an older version and otherwise the same
 is unchanged: the version that built it is no longer compared (`ownFlags`), as a character left alone
 already kept hers; it had made every thing read as changed after an update, and be written again.
-The boxes are ticked as before. A row stores a short `name` and, for gifts, named rows and
+The boxes are ticked as before. **A character's play is no change** (the user's ruling, 2026-12-08:
+a Gift Die spent on dev's Wight had made her the GM's own, so no Build would give her anything again).
+Her seal and the Build's comparison read her as a Build leaves her (`asBuilt`): her Heart Points at
+their most, and her Ailments, Trauma, curses, spent Gift Dice, the GM's extra Gift Die and Sapped at
+the model's initial (`PLAY_STATE`). So a seal taken at her Build still matches her once played, and
+only a change to what the book gives (her most Heart Points, SAVE, Armor, notes, things) makes her
+yours. A rebuild keeps her play: none of it is in the data written, and the Heart Points she has
+lost stay lost within her new most (at her most, she takes the new most). Her things carry nothing
+play changes. A row stores a short `name` and, for gifts, named rows and
 weapons, the full text as `description`, so the generator can parse slots and damage from it.
 Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its

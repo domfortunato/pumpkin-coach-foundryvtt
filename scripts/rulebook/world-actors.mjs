@@ -254,23 +254,52 @@ export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
   })
 })
 
+/**
+ * What play changes on a character, which is no change to what the book built (the user's ruling,
+ * 2026-12-08: a Gift Die spent on the Wight had made her the GM's own, so no Build would touch her
+ * again): her Ailments, Trauma and curses, the Gift Dice spent, the extra Gift Die the GM grants, and
+ * Sapped; and the Heart Points she has left (`hp.value`). Her things carry nothing play changes.
+ */
+export const PLAY_STATE = ['ailments', 'trauma', 'curses', 'giftDice', 'extraDice', 'sapped']
+
+/**
+ * A character's stored data as a Build leaves it: her Heart Points at their most and each field of
+ * PLAY_STATE at the model's initial (`initial(documentName, type)`, digest.mjs; a field with none is
+ * left out). Read before every digest of a character, so a seal taken at her Build still matches her
+ * once played, and only a change to what the book gives (her most Heart Points, her SAVE, her notes,
+ * her things) makes her the GM's own. Pure.
+ */
+export const asBuilt = (source, initial = noDefaults) => {
+  if (!source?.system) return source
+  const start = initial('Actor', source.type) ?? {}
+  const system = { ...source.system }
+  if (system.hp) system.hp = { ...system.hp, value: system.hp.max }
+  for (const key of PLAY_STATE) {
+    if (!(key in system)) continue
+    if (key in start) system[key] = structuredClone(start[key])
+    else delete system[key]
+  }
+  return { ...source, system }
+}
+
 /** A character's data with her notes and her things' descriptions read as the server stores them (digest.mjs storedHtml). */
 const asStored = source => ({ ...htmlAsStored(source, ['notes']), items: (source?.items ?? []).map(i => htmlAsStored(i, ['description'])) })
 
 /**
- * Whether a built character already holds what a rebuild would write: the same digest, her notes and
- * her things' descriptions read on both sides as the server stores them. The fresh HTML writes a quote
+ * Whether a built character already holds what a rebuild would write: the same digest, her play aside
+ * (asBuilt), her notes and her things' descriptions read on both sides as the server stores them. The fresh HTML writes a quote
  * as `&quot;`, which the server stores as the character, so a character whose text held one was
  * written again on every Build (Foundry review #9). Pure: both are stored data, the fresh one made by
  * the models from the build's data (`toObject`).
  */
-export const sameCharacter = (stored, fresh, initial = noDefaults) => actorDigest(asStored(stored), initial) === actorDigest(asStored(fresh), initial)
+export const sameCharacter = (stored, fresh, initial = noDefaults) => actorDigest(asStored(asBuilt(stored, initial)), initial) === actorDigest(asStored(asBuilt(fresh, initial)), initial)
 
 /**
- * Whether a built character's digest still matches her: unchanged since her build, in either form.
+ * Whether a built character's digest still matches her: unchanged since her build, in either form,
+ * her play aside (asBuilt).
  * One argument only: probes pass it to Array.filter.
  */
-export const characterSealed = actor => sealedBy(actor, s => actorDigest(s, systemDefaults), s => firstActorDigest(s, systemDefaults))
+export const characterSealed = actor => sealedBy(actor, s => actorDigest(asBuilt(s, systemDefaults), systemDefaults), s => firstActorDigest(asBuilt(s, systemDefaults), systemDefaults))
 
 /** The world character built for this key, or null (the oldest, should a copy carry it too). */
 export const worldCharacter = key => (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'key') === key)
@@ -391,13 +420,17 @@ export const writeCharacters = async adventures => {
         const tokenPatch = {}
         if (token.name === actor.name) tokenPatch.name = data.name
         if (token.texture?.src === actor.img) tokenPatch['texture.src'] = data.img
-        await actor.update({ name: data.name, img: data.img, system: data.system, prototypeToken: tokenPatch, folder: actor.folder?.id ?? folder.id, flags })
+        // Her play stays (PLAY_STATE is not in the data written): Heart Points she has lost stay lost,
+        // within her new most; at her most, she takes the new most.
+        const hp = actor._source.system.hp
+        const value = hp.value >= hp.max ? data.system.hp.max : Math.min(hp.value, data.system.hp.max)
+        await actor.update({ name: data.name, img: data.img, system: { ...data.system, hp: { ...data.system.hp, value } }, prototypeToken: tokenPatch, folder: actor.folder?.id ?? folder.id, flags })
         report.replaced.push(row.name)
       } else {
         actor = await CONFIG.Actor.documentClass.create({ ...data, folder: folder.id, flags })
         report.created.push(row.name)
       }
-      await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(actor.toObject(), systemDefaults))
+      await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(asBuilt(actor.toObject(), systemDefaults), systemDefaults))
     }
     // Who this adventure built before and its rows make no more: gone while unchanged and not placed.
     const made = new Set(keys)

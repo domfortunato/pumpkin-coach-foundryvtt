@@ -554,6 +554,43 @@ try {
   p.check(kept.kept === 1 && kept.edit && kept.created === 0, 'a character the GM edited is kept by a rebuild, the others replaced', kept)
   p.check(kept.status === 'replace', 'with the edit undone, the character is the book\'s again', kept.status)
 
+  // Her play is no change (the user's ruling, 2026-12-08; world-actors.mjs asBuilt): a caster who has
+  // lost Heart Points, spent a Gift Die, is Sapped, has an Ailment and a curse is still the book's, and
+  // a rebuild whose book data differs (her most Heart Points two more) writes it and keeps her play.
+  // The book's rows are then built again and her play taken off by hand.
+  const play = await page.evaluate(async (wa) => {
+    const api = await import(wa)
+    const casters = game.actors.filter(a => a.getFlag('pumpkin-coach', 'rulebook') && a.system.giftDiceGiven > 0 && a.system.hp.max >= 2)
+    const actor = casters.find(a => a.system.hp.max >= 4) ?? casters[0]
+    if (!actor) return null
+    const key = actor.getFlag('pumpkin-coach', 'key')
+    const max = actor.system.hp.max
+    const ailment = Object.keys(actor._source.system.ailments ?? {})[0]
+    const lost = max >= 4 ? max - 3 : max - 1
+    const playState = { 'system.hp.value': lost, 'system.giftDice.gift1': true, 'system.sapped': true, 'system.curses': [1], ...(ailment ? { [`system.ailments.${ailment}`]: true } : {}) }
+    const clear = { 'system.hp.value': max, 'system.giftDice.gift1': false, 'system.sapped': false, 'system.curses': [], ...(ailment ? { [`system.ailments.${ailment}`]: false } : {}) }
+    try {
+      await actor.update(playState)
+      const played = api.characterStatus(key)
+      const { characters } = await game.pumpkinCoach.readRulebookTables()
+      const adventure = characters.find(c => c.key === actor.getFlag('pumpkin-coach', 'adventure'))
+      const rows = adventure.rows.map(r => r.name === actor.name ? { ...r, hp: r.hp + 2 } : r)
+      const report = await api.writeCharacters([{ key: adventure.key, title: 'unused', source: adventure.source, rows }])
+      const a = game.actors.get(actor.id)
+      const after = { max: a.system.hp.max, value: a.system.hp.value, die: a.system.giftDice.gift1, sapped: a.system.sapped, curses: [...a.system.curses], ailment: ailment ? a.system.ailments[ailment] : true, status: api.characterStatus(key) }
+      await api.writeCharacters([{ key: adventure.key, title: 'unused', source: adventure.source, rows: adventure.rows }])
+      await game.actors.get(actor.id).update(clear)
+      return { name: actor.name, max, lost, played, kept: report.kept.length, after, back: game.actors.get(actor.id).system.hp.max === max, status: api.characterStatus(key) }
+    } catch (err) {
+      await game.actors.get(actor.id)?.update(clear)
+      return { error: String(err?.message ?? err) }
+    }
+  }, wa)
+  p.check(play?.played === 'replace', 'a caster who has lost Heart Points, spent a Gift Die, is Sapped, has an Ailment and a curse is still the book\'s', play)
+  p.check(play?.kept === 0 && play.after?.max === play.max + 2 && play.after.value === play.lost && play.after.die && play.after.sapped && play.after.curses.includes(1) && play.after.ailment && play.after.status === 'replace',
+    'a rebuild with her book data changed writes it and keeps her play: the Heart Points she lost, the die, Sapped, the curse and the Ailment', play && play.after)
+  p.check(play?.back && play.status === 'replace', 'built again from the book and her play taken off, she is the book\'s as before', play && { back: play.back, status: play.status })
+
   // The books' magic things, built before their tables: each table that holds things has its rows
   // linked to them, the items sealed, in the Items folder's subfolders; spells come with scrolls.
   const things = await page.evaluate(async (wi) => {
