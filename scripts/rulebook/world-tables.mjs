@@ -165,6 +165,26 @@ export const resultData = (kind, rows, links = {}) => rows.map(r => {
   }
 })
 
+/** The rows and formula a rebuild writes for a table read from the books (`links` as writeTables takes them). */
+const freshTable = (t, links = {}) => ({
+  results: resultData(t.kind, t.rows, links?.[keyFor(t)]),
+  formula: t.formula ?? `1d${Math.max(...t.rows.map(r => r.range[1]))}`
+})
+
+/**
+ * What a Build would do to the world table of a table read from the books, for the import window's
+ * counts (docs/design.md): `new`, `keep` (tableStatus), `same` (sealed and already holding the rows
+ * and formula a rebuild would write: writeTables writes none) or `change`. `links` as a Build would
+ * give them (world-items.mjs plannedLinks).
+ */
+export const tableFate = (t, links = {}) => {
+  const table = worldTableFor(t)
+  const sealed = Boolean(table) && tableSealed(table)
+  const status = buildStatus(table, () => sealed)
+  if (status !== 'replace') return status
+  return sealed && t.rows?.length && sameRows(table, freshTable(t, links)) ? 'same' : 'change'
+}
+
 /** The world folder the books' tables go in, made on the first build; and its Gifts subfolder. */
 const tableFolder = () => flaggedFolder('RollTable', { rulebookFolder: true }, L('PUMPKINCOACH.Import.Folder'))
 const giftsFolder = parent => flaggedFolder('RollTable', { rulebookGiftsFolder: true }, L('PUMPKINCOACH.Import.GiftsFolder'), parent)
@@ -233,8 +253,7 @@ export const writeTables = async (tables, { links = {} } = {}) => {
       report.kept.push(t.name)
       continue
     }
-    const results = resultData(t.kind, t.rows, links[keyFor(t)])
-    const formula = t.formula ?? `1d${Math.max(...t.rows.map(r => r.range[1]))}`
+    const { results, formula } = freshTable(t, links)
     const ref = t.refs?.[0] ?? refsOf(t)[0] ?? null
     // `name`: the name offered, always (never a GM's rename), so the next Build tells a rename (rebuiltName).
     const flags = {

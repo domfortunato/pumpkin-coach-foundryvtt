@@ -420,6 +420,60 @@ try {
   }, { cat, skip: typed?.tableKey ?? null })
   p.check(again.rebuilt > 0 && again.tables > 0 && again.newIds === 0, `a second Build over the unchanged world keeps every built table's row ids (${again.tables} tables)`, again)
   p.check(again.items > 0 && again.written === 0, `and writes no built item again: each keeps its modified time (${again.items} items)`, again)
+
+  // What the window says a Build would change (the user's ask, 2026-12-08; import-app.mjs #planFates),
+  // worked out by the plans the Build follows. Drawn after the Build above, over the world it just
+  // wrote: every table reads unchanged but the GM's edited one, kept; the things each makes and every
+  // adventure's characters count none new and none to change. Then a world spell a caster copies is
+  // changed by hand, and that caster's fold counts a character to change; the spell is put back.
+  const fateRead = () => {
+    const root = document.getElementById('pumpkin-coach-import')
+    if (!root || root.querySelector('button[type="submit"]')?.disabled || !root.querySelector('li.pc-characters')) return null
+    const fateOf = li => [...li.classList].find(c => /^pc-(new|change|same|keep|unset)$/.test(c))?.slice(3) ?? null
+    const tally = list => list.reduce((t, f) => ({ ...t, [f]: (t[f] ?? 0) + 1 }), {})
+    // The counts line, as the reader's language words it, with none new and none to change.
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const none = new RegExp(esc(game.i18n.format('PUMPKINCOACH.Import.FateCounts', { new: 'NEW', change: 'CHANGE', same: 'SAME', keep: 'KEEP' }))
+      .replace('NEW', '0').replace('CHANGE', '0').replace('SAME', '\\d+').replace('KEEP', '\\d+'))
+    const tables = [...root.querySelectorAll('li.pc-table:not(.pc-characters)')]
+    const folds = [...root.querySelectorAll('li.pc-table.pc-characters')]
+    const items = [...root.querySelectorAll('li.pc-table .pc-items')].map(e => e.textContent.trim())
+    return {
+      tables: tally(tables.map(fateOf)),
+      folds: tally(folds.map(fateOf)),
+      foldLines: folds.map(li => ({ name: li.querySelector('.pc-name')?.textContent.trim(), line: li.querySelector('.pc-status')?.textContent.trim() ?? '' })),
+      foldsNone: folds.filter(li => none.test(li.querySelector('.pc-status')?.textContent ?? '')).length,
+      items: items.length,
+      itemsNone: items.filter(t => none.test(t)).length
+    }
+  }
+  const counted = await until(page, fateRead, null, { timeout: 15000, every: 500 })
+  p.check(counted && !counted.tables.change && !counted.tables.new && counted.tables.keep === 1 && counted.tables.same > 0,
+    'drawn after a Build over the world it wrote, the window reads every table unchanged but the GM\'s own, kept', counted && counted.tables)
+  p.check(counted && counted.items > 0 && counted.itemsNone === counted.items && counted.foldsNone === Object.values(counted.folds).reduce((a, b) => a + b, 0) && !counted.folds.change && !counted.folds.new,
+    'and counts none new and none to change among the things each table makes and every adventure\'s characters', counted && { items: counted.items, itemsNone: counted.itemsNone, folds: counted.folds, foldsNone: counted.foldsNone })
+  const spellWas = await page.evaluate(() => {
+    const spells = game.items.filter(i => i.type === 'spell' && !i.system.scroll && i.getFlag('pumpkin-coach', 'rulebook'))
+    const caster = game.actors.find(a => a.getFlag('pumpkin-coach', 'rulebook') && a.items.some(i => i.type === 'spell' && spells.some(s => s.name === i.name)))
+    const spell = caster && spells.find(s => caster.items.some(i => i.type === 'spell' && i.name === s.name))
+    if (!spell) return null
+    return { id: spell.id, description: spell._source.system.description, caster: caster.name, adventure: caster.getFlag('pumpkin-coach', 'adventure') }
+  })
+  if (spellWas) {
+    p.cleanup(() => page.evaluate(({ id, description }) => game.items.get(id)?.update({ 'system.description': description }), spellWas))
+    await page.evaluate(async ({ id, description }) => {
+      await game.items.get(id).update({ 'system.description': `${description}<p>Stirred twice.</p>` })
+      await foundry.applications.instances.get('pumpkin-coach-import')?.render()
+    }, spellWas)
+    const after = await until(page, () => {
+      const root = document.getElementById('pumpkin-coach-import')
+      const folds = [...(root?.querySelectorAll('li.pc-table.pc-characters') ?? [])]
+      const changing = folds.filter(li => li.classList.contains('pc-change'))
+      return changing.length ? { changing: changing.length, lines: changing.map(li => li.querySelector('.pc-status')?.textContent.trim()) } : null
+    }, null, { timeout: 10000, every: 500 })
+    p.check(after?.changing >= 1, "with a world spell a caster copies changed by hand, the window counts that caster's character to change", { spell: spellWas.caster, ...after })
+    await page.evaluate(({ id, description }) => game.items.get(id)?.update({ 'system.description': description }), spellWas)
+  } else p.check(false, "with a world spell a caster copies changed by hand, the window counts that caster's character to change", 'no built caster with a built spell')
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-import')?.close())
 
   // The characters: in Other Characters, a subfolder per adventure, each with its stats, a picture

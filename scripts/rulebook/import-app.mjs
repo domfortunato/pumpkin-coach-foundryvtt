@@ -11,9 +11,9 @@ import { MONSTER_SPECS, SOURCES, SOURCE_IDS, sectionOf, sectionOrder, specKey } 
 import { readRulebookTables, sourceOffset, sourcePath, unreadBySource } from './reader.mjs'
 import { shapeRow } from './row-shapes.mjs'
 import { listLike, monstersToText, parseMonsterRows, parseRows, rowsToText } from './tables.mjs'
-import { tableStatus, worldTable, writeTables } from './world-tables.mjs'
-import { characterKeys, characterStatus, writeCharacters } from './world-actors.mjs'
-import { itemCount, repairCutCopies, writeItems } from './world-items.mjs'
+import { tableFate, tableStatus, worldTable, writeTables } from './world-tables.mjs'
+import { characterKeys, characterStatus, characterWords, loadIcons, planCharacters, worldSpellData, writeCharacters } from './world-actors.mjs'
+import { itemCount, itemWords, planItems, plannedLinks, repairCutCopies, writeItems } from './world-items.mjs'
 import { writeRulebook } from './world-journal.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { listOf, numberList, plural } from '../i18n.mjs'
@@ -23,6 +23,11 @@ const FAMILY_KEYS = Object.fromEntries(Object.entries(GIFT_FAMILIES).map(([key, 
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
+/**
+ * A status or a plan's fate as the window shows it: a plain status (buildStatus) says `replace` for
+ * whatever a Build would write again; a plan tells `change` from `same` (#planFates).
+ */
+const FATE_OF = { new: 'new', replace: 'change', change: 'change', same: 'same', keep: 'keep' }
 const F = (k, d) => game.i18n.format(k, d)
 const bookName = id => L(`PUMPKINCOACH.Settings.${SOURCES[id].lang}Book`)
 /** Books' names by id, as one list in the user's language. */
@@ -79,6 +84,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   #ticks = new Map()
   #drafts = new Map()
+  /** What a Build would do, as last worked out for a render (#planFates), or null. */
+  #fates = null
   /** A book's path or offset as typed and not yet saved, by the field's name (its setting's key). */
   #typed = new Map()
   /** Each path and offset field's value as last drawn, by its name: what the GM's typing is told from. */
@@ -198,11 +205,57 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return F('PUMPKINCOACH.Import.GiftTable', { family, gift: names[t.gift] ?? F('PUMPKINCOACH.Import.GiftN', { n: t.gift }) })
   }
 
+  /**
+   * What a Build would do, worked out from the rows as drawn (a box's text as typed, else as read) by
+   * the plans the Build itself follows (world-items.mjs planItems, world-tables.mjs tableFate,
+   * world-actors.mjs planCharacters), so the window says how many would change, not only how many
+   * would be rebuilt (the user's ask, 2026-12-08; docs/design.md, the import's counts): each table's
+   * fate by index, the fates of the things each table makes by its key, and each adventure's
+   * characters' fates by its index. A box's text typed since shows at the next draw. Null when it
+   * cannot be worked out, and the window shows the plain status.
+   */
+  async #planFates (names) {
+    try {
+      const tables = (this.#tables ?? []).map((t, index) => ({
+        index,
+        t: { ...t, name: t.name ?? this.#giftTableName(t, names), rows: t.rows.length ? parseRows(this.#drafts.get(String(index)) ?? rowsToText(t.rows)) : [] }
+      }))
+      const withRows = tables.filter(x => x.t.rows.length)
+      // The relics' pages are matched against the Spells rows, as a Build matches them.
+      const spells = withRows.find(x => specKey(x.t) === 'spells')?.t.rows ?? []
+      const forItems = withRows.map(x => ({ ...x.t, key: specKey(x.t) }))
+      const itemPlan = planItems(forItems, { spells, words: await itemWords(forItems) })
+      const links = plannedLinks(itemPlan)
+      const items = new Map(itemPlan.map(({ tableKey, pieces }) => [tableKey, pieces.map(p => p.fate)]))
+      const tablesFates = new Map(withRows.map(x => [x.index, tableFate(x.t, links)]))
+      const adventures = (this.#characters ?? []).map((c, i) => {
+        const draft = this.#drafts.get(`c${i}`)
+        return { i, key: c.key, rows: draft === undefined ? c.rows : parseMonsterRows(draft) }
+      })
+      const people = planCharacters(adventures, { icons: await loadIcons(), words: characterWords(), spells: worldSpellData() })
+      const characters = new Map(people.map(({ adv, people }) => [`c${adv.i}`, people.map(p => p.fate)]))
+      return { tables: tablesFates, items, characters }
+    } catch (err) {
+      console.warn('Pumpkin Coach | what a Build would change could not be worked out; the window shows the plain status', err)
+      return null
+    }
+  }
+
+  /** The things a table makes, and what a Build would do to them when that is known. */
+  #itemsLine (n, fates) {
+    if (!fates?.length) return plural('PUMPKINCOACH.Import.BuildsItems', n)
+    const counts = { new: 0, change: 0, same: 0, keep: 0 }
+    for (const fate of fates) counts[fate]++
+    return plural('PUMPKINCOACH.Import.BuildsItemsFates', fates.length, { fates: F('PUMPKINCOACH.Import.FateCounts', counts) })
+  }
+
   #tableView (t, index, names) {
     const total = listLike(t) ? t.count : t.last - t.first + 1
     const unset = !t.rows.length && t.unread.length >= total
     const name = t.name ?? this.#giftTableName(t, names)
-    const status = unset ? 'unset' : tableStatus({ key: specKey(t), name })
+    // What a Build would do to it, from the plan (#planFates); the plain status if there is none.
+    const fate = this.#fates?.tables.get(index)
+    const status = unset ? 'unset' : FATE_OF[fate ?? tableStatus({ key: specKey(t), name })]
     const complete = !unset && !t.missing.length && !t.duplicates.length
     // The books' magic things a Build makes from these rows (world-items.mjs), as read.
     const things = unset ? 0 : itemCount(specKey(t), t.rows)
@@ -231,7 +284,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       rich: Boolean(t.rich),
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
-      items: things ? plural('PUMPKINCOACH.Import.BuildsItems', things) : '',
+      items: things ? this.#itemsLine(things, this.#fates?.items.get(specKey(t))) : '',
       checked: !locked && (this.#ticks.get(String(index)) ?? true),
       disabled: locked,
       text: this.#drafts.get(String(index)) ?? rowsToText(t.rows),
@@ -256,8 +309,11 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const unset = !c.rows.length && c.unread.length > 0
     const loaded = this.#loaded
     const books = this.#splitUnread([...new Set(c.refs.filter(r => !loaded.has(r.source)).map(r => r.source))])
-    const counts = { new: 0, replace: 0, keep: 0 }
-    for (const key of characterKeys(c.key, c.rows)) counts[characterStatus(key)]++
+    // What a Build would do to each, from the plan (#planFates); the plain status if there is none.
+    const counts = { new: 0, change: 0, same: 0, keep: 0 }
+    const planned = this.#fates?.characters.get(index)
+    if (planned) for (const fate of planned) counts[fate]++
+    else for (const key of characterKeys(c.key, c.rows)) counts[FATE_OF[characterStatus(key)]]++
     const allKept = c.rows.length > 0 && counts.keep === c.rows.length
     const locked = unset || allKept || !c.rows.length
     return {
@@ -271,8 +327,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       notRead: Boolean(unset && (books.unset.length || books.failed.length)),
       unsetBooks: unset ? bookNames(books.unset) : '',
       failedBooks: unset ? bookNames(books.failed) : '',
-      status: unset ? 'unset' : allKept ? 'keep' : counts.replace || counts.keep ? 'replace' : 'new',
-      statusLabel: F('PUMPKINCOACH.Import.CharactersStatus', counts),
+      status: unset ? 'unset' : allKept ? 'keep' : counts.change ? 'change' : counts.new ? 'new' : 'same',
+      statusLabel: F('PUMPKINCOACH.Import.FateCounts', counts),
       checked: !locked && (this.#ticks.get(index) ?? true),
       disabled: locked,
       text: this.#drafts.get(index) ?? monstersToText(c.rows),
@@ -344,6 +400,7 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     })
     const names = this.#giftNames()
+    this.#fates = this.#tables || this.#characters ? await this.#planFates(names) : null
     const views = (this.#tables ?? []).map((t, index) => this.#tableView(t, index, names))
     const readable = views.filter(v => v.status !== 'unset')
     return {

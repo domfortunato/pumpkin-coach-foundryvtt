@@ -2,7 +2,7 @@
 // build, a relic's pages and recharge, and the digest. Invented kitchen things, never the book's.
 import { describe, expect, test } from 'vitest'
 import { ALL_SPECS, specKey } from '../../scripts/rulebook/catalogue.mjs'
-import { ITEM_TABLES, ROW_MARKS, builtAlready, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
+import { ITEM_TABLES, ROW_MARKS, builtAlready, plannedLinks, cutShortOf, damageRoll, healRoll, isConsumed, itemDigest, itemsFromRows, wholeItemDigest, pagesNamed, rechargeOf, spellsOf, textDice } from '../../scripts/rulebook/world-items.mjs'
 
 const words = { scroll: name => `Scroll — ${name}`, armorItem: ({ kind }) => `${kind} suit` }
 const row = (n, text) => ({ range: [n, n], text })
@@ -167,8 +167,10 @@ describe('the digest', () => {
     expect(builtAlready(stored, fresh, initial)).toBe(true)
     expect(builtAlready(stored, { ...fresh, system: { weight: 3 } }, initial)).toBe(false)
     expect(builtAlready(stored, { ...fresh, name: 'Big Ladle' }, initial)).toBe(false)
-    // Where it came from has moved (a page, a version): written again, so its flags say so.
+    // Where it came from has moved (a page): written again, so its flags say so.
     expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], rulebook: { ...book, page: 13 } } } }, initial)).toBe(false)
+    // A newer version building it is no change: it keeps the version that wrote it, as a character does.
+    expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], rulebook: { ...book, built: '0.5.0' } } } }, initial)).toBe(true)
     expect(builtAlready(stored, { ...fresh, flags: { 'pumpkin-coach': { ...fresh.flags['pumpkin-coach'], uses: { value: 1, max: 1 } } } }, initial)).toBe(false)
   })
 
@@ -242,5 +244,22 @@ describe('a copy of a thing cut short', () => {
     expect(cutShortOf('<p>Keeps feet warm at any heat while baking the largest</p>', full)).toBe(false)
     expect(cutShortOf('<p>Keeps hands cool</p>', full)).toBe(false)
     expect(cutShortOf('', full)).toBe(false)
+  })
+})
+
+describe('what a Build would link', () => {
+  test('a thing built before keeps its uuid, a new one has none yet, and a piece of no row links nothing', () => {
+    const plan = [{
+      tableKey: 'hoard',
+      pieces: [
+        { b: { n: 1 }, fate: 'same', item: { uuid: 'Item.a' } },
+        { b: { n: 2 }, fate: 'change', item: { uuid: 'Item.b' } },
+        { b: { n: 3 }, fate: 'keep', item: { uuid: 'Item.c' } },
+        { b: { n: 4 }, fate: 'new', item: null },
+        { b: { n: null }, fate: 'new', item: null }
+      ]
+    }]
+    expect(plannedLinks(plan)).toEqual({ hoard: { 1: 'Item.a', 2: 'Item.b', 3: 'Item.c', 4: 'new' } })
+    expect(plannedLinks(null)).toEqual({})
   })
 })

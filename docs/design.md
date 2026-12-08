@@ -2170,7 +2170,19 @@ character whose text held a quote had been written again on every Build (Foundry
 seals are still hashes of the stored bytes. Both still count as replaced, and a skipped item is still linked
 and still offered to `repairCutCopies`. Anything that differs, or a Build cut off with no digest,
 takes the full path: digest cleared first, new rows created before the old are deleted, digest
-written last. A row stores a short `name` and, for gifts, named rows and
+written last. **The window says what a Build would change** (the user's ask,
+2026-12-08, after a caster on dev had gone without the Gift Dice a Build would give it: the window
+said to rebuild for every character built before, changed or not). A table reads new, will change,
+unchanged or yours: kept; the things a table makes and each adventure's characters are counted the
+same way (n new, n to change, n unchanged, n kept). The counts come from the plans the Build itself
+follows (`planItems` and `plannedLinks` in world-items.mjs, `tableFate` in world-tables.mjs,
+`planCharacters` in world-actors.mjs), worked out at each draw (`#planFates`) from the rows as drawn
+(a box's text as typed, else as read), so the window and the Build cannot disagree; text typed in a
+box shows at the next draw. A character's count reads the world's spells as they stand, so a spell
+the same Build changes shows only after it. A thing built by an older version and otherwise the same
+is unchanged: the version that built it is no longer compared (`ownFlags`), as a character left alone
+already kept hers; it had made every thing read as changed after an update, and be written again.
+The boxes are ticked as before. A row stores a short `name` and, for gifts, named rows and
 weapons, the full text as `description`, so the generator can parse slots and damage from it.
 Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its

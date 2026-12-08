@@ -249,10 +249,14 @@ export const wholeItemDigest = (source, initial = noDefaults) => itemDigest({
  */
 export const itemSealed = item => sealedBy(item, s => itemDigest(s, systemDefaults), s => wholeItemDigest(s, systemDefaults))
 
-/** This system's flags on an item's stored data, less the digest: what a rebuild writes whole. Pure. */
+/**
+ * This system's flags on an item's stored data, less the digest and the version that built it: what a
+ * rebuild writes whole. The version alone is no change, as a character left alone keeps hers, so a
+ * system update does not write every thing again (the import's counts, docs/design.md). Pure.
+ */
 const ownFlags = source => {
   const { rulebook = {}, ...rest } = source?.flags?.[FLAG_SCOPE] ?? {}
-  const { hash, ...book } = rulebook
+  const { hash, built, ...book } = rulebook
   return { ...rest, rulebook: book }
 }
 
@@ -326,8 +330,67 @@ export const repairCutCopies = async rebuilt => {
 }
 
 /**
+ * The words the books' things are named with: a scroll's, a class of armor's, and the shield's, which
+ * takes the one name every shield takes (chargen/rules.mjs shieldName): from the Gift Items rows among
+ * `tables`, else the world's table.
+ */
+export const itemWords = async tables => {
+  // (world-rows.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
+  const giftRows = (tables ?? []).find(t => (t.key ?? keyOf(t.name)) === keyOf(TABLES.giftItems))?.rows ??
+    (await import('./world-rows.mjs')).worldServices().rows(TABLES.giftItems) ?? []
+  const giftTexts = giftRows.map(r => r.text ?? r.name ?? '')
+  return {
+    scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }),
+    armorItem: d => game.i18n.format('PUMPKINCOACH.Chargen.ArmorItem', d),
+    shield: word => shieldName(giftTexts, word)
+  }
+}
+
+/**
+ * What a Build would do to each thing the tables' rows make, worked out before anything is written,
+ * so the import window counts what writeItems then does (docs/design.md, the import's counts). For
+ * each table that makes things: each piece (`b`, itemsFromRows), the world item built for it before,
+ * the flags it is written with, and its fate:
+ *   new     no world item
+ *   keep    made by hand, or changed since it was built
+ *   same    built, unchanged, and holding what a rebuild would write: nothing is written
+ *   change  built and unchanged, but the book's data differs (or a build was cut off): written again
+ */
+export const planItems = (tables, { spells = [], words }) => {
+  const spellList = spellsOf(spells)
+  const ItemClass = CONFIG.Item.documentClass
+  return (tables ?? []).flatMap(t => {
+    const tableKey = t.key ?? keyOf(t.name)
+    if (!ITEM_TABLES[tableKey] || !t.rows?.length) return []
+    const built = itemsFromRows(tableKey, t.rows, { spells: spellList, words })
+    if (!built.length) return []
+    const ref = t.refs?.[0] ?? null
+    const pieces = built.map(b => {
+      const item = worldItem(b.key)
+      // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
+      const sealed = Boolean(item) && itemSealed(item)
+      const flags = foundry.utils.mergeObject(b.data.flags ?? {}, {
+        [FLAG_SCOPE]: { key: b.key, rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, table: tableKey, built: game.system?.version ?? null } }
+      }, { inplace: false })
+      let fate = buildStatus(item, () => sealed)
+      if (fate === 'replace') fate = sealed && builtAlready(item.toObject(), new ItemClass({ ...b.data, flags }).toObject(), systemDefaults) ? 'same' : 'change'
+      return { b, item, flags, fate }
+    })
+    return [{ t, tableKey, pieces }]
+  })
+}
+
+/**
+ * The links a Build would give each table's rows (writeTables `links`), from a plan (planItems): a
+ * thing built before keeps its uuid, as it is updated in place; a new one has none yet, so its row
+ * stands as `'new'`, which no stored row holds. For the import window's counts. Pure.
+ */
+export const plannedLinks = plan => Object.fromEntries((plan ?? []).map(({ tableKey, pieces }) => [tableKey,
+  Object.fromEntries(pieces.filter(p => p.b.n !== null).map(p => [p.b.n, p.fate === 'new' ? 'new' : p.item.uuid]))]))
+
+/**
  * Build the items of the tables given (each { key, name, rows, source? }) into the world, honouring
- * itemStatus. `spells` are the Spells rows the relics' pages are matched against. A built item of a
+ * their plan (planItems). `spells` are the Spells rows the relics' pages are matched against. A built item of a
  * table that its rows no longer make (a name corrected in the box) is deleted while it is unchanged
  * since its build, and listed in `removed`; one the GM changed stays.
  * `rebuilt` lists each item made or replaced as { type, description }, for repairCutCopies.
@@ -335,24 +398,9 @@ export const repairCutCopies = async rebuilt => {
  */
 export const writeItems = async (tables, { spells = [] } = {}) => {
   const report = { created: [], replaced: [], kept: [], removed: [], rebuilt: [], links: {} }
-  // The shield takes the one name every shield takes (chargen/rules.mjs shieldName): from the Gift
-  // Items rows being built, else the world's table.
-  // (world-rows.mjs loaded here, not at the top: it reads the world, and this file's pure parts load in tests.)
-  const giftRows = tables.find(t => (t.key ?? keyOf(t.name)) === keyOf(TABLES.giftItems))?.rows ??
-    (await import('./world-rows.mjs')).worldServices().rows(TABLES.giftItems) ?? []
-  const giftTexts = giftRows.map(r => r.text ?? r.name ?? '')
-  const words = {
-    scroll: name => game.i18n.format('PUMPKINCOACH.Magic.ScrollName', { name }),
-    armorItem: d => game.i18n.format('PUMPKINCOACH.Chargen.ArmorItem', d),
-    shield: word => shieldName(giftTexts, word)
-  }
-  const spellList = spellsOf(spells)
+  const words = await itemWords(tables)
   let root = null
-  for (const t of tables) {
-    const tableKey = t.key ?? keyOf(t.name)
-    if (!ITEM_TABLES[tableKey] || !t.rows?.length) continue
-    const built = itemsFromRows(tableKey, t.rows, { spells: spellList, words })
-    if (!built.length) continue
+  for (const { t, tableKey, pieces } of planItems(tables, { spells, words })) {
     root ??= await flaggedFolder('Item', { rulebookItemsFolder: true }, L('PUMPKINCOACH.Import.Folder'))
     const folders = {}
     const folderOf = async flag => {
@@ -360,23 +408,17 @@ export const writeItems = async (tables, { spells = [] } = {}) => {
       return folders[flag]
     }
     const links = report.links[tableKey] = {}
-    for (const b of built) {
-      let item = worldItem(b.key)
-      // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
-      const sealed = Boolean(item) && itemSealed(item)
-      if (buildStatus(item, () => sealed) === 'keep') {
+    const built = pieces.map(p => p.b)
+    for (const { b, item: found, flags, fate } of pieces) {
+      let item = found
+      if (fate === 'keep') {
         if (b.n !== null) links[b.n] = item.uuid
         report.kept.push(b.data.name)
         continue
       }
-      const ref = t.refs?.[0] ?? null
-      const flags = foundry.utils.mergeObject(b.data.flags ?? {}, {
-        [FLAG_SCOPE]: { key: b.key, rulebook: { source: ref?.source ?? null, page: ref?.page ?? null, table: tableKey, built: game.system?.version ?? null } }
-      }, { inplace: false })
       // Unchanged in the book and in the world: nothing to write (three requests an item before).
       // Still listed as rebuilt and linked, so the copies and the tables see it as they did.
-      const ItemClass = CONFIG.Item.documentClass
-      if (sealed && builtAlready(item.toObject(), new ItemClass({ ...b.data, flags }).toObject(), systemDefaults)) {
+      if (fate === 'same') {
         report.replaced.push(b.data.name)
         report.rebuilt.push({ type: b.data.type, description: b.data.system.description ?? '' })
         if (b.n !== null) links[b.n] = item.uuid

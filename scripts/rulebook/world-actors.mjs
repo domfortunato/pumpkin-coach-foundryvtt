@@ -322,9 +322,40 @@ const rebuildItems = async (actor, items) => {
 /** Whether one of her tokens stands on a scene. */
 const placed = actor => (game.scenes ?? []).some(s => s.tokens.some(t => t.actorId === actor.id))
 
+/** A character's data as the models store it (`toObject`), her things too: the fresh side of sameCharacter. */
+const freshCharacter = data => {
+  const { Actor: { documentClass: ActorClass }, Item: { documentClass: ItemClass } } = CONFIG
+  return { ...new ActorClass({ ...data, items: [] }).toObject(), items: data.items.map(i => new ItemClass(i).toObject()) }
+}
+
 /**
- * Write adventures' characters into the world, honouring characterStatus. A character built and
- * unchanged whose book data is the same is left alone. Her token's name and picture follow a rebuild
+ * What a Build would do to each character the adventures' rows make, worked out before anything is
+ * written, so the import window counts what writeCharacters then does (docs/design.md, the import's
+ * counts). For each adventure with rows: its keys, and each character's row, key, world character,
+ * the data a rebuild writes, and her fate: `new`, `keep` (characterStatus), `same` (built, unchanged,
+ * and holding what a rebuild would write: nothing is written) or `change`. `spells` are the world's
+ * (worldSpellData), `icons` loadIcons', `words` characterWords'.
+ */
+export const planCharacters = (adventures, { icons, words, spells = [] }) => (adventures ?? []).flatMap(adv => {
+  const rows = (adv.rows ?? []).filter(r => r.name)
+  if (!rows.length) return []
+  const keys = characterKeys(adv.key, rows)
+  const people = rows.map((row, i) => {
+    const key = keys[i]
+    const actor = worldCharacter(key)
+    // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
+    const sealed = Boolean(actor) && characterSealed(actor)
+    let fate = buildStatus(actor, () => sealed)
+    const data = fate === 'keep' ? null : characterData(row, { img: characterImg(row, icons), words, spells })
+    if (fate === 'replace') fate = sealed && sameCharacter(actor.toObject(), freshCharacter(data), systemDefaults) ? 'same' : 'change'
+    return { row, key, actor, sealed, data, fate }
+  })
+  return [{ adv, keys, people }]
+})
+
+/**
+ * Write adventures' characters into the world, following their plan (planCharacters). A character
+ * built and unchanged whose book data is the same is left alone. Her token's name and picture follow a rebuild
  * only while they are still the built ones (the GM's token art and name stay). A character the
  * adventure's rows no longer make (a name corrected in the box) is deleted while she is unchanged
  * since her build and stands on no scene, and listed in `removed`.
@@ -333,40 +364,26 @@ const placed = actor => (game.scenes ?? []).some(s => s.tokens.some(t => t.actor
  */
 export const writeCharacters = async adventures => {
   const report = { created: [], replaced: [], kept: [], removed: [] }
-  const icons = await loadIcons()
-  const words = characterWords()
   // The world's spells as they stand: the items, built first (import-app.mjs), are already written.
-  const spells = worldSpellData()
+  const plan = planCharacters(adventures, { icons: await loadIcons(), words: characterWords(), spells: worldSpellData() })
   let root = null
-  for (const adv of adventures) {
-    const rows = adv.rows.filter(r => r.name)
-    if (!rows.length) continue
+  for (const { adv, keys, people } of plan) {
     root ??= await flaggedFolder('Actor', { charactersFolder: true }, L('PUMPKINCOACH.Import.CharactersFolder'))
     let folder = null
-    const keys = characterKeys(adv.key, rows)
-    for (const [i, row] of rows.entries()) {
-      const key = keys[i]
-      let actor = worldCharacter(key)
-      // Sealed worked out once: a build cut off reads replace unsealed, and must still be written and sealed.
-      const sealed = Boolean(actor) && characterSealed(actor)
-      if (buildStatus(actor, () => sealed) === 'keep') {
+    for (const { row, key, actor: found, data, fate } of people) {
+      let actor = found
+      if (fate === 'keep') {
         report.kept.push(row.name)
         continue
       }
+      // Unchanged in the book and in the world: nothing to write.
+      if (fate === 'same') {
+        report.replaced.push(row.name)
+        continue
+      }
       folder ??= await flaggedFolder('Actor', { adventure: adv.key }, adv.title, root)
-      const data = characterData(row, { img: characterImg(row, icons), words, spells })
       const flags = { [FLAG_SCOPE]: { key, adventure: adv.key, rulebook: { source: adv.source ?? null, page: row.page ?? null, kind: 'monsters', built: game.system?.version ?? null } } }
       if (actor) {
-        // Unchanged in the book and in the world: nothing to write.
-        const { Actor: { documentClass: ActorClass }, Item: { documentClass: ItemClass } } = CONFIG
-        const fresh = {
-          ...new ActorClass({ ...data, items: [] }).toObject(),
-          items: data.items.map(i => new ItemClass(i).toObject())
-        }
-        if (sealed && sameCharacter(actor.toObject(), fresh, systemDefaults)) {
-          report.replaced.push(row.name)
-          continue
-        }
         // The digest goes first, so a replace cut off part way reads as unfinished and is built again.
         await actor.unsetFlag(FLAG_SCOPE, 'rulebook.hash')
         await rebuildItems(actor, data.items)
