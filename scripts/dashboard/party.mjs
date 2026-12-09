@@ -173,6 +173,14 @@ export const partyContext = (picks, ailment) => {
   const rows = marchingOrder().map((a, i) => ({ ...rowFor(a, i, gifts, curses), picked: picks.has(a.id) }))
   const folder = partyFolder()
   const unfiled = unfiledPrincesses()
+  // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings, while the world
+  // plays with Self-Care Dice (the self-care setting).
+  const selfCare = { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() }
+  // Whether players create Princesses (togglePlayerChargen), for a GM who may write settings, while
+  // the generator is on (the chargen setting).
+  const playerChargen = { can: game.user.isGM && mayWriteWorld() && chargenOn(), on: playersCreate() }
+  // The party placed on the scene viewed (party-tools.mjs placeParty).
+  const tools = game.user.isGM
   return {
     rows,
     folder: folder?.name ?? null,
@@ -188,14 +196,11 @@ export const partyContext = (picks, ailment) => {
     nonePicked: !rows.some(r => r.picked),
     ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
-    // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings, while the world
-    // plays with Self-Care Dice (the self-care setting).
-    selfCare: { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() },
-    // Whether players create Princesses (togglePlayerChargen), for a GM who may write settings, while
-    // the generator is on (the chargen setting).
-    playerChargen: { can: game.user.isGM && mayWriteWorld() && chargenOn(), on: playersCreate() },
-    // The party placed on the scene viewed (party-tools.mjs placeParty).
-    tools: game.user.isGM
+    selfCare,
+    playerChargen,
+    tools,
+    // The three share one row (templates/dashboard/party.hbs), drawn while any of them shows.
+    sessionRow: selfCare.can || playerChargen.can || tools
   }
 }
 

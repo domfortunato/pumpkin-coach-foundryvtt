@@ -26,6 +26,7 @@
 - **Re-roll the Virtues until one is above 10**, in Character Creation, off at first. A new Princess whose three Virtues are all 10 or less rolls all three again until one is 11 or more, and her creation card says how many times.
 - **Turning on Players may create Princesses opens each player's Actors tab**, with the Party folder unfolded, for everyone logged in.
 - **Place the party on this scene**, a button on the dashboard's Party page: a token for everyone in the Party folder, the Princesses in marching order, around the middle of the scene you're viewing. Anyone already on it stays put, and no token lands on another.
+- **The Party page's buttons share one row**, what each does now a tooltip on hover rather than a line of words under it.
 - **A switch on the dashboard's Party page lets players create Princesses.** They no longer need Foundry's Create New Actors permission: the Game Master's Foundry makes their Princess for them, so a Game Master must be logged in. A player whose role can create actors still makes their own without one.
 - **Cards keep the [SUM] and [DICE] labels with their numbers**, as [SUM: 4] and [DICE: 3], on Gift Dice abilities, spells, goodies and Mishaps, and a goodie's badge in her Purse.
 - **A fifth theme, Goth**, last in the list on the Princess sheet and the Game Master's dashboard: black paper, light gray text, gray frames with silver edges. Her dialogs, the market and her chat cards wear it too.

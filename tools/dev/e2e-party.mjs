@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global canvas, document, foundry, game, ui */
+/* global canvas, document, foundry, game, getComputedStyle, ui */
 // dev:party: the party at the table (dashboard/party-tools.mjs). The Party page's Place the party on
 // this scene puts a token for everyone in the Party folder on the scene viewed: the Princesses in
 // marching order, then the folder's others, the leader at the middle of the view, each on a cell of
@@ -7,7 +7,8 @@
 // placed again on a free cell, the others left where they are. The Party page's switch letting players
 // create Princesses, turned on, turns a logged-in player's sidebar, collapsed on the chat, to the Actors
 // tab with the Party folder unfolded; the Game Master's own sidebar stays where it was, and turning the
-// switch off opens nothing. Counts and ids only.
+// switch off opens nothing. The switches and Place share one row, what each does its tooltip, upright
+// (the user's ask, 2026-12-09). Counts and ids only.
 import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, sweep, until } from './lib.mjs'
 
 const p = probe('dev:party', { watchdogMs: 300000 })
@@ -55,13 +56,38 @@ try {
     }
   }, setup.scene)
   await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid) || null, setup.scene, { timeout: 15000 })
+  // The generator on and players' creation off, so the Party page shows its switch beside Place.
+  await forceSetting(p, page, 'chargen', true)
+  await forceSetting(p, page, 'player-chargen', false)
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
   p.cleanup(() => page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-dashboard')?.close()))
-  const button = await until(page, () => {
+  const row = await until(page, () => {
     const place = document.querySelector('#pumpkin-coach-dashboard #pc-party-place')
-    return place ? { label: place.textContent.trim(), hint: place.closest('.pc-party-session')?.querySelector('.pc-hint')?.textContent.trim() ?? '' } : null
+    const chargen = document.querySelector('#pumpkin-coach-dashboard #pc-party-chargen')
+    if (!place || !chargen) return null
+    const top = b => Math.round(b.getBoundingClientRect().top)
+    return {
+      label: place.textContent.trim(),
+      oneRow: place.parentElement === chargen.parentElement && place.parentElement.matches('.pc-party-session'),
+      sameLine: top(place) === top(chargen),
+      lines: place.closest('.pc-party')?.querySelectorAll('.pc-party-session .pc-hint').length ?? -1,
+      tips: [place.dataset.tooltipText, chargen.dataset.tooltipText],
+      want: [game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PlaceTip'), game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff')]
+    }
   }, null, { timeout: 15000 })
-  p.check(button?.label === 'Place the party on this scene' && button.hint.length > 0, 'the Party page has the Place button, what it does beside it', button)
+  p.check(row?.label === 'Place the party on this scene', 'the Party page has the Place button', row?.label)
+  p.check(row?.oneRow && row.sameLine && row.lines === 0, 'Place and the players switch stand on one line, with no line of words under them', row)
+  p.check(row && row.tips[0] === row.want[0] && row.tips[1] === row.want[1], 'what each does is its tooltip', row?.tips)
+  // Hovered, core's tooltip shows those words, upright.
+  await page.locator('#pc-party-place').hover()
+  const shown = await until(page, (want) => {
+    const tip = game.tooltip?.tooltip
+    if (!tip?.classList.contains('active') || tip.textContent.trim() !== want) return null
+    const italic = [tip, ...tip.querySelectorAll('*')].some(el => getComputedStyle(el).fontStyle === 'italic')
+    return { text: tip.textContent.trim(), italic }
+  }, row?.want[0], { timeout: 10000 }).catch(() => null)
+  await page.mouse.move(0, 0)
+  p.check(shown && !shown.italic, 'hovered, Place shows its tooltip, not in italics', shown)
 
   /* ---- Place the party on this scene ---- */
   const clickAndRead = async (selector, ready) => {
@@ -118,8 +144,6 @@ try {
   p.check(refill?.notes.at(-1) === refill?.want, 'and it says one was placed and two were there already', refill?.notes)
 
   /* ---- Players may create Princesses, turned on: each player's Actors tab, the Party folder unfolded ---- */
-  await forceSetting(p, page, 'chargen', true)
-  await forceSetting(p, page, 'player-chargen', false)
   const player = await probeUser(p, page, 'Party Player')
   // The player owns the first Princess, so the Party folder is in their Actors tab.
   await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 3 }), { id: ids[0], user: player.id })

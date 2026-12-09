@@ -4,7 +4,7 @@
       ticked rows and are off until one is ticked. A row is dragged to change the order; an item dropped
       on a row is hers. Each value cell carries data-col, which the probe reads; a ratio is written with
       no spaces round the slash. Colour does the warning: red, amber; a hurt Princess's Heart Points wear a red
-      splotch before them, what it means its tip. --}}
+      burst before them, what it means its tip. --}}
 <div class="pc-tab pc-party tab {{pageTabs.party.cssClass}}" data-group="page" data-tab="party">
   {{#if offerFolder}}
   <div class="pc-party-offer">
@@ -12,26 +12,23 @@
     <button type="button" id="pc-party-file" class="pc-button" data-action="fileParty"><i class="fa-solid fa-folder-plus" inert></i> {{offerLabel}}</button>
   </div>
   {{/if}}
-  {{#if selfCare.can}}
-  {{!-- Self-Care Dice, Unlocked or Locked (the maintainer's ruling, 2026-12-04; the words the user's, 2026-12-05): unlocking resets every Princess's Self-Care Heart Dice to 0 and lets players set them; locked, nobody changes them, the GM included. --}}
+  {{#if sessionRow}}
+  {{!-- One row of the GM's switches and tools, what each does its tooltip, upright (the user's ask, 2026-12-09:
+        the lines beside them read as clutter). --}}
   <div class="pc-party-session">
-    <button type="button" id="pc-party-self-care" class="pc-button{{#if selfCare.on}} pc-on{{/if}}" data-action="selfCare" aria-pressed="{{#if selfCare.on}}true{{else}}false{{/if}}"><i class="fa-solid {{#if selfCare.on}}fa-lock-open{{else}}fa-lock{{/if}}" inert></i> {{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.LabelOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.LabelOff"}}{{/if}}</button>
-    <span class="pc-hint">{{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.TipOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.TipOff"}}{{/if}}</span>
-  </div>
-  {{/if}}
-  {{#if playerChargen.can}}
-  {{!-- Whether players create Princesses (the user's ask, 2026-12-08): the player-chargen setting, switched here. --}}
-  <div class="pc-party-session">
-    <button type="button" id="pc-party-chargen" class="pc-button{{#if playerChargen.on}} pc-on{{/if}}" data-action="playerChargen" aria-pressed="{{#if playerChargen.on}}true{{else}}false{{/if}}"><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOff"}}{{/if}}</button>
-    <span class="pc-hint">{{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff"}}{{/if}}</span>
-  </div>
-  {{/if}}
-  {{#if tools}}
-  {{!-- A token for everyone in the Party folder, placed on the scene viewed (the user's ask, 2026-12-09;
-        scripts/dashboard/party-tools.mjs placeParty). --}}
-  <div class="pc-party-session">
-    <button type="button" id="pc-party-place" class="pc-button" data-action="placeParty"><i class="fa-solid fa-map-location-dot" inert></i> {{localize "PUMPKINCOACH.Dashboard.Party.Place"}}</button>
-    <span class="pc-hint">{{localize "PUMPKINCOACH.Dashboard.Party.PlaceTip"}}</span>
+    {{#if selfCare.can}}
+    {{!-- Self-Care Dice, Unlocked or Locked (the maintainer's ruling, 2026-12-04; the words the user's, 2026-12-05): unlocking resets every Princess's Self-Care Heart Dice to 0 and lets players set them; locked, nobody changes them, the GM included. --}}
+    <button type="button" id="pc-party-self-care" class="pc-button{{#if selfCare.on}} pc-on{{/if}}" data-action="selfCare" aria-pressed="{{#if selfCare.on}}true{{else}}false{{/if}}" data-tooltip-text="{{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.TipOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.TipOff"}}{{/if}}"><i class="fa-solid {{#if selfCare.on}}fa-lock-open{{else}}fa-lock{{/if}}" inert></i> {{#if selfCare.on}}{{localize "PUMPKINCOACH.SelfCare.LabelOn"}}{{else}}{{localize "PUMPKINCOACH.SelfCare.LabelOff"}}{{/if}}</button>
+    {{/if}}
+    {{#if playerChargen.can}}
+    {{!-- Whether players create Princesses (the user's ask, 2026-12-08): the player-chargen setting, switched here. --}}
+    <button type="button" id="pc-party-chargen" class="pc-button{{#if playerChargen.on}} pc-on{{/if}}" data-action="playerChargen" aria-pressed="{{#if playerChargen.on}}true{{else}}false{{/if}}" data-tooltip-text="{{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff"}}{{/if}}"><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenOff"}}{{/if}}</button>
+    {{/if}}
+    {{#if tools}}
+    {{!-- A token for everyone in the Party folder, placed on the scene viewed (the user's ask, 2026-12-09;
+          scripts/dashboard/party-tools.mjs placeParty). --}}
+    <button type="button" id="pc-party-place" class="pc-button" data-action="placeParty" data-tooltip-text="{{localize "PUMPKINCOACH.Dashboard.Party.PlaceTip"}}"><i class="fa-solid fa-map-location-dot" inert></i> {{localize "PUMPKINCOACH.Dashboard.Party.Place"}}</button>
+    {{/if}}
   </div>
   {{/if}}
   {{#if rows.length}}

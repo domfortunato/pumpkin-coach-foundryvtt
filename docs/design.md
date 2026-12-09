@@ -1173,7 +1173,10 @@ change and the content policy, which every note here assumes ("see Content polic
   copies), in a cluster round the middle of the view, on the level viewed and its floor, in one create.
   Anyone with a token on the scene already is left where they stand, and, one change from Air
   Bladder's, a cell another token stands on is passed over (`freeCells`). The notice says how many were
-  placed and how many were there. `dev:party` checks both. The bulk buttons (the
+  placed and how many were there. `dev:party` checks both. The Self-Care toggle, the players
+  switch and Place stand in one row, each with what it does as core's tooltip (`data-tooltip-text`,
+  upright), not a line of italic words under it (the user's ask, 2026-12-09: the lines read as
+  clutter); the row is drawn while any of the three shows (`sessionRow`). The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
   Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
