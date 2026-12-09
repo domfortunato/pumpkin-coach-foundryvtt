@@ -6,7 +6,7 @@
 // note, in the Party folder), her change log names the player, and the player sees it in the pile,
 // the note beside it, with no Delete, its Edit opening the thing's own sheet, read-only; deleting the
 // pile says how many things go with it. Her coins
-// have no Drop. Given back by the GM, the note stays behind. A pile the GM makes has the stack picture
+// have no Drop. Given back by the GM, the note stays behind and her change log tells it. A pile the GM makes has the stack picture
 // and shows a player only its head; the player cannot take from it, nor drop its things by a forged
 // ask, until the GM gives them Owner, and then a thing taken moves, not copied. Without Query Users a
 // drop is refused. A forged ask to drop a spell, or any with the switch off, is refused. The switch off
@@ -143,14 +143,19 @@ try {
     const kept = await gm.evaluate((id) => Boolean(game.actors.get(id)), landed.pileId)
     p.check(warned === true && kept, 'deleting the Dropped Item Pile says how many things go with it', { warned, kept })
 
-    // The GM gives it back: the note stays behind.
+    // The GM gives it back: the note stays behind, and her change log tells it (Foundry review #10: the
+    // move posts no card of its own, and it had been silent on her side too).
     const back = await gm.evaluate(async ({ offerJs, pileId, itemId, id }) => {
+      const added = () => game.messages.filter(m => m.speaker?.actor === id && (m.getFlag('pumpkin-coach', 'changeLog')?.entries ?? []).some(e => e.k === 'item' && e.added)).map(m => m.id)
+      const before = added()
       const { moveItem } = await import(offerJs)
       await moveItem(game.actors.get(pileId).items.get(itemId), game.actors.get(id))
       const it = game.actors.get(id).items.find(i => i.name.startsWith('Ladle'))
-      return { home: Boolean(it), note: it?.getFlag('pumpkin-coach', 'droppedAt') ?? null, left: !game.actors.get(pileId).items.has(itemId) }
+      const told = await globalThis.__pcUntil(() => added().some(m => !before.includes(m)) || null, 8000)
+      return { home: Boolean(it), note: it?.getFlag('pumpkin-coach', 'droppedAt') ?? null, left: !game.actors.get(pileId).items.has(itemId), told: Boolean(told) }
     }, { offerJs, pileId: landed.pileId, itemId: landed.itemId, id: princessId })
     p.check(back.home && back.left && back.note === null, 'given back by the GM, the thing is hers again and its note stays behind', back)
+    p.check(back.told || !logOn, "...and her change log tells it came to her (the pile's side stays silent)", back)
   }
 
   // A pile's token has no bar or value to track (main.mjs, trackableAttributes); a Princess's bar is her Heart Points.

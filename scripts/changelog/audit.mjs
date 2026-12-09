@@ -4,9 +4,11 @@
  * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Curses, Heart and Gift Dice) and her
  * things (added, removed, quantity, a consumable's uses, renamed); never story text, descriptions or the list's order.
  * Entries are data, never text, so each reader's card is written in the reader's own language
- * (changelog.mjs). No Foundry here.
+ * (changelog.mjs). No Foundry here, but for the plural lines' default (i18n.mjs plural, which reads
+ * the reader's language when a line is written).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
+import { plural } from '../i18n.mjs'
 import { AILMENTS, GIFT_DICE, HEART_DICE, PATHS, RELIC_DICE, TRAUMA, VIRTUES } from '../system-fields.mjs'
 
 /** The tracked fields of a Princess: the source path, the label's id, and whether it is a tick box. */
@@ -166,10 +168,11 @@ export const labelOf = (id, { localize: L, format: F }) => {
 }
 
 /**
- * One entry's line, through `format(key, data)` (the language's) and `label(id)` (a field's name).
+ * One entry's line, through `format(key, data)` (the language's), `label(id)` (a field's name) and
+ * `plural(key, n, data)` (the language's plural form; i18n.mjs plural unless given).
  * An entry of no kind it knows gives null, so a crafted flag shows nothing.
  */
-export const lineOf = (entry, { format, label }) => {
+export const lineOf = (entry, { format, label, plural: pluralOf = plural }) => {
   const k = 'PUMPKINCOACH.ChangeLog.'
   switch (entry?.k) {
     case 'field': return format(`${k}Field`, { label: label(entry.id), from: shown(entry.from), to: shown(entry.to) })
@@ -181,7 +184,8 @@ export const lineOf = (entry, { format, label }) => {
     }
     case 'item': return format(entry.added ? `${k}ItemAdded` : `${k}ItemRemoved`, { name: shown(entry.name) })
     case 'qty': return format(`${k}Quantity`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
-    case 'uses': return format(`${k}Uses`, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
+    // Plural on the uses left, so one reads "1 use" (Foundry review #10).
+    case 'uses': return pluralOf(`${k}Uses`, Number(entry.to) || 0, { name: shown(entry.name), from: shown(entry.from), to: shown(entry.to) })
     case 'rename': return format(`${k}Renamed`, { from: shown(entry.from), to: shown(entry.to) })
     case 'equip': return format(entry.on ? `${k}Equipped` : `${k}Unequipped`, { name: shown(entry.name) })
     case 'ownDice': return format(entry.on ? `${k}OwnSpent` : `${k}OwnBack`, { name: shown(entry.name), n: Math.max(0, Math.round(Number(entry.n) || 0)) })

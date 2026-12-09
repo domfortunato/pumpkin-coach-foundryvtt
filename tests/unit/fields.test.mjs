@@ -1,7 +1,7 @@
 // The fields of character creation: one at a time, as the sheet's creation mode uses them, and all
 // together, as the generator does. Invented tables in the book's shape; no book text here.
 import { expect, test } from 'vitest'
-import { FIELDS, ORDER, THROWN_KEYS, actorData, blankRecord, context, isDefaultName, itemData, itemsOf, merge, nameOf, recordFrom, thrownRolls } from '../../scripts/chargen/fields.mjs'
+import { FIELDS, ORDER, THROWN_KEYS, actorData, blankRecord, context, isDefaultName, isUnnamed, itemData, itemsOf, merge, nameOf, recordFrom, thrownRolls } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
 import { TABLES, VIRTUES } from '../../scripts/chargen/rules.mjs'
 import { chargenFakes, chargenWorld, rows } from './stand-ins.mjs'
@@ -246,6 +246,21 @@ test('no stored record: a default name gives the honorific and a name to roll; a
   const named = recordFrom(undefined, { name: 'Saffron', defaults, honorific: 'Princess' })
   expect(named).toEqual(blankRecord({ first: 'Saffron' }))
   expect(named.honorific).toBe('')
+})
+
+test('a default name from another language is no name while she still has the name she was made under', () => {
+  // Made on a client reading another language: its default, stamped as she was made (documents.mjs).
+  const defaults = ['Princess', 'New Princess']
+  expect(isUnnamed('Teekanne (2)', { defaults, madeAs: 'Teekanne (2)' })).toBe(true)
+  expect(isUnnamed(' Teekanne ', { defaults, madeAs: 'Teekanne' })).toBe(true)
+  expect(recordFrom(undefined, { name: 'Teekanne', defaults, madeAs: 'Teekanne', honorific: 'Princess' })).toEqual(blankRecord({ honorific: 'Princess' }))
+  // A name typed since is hers.
+  expect(isUnnamed('Saffron', { defaults, madeAs: 'Teekanne' })).toBe(false)
+  expect(recordFrom(undefined, { name: 'Saffron', defaults, madeAs: 'Teekanne', honorific: 'Princess' })).toEqual(blankRecord({ first: 'Saffron' }))
+  // Without the stamp (made before it), the reader's own defaults alone.
+  expect(isUnnamed('Teekanne', { defaults })).toBe(false)
+  expect(isUnnamed('Princess (3)', { defaults, madeAs: null })).toBe(true)
+  expect(isUnnamed('Teekanne', { defaults, madeAs: 7 })).toBe(false)
 })
 
 test('armor dealt from a row of armor and a shield with no text takes the class text from another row', async () => {

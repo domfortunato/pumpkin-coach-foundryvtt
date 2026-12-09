@@ -21,7 +21,7 @@
  */
 import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES, givenGiftOf } from '../system-fields.mjs'
-import { buildStatus, changedFrom, escapeBuilt, hashText, htmlAsStored, noDefaults, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
+import { buildStatus, changedFrom, escapeBuilt, hashText, htmlAsStored, noDefaults, sameData, sealedBy, stable, systemDefaults, withoutAdded } from './digest.mjs'
 import { iconFor } from './monster-icons.mjs'
 import { keyOf } from './row-shapes.mjs'
 import { attackParts } from './tables.mjs'
@@ -256,7 +256,7 @@ export const firstActorDigest = (source, initial = noDefaults) => firstDigest({
 
 /**
  * What play changes on a character, which is no change to what the book built (the user's ruling,
- * 2026-12-08: a Gift Die spent on the Wight had made her the GM's own, so no Build would touch her
+ * 2026-12-08: a Gift Die spent on a built caster had made her the GM's own, so no Build would touch her
  * again): her Ailments, Trauma and curses, the Gift Dice spent, the extra Gift Die the GM grants, and
  * Sapped; and the Heart Points she has left (`hp.value`). Her things carry nothing play changes.
  */
@@ -280,6 +280,17 @@ export const asBuilt = (source, initial = noDefaults) => {
     else delete system[key]
   }
   return { ...source, system }
+}
+
+/**
+ * Whether a character carries play: her Heart Points below her most, or a field of PLAY_STATE off the
+ * model's initial (her stored data differs from asBuilt's on those fields). A character the rows no
+ * longer make is deleted only when she carries none, since her play is in no seal (Foundry review #10).
+ * Pure.
+ */
+export const carriesPlay = (source, initial = noDefaults) => {
+  const built = asBuilt(source, initial)
+  return ['hp', ...PLAY_STATE].some(key => !sameData(source?.system?.[key], built?.system?.[key]))
 }
 
 /** A character's data with her notes and her things' descriptions read as the server stores them (digest.mjs storedHtml). */
@@ -387,7 +398,8 @@ export const planCharacters = (adventures, { icons, words, spells = [] }) => (ad
  * built and unchanged whose book data is the same is left alone. Her token's name and picture follow a rebuild
  * only while they are still the built ones (the GM's token art and name stay). A character the
  * adventure's rows no longer make (a name corrected in the box) is deleted while she is unchanged
- * since her build and stands on no scene, and listed in `removed`.
+ * since her build, carries no play (carriesPlay) and stands on no scene, and listed in `removed`; one
+ * otherwise so but played is listed in `kept`.
  * @param {{key:string, title:string, source:string, rows:{name:string, hp:number, save:number, armor:number, attack:string, description:string, page?:number}[]}[]} adventures
  * @returns {Promise<{created:string[], replaced:string[], kept:string[], removed:string[]}>}
  */
@@ -434,10 +446,14 @@ export const writeCharacters = async adventures => {
       }
       await actor.setFlag(FLAG_SCOPE, 'rulebook.hash', actorDigest(asBuilt(actor.toObject(), systemDefaults), systemDefaults))
     }
-    // Who this adventure built before and its rows make no more: gone while unchanged and not placed.
+    // Who this adventure built before and its rows make no more: gone while unchanged, unplayed and not
+    // placed. Her seal reads her play aside, so one played is kept and named (Foundry review #10).
     const made = new Set(keys)
-    const stale = (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'adventure') === adv.key && a.getFlag(FLAG_SCOPE, 'rulebook') &&
+    const unmade = (game.actors ?? []).filter(a => a.getFlag(FLAG_SCOPE, 'adventure') === adv.key && a.getFlag(FLAG_SCOPE, 'rulebook') &&
       !made.has(a.getFlag(FLAG_SCOPE, 'key')) && characterSealed(a) && !placed(a))
+    const played = unmade.filter(a => carriesPlay(a.toObject(), systemDefaults))
+    report.kept.push(...played.map(a => a.name))
+    const stale = unmade.filter(a => !played.includes(a))
     if (stale.length) {
       await CONFIG.Actor.documentClass.deleteDocuments(stale.map(a => a.id))
       report.removed.push(...stale.map(a => a.name))

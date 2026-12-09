@@ -196,7 +196,7 @@ const doneFacts = (actor, level, steps, max = Number(actor._source.system.hp?.ma
 }
 
 /** Whisper a level-up card to the Game Masters and her owners. */
-const postLevelCard = (actor, data, rolls = []) => whisperCard(actor, 'level-up', data, {}, { rolls })
+const postLevelCard = (actor, data, rolls = [], operation = {}) => whisperCard(actor, 'level-up', data, {}, { rolls, ...operation })
 
 /** Done: the level comes off her pending list, and its card is posted; the next pending level opens. */
 export const finishLevel = actor => serial(actor?.uuid, async () => {
@@ -221,9 +221,11 @@ export const finishLevel = actor => serial(actor?.uuid, async () => {
  * filled, then one level card per level, as Done posts (the user's ruling and picks, 2026-12-07;
  * chargen/level-fields.mjs rollLevels). Nothing while she is being made by hand: canLevel is false in
  * creation mode, and her New level page opens as the mode ends.
+ * @param {object} [operation] passed to her update and each card, such as `pcUndo` when the GM's client
+ *   makes her for a player (chargen/create.mjs serveCreate; Foundry review #10)
  * @returns {Promise<object[]|null>} each level's results, or null when nothing was pending
  */
-export const rollStartLevels = actor => serial(actor?.uuid, async () => {
+export const rollStartLevels = (actor, operation = {}) => serial(actor?.uuid, async () => {
   if (!canLevel(actor)) return null
   const state = levelState(actor)
   const result = await rollLevels({
@@ -244,10 +246,10 @@ export const rollStartLevels = actor => serial(actor?.uuid, async () => {
     if (state.steps?.[level]) update[`flags.${FLAG_SCOPE}.levelUp.steps.${level}`] = DELETE()
     if (ability) update[`flags.${FLAG_SCOPE}.abilities.${level}`] = ability
   }
-  await actor.update(update, SILENT())
+  await actor.update(update, { ...SILENT(), ...operation })
   for (const l of result.levels) {
     // The level's d4 and d20s ride on its card, so their dice are thrown and sound (roll-cards.mjs whisperCard).
-    await postLevelCard(actor, doneFacts(actor, l.level, { hp: l.hp, virtues: l.virtues, ability: l.ability }, l.max), l.thrown)
+    await postLevelCard(actor, doneFacts(actor, l.level, { hp: l.hp, virtues: l.virtues, ability: l.ability }, l.max), l.thrown, operation)
       .catch(err => console.warn('Pumpkin Coach | the level-up card could not be posted', err))
   }
   return result.levels

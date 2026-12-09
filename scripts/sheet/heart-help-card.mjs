@@ -17,7 +17,7 @@ import { serial } from '../serial.mjs'
 import { diceUpdate, heartKeys, spendPatch, unspentOf } from './dice-track.mjs'
 import { helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
 import { dialogClasses } from './theme.mjs'
-import { postRollCard, rollCard } from './roll-cards.mjs'
+import { diceGlimpse, postRollCard, rollCard } from './roll-cards.mjs'
 import { trackDice } from './rolls.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
@@ -128,6 +128,9 @@ export const addHeartDie = async message => {
     return posted
   })
   if (!help) return null
+  // The d4 is seen to land before the test card changes (Foundry review #10): Dice So Nice's own wait, a
+  // few seconds at most, and none without it (roll-cards.mjs diceGlimpse).
+  await diceGlimpse(help.id, { timeoutMs: 5000 })
   const answer = await writeHelp(message, help, writer)
   if (answer?.refusal) await giveBack(helper, help, spent)
   return answer
@@ -228,9 +231,12 @@ const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => 
   }, { inplace: false })
   // The same author, speaker, roll and visibility; no sound, since nothing new was rolled. The sound
   // is set to none, not left out: core gives a roll message without one the dice sound (review #5).
+  // Recorded in no Undo this client has open (`pcUndo`, chat/undo.mjs): the repost is written for whoever
+  // helped, often over a query, and is no part of this user's own action (Foundry review #10); the card
+  // keeps the test's own record, copied with it.
   const data = foundry.utils.deepClone(source)
   for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
-  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags })
+  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags }, { pcUndo: true })
   if (!posted) return { refusal: 'notYours' }
   reposted.set(message.id, posted.id)
   await message.delete()

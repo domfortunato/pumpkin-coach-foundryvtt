@@ -23,7 +23,8 @@ together: laid out, a sentence that wraps inside a column runs on into the next 
 
 Known, allowed matches (the system's own sheet headings, table headings the catalogue anchors
 on, the books' titles) are listed in tools/dev/book-check.allow by a hash, never by their
-text. Adding to that list needs the maintainer's say-so.
+text. Adding to that list needs the maintainer's say-so. The list itself is read too: each hash's
+comment, and any line that is not a hash whole.
 
 Usage (python 3, and pdftotext from poppler on the PATH):
   python tools/dev/book-check.py --staged        what `git commit` would record (pre-commit hook)
@@ -62,7 +63,10 @@ QUOTED = re.compile(r'"([^"\n]{4,120})"|\'([^\'\n]{4,120})\'|`([^`\n]{4,120})`')
 # A quotation over a line's end opens after no letter and closes before none: across lines, a string's
 # closing mark and the next line's apostrophe would otherwise pair as a quotation.
 QUOTED_ACROSS = re.compile(r'(?<!\w)(?:"([^"]{4,120})"|\'([^\']{4,120})\'|`([^`]{4,120})`)(?!\w)')
-SKIP_PATHS = ('reference/', 'tools/dev/book-check.allow', 'package-lock.json')
+SKIP_PATHS = ('reference/', 'package-lock.json')
+# The allow list, read in part (allow_comment): it had been skipped whole, so text typed beside or in
+# place of a hash went unread (Foundry review #10), as the private check's own list had been until review #9.
+ALLOW_PATH = 'tools/dev/book-check.allow'
 # Never read as text: pictures, fonts, archives, compiled files. Any other file is read unless a NUL
 # byte in its first 8000 bytes marks it binary, as git judges it (Foundry review #8: a list of text
 # extensions had left out the SVGs, the dotfiles and every new kind of text file).
@@ -80,6 +84,8 @@ STAT = ('--numstat', '-z', '--no-renames', '--no-textconv', '--diff-filter=AM')
 # A text file in UTF-16 or UTF-32 opens with its byte order mark (UTF-32's first, as it starts with UTF-16's).
 BOMS = ((codecs.BOM_UTF32_LE, 'utf-32'), (codecs.BOM_UTF32_BE, 'utf-32'), (codecs.BOM_UTF16_LE, 'utf-16'),
         (codecs.BOM_UTF16_BE, 'utf-16'), (codecs.BOM_UTF8, 'utf-8-sig'))
+# git's scissors line in a commit message file: its comment mark, then this (wt-status.c).
+SCISSORS = re.compile(r'^\S+ -{24} >8 -{24}$')
 # Where a signed tag's signature starts: git takes the last line that opens with one of these.
 SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
 # A word as words() takes it, found with its place in the text.
@@ -230,6 +236,13 @@ class Book:
 
 def checked(path):
     return bool(path) and not path.startswith(SKIP_PATHS) and not path.lower().endswith(BINARY_EXT)
+
+
+def allow_comment(text):
+    """An allow line as read: a hash's comment, which is free text ('' for none); the hash before it
+    is a hash. Any other line is read whole, as the private check reads its own list."""
+    m = re.match(r'\s*[0-9a-f]{16}\s*(?:#(.*))?$', text)
+    return (m.group(1) or '') if m else text
 
 
 def unquote(name):
@@ -428,7 +441,11 @@ def blocks_for(mode, arg):
         return (x for gen in (from_commits(revs), tag_messages(tags)) for x in gen)
     if mode == '--text':
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
-        return iter([('(text)', 1, text.splitlines())])
+        # Below git's scissors line (commit -v) is the diff, which git cuts off, as the private check
+        # does (Foundry review #10).
+        lines = text.splitlines()
+        cut = next((i for i, l in enumerate(lines) if SCISSORS.search(l)), len(lines))
+        return iter([('(text)', 1, lines[:cut])])
     if mode in ('--all', '--bless'):
         tracked = paths_of(git('ls-files', '-z'))
         commits = messages(git('rev-list', 'HEAD').decode().split())
@@ -460,6 +477,8 @@ def main(argv):
             if k not in allowed:
                 hits.append((where, None, 'nul-byte', where, k))
             continue
+        if where == ALLOW_PATH:
+            lines = [allow_comment(l) for l in lines]
         found = [(i, kind, m) for i, text in enumerate(lines) for kind, m in book.matches(text)]
         if len(lines) > 1:
             found += book.across(lines)

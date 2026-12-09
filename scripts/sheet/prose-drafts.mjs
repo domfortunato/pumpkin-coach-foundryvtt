@@ -16,6 +16,13 @@
  * (`pcUndo`, chat/undo.mjs: nothing is recorded), since it is the user's typing, not the action that
  * redrew the sheet; the change log never tells prose (changelog/audit.mjs). This render draws the
  * old text, closed; the write's own render draws what was typed.
+ *
+ * A pop-out or an Attach is no redraw (Foundry review #10): core moves the drawn window into the
+ * other browser window with no _preRender, taking it out of the page while the sheet is not
+ * rendered, so each open editor's save on the way out fires a change the form ignores, and its close
+ * drops the draft. So the same write runs as core configures that move (movesWindow), while the sheet
+ * is still rendered: core's own buttons, a parent's move carrying the sheet, and the pop-out
+ * preference all pass there.
  */
 
 /**
@@ -26,6 +33,13 @@
  */
 export const proseDraft = ({ opened, value, drawn, stored }) =>
   typeof opened === 'string' && value !== opened && stored === drawn && value !== stored
+
+/**
+ * Whether a render request moves a drawn window between browser windows (a pop-out, an Attach, a
+ * parent's move): `options` as core's _configureRenderOptions leaves them, which then moves the
+ * element without a render.
+ */
+export const movesWindow = options => !options.isFirstRender && Boolean(options.window?.detach || options.window?.attach)
 
 /** Each editor's field as stored when it was drawn, and its text as it opened; dropped with the editor. */
 const drawnAt = new WeakMap()

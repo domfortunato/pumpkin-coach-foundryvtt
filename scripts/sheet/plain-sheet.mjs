@@ -9,7 +9,7 @@
  */
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { watchMore } from './more-below.mjs'
-import { saveProseDrafts, watchProse } from './prose-drafts.mjs'
+import { movesWindow, saveProseDrafts, watchProse } from './prose-drafts.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 
@@ -54,6 +54,12 @@ export const PlainSheetMixin = Base => class extends HandlebarsApplicationMixin(
   async _preRender (context, options) {
     await super._preRender(context, options)
     saveProseDrafts(this)
+  }
+
+  /** And before a pop-out or an Attach moves the window, which is no render (prose-drafts.mjs; Foundry review #10). */
+  _configureRenderOptions (options) {
+    super._configureRenderOptions(options)
+    if (movesWindow(options)) saveProseDrafts(this)
   }
 
   async _onRender (context, options) {

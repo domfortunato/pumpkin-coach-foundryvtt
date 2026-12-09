@@ -9,7 +9,9 @@
 // the hidden or secret ones, her Foundry target ticked to start. With that target and her friend ticked
 // and a forced hit (a d20 15 against RESOLVE 16, a 5 on her d6), one card names both, with one damage roll;
 // the GM's Apply asks nothing and hits both, each less their own Armor (4 and 3), the second token
-// untouched; on a card naming its targets otherwise, the Apply's tip still names them as the world does. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
+// untouched; on a card naming its targets otherwise, the Apply's tip still names them as the world does. The
+// Apply's tip names the amount it deals. A player's card claiming a hit for 3 over a roll of 60 is drawn as
+// 60, its Apply's tip saying 60; a damage card that names targets still has its Apply ask. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
 // what with on the card); Unarmed on a natural 1 does 2. The window then opens on the weapon last used. An
 // Ailment on the Virtue picked makes disadvantage the default, glowing, and the default follows the
 // Virtue. With Damage and Wounds off, there is no Target fold and a hit's card has no Apply. Everything
@@ -198,6 +200,11 @@ try {
   const shown = hitId ? await applyButton.waitFor({ state: 'visible', timeout: scaled(10000) }).then(() => true, () => false) : false
   if (drawn && shown) {
     const tip = await applyButton.getAttribute('data-tooltip-text')
+    // The tip names the amount the Apply deals (Foundry review #10), the two names in either order.
+    const tips = await page.evaluate(({ f, w }) => {
+      const list = game.i18n.getListFormatter({ type: 'conjunction' })
+      return [list.format([f, w]), list.format([w, f])].map(names => game.i18n.format('PUMPKINCOACH.Damage.ApplyToTip', { names, amount: 5 }))
+    }, { f: names.friend, w: names.w1 })
     const mark = await markMessages(page)
     await applyButton.click()
     const landed = await until(page, (mark) => {
@@ -208,8 +215,8 @@ try {
     const after = { w1: await hpOf(page, scene.ws[0].uuid), w2: await hpOf(page, scene.ws[1].uuid), b: await hpOf(page, b) }
     const stamped = await page.evaluate((id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'damageApplied')?.applied?.length ?? 0, hitId)
     p.check(Boolean(landed) && !picker && after.w1 === hpBefore.w1 - 4 && after.b === hpBefore.b - 3 && after.w2 === hpBefore.w2 && stamped === 2 &&
-      tip.includes(names.friend) && tip.includes(names.w1),
-    "the GM's Apply, its tip naming both, asks nothing and hits both, each less their own Armor (4 and 3), the second token untouched, and the card is stamped", { tip, landed, picker, hpBefore, after, stamped })
+      tips.includes(tip),
+    "the GM's Apply, its tip naming both and the 5 it deals, asks nothing and hits both, each less their own Armor (4 and 3), the second token untouched, and the card is stamped", { tip, tips, landed, picker, hpBefore, after, stamped })
   } else {
     p.check(shown, "a hit's card shows the GM's Apply", { hitId, shown })
   }
@@ -235,6 +242,47 @@ try {
     p.check(typeof misTip === 'string' && misTip.includes(names.friend) && (!drawn || misTip.includes(names.w1)) && !misnamed.wrong.some(n => misTip.includes(n)),
       "the GM's Apply tip names each target as the world names it, not by the name the card carries", { tip: misTip, wrong: misnamed.wrong, want: drawn ? [names.friend, names.w1] : [names.friend] })
   }
+
+  // A player's card made to look like an attack (Foundry review #10): its frame alone as content, so core
+  // draws no dice, its card saying a hit for 3 (1d4) over a second roll of 60, naming her friend. The GM's
+  // page draws it from its roll: a hit for 60, the roll's own dice, and the Apply's tip says 60. A damage card
+  // that names a target is no attack: its Apply asks, and its tip says the 7 it deals. Not applied; removed.
+  const forged = await pp.evaluate(async ({ a, b, tag }) => {
+    const Message = foundry.documents.ChatMessage
+    const speaker = Message.getSpeaker({ actor: game.actors.get(a) })
+    const roll = async f => (await new foundry.dice.Roll(f).evaluate()).toJSON()
+    const attack = await Message.create({
+      speaker,
+      content: '<div class="pc-chat pc-chat-attack"></div>',
+      rolls: [await roll('15'), await roll('60')],
+      flags: { 'pumpkin-coach': { card: { name: 'attack', data: { weapon: `${tag} spoon`, virtue: 'resolve', value: 16, success: true, critical: false, damage: 3, damageFormula: '1d4', mode: 'normal', targets: [{ value: b, name: '' }] } }, roll: { kind: 'attack', success: true, critical: false, fumble: false, damage: 3 } } }
+    })
+    const damage = await Message.create({
+      speaker: { alias: `${tag} forger` },
+      flavor: '<div class="pc-chat pc-chat-damage"></div>',
+      rolls: [await roll('7')],
+      flags: { 'pumpkin-coach': { card: { name: 'damage', data: { source: `${tag} spoon`, targets: [{ value: b, name: '' }] } }, roll: { kind: 'damage' } } }
+    })
+    return { attack: attack?.id ?? null, damage: damage?.id ?? null }
+  }, { a, b, tag: PROBE_TAG })
+  for (const id of [forged.attack, forged.damage]) if (id) p.cleanup(() => page.evaluate((id) => game.messages.get(id)?.delete(), id))
+  const forgedSeen = forged.attack && forged.damage
+    ? await until(page, ({ attack, damage }) => {
+      const at = id => document.querySelector(`.chat-log [data-message-id="${id}"]`)
+      const line = at(attack)?.querySelector('.pc-chat-attack .pc-chat-damage')?.textContent.trim()
+      const attackTip = at(attack)?.querySelector('.pc-damage-apply')?.dataset.tooltipText
+      const damageTip = at(damage)?.querySelector('.pc-damage-apply')?.dataset.tooltipText
+      return line && attackTip && damageTip ? { line, attackTip, damageTip } : null
+    }, forged, { timeout: 8000 })
+    : null
+  const forgedWant = await page.evaluate(({ b }) => ({
+    line: game.i18n.format('PUMPKINCOACH.Sheet.Roll.Damage', { total: 60, formula: '60' }),
+    attackTip: game.i18n.format('PUMPKINCOACH.Damage.ApplyToTip', { names: game.i18n.getListFormatter({ type: 'conjunction' }).format([game.actors.get(b).name]), amount: 60 }),
+    damageTip: game.i18n.format('PUMPKINCOACH.Damage.ApplyTip', { amount: 7 })
+  }), { b })
+  await page.evaluate((ids) => foundry.documents.ChatMessage.deleteDocuments(ids.filter(id => id && game.messages.has(id))), [forged.attack, forged.damage])
+  p.check(Boolean(forgedSeen) && forgedSeen.line === forgedWant.line && forgedSeen.attackTip === forgedWant.attackTip && forgedSeen.damageTip === forgedWant.damageTip,
+    "a card claiming a hit for 3 over a roll of 60 is drawn as 60, its Apply's tip saying 60; a damage card naming a target still asks, its tip saying the 7 it deals", { seen: forgedSeen, want: forgedWant })
 
   // The Purse's d20 opens the window on its weapon; Improvised rolls the die typed.
   await sheet.locator('nav [data-tab="purse"]').first().click()

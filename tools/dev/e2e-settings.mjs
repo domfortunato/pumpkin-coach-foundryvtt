@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global Event, Hooks, foundry, game, getComputedStyle */
+/* global Event, Hooks, document, foundry, game, getComputedStyle */
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
 // world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
 // every world setting with a name is in exactly one group, each group a registered key; no system row is
@@ -8,9 +8,11 @@
 // a setting behind its button (and, as a control, not without the hidden index). Each window draws its
 // rows in the declared order, a hint under each that has one, a rule under every row but the last, the
 // books' file pickers and the portrait folder's folder picker, and the Virtues formula's two choices.
-// Save through the real form writes, closes and shows again; values switched on are written first; Reset
-// Defaults puts the form back and writes nothing; a sub-option greys while its master is unticked. Every
-// setting the probe changes is put back.
+// Each window is opened as core's button opens it (`new type()`, the launcher), and is one window: a
+// second click brings it forward with the rows changed in it kept. Save through the real form writes,
+// closes and shows again; values switched on are written first; Reset Defaults puts the form back and
+// writes nothing; a sub-option greys while its master is unticked. Every setting the probe changes is
+// put back. Every wait before a read is an until on what it reads (Foundry review #10).
 import { forceSetting, probe, systemScript } from './lib.mjs'
 
 const p = probe('dev:settings', { watchdogMs: 300000 })
@@ -54,16 +56,12 @@ try {
   const ui = await page.evaluate(async (url) => {
     const { SETTING_GROUPS } = await import(url)
     const NS = 'pumpkin-coach'
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
-    const settled = async (test) => {
-      const deadline = Date.now() + 6000
-      while (!test() && Date.now() < deadline) await sleep(150)
-      return test()
-    }
+    const settled = async (test) => Boolean(await globalThis.__pcUntil(test, 6000, 150))
     const out = {}
     const app = new foundry.applications.settings.SettingsConfig()
     await app.render({ force: true })
-    await sleep(800)
+    // Its buttons, each group's carrying the hidden index the render hook adds.
+    await settled(() => SETTING_GROUPS.every(g => app.element?.querySelector(`button[data-key="${NS}.${g.id}"]`)?.closest('.form-group')?.querySelector('[data-searchable]')))
     try {
       const root = app.element
       const buttons = [...root.querySelectorAll(`button[data-action="openSubmenu"][data-key^="${NS}."]`)]
@@ -119,7 +117,16 @@ try {
   const apps = await page.evaluate(async (url) => {
     const { SETTING_GROUPS } = await import(url)
     const NS = 'pumpkin-coach'
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    // Opened as core's button opens it (`new type()` rendered: the launcher), then the group's one
+    // window once it is drawn with its rows.
+    const openMenu = async (id) => {
+      const Launcher = game.settings.menus.get(`${NS}.${id}`).type
+      await new Launcher().render(true)
+      return globalThis.__pcUntil(() => {
+        const app = foundry.applications.instances.get(`pc-settings-${id}`)
+        return app?.rendered && app.element.querySelector('.pc-settings-rows') ? app : null
+      }, 6000)
+    }
     const out = []
     for (const g of SETTING_GROUPS) {
       const menu = game.settings.menus.get(`${NS}.${g.id}`)
@@ -128,10 +135,12 @@ try {
         out.push(rec)
         continue
       }
-      const MenuApp = menu.type
-      const app = new MenuApp()
-      await app.render({ force: true })
-      await sleep(600)
+      const app = await openMenu(g.id)
+      rec.opened = Boolean(app)
+      if (!app) {
+        out.push(rec)
+        continue
+      }
       const root = app.element
       rec.title = app.title
       rec.expectedTitle = game.i18n.localize(g.title)
@@ -153,6 +162,7 @@ try {
   }, settingsUrl)
   for (const g of apps.groups) {
     if (!p.check(g.registered, `the "${g.id}" submenu is registered`)) continue
+    if (!p.check(g.opened, `the "${g.id}" button opens its window`)) continue
     p.check(g.title === g.expectedTitle, `"${g.title}": the window is titled for its group`, g.title)
     p.check(JSON.stringify(g.rendered) === JSON.stringify(g.keys), `"${g.title}" draws exactly its ${g.keys.length} settings, in order`, g.rendered)
     const wrong = g.hints.filter(h => h.shown !== h.expected)
@@ -176,14 +186,16 @@ try {
   await forceSetting(p, page, 'chargen', true)
   const save = await page.evaluate(async () => {
     const NS = 'pumpkin-coach'
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const id = 'pc-settings-character-creation'
     const menu = game.settings.menus.get(`${NS}.character-creation`)
+    // Opened as core's button opens it (the launcher), then the window once it is drawn with its rows.
     const open = async () => {
-      const MenuApp = menu.type
-      const app = new MenuApp()
-      await app.render({ force: true })
-      await sleep(600)
-      return app
+      const Launcher = menu.type
+      await new Launcher().render(true)
+      return globalThis.__pcUntil(() => {
+        const app = foundry.applications.instances.get(id)
+        return app?.rendered && app.element.querySelector('.pc-settings-rows') ? app : null
+      }, 6000)
     }
     const out = {}
     const writes = []
@@ -201,8 +213,18 @@ try {
       reroll.dispatchEvent(new Event('change', { bubbles: true }))
       dice.value = 'plus4'
       dice.dispatchEvent(new Event('change', { bubbles: true }))
+      // A second click on its button while it is open: the same window, its changed rows kept, and
+      // still one window of that id on the page (Foundry review #10: a second window had replaced it).
+      const second = await open()
+      const form = name => second?.element.querySelector(`[name="${NS}.${name}"]`)
+      out.secondClick = {
+        same: second === app,
+        one: document.querySelectorAll(`#${id}`).length === 1,
+        kept: form('player-chargen')?.checked === false && form('virtue-reroll')?.checked === true && form('virtue-dice')?.value === 'plus4'
+      }
       app.element.requestSubmit()
-      await sleep(1500)
+      // Save writes the three, then closes the window: wait for both.
+      await globalThis.__pcUntil(() => !app.rendered && game.settings.get(NS, 'virtue-reroll') === true && game.settings.get(NS, 'player-chargen') === false && game.settings.get(NS, 'virtue-dice') === 'plus4', 8000)
       out.closed = !app.rendered
       out.after = { reroll: game.settings.get(NS, 'virtue-reroll'), players: game.settings.get(NS, 'player-chargen'), dice: game.settings.get(NS, 'virtue-dice') }
       out.writes = [...writes]
@@ -219,6 +241,7 @@ try {
     return out
   })
   p.check(save.shown?.reroll === false && save.shown?.players === true && save.shown?.dice === 'book', 'the Character Creation window shows the stored values', save.shown)
+  p.check(save.secondClick?.same && save.secondClick?.one && save.secondClick?.kept, 'a second click on its button brings the same window forward, the rows changed in it kept', save.secondClick)
   p.check(save.closed && save.after?.reroll === true && save.after?.players === false && save.after?.dice === 'plus4', 'Save through the real form writes the settings and closes the window', save.after)
   const firstOn = save.writes?.indexOf('virtue-reroll=true')
   const firstOff = save.writes?.indexOf('player-chargen=false')
@@ -228,13 +251,19 @@ try {
   /* ---- Reset Defaults, and a sub-option greyed while its master is off ---- */
   const reset = await page.evaluate(async () => {
     const NS = 'pumpkin-coach'
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    // Opened as core's button opens it (the launcher), then the window once it is drawn with its rows.
+    const openMenu = async (id) => {
+      const Launcher = game.settings.menus.get(`${NS}.${id}`).type
+      await new Launcher().render(true)
+      return globalThis.__pcUntil(() => {
+        const app = foundry.applications.instances.get(`pc-settings-${id}`)
+        return app?.rendered && app.element.querySelector('.pc-settings-rows') ? app : null
+      }, 6000)
+    }
     const out = {}
     const stored = { reroll: game.settings.get(NS, 'virtue-reroll'), dice: game.settings.get(NS, 'virtue-dice'), chargen: game.settings.get(NS, 'chargen') }
-    const Creation = game.settings.menus.get(`${NS}.character-creation`).type
-    const app = new Creation()
-    await app.render({ force: true })
-    await sleep(600)
+    const defaults = { reroll: game.settings.settings.get(`${NS}.virtue-reroll`).default, dice: game.settings.settings.get(`${NS}.virtue-dice`).default, players: game.settings.settings.get(`${NS}.player-chargen`).default }
+    const app = await openMenu('character-creation')
     try {
       const el = name => app.element.querySelector(`[name="${NS}.${name}"]`)
       const greyed = () => ({ disabled: el('player-chargen').disabled, grey: el('player-chargen').closest('.form-group').classList.contains('pc-setting-disabled') })
@@ -246,18 +275,18 @@ try {
       el('chargen').dispatchEvent(new Event('change', { bubbles: true }))
       out.masterBack = greyed()
       app.element.querySelector('button[data-action="resetDefaults"]').click()
-      await sleep(300)
-      out.afterReset = { reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, players: el('player-chargen').checked }
-      out.defaults = { reroll: game.settings.settings.get(`${NS}.virtue-reroll`).default, dice: game.settings.settings.get(`${NS}.virtue-dice`).default, players: game.settings.settings.get(`${NS}.player-chargen`).default }
+      const formNow = () => ({ reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, players: el('player-chargen').checked })
+      await globalThis.__pcUntil(() => JSON.stringify(formNow()) === JSON.stringify(defaults), 3000)
+      out.afterReset = formNow()
+      out.defaults = defaults
     } finally {
-      await app.close()
+      await app?.close()
     }
+    // A check that nothing is written: a moment for a write that should not come.
+    await globalThis.__pcSleep(300)
     out.untouched = game.settings.get(NS, 'virtue-reroll') === stored.reroll && game.settings.get(NS, 'virtue-dice') === stored.dice && game.settings.get(NS, 'chargen') === stored.chargen
     // The marketplace's sub-option, read from the form the same way.
-    const Items = game.settings.menus.get(`${NS}.items-sharing`).type
-    const items = new Items()
-    await items.render({ force: true })
-    await sleep(600)
+    const items = await openMenu('items-sharing')
     try {
       const market = items.element.querySelector(`[name="${NS}.market"]`)
       const shop = items.element.querySelector(`[name="${NS}.player-market"]`)
@@ -268,7 +297,7 @@ try {
       market.dispatchEvent(new Event('change', { bubbles: true }))
       out.shopOn = !shop.disabled && !shop.closest('.form-group').classList.contains('pc-setting-disabled')
     } finally {
-      await items.close()
+      await items?.close()
     }
     return out
   })

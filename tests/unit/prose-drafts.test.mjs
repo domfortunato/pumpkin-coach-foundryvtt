@@ -1,7 +1,7 @@
 // Typing in an open editor kept across a redraw the form did not cause (scripts/sheet/prose-drafts.mjs;
 // Foundry review #8): the rule, and the watch and the write over stand-in editors. Invented text only.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
-import { proseDraft, saveProseDrafts, watchProse } from '../../scripts/sheet/prose-drafts.mjs'
+import { movesWindow, proseDraft, saveProseDrafts, watchProse } from '../../scripts/sheet/prose-drafts.mjs'
 
 describe('proseDraft', () => {
   const base = { opened: '<p>Jam</p>', value: '<p>Jam and toast</p>', drawn: '<p>Jam</p>', stored: '<p>Jam</p>' }
@@ -25,6 +25,21 @@ describe('proseDraft', () => {
 
   test('what is stored already is not written again', () => {
     expect(proseDraft({ ...base, drawn: '<p>Jam and toast</p>', stored: '<p>Jam and toast</p>' })).toBe(false)
+  })
+})
+
+// A pop-out or an Attach moves the window with no render, so the drafts are written as core configures it (Foundry review #10).
+describe('movesWindow', () => {
+  test('a pop-out, a move into a parent\'s window, or an Attach of a drawn sheet: a move', () => {
+    expect(movesWindow({ isFirstRender: false, window: { detached: true, detach: true } })).toBe(true)
+    expect(movesWindow({ isFirstRender: false, window: { windowId: 'w1', detach: 'w1' } })).toBe(true)
+    expect(movesWindow({ isFirstRender: false, window: { detached: false, detach: false, attach: 'w1' } })).toBe(true)
+  })
+
+  test('a first render, an ordinary redraw, or a pop-out of a sheet already out: no move', () => {
+    expect(movesWindow({ isFirstRender: true, window: { detached: true, detach: true } })).toBe(false)
+    expect(movesWindow({ isFirstRender: false })).toBe(false)
+    expect(movesWindow({ isFirstRender: false, window: { detached: true, detach: false, attach: false } })).toBe(false)
   })
 })
 

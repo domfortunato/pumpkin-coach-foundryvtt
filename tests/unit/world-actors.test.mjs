@@ -2,7 +2,7 @@
 // Foundry review #9): her notes and her things' descriptions read as the server stores them, and her
 // play (asBuilt; the user's ruling, 2026-12-08) no change.
 import { expect, test } from 'vitest'
-import { asBuilt, sameCharacter } from '../../scripts/rulebook/world-actors.mjs'
+import { asBuilt, carriesPlay, sameCharacter } from '../../scripts/rulebook/world-actors.mjs'
 
 const stored = {
   name: 'Mug',
@@ -68,4 +68,18 @@ test('her play is no change, but what the book gives her is', () => {
   expect(sameCharacter(played, book, initial)).toBe(true)
   expect(sameCharacter(played, { ...book, system: { ...book.system, hp: { value: 10, max: 10 } } }, initial)).toBe(false)
   expect(sameCharacter(played, { ...book, system: { ...book.system, giftDiceGiven: 3 } }, initial)).toBe(false)
+})
+
+// A character the rows no longer make is deleted only while she carries no play (world-actors.mjs
+// carriesPlay; Foundry review #10): her seal reads her play aside, so a sealed one may have been played.
+test('a character carries play while any of it is off what a Build leaves', () => {
+  const unplayed = asBuilt(played, initial)
+  expect(carriesPlay(unplayed, initial)).toBe(false)
+  expect(carriesPlay(played, initial)).toBe(true)
+  // Each piece of play on its own counts, Heart Points lost too; what the book gives does not.
+  expect(carriesPlay({ ...unplayed, system: { ...unplayed.system, hp: { value: 8, max: 9 } } }, initial)).toBe(true)
+  expect(carriesPlay({ ...unplayed, system: { ...unplayed.system, curses: [3] } }, initial)).toBe(true)
+  expect(carriesPlay({ ...unplayed, system: { ...unplayed.system, giftDice: { gift1: true, gift2: false } } }, initial)).toBe(true)
+  expect(carriesPlay({ ...unplayed, system: { ...unplayed.system, sapped: true } }, initial)).toBe(true)
+  expect(carriesPlay({ ...unplayed, system: { ...unplayed.system, giftDiceGiven: 3, notes: '<p>Steeped.</p>' } }, initial)).toBe(false)
 })

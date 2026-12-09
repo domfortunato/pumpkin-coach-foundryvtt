@@ -83,9 +83,11 @@
         <div class="pc-heart-group pc-heart-bonus">
           <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartBonus">{{localize "PUMPKINCOACH.Sheet.HeartBonus"}}</span>
           <div class="pc-boxes pc-face-boxes">
-            {{!-- Only a GM gives or takes the Bonus Die: the "−" on its corner, or a "+" while she has none. --}}
-            {{#each heartDice.bonus}}<span class="pc-extra-die">{{> heartDie}}{{#if @root.bonus.gm}}<button type="button" class="pc-extra-grant pc-extra-on" data-action="extraToggle" data-row="heart" data-pc-tip="bonusTake" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}</span>{{/each}}
-            {{#if bonus.gm}}{{#unless bonus.has}}<button type="button" class="pc-extra-grant pc-extra-add" data-action="extraToggle" data-row="heart" data-pc-tip="bonusGive" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusGive'}}" aria-pressed="false"><i class="fa-solid fa-plus" inert></i></button>{{/unless}}{{/if}}
+            {{!-- Only a GM gives or takes the Bonus Die: the "−" on its corner, or a "+" while she has none.
+                  The two are one toggle, never drawn together, so they share an id: the keyboard's focus
+                  comes back to it after the redraw (Foundry review #10; the Gift Dice's extra die too). --}}
+            {{#each heartDice.bonus}}<span class="pc-extra-die">{{> heartDie}}{{#if @root.bonus.gm}}<button type="button" id="{{@root.rootId}}-extra-heart" class="pc-extra-grant pc-extra-on" data-action="extraToggle" data-row="heart" data-pc-tip="bonusTake" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}</span>{{/each}}
+            {{#if bonus.gm}}{{#unless bonus.has}}<button type="button" id="{{@root.rootId}}-extra-heart" class="pc-extra-grant pc-extra-add" data-action="extraToggle" data-row="heart" data-pc-tip="bonusGive" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusGive'}}" aria-pressed="false"><i class="fa-solid fa-plus" inert></i></button>{{/unless}}{{/if}}
           </div>
         </div>
         {{/if}}

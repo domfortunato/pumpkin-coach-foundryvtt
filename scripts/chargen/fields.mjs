@@ -45,6 +45,16 @@ export const isDefaultName = (name, defaults) => {
   return !plain || defaults.some(d => String(d ?? '').trim().toLowerCase() === plain)
 }
 
+/**
+ * Whether a Princess's name is no name: a default one in the reader's language (isDefaultName), or
+ * still the very name she was made under when that was a default on the client that made her
+ * (`madeAs`, which documents.mjs stamps), whatever language that client spoke. A GM reading in one
+ * language took another's default for a chosen name, and Roll the rest never named her (Foundry
+ * review #10). A name typed since is hers: it is no longer the one she was made under.
+ */
+export const isUnnamed = (name, { defaults = [], madeAs = null } = {}) =>
+  isDefaultName(name, defaults) || (typeof madeAs === 'string' && madeAs.trim() === String(name ?? '').trim())
+
 /** A record with nothing rolled yet. */
 export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}) => ({
   honorific,
@@ -68,12 +78,12 @@ export const blankRecord = ({ honorific = '', pronouns = '', first = null } = {}
 /**
  * The record a Princess carries, whole: the stored one filled out to the blank record's shape, or,
  * for a Princess made before the mode or by hand, a blank one that keeps her name as it is. A
- * default name (core's "Princess" from Create Actor; isDefaultName against `defaults`) is no name:
- * she is a Princess with the `honorific` and a name to roll. The stored record is cloned first:
+ * default name (core's "Princess" from Create Actor; isUnnamed against `defaults` and `madeAs`) is no
+ * name: she is a Princess with the `honorific` and a name to roll. The stored record is cloned first:
  * merge shares arrays, and a step pushing into the record's items must not change the actor's flags.
  */
-export const recordFrom = (stored, { name = '', defaults = [], honorific = '' } = {}) => {
-  if (!stored) return isDefaultName(name, defaults) ? blankRecord({ honorific }) : blankRecord({ first: name || null })
+export const recordFrom = (stored, { name = '', defaults = [], madeAs = null, honorific = '' } = {}) => {
+  if (!stored) return isUnnamed(name, { defaults, madeAs }) ? blankRecord({ honorific }) : blankRecord({ first: name || null })
   const record = merge(blankRecord(), JSON.parse(JSON.stringify(stored)))
   if (!Array.isArray(record.items)) record.items = []
   if (!Array.isArray(record.notes)) record.notes = []

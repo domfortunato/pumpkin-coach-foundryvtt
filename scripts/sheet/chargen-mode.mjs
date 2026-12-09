@@ -39,10 +39,21 @@ export const defaultNames = () => {
   return [type, game.i18n.format('DOCUMENT.New', { type }), game.i18n.localize('PUMPKINCOACH.Chargen.Unnamed'), game.i18n.localize('PUMPKINCOACH.Chargen.Honorific')]
 }
 
-/** The record the Princess carries, whole (fields.mjs recordFrom), over her flag, her name and this reader's default names. */
+/**
+ * The flag that keeps the name a Princess was made under, when it was a default one on the client that
+ * made her (documents.mjs PumpkinActor#_preCreate; fields.mjs isUnnamed; Foundry review #10). Outside
+ * `chargen`, whose presence says she has a creation record (core-create.mjs).
+ */
+export const MADE_AS_FLAG = 'madeAs'
+
+/**
+ * The record the Princess carries, whole (fields.mjs recordFrom), over her flag, her name, this
+ * reader's default names and the default name she was made under in any language (MADE_AS_FLAG).
+ */
 export const recordOf = actor => recordFrom(actor.getFlag(FLAG_SCOPE, 'chargen')?.record, {
   name: actor.name?.trim() ?? '',
   defaults: defaultNames(),
+  madeAs: actor.getFlag(FLAG_SCOPE, MADE_AS_FLAG) ?? null,
   honorific: L('PUMPKINCOACH.Chargen.Honorific')
 })
 

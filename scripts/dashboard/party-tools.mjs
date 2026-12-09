@@ -7,7 +7,7 @@
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
-import { freeCells, toPlace } from './cluster.mjs'
+import { freeCells, overlapsToken, toPlace } from './cluster.mjs'
 import { marchingOrder, partyFolder } from './party.mjs'
 
 const F = (k, d) => game.i18n.format(k, d)
@@ -17,11 +17,15 @@ const F = (k, d) => game.i18n.format(k, d)
  * the player-chargen setting turned on, from the Party page's switch or the settings, opens every
  * player's Actors tab with the Party folder unfolded, so Create a Princess and the party are in sight).
  * A world setting's change reaches every connected client, so each player's Foundry does it for itself:
- * no message passes between clients. The Actors tab is opened with core's own SidebarTab#activate (a
- * collapsed sidebar expanded, a popped-out directory brought forward). Core has no call to unfold a
- * folder: its own toggle records the folder in `game.folders._expanded`, which the directory draws from,
- * so the Party folder and any folder above it are recorded there and the directory drawn again. A Game
- * Master's Foundry is left alone, and so is everyone's while Create a Princess is off.
+ * no message passes between clients. The Actors tab is opened with core's own SidebarTab#activate: on
+ * the sidebar's directory it turns the sidebar to the tab, a collapsed sidebar expanded; on a popped-out
+ * directory (`ui.actors.popout`) it brings that window forward, and only there, so a player whose Actors
+ * directory is popped out has that window raised and the sidebar left as it was (Foundry review #10:
+ * `ui.actors` is the sidebar's own, whose activate never raises the popout). Core has no call to unfold
+ * a folder: its own toggle records the folder in `game.folders._expanded`, which the directory draws
+ * from, so the Party folder and any folder above it are recorded there and the directory drawn again
+ * (core's render of the sidebar's directory draws its popout too). A Game Master's Foundry is left
+ * alone, and so is everyone's while Create a Princess is off.
  */
 export const openActorsForPlayer = on => {
   if (!on || game.user.isGM || !game.settings.get(SYSTEM_ID, SETTINGS.chargen) || !ui.actors) return false
@@ -30,7 +34,9 @@ export const openActorsForPlayer = on => {
     for (const f of [...(folder.ancestors ?? []), folder]) game.folders._expanded[f.uuid] = true
     ui.actors.render()
   }
-  ui.actors.activate()
+  const popout = ui.actors.popout
+  if (popout?.rendered) popout.activate()
+  else ui.actors.activate()
   return true
 }
 
@@ -48,7 +54,8 @@ export const partyToPlace = () => {
  * roller places its monsters (encounters.js spawnTokens): each actor's own token
  * (`Actor#getTokenDocument`, so a linked Princess's token stays linked), in a cluster round the middle
  * of the view, on the level viewed. Anyone with a token on the scene already is left where they are,
- * and no token lands on a cell another stands on. One create for them all.
+ * and no token lands on a cell another stands on (on a gridless scene, on a square another overlaps).
+ * One create for them all.
  * @returns {Promise<{placed: number, there: number}|null>}
  */
 export const placeParty = async () => {
@@ -76,8 +83,18 @@ export const placeParty = async () => {
     return `${i},${j}`
   }
   const pointOf = ([dx, dy]) => canvas.grid.getTopLeftPoint({ x: middle.x + dx * size, y: middle.y + dy * size })
-  const taken = new Set(scene.tokens.map(t => cellOf({ x: t.x + 1, y: t.y + 1 })))
-  const cells = freeCells(placing.length, cell => taken.has(cellOf(pointOf(cell))))
+  // On a square or hex grid a cell is taken when a token's top-left cell is it. A gridless grid has no
+  // cells (its offset is the pixel itself), so there the square a token would stand on is taken when it
+  // overlaps a token already there (Foundry review #10: tokens had been stacked).
+  let taken
+  if (canvas.grid.isGridless) {
+    const tokens = scene.tokens.map(t => ({ x: t.x, y: t.y, width: t.width, height: t.height }))
+    taken = cell => overlapsToken(pointOf(cell), size, tokens)
+  } else {
+    const occupied = new Set(scene.tokens.map(t => cellOf({ x: t.x + 1, y: t.y + 1 })))
+    taken = cell => occupied.has(cellOf(pointOf(cell)))
+  }
+  const cells = freeCells(placing.length, taken)
   // Core's own drop sets the level viewed and its floor (Air Bladder's review #34): without them a token
   // on a scene of several levels goes to the first.
   const level = canvas.level ?? null

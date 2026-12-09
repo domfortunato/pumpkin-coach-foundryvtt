@@ -21,9 +21,12 @@
  *
  * `registerMenu` takes a class, so `makeSettingsGroupMenu` stamps one small subclass per group, the
  * group riding it as a static. The groups are declared in settings.mjs beside the registrations they
- * list; nothing here names a key.
+ * list; nothing here names a key. Each group keeps one window, opened through the import's launcher
+ * (menu-launcher.mjs; Foundry review #10): core builds `new type()` on every click of the button, and
+ * a second window with the same id would replace the open one and the rows changed in it.
  */
 import { SYSTEM_PATH } from './constants.mjs'
+import { launcher } from './menu-launcher.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 
@@ -74,6 +77,9 @@ export const settingField = setting => {
   return { field: new fields.StringField({ required: true, choices: setting.choices }), folderPicker: false }
 }
 
+/** Each group's one window, by its stamped class (SettingsGroupMenu.open). */
+const windows = new WeakMap()
+
 export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @type {SettingGroup} set by the subclass makeSettingsGroupMenu stamps */
   static GROUP = null
@@ -92,6 +98,19 @@ export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2)
   static PARTS = {
     body: { template: `${SYSTEM_PATH}/templates/settings/group-menu.hbs`, scrollable: ['.pc-settings-rows'] },
     footer: { template: 'templates/generic/form-footer.hbs' }
+  }
+
+  /**
+   * The group's one window, kept and reused as the import's is (Foundry review #10). Open, it is
+   * brought forward as it stands, the rows changed and not saved kept: a render would draw them
+   * afresh from the stored values. Closed, it is drawn afresh.
+   * @this {typeof SettingsGroupMenu} the group's stamped class
+   */
+  static open () {
+    let app = windows.get(this)
+    if (!app) windows.set(this, app = new this())
+    if (!app.rendered) return app.render({ force: true })
+    return app.maximize().then(() => app.bringToFront()).then(() => app)
   }
 
   async _prepareContext (_options) {
@@ -227,7 +246,8 @@ export const registerSettingMenus = (namespace, groups) => {
       label: group.button,
       hint: group.hint,
       icon: group.icon,
-      type: makeSettingsGroupMenu(namespace, group),
+      // A launcher, never drawn, that opens the group's one window (SettingsGroupMenu.open).
+      type: launcher(makeSettingsGroupMenu(namespace, group)),
       restricted: true
     })
   }

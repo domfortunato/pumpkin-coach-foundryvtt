@@ -15,7 +15,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { serial } from '../serial.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withOwnUndo } from '../chat/undo.mjs'
 import { queryUser, registerQueries } from '../give/relay.mjs'
 import { helpedOutcome } from './heart-help.mjs'
 import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, forgetTest, keptResult } from './damage-rules.mjs'
@@ -55,10 +55,11 @@ const nameOf = (names, id, target) => names.get(id) ?? (target.token ? target.ac
  * spoken by the Game Master as the damage card is, and public whatever the chat mode, so each player
  * sees her Test button. The GM's alone; nothing while Damage and Wounds is off. The formula is checked
  * now and rolled at Apply; or `amount`, damage already rolled (a Gift ability's or a spell's [SUM],
- * area-damage.mjs), is kept as the card's roll, so Apply rolls nothing.
+ * area-damage.mjs), is kept as the card's roll, so Apply rolls nothing. `names`, each row's name by its
+ * id as another GM's list names it (an area Apply run here for them), stands in for this client's list.
  * @returns {Promise<ChatMessage|null>}
  */
-export const askDefend = async ({ source = '', formula = '', amount = null, ids = [], virtue = 'grace', onSuccess = 'none', each = false, physical = true, ignoreArmor = false } = {}) => {
+export const askDefend = async ({ source = '', formula = '', amount = null, ids = [], names: given = null, virtue = 'grace', onSuccess = 'none', each = false, physical = true, ignoreArmor = false } = {}) => {
   if (!damageOn()) return null
   if (!game.user.isGM) {
     ui.notifications.warn('PUMPKINCOACH.Damage.GmOnly', { localize: true })
@@ -74,7 +75,7 @@ export const askDefend = async ({ source = '', formula = '', amount = null, ids 
   const targets = []
   for (const id of new Set(ids)) {
     const target = damageTargetOf(id)
-    if (target) targets.push({ id, name: nameOf(names, id, target), princess: target.actor.type === 'character', result: null, hit: null })
+    if (target) targets.push({ id, name: String(given?.[id] ?? '') || nameOf(names, id, target), princess: target.actor.type === 'character', result: null, hit: null })
   }
   if (!targets.length) {
     ui.notifications.warn('PUMPKINCOACH.Defend.NeedTargets', { localize: true })
@@ -257,17 +258,28 @@ export const registerDefendQuery = () => registerQueries({
   [DEFEND_APPLY]: ({ messageId }, { user }) => user?.isGM && damageOn() ? applyHere(String(messageId ?? '')) : { applied: [] }
 })
 
+/** The damage card of a defend card's kept roll (its `diceCard`), while it is still one. */
+const keptDice = id => {
+  const message = id ? game.messages.get(String(id)) : null
+  return message?.getFlag(FLAG_SCOPE, 'card')?.name === 'damage' ? message : null
+}
+
 /**
  * An Apply, run here, in the card's queue. The damage is rolled now, once and kept for a later Apply, or
  * once for each row a hit reaches (its dice on one damage card, stamped with who took what, so it has no
  * Apply of its own); then each row's hit, as defendHit says, through applyDamage (Armor, the Wounded
- * prompt, Trauma, her card). One Undo for it all, the card's rows with it. Waiting rows wait for a later
- * Apply; a waiting row whose target is gone (a token cleared from the map) is marked gone, since no test
- * can reach it, so the card can be done (Foundry review #9). Plain data back, for the relay: what landed
- * (`applied`), or `none` (nobody to deal with) or `bad` (a formula Foundry cannot roll).
+ * prompt, Trauma, her card). One Undo for it all, the card's rows with it, of its own: never joined to
+ * whatever else the active GM's client is doing when another GM's Apply is run for them (chat/undo.mjs
+ * withOwnUndo; Foundry review #10). Its record goes on the first card it posts, as any GM's Apply's does.
+ * The kept roll's card is named on the defend card (`diceCard`), and a later Apply's hits join its stamp
+ * (Foundry review #10: only the Apply that rolled stamped it). The rows and the stamp are written however
+ * the hits went, so a hit that fails part way leaves those before it dealt with. Waiting rows wait for a
+ * later Apply; a waiting row whose target is gone (a token cleared from the map) is marked gone, since no
+ * test can reach it, so the card can be done (Foundry review #9). Plain data back, for the relay: what
+ * landed (`applied`), or `none` (nobody to deal with) or `bad` (a formula Foundry cannot roll).
  * @returns {Promise<{applied?: object[], none?: true, bad?: true}>}
  */
-const applyHere = messageId => serial(`defend:${messageId}`, () => withUndo(async () => {
+const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(async () => {
   const live = game.messages.get(messageId)
   const data = dataOf(live)
   if (!data) return { applied: [] }
@@ -292,35 +304,47 @@ const applyHere = messageId => serial(`defend:${messageId}`, () => withUndo(asyn
     rolls.push(roll)
   }
   // The dice first, so they are seen before what they did; stamped at once, so no Apply shows on them.
-  const diceCard = rolls.length ? await postDamageRolls(rolls, { source: data.source, each, flags: { [DAMAGE_APPLIED]: { applied: [] } } }) : null
+  const posted = rolls.length ? await postDamageRolls(rolls, { source: data.source, each, flags: { [DAMAGE_APPLIED]: { applied: [] } } }) : null
+  // One roll for all: this Apply's card, or the one a first Apply posted with the roll it kept.
+  const diceCard = posted ?? (data.each ? null : keptDice(data.diceCard))
   const names = targetNames(damageTargetsNow())
   const applied = []
   const lost = new Set(gone.map(t => t.id))
   const targets = data.targets.map(t => ({ ...t }))
-  for (const row of targets) {
-    if (row.hit) continue
-    if (!row.result) {
-      if (lost.has(row.id)) row.hit = { gone: true, taken: 0 }
-      continue
+  try {
+    for (const row of targets) {
+      if (row.hit) continue
+      if (!row.result) {
+        if (lost.has(row.id)) row.hit = { gone: true, taken: 0 }
+        continue
+      }
+      const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
+      if (plan.avoided) {
+        row.hit = { avoided: true, taken: 0 }
+        continue
+      }
+      const target = damageTargetOf(row.id)
+      if (!target) {
+        row.hit = { gone: true, taken: 0 }
+        continue
+      }
+      const name = nameOf(names, row.id, target) || row.name
+      const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
+      row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
+      applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
     }
-    const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
-    if (plan.avoided) {
-      row.hit = { avoided: true, taken: 0 }
-      continue
+  } finally {
+    if (diceCard && applied.length && game.messages.has(diceCard.id)) {
+      const before = posted ? [] : (diceCard.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)?.applied ?? [])
+      await diceCard.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [...before, ...applied] })
     }
-    const target = damageTargetOf(row.id)
-    if (!target) {
-      row.hit = { gone: true, taken: 0 }
-      continue
+    if (game.messages.has(messageId)) {
+      await live.update({
+        [`flags.${FLAG_SCOPE}.card.data.targets`]: targets,
+        [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared,
+        ...(posted && !data.each ? { [`flags.${FLAG_SCOPE}.card.data.diceCard`]: posted.id } : {})
+      })
     }
-    const name = nameOf(names, row.id, target) || row.name
-    const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
-    row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
-    applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
-  }
-  if (diceCard) await diceCard.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
-  if (game.messages.has(messageId)) {
-    await live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets, [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared })
   }
   return { applied }
 }))

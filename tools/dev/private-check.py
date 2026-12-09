@@ -84,6 +84,8 @@ STAT = ('--numstat', '-z', '--no-renames', '--no-textconv', '--diff-filter=AM')
 # A text file in UTF-16 or UTF-32 opens with its byte order mark (UTF-32's first, as it starts with UTF-16's).
 BOMS = ((codecs.BOM_UTF32_LE, 'utf-32'), (codecs.BOM_UTF32_BE, 'utf-32'), (codecs.BOM_UTF16_LE, 'utf-16'),
         (codecs.BOM_UTF16_BE, 'utf-16'), (codecs.BOM_UTF8, 'utf-8-sig'))
+# The marks of the wide encodings, whose text no printable run finds.
+WIDE_BOMS = tuple(bom for bom, codec in BOMS if codec != 'utf-8-sig')
 # The record of a file of a text kind that holds a NUL byte.
 NUL = '(nul)'
 # git's escapes in a quoted path.
@@ -171,7 +173,8 @@ def checked(path):
 
 def files_of(paths, read, binary=()):
     """Each path's own record (its name; a compiled file is refused by it), then, for a file
-    that is not text, the printable runs of its bytes, and for a text file in `binary` (whose diff
+    that is not text, the printable runs of its bytes (and its text, when a byte order mark says
+    UTF-16 or UTF-32), and for a text file in `binary` (whose diff
     git printed as binary, so it showed no added line), its whole text. read(path) gives the bytes,
     or None."""
     for p in paths:
@@ -186,6 +189,10 @@ def files_of(paths, read, binary=()):
         if checked(p):
             yield from text_records(p, data)
             continue
+        # UTF-16 or UTF-32 has no printable run, so a file in it of a kind off the text list is read
+        # through its byte order mark too, whatever its extension (Foundry review #10).
+        if data.startswith(WIDE_BOMS):
+            yield from text_records(p, data)
         for m in PRINTABLE.finditer(data):
             yield p, None, m.group(0).decode('ascii')
 

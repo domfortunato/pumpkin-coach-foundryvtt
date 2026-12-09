@@ -114,8 +114,35 @@ class ShownTable extends foundry.applications.api.ApplicationV2 {
   }
 
   constructor ({ table, ...options }) {
-    super({ ...options, id: `pumpkin-coach-shown-${table.id}`, window: { title: table.name } })
+    super({ ...options, id: `pumpkin-coach-shown-${table.id}` })
     this.table = table
+  }
+
+  /**
+   * The table's name as it stands, not as the window was first made: one window is kept per table and
+   * shown again (Foundry review #10: a renamed table's window kept its first title). The name as typed,
+   * not localized, as core's getter would.
+   */
+  get title () {
+    return this.table.name
+  }
+
+  /** Every render puts that title on the frame, which core sets from the options alone (as a document sheet does on a rename). */
+  _configureRenderOptions (options) {
+    super._configureRenderOptions(options)
+    if (this.hasFrame) options.window = Object.assign(options.window ?? {}, { title: this.title })
+  }
+
+  /** Listed again as its table's window when it is drawn anew (a show that came while it was closing). */
+  async _onFirstRender (context, options) {
+    await super._onFirstRender(context, options)
+    shownWindows.set(this.table.id, this)
+  }
+
+  /** Closed, it is no longer kept (Foundry review #10): a deleted table's window was kept for good. */
+  _onClose (options) {
+    super._onClose(options)
+    if (shownWindows.get(this.table.id) === this) shownWindows.delete(this.table.id)
   }
 
   async _renderHTML () {
@@ -132,7 +159,7 @@ class ShownTable extends foundry.applications.api.ApplicationV2 {
 /**
  * Each table's one reveal window on this client, by the table's id, kept and reused as the dashboard
  * is (Foundry review #9: core lists a window only once its first render ends, so a show asked twice
- * at once made two).
+ * at once made two), while it is open (ShownTable#_onClose).
  */
 const shownWindows = new Map()
 

@@ -6,7 +6,7 @@
   <div class="pc-block pc-chargen-tools">
     <p class="pc-callout pc-chargen-intro"><i class="{{tab.icon}}" inert></i><span>{{localize "PUMPKINCOACH.Chargen.ModeIntro"}}</span></p>
     <div class="pc-row">
-      <button type="button" class="pc-button" data-action="chargenRest" data-pc-tip="rollRest" {{disabled chargen.done}}><i class="fa-solid fa-dice" inert></i> {{localize "PUMPKINCOACH.Chargen.RollRest"}}</button>
+      <button type="button" id="{{@root.rootId}}-chargen-rest" class="pc-button" data-action="chargenRest" data-pc-tip="rollRest" {{disabled chargen.done}}><i class="fa-solid fa-dice" inert></i> {{localize "PUMPKINCOACH.Chargen.RollRest"}}</button>
       <span class="pc-tiny pc-hint">{{#if chargen.done}}{{localize "PUMPKINCOACH.Chargen.AllRolled"}}{{else}}{{localize "PUMPKINCOACH.Chargen.Left" n=chargen.left}}{{/if}}</span>
       <span class="pc-spacer"></span>
       <button type="button" class="pc-button" data-action="toggleChargen" data-pc-tip="leaveMode"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Chargen.Leave"}}</button>
@@ -41,9 +41,9 @@
       <span class="pc-step-label">{{label}}</span>
       <span class="pc-step-value">{{#if has}}{{value}}{{else}}<span class="pc-hint">{{localize "PUMPKINCOACH.Chargen.NotYet"}}</span>{{/if}}</span>
       <span class="pc-controls">
-        <button type="button" class="pc-icon" data-action="chargenRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>
-        {{#if pick}}<button type="button" class="pc-icon" data-action="chargenPick" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}"><i class="fa-solid fa-list-check" inert></i></button>{{/if}}
-        {{#if has}}<button type="button" class="pc-icon" data-action="chargenClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+        <button type="button" id="{{@root.rootId}}-chargen-{{key}}-roll" class="pc-icon" data-action="chargenRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>
+        {{#if pick}}<button type="button" id="{{@root.rootId}}-chargen-{{key}}-pick" class="pc-icon" data-action="chargenPick" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}"><i class="fa-solid fa-list-check" inert></i></button>{{/if}}
+        {{#if has}}<button type="button" id="{{@root.rootId}}-chargen-{{key}}-clear" class="pc-icon" data-action="chargenClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
       </span>
     </div>
     {{/each}}

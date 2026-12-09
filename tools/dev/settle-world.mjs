@@ -10,8 +10,9 @@
 //
 //   FOUNDRY_URL=http://<host>:<port> node tools/dev/settle-world.mjs
 //
-// It refuses a world that still holds a probe's leftovers (a document named with PROBE_TAG), since a
-// snapshot of it would hand them to every later run. It prints counts only, never the books' text.
+// It refuses a world that still holds a probe's leftovers (a document named with PROBE_TAG, or a combat
+// with a combatant so named), since a snapshot of it would hand them to every later run. It prints
+// counts only, never the books' text.
 import { PROBE_TAG, SYSTEM_ID, VIEWPORT, dismissChrome, ensureRulebook, joinAs, systemScript, scaled, until, watchPage } from './lib.mjs'
 import { chromium } from 'playwright'
 
@@ -45,8 +46,12 @@ try {
   const system = await page.evaluate(() => game.system.id)
   if (system !== SYSTEM_ID) throw new Error(`the world runs ${system}, not ${SYSTEM_ID}`)
 
-  const leftovers = await page.evaluate((tag) => [...game.actors, ...game.items, ...game.scenes, ...game.users, ...game.messages]
-    .filter(d => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)).length, PROBE_TAG)
+  // What lib.mjs sweep deletes: a combat, which has no name, by its combatants (Foundry review #10).
+  const leftovers = await page.evaluate((tag) => {
+    const named = d => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)
+    return [...game.actors, ...game.items, ...game.scenes, ...game.users, ...game.messages, ...game.tables, ...game.macros, ...game.folders].filter(named).length +
+      game.combats.filter(c => c.combatants.some(named)).length
+  }, PROBE_TAG)
   if (leftovers) throw new Error(`the world holds ${leftovers} probe leftover(s), so it is no baseline`)
 
   // The books: each source's setting at its PDF in the data folder, the supplements told apart by name.

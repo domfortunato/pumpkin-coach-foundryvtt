@@ -22,8 +22,10 @@
 // Character Creation settings for the Virtues: at 3d4+4 the generator's Virtues fall between 7 and 16,
 // each step rolled on it and the Creation page's Roll naming it; with the re-roll off, three Virtues
 // forced low stay low; on, the roll in creation mode that completes the three rolls all three again
-// and her card counts it, and every Princess the generator makes has a Virtue above 10, her card's
-// dice still hers. Counts, keys and ranges only.
+// and her card counts it, and the generator on dice forced low rolls hers again too, her card counting
+// it, and she has a Virtue above 10, her card's dice still hers. A Princess made under core's default
+// name keeps it, so one made in another language is unnamed here until a name is typed. Counts, keys
+// and ranges only.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -396,6 +398,7 @@ try {
         stepRolls: steps.filter(s => VIRTUES.includes(s.key)).map(s => s.roll),
         thrown: card ? card.rolls.map(r => r.total) : [],
         want: [...virtues, Number(a.system.hp.max)],
+        rerolled: steps.find(s => s.key === 'rerolled')?.roll ?? 0,
         label: chargenView(a).rows.find(r => r.key === 'resolve')?.rollLabel ?? ''
       }
     })
@@ -442,17 +445,18 @@ try {
     '...her card shows the Virtues kept, their dice thrown, and a line of the count', rerollOn && { steps: rerollOn.steps, thrown: rerollOn.thrown })
   p.check(Boolean(rerollOn?.line) && rerollOn.line === rerollOn.expected, "...that line in the reader's words", rerollOn?.line)
 
-  // On, every Princess the generator makes has a Virtue above 10, and her card's dice are still hers.
+  // On, the generator rolls them again too (createPrincess reads the setting through creationServices):
+  // on dice forced to 1s for long enough to cover every step before her Virtues and their first roll,
+  // then 4s, her card counts the rolls again, she has a Virtue above 10, and her card's dice are still
+  // hers. On unforced dice a Virtue above 10 came half the time with no re-roll (Foundry review #10).
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', true))
-  const high = []
-  for (let i = 1; i <= 3; i++) {
-    const id = await rolledPrincess(p, page, `chargen high ${i}`)
-    if (id) high.push(id)
-  }
-  const highSeen = await virtueFacts({ ids: high, ...facts })
-  p.check(high.length === 3 && highSeen.every(s => Math.max(...s.virtues) >= 11), 'with the re-roll on, every Princess the generator makes has a Virtue above 10', highSeen.map(s => s.virtues))
-  p.check(highSeen.length === 3 && highSeen.every(s => JSON.stringify(s.stepRolls) === JSON.stringify(s.virtues) && JSON.stringify(s.thrown) === JSON.stringify(s.want)),
-    "...her card's Virtue steps and thrown dice are the Virtues she kept", highSeen.map(s => ({ steps: s.stepRolls, thrown: s.thrown, want: s.want })))
+  const lowLong = [...Array(120).fill(0.999), ...Array(120).fill(0.001)]
+  const high = await withDice(page, lowLong, () => rolledPrincess(p, page, 'chargen high'))
+  const [highSeen] = high ? await virtueFacts({ ids: [high], ...facts }) : []
+  p.check(highSeen?.rerolled >= 1 && Math.max(...highSeen.virtues) >= 11,
+    'with the re-roll on, the generator on dice forced low rolls her Virtues again, her card counts it, and she has a Virtue above 10', highSeen && { virtues: highSeen.virtues, rerolled: highSeen.rerolled })
+  p.check(Boolean(highSeen) && JSON.stringify(highSeen.stepRolls) === JSON.stringify(highSeen.virtues) && JSON.stringify(highSeen.thrown) === JSON.stringify(highSeen.want),
+    "...her card's Virtue steps and thrown dice are the Virtues she kept", highSeen && { steps: highSeen.stepRolls, thrown: highSeen.thrown, want: highSeen.want })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', false))
 
   // The picker's Cancel takes nothing: DialogV2 answers a callback that returns null with the button's
@@ -731,6 +735,21 @@ try {
   const wantLabels = await page.evaluate(() => ['PUMPKINCOACH.Chargen.HowRoll', 'PUMPKINCOACH.Chargen.HowHand'].map(k => game.i18n.localize(k)))
   p.check(left?.asked && left.inFront && left.rollDefault && JSON.stringify(left.labels) === JSON.stringify(wantLabels), 'the new-Princess dialog opens in front of her sheet, with Randomly Generate (the default) and Choose results', left)
   p.check(left?.marked && left.items === 0 && !left.copyAsked, 'closing the dialog leaves her blank and marked, and her copy is not asked about', left)
+  // Made under core's default name, she keeps it in a flag (documents.mjs), so one made on a client in
+  // another language (the flag as that client writes it) is unnamed here: creation mode rolls her a
+  // name. A name typed since is hers (Foundry review #10).
+  const madeAs = await page.evaluate(async ({ mode, id }) => {
+    const { recordOf } = await import(mode)
+    const own = game.actors.get(id)?.getFlag('pumpkin-coach', 'madeAs') ?? null
+    // `chargen.left`, so core's Create Actor dialog does not ask about her.
+    const a = await CONFIG.Actor.documentClass.create({ name: 'Teekanne', type: 'character', flags: { 'pumpkin-coach': { madeAs: 'Teekanne', chargen: { left: true } } } }, { renderSheet: false })
+    const unnamed = recordOf(a).first === null
+    await a.update({ name: 'Marmalade' })
+    return { id: a.id, own, unnamed, named: recordOf(game.actors.get(a.id)).first }
+  }, { mode: systemScript('sheet/chargen-mode.mjs'), id: left?.ids?.[0] ?? null })
+  if (madeAs?.id) p.cleanup(() => deleteWithCards(page, madeAs.id))
+  p.check(madeAs?.own === 'Princess' && madeAs.unnamed && madeAs.named === 'Marmalade',
+    "a Princess made under core's default name keeps it, so one made in another language is unnamed here until a name is typed", madeAs)
 
   // The GM's starting level at 2 (chargen/level-fields.mjs rollLevels, sheet/level-up.mjs rollStartLevels;
   // the user's ruling, 2026-12-07): a Princess made at random, by the generator or by core's Create

@@ -396,7 +396,8 @@ try {
   p.check(damageOff.none && damageOff.posted === 0 && damageOff.hpKept, "with Damage and Wounds off, the dashboard's damage rolls and applies nothing", damageOff)
 
   // A Mishap's follow-up (sheet/mishap-card.mjs): its button on the card does it once, marks it done in a
-  // flag of its own (followDone0), posts a card of its own carrying the Undo record, then reads as done.
+  // flag of its own (followDone0) before it runs (Foundry review #10), so its card is waited for after the
+  // mark, posts a card of its own carrying the Undo record, then reads as done.
   // A card from before the flat marks (one followDone object) keeps its follow-up done.
   const followed = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
@@ -415,7 +416,7 @@ try {
       await globalThis.__pcUntil(() => m.getFlag('pumpkin-coach', 'followDone0'), 4000)
       await wait(300)
       const markOf = () => game.messages.contents.find(x => x.id !== m.id && x.speaker?.actor === id && x.getFlag('pumpkin-coach', 'card')?.name === 'mishap-mark')
-      await globalThis.__pcUntil(() => document.querySelector(`.chat-log [data-message-id="${markOf()?.id}"] .pc-chat.pc-chat-mishap-mark`), 2000)
+      await globalThis.__pcUntil(() => document.querySelector(`.chat-log [data-message-id="${markOf()?.id}"] .pc-chat.pc-chat-mishap-mark`), 6000)
       const mark = markOf()
       if (mark) made.push(mark)
       const flag = mark?.getFlag('pumpkin-coach', 'card')

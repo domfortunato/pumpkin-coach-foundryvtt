@@ -206,13 +206,37 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
+   * What a Build writes from, given the ticked tables' rows by index (`edited`, as their boxes hold
+   * them): those tables, each named with the Gifts' names (from the Gifts rows as edited when ticked,
+   * else as read, else the world's); the same with each one's key, for writeItems (a table the GM has
+   * made their own keeps its rows' links, so its items are not taken away); and the Spells rows the
+   * relics' pages are matched against (as edited when ticked, else as read). #onBuild writes from it
+   * and #planFates plans from it, so the window's counts read the shield's word and the relics' spells
+   * as the Build does (Foundry review #10).
+   */
+  #buildInputs (edited) {
+    const read = this.#tables ?? []
+    const giftsIndex = read.findIndex(t => t.name === TABLES.gift)
+    const names = this.#giftNames(giftsIndex >= 0 ? (edited[giftsIndex] ?? read[giftsIndex].rows) : null)
+    const chosen = Object.keys(edited).map(Number).map(index => {
+      const t = read[index]
+      const section = sectionOf(t)
+      const sectionTitle = section.startsWith('adventure:') ? this.#sectionAdventureTitle(section) : null
+      return { ...t, name: t.name ?? this.#giftTableName(t, names), giftKey: t.gift ? giftKeyFor(names[t.gift]) : null, section, sectionTitle, rows: edited[index] }
+    })
+    const spellsIndex = read.findIndex(t => specKey(t) === 'spells')
+    const spells = spellsIndex >= 0 ? (edited[spellsIndex] ?? read[spellsIndex].rows) : []
+    return { chosen, forItems: chosen.map(t => ({ ...t, key: specKey(t), tableKept: tableStatus(t) === 'keep' })), spells }
+  }
+
+  /**
    * What a Build would do, worked out from the rows as drawn (a box's text as typed, else as read) by
    * the plans the Build itself follows (world-items.mjs planItems, world-tables.mjs tableFate,
    * world-actors.mjs planCharacters), so the window says how many would change, not only how many
    * would be rebuilt (the user's ask, 2026-12-08; docs/design.md, the import's counts): each table's
    * fate by index, the fates of the things each table makes by its key, and each adventure's
-   * characters' fates by its index. A box's text typed since shows at the next draw. Null when it
-   * cannot be worked out, and the window shows the plain status.
+   * characters' fates by its index. A box's text typed or a tick changed since shows at the next draw.
+   * Null when it cannot be worked out, and the window shows the plain status.
    */
   async #planFates (names) {
     try {
@@ -221,10 +245,13 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
         t: { ...t, name: t.name ?? this.#giftTableName(t, names), rows: t.rows.length ? parseRows(this.#drafts.get(String(index)) ?? rowsToText(t.rows)) : [] }
       }))
       const withRows = tables.filter(x => x.t.rows.length)
-      // The relics' pages are matched against the Spells rows, as a Build matches them.
-      const spells = withRows.find(x => specKey(x.t) === 'spells')?.t.rows ?? []
+      // The shield's word and the relics' spells from the boxes drawn ticked (#tableView: read, with rows,
+      // not the GM's own), as the Build reads them (#buildInputs). Every table with rows is planned with
+      // them: a table's things hang on its own rows, so a ticked one's count is the Build's.
+      const ticked = tables.filter(x => this.#tables[x.index].rows.length && (this.#ticks.get(String(x.index)) ?? true) && tableStatus(x.t) !== 'keep')
+      const { forItems: built, spells } = this.#buildInputs(Object.fromEntries(ticked.map(x => [x.index, x.t.rows])))
       const forItems = withRows.map(x => ({ ...x.t, key: specKey(x.t) }))
-      const itemPlan = planItems(forItems, { spells, words: await itemWords(forItems) })
+      const itemPlan = planItems(forItems, { spells, words: await itemWords(built) })
       const links = plannedLinks(itemPlan)
       const items = new Map(itemPlan.map(({ tableKey, pieces }) => [tableKey, pieces.map(p => p.fate)]))
       const tablesFates = new Map(withRows.map(x => [x.index, tableFate(x.t, links)]))
@@ -284,7 +311,8 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       rich: Boolean(t.rich),
       status,
       statusLabel: L(`PUMPKINCOACH.Import.Status.${status}`),
-      items: things ? this.#itemsLine(things, this.#fates?.items.get(specKey(t))) : '',
+      // None for a locked table: a Build never builds it, so it makes nothing (Foundry review #10).
+      items: things && !locked ? this.#itemsLine(things, this.#fates?.items.get(specKey(t))) : '',
       checked: !locked && (this.#ticks.get(String(index)) ?? true),
       disabled: locked,
       text: this.#drafts.get(String(index)) ?? rowsToText(t.rows),
@@ -551,27 +579,15 @@ export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
       adventures.push({ i, key: c.key, title: this.#adventureTitle(c), source: c.source, rows: rows.map(r => ({ ...r, page: pages.get(r.name) ?? null })) })
     }
     if (!chosenIndexes.length && !adventures.length) return ui.notifications.warn('PUMPKINCOACH.Import.NoneChosen', { localize: true })
-    // The Gifts' names, from the Gifts rows as edited when ticked, else as read, else the world's.
-    const giftsIndex = this.#tables.findIndex(t => t.name === TABLES.gift)
-    const names = this.#giftNames(giftsIndex >= 0 ? (edited[giftsIndex] ?? this.#tables[giftsIndex].rows) : null)
-    const chosen = chosenIndexes.map(index => {
-      const t = this.#tables[index]
-      const section = sectionOf(t)
-      const sectionTitle = section.startsWith('adventure:') ? this.#sectionAdventureTitle(section) : null
-      return { ...t, name: t.name ?? this.#giftTableName(t, names), giftKey: t.gift ? giftKeyFor(names[t.gift]) : null, section, sectionTitle, rows: edited[index] }
-    })
+    const { chosen, forItems, spells } = this.#buildInputs(edited)
     this.#setBuilding(true)
-    // The relics' pages are matched against the Spells rows: as edited when ticked, else as read.
-    const spellsIndex = this.#tables.findIndex(t => specKey(t) === 'spells')
-    const spells = spellsIndex >= 0 ? (edited[spellsIndex] ?? this.#tables[spellsIndex].rows) : []
     let report
     let people
     let things
     let repaired = 0
     try {
       // The items first, so the tables built after them link their rows to them.
-      // A table the GM has made their own keeps its rows' links, so its items are not taken away.
-      things = await writeItems(chosen.map(t => ({ ...t, key: specKey(t), tableKept: tableStatus(t) === 'keep' })), { spells })
+      things = await writeItems(forItems, { spells })
       // Things characters carry, copied from a row once read cut short, read in full (world-items.mjs).
       repaired = await repairCutCopies(things.rebuilt)
       report = await writeTables(chosen, { links: things.links })

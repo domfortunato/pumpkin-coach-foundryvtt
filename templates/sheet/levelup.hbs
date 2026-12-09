@@ -17,8 +17,8 @@
       <span class="pc-step-label">{{label}}</span>
       <span class="pc-step-value">{{#if has}}{{value}}{{else}}<span class="pc-hint">{{localize "PUMPKINCOACH.Chargen.NotYet"}}</span>{{/if}}</span>
       <span class="pc-controls">
-        {{#if roll}}<button type="button" class="pc-icon" data-action="levelRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>{{/if}}
-        {{#if clear}}<button type="button" class="pc-icon" data-action="levelClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Level.Clear'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Level.Clear'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+        {{#if roll}}<button type="button" id="{{@root.rootId}}-level-{{key}}-roll" class="pc-icon" data-action="levelRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>{{/if}}
+        {{#if clear}}<button type="button" id="{{@root.rootId}}-level-{{key}}-clear" class="pc-icon" data-action="levelClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Level.Clear'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Level.Clear'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
       </span>
     </div>
     {{/each}}

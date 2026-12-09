@@ -11,12 +11,15 @@
  * and whether Armor counts (unticked: magic, as a Mishap's damage). With the test, a defend card for the
  * ticked (defend.mjs askDefend with the amount already rolled); without it, each takes the amount at
  * once (damage.mjs applyDamage), in one Undo. Either way the card is stamped once, which refuses a
- * second Apply; the GM's Undo takes the stamp off with the rest.
+ * second Apply; the GM's Undo takes the stamp off with the rest. The active GM's client does it, whoever
+ * pressed, so two Applies take turns in one queue (Foundry review #10).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withOwnUndo } from '../chat/undo.mjs'
+import { registerQueries } from '../give/relay.mjs'
+import { serial } from '../serial.mjs'
 import { DEFEND_VIRTUES, areaDamage, saveVirtueOf } from './damage-rules.mjs'
-import { DAMAGE_APPLIED, applyDamage, control, damageOn, howFields, stamp } from './damage.mjs'
+import { DAMAGE_APPLIED, applyDamage, control, damageOn, howFields, listedNames, onWriter, stamp } from './damage.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, tickedTargets, unlightDamageList } from './damage-targets.mjs'
 import { askDefend } from './defend.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
@@ -115,9 +118,13 @@ const askArea = async area => {
 /** The cards whose Apply is under way on this client: a second click while the window is open does nothing. */
 const applying = new Set()
 
+/** The query a GM's client sends the active GM's with its Apply (registerAreaQuery). */
+const AREA_APPLY = 'pumpkin-coach.areaApply'
+
 /**
  * The GM's Apply on a Gift ability's or a spell's card, once: the window, then a defend card for the
- * ticked or the damage on each of them, the card stamped. Nothing while Damage and Wounds is off.
+ * ticked or the damage on each of them, the card stamped, by the active GM's client, the card's one
+ * writer (applyAreaHere). Nothing while Damage and Wounds is off.
  * @returns {Promise<object|null>}  the defend card posted, or what landed; null when nothing was done
  */
 export const applyAreaCard = async message => {
@@ -141,35 +148,58 @@ export const applyAreaCard = async message => {
       ui.notifications.warn(how.test ? 'PUMPKINCOACH.Defend.NeedTargets' : 'PUMPKINCOACH.Damage.NeedTargets', { localize: true })
       return null
     }
-    // The window waits on the GM while others play on: the card is read again after it, as Apply's.
-    const live = game.messages.get(message.id)
-    if (!live) return null
-    if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) {
-      ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
-      return null
-    }
-    return await withUndo(async () => {
-      if (how.test) {
-        const asked = await askDefend({ source: area.source, amount: how.amount, ids: how.ids, virtue: how.virtue, onSuccess: how.half ? 'half' : 'none', physical: how.physical, ignoreArmor: how.ignoreArmor })
-        if (asked) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { defend: asked.id })
-        return asked
-      }
-      const names = targetNames(damageTargetsNow())
-      const applied = []
-      for (const id of new Set(how.ids)) {
-        const target = damageTargetOf(id)
-        if (!target) continue
-        const name = names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
-        const landed = await applyDamage(target.actor, { amount: how.amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source: area.source, name })
-        if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
-      }
-      if (applied.length) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
-      return applied
-    })
+    const ask = { messageId: message.id, ...how, names: listedNames(how.ids) }
+    const answer = await onWriter(game.users.activeGM, AREA_APPLY, ask, () => applyAreaHere(ask))
+    if (answer?.spent) ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
+    if (answer?.asked) return game.messages.get(answer.asked) ?? null
+    return Array.isArray(answer?.applied) ? answer.applied : null
   } finally {
     applying.delete(message.id)
   }
 }
+
+/**
+ * An area Apply, run by the active GM's client in the card's queue, as a damage card's is (damage.mjs
+ * applyCardHere; Foundry review #10: two GMs pressing together each hit everyone, or each asked for a
+ * test). The window waits on the GM while others play on, so the card is read again here: applied
+ * meanwhile, it is not applied twice. `how` is the pressing GM's answer to the window, and `names` each
+ * target as that GM's list names it. The defend card or the hits, and the stamp, are one Undo of their own
+ * (chat/undo.mjs withOwnUndo); a hit that fails part way still stamps those hit before it. Plain data back,
+ * for the relay: the defend card's id (`asked`), what landed (`applied`), or `spent`.
+ * @returns {Promise<{asked?: string|null, applied?: object[], spent?: true}>}
+ */
+const applyAreaHere = ({ messageId, ids = [], names = {}, amount = 0, test = false, half = false, virtue, physical = false, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
+  const live = game.messages.get(String(messageId ?? ''))
+  const area = areaOfCard(live)
+  if (!area) return {}
+  if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) return { spent: true }
+  const hit = Math.max(0, Math.round(Number(amount) || 0))
+  const list = [...new Set((Array.isArray(ids) ? ids : []).map(String))]
+  if (test) {
+    const asked = await askDefend({ source: area.source, amount: hit, ids: list, names, virtue, onSuccess: half ? 'half' : 'none', physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor) })
+    if (asked) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { defend: asked.id })
+    return { asked: asked?.id ?? null }
+  }
+  const listed = targetNames(damageTargetsNow())
+  const applied = []
+  try {
+    for (const id of list) {
+      const target = damageTargetOf(id)
+      if (!target) continue
+      const name = String(names?.[id] ?? '') || (listed.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? '')
+      const landed = await applyDamage(target.actor, { amount: hit, physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor), source: area.source, name })
+      if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
+    }
+  } finally {
+    if (applied.length && game.messages.has(live.id)) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+  }
+  return { applied }
+}))
+
+/** The query the active GM's client answers for another GM's area Apply. Called once, at init. */
+export const registerAreaQuery = () => registerQueries({
+  [AREA_APPLY]: (data, { user }) => user?.isGM && damageOn() ? applyAreaHere(data) : {}
+})
 
 /**
  * A Gift ability's or a spell's card, drawn (the `renderChatMessageHTML` hook): the GM's Apply while

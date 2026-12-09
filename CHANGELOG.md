@@ -44,6 +44,27 @@
   - the import window holds Read, Browse and Upload while a Build runs, and keeps its read when closed and opened again; Browse with no book set no longer warns about a missing folder;
   - the dashboard's Rulebook fold stays open or shut as left;
   - a built thing or character whose text holds a double quote is no longer written again at every Build.
+  - words typed in an open editor on a sheet are kept when the sheet is popped out or attached back;
+  - keyboard focus stays on the Equip hand, a granted die's toggle, and the Creation and New level pages' buttons after pressing them;
+  - a settings window's button pressed while that window is open brings it forward, keeping what you have not saved yet;
+  - Place the party on a gridless scene no longer puts a token on top of another;
+  - a player whose Actors directory is popped out has that window brought forward when players may create Princesses;
+  - a shown table's window shows the table's current name;
+  - a player whose role lacks Foundry's Query Users permission is told so when creating a Princess, rather than that the Game Master did not answer;
+  - asking for a Princess again while the Game Master's Foundry is still making the last one is refused with a notice, rather than making a second;
+  - a thing moved between two of your Princesses, or from an Item Pile to a Princess, is written in her change log;
+  - Roll the rest names a Princess left with Foundry's default name, whatever language the Game Master reads;
+  - a Build no longer deletes a book character that the rows stopped making once she has been played: she is kept and named;
+  - the import window shows no things count for a table you made your own, and counts the shield's name and the relics' spells as the Build does;
+  - the initiative window stops naming a Princess once she has rolled or left the fight, and tells one whose curse puts her first that she needs no roll;
+  - the change log reads 1 use, not 1 uses, for a consumable's last use.
+  - two Game Masters pressing Apply on one damage card at once apply it once, and so for a Heal;
+  - an attack card shows the hit and the damage its dice rolled, and the Apply's tooltip names the amount;
+  - a Mishap's follow-up pressed on two clients at once runs once;
+  - a Mishap's follow-up and a friend's Heart Die show their outcome once the Dice So Nice die lands;
+  - a Gift ability shown in the chat, and a wound's card, read in each player's language;
+  - a defend card's later Apply adds to its one dice card rather than posting another;
+  - Undo on one card no longer takes back another action made in the same moment, such as a Princess made for a player or a Drop.
 
 ## 0.4.0 (2026-12-08)
 

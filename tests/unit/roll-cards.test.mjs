@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { BADGE_CARDS, CARD_NAMES, badgesView, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
+import { BADGE_CARDS, CARD_NAMES, attackAsRolled, badgesView, cardView, critView, noteLine } from '../../scripts/sheet/roll-cards.mjs'
 import { CURSE_ICON } from '../../scripts/sheet/cursed.mjs'
 import { markedI18n } from './stand-ins.mjs'
 
@@ -278,5 +278,57 @@ describe('cardView', () => {
 
   test('every card has a view', () => {
     for (const name of CARD_NAMES) expect(cardView(name, {}, i18n)).toBeTypeOf('object')
+  })
+})
+
+// Foundry review #10.
+describe('a card drawn from what the GM acts on', () => {
+  const card = { weapon: 'Ladle', virtue: 'resolve', value: 9, success: true, critical: false, damage: 3, damageFormula: '1d4', mode: 'normal' }
+
+  test("an attack's hit and damage are its message's roll flag and second roll, never the card's own words", () => {
+    // The card says a hit for 3; its roll says 60: it is drawn as 60, the dice of the roll.
+    const drawn = attackAsRolled(card, { roll: { success: true, critical: false }, rolls: [{ total: 15, formula: '1d20' }, { total: 60, formula: '60' }] })
+    expect(drawn).toMatchObject({ success: true, damage: 60, damageFormula: '60', weapon: 'Ladle' })
+    expect(cardView('attack', drawn, i18n)).toMatchObject({ success: true, showDamage: true, damage: 60, damageFormula: '60' })
+    // The flag says a miss: a miss, with no damage line, whatever the card says.
+    const missed = attackAsRolled(card, { roll: { success: false }, rolls: [{ total: 15, formula: '1d20' }, { total: 60, formula: '60' }] })
+    expect(missed).toMatchObject({ success: false, critical: false, damage: null, damageFormula: null })
+    expect(cardView('attack', missed, i18n).showDamage).toBe(false)
+    // A hit with no damage roll draws no damage line; with no flag at all, it is no hit.
+    expect(cardView('attack', attackAsRolled(card, { roll: { success: true }, rolls: [{ total: 15, formula: '1d20' }] }), i18n).showDamage).toBe(false)
+    expect(attackAsRolled(card, {}).success).toBe(false)
+  })
+
+  test("an attack's critical and natural 20 follow the flag, and the card's own word only where the flag kept none", () => {
+    expect(attackAsRolled({ ...card, critical: true }, { roll: { success: true, critical: false }, rolls: [] }).critical).toBe(false)
+    expect(attackAsRolled({ ...card, critical: true }, { roll: { success: true }, rolls: [] }).critical).toBe(true)
+    // No critical on a miss, and no natural 20 on a hit.
+    expect(attackAsRolled({ ...card, critical: true }, { roll: { success: false, critical: true }, rolls: [] }).critical).toBe(false)
+    expect(attackAsRolled(card, { roll: { success: true, fumble: true }, rolls: [] }).fumble).toBe(false)
+    expect(attackAsRolled(card, { roll: { success: false, fumble: true }, rolls: [] }).fumble).toBe(true)
+  })
+
+  test('an attack posted with its own roll shows the damage it rolled; a miss shows none', () => {
+    expect(cardView('attack', card, i18n).showDamage).toBe(true)
+    expect(cardView('attack', { ...card, success: false, damage: null, damageFormula: null }, i18n).showDamage).toBe(false)
+    // A damage of 0 is still a damage rolled.
+    expect(cardView('attack', { ...card, damage: 0 }, i18n).showDamage).toBe(true)
+  })
+
+  test("an ability card names its kind by key in the reader's language, and keeps words given as words", () => {
+    const view = cardView('ability', { name: 'Kitchen Sense', text: 'Taste a pot.', kindKey: 'PUMPKINCOACH.Sheet.Innate' }, i18n)
+    expect(view).toEqual({ name: 'Kitchen Sense', blocks: [[{ text: 'Taste a pot.', bold: false }]], kind: '«Innate»' })
+    expect(cardView('ability', { name: 'Kitchen Sense', kindKey: 'PUMPKINCOACH.Sheet.Gift' }, i18n).kind).toBe('«Gift»')
+    expect(cardView('ability', { name: 'Kitchen Sense', kindKey: 'PUMPKINCOACH.Sheet.SpecialAbilities' }, i18n).kind).toBe('«SpecialAbilities»')
+    // A key that is no kind is not looked up; words given in place of a key are kept as they are.
+    expect(cardView('ability', { name: 'Kitchen Sense', kindKey: 'PUMPKINCOACH.Undo.Tip' }, i18n).kind).toBe('')
+    expect(cardView('ability', { name: 'Kitchen Sense', kind: 'Innate Ability' }, i18n).kind).toBe('Innate Ability')
+    expect(cardView('ability', { name: 'Kitchen Sense' }, i18n)).toEqual({ name: 'Kitchen Sense', blocks: [], kind: '' })
+  })
+
+  test("a Wounded roll on a row the GM's table lacks names it in the reader's words, as her sheet does", () => {
+    expect(cardView('wounded', { name: 'Princess Plum', total: 9, row: 9, wound: '', text: '', ailments: [], trauma: false }, i18n).wound).toBe('«Unnamed»{"row":9}')
+    expect(cardView('wounded', { name: 'Princess Plum', total: 4, row: 4, wound: 'Spilt Tea', text: '', ailments: [], trauma: false }, i18n).wound).toBe('Spilt Tea')
+    expect(cardView('wounded', { name: 'Princess Plum', total: 30, row: null }, i18n).wound).toBe('')
   })
 })

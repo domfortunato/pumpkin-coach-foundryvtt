@@ -17,10 +17,16 @@ import { QUERIES, queryUser, registerQueries } from './relay.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { listOf } from '../i18n.mjs'
 import { redrawDrawn } from '../chat/redraw.mjs'
+import { serial } from '../serial.mjs'
 
 const FLAG = 'offer'
-/** A hand-over is on its own card, so the change log stays out of its writes (changelog/). */
-const SILENT = () => ({ pcSilent: true })
+/**
+ * A hand-over is on its own card, so the change log stays out of its writes (changelog/), and so does
+ * an Undo this client may be recording in that moment (`pcUndo`, chat/undo.mjs: it records every write
+ * this client makes while one is open): the giver's half is written for the receiver who asked
+ * (`offerDone`), and an Undo putting it back would double the thing (Foundry review #10).
+ */
+const SILENT = () => ({ pcSilent: true, pcUndo: true })
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
 const docOf = uuid => (uuid ? foundry.utils.fromUuidSync(uuid, { strict: false }) : null)
@@ -46,7 +52,8 @@ export const canReceive = (actor, giver = null) => Boolean(actor) && (actor.type
   (actor.type === 'pile' || !actor.isToken) && !actor.pack && actor.uuid !== giver?.uuid
 
 const offerOf = message => message?.getFlag(FLAG_SCOPE, FLAG) ?? null
-const setOffer = (message, offer) => message.setFlag(FLAG_SCOPE, FLAG, offer)
+/** The card's state, written as core's setFlag writes it, and never into an Undo's record (SILENT says why). */
+const setOffer = (message, offer) => message.update({ flags: { [FLAG_SCOPE]: { [FLAG]: offer } } }, { pcUndo: true })
 const ownersOf = actor => game.users.filter(u => !u.isGM && actor.testUserPermission(u, 'OWNER'))
 
 /** Does the card's author own the actor it says is giving? (offer-state.mjs explains why it matters.) */
@@ -148,15 +155,19 @@ export const refuseCoins = () => {
 
 /**
  * An item moved between two actors the user owns (two Princesses, or a pile and a Princess): created
- * on the one, then taken from the other. A thing, or a spell from a pile (piles/pile.mjs).
+ * on the one, then taken from the other. A thing, or a spell from a pile (piles/pile.mjs). It posts no
+ * card of its own, so a Princess's side is told by her change log, as any thing added or taken away;
+ * a pile's side stays silent, as moveOntoPile's does (Foundry review #10: both sides were silent, and
+ * the move was told nowhere).
  */
 export const moveItem = async (item, target) => {
   const movable = item?.type === ITEM_TYPES.gear || (item?.type === ITEM_TYPES.spell && item.actor?.type === 'pile')
   if (!item?.actor?.isOwner || !target?.isOwner || !movable) return null
   const data = arrivalData(item)
   if (!data) return refuseCoins()
-  const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
-  if (created) await item.delete(SILENT())
+  const told = actor => (actor.type === 'character' ? {} : SILENT())
+  const [created] = await target.createEmbeddedDocuments('Item', [data], told(target))
+  if (created) await item.delete(told(item.actor))
   return created ?? null
 }
 
@@ -284,6 +295,14 @@ const onCancel = async message => {
 /* -------------------------------------------- */
 
 /**
+ * An actor's stacks read and written one job at a time (serial.mjs, keyed `qty:` and her uuid; review
+ * #2's per-actor queues): a quantity is read, then written one more or one fewer, so two hand-overs at
+ * once read the same count and one was lost (Foundry review #10). Each job reads inside the queue.
+ * Giving's hand-over and the piles' moves share it (piles/pile.mjs moveOntoPile).
+ */
+export const quantityQueue = (actor, job) => serial(`qty:${actor.uuid}`, job)
+
+/**
  * One of the item for the receiver: one more of the same thing when she has it already (bought,
  * given or her own, never a creation step's; offer-state.mjs stackOnto), else a new item.
  * @returns {Promise<{item: Item, stacked: boolean}|null>}
@@ -291,29 +310,37 @@ const onCancel = async message => {
 const deliver = async (target, raw) => {
   const data = giftData(raw, { scope: FLAG_SCOPE, type: ITEM_TYPES.gear })
   if (!data || !canReceive(target)) return null
-  const stack = stackOnto(target.items, data, { scope: FLAG_SCOPE })
-  if (stack) {
-    await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + 1 }, SILENT())
-    return { item: stack, stacked: true }
-  }
-  const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
-  return created ? { item: created, stacked: false } : null
+  return quantityQueue(target, async () => {
+    const stack = stackOnto(target.items, data, { scope: FLAG_SCOPE })
+    if (stack) {
+      await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + 1 }, SILENT())
+      return { item: stack, stacked: true }
+    }
+    const [created] = await target.createEmbeddedDocuments('Item', [data], SILENT())
+    return created ? { item: created, stacked: false } : null
+  })
 }
 
 /** A delivery taken back: one fewer of the stack (a stack of none stays), or the new item gone. */
 const undoDelivery = async ({ item, stacked }) => {
-  if (!item?.parent?.items.get(item.id)) return
-  if (stacked) await item.update({ 'system.quantity': Math.max(0, (Number(item.system.quantity) || 0) - 1) }, SILENT())
-  else await item.delete(SILENT())
+  if (!item?.parent) return
+  return quantityQueue(item.parent, async () => {
+    if (!item.parent.items.get(item.id)) return
+    if (stacked) await item.update({ 'system.quantity': Math.max(0, (Number(item.system.quantity) || 0) - 1) }, SILENT())
+    else await item.delete(SILENT())
+  })
 }
 
 /** The giver's one of it goes: one fewer, or the item when it was the last. */
 const removeGiverHalf = async (giver, itemId) => {
-  const item = giver?.items.get(itemId)
-  if (!item) return
-  const left = (Number(item.system.quantity) || 0) - 1
-  if (left > 0) await item.update({ 'system.quantity': left }, SILENT())
-  else await item.delete(SILENT())
+  if (!giver) return
+  return quantityQueue(giver, async () => {
+    const item = giver.items.get(itemId)
+    if (!item) return
+    const left = (Number(item.system.quantity) || 0) - 1
+    if (left > 0) await item.update({ 'system.quantity': left }, SILENT())
+    else await item.delete(SILENT())
+  })
 }
 
 /** The whole hand-over on this client: the GM's, or a user's who owns both Princesses. */

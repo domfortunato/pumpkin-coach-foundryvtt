@@ -375,6 +375,8 @@
       "NotAllowed": "Only the Game Master may create Princesses here. The Game Master can let players do it too, from the dashboard's Party page.",
       "NoGm": "A Game Master must be logged in for you to create a Princess.",
       "NoAnswer": "The Game Master's Foundry did not answer. Look in the Actors tab before trying again: she may have been made.",
+      "NoQuery": "Your user may not ask the Game Master's client to make a Princess (core permission: {permission}). The Game Master can make her for you.",
+      "Busy": "The Game Master's Foundry is still making the last Princess you asked for. Ask again once she appears.",
       "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings.",
       "Blank": "A blank Princess",
       "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
@@ -774,7 +776,10 @@
       "ItemRemoved": "Removed: {name}",
       "Quantity": "{name}: {from} → {to}",
       "Renamed": "Renamed: {from} → {to}",
-      "Uses": "{name}: {from} → {to} uses",
+      "Uses": {
+        "one": "{name}: {from} → {to} use",
+        "other": "{name}: {from} → {to} uses"
+      },
       "MaxHp": "Max Heart Points",
       "Level": "Level",
       "Trauma": "Trauma {n}",
@@ -1158,8 +1163,8 @@
       "PickTitle": "Apply {amount} damage",
       "PickAsk": "Who takes it?",
       "Apply": "Apply damage",
-      "ApplyTip": "Pick who takes this damage: Princesses, or other characters' tokens on the scene you are viewing. It is applied once.",
-      "ApplyToTip": "Applies this damage to {names}, each less their own Armor. It is applied once.",
+      "ApplyTip": "Pick who takes {amount} damage: Princesses, or other characters' tokens on the scene you are viewing. It is applied once.",
+      "ApplyToTip": "Applies {amount} damage to {names}, each less their own Armor. It is applied once.",
       "Physical": "From a physical source (Armor counts)",
       "IgnoreArmor": "Ignores Armor (a natural 20 on her defence)",
       "NoTargets": "There is nobody to take it: no Princess in this world, and no other character's token on the scene you are viewing.",
@@ -1307,7 +1312,8 @@
     "Heal": {
       "Apply": "Heal {name} by {amount}",
       "Applied": "Healing applied to {name}.",
-      "CardTitle": "{name} is healed"
+      "CardTitle": "{name} is healed",
+      "NoAnswer": "{gm}'s client did not answer the Heal. It may still be under way: look at the card before pressing Heal again."
     },
     "Mishap": {
       "Source": "Her Mishap",
@@ -1400,6 +1406,7 @@
         "other": "{names} joined the fight. Roll initiative now? Each rolls a WITS test: a success acts ahead of the enemies, a failure behind them."
       },
       "AskAiling": "{name} is {ailment}: her roll is made with disadvantage.",
+      "AskCursed": "{name} needs no roll: {curse} puts her first in a fight.",
       "AskRoll": "Roll",
       "AskLater": "Later"
     }

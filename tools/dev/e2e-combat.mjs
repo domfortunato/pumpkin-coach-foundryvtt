@@ -15,8 +15,8 @@
 // the dragged side goes last there, and one onto a side nobody dragged takes 0. A Princess added to a
 // combat asks her player, on her client alone, to roll initiative: Roll rolls it and closes the window,
 // Later leaves her unrolled, two added together are asked about in one window that the GM's Roll All
-// closes, one whose players are all away asks the GM, and an NPC, a hidden or a rolled combatant asks
-// nobody, nor does anyone with the setting off. The die is forced throughout (withDice): u 0.5 is a 10,
+// closes, one whose players are all away asks the GM, one whose curse puts her first is told she needs
+// no roll, and an NPC, a hidden or a rolled combatant asks nobody, nor does anyone with the setting off. The die is forced throughout (withDice): u 0.5 is a 10,
 // u 0.999 a 1, u 0.001 a 20.
 import { PROBE_TAG, forceSetting, probe, probeUser, scaled, sweep, until, withDice } from './lib.mjs'
 
@@ -423,6 +423,10 @@ try {
     const foe = await CONFIG.Actor.documentClass.create({ name: `${tag} AskFoe`, type: 'npc', system: { save: { value: 10 } }, prototypeToken: { disposition: -1 } })
     const [ft] = await scene.createEmbeddedDocuments('Token', [await foe.getTokenDocument({ x: 900, y: 400 })])
     actors.AskFoe = { actorId: foe.id, tokenId: ft.id, sceneId }
+    // The curse that puts her first, and an Ailment on WITS beside it.
+    const cursed = await CONFIG.Actor.documentClass.create({ name: `${tag} AskCursed`, type: 'character', system: { virtues: { wits: { value: 12 } }, ailments: { befuddled: true }, curses: [11] }, ownership: { default: 0, [playerId]: 3 }, prototypeToken: { disposition: 1 } })
+    const [ct] = await scene.createEmbeddedDocuments('Token', [await cursed.getTokenDocument({ x: 1000, y: 400 })])
+    actors.AskCursed = { actorId: cursed.id, tokenId: ct.id, sceneId }
     return { combatId: combat.id, actors }
   }, { sceneId: made.sceneId, tag, playerId: player.id })
   p.cleanup(() => gm.evaluate((id) => game.combats.get(id)?.delete(), prompt.combatId))
@@ -476,6 +480,22 @@ try {
   await until(gm, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
   p.check(Boolean(awayAsked) && named(awayTexts, 'AskAway') && awayPlayer.length === 0,
     'a Princess none of whose players is on asks the GM, and nobody else', { awayTexts, player: awayPlayer.length })
+
+  // The curse that puts her first: the window says she needs no roll, and gives no Ailment line for her
+  // WITS, which the roll never tests (combat.mjs rollInitiative; Foundry review #10). Read in the page, so
+  // the curse's name, the GM's row's, is never printed.
+  await add(['AskCursed'])
+  const cursedAsked = await until(pl, (sel) => document.querySelectorAll(sel).length > 0, ASK, { timeout: 10000 })
+  const cursedAsk = await pl.evaluate(({ sel, name }) => {
+    const d = document.querySelector(sel)
+    const [before, after] = game.i18n.format('PUMPKINCOACH.Initiative.AskCursed', { name, curse: '\u0001' }).split('\u0001')
+    const lines = [...(d?.querySelectorAll('.pc-cursed-first') ?? [])].map(e => e.textContent.trim())
+    return { lines: lines.length, worded: lines.length === 1 && lines[0].startsWith(before) && lines[0].endsWith(after), ailing: d?.querySelectorAll('.pc-ailing:not(.pc-cursed-first)').length ?? -1 }
+  }, { sel: ASK, name: `${tag} AskCursed` })
+  await pl.locator(`${ASK} button[data-action="later"]`).first().click()
+  await until(pl, (sel) => !document.querySelector(sel), ASK, { timeout: 8000 })
+  p.check(Boolean(cursedAsked) && cursedAsk.worded && cursedAsk.ailing === 0,
+    'a Princess whose curse puts her first is told she needs no roll, with no Ailment line', cursedAsk)
 
   // Nobody is asked about an NPC, a hidden combatant or one already rolled.
   await add(['AskFoe', 'AskShy', 'AskDone'], { AskShy: { hidden: true }, AskDone: { initiative: 1 } })

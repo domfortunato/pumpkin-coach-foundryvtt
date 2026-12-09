@@ -36,10 +36,35 @@ const CARDS = {
     path: `${SYSTEM_PATH}/templates/chat/${name}.hbs`,
     selector: `.pc-chat.pc-chat-${name === 'virtue-test' ? 'virtue' : name}`
   }])),
+  ability: { path: `${SYSTEM_PATH}/templates/chat/ability.hbs`, selector: '.pc-chat.pc-chat-ability' },
   'chargen-card': { path: `${SYSTEM_PATH}/templates/chargen-card.hbs`, selector: '.pc-card.pc-chargen-card' },
   'market-note': { path: null, selector: '.pc-market-note' }
 }
 export const CARD_NAMES = Object.keys(CARDS)
+
+/** The kinds an ability card names by key (gift-lookup.mjs abilityToShare): the Gift's own words, an Innate or a Special Ability. */
+const ABILITY_KINDS = new Set(['PUMPKINCOACH.Sheet.Gift', 'PUMPKINCOACH.Sheet.Innate', 'PUMPKINCOACH.Sheet.SpecialAbilities'])
+
+/**
+ * An attack card's facts as the GM's Apply reads them (damage.mjs damageOfCard; Foundry review #10): hit
+ * or miss from the message's roll flag, the damage and its dice from its second roll, never the card's own
+ * words for them. Both are the author's to write, and a card saying a hit for 3 over a roll of 60 had the
+ * Apply deal 60. `roll` is the message's roll flag, `rolls` its rolls (each `{ total, formula }`); a critical
+ * or a natural 20 is read the same way, the card's own word only on a card from before the flag kept it.
+ */
+export const attackAsRolled = (data, { roll = null, rolls = [] } = {}) => {
+  const success = Boolean(roll?.success)
+  const dice = success ? rolls?.[1] : null
+  const total = dice && dice.total !== null && Number.isFinite(Number(dice.total)) ? Number(dice.total) : null
+  return {
+    ...data,
+    success,
+    critical: success && Boolean(roll?.critical ?? data?.critical),
+    fumble: !success && Boolean(roll?.fumble ?? data?.fumble),
+    damage: total,
+    damageFormula: total === null ? null : String(dice.formula ?? '')
+  }
+}
 
 /* -------------------------------------------- */
 /*  The views (pure: the language is given)      */
@@ -337,7 +362,9 @@ const viewOf = (name, data, i18n) => {
       const nameOf = t => i18n.target?.(t?.value) ?? String(t?.name ?? '')
       const targets = Array.isArray(data.targets) ? data.targets.map(nameOf).filter(Boolean) : []
       const names = i18n.names ?? (a => a.join(', '))
-      return { title: attackTitle(data, i18n), weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, ...modeView }
+      // The damage line only with a damage rolled (drawn from the message's roll: attackAsRolled).
+      const showDamage = Boolean(data.success) && data.damage !== null && data.damage !== undefined
+      return { title: attackTitle(data, i18n), weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, showDamage, ...modeView }
     }
     case 'heart-dice': return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.HeartDiceN', data.n), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {
@@ -437,9 +464,10 @@ const viewOf = (name, data, i18n) => {
       title: F('PUMPKINCOACH.Wounded.PromptTitle', { name: data.name ?? '' }),
       lines: [F('PUMPKINCOACH.Wounded.PromptText', { name: data.name ?? '' })]
     }
+    // A row the GM's table lacks is named in this reader's words, as her sheet names it (Foundry review #10).
     case 'wounded': return {
       title: F('PUMPKINCOACH.Wounded.CardTitle', { name: data.name ?? '' }),
-      wound: data.row ? (data.wound || String(data.row)) : '',
+      wound: data.row ? (data.wound || F('PUMPKINCOACH.Wounded.Unnamed', { row: data.row })) : '',
       text: data.row ? (data.text ?? '') : '',
       lines: data.unbuilt
         ? [L('PUMPKINCOACH.Wounded.Unbuilt')]
@@ -479,6 +507,14 @@ const viewOf = (name, data, i18n) => {
       : curseView(data, i18n)
     // A thing's die rolled (sheet/rolls.mjs rollItem), or a Mishap's healing (its row's name, or the system's words).
     case 'item-roll': return { ...data, name: fromWords(data.name, data.sourceKey, i18n) }
+    // A Gift ability or the Gift's own words shared from her sheet (rolls.mjs postAbility): the name and words
+    // the GM's tables', the kind by its key in this reader's language (Foundry review #10: it was stored in
+    // the poster's); a caller that gives the kind's words, not its key, keeps them.
+    case 'ability': return {
+      name: String(data.name ?? ''),
+      blocks: textBlocks(String(data.text ?? '')),
+      kind: ABILITY_KINDS.has(data.kindKey) ? L(data.kindKey) : String(data.kind ?? '')
+    }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)
     // The GM's Self-Care award turned on or off (dashboard/party.mjs toggleSelfCare).
@@ -601,9 +637,10 @@ export const postRollCard = async (actor, roll, name, data, flags = {}, { messag
  * user's ruling, 2026-12-07): Dice So Nice throws a created message's rolls with no call of ours, and
  * core gives a message with rolls its dice sound, once. The card's content still shows (core draws
  * rolls only into an empty one); a reader it is not whispered to sees core's "rolled privately"
- * line, as for any private roll, and bindRollCard leaves that hidden.
+ * line, as for any private roll, and bindRollCard leaves that hidden. Any other option is the create's
+ * operation, such as `pcUndo` for a card the GM's client posts for a player (Foundry review #10).
  */
-export const whisperCard = async (actor, name, data, flags = {}, { rolls = [] } = {}) => {
+export const whisperCard = async (actor, name, data, flags = {}, { rolls = [], ...operation } = {}) => {
   const { html, flag } = await postedCard(name, data)
   const Message = CONFIG.ChatMessage.documentClass
   return Message.create({
@@ -612,7 +649,7 @@ export const whisperCard = async (actor, name, data, flags = {}, { rolls = [] } 
     content: html,
     ...(rolls.length ? { rolls } : {}),
     flags: { [FLAG_SCOPE]: { card: flag, ...flags } }
-  })
+  }, operation)
 }
 
 /**
@@ -652,7 +689,8 @@ export const loadRollCards = () => foundry.applications.handlebars.loadTemplates
 
 /**
  * Draw a rendered message's card again in this client's language (the `renderChatMessageHTML` hook,
- * main.mjs). Only a card Foundry shows is redrawn: a hidden roll's stays hidden.
+ * main.mjs). Only a card Foundry shows is redrawn: a hidden roll's stays hidden. An attack's hit and
+ * damage are drawn from the message's roll, as the GM's Apply reads them (attackAsRolled).
  */
 export const bindRollCard = (message, html) => {
   const card = message.getFlag?.(FLAG_SCOPE, 'card')
@@ -660,7 +698,10 @@ export const bindRollCard = (message, html) => {
   if (!spec || !card.data) return
   const old = html?.querySelector?.(spec.selector)
   if (!old) return
-  const view = cardView(card.name, card.data, i18nHere())
+  const data = card.name === 'attack'
+    ? attackAsRolled(card.data, { roll: message.getFlag(FLAG_SCOPE, 'roll'), rolls: (message.rolls ?? []).map(r => ({ total: r?.total ?? null, formula: r?.formula ?? '' })) })
+    : card.data
+  const view = cardView(card.name, data, i18nHere())
   let fresh
   if (spec.path) {
     const template = Handlebars.partials[spec.path]

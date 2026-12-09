@@ -91,7 +91,7 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   [helloshyann's Perils & Princesses system](https://github.com/helloshyann/perilsandprincesses)
   for Foundry VTT, itself built on Asacolips' Boilerplate system, both MIT. It carries none of
   their files, but its data keeps that system's field names. Thank you to both. Several features are ported from the author's own
-  [Air Bladder](https://github.com/domfortunato/air-bladder) system.
+  [Air Bladder](https://github.com/domfortunato/air-bladder-cairn-foundryvtt) system.
 - **Portraits:** [Lydia Comer](https://linktr.ee/lydiadidmyink),
   [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
   ([source](https://domfortunato.itch.io/lydia-comer)): not for commercial use, and anything made

@@ -1,11 +1,12 @@
 {{!-- A weapon's attack (scripts/sheet/rolls.mjs weaponAttack): the title by the weapon's kind (a thing, bare
-      hands, improvised), who it is against (the Attack window's targets, when any were ticked), the Virtue tested and its value, how the d20 was rolled, hit or miss (a critical 1 named), a natural 1 or 20 as a chip, and on a hit the damage rolled. --}}
+      hands, improvised), who it is against (the Attack window's targets, when any were ticked), the Virtue tested and its value, how the d20 was rolled, hit or miss (a critical 1 named), a natural 1 or 20 as a chip, and on a hit the damage rolled
+      (hit, miss and the damage drawn from the message's roll: roll-cards.mjs attackAsRolled). --}}
 <div class="pc-chat pc-chat-attack">
   <h3 class="pc-chat-title">{{title}}</h3>
   {{#if against}}<p class="pc-chat-line pc-chat-against">{{against}}</p>{{/if}}
   <p class="pc-chat-line">{{localize "PUMPKINCOACH.Sheet.Roll.AttackAgainst" virtue=virtue value=value}}{{#unless plain}} &middot; {{modeLabel}}{{/unless}}</p>
   <div class="pc-chat-result {{#if success}}pc-success{{else}}pc-failure{{/if}}">{{#if critical}}{{localize "PUMPKINCOACH.Sheet.Roll.CriticalHit"}}{{else if success}}{{localize "PUMPKINCOACH.Sheet.Roll.Hit"}}{{else}}{{localize "PUMPKINCOACH.Sheet.Roll.Miss"}}{{/if}}</div>
   {{#if crit}}<p class="pc-chat-crit"><span class="pc-crit-chip {{#if crit.success}}pc-crit-success{{else}}pc-crit-failure{{/if}}">{{crit.label}}</span></p>{{/if}}
-  {{#if success}}<p class="pc-chat-line pc-chat-damage">{{localize "PUMPKINCOACH.Sheet.Roll.Damage" total=damage formula=damageFormula}}</p>{{/if}}
+  {{#if showDamage}}<p class="pc-chat-line pc-chat-damage">{{localize "PUMPKINCOACH.Sheet.Roll.Damage" total=damage formula=damageFormula}}</p>{{/if}}
   {{> "systems/pumpkin-coach/templates/parts/chat-badges.hbs"}}
 </div>

@@ -27,10 +27,10 @@ import { bindOfferCard, offerItem, onCanvasDrop, registerOfferQueries } from './
 import { MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
-import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts } from './sheet/damage.mjs'
+import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts, registerDamageQueries } from './sheet/damage.mjs'
 import { bindDefendCard, onDefendTest, onDefendTestGone, registerDefendQuery } from './sheet/defend.mjs'
 import { bindMishapCard } from './sheet/mishap-card.mjs'
-import { bindAreaCard } from './sheet/area-damage.mjs'
+import { bindAreaCard, registerAreaQuery } from './sheet/area-damage.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
@@ -123,6 +123,10 @@ Hooks.once('init', () => {
   registerHeartHelpQuery()
   // Another GM's Apply on a defend card, run by the active GM's client, the card's one writer (sheet/defend.mjs).
   registerDefendQuery()
+  // Likewise a damage card's Apply and a Gift ability's or spell's, and a healing card's Heal by its own
+  // writer (sheet/damage.mjs, sheet/area-damage.mjs).
+  registerDamageQueries()
+  registerAreaQuery()
   // What a Princess's own card did, recorded on it for the Game Master's Undo (chat/undo.mjs).
   registerUndoHooks()
   // The change log (changelog/): the hooks that tell a user's changes to a Princess.

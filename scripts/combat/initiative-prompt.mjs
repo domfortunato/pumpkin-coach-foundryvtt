@@ -11,13 +11,15 @@
  * once, or a new combat with its combatants) are gathered for a moment and asked about in one window,
  * whose Roll rolls them in one batch, as Roll All does. Later leaves the tracker's roll button. The
  * window closes by itself once nobody it asks about is owed a roll any more (rolled from the tracker,
- * by Roll All or by another of her players), or its combat is gone. The world setting
+ * by Roll All or by another of her players), or its combat is gone, and is drawn again for the rest
+ * when only some are. A Princess whose curse puts her first is told she needs no roll. The world setting
  * `initiative-prompt`, on by default, switches it off.
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { listOf, plural } from '../i18n.mjs'
 import { ailmentHint } from '../sheet/damage.mjs'
 import { AILMENT_OF } from '../sheet/damage-rules.mjs'
+import { CURSE_ICON, actsFirstCurse, unnamedCurse } from '../sheet/cursed.mjs'
 import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
 import { initiativeAsks, owedInitiative } from './initiative-rules.mjs'
 
@@ -35,6 +37,26 @@ const ICON = 'fa-solid fa-dice-d20'
 const ailingLine = combatant => {
   const text = F('PUMPKINCOACH.Initiative.AskAiling', { name: combatant.name, ailment: L(`PUMPKINCOACH.Sheet.Ailment.${AILMENT_OF.wits}`) })
   return `<p class="pc-ailing"><i class="fa-solid fa-shield-exclamation" aria-hidden="true"></i><span>${esc(text)}</span></p>`
+}
+
+/**
+ * A line naming a Princess whom the curse that puts her first spares the roll, in place of her Ailment
+ * line: the tracker's roll reads that curse before her WITS (combat.mjs rollInitiative; Foundry review
+ * #10). Drawn on the same strip, under the curses' glyph; the curse named as the initiative card names
+ * it, the GM's row's name or "Curse N" for a row the table lacks.
+ */
+const cursedLine = (combatant, curse) => {
+  const text = F('PUMPKINCOACH.Initiative.AskCursed', { name: combatant.name, curse: curse.name || unnamedCurse(curse.row) })
+  return `<p class="pc-ailing pc-cursed-first"><i class="${CURSE_ICON}" aria-hidden="true"></i><span>${esc(text)}</span></p>`
+}
+
+/** What the window says of one combatant's roll: the curse that spares it, else an Ailment on WITS, else nothing. */
+const rollLine = combatant => {
+  const actor = combatant.actor
+  if (!actor) return ''
+  const curse = actor.type === 'character' ? actsFirstCurse(actor) : null
+  if (curse) return cursedLine(combatant, curse)
+  return ailmentHint(actor, ['wits']).keys.length ? ailingLine(combatant) : ''
 }
 
 /** How long combatants made together are gathered before they are asked about (ms). */
@@ -107,12 +129,12 @@ const ask = async (combat, ids) => {
   if (!combatants.length) return
   const entry = { ids, dialog: null }
   open.set(combat.id, entry)
-  const ailing = combatants.filter(c => c.actor && ailmentHint(c.actor, ['wits']).keys.length).map(ailingLine).join('')
+  const lines = combatants.map(rollLine).join('')
   const names = listOf(combatants.map(c => c.name))
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: L('PUMPKINCOACH.Initiative.AskTitle'), icon: ICON },
     classes: dialogClasses(combatants[0].actor, 'pc-initiative-ask'),
-    content: dialogLead(plural('PUMPKINCOACH.Initiative.Ask', combatants.length, { names }), ICON) + ailing,
+    content: dialogLead(plural('PUMPKINCOACH.Initiative.Ask', combatants.length, { names }), ICON) + lines,
     rejectClose: false,
     buttons: [
       { action: 'roll', label: 'PUMPKINCOACH.Initiative.AskRoll', icon: ICON, default: true },
@@ -130,13 +152,21 @@ const ask = async (combat, ids) => {
   if (owed.length) await combat.rollInitiative(owed)
 }
 
-/** A combat's prompt closes once nobody it asks about is owed a roll, or the combat is gone. */
+/**
+ * A combat's prompt closes once nobody it asks about is owed a roll, or the combat is gone. While some
+ * still are, one rolled or gone is no longer named: the window is replaced by one asking about the rest,
+ * as askGathered replaces it (Foundry review #10: its names and lines were drawn once, and kept naming
+ * her). The new window asks about exactly those owed, so it is replaced again only when another is not.
+ */
 const recheck = combatId => {
   const entry = open.get(combatId)
   if (!entry) return
-  if (owedIn(game.combats.get(combatId), entry.ids).length) return
+  const combat = game.combats.get(combatId)
+  const owed = owedIn(combat, entry.ids)
+  if (owed.length === entry.ids.length) return
   open.delete(combatId)
   entry.dialog?.close()
+  if (owed.length) ask(combat, owed)
 }
 
 /** The hooks, set at ready (main.mjs). */

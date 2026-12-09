@@ -24,7 +24,8 @@ import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard, rollCard, whisperCard } from './roll-cards.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { withOwnUndo, withUndo } from '../chat/undo.mjs'
+import { queryUser, registerQueries } from '../give/relay.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
 import { bindDamageList, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, unlightDamageList, worldTargetName } from './damage-targets.mjs'
 import { redrawDrawn } from '../chat/redraw.mjs'
@@ -335,11 +336,14 @@ const askDamageTargets = async ({ amount, from } = {}) => {
 }
 
 /**
- * The targets a card names that are still here (a Princess's attack: the Attack window's ticks,
- * attack-window.mjs), each a tick's value (damageTargetOf), or [].
+ * The targets an attack card names that are still here (a Princess's attack: the Attack window's ticks,
+ * attack-window.mjs), each a tick's value (damageTargetOf), or []. Only an attack card's (Foundry review
+ * #10): any card naming targets had its Apply skip the picker, a player's message made to look like one
+ * included.
  */
 const cardTargets = message => {
-  const targets = message?.getFlag?.(FLAG_SCOPE, 'card')?.data?.targets
+  const card = message?.getFlag?.(FLAG_SCOPE, 'card')
+  const targets = card?.name === 'attack' ? card.data?.targets : null
   return Array.isArray(targets) ? [...new Set(targets.map(t => String(t?.value ?? '')))].filter(v => v && damageTargetOf(v)) : []
 }
 
@@ -351,13 +355,42 @@ export const howFields = () =>
 /** The cards whose apply is under way on this client: a second click while the picker is open does nothing. */
 const applying = new Set()
 
+/** The queries a client sends a card's one writer with an Apply or a Heal (registerDamageQueries). */
+const DAMAGE_APPLY = 'pumpkin-coach.damageApply'
+const HEAL_APPLY = 'pumpkin-coach.healApply'
+
 /**
- * Apply a damage card to those given, once: the Game Master's alone. With none given, the targets the
- * card names (a Princess's attack), else the picker asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
+ * Run an Apply on the client that writes the card (`writer`): here when it is this one, else asked over
+ * the relay (give/relay.mjs), as a defend card's Apply is (defend.mjs). An Apply over many targets rolls
+ * and writes for each, so it is given longer than a help is. No answer is no refusal: the Apply may still
+ * be under way there, so whoever pressed is told to look before pressing again (`noAnswer`, a key taking
+ * `{gm}`, the writer's name), and null comes back.
+ */
+export const onWriter = async (writer, query, data, here, noAnswer = 'PUMPKINCOACH.Defend.NoAnswer') => {
+  if (!writer || writer.isSelf) return here()
+  try {
+    return await queryUser(writer, query, data, { timeout: 30000 })
+  } catch (err) {
+    console.error('Pumpkin Coach | the card\'s writer did not answer the Apply', err)
+    ui.notifications.warn(noAnswer, { format: { gm: writer.name } })
+    return null
+  }
+}
+
+/** Each id's name as this client's list names it (a token's copy numbered), for an Apply run on another client, which may view another scene. */
+export const listedNames = ids => {
+  const listed = targetNames(damageTargetsNow())
+  return Object.fromEntries(ids.map(id => [id, listed.get(id)]).filter(([, name]) => name))
+}
+
+/**
+ * Apply a damage card to those given, once: the Game Master's alone. With none given, the targets an
+ * attack card names (a Princess's attack), else the picker asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
  * character by actor id, an unlinked token by its uuid. The card is stamped with who took what,
  * which is what shows it spent and what refuses a second apply; a token's entry keeps the name its
  * row gave it, a copy's number with it. `amounts`, each target's own roll by its id (the Damage page's
- * One roll for each), stands in for the card's one roll.
+ * One roll for each), stands in for the card's one roll. The hits are made by the active GM's client,
+ * the card's one writer (applyCardHere).
  * @param {ChatMessage} message
  * @param {{ids?: string[], amounts?: Object<string, number>, physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
  * @returns {Promise<object[]>}  what landed, one for each hit; [] when nothing was applied
@@ -377,45 +410,60 @@ export const applyDamageCard = async (message, { ids = [], amounts = null, physi
   if (amount == null || applying.has(message.id)) return []
   applying.add(message.id)
   try {
-    // A card that names its targets (a Princess's attack, attack-window.mjs) hits them with no picker,
-    // those still here; one naming nobody, or only the gone, asks.
+    // An attack card that names its targets (a Princess's attack, attack-window.mjs) hits them with no
+    // picker, those still here; one naming nobody, or only the gone, and any other card, asks.
     const named = ids.length ? [] : cardTargets(message)
     let how = { ids: ids.length ? [...ids] : named, physical, ignoreArmor }
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
-    // The picker waits on the GM while others play on: the card is read again after it (Foundry review
-    // #8). Applied meanwhile by another GM, it is not applied twice; deleted, there is nothing to stamp,
-    // and stamping it would throw inside the Undo and lose the record.
-    const live = game.messages.get(message.id)
-    if (!live) return []
-    if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) {
-      ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
-      return []
-    }
-    // What it is from, for each Princess's card: the damage card's source, the thing's name or the
-    // attack's weapon, or the key of the system's words (a Mishap's damage reaching those near her).
-    const card = live.getFlag(FLAG_SCOPE, 'card')?.data
-    const source = String(card?.source || card?.name || card?.weapon || '')
-    const sourceKey = String(card?.sourceKey ?? '')
-    // Each hit's card names it as its row does (a token's copy numbered), read as the hit lands.
-    const names = targetNames(damageTargetsNow())
-    // One Undo for the whole apply: every hit, and the card's stamp, so it may be applied again.
-    return await withUndo(async () => {
-      const applied = []
-      for (const id of new Set(how.ids)) {
-        const target = damageTargetOf(id)
-        if (!target) continue
-        const name = names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
-        const landed = await applyDamage(target.actor, { amount: amounts?.[id] ?? amount, physical: how.physical, ignoreArmor: how.ignoreArmor, source, sourceKey, name })
-        if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
-      }
-      if (applied.length) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
-      return applied
-    })
+    const ask = { messageId: message.id, ids: how.ids, amounts, names: listedNames(how.ids), physical: Boolean(how.physical), ignoreArmor: Boolean(how.ignoreArmor) }
+    const answer = await onWriter(game.users.activeGM, DAMAGE_APPLY, ask, () => applyCardHere(ask))
+    if (answer?.spent) ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
+    return Array.isArray(answer?.applied) ? answer.applied : []
   } finally {
     applying.delete(message.id)
   }
 }
+
+/**
+ * A damage card's Apply, run by the active GM's client, the card's one writer, in the card's queue (Foundry
+ * review #10: each GM's client checked the stamp, hit everyone and stamped last, so two GMs pressing
+ * together hit everyone twice). The card is read again there: applied already (another GM's press, or one
+ * before the picker closed; Foundry review #8), it is not applied twice; deleted, there is nothing to
+ * stamp. The amount is read off the card's roll here; `amounts` (each target's own roll) and `names` (each
+ * as the pressing GM's list names it) are that GM's word. Every hit and the stamp are one Undo of their
+ * own, never joined to anything else this client is doing (chat/undo.mjs withOwnUndo). A hit that fails
+ * part way still stamps those hit before it, so a second Apply cannot hit them again. Plain data back, for
+ * the relay: what landed (`applied`), and `spent` when the card was applied already.
+ * @returns {Promise<{applied: object[], spent?: true}>}
+ */
+const applyCardHere = ({ messageId, ids = [], amounts = null, names = {}, physical = true, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
+  const live = game.messages.get(String(messageId ?? ''))
+  if (!live) return { applied: [] }
+  if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) return { applied: [], spent: true }
+  const amount = damageOfCard(live)
+  if (amount == null) return { applied: [] }
+  // What it is from, for each Princess's card: the damage card's source, the thing's name or the
+  // attack's weapon, or the key of the system's words (a Mishap's damage reaching those near her).
+  const card = live.getFlag(FLAG_SCOPE, 'card')?.data
+  const source = String(card?.source || card?.name || card?.weapon || '')
+  const sourceKey = String(card?.sourceKey ?? '')
+  const listed = targetNames(damageTargetsNow())
+  const applied = []
+  try {
+    for (const id of new Set((Array.isArray(ids) ? ids : []).map(String))) {
+      const target = damageTargetOf(id)
+      if (!target) continue
+      const name = String(names?.[id] ?? '') || (listed.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? '')
+      const own = amounts?.[id]
+      const landed = await applyDamage(target.actor, { amount: Number.isFinite(own) ? own : amount, physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor), source, sourceKey, name })
+      if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
+    }
+  } finally {
+    if (applied.length && game.messages.has(live.id)) await live.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied })
+  }
+  return { applied }
+}))
 
 /**
  * Spoken by the Game Master, never by a token that happens to be selected (core's default speaker): the
@@ -530,9 +578,17 @@ export const authorOwns = (message, actor) => {
 const mayHeal = (message, heal) => Boolean(heal?.actor.isOwner && (message.isAuthor || game.user.isGM) && authorOwns(message, heal.actor))
 
 /**
- * Use a healing card, once: its roll put on the Princess who rolled it. Nothing while Damage and
- * Wounds is off: the write happens here, so the switch is read here, as applyDamageCard reads it
- * (Foundry review #8: a Heal drawn before the switch was turned off still healed).
+ * The one client that writes a healing card's Heal: its author's while they are online, else the active
+ * GM's, as a Heart Die's help is written (heart-help-card.mjs writerOf). The author may press Heal, and so
+ * may a GM, so both presses are run in one place.
+ */
+const healWriterOf = message => message.author?.active ? message.author : (game.users.activeGM ?? null)
+
+/**
+ * Use a healing card, once: its roll put on the Princess who rolled it, by the card's one writer
+ * (healHere). Nothing while Damage and Wounds is off: the write happens there, so the switch is read
+ * there, as applyDamageCard reads it (Foundry review #8: a Heal drawn before the switch was turned off
+ * still healed).
  */
 export const applyHealCard = async message => {
   if (!damageOn()) return null
@@ -540,16 +596,36 @@ export const applyHealCard = async message => {
   if (!mayHeal(message, heal) || message.getFlag(FLAG_SCOPE, HEAL_APPLIED) || applying.has(message.id)) return null
   applying.add(message.id)
   try {
-    return await withUndo(async () => {
-      const card = message.getFlag(FLAG_SCOPE, 'card')?.data
-      const done = await applyHeal(heal.actor, heal.total, { source: card?.name ?? '', sourceKey: card?.sourceKey ?? '' })
-      if (done) await message.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
-      return done
-    })
+    const answer = await onWriter(healWriterOf(message), HEAL_APPLY, { messageId: message.id }, () => healHere(message.id, game.user), 'PUMPKINCOACH.Heal.NoAnswer')
+    return answer?.healed === undefined ? null : answer
   } finally {
     applying.delete(message.id)
   }
 }
+
+/**
+ * A healing card's Heal, run by its one writer (healWriterOf), in the card's queue (Foundry review #10: the
+ * stamp was checked first and written last on whichever client pressed, so the author and a GM pressing
+ * together healed her twice). The card is read again there. `user`, who pressed, as the server says, must
+ * be its author or a GM, and this client one that may heal from it (mayHeal). The healing and the stamp are
+ * one Undo of their own (chat/undo.mjs withOwnUndo).
+ * @returns {Promise<{healed: number, hp: number}|null>}
+ */
+const healHere = (messageId, user) => serial(`heal:${messageId}`, () => withOwnUndo(async () => {
+  const live = game.messages.get(String(messageId ?? ''))
+  const heal = healOfCard(live)
+  if (!heal || !(user?.isGM || user?.id === live.author?.id) || !mayHeal(live, heal) || live.getFlag(FLAG_SCOPE, HEAL_APPLIED)) return null
+  const card = live.getFlag(FLAG_SCOPE, 'card')?.data
+  const done = await applyHeal(heal.actor, heal.total, { source: card?.name ?? '', sourceKey: card?.sourceKey ?? '' })
+  if (done) await live.setFlag(FLAG_SCOPE, HEAL_APPLIED, true)
+  return done
+}))
+
+/** The queries a card's one writer answers (onWriter): a GM's Apply on a damage card, and a Heal. Called once, at init. */
+export const registerDamageQueries = () => registerQueries({
+  [DAMAGE_APPLY]: (data, { user }) => user?.isGM && damageOn() ? applyCardHere(data) : { applied: [] },
+  [HEAL_APPLY]: ({ messageId }, { user }) => damageOn() ? healHere(String(messageId ?? ''), user) : null
+})
 
 /**
  * First aid for a Princess at 0 Heart Points (the core book's Wounds): a friend tests WITS, or uses
@@ -633,21 +709,24 @@ export const bindDamageCard = (message, html) => {
   const box = html?.querySelector?.('.pc-chat')
   if (!box || box.querySelector('.pc-card-control, .pc-card-applied')) return
   const list = game.i18n.getListFormatter({ type: 'conjunction' })
-  if (damageOfCard(message) != null) {
+  const amount = damageOfCard(message)
+  if (amount != null) {
     const spent = message.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)
     if (spent) {
-      // An actor by its name now; a token by the name its row gave it when hit.
+      // An actor by its name now; a token by the name its row gave it when hit. A defend card's dice,
+      // stamped before anyone has taken them (defend.mjs), name nobody: no line (Foundry review #10).
       const names = (spent.applied ?? []).map(a => F('PUMPKINCOACH.Damage.AppliedOne', { name: game.actors.get(a.id)?.name ?? a.name ?? '?', taken: a.taken }))
-      box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
+      if (names.length) box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
     } else if (game.user.isGM) {
       const button = control('pc-damage-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Damage.Apply'))
-      // A card naming its targets says who the Apply hits; any other, that it asks. Each is named from the
-      // world by the value the Apply hits, never by the name the card carries beside it, which is its
-      // author's word and tied to nothing (Foundry review #9).
+      // An attack card naming its targets says who the Apply hits; any other, that it asks. Each is named
+      // from the world by the value the Apply hits, never by the name the card carries beside it, which is
+      // its author's word and tied to nothing (Foundry review #9). The amount is the one the Apply deals,
+      // read off the card's roll (Foundry review #10).
       const hits = cardTargets(message)
       const now = hits.length ? targetNames(damageTargetsNow()) : null
       const names = hits.map(v => worldTargetName(v, now)).filter(Boolean)
-      button.dataset.tooltipText = names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names) }) : L('PUMPKINCOACH.Damage.ApplyTip')
+      button.dataset.tooltipText = names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names), amount }) : F('PUMPKINCOACH.Damage.ApplyTip', { amount })
       button.addEventListener('click', () => applyDamageCard(message))
       box.append(button)
     }

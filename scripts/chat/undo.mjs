@@ -8,7 +8,8 @@
  * messages are recorded (their changed paths' values before and after, the things made, what was
  * deleted), and so are the messages it posts. When it ends, the record goes on the first message it
  * posted (`flags.pumpkin-coach.undo`). The record is plain data (undo-rules.mjs builds and judges it).
- * One action at a time is recorded on a client; an action inside another joins it. The record is
+ * One action at a time is recorded on a client; an action inside another joins it, and one that is
+ * never part of another (`withOwnUndo`: a card's button, a write served for another user) waits. The record is
  * the acting client's word, a player's as much as a GM's, so the GM's client judges it against the
  * card's author before running any of it (`judge`).
  */
@@ -21,8 +22,9 @@ import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, touchedBy, 
 
 const L = k => game.i18n.localize(k)
 
-/** The recording open on this client, or null. */
+/** The recording open on this client, or null; `ended` settles once it closes (withOwnUndo waits on it). */
 let open = null
+let ended = Promise.resolve()
 
 /** Paths a write carries that are the document's bookkeeping, not what the action changed. */
 const BOOKKEEPING = /^(_id|_stats|sort|ownership)(\.|$)/
@@ -106,13 +108,30 @@ const keepRecord = async rec => {
 export const withUndo = async fn => {
   if (open) return fn(open)
   const rec = { ops: [], messages: [] }
+  let close
+  ended = new Promise(resolve => { close = resolve })
   open = rec
   try {
     return await fn(rec)
   } finally {
     open = null
+    close()
     await keepRecord(rec)
   }
+}
+
+/**
+ * `withUndo` for an action that is never part of another: a card's button (an Apply, a Heal, a Mishap's
+ * follow-up), or one this client runs for another user over a query (a GM's Apply sent to the card's one
+ * writer). A recording open on this client meanwhile is another action's, so it is waited out, never
+ * joined: joined, its Undo would have taken this one with it, or a GM's served Apply would have gone into
+ * whatever this client was doing (Foundry review #10). Then it records alone. An action started here while
+ * this one records still joins it: the risk the recorder accepts (docs/design.md, Undo on a card).
+ */
+export const withOwnUndo = async fn => {
+  if (!open) return withUndo(fn)
+  await ended
+  return withOwnUndo(fn)
 }
 
 /**

@@ -20,10 +20,10 @@ export const slugOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 /**
- * The system's reading of the tiers, by what the item is: a weapon by its damage die (a crude one
- * at 5, a basic one at 10, a soldierly one at 20), armor by its class (light 20, heavy 50, a shield
- * 20), the kit's things at 1, a Gift's own items at 10, and everything else, the purse's things and
- * a Market table's rows that name no price, at 5.
+ * The system's reading of the tiers, by what the item is: a weapon by its damage die (a d4 or less
+ * at 5, a d6 at 10, anything bigger at 20), armor by its class (light 20, heavy 50, a shield 20), the
+ * kit's things at 1, a Gift's own items at 10, and everything else, the purse's things and a Market
+ * table's rows that name no price, at 5.
  */
 export const defaultPrice = ({ aisle, damage = null, armor = null } = {}) => {
   if (aisle === 'weapons') {

@@ -636,7 +636,12 @@ change and the content policy, which every note here assumes ("see Content polic
   `preCreateActor`, kept by that tab alone, `scripts/tab-mark.mjs`). **A default name is no
   name** (`isDefaultName`): core's type name ("Princess", or "Princess (2)"), core's "New …" and the
   system's "New Princess" do not become her first name; she gets the honorific and a name to roll.
-  It was "Princess" kept as her first name, so Roll the rest skipped the name.
+  It was "Princess" kept as her first name, so Roll the rest skipped the name. A Princess made under a
+  default name, as the creating client reads one, keeps it in `flags.pumpkin-coach.madeAs` (documents.mjs
+  `_preCreate`), and she is unnamed while her name is still that (`isUnnamed`): a GM reading another
+  language took the player's default for a chosen name, and Roll the rest never named her (Foundry review
+  #10). A name typed since differs from it, so nothing clears the flag; a Princess made before it is read by
+  the reader's defaults alone.
 - **Dice are counted on the dice** (the maintainer's ask, 2026-12-04; `sheet/dice-picker.mjs`):
   the Heart Dice, pool and Gift Dice dialogs, the cast dialog and the Picnic ask how many with a row
   of radio inputs drawn as the die they count (d4s for Heart Dice, d6s for Gift Dice), lit up to the
@@ -658,7 +663,9 @@ change and the content policy, which every note here assumes ("see Content polic
   unseen until the row or card is hovered or holds the keyboard's focus (it keeps its place, so
   nothing moves). Things post the item card (`postItem`, public); Gift abilities and the Gift's own
   words post a small card (`postAbility`, `templates/chat/ability.hbs`), the words the GM's tables'
-  as they stand when posted, never stored in the repository. Owners only.
+  as they stand when posted, never stored in the repository. Owners only. The card keeps its facts and
+  its kind's key in its flag (`CARDS.ability`), so each reader sees it in their own language (Foundry
+  review #10).
 - **A weapon attacks from its row** (user, 2026-12-01): a weapon in the Purse (a gear item with a
   damage die) wears the system's d20 beside its die. It opens a dialog to pick the Virtue the
   attack tests, RESOLVE at hand and GRACE ranged, the weapon's own checked: ranged when its name or
@@ -1054,7 +1061,9 @@ change and the content policy, which every note here assumes ("see Content polic
   same `userId`, so a user logged in twice posted every card twice; encumbrance, core's Create Actor
   dialog and the level raise's card use the same mark); writes in the same moment make one card. The
   module's own writes that post cards of their own (creation mode, the market, giving) pass
-  `{ pcSilent: true }`. The card's entries are data in its flag and each reader's card is written
+  `{ pcSilent: true }`. Giving's direct move between two actors the user owns (`moveItem`) posts no card
+  of its own, so a Princess's side is told by her change log, as any thing added or taken away; a pile's
+  side stays silent, as `moveOntoPile`'s does (Foundry review #10: both sides were silent). The card's entries are data in its flag and each reader's card is written
   again in the reader's language; no roll is attached. One switch, `change-log` (world, on by
   default).
 - **Roll cards are in each reader's language** (the user's ruling, 2026-12-01, after Foundry review
@@ -1160,8 +1169,11 @@ change and the content policy, which every note here assumes ("see Content polic
   button to open the tab was built and then dropped at their word: no other button). The
   player-chargen setting's onChange runs on every connected client, so each player's Foundry does it
   for itself, from the Party page's switch or the settings alike (`openActorsForPlayer`,
-  party-tools.mjs): core's `SidebarTab#activate` (a collapsed sidebar expanded, a popped-out directory
-  brought forward), and the Party folder and any folder above it recorded in `game.folders._expanded`
+  party-tools.mjs): core's `SidebarTab#activate`: on the sidebar's directory, the sidebar turned to Actors
+  and expanded; with the player's Actors directory popped out, that popout's own `activate`, which brings it
+  forward and leaves the sidebar alone (Foundry review #10: `ui.actors` is the sidebar's instance, whose
+  `activate` never raises the popout; core's render of it draws the popout too, so the folder shows unfolded
+  there), and the Party folder and any folder above it recorded in `game.folders._expanded`
   before the directory draws again. That record is core's own state with an underscore, used on
   purpose: core has no call to unfold a folder, and its own toggle writes the same record. A GM's
   Foundry is left alone, as is everyone's while Create a Princess is off; turned off, nothing opens.
@@ -1172,7 +1184,9 @@ change and the content policy, which every note here assumes ("see Content polic
   (so a Princess's stays linked to her, nothing forced as the encounters force unlinked neutral
   copies), in a cluster round the middle of the view, on the level viewed and its floor, in one create.
   Anyone with a token on the scene already is left where they stand, and, one change from Air
-  Bladder's, a cell another token stands on is passed over (`freeCells`). The notice says how many were
+  Bladder's, a cell another token stands on is passed over (`freeCells`); on a gridless scene, which has no
+  cells (core's offset there is the pixel itself), a square of the grid's size overlapping a token already
+  there (`overlapsToken`; Foundry review #10: tokens had been stacked). The notice says how many were
   placed and how many were there. `dev:party` checks both. The Self-Care toggle, the players
   switch and Place stand in one row, each with what it does as core's tooltip (`data-tooltip-text`,
   upright), not a line of italic words under it (the user's ask, 2026-12-09: the lines read as
@@ -1316,7 +1330,9 @@ change and the content policy, which every note here assumes ("see Content polic
   prototype token's name and picture follow only while they are still the built ones. A built item is
   replaced with its system data and this system's flags set whole (`ForcedReplacement`), other
   packages' flags left. A built item or character that the rows no longer make (a name corrected in
-  the box) is deleted while unchanged since its build (a character only when on no scene), and named
+  the box) is deleted while unchanged since its build (a character only when on no scene, and only while she
+  carries no play: `carriesPlay`, Heart Points below her most or a field of `PLAY_STATE` off its initial,
+  since her seal reads her play aside; Foundry review #10: a played one is kept and named with the kept), and named
   in a notice; one the GM changed stays. `game.pumpkinCoach
   .worldCharacters()` lists them. Settle builds them, so a probe box's pristine holds them.
 - **Settings written by the GM are gated on `SETTINGS_MODIFY` too** (Foundry reviews #2 and #3,
@@ -1330,12 +1346,17 @@ change and the content policy, which every note here assumes ("see Content polic
 - **The settings menus open their windows through `open()`** (review #3; `menu-launcher.mjs`):
   core's settings window builds `new type()` for a menu, which for a window with a fixed id would
   replace an open import (its tables read, not built) with a blank one. The menus' type is a
-  launcher that is never drawn and calls the window's own `open()`.
+  launcher that is never drawn and calls the window's own `open()`. So do the settings groups' windows
+  (Foundry review #10: each had a fixed id and was the menu's type itself, so a second click replaced an
+  open window and the rows changed in it). Each group keeps one window (`SettingsGroupMenu.open`); open, it
+  is brought forward as it stands, not drawn again, which would put its rows back to the stored values.
 - **One window each** (Foundry review #9): the market, the import, the welcome, the guide, the
   generator and each shown table keep their one instance in a static or module variable, as
   `openDashboard` does. Core lists a window only after its first render, so
   `instances.get(id) ?? new App()` opened two windows on a double click. The market forgets its
-  search on close.
+  search on close. A shown table's window takes its title from the table's name at every render (Foundry
+  review #10: the kept window showed its first title, frozen in its options), and leaves the map when it
+  closes, so a deleted table's window is not kept.
 - **Printing is a browser print page** (user decision; 2026-11-30; `scripts/sheet/print.mjs`): two
   fixed 186 × 261 mm pages, the A4 and US Letter intersection, written into a window opened
   synchronously in the click (a popup blocker allows `window.open` only inside the gesture) from the
@@ -1483,6 +1504,13 @@ change and the content policy, which every note here assumes ("see Content polic
   so were carrying the text into a reopened editor (core's save would then see no change and drop it)
   and refusing renders while an editor is dirty, as core's journal page does (stale fields would
   write back on the next submit).
+  A pop-out or an Attach is no redraw (Foundry review #10): core moves the drawn window with no
+  `_preRender`, taking it out of the page while the sheet is not rendered (the element replaced with itself,
+  or adopted), so each open editor's save fires a change the form ignores and its close drops the draft. So
+  each sheet's `_configureRenderOptions` runs the same write when core configures a move (`movesWindow`: not
+  a first render, `window.detach` or `window.attach` set), while the sheet is still rendered: the title bar's
+  pop-out, core's Attach, a parent's move carrying a child sheet and the pop-out preference all pass there,
+  where overriding `detachWindow`/`attachWindow` would miss a parent's move.
 - **What the two checks read** (Foundry review #8; `tools/dev/book-check.py`, `private-check.py`). Both
   run git with fixed options (paths unquoted, `a/` and `b/` prefixes, whatever the user's git config
   says) and refuse, with exit 2, a diff whose added lines name no file they can read. The book check
@@ -1504,6 +1532,10 @@ change and the content policy, which every note here assumes ("see Content polic
   and without `-layout` and indexes the two texts together (Foundry review #9: laid out, 6.8% of the
   reading order's five-word runs crossed a column's wrap and were missing); the reading-order text
   is cached beside the other as `<name>.reading.txt`. A probe's cleanup that throws fails the probe.
+  Each check reads its own allow list: a hash's comment, and any other line whole (the book check since
+  Foundry review #10; it had skipped its list whole). The book check's `--text` also stops at git's scissors
+  line (review #10). The private check reads a UTF-16 or UTF-32 file of a kind off its text list through its
+  byte order mark as well as its printable runs, of which such a file has none (review #10).
 - **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
   A switch redraws only the cards the chat log shows (`chat/redraw.mjs redrawDrawn`): core's
   `updateMessage` posts a visible message with no element as newly visible, at the log's foot, so old
@@ -1662,7 +1694,7 @@ change and the content policy, which every note here assumes ("see Content polic
   as a message renders by `bindRollCard`) and the posting helpers most cards go through
   (`speakerOf`; `postCardMessage` for a card with no roll and `postRollCard` for a roll, both in the
   user's message mode; `whisperCard` for the whispered creation, level-up and market cards; the
-  attack, item and ability cards, the dashboard's damage roll and the Self-Care card are still built
+  attack and item cards, the dashboard's damage roll and the Self-Care card are still built
   where they are posted); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs`
   (pure): tables by flags, doubles, placeholders, the default dice count, what a Gift ability's
   share icon posts (`abilityToShare`); `host-window.mjs`: opening a dialog or sheet beside a
@@ -1781,7 +1813,10 @@ change and the content policy, which every note here assumes ("see Content polic
   book's setting at the GM's PDF in the `pumpkin-coach` data folder, builds the tables, the books'
   characters and their magic items through the import window when any is missing, and the Rulebook
   compendium when the world has none, then waits until the world stops changing. It refuses a world
-  that still holds a probe's leftovers. **The probes need the GM's PDFs on the server they run
+  that still holds a probe's leftovers: `sweep` deletes every tagged message, combat (by a tagged
+  combatant), actor, item, scene, roll table, macro, folder and user, and settle refuses a world holding any
+  of them (Foundry review #10: the folders, tables, hotbar macro and combats had been left to each probe's own
+  cleanup). **The probes need the GM's PDFs on the server they run
   against, and print counts and keys only, never a row** (Content policy); invented rows (kitchen
   things) where a probe makes a table of its own.
 - `tests/unit/`: vitest on invented fixtures (`npm test`). `tests/unit/stand-ins.mjs` holds what
@@ -2094,9 +2129,14 @@ log keeps display lines, and silent writes are not logged), so the system record
   Die help, as at Rest, damage, curses and the Mishap follow-ups before; the attack's card, built by
   hand, is still drawn before it opens), so a recording is open for as short a time as can be. The
   risk accepted: one recording is open on a client at a time, and another action started on the same
-  client while it is open (a second click elsewhere in that instant) joins it. A write a GM's client
-  makes for a player through a query (a pile's Drop) is not this client's and is not recorded; none
-  of the actions in scope relies on one.
+  client while it is open (a second click elsewhere in that instant) joins it. A write a client makes
+  for another user (a player's Princess made, a Drop, giving's hand-over and the offer card's state)
+  carries `pcUndo`, so it never joins a recording that client has open in the same moment. A card's
+  button and a write served for another user record alone (`withOwnUndo`): a recording already open
+  on the client is waited out, never joined, so one Undo cannot take another action with it and a
+  served Apply cannot go into the serving client's own action. The Heart help's repost is recorded
+  nowhere (`pcUndo`). An action started on the client while such a recording is open still joins it:
+  making joiners wait would deadlock against the Heart Points queue (Foundry review #10).
 - **The button** (`bindUndo`, last in the `renderChatMessageHTML` chain): a small rotate-left glyph
   at the card's foot, right, for a GM only, on a card with a record. Its own class, not
   `pc-card-control`, since `bindDamageCard` stops at a card that has one. Old cards have no record and
@@ -2243,7 +2283,7 @@ the same Build changes shows only after it. A thing built by an older version an
 is unchanged: the version that built it is no longer compared (`ownFlags`), as a character left alone
 already kept hers; it had made every thing read as changed after an update, and be written again.
 The boxes are ticked as before. **A character's play is no change** (the user's ruling, 2026-12-08:
-a Gift Die spent on dev's Wight had made her the GM's own, so no Build would give her anything again).
+a Gift Die spent on a built caster had made her the GM's own, so no Build would give her anything again).
 Her seal and the Build's comparison read her as a Build leaves her (`asBuilt`): her Heart Points at
 their most, and her Ailments, Trauma, curses, spent Gift Dice, the GM's extra Gift Die and Sapped at
 the model's initial (`PLAY_STATE`). So a seal taken at her Build still matches her once played, and
@@ -2254,7 +2294,11 @@ play changes. A row stores a short `name` and, for gifts, named rows and
 weapons, the full text as `description`, so the generator can parse slots and damage from it.
 Proved on Foundry 14.371 in the browser: 18 of 18 read, built, a hand edit kept on a re-read. The
 three-book read (53 tables, 2026-11-30) is proved by the check tool on the maintainer's PDFs; its
-browser proof is pending.
+browser proof is pending. The shield's word and the relics' spells are read as the Build reads them, from the boxes drawn ticked
+(`#buildInputs`, which `#onBuild` writes from too; Foundry review #10: the window had read every table read, and
+an unticked Spells box's draft). Every table with rows is still planned with them: a table's things hang on its
+own rows, so a ticked table's count is the Build's. A table the GM made their own is locked unticked and never
+built, so it shows no items line.
 
 **The books' magic things are built as items** (the maintainer's ask, 2026-12-02;
 `rulebook/world-items.mjs`). A Build makes items from the rows of the ticked tables that hold
@@ -2340,6 +2384,12 @@ sheet. A refusal answers one of `REFUSALS`, and the player is shown that key alo
 in the player is told one must be (`NoGm`). An answer that has not come within a minute is said
 (`NoAnswer`), with a word that she may still have been made. The cost of this way: with no GM
 logged in, a player creates a Princess only if the GM gives their role core's permission.
+A player whose role lacks core's Query Users is told so before any ask (`Chargen.NoQuery`, naming the
+permission, as giving and Drop do): core's `User#query` throws at once without it, which had read as no
+answer. The GM's client makes one Princess at a time per player (`serial`, keyed `create-princess:` and the
+player's id); an ask while that player's last one is still being made is refused as `busy` (`Chargen.Busy`),
+so a player who gave up waiting and asked again is told she is on her way, and a flood of asks makes one. Its
+writes for the player (her card, her starting levels' update and cards) carry `pcUndo` (Foundry review #10).
 
 **The Gift picker** (the user's ask, 2026-12-08: see each Gift's description while choosing it;
 `sheet/gift-picker.mjs`, its rules pure in `chargen/gift-pick.mjs`): **Air Bladder's background
@@ -2527,7 +2577,11 @@ content: each is 261 mm tall and nothing scrolls past it.
 **Focus after a step** (Foundry review #8): the Heart Points and Armor steps, the shield's box, the
 Purse's − and + and the curse ticks have ids built from core's `rootId`, unique per sheet and row,
 because core gives focus back after a render only by id or field name. First aid and the trash
-button have none, so a repeated Enter cannot fire a different action.
+button have none, so a repeated Enter cannot fire a different action. Since Foundry review #10 the other
+buttons that write to her have them too: the Purse's Equip hand, the granted-die toggles (the + and − of a
+row are one toggle, never drawn together, so they share one id and the focus stays on the toggle), the
+Creation page's Roll the rest and each step's Roll, Pick and Clear, the Gifts page's Gift die (an id apart
+from the Creation page's Gift row), and the New level page's Roll and Clear.
 
 ### Damage and Wounds (2026-12-04)
 
@@ -2829,6 +2883,19 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)
   and read her inside the job, so two at once land in the order made and neither loses the
   other's write.
+- **An attack card is drawn from its rolls** (`roll-cards.mjs` `attackAsRolled`): Hit or Miss, the
+  crit and the fumble from its `roll` flag, the damage's total and formula from its second roll,
+  never from the card's stored words, so a forged card cannot show a hit or an amount its dice did not
+  make; the damage line shows only on a hit with a roll. Only an attack card skips the target picker,
+  and the Apply's tip names the amount, read from the roll (Foundry review #10).
+- **One writer for each card's button** (`onWriter`): Apply, an area card's Apply and Heal go to one
+  client over the relay (the active GM; for Heal the card's author when active, else the active GM,
+  so an author's own Heal still works). Each runs in a queue for its card that reads the stamp again
+  first, and stamps in `finally`, so two GMs pressing at once apply it once, and a throw part way does
+  not leave the targets already hit open to a second hit (Foundry review #10).
+- **A defend card keeps its dice card's id** (`card.data.diceCard`): a later Apply adds its hits to
+  that card's stamp rather than posting a new dice card, and a stamp is written only when it names
+  someone; a spent card's applied-to line is drawn only when it does (Foundry review #10).
 - Not done here: healing from a spell's card.
 
 ### Mishap follow-ups (2026-12-04)
@@ -2879,6 +2946,11 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   word. The GM's Apply for those near her passes it on.
 - **The roller is the card's speaker** as core reads it (`getSpeakerActor`): an unlinked Princess
   token's own actor, never the world one by id (Foundry review #9).
+- **A follow-up is marked used before it runs** (`mishap-card.mjs`, inside `withOwnUndo`, checked
+  again first): the mark is taken back when the follow-up does nothing or fails, so a press on another
+  client finds it used. Both writes are recorded, so Undo takes the mark back too. What a follow-up
+  rolls, and a Heart help's outcome, are written once the Dice So Nice die is seen to land
+  (`diceGlimpse`, five seconds at most, no wait without the module) (Foundry review #10).
 
 ### The goodies (2026-12-04)
 
@@ -2985,7 +3057,10 @@ refused, and the switch redraws the cards already posted on every client; Take i
 works, so a card can always be cleared. An item that arrives whole on another Princess (moved
 between two of the user's, dropped on a dashboard row, or copied by any other drop onto her sheet)
 is built by `arrivalData`: no creation step's source, no place in her list, never coins, which
-are refused (review #3: the dashboard and core's own drop had copied them).
+are refused (review #3: the dashboard and core's own drop had copied them). A stack's quantity is read
+and written in a per-actor queue (`quantityQueue`: `serial`, keyed `qty:` and the actor's uuid; review #2's
+class) for a delivery, its taking back, the giver's one fewer and a move onto a pile, so two at once both
+count (Foundry review #10).
 
 ## Item piles and Drop (2026-12-04)
 
@@ -3110,7 +3185,10 @@ nothing. The reasons where it differs or chooses:
   whose SAVE is the GM's to roll. Combatants made together are gathered for a moment and asked about
   in one window, whose Roll rolls them in one batch as Roll All does; Later leaves the tracker's roll
   button. The window closes by itself once nobody it asks about is owed a roll (`updateCombatant`,
-  `deleteCombatant`, `deleteCombat`). The window is registered before it is drawn, and closes as soon
+  `deleteCombatant`, `deleteCombat`); while only some are, it is replaced by one asking about the rest, as a
+  gathering replaces it (Foundry review #10: its names were drawn once). A Princess whose curse puts her first is
+  told she needs no roll, naming the curse as the card does, in place of her Ailment line (`Initiative.AskCursed`;
+  Foundry review #10). The window is registered before it is drawn, and closes as soon
   as it is drawn if nobody it asks about is still owed or a newer one replaced it. Its Ailment line
   names each Princess whose roll an Ailment makes disadvantage (Foundry review #9). The world setting `initiative-prompt`, on by default (the
   user's answer), switches it off. **The risk accepted** (Foundry review #9): two of her players

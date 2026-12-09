@@ -5,20 +5,31 @@ import { plural } from './i18n.mjs'
 import { ARMOR_VALUES, armorOverrideFor, shieldLacksArmor } from './system-fields.mjs'
 import { appendSorts } from './chargen/order.mjs'
 import { PACK_ID } from './rulebook/world-journal.mjs'
+import { FLAG_SCOPE } from './constants.mjs'
+import { isDefaultName } from './chargen/fields.mjs'
+import { MADE_AS_FLAG, defaultNames } from './sheet/chargen-mode.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
  * Armor is worked out from what she wears, never stored: review #5), an item's also its owner's as
- * `@actor`. Their creation defaults are theirs too: an actor's token and a pile's picture, an item's
- * shield Armor and its place at the bottom of a Princess's list. A journal page's is who reads a page
- * of the Rulebook compendium.
+ * `@actor`. Their creation defaults are theirs too: an actor's token, a Princess's default name kept
+ * and a pile's picture, an item's shield Armor and its place at the bottom of a Princess's list. A
+ * journal page's is who reads a page of the Rulebook compendium.
  */
 export class PumpkinActor extends foundry.documents.Actor {
-  /** A Princess's token is her own: linked, so a change on the canvas is a change to her. */
+  /**
+   * A Princess's token is her own: linked, so a change on the canvas is a change to her. A Princess
+   * made under a default name (core's "Princess" from Create Actor), as the client making her reads
+   * one in its own language, keeps that name in a flag, so creation mode on a client in another
+   * language knows she has none yet (sheet/chargen-mode.mjs MADE_AS_FLAG; Foundry review #10).
+   */
   async _preCreate (data, options, user) {
     if ((await super._preCreate(data, options, user)) === false) return false
     if (this.type === 'character' && data.prototypeToken?.actorLink === undefined) {
       this.updateSource({ 'prototypeToken.actorLink': true })
+    }
+    if (this.type === 'character' && isDefaultName(this.name, defaultNames())) {
+      this.updateSource({ [`flags.${FLAG_SCOPE}.${MADE_AS_FLAG}`]: this.name })
     }
     // An Item Pile (piles/pile.mjs; docs/design.md, Item piles and Drop): the stack picture, and every
     // player may see what it holds unless the maker says otherwise (Limited; the Dropped Item Pile is

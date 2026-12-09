@@ -19,10 +19,15 @@
 // test (a forced natural 1) and a second Apply hit her alone (her own 6, halved). Apply at once with One roll
 // for each gives each ticked Princess her own roll (forced 1 and 4), named on one damage card. With Damage
 // and Wounds off a card waiting for a test shows no button, and Ask makes nothing. A defend card made by a
-// player gets no GM's button, and the GM's client deals nothing from it. Everything made is removed.
+// player gets no GM's button, and the GM's client deals nothing from it. A player deleting her own test keeps
+// her row tested; a GM deleting a test sends its row back to waiting. With one roll for all, a second Apply's
+// hit joins the first Apply's dice card's stamp. A row whose token is cleared away before
+// Apply is marked gone by it. A second Game Master (an Assistant, never the active GM here) and the Gamemaster
+// pressing a defend card's Apply at once deal it once, on the active GM's client; likewise a damage card's
+// Apply. Everything made is removed.
 import { PROBE_TAG, forceSetting, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
-const p = probe('dev:defend', { watchdogMs: 360000 })
+const p = probe('dev:defend', { watchdogMs: 480000 })
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -36,6 +41,7 @@ try {
   await forceSetting(p, page, 'dashboard', true)
   const app = systemScript('dashboard/dashboard-app.mjs')
   const defendJs = systemScript('sheet/defend.mjs')
+  const damageJs = systemScript('sheet/damage.mjs')
 
   // The cast: A, the player's (GRACE 13, no Armor); B and D, the GM's (B wears Armor 2); C, a friend with a
   // Heart Die to give; W, a character who is no Princess (SAVE 16, no Armor). Thirty Heart Points each, so
@@ -428,6 +434,128 @@ try {
   p.check(Boolean(forgedSeen?.drawn) && !forgedSeen.saves && !forgedSeen.apply && forgedRun?.applied === 0 && forgedRun.cards === 0 && forgedRun.hit === 0 && hpF2[0] === hpF1[0] && hpF2[1] === hpF1[1],
     "a defend card made by a player gets no Roll the SAVEs and no Apply damage on the GM's page, and the GM's client deals no damage from it", { forgedId: Boolean(forgedId), seen: forgedSeen && { drawn: forgedSeen.drawn, rows: Object.keys(forgedSeen.rows).length, saves: forgedSeen.saves, apply: forgedSeen.apply }, forgedRun, hpF1, hpF2 })
   if (forgedId) await page.evaluate((id) => game.messages.get(id)?.delete(), forgedId)
+
+  // A test taken away (defend.mjs onDefendTestGone; Foundry review #9). A and D asked for GRACE: her test (a
+  // forced 15 against 13) fails, and her player deleting it is no reroll, her row kept; the GM's test of D (a
+  // forced 15 against 10) fails, and the GM deleting it sends the row back to waiting, its Test back.
+  const before5 = await mark()
+  await page.evaluate(async ({ js, ids, tag }) => (await import(js)).askDefend({ source: `${tag} toast rack`, formula: '1', ids, virtue: 'grace' }), { js: defendJs, ids: [a, d], tag: PROBE_TAG })
+  const five = await newest(page, 'defend', before5)
+  if (!five) throw new Error('no defend card was posted for the deleted tests')
+  await cardWhen(pp, five, s => s.drawn && s.rows[a]?.test)
+  const beforeA5 = await mark()
+  await withDice(pp, 0.27, async () => {
+    await click(pp, five, `.pc-defend-row[data-target="${a}"] .pc-defend-test`)
+    await answerNormal(pp)
+    await newest(pp, 'virtue-test', beforeA5)
+  })
+  const testedA = await cardWhen(page, five, s => s.rows[a]?.state === 'failed')
+  const testA5 = testedA.data?.targets?.find(t => t.id === a)?.result?.testId ?? null
+  if (testA5) await pp.evaluate((id) => game.messages.get(id)?.delete(), testA5)
+  const goneA5 = testA5 ? await until(page, (id) => !game.messages.has(id) || null, testA5, { timeout: 8000 }) : null
+  // Nothing is to change: the GM's client is given a moment to do anything it would.
+  await page.evaluate(() => globalThis.__pcSleep(1000))
+  const keptA = await cardOn(page, five)
+  p.check(Boolean(testA5) && goneA5 === true && keptA.rows[a]?.state === 'failed' && keptA.data?.targets?.find(t => t.id === a)?.result?.testId === testA5,
+    'a player deleting her own test is no reroll: her row keeps it', { testA5: Boolean(testA5), goneA5, row: keptA.rows[a] })
+  const beforeD5 = await mark()
+  await withDice(page, 0.27, async () => {
+    await click(page, five, `.pc-defend-row[data-target="${d}"] .pc-defend-test`)
+    await answerNormal(page)
+    await newest(page, 'virtue-test', beforeD5)
+  })
+  const testedD = await cardWhen(page, five, s => s.rows[d]?.state === 'failed')
+  const testD5 = testedD.data?.targets?.find(t => t.id === d)?.result?.testId ?? null
+  if (testD5) await page.evaluate((id) => game.messages.get(id)?.delete(), testD5)
+  const reopened = testD5 ? await cardWhen(page, five, s => s.rows[d]?.state === 'waiting' && s.rows[d].test) : null
+  p.check(Boolean(testD5) && reopened?.rows[d]?.state === 'waiting' && reopened.rows[d].test && !reopened.data?.targets?.find(t => t.id === d)?.result,
+    'a Game Master deleting a test sends its row back to waiting, its Test button back', { testD5: Boolean(testD5), row: reopened?.rows[d] })
+
+  // One roll for all, kept (defend.mjs keptDice; Foundry review #10): an Apply rolls the 1 and hits A, whose
+  // failed test stood; D, tested again (a forced 15), is hit by a second Apply, and the one dice card's stamp
+  // names them both.
+  const beforeK = await mark()
+  await click(page, five, '.pc-defend-apply')
+  const firstK = await cardWhen(page, five, s => s.rows[a]?.state === 'hit' && s.rows[d]?.state === 'waiting')
+  const beforeD6 = await mark()
+  await withDice(page, 0.27, async () => {
+    await click(page, five, `.pc-defend-row[data-target="${d}"] .pc-defend-test`)
+    await answerNormal(page)
+    await newest(page, 'virtue-test', beforeD6)
+  })
+  await cardWhen(page, five, s => s.rows[d]?.state === 'failed' && s.apply)
+  await click(page, five, '.pc-defend-apply')
+  const doneK = await cardWhen(page, five, s => s.done)
+  const keptDice = await page.evaluate(({ mark, a, d }) => {
+    const dice = game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage')
+    const stamp = dice[0]?.getFlag('pumpkin-coach', 'damageApplied')?.applied ?? []
+    return { cards: dice.length, who: stamp.map(x => x.id === a ? 'a' : x.id === d ? 'd' : '?').join(), line: Boolean(dice[0] && document.querySelector(`.chat-log [data-message-id="${dice[0].id}"] .pc-card-applied`)) }
+  }, { mark: beforeK, a, d })
+  p.check(firstK.rows[a]?.state === 'hit' && doneK.done && keptDice.cards === 1 && keptDice.who === 'a,d' && keptDice.line,
+    "with one roll for all, a later Apply's hit joins the stamp of the dice card the first Apply posted", { rows: doneK.rows, keptDice })
+
+  // A row whose token is cleared away before Apply (Foundry review #9): a throwaway scene holds an unlinked
+  // token of W (read from the scene, so no canvas is needed); asked, then the token deleted, the Apply marks
+  // the row gone, deals nothing, and the card is done.
+  const pantry = await page.evaluate(async ({ w, tag }) => {
+    const scene = await foundry.documents.Scene.create({ name: `${tag} pantry`, width: 1000, height: 800 })
+    const data = { ...(await game.actors.get(w).getTokenDocument({ x: 100, y: 100 })).toObject(), actorLink: false }
+    const [token] = await scene.createEmbeddedDocuments('Token', [data])
+    return { scene: scene.id, token: token.id, uuid: token.uuid }
+  }, { w, tag: PROBE_TAG })
+  p.cleanup(() => page.evaluate((id) => game.scenes.get(id)?.delete(), pantry.scene))
+  const before6 = await mark()
+  await page.evaluate(async ({ js, ids, tag }) => (await import(js)).askDefend({ source: `${tag} bread bin`, formula: '1', ids }), { js: defendJs, ids: [pantry.uuid], tag: PROBE_TAG })
+  const six = await newest(page, 'defend', before6)
+  const listed6 = six ? await cardWhen(page, six, s => s.drawn && s.rows[pantry.uuid]?.state === 'waiting') : null
+  await page.evaluate(({ scene, token }) => game.scenes.get(scene)?.deleteEmbeddedDocuments('Token', [token]), pantry)
+  const goneRun = six ? await page.evaluate(async ({ js, id }) => (await (await import(js)).applyDefend(game.messages.get(id)))?.length ?? -1, { js: defendJs, id: six }) : null
+  const gone6 = six ? await cardWhen(page, six, s => s.rows[pantry.uuid]?.state === 'hit' && s.done) : null
+  const wantGone = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Defend.Gone'))
+  p.check(Boolean(listed6?.rows[pantry.uuid]) && goneRun === 0 && gone6?.rows[pantry.uuid]?.took === wantGone && gone6.done && gone6.data?.targets?.[0]?.hit?.gone === true,
+    'a row whose token is cleared away before Apply is marked gone by it, and the card is done', { listed: Boolean(listed6?.rows[pantry.uuid]), goneRun, row: gone6?.rows[pantry.uuid] })
+
+  // Two Game Masters (defend.mjs defendApply; Foundry review #9, and damage.mjs applyCardHere, #10): an
+  // Assistant, never the active GM while the Gamemaster is here, and the Gamemaster press a defend card's
+  // Apply at once (W's SAVE failed on a forced natural 20, 2 already rolled): it is dealt once, its hit's card
+  // the active GM's. Then a damage card's Apply on W, both at once: 3 lands once, by the active GM's client.
+  const chef = `${PROBE_TAG} sous chef`
+  const assistant = await page.evaluate(async (name) => (await foundry.documents.User.create({ name, role: 3 })).id, chef)
+  // Not while it still shows as connected (lib.mjs pageAs logs it out first): the next run's sweep takes it then.
+  p.cleanup(() => page.evaluate((id) => { const u = game.users.get(id); return u && !u.active ? u.delete() : null }, assistant))
+  const ag = await p.pageAs(chef)
+  await sidebarTab(ag, 'chat')
+  const gmId = await page.evaluate(() => game.user.id)
+  const roles = await ag.evaluate(() => ({ gm: game.user.isGM, active: game.users.activeGM?.isSelf === true }))
+  const before7 = await mark()
+  await page.evaluate(async ({ js, ids, tag }) => (await import(js)).askDefend({ source: `${tag} grater`, amount: 2, ids }), { js: defendJs, ids: [w], tag: PROBE_TAG })
+  const seven = await newest(page, 'defend', before7)
+  if (!seven) throw new Error('no defend card was posted for the two Game Masters')
+  const failedW = await withDice(page, 0.001, async () => {
+    await page.evaluate(async ({ js, id }) => (await import(js)).rollSaves(game.messages.get(id)), { js: defendJs, id: seven })
+    return cardWhen(page, seven, s => s.rows[w]?.state === 'failed')
+  })
+  await until(ag, (id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.[0]?.result ? true : null, seven, { timeout: 8000 })
+  const hits = (mark) => page.evaluate(({ mark, w, gmId }) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken').map(m => ({ w: m.speaker?.actor === w, gm: m.author?.id === gmId })), { mark, w, gmId })
+  const hpG1 = await hp([w])
+  const before8 = await mark()
+  const applyOn = (pg) => pg.evaluate(async ({ js, id }) => (await (await import(js)).applyDefend(game.messages.get(id)))?.length ?? -1, { js: defendJs, id: seven })
+  const [defByGm, defByAssistant] = await Promise.all([applyOn(page), applyOn(ag)])
+  const both = await cardWhen(page, seven, s => s.done)
+  const hpG2 = await hp([w])
+  const defHits = await hits(before8)
+  p.check(roles.gm && !roles.active && failedW.rows[w]?.state === 'failed' && both.done && hpG2[0] === hpG1[0] - 2 && defHits.length === 1 && defHits[0].gm && defByGm + defByAssistant === 1,
+    "two Game Masters pressing a defend card's Apply at once deal it once, on the active GM's client", { roles, defByGm, defByAssistant, hpG1, hpG2, defHits })
+  const card9 = await page.evaluate(async ({ js, tag }) => (await (await import(js)).rollDashboardDamage({ source: `${tag} grater`, formula: '3', physical: false }))?.id ?? null, { js: damageJs, tag: PROBE_TAG })
+  const seen9 = card9 ? await until(ag, (id) => game.messages.has(id) || null, card9, { timeout: 8000 }) : null
+  const before9 = await mark()
+  const applyCard = (pg) => pg.evaluate(async ({ js, id, w }) => (await (await import(js)).applyDamageCard(game.messages.get(id), { ids: [w], physical: false }))?.length ?? -1, { js: damageJs, id: card9, w })
+  const [cardByGm, cardByAssistant] = seen9 ? await Promise.all([applyCard(page), applyCard(ag)]) : [-1, -1]
+  const hpG3 = await hp([w])
+  const cardHits = await hits(before9)
+  const stamped9 = await page.evaluate((id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'damageApplied')?.applied?.length ?? 0, card9)
+  p.check(Boolean(seen9) && hpG3[0] === hpG2[0] - 3 && cardHits.length === 1 && cardHits[0].gm && cardByGm + cardByAssistant === 1 && stamped9 === 1,
+    "two Game Masters pressing a damage card's Apply at once deal it once, on the active GM's client, and it is stamped once", { seen9: Boolean(seen9), cardByGm, cardByAssistant, hpG2, hpG3, cardHits, stamped9 })
 } catch (err) {
   await p.threw(err)
 }

@@ -13,6 +13,8 @@ export const REFUSALS = {
   off: 'PUMPKINCOACH.Chargen.Off',
   notAllowed: 'PUMPKINCOACH.Chargen.NotAllowed',
   noTables: 'PUMPKINCOACH.Chargen.NoTables',
+  /** The last Princess this player asked for is still being made (create.mjs serveCreate; Foundry review #10). */
+  busy: 'PUMPKINCOACH.Chargen.Busy',
   failed: 'PUMPKINCOACH.Chargen.Failed'
 }
 

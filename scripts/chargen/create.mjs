@@ -17,6 +17,7 @@ import { creationServices, giftIsOff } from './gift-switch.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { refusalKey, requestOf } from './request.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
+import { queued, serial } from '../serial.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
@@ -67,25 +68,26 @@ const stepFacts = s => ({ key: s.key, text: s.text ?? null, roll: s.roll ?? null
  * The card of some steps and notes, whispered to the GM and the actor's owners (whisper.mjs says when
  * to fewer); `mode` titles it as creation mode's. It keeps its facts and each reader draws it in
  * their own language (sheet/roll-cards.mjs). Her Virtues' and Heart Points' rolls ride on it, so
- * their dice are thrown and sound (fields.mjs thrownRolls).
+ * their dice are thrown and sound (fields.mjs thrownRolls). `operation`: options for its creation.
  */
-const postCard = async (actor, { notes = [] }, steps, { mode = false } = {}) => whisperCard(actor, 'chargen-card', {
+const postCard = async (actor, { notes = [] }, steps, { mode = false, operation = {} } = {}) => whisperCard(actor, 'chargen-card', {
   title: mode ? 'mode' : 'card',
   name: actor.name,
   steps: steps.map(stepFacts),
   notes: notes.map(n => ({ key: n.key, table: n.table ?? null }))
-}, { chargen: { actorId: actor.id } }, { rolls: thrownRolls(steps) })
+}, { chargen: { actorId: actor.id } }, { rolls: thrownRolls(steps), ...operation })
 
 /**
  * What a roll gave, for the generator and the sheet's creation mode alike: a warning for the steps a
- * missing table skipped, then the card of the steps, whispered (`mode` titles it as creation mode's).
+ * missing table skipped, then the card of the steps, whispered (`mode` titles it as creation mode's;
+ * `operation`, options for the card's creation).
  * @returns {Promise<ChatMessage|null>} the card, for a caller that waits on its dice
  */
-export const reportSteps = async (actor, notes, steps, { mode = false, warn = true } = {}) => {
+export const reportSteps = async (actor, notes, steps, { mode = false, warn = true, operation = {} } = {}) => {
   if (warn) warnSkipped(notes)
   // The step is written by now: a card the server refuses must not read as the step failing.
   if (!steps.length) return null
-  return postCard(actor, { notes }, steps, { mode }).catch(err => {
+  return postCard(actor, { notes }, steps, { mode, operation }).catch(err => {
     console.warn('Pumpkin Coach | the creation card could not be posted', err)
     return null
   })
@@ -107,10 +109,11 @@ const ownOwner = () => (game.user.isGM ? null : game.user.id)
 /**
  * Roll a Princess and write her: the actor and her things in one write, then her card. The work of
  * createPrincess and of the GM's client making a player's (serveCreate). Throws when she cannot be
- * written. `warn: false` leaves the skipped steps' warning to the asking player's client.
+ * written. `warn: false` leaves the skipped steps' warning to the asking player's client; `operation`
+ * goes with her card's creation (serveCreate's SERVED).
  * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[]}>}
  */
-const makePrincess = async (options, owner, { warn = true } = {}) => {
+const makePrincess = async (options, owner, { warn = true, operation = {} } = {}) => {
   const { record, steps } = await rollPrincess(creationServices(), options)
   const data = { ...actorData(record, strings(), { version: version() }), ...ownershipFor(owner) }
   // The actor and her items in one write: a failure leaves no Princess without her things.
@@ -119,16 +122,17 @@ const makePrincess = async (options, owner, { warn = true } = {}) => {
   // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
   const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
   // She is made: a card the server refuses is said in the console, not as a failure to create her.
-  const card = await reportSteps(actor, record.notes, steps, { warn })
+  const card = await reportSteps(actor, record.notes, steps, { warn, operation })
   return { actor, card, notes: record.notes }
 }
 
 /**
  * Above level 1 (the GM's starting level), every level rolled at once and her Heart Points filled,
  * after her creation card (sheet/level-up.mjs rollStartLevels; the user's ruling, 2026-12-07). Imported
- * when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the console.
+ * when needed: level-up.mjs imports this file. She is made either way, so a failure here is said in the
+ * console. `operation` goes with its writes (serveCreate's SERVED).
  */
-const startLevels = actor => import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor))
+const startLevels = (actor, operation = {}) => import('../sheet/level-up.mjs').then(m => m.rollStartLevels(actor, operation))
   .catch(err => console.error('Pumpkin Coach | her starting levels could not be rolled', err))
 
 /** A blank Princess written, nothing rolled, in creation mode. Throws when she cannot be written. */
@@ -222,9 +226,15 @@ const arrived = id => new Promise(resolve => {
 /**
  * A player's Princess made by the active GM's client (serveCreate), then shown on the player's client
  * as one made there is: the skipped steps' warning, her dice's moment and her sheet. Null, with a notice, when
- * no GM is here, the GM's client does not answer, or it refuses.
+ * this user may not ask, no GM is here, the GM's client does not answer, or it refuses.
  */
 const askGm = async (kind, options) => {
+  // Core's User#query throws at once for a role without Query Users, which read as no answer, "she may
+  // have been made" (Foundry review #10): the permission is named first, as giving and Drop name it.
+  if (!game.user.hasPermission('QUERY_USER')) {
+    ui.notifications.warn('PUMPKINCOACH.Chargen.NoQuery', { format: { permission: game.i18n.localize('PERMISSION.QueryUser') } })
+    return null
+  }
   const gm = game.users.activeGM
   if (!gm) {
     ui.notifications.warn('PUMPKINCOACH.Chargen.NoGm', { localize: true })
@@ -267,11 +277,32 @@ const giftUnoffered = n => {
  * (request.mjs requestOf): she is made only while creation and players' creation are on, owned by the
  * player who asked alone, and a Gift the GM switched off is rolled for instead, as the player's
  * picker never offers one. Answers `{ id, card, notes }`, or `{ refused }` naming a REFUSALS key.
+ *
+ * One at a time for each player (Foundry review #10: each ask made a Princess at once, as many as were
+ * sent): a player whose last ask is still being made is refused as `busy` (one who gave up waiting and
+ * asked again is told she is on her way), while other players' asks go on beside it.
  */
 export const serveCreate = async (data, { user } = {}) => {
   if (!game.user.isGM || !user || user.isGM) return { refused: 'failed' }
   if (!chargenEnabled()) return { refused: 'off' }
   if (!playersMayCreate()) return { refused: 'notAllowed' }
+  const key = `create-princess:${user.id}`
+  if (queued(key)) return { refused: 'busy' }
+  return serial(key, () => makeAsked(data, user))
+}
+
+/**
+ * The writes the GM's client makes for a player who asked: no part of an Undo this client may be
+ * recording in that moment (chat/undo.mjs records every write it makes while one is open, unless the
+ * write carries `pcUndo`), so the GM's Undo of their own card cannot take her card or her levels back
+ * (Foundry review #10). Her actor and the things made with it are no Undo's: it records no actor's
+ * creation, and core runs no createItem hook for things made inside an actor's creation. A fresh object
+ * each time: Foundry writes into the options it is given.
+ */
+const SERVED = () => ({ pcUndo: true })
+
+/** serveCreate's work, once the asker is let through: the request rebuilt, then she is made. */
+const makeAsked = async (data, user) => {
   const request = requestOf(data)
   const options = {
     name: request.name || undefined,
@@ -282,8 +313,8 @@ export const serveCreate = async (data, { user } = {}) => {
   try {
     if (request.kind === 'blank') return { id: (await makeBlank(options, user.id)).id }
     if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
-    const made = await makePrincess(options, user.id, { warn: false })
-    await startLevels(made.actor)
+    const made = await makePrincess(options, user.id, { warn: false, operation: SERVED() })
+    await startLevels(made.actor, SERVED())
     return { id: made.actor.id, card: made.card?.id ?? null, notes: made.notes.map(n => ({ key: n.key, table: n.table ?? null })) }
   } catch (err) {
     console.error(`Pumpkin Coach | the Princess ${user.name} asked for could not be made`, err)

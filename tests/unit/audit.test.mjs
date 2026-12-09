@@ -119,5 +119,8 @@ test("a consumable's uses spent: from the stored value, or from all of them when
   expect(itemEntries(fresh, { name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 2, max: 3 } } } })).toEqual([{ k: 'uses', name: '3 torches', from: 3, to: 2 }])
   const spent = stashItem({ name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 2, max: 3 } } } }, { [key]: 1 })
   expect(itemEntries(spent, { name: '3 torches', flags: { 'pumpkin-coach': { uses: { value: 1, max: 3 } } } })).toEqual([{ k: 'uses', name: '3 torches', from: 2, to: 1 }])
-  expect(lineOf({ k: 'uses', name: '3 torches', from: 2, to: 1 }, { format: (k, d) => `${k.split('.').pop()}|${Object.entries(d).map(([a, b]) => `${a}=${b}`).join(',')}`, label: x => x })).toBe('Uses|name=3 torches,from=2,to=1')
+  // A plural string on the uses left (Foundry review #10): the count given is `to`.
+  const opts = { format: () => 'not plural', label: x => x, plural: (k, n, d) => `${k.split('.').pop()}#${n}|${Object.entries(d).map(([a, b]) => `${a}=${b}`).join(',')}` }
+  expect(lineOf({ k: 'uses', name: '3 torches', from: 2, to: 1 }, opts)).toBe('Uses#1|name=3 torches,from=2,to=1')
+  expect(lineOf({ k: 'uses', name: '3 torches', from: 3, to: 2 }, opts)).toBe('Uses#2|name=3 torches,from=3,to=2')
 })

@@ -32,13 +32,15 @@
 // to write in), no wider than its paper, a long name and the level line fitted, the Virtue names bold, only
 // the Special Abilities she has reached, and one Talents section saying where each came from, a Princess
 // with no Gift only her other talents; words typed in an open editor survive an outside update's redraw, on her
-// sheet and an NPC's, and the HP + button keeps the focus through one. Her dice, what spends
+// sheet and an NPC's, and her pop-out and Attach; the HP + button keeps the focus through one, and the
+// Bonus Die's toggle through its own. Her dice, what spends
 // them and gives them back, damage and Heart Dice help are dev:dice's (e2e-dice.mjs). Settings it changes are
 // put back as they were found. Counts and the system's own markup only.
-import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until, withDice } from './lib.mjs'
+import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, messagesSince, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until, watchPage, withDice } from './lib.mjs'
 
-// Five minutes and two more since review #8's checks (the print page, typing kept, focus, wounds).
-const p = probe('dev:sheet', { watchdogMs: 420000 })
+// Five minutes and two more since review #8's checks (the print page, typing kept, focus, wounds), and
+// one more since review #10's (typing kept through the pop-out and Attach, a toggle's focus).
+const p = probe('dev:sheet', { watchdogMs: 480000 })
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
@@ -1844,6 +1846,105 @@ try {
   }, id)
   p.check(Boolean(focusKept) && focusKept.id.length > 0 && focusKept.focused && focusKept.redrawn && focusKept.kept,
     'the HP + button, focused, keeps the focus when an outside update draws the sheet again', focusKept)
+
+  // A button that writes to her keeps the focus through the redraw its own write makes (Foundry review
+  // #10: ids on the buttons that had none): the GM's Bonus Die "+", focused and pressed, then the "−"
+  // drawn in its place, one toggle with one id.
+  const toggleFocus = await page.evaluate(async (aid) => {
+    const a = game.actors.get(aid)
+    const had = Boolean(a._source.system.extraDice?.heart)
+    const ticked = Boolean(a._source.system.heartDice?.bonusHeart)
+    if (had) await a.update({ 'system.extraDice.heart': false }, { pcSilent: true })
+    await a.sheet.render({ force: true })
+    a.sheet.changeTab('virtues', 'primary')
+    const pick = () => a.sheet.element?.querySelector('button[data-action="extraToggle"][data-row="heart"]')
+    const give = await globalThis.__pcUntil(() => (pick()?.getAttribute('aria-pressed') === 'false' ? pick() : null), 8000)
+    if (!give) return null
+    give.focus()
+    give.click()
+    const take = await globalThis.__pcUntil(() => (pick()?.getAttribute('aria-pressed') === 'true' ? pick() : null), 5000)
+    const out = { id: give.id, given: Boolean(take), kept: Boolean(take) && Boolean(await globalThis.__pcUntil(() => document.activeElement === pick() && pick().getAttribute('aria-pressed') === 'true', 2000)) }
+    await a.update({ 'system.extraDice.heart': had, 'system.heartDice.bonusHeart': ticked }, { pcSilent: true })
+    return out
+  }, id)
+  p.check(Boolean(toggleFocus) && toggleFocus.id.length > 0 && toggleFocus.given && toggleFocus.kept,
+    "the Bonus Die's toggle, focused and pressed, keeps the focus on the toggle drawn in its place", toggleFocus)
+
+  // Typing kept through the pop-out and Attach, which move the sheet with no redraw (Foundry review #10):
+  // words typed in her open Story editor, then the title bar's pop-out (a browser window of its own,
+  // Playwright's popup); words typed in it there, then Attach. Each time they are stored in their field.
+  const carried = {}
+  const sheetSel = `[id="${await page.evaluate((aid) => game.actors.get(aid).sheet.id, id)}"]`
+  // Her Story editor opened: the one drawn after the last found (each found is marked), showing `words`
+  // when given, so an open after a write waits for the redraw that write makes.
+  const storyOpen = (words) => page.evaluate(async ({ aid, words }) => {
+    const a = game.actors.get(aid)
+    a.sheet.changeTab('story', 'primary')
+    const editor = await globalThis.__pcUntil(() => {
+      const ed = a.sheet.element?.querySelector('.pc-tab-story.active prose-mirror[name]')
+      return ed && !ed.__pcOld && (!words || ed.value.includes(words)) ? ed : null
+    }, 8000)
+    if (!editor) return null
+    editor.__pcOld = true
+    editor.open = true
+    const ready = await globalThis.__pcUntil(() => editor.querySelector('.ProseMirror[contenteditable="true"]'), 8000)
+    return { name: editor.name, ready: Boolean(ready), stored: String(foundry.utils.getProperty(a._source, editor.name) ?? '') }
+  }, { aid: id, words })
+  const typeStory = async (where, name, words) => {
+    await where.locator(`${sheetSel} prose-mirror[name="${name}"] .ProseMirror`).first().click({ timeout: scaled(10000) })
+    await where.keyboard.press('Control+End')
+    await where.keyboard.type(` ${words}`)
+  }
+  const storedHas = (name, words) => page.evaluate(({ aid, name, words }) => String(foundry.utils.getProperty(game.actors.get(aid)._source, name) ?? '').includes(words), { aid: id, name, words })
+  const storedSoon = (name, words) => until(page, ({ aid, name, words }) => String(foundry.utils.getProperty(game.actors.get(aid)._source, name) ?? '').includes(words) || null, { aid: id, name, words }, { timeout: 8000 })
+  await page.evaluate((aid) => game.actors.get(aid).sheet.render({ force: true }), id)
+  const storyAt = await storyOpen(null)
+  carried.ready = Boolean(storyAt?.ready)
+  if (carried.ready) {
+    const name = storyAt.name
+    let popup = null
+    try {
+      await typeStory(page, name, 'spoon drawer')
+      carried.unsavedOut = !(await storedHas(name, 'spoon drawer'))
+      const popupOpened = page.waitForEvent('popup', { timeout: scaled(15000) }).catch(() => null)
+      await page.locator(`${sheetSel} .window-header button[data-action="detach"]`).first().click({ timeout: scaled(10000) })
+      popup = await popupOpened
+      if (popup) watchPage(popup, p.errors, p.warnings)
+      carried.popped = Boolean(await until(page, (aid) => {
+        const s = game.actors.get(aid).sheet
+        return (s.rendered && s.window.windowId && s.element.ownerDocument !== document) || null
+      }, id, { timeout: 15000 }))
+      carried.keptOut = Boolean(await storedSoon(name, 'spoon drawer'))
+      if (popup && carried.popped) {
+        // The write's own redraw closed the editor: opened again, in the popped-out sheet.
+        carried.reopened = Boolean((await storyOpen('spoon drawer'))?.ready)
+        if (carried.reopened) {
+          await typeStory(popup, name, 'teacup rack')
+          carried.unsavedBack = !(await storedHas(name, 'teacup rack'))
+          // The title bar menu's Attach is core's attachWindow.
+          await page.evaluate((aid) => game.actors.get(aid).sheet.attachWindow(), id)
+          carried.attached = Boolean(await until(page, (aid) => {
+            const s = game.actors.get(aid).sheet
+            return (s.rendered && !s.window.windowId && s.element.ownerDocument === document) || null
+          }, id, { timeout: 15000 }))
+          carried.keptBack = Boolean(await storedSoon(name, 'teacup rack'))
+        }
+      }
+    } catch (err) {
+      carried.error = String(err?.message ?? err).split('\n')[0].slice(0, 160)
+    } finally {
+      await page.evaluate(async ({ aid, name, was }) => {
+        const a = game.actors.get(aid)
+        await a.sheet.close({ animate: false })
+        await a.update({ [name]: was }, { pcSilent: true })
+      }, { aid: id, name, was: storyAt.stored })
+      if (popup && !popup.isClosed()) await popup.close().catch(() => {})
+    }
+  }
+  p.check(carried.ready && carried.unsavedOut && carried.popped && carried.keptOut,
+    'words typed in her open Story editor and not saved are stored when the sheet pops out', carried)
+  p.check(carried.reopened && carried.unsavedBack && carried.attached && carried.keptBack,
+    'and words typed in it popped out are stored when it is attached again', carried)
 
   // An Observer: the sheet, without the owner's dice and tests.
   const other = await p.pageAs(viewer.name)

@@ -51,6 +51,23 @@ export const freeCells = (count, taken = () => false, limit = 2000) => {
 }
 
 /**
+ * On a gridless scene, whether the square of `size` pixels at `point` (its top-left corner) overlaps a
+ * token already there: `tokens` their top-left corners in pixels and their sizes in grid units, as a
+ * TokenDocument has them. A gridless scene has no cells to compare (Foundry review #10).
+ * @param {{x: number, y: number}} point
+ * @param {number} size
+ * @param {Iterable<{x: number, y: number, width: number, height: number}>} tokens
+ */
+export const overlapsToken = (point, size, tokens) => {
+  for (const t of tokens) {
+    const w = (Number(t.width) || 1) * size
+    const h = (Number(t.height) || 1) * size
+    if (point.x < t.x + w && t.x < point.x + size && point.y < t.y + h && t.y < point.y + size) return true
+  }
+  return false
+}
+
+/**
  * Who the Place button puts down: the Princesses in marching order, then the folder's others by name,
  * leaving out anyone with a token on the scene already.
  * @param {{id: string}[]} ordered   everyone in the Party folder, in the order they are placed

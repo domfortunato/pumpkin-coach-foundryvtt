@@ -41,7 +41,7 @@ import { askCount } from './count-dialog.mjs'
 import { countPlan, extraTogglePatch, giftKeys, heartSources, selfCareOn } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { proseView } from './plain-sheet.mjs'
-import { saveProseDrafts, watchProse } from './prose-drafts.mjs'
+import { movesWindow, saveProseDrafts, watchProse } from './prose-drafts.mjs'
 import { encumbranceOn } from '../encumbrance-hooks.mjs'
 import { VIRTUE_TABLE, virtueTexts } from './virtue-view.mjs'
 import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
@@ -413,6 +413,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   async _preRender (context, options) {
     await super._preRender(context, options)
     saveProseDrafts(this)
+  }
+
+  /** And before the pop-out or Attach moves the window, which is no render (prose-drafts.mjs; Foundry review #10). */
+  _configureRenderOptions (options) {
+    super._configureRenderOptions(options)
+    if (movesWindow(options)) saveProseDrafts(this)
   }
 
   async _onRender (context, options) {
@@ -815,7 +821,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onAbilityShare (_event, target) {
     const share = abilityToShare(giftView(this.actor), target.dataset.ability)
     if (!share) return null
-    return postAbility(this.actor, { name: share.name, text: share.text, kind: L(share.kindKey) })
+    // The kind's key, drawn in each reader's language (rolls.mjs postAbility; Foundry review #10).
+    return postAbility(this.actor, { name: share.name, text: share.text, kindKey: share.kindKey })
   }
 
   /** A thing's description opened or closed under its row, in place: no render. */

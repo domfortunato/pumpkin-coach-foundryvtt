@@ -24,6 +24,8 @@ test('a Gift is kept only as a whole number above 0', () => {
 test('a refusal shows one of the known keys, never one the answer names', () => {
   expect(refusalKey('off')).toBe(REFUSALS.off)
   expect(refusalKey('notAllowed')).toBe(REFUSALS.notAllowed)
+  // A player whose last Princess is still being made (create.mjs serveCreate; Foundry review #10).
+  expect(refusalKey('busy')).toBe('PUMPKINCOACH.Chargen.Busy')
   expect(refusalKey('PUMPKINCOACH.Anything')).toBe(REFUSALS.failed)
   expect(refusalKey('toString')).toBe(REFUSALS.failed)
   expect(refusalKey(undefined)).toBe(REFUSALS.failed)

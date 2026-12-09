@@ -21,8 +21,8 @@ import { CURSE_ICON } from './cursed.mjs'
 import { DAMAGE_APPLIED, applyDamage, applyHeal, authorOwns, control, damageOn, rollWounded, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { SPELLS_TABLE } from './magic-rules.mjs'
-import { postCardMessage, postRollCard } from './roll-cards.mjs'
-import { withUndo } from '../chat/undo.mjs'
+import { diceGlimpse, postCardMessage, postRollCard } from './roll-cards.mjs'
+import { withOwnUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -60,7 +60,11 @@ export const followLabel = f => {
   }
 }
 
-/** Damage or healing rolled where all can see, then put on her. Mishap damage is no physical blow: Armor does not count. */
+/**
+ * Damage or healing rolled where all can see, then put on her once its die is seen to land (Foundry review
+ * #10: what it did was posted before Dice So Nice had thrown it; roll-cards.mjs diceGlimpse, a few seconds
+ * at most, and no wait without it). Mishap damage is no physical blow: Armor does not count.
+ */
 const rollOnto = async (actor, f) => {
   // What it is from: the GM's row's name, kept as it is, else the key of the system's words, which
   // each reader's card words (roll-cards.mjs fromWords), never words in this client's language.
@@ -69,10 +73,12 @@ const rollOnto = async (actor, f) => {
   const roll = await new Roll(f.formula).evaluate()
   if (f.kind === 'heal') {
     // No roll flag: the healing is put on her here, so the card draws no Heal (damage.mjs healOfCard).
-    await postRollCard(actor, roll, 'item-roll', { name: source, sourceKey })
+    const posted = await postRollCard(actor, roll, 'item-roll', { name: source, sourceKey })
+    await diceGlimpse(posted?.id, { timeoutMs: 5000 })
     return applyHeal(actor, roll.total, { source, sourceKey })
   }
   const message = await postRollCard(actor, roll, 'damage', { source, sourceKey }, { roll: { kind: 'damage' } })
+  await diceGlimpse(message?.id, { timeoutMs: 5000 })
   const landed = await applyDamage(actor, { amount: roll.total, physical: false, source, sourceKey })
   // Hers alone: the card is spent. Those near her too: the Game Master's Apply stays, for the others.
   if (landed && message && !f.nearby) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [{ id: actor.id, taken: landed.taken }] })
@@ -163,10 +169,20 @@ export const runFollowUp = async (message, index) => {
   if (!damageOn() || !f || !mayFollow(message, actor) || isFollowDone(message, index) || running.has(key)) return null
   running.add(key)
   try {
-    // One Undo for the follow-up and its cards; undone, its mark goes and its button comes back (chat/undo.mjs).
-    return await withUndo(async () => {
-      const done = await run(actor, f)
-      if (done) await message.setFlag(FLAG_SCOPE, followDoneKey(index), true)
+    // One Undo for the follow-up and its cards, of its own: another follow-up pressed meanwhile waits for it
+    // (chat/undo.mjs withOwnUndo). Undone, its mark goes and its button comes back.
+    return await withOwnUndo(async () => {
+      if (isFollowDone(message, index)) return null
+      // Marked used before it runs, so a press on another client (the roller's and every GM's show the
+      // button) finds it used (Foundry review #10: the mark came after, and both ran); taken back when it
+      // did nothing or failed. Both writes are recorded: undone, the mark goes with what the follow-up did.
+      await message.setFlag(FLAG_SCOPE, followDoneKey(index), true)
+      let done = null
+      try {
+        done = await run(actor, f)
+      } finally {
+        if (!done && game.messages.has(message.id)) await message.unsetFlag(FLAG_SCOPE, followDoneKey(index))
+      }
       return done
     })
   } finally {

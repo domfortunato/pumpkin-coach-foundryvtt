@@ -36,7 +36,7 @@ try {
     return {
       core: ['kit', 'purse', 'weapons', 'armor'].map(k => by[k] ?? 0),
       gifts: aisles.filter(a => /^gift-\d+$/.test(a.id) && a.items.length).length,
-      mine: aisles.find(a => a.id === `market-${tableId}` || a.label?.includes('pantry'))?.items.length ?? 0,
+      mine: aisles.find(a => a.id === `market-${tableId}`)?.items.length ?? 0,
       unpriced: aisles.flatMap(a => a.items).filter(i => !(Number(i.price) >= 0)).length
     }
   }, { market, tableId })
@@ -77,7 +77,7 @@ try {
   const api = await page.evaluate(async ({ id, market, tableId }) => {
     const { marketStock, buy, coinsOf, priceOverrides, setPrice } = await import(market)
     const a = () => game.actors.get(id)
-    const cup = (await marketStock()).find(x => x.id === `market-${tableId}` || x.label?.includes('pantry')).items.find(i => i.name === 'Tin cup')
+    const cup = (await marketStock()).find(x => x.id === `market-${tableId}`).items.find(i => i.name === 'Tin cup')
     const coins0 = coinsOf(a())
     await buy(a(), cup, { free: true })
     await buy(a(), cup, { free: true })

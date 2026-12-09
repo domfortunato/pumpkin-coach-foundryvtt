@@ -16,14 +16,18 @@ import { arrivalData as arrivalOf, stackOnto } from '../give/offer-state.mjs'
 import { serial } from '../serial.mjs'
 import { ensurePartyFolder, partyFolder } from '../dashboard/party.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
-import { canGive, offerFromDrop } from '../give/offer.mjs'
+import { canGive, offerFromDrop, quantityQueue } from '../give/offer.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { DROP_NOTE_FLAG, DROP_NOTE_MAX, PILE_FLAG, PILE_TYPES, claimIdOf, cleanDropNote, dropAllowed, isDroppedPileShape } from './pile-rules.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
-/** The system's own moves post no change-log lines of their own beyond the one asked for (changelog/). */
-const SILENT = { pcSilent: true }
+/**
+ * The system's own moves post no change-log lines of their own beyond the one asked for (changelog/).
+ * A fresh object each time: Foundry writes into the options it is given (an update or an embedded
+ * create sets `parent`, the request `parentUuid`), and one shared object carried them to the next write.
+ */
+const SILENT = () => ({ pcSilent: true })
 
 /** An Item Pile's picture unless one is given: game-icons.net's stack (art/game-icons/CREDITS.md). */
 export const PILE_ICON = `${SYSTEM_PATH}/art/game-icons/stack.svg`
@@ -72,7 +76,7 @@ const reconcilePiles = async canonical => {
   for (const extra of extras) {
     const missing = extra.items.filter(i => !canonical.items.has(i.id)).map(i => i.toObject())
     if (missing.length) {
-      try { await canonical.createEmbeddedDocuments('Item', missing, { keepId: true, ...SILENT }) } catch { /* another client merged them */ }
+      try { await canonical.createEmbeddedDocuments('Item', missing, { keepId: true, ...SILENT() }) } catch { /* another client merged them */ }
     }
     if (!extra.items.every(i => canonical.items.has(i.id))) continue
     try { await extra.delete() } catch { /* another client tidied it */ }
@@ -162,6 +166,9 @@ const inFlight = new Set()
  * now): the switch, before any pile is made, then the Purse's Drop rule (dropAllowed), since the
  * asker's client is not trusted. `owner` is given: the asker was tested as the actor's owner
  * (handlePileDrop), and on a GM's client the item's own isOwner would say nothing of them.
+ * A drop asked for by a player is no part of an Undo the GM's client may be recording in that moment
+ * (`pcUndo`, chat/undo.mjs: it records every write this client makes while one is open; Foundry review
+ * #10), so the GM's Undo of their own card cannot put the thing back on her beside its copy in the pile.
  */
 const moveToDropped = async (actor, itemId, { place = '', claimId = null, by = null } = {}) => {
   if (!pilesEnabled()) return false
@@ -185,13 +192,14 @@ const moveToDropped = async (actor, itemId, { place = '', claimId = null, by = n
     data._id = claimId ?? foundry.utils.randomID()
     const note = cleanDropNote(place)
     if (note) foundry.utils.setProperty(data, `flags.${FLAG_SCOPE}.${DROP_NOTE_FLAG}`, note)
+    const served = by ? { pcUndo: true } : {}
     let landed = false
     try {
-      const created = await pile.createEmbeddedDocuments('Item', [data], { keepId: true, ...SILENT })
+      const created = await pile.createEmbeddedDocuments('Item', [data], { keepId: true, ...SILENT(), ...served })
       landed = (created ?? []).some(d => d.id === data._id)
     } catch { /* the claim was lost: below */ }
     if (!landed) return false
-    await item.delete(by ? { pcBy: by } : {})
+    await item.delete(by ? { pcBy: by, pcUndo: true } : {})
     return true
   } finally {
     inFlight.delete(item.uuid)
@@ -284,7 +292,9 @@ export const refuseNoSource = () => {
  * A thing moved onto a pile the user owns, whole: onto a match by giving's rule (same kind, name and
  * picture, not a creation step's, no uses, no goodie), else as a thing of its own, then taken from
  * where it was (`copy`, or a thing of no actor: left where it is). Arrival strips its "where" note
- * and its creation step.
+ * and its creation step. The pile's stack is read and written in its queue (give/offer.mjs
+ * quantityQueue, as giving's hand-over), so two things moved onto it at once both count (Foundry
+ * review #10).
  */
 export const moveOntoPile = async (item, pile, { copy = false } = {}) => {
   const source = copy ? null : item?.actor
@@ -296,14 +306,15 @@ export const moveOntoPile = async (item, pile, { copy = false } = {}) => {
     return null
   }
   const count = data.type === ITEM_TYPES.gear ? Math.max(1, Number(data.system?.quantity) || 1) : 1
-  const stack = data.type === ITEM_TYPES.gear ? stackOnto(pile.items, data, { scope: FLAG_SCOPE }) : null
-  let landed = null
-  if (stack) {
-    await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + count }, SILENT)
-    landed = stack
-  } else {
-    [landed] = await pile.createEmbeddedDocuments('Item', [data], SILENT)
-  }
+  const landed = await quantityQueue(pile, async () => {
+    const stack = data.type === ITEM_TYPES.gear ? stackOnto(pile.items, data, { scope: FLAG_SCOPE }) : null
+    if (stack) {
+      await stack.update({ 'system.quantity': (Number(stack.system.quantity) || 0) + count }, SILENT())
+      return stack
+    }
+    const [made] = await pile.createEmbeddedDocuments('Item', [data], SILENT())
+    return made ?? null
+  })
   // Taken from her as her own change (her change log tells it); the pile's side is silent.
   if (landed && source) await item.delete()
   return landed ?? null

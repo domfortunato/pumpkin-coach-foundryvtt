@@ -12,3 +12,6 @@ export const serial = (key, job) => {
   tail.then(() => { if (queues.get(key) === tail) queues.delete(key) })
   return next
 }
+
+/** Whether a job under `key` is waiting or running. */
+export const queued = key => queues.has(key)

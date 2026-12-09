@@ -360,15 +360,19 @@ export const watchWithin = (page, { notice: { type = 'warning', key, data = {} }
 }, { type, key, data, dialog, ms: scaled(ms) })
 
 /**
- * Delete every chat message, Actor, world Item, Scene and User a probe made (PROBE_TAG in its name, or in
- * the speaker's name or the flavor for a message: a card with no speaker, such as the dashboard's
- * damage roll, carries the tag only in what it is from). Returns how many went.
+ * Delete every chat message, Combat, Actor, world Item, Scene, RollTable, Macro, Folder and User a probe
+ * made (PROBE_TAG in its name, or in the speaker's name or the flavor for a message: a card with no
+ * speaker, such as the dashboard's damage roll, carries the tag only in what it is from; a combat, which
+ * has no name, when a combatant carries it). Combats go before the actors and scenes they hold, folders
+ * after what was in them (Foundry review #10: the folders, tables, macro and combats were left to each
+ * probe's own cleanup, which a probe that died never ran). Returns how many went.
  */
 export async function sweep (page) {
   return page.evaluate(async (tag) => {
     let n = 0
-    const mine = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)
-    for (const coll of [game.messages, game.actors, game.items, game.scenes, game.users]) {
+    const named = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)
+    const mine = (d) => (d.documentName === 'Combat' ? d.combatants.some(named) : named(d))
+    for (const coll of [game.messages, game.combats, game.actors, game.items, game.scenes, game.tables, game.macros, game.folders, game.users]) {
       // A user still shown as connected is left for a later sweep: Foundry 14.371 keeps a user deleted while
       // connected in its active-user list until it restarts, and every /join after that throws.
       const ids = coll.filter(d => mine(d) && !(coll === game.users && (d.id === game.user.id || d.active))).map(d => d.id)

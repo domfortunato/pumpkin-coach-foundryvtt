@@ -9,7 +9,7 @@ import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { rollFormula } from '../system-fields.mjs'
 import { D20, IMPROVISED, UNARMED, UNARMED_FORMULA, attackOutcome, critFormula, d20Outcome, improvisedFormula, modeButtons } from './attack.mjs'
 import { askAttack, bindTargetFold, readTargets, releaseTargetFold, targetFold } from './attack-window.mjs'
-import { doubles, textBlocks } from './gift-lookup.mjs'
+import { doubles } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
 import { diceUpdate, giftKeys, heartKeys, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
 import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
@@ -17,7 +17,7 @@ import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses, dialogLead } from './theme.mjs'
-import { postRollCard, rollCard, speakerOf, withBadges } from './roll-cards.mjs'
+import { postRollCard, postedCard, rollCard, speakerOf, withBadges } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from './uses-rules.mjs'
 import { plural } from '../i18n.mjs'
@@ -320,12 +320,15 @@ export const postItem = async (actor, item) => {
  * A Gift ability, or a Gift's own words, shown in the chat (the maintainer's ask, 2026-12-04): its
  * kind, name and words, the GM's tables' as they stand now; `text` may carry the tables' marks
  * (rulebook/marks.mjs BOLD, PARA), drawn as paragraphs and bold runs. A public card: no
- * message mode is applied, as an item's card.
+ * message mode is applied, as an item's card. Its facts are kept on the card, the kind by its language
+ * key (`kindKey`), so each reader's client draws it in their own language (roll-cards.mjs; Foundry review
+ * #10: the kind was written in the poster's); `kind`, words already in a language, is kept as given.
  */
-export const postAbility = async (actor, { name, text = '', kind = '' }) => {
+export const postAbility = async (actor, { name, text = '', kindKey = '', kind = '' }) => {
   if (!name) return null
-  const content = await render('ability', { name: String(name), blocks: textBlocks(String(text ?? '')), kind: String(kind ?? '') })
-  return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content })
+  const kindOf = kindKey ? { kindKey: String(kindKey) } : kind ? { kind: String(kind) } : {}
+  const { html, flag } = await postedCard('ability', { name: String(name), text: String(text ?? ''), ...kindOf })
+  return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
 }
 
 /**

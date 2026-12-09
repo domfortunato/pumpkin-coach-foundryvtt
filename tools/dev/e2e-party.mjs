@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-/* global canvas, document, foundry, game, getComputedStyle, ui */
+/* global CONST, canvas, document, foundry, game, getComputedStyle, ui */
 // dev:party: the party at the table (dashboard/party-tools.mjs). The Party page's Place the party on
 // this scene puts a token for everyone in the Party folder on the scene viewed: the Princesses in
 // marching order, then the folder's others, the leader at the middle of the view, each on a cell of
 // its own, a Princess's token linked; pressed again it places nobody and says so; a token taken away is
-// placed again on a free cell, the others left where they are. The Party page's switch letting players
+// placed again on a free cell, the others left where they are, and on a gridless scene on a square no
+// token overlaps. The Party page's switch letting players
 // create Princesses, turned on, turns a logged-in player's sidebar, collapsed on the chat, to the Actors
 // tab with the Party folder unfolded; the Game Master's own sidebar stays where it was, and turning the
-// switch off opens nothing. The switches and Place share one row, what each does its tooltip, upright
-// (the user's ask, 2026-12-09). Counts and ids only.
+// switch off opens nothing; a player's popped-out Actors directory is brought forward in its stead, the
+// sidebar left alone. The switches and Place share one row, what each does its tooltip, upright (the
+// user's ask, 2026-12-09). Counts and ids only.
 import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, sweep, until } from './lib.mjs'
 
 const p = probe('dev:party', { watchdogMs: 300000 })
@@ -143,6 +145,24 @@ try {
     'a token taken away is placed again on a free cell, the others left where they stood', refill && { cells: refill.cells })
   p.check(refill?.notes.at(-1) === refill?.want, 'and it says one was placed and two were there already', refill?.notes)
 
+  // The scene made gridless, the ally's token taken away again and placed: on a square no token overlaps
+  // (Foundry review #10: a gridless grid's offset is the pixel itself, so no cell was ever seen taken).
+  await page.evaluate(async ({ scene, ally }) => {
+    const s = game.scenes.get(scene)
+    await s.deleteEmbeddedDocuments('Token', s.tokens.filter(t => t.actorId === ally).map(t => t.id))
+    await s.update({ 'grid.type': CONST.GRID_TYPES.GRIDLESS })
+  }, setup)
+  await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid && canvas.grid.isGridless && game.scenes.get(sid).tokens.size === 2) || null, setup.scene, { timeout: 15000 })
+  const loose = await clickAndRead('#pc-party-place', ({ scene }) => {
+    const s = game.scenes.get(scene)
+    if (s.tokens.size < 3 || !globalThis.__pcNotes.length) return null
+    const size = s.grid.size
+    const boxes = [...s.tokens].map(t => ({ x: t.x, y: t.y, w: t.width * size, h: t.height * size }))
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+    return { gridless: canvas.grid.isGridless, tokens: boxes.length, overlapping: boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => overlap(a, b))).length }
+  })
+  p.check(loose?.gridless && loose.tokens === 3 && loose.overlapping === 0, 'on a gridless scene, the token placed again overlaps none of those there', loose)
+
   /* ---- Players may create Princesses, turned on: each player's Actors tab, the Party folder unfolded ---- */
   const player = await probeUser(p, page, 'Party Player')
   // The player owns the first Princess, so the Party folder is in their Actors tab.
@@ -174,10 +194,42 @@ try {
   // Turned off, nothing opens.
   await pl.evaluate(parked)
   await flip('true')
-  await until(page, () => game.settings.get('pumpkin-coach', 'player-chargen') === false || null, null, { timeout: 10000 })
-  await pl.waitForTimeout(1500)
+  // The change reached the player's Foundry (its onChange runs there as it lands), then a scaled moment
+  // for a sidebar that should not move (Foundry review #10: an unscaled sleep stood before this read).
+  const offThere = await until(pl, () => game.settings.get('pumpkin-coach', 'player-chargen') === false || null, null, { timeout: 10000 })
+  await pl.evaluate(() => globalThis.__pcSleep(1000))
   const off = await pl.evaluate(() => ({ tab: ui.sidebar.tabGroups.primary, expanded: ui.sidebar.expanded }))
-  p.check(off.tab === 'chat' && !off.expanded, 'turned off, the player is left where they are', off)
+  p.check(offThere && off.tab === 'chat' && !off.expanded, 'turned off, the player is left where they are', { ...off, reached: Boolean(offThere) })
+
+  // The player's Actors directory popped out, under her sheet: turned on, that window comes forward
+  // with the Party folder unfolded, and the sidebar is left on the chat (Foundry review #10: core's
+  // activate on the sidebar's directory never raised its popout).
+  await pl.evaluate(async (id) => {
+    ui.sidebar.changeTab('chat', 'primary')
+    ui.sidebar.collapse()
+    await ui.actors.renderPopout()
+    await game.actors.get(id).sheet.render({ force: true })
+  }, ids[0])
+  const covered = await until(pl, (id) => {
+    const sheet = game.actors.get(id).sheet
+    return (ui.actors.popout?.rendered && sheet.rendered && ui.activeWindow === sheet) || null
+  }, ids[0], { timeout: 10000 })
+  await flip('false')
+  const raised = await until(pl, (folder) => {
+    const pop = ui.actors.popout
+    if (!pop?.rendered || ui.activeWindow !== pop) return null
+    const uuid = game.folders.get(folder)?.uuid
+    const el = pop.element?.querySelector(`.directory-item.folder[data-uuid="${uuid}"]`)
+    if (!el?.classList.contains('expanded')) return null
+    return { tab: ui.sidebar.tabGroups.primary, expanded: ui.sidebar.expanded, folderOpen: true }
+  }, setup.folder, { timeout: 15000 }).catch(() => null)
+  p.check(covered && raised?.folderOpen && raised.tab === 'chat' && !raised.expanded, "with the player's Actors directory popped out, turned on brings that window forward with the Party folder unfolded, the sidebar left on the chat", { covered: Boolean(covered), raised })
+  await flip('true')
+  await until(pl, () => game.settings.get('pumpkin-coach', 'player-chargen') === false || null, null, { timeout: 10000 })
+  await pl.evaluate(async (id) => {
+    await game.actors.get(id).sheet.close()
+    await ui.actors.popout?.close()
+  }, ids[0])
 } catch (err) {
   await p.threw(err)
 }
