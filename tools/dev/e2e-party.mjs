@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/* global canvas, document, foundry, game, ui */
+// dev:party: the party at the table (dashboard/party-tools.mjs). The Party page's Place the party on
+// this scene puts a token for everyone in the Party folder on the scene viewed: the Princesses in
+// marching order, then the folder's others, the leader at the middle of the view, each on a cell of
+// its own, a Princess's token linked; pressed again it places nobody and says so; a token taken away is
+// placed again on a free cell, the others left where they are. The Party page's switch letting players
+// create Princesses, turned on, turns a logged-in player's sidebar, collapsed on the chat, to the Actors
+// tab with the Party folder unfolded; the Game Master's own sidebar stays where it was, and turning the
+// switch off opens nothing. Counts and ids only.
+import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, sweep, until } from './lib.mjs'
+
+const p = probe('dev:party', { watchdogMs: 300000 })
+try {
+  const page = await p.gmPage()
+  p.cleanup(() => sweep(page))
+
+  // Two Princesses and an ally in the Party folder; others made by earlier probes moved out while this runs.
+  const ids = [await rolledPrincess(p, page, 'party first'), await rolledPrincess(p, page, 'party second')]
+  if (ids.some(id => !id)) throw new Error('the generator made no Princesses for the party')
+  const setup = await page.evaluate(async ({ ids, tag }) => {
+    let folder = game.folders.find(x => x.type === 'Actor' && x.getFlag('pumpkin-coach', 'party'))
+    const made = !folder
+    folder ??= await foundry.documents.Folder.create({ name: 'Party', type: 'Actor', flags: { 'pumpkin-coach': { party: true } } })
+    const others = folder.contents.filter(a => !ids.includes(a.id)).map(a => a.id)
+    if (others.length) await foundry.documents.Actor.updateDocuments(others.map(id => ({ _id: id, folder: null })))
+    await foundry.documents.Actor.updateDocuments(ids.map(id => ({ _id: id, folder: folder.id })))
+    const ally = await foundry.documents.Actor.create({ name: `${tag} Teapot Knight`, type: 'npc', folder: folder.id })
+    const scene = await foundry.documents.Scene.create({ name: `${tag} pantry`, width: 1600, height: 1200, tokenVision: false })
+    return { folderId: made ? folder.id : null, folder: folder.id, others, ally: ally.id, scene: scene.id, kept: canvas.scene?.id ?? null }
+  }, { ids, tag: PROBE_TAG })
+  p.cleanup(() => page.evaluate(async ({ folderId, folder, others, ally, scene, kept }) => {
+    if (canvas.scene?.id === scene) {
+      const back = kept ? game.scenes.get(kept) : null
+      if (back) await back.view()
+    }
+    await game.scenes.get(scene)?.delete()
+    await game.actors.get(ally)?.delete()
+    const back = others.filter(id => game.actors.get(id)).map(id => ({ _id: id, folder }))
+    if (back.length) await foundry.documents.Actor.updateDocuments(back)
+    if (folderId) await game.folders.get(folderId)?.delete()
+  }, setup))
+  // The second Princess leads.
+  await forceSetting(p, page, 'party-marching-order', [ids[1], ids[0]])
+  await page.evaluate(async (sid) => {
+    await game.scenes.get(sid).view()
+    // Every notice this page shows, for the checks to read.
+    globalThis.__pcNotes = []
+    for (const kind of ['info', 'warn']) {
+      const was = ui.notifications[kind].bind(ui.notifications)
+      ui.notifications[kind] = (message, options) => {
+        globalThis.__pcNotes.push(options?.localize ? game.i18n.localize(message) : String(message))
+        return was(message, options)
+      }
+    }
+  }, setup.scene)
+  await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid) || null, setup.scene, { timeout: 15000 })
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  p.cleanup(() => page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-dashboard')?.close()))
+  const button = await until(page, () => {
+    const place = document.querySelector('#pumpkin-coach-dashboard #pc-party-place')
+    return place ? { label: place.textContent.trim(), hint: place.closest('.pc-party-session')?.querySelector('.pc-hint')?.textContent.trim() ?? '' } : null
+  }, null, { timeout: 15000 })
+  p.check(button?.label === 'Place the party on this scene' && button.hint.length > 0, 'the Party page has the Place button, what it does beside it', button)
+
+  /* ---- Place the party on this scene ---- */
+  const clickAndRead = async (selector, ready) => {
+    await page.evaluate(() => { globalThis.__pcNotes.length = 0 })
+    await page.locator(selector).click()
+    return until(page, ready, setup, { timeout: 15000 })
+  }
+  const order = [ids[1], ids[0], setup.ally]
+  const placed = await clickAndRead('#pc-party-place', ({ scene }) => {
+    const s = game.scenes.get(scene)
+    if (s.tokens.size < 3 || !globalThis.__pcNotes.length) return null
+    const middle = canvas.grid.getTopLeftPoint(canvas.stage.pivot)
+    const tokens = [...s.tokens]
+    return {
+      actors: tokens.map(t => t.actorId),
+      cells: tokens.map(t => `${t.x},${t.y}`),
+      linked: tokens.filter(t => t.actor?.type === 'character').every(t => t.actorLink),
+      middle: `${middle.x},${middle.y}`,
+      at: Object.fromEntries(tokens.map(t => [t.actorId, `${t.x},${t.y}`])),
+      notes: [...globalThis.__pcNotes],
+      want: game.i18n.format('PUMPKINCOACH.Dashboard.Party.Placed.other', { n: 3, scene: s.name })
+    }
+  })
+  p.check(placed && order.every(id => placed.actors.includes(id)) && placed.actors.length === 3, 'Place puts a token for everyone in the Party folder, the ally too, on the scene viewed', placed?.actors)
+  p.check(placed?.at[ids[1]] === placed?.middle, 'the marching leader stands at the middle of the view', placed && { leader: placed.at[ids[1]], middle: placed.middle })
+  p.check(placed && new Set(placed.cells).size === 3 && placed.linked, "each on a cell of its own, a Princess's token linked to her", placed && { cells: placed.cells, linked: placed.linked })
+  p.check(placed?.notes.at(-1) === placed?.want, 'and it says how many it placed, and where', placed?.notes)
+
+  const again = await clickAndRead('#pc-party-place', ({ scene }) => {
+    if (!globalThis.__pcNotes.length) return null
+    const s = game.scenes.get(scene)
+    return { tokens: s.tokens.size, notes: [...globalThis.__pcNotes], want: game.i18n.format('PUMPKINCOACH.Dashboard.Party.PlaceAllThere', { scene: s.name }) }
+  })
+  p.check(again?.tokens === 3 && again.notes.at(-1) === again.want, 'pressed again, it places nobody and says everyone is there already', again)
+
+  // The ally's token taken away: placed again, on a free cell, the Princesses left where they stood.
+  await page.evaluate(async ({ scene, ally }) => {
+    const s = game.scenes.get(scene)
+    await s.deleteEmbeddedDocuments('Token', s.tokens.filter(t => t.actorId === ally).map(t => t.id))
+  }, setup)
+  const refill = await clickAndRead('#pc-party-place', ({ scene }) => {
+    const s = game.scenes.get(scene)
+    if (s.tokens.size < 3 || !globalThis.__pcNotes.length) return null
+    const tokens = [...s.tokens]
+    return {
+      cells: tokens.map(t => `${t.x},${t.y}`),
+      at: Object.fromEntries(tokens.map(t => [t.actorId, `${t.x},${t.y}`])),
+      notes: [...globalThis.__pcNotes],
+      want: [game.i18n.format('PUMPKINCOACH.Dashboard.Party.Placed.one', { n: 1, scene: s.name }), game.i18n.format('PUMPKINCOACH.Dashboard.Party.PlacedThere.other', { n: 2 })].join(' ')
+    }
+  })
+  p.check(refill && new Set(refill.cells).size === 3 && refill.at[ids[0]] === placed?.at[ids[0]] && refill.at[ids[1]] === placed?.at[ids[1]],
+    'a token taken away is placed again on a free cell, the others left where they stood', refill && { cells: refill.cells })
+  p.check(refill?.notes.at(-1) === refill?.want, 'and it says one was placed and two were there already', refill?.notes)
+
+  /* ---- Players may create Princesses, turned on: each player's Actors tab, the Party folder unfolded ---- */
+  await forceSetting(p, page, 'chargen', true)
+  await forceSetting(p, page, 'player-chargen', false)
+  const player = await probeUser(p, page, 'Party Player')
+  // The player owns the first Princess, so the Party folder is in their Actors tab.
+  await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 3 }), { id: ids[0], user: player.id })
+  const pl = await p.pageAs(player.name)
+  const parked = () => {
+    ui.sidebar.changeTab('chat', 'primary')
+    ui.sidebar.collapse()
+  }
+  await pl.evaluate(parked)
+  await page.evaluate(() => ui.sidebar.changeTab('chat', 'primary'))
+  const before = await until(pl, () => (ui.sidebar.tabGroups.primary === 'chat' && !ui.sidebar.expanded) ? true : null, null, { timeout: 10000 })
+  const flip = (pressed) => until(page, (was) => {
+    const b = document.querySelector('#pumpkin-coach-dashboard #pc-party-chargen')
+    if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
+    b.click()
+    return true
+  }, pressed, { timeout: 10000 })
+  await flip('false')
+  const opened = await until(pl, (folder) => {
+    if (ui.sidebar.tabGroups.primary !== 'actors' || !ui.sidebar.expanded) return null
+    const uuid = game.folders.get(folder)?.uuid
+    const el = ui.actors.element?.querySelector(`.directory-item.folder[data-uuid="${uuid}"]`)
+    return el ? { tab: ui.sidebar.tabGroups.primary, expanded: ui.sidebar.expanded, folderOpen: el.classList.contains('expanded'), recorded: game.folders._expanded[uuid] === true } : null
+  }, setup.folder, { timeout: 15000 }).catch(() => null)
+  p.check(before && opened?.folderOpen && opened.recorded, "turned on, the player's sidebar, collapsed on the chat, turns to the Actors tab with the Party folder unfolded", opened)
+  const gmTab = await page.evaluate(() => ui.sidebar.tabGroups.primary)
+  p.check(gmTab === 'chat', "the Game Master's own sidebar stays where it was", gmTab)
+  // Turned off, nothing opens.
+  await pl.evaluate(parked)
+  await flip('true')
+  await until(page, () => game.settings.get('pumpkin-coach', 'player-chargen') === false || null, null, { timeout: 10000 })
+  await pl.waitForTimeout(1500)
+  const off = await pl.evaluate(() => ({ tab: ui.sidebar.tabGroups.primary, expanded: ui.sidebar.expanded }))
+  p.check(off.tab === 'chat' && !off.expanded, 'turned off, the player is left where they are', off)
+} catch (err) {
+  await p.threw(err)
+}
+await p.finish()

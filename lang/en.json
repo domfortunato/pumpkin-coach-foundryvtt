@@ -21,7 +21,7 @@
       "Chargen": "Create a Princess",
       "ChargenHint": "The Create a Princess button at the foot of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
       "PlayerChargen": "Players may create Princesses",
-      "PlayerChargenHint": "Shows the button to players too. Each player then rolls and owns their own Princess. A player whose role may not create actors has their Princess made by your Foundry, so a Game Master must be logged in. It also lets a player turn on creation mode on the sheet of a Princess they own. The dashboard's Party page switches it too.",
+      "PlayerChargenHint": "Shows the button to players too. Each player then rolls and owns their own Princess. A player whose role may not create actors has their Princess made by your Foundry, so a Game Master must be logged in. It also lets a player turn on creation mode on the sheet of a Princess they own. Turning it on opens the Actors tab of every player logged in, with the Party folder unfolded. The dashboard's Party page switches it too.",
       "SheetTooltips": "Tooltips on the Princess sheet",
       "SheetTooltipsHint": "Rest on a heading or a control of Pumpkin Coach's sheet to read what it is for. Off takes those notes away; the labels on its icon buttons stay. Yours only.",
       "SheetPopout": "The Princess sheet in a window of its own",
@@ -863,7 +863,20 @@
         "PlayerChargenOn": "Players create Princesses: On",
         "PlayerChargenOff": "Players create Princesses: Off",
         "PlayerChargenTipOn": "On: players have Create a Princess at the foot of their Actors tab. Each player owns the Princess they make. A player whose role may not create actors needs a Game Master logged in.",
-        "PlayerChargenTipOff": "Off: only Game Masters create Princesses.",
+        "PlayerChargenTipOff": "Off: only Game Masters create Princesses. Turning it on opens the Actors tab of every player logged in, with the Party folder unfolded.",
+        "Place": "Place the party on this scene",
+        "PlaceTip": "A token for everyone in the Party folder, the Princesses in marching order, around the middle of the scene you are viewing. Anyone already on it stays where they are, and no token lands on another.",
+        "PlaceNoScene": "View a scene first: the party is placed on the scene you are viewing.",
+        "PlaceNoParty": "There is no one in the Party folder to place.",
+        "PlaceAllThere": "Everyone in the Party folder is on {scene} already.",
+        "Placed": {
+          "one": "Placed {n} token on {scene}.",
+          "other": "Placed {n} tokens on {scene}."
+        },
+        "PlacedThere": {
+          "one": "{n} was there already.",
+          "other": "{n} were there already."
+        },
         "FolderReminder": "Only Princesses in the {folder} folder appear here. Drag a Princess's actor into it in the Actors sidebar.",
         "MakeFolder": {
           "one": "Make the Party folder, with the Princess who has a player",

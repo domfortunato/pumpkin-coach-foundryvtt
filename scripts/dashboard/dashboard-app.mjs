@@ -31,6 +31,7 @@ import { postCurse } from '../sheet/curses.mjs'
 import { dashboardTheme } from '../sheet/theme.mjs'
 import { THEMES } from '../system-fields.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
+import { placeParty } from './party-tools.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -84,6 +85,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       fileParty: Dashboard.#onFileParty,
       selfCare: Dashboard.#onSelfCare,
       playerChargen: Dashboard.#onPlayerChargen,
+      placeParty: Dashboard.#onPlaceParty,
       postCurse: Dashboard.#onPostCurse,
       rollDamage: Dashboard.#onRollDamage
     }
@@ -432,6 +434,11 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   static async #onPlayerChargen (_event, target) {
     await this.#whileDisabled(target, () => this.party.togglePlayerChargen())
+  }
+
+  /** A token for everyone in the Party folder on the scene this GM is viewing (party-tools.mjs). */
+  static async #onPlaceParty (_event, target) {
+    await this.#whileDisabled(target, () => placeParty())
   }
 
   /** A curse chip on the Party page: the curse shown in the chat (the user's ask, 2026-12-05; sheet/curses.mjs). */

@@ -1,0 +1,102 @@
+/* global canvas, game, ui */
+/**
+ * Two of the dashboard's Party page's helpers for the table (the user's asks, 2026-12-09; docs/design.md,
+ * The party at the table): a player's Actors tab opened, the Party folder unfolded, when the Game Master
+ * lets players create Princesses; and the Place button's token for everyone in the Party folder on the
+ * scene viewed.
+ */
+import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
+import { plural } from '../i18n.mjs'
+import { freeCells, toPlace } from './cluster.mjs'
+import { marchingOrder, partyFolder } from './party.mjs'
+
+const F = (k, d) => game.i18n.format(k, d)
+
+/**
+ * A player's Foundry when the Game Master lets players create Princesses (the user's ask, 2026-12-09:
+ * the player-chargen setting turned on, from the Party page's switch or the settings, opens every
+ * player's Actors tab with the Party folder unfolded, so Create a Princess and the party are in sight).
+ * A world setting's change reaches every connected client, so each player's Foundry does it for itself:
+ * no message passes between clients. The Actors tab is opened with core's own SidebarTab#activate (a
+ * collapsed sidebar expanded, a popped-out directory brought forward). Core has no call to unfold a
+ * folder: its own toggle records the folder in `game.folders._expanded`, which the directory draws from,
+ * so the Party folder and any folder above it are recorded there and the directory drawn again. A Game
+ * Master's Foundry is left alone, and so is everyone's while Create a Princess is off.
+ */
+export const openActorsForPlayer = on => {
+  if (!on || game.user.isGM || !game.settings.get(SYSTEM_ID, SETTINGS.chargen) || !ui.actors) return false
+  const folder = partyFolder()
+  if (folder) {
+    for (const f of [...(folder.ancestors ?? []), folder]) game.folders._expanded[f.uuid] = true
+    ui.actors.render()
+  }
+  ui.actors.activate()
+  return true
+}
+
+/** Everyone in the Party folder, in the order placed: the Princesses in marching order, then the others by name. */
+export const partyToPlace = () => {
+  const folder = partyFolder()
+  if (!folder) return []
+  const others = folder.contents.filter(a => a.type !== 'character')
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), game.i18n.lang))
+  return [...marchingOrder(), ...others]
+}
+
+/**
+ * A token for everyone in the Party folder on the scene this GM is viewing, as Air Bladder's encounter
+ * roller places its monsters (encounters.js spawnTokens): each actor's own token
+ * (`Actor#getTokenDocument`, so a linked Princess's token stays linked), in a cluster round the middle
+ * of the view, on the level viewed. Anyone with a token on the scene already is left where they are,
+ * and no token lands on a cell another stands on. One create for them all.
+ * @returns {Promise<{placed: number, there: number}|null>}
+ */
+export const placeParty = async () => {
+  if (!game.user.isGM) return null
+  const scene = canvas?.ready ? canvas.scene : null
+  if (!scene) {
+    ui.notifications.warn('PUMPKINCOACH.Dashboard.Party.PlaceNoScene', { localize: true })
+    return null
+  }
+  const everyone = partyToPlace()
+  if (!everyone.length) {
+    ui.notifications.warn('PUMPKINCOACH.Dashboard.Party.PlaceNoParty', { localize: true })
+    return null
+  }
+  const placing = toPlace(everyone, scene.tokens.map(t => t.actorId))
+  const there = everyone.length - placing.length
+  if (!placing.length) {
+    ui.notifications.info(F('PUMPKINCOACH.Dashboard.Party.PlaceAllThere', { scene: scene.navName || scene.name }))
+    return { placed: 0, there }
+  }
+  const size = scene.grid.size
+  const middle = canvas.stage.pivot
+  const cellOf = point => {
+    const { i, j } = canvas.grid.getOffset(point)
+    return `${i},${j}`
+  }
+  const pointOf = ([dx, dy]) => canvas.grid.getTopLeftPoint({ x: middle.x + dx * size, y: middle.y + dy * size })
+  const taken = new Set(scene.tokens.map(t => cellOf({ x: t.x + 1, y: t.y + 1 })))
+  const cells = freeCells(placing.length, cell => taken.has(cellOf(pointOf(cell))))
+  // Core's own drop sets the level viewed and its floor (Air Bladder's review #34): without them a token
+  // on a scene of several levels goes to the first.
+  const level = canvas.level ?? null
+  const docs = []
+  for (const [n, actor] of placing.entries()) {
+    const at = pointOf(cells[n] ?? cells.at(-1) ?? [0, 0])
+    const token = await actor.getTokenDocument({
+      x: at.x,
+      y: at.y,
+      ...(level?.id ? { level: level.id } : {}),
+      ...(Number.isFinite(level?.elevation?.base) ? { elevation: level.elevation.base } : {})
+    }, { parent: scene })
+    docs.push(token.toObject())
+  }
+  await scene.createEmbeddedDocuments('Token', docs)
+  const name = scene.navName || scene.name
+  ui.notifications.info([
+    plural('PUMPKINCOACH.Dashboard.Party.Placed', docs.length, { scene: name }),
+    there ? plural('PUMPKINCOACH.Dashboard.Party.PlacedThere', there) : ''
+  ].filter(Boolean).join(' '))
+  return { placed: docs.length, there }
+}

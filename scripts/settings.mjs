@@ -27,6 +27,7 @@ import { levelChoices } from './chargen/level-fields.mjs'
 import { THEMES } from './system-fields.mjs'
 import { VIRTUE_DICE } from './chargen/rules.mjs'
 import { indexSettingMenus, registerSettingMenus } from './settings-menus.mjs'
+import { openActorsForPlayer } from './dashboard/party-tools.mjs'
 
 /**
  * The submenus of Configure Settings, in the order of their buttons, each with its settings in the
@@ -131,7 +132,15 @@ export const registerSettings = () => {
   // The generator (chargen/create.mjs): its switch, and whether players may use it.
   // Both read by the dashboard's Party page too, whose switch sets player-chargen (dashboard/party.mjs).
   toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: () => { redrawFeature(); refreshParty() } })
-  toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', { initial: false, onChange: () => { redrawFeature(); refreshParty() } })
+  // Turned on, each player's Foundry opens its Actors tab with the Party folder unfolded (dashboard/party-tools.mjs).
+  toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', {
+    initial: false,
+    onChange: on => {
+      redrawFeature()
+      refreshParty()
+      openActorsForPlayer(on)
+    }
+  })
   // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
   for (const source of Object.values(SOURCES)) {
     game.settings.register(SYSTEM_ID, source.settings.pdf, {

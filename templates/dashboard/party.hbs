@@ -26,6 +26,14 @@
     <span class="pc-hint">{{#if playerChargen.on}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOn"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff"}}{{/if}}</span>
   </div>
   {{/if}}
+  {{#if tools}}
+  {{!-- A token for everyone in the Party folder, placed on the scene viewed (the user's ask, 2026-12-09;
+        scripts/dashboard/party-tools.mjs placeParty). --}}
+  <div class="pc-party-session">
+    <button type="button" id="pc-party-place" class="pc-button" data-action="placeParty"><i class="fa-solid fa-map-location-dot" inert></i> {{localize "PUMPKINCOACH.Dashboard.Party.Place"}}</button>
+    <span class="pc-hint">{{localize "PUMPKINCOACH.Dashboard.Party.PlaceTip"}}</span>
+  </div>
+  {{/if}}
   {{#if rows.length}}
   <div class="pc-party-bulk" role="toolbar" aria-label="{{localize 'PUMPKINCOACH.Dashboard.Party.BulkLabel'}}">
     <span class="pc-label">{{localize "PUMPKINCOACH.Dashboard.Party.BulkLabel"}}</span>

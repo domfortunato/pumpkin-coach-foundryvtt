@@ -193,7 +193,9 @@ export const partyContext = (picks, ailment) => {
     selfCare: { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() },
     // Whether players create Princesses (togglePlayerChargen), for a GM who may write settings, while
     // the generator is on (the chargen setting).
-    playerChargen: { can: game.user.isGM && mayWriteWorld() && chargenOn(), on: playersCreate() }
+    playerChargen: { can: game.user.isGM && mayWriteWorld() && chargenOn(), on: playersCreate() },
+    // The party placed on the scene viewed (party-tools.mjs placeParty).
+    tools: game.user.isGM
   }
 }
 

@@ -1154,7 +1154,26 @@ change and the content policy, which every note here assumes ("see Content polic
   tip and label "Hurt: 3 of 6 Heart Points" (`isHurt` in `rows.mjs`, below her most; nothing at her
   most). **A Gift's cell has the Gift's introduction as its tip** (the user's ask, 2026-12-08;
   `giftTip`), the words the Gift picker's panel shows, from the GM's Gifts table: a Gift not built from
-  the books has none. Air Bladder's party sheet has no tip on its background column, so this is new. The bulk buttons (the
+  the books has none. Air Bladder's party sheet has no tip on its background column, so this is new.
+  **Players may create Princesses, turned on, opens each player's Actors tab with the Party folder
+  unfolded** (the user's ask, 2026-12-09: this is how they start a session's creation; a separate
+  button to open the tab was built and then dropped at their word: no other button). The
+  player-chargen setting's onChange runs on every connected client, so each player's Foundry does it
+  for itself, from the Party page's switch or the settings alike (`openActorsForPlayer`,
+  party-tools.mjs): core's `SidebarTab#activate` (a collapsed sidebar expanded, a popped-out directory
+  brought forward), and the Party folder and any folder above it recorded in `game.folders._expanded`
+  before the directory draws again. That record is core's own state with an underscore, used on
+  purpose: core has no call to unfold a folder, and its own toggle writes the same record. A GM's
+  Foundry is left alone, as is everyone's while Create a Princess is off; turned off, nothing opens.
+  **Place the party on this scene** (the user's ask, 2026-12-09; `placeParty`): a token for everyone
+  in the Party folder, the Princesses in marching order and then the folder's others by name, on the
+  scene the GM is viewing, as Air Bladder's encounter roller places its monsters (`spawnTokens`,
+  `clusterOffset`, ported into `cluster.mjs`): each actor's own token from `Actor#getTokenDocument`
+  (so a Princess's stays linked to her, nothing forced as the encounters force unlinked neutral
+  copies), in a cluster round the middle of the view, on the level viewed and its floor, in one create.
+  Anyone with a token on the scene already is left where they stand, and, one change from Air
+  Bladder's, a cell another token stands on is passed over (`freeCells`). The notice says how many were
+  placed and how many were there. `dev:party` checks both. The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
   Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
