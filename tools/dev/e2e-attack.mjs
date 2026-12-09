@@ -40,12 +40,14 @@ try {
     await reset(a, 0)
     await reset(b, 2)
     const die = (diceSize) => ({ diceNum: 1, diceSize, diceBonus: '' })
-    const [pin, tonic] = await game.actors.get(a).createEmbeddedDocuments('Item', [
+    const created = await game.actors.get(a).createEmbeddedDocuments('Item', [
       { name: `${tag} rolling pin`, type: 'item', sort: -100000, system: { roll: die('d6') } },
       { name: `${tag} tonic`, type: 'item', system: { roll: die('d4') }, flags: { 'pumpkin-coach': { uses: { max: 3 } } } }
     ], { pcSilent: true })
+    // Found by name: the server may answer a create of several in another order than asked.
+    const named = (name) => created.find(i => i.name === `${tag} ${name}`)?.id ?? null
     const w = await CONFIG.Actor.documentClass.create({ name: `${tag} whisk`, type: 'npc', system: { save: { value: 16 }, hp: { value: 30, max: 30 }, armor: { value: 1 } } })
-    return { pin: pin.id, tonic: tonic.id, w: w.id }
+    return { pin: named('rolling pin'), tonic: named('tonic'), w: w.id }
   }, { a, b, tag: PROBE_TAG })
   p.cleanup(() => page.evaluate((w) => game.actors.get(w)?.delete(), made.w))
   const hpOf = (pg, value) => pg.evaluate((value) => {

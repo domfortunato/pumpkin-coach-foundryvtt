@@ -772,10 +772,13 @@ try {
     a1.updateSource({ 'ownership.default': O.LIMITED })
     const oldSpellingLeaks = new Actor({ name: 'Teekanne Measure Two', type: 'npc' }).ownership.default === O.LIMITED
     a1.updateSource({ 'ownership.default': O.NONE })
-    const [kept, npc] = await Actor.createDocuments([
+    const both = await Actor.createDocuments([
       { name: `${tag} Teekanne Hostile`, type: 'character', prototypeToken: { disposition: T.HOSTILE, displayName: D.HOVER, sight: { enabled: false } }, ownership: { default: O.NONE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
       { name: `${tag} Teekanne NPC`, type: 'npc' }
     ], { renderSheet: false })
+    // Found by name: the server may answer a create of several in another order than asked.
+    const kept = both.find(x => x.name === `${tag} Teekanne Hostile`) ?? null
+    const npc = both.find(x => x.name === `${tag} Teekanne NPC`) ?? null
     const pile = await Actor.create({ name: `${tag} Teekanne Pile`, type: 'pile' }, { renderSheet: false })
     const after = await Actor.create({ name: `${tag} Teekanne NPC After`, type: 'npc' }, { renderSheet: false })
     const of = a => (a
