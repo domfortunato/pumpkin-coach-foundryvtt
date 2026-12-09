@@ -287,9 +287,11 @@ change and the content policy, which every note here assumes ("see Content polic
   Bladder's measurement, its actor.js): core's `DocumentOwnershipField` hands every document made
   without ownership one shared object, its initial, and a write through it (the dotted path, a whole
   object, `ForcedReplacement`) changed the starting ownership of every actor made after it in the
-  session. On 14.371 it no longer does (dev:chargen measures it each run, in memory, and notes the
-  answer), but replacing is right on every build. The pile's Limited was written through
-  `updateSource` until 2026-12-09 (`ownershipDefault` in `system-fields.mjs`). **A rename carries its tokens** (Air Bladder's rule, ported whole, for every
+  session. It still does on 14.368 to 14.370 and no longer does on 14.371 (dev:chargen measures it
+  each run, in memory, and notes the answer; the fleet, 2026-12-09), so replacing is right on every
+  build. The pile's Limited was written through `updateSource` until 2026-12-09, so on the older
+  builds a hand-made pile left every later actor of the session Limited (`ownershipDefault` in
+  `system-fields.mjs`). **A rename carries its tokens** (Air Bladder's rule, ported whole, for every
   actor; the maintainer's ask, 2026-12-09): core copies an actor's name onto a token only while the
   token has none, so a rename left every token on its old name, and a Princess named in creation
   mode after core's Create Actor kept a prototype token called "Princess". `_preUpdate`, on a name's

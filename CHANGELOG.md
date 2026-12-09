@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-09)
 
 **New**
 
@@ -10,6 +10,10 @@
 - A long name wraps onto more lines under its token.
 - Create a Princess, the Marketplace and Tables from your rulebook are at the top of their sidebar tabs.
 - The level on the Princess sheet is larger.
+
+**Fixes**
+
+- On Foundry 14.370 and older, making an Item Pile by hand no longer leaves the next actors you make visible to every player.
 
 ## 1.0.0 (2026-12-08)
 

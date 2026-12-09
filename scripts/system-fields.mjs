@@ -325,7 +325,7 @@ export const princessTokenDefaults = (data, overrides, values) => {
  * names a default of its own (a duplicate, or a maker that says). A new object, never a change to the
  * one the document holds: Air Bladder measured core handing every document made without ownership the
  * same object, its field's initial, so a write into it changed every document made after it in the
- * session (14.371 no longer does; docs/design.md, the Documents entry). `current` is the document's own.
+ * session (14.368 to 14.370 still do, 14.371 not; docs/design.md, the Documents entry). `current` is the document's own.
  */
 export const ownershipDefault = (data, current, level) =>
   data?.ownership?.default === undefined ? { ...(current ?? {}), default: level } : null

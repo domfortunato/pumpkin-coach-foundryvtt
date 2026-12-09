@@ -58,8 +58,8 @@ export class PumpkinActor extends foundry.documents.Actor {
    * Every player's level, set when the creation data names none, by replacing the ownership object
    * rather than writing into it (system-fields.mjs ownershipDefault): Air Bladder measured a write
    * through `updateSource` changing core's shared initial, so every actor made after it in the session
-   * started at the level (its actor.js). 14.371 no longer shares it (dev:chargen notes it), but
-   * replacing is right on every build (docs/design.md, the Documents entry). Last, after every
+   * started at the level (its actor.js). 14.368 to 14.370 still share it and 14.371 does not
+   * (dev:chargen notes it), so replacing is right on every build (docs/design.md, the Documents entry). Last, after every
    * `updateSource` of `_preCreate`. The server adds the maker's own Owner after this.
    */
   #defaultOwnership (data, level) {
