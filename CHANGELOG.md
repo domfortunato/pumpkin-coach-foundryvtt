@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+
+- A long token name breaks after the word that joins a Princess's name to her realm, so her realm stays on one line, and no last word stands alone.
+
 ## 1.1.0 (2026-12-09)
 
 **New**

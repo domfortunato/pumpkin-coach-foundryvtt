@@ -5,8 +5,9 @@
 // placed token still on the former name, linked or unlinked; a token named on purpose keeps its name; an
 // unlinked token renamed through its own actor follows alone, the actor it came from untouched; a player
 // renaming their own Princess renames her token with no Game Master's hand. A Princess's placed token
-// shows her name to everyone and can see. A long name wraps onto more lines under its token. Counts,
-// names and ids only.
+// shows her name to everyone and can see. A long name wraps onto more lines under its token, a
+// Princess's broken after the joiner, so her realm stands on a line of its own (canvas/name-lines.mjs).
+// Counts, names and ids only.
 import { PROBE_TAG, probe, probeUser, sweep, until } from './lib.mjs'
 
 const p = probe('dev:tokens', { watchdogMs: 300000 })
@@ -31,7 +32,9 @@ try {
       at(princess, 400, 200, { name: `${tag} The Teapot` }),
       at(npc, 600, 200),
       at(tall, 400, 600),
-      at(short, 800, 600)
+      at(short, 800, 600),
+      // A Princess-shaped name too wide for one line, on a token of its own name.
+      at(short, 1200, 600, { name: 'Princess Fig of Pantry Shelf' })
     ])
     const kept = canvas.scene?.id ?? null
     await scene.view()
@@ -45,8 +48,8 @@ try {
     await game.scenes.get(scene)?.delete()
     for (const id of [princess, npc, tall, short]) await game.actors.get(id)?.delete()
   }, setup))
-  await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid && canvas.tokens.placeables.length === 5) || null, setup.scene, { timeout: 15000 })
-  const [mine, teapot, spoon, tallId, shortId] = setup.tokens
+  await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid && canvas.tokens.placeables.length === 6) || null, setup.scene, { timeout: 15000 })
+  const [mine, teapot, spoon, tallId, shortId, figId] = setup.tokens
 
   // Her placed token, from her prototype: her name shown to everyone, and sight.
   const placed = await page.evaluate(({ scene, mine }) => {
@@ -99,10 +102,11 @@ try {
   p.check(byPlayer === true && Boolean(followed), "a player renaming their own Princess renames her token with no Game Master's hand", { byPlayer, followed })
 
   // A long name wraps under its token: the system's Token class turns core's wrapping on.
-  const wrap = await page.evaluate(({ tallId, shortId }) => {
+  const wrap = await page.evaluate(({ tallId, shortId, figId }) => {
     const long = canvas.tokens.get(tallId)
     const short = canvas.tokens.get(shortId)
     return {
+      fig: canvas.tokens.get(figId)?.nameplate?.text ?? null,
       cls: CONFIG.Token.objectClass.name,
       core: CONFIG.Token.objectClass.prototype instanceof foundry.canvas.placeables.Token,
       wrap: long?.nameplate?.style?.wordWrap ?? null,
@@ -110,9 +114,10 @@ try {
       shortHeight: Math.round(short?.nameplate?.height ?? 0),
       within: Boolean(long && long.nameplate.width <= long.w * 2.5 * (long.nameplate.scale.x || 1) + 4)
     }
-  }, { tallId, shortId })
+  }, { tallId, shortId, figId })
   p.check(wrap?.cls === 'PumpkinToken' && wrap.core && wrap.wrap === true, "the system's token class extends core's and wraps its nameplate", wrap)
   p.check(wrap?.longHeight > wrap?.shortHeight * 1.5 && wrap.within, 'a long name runs onto more lines under its token, no wider than the wrap width', wrap)
+  p.check(wrap?.fig === 'Princess Fig of\nPantry Shelf', "a Princess's long name breaks after the joiner: her title and name on top, her realm below", wrap?.fig)
 } catch (err) {
   await p.threw(err)
 }

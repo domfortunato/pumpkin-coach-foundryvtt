@@ -304,7 +304,13 @@ change and the content policy, which every note here assumes ("see Content polic
   **A long name wraps under its token** (the maintainer's ask, 2026-12-09; `scripts/canvas/token.mjs`):
   the system's Token class, extending whatever `CONFIG.Token.objectClass` was, turns `wordWrap` on in
   core's `_getTextStyle`, whose wrap width (two and a half token widths) core sets but leaves off.
-  Every token, a Princess's or not. An
+  Every token, a Princess's or not. **The lines are the system's** (the maintainer's ask the same day,
+  from a Princess whose realm's last word stood alone; `canvas/name-lines.mjs`, from
+  `_refreshNameplate`): a name too wide for one line breaks after the words the name form puts
+  between her name and her realm (`PUMPKINCOACH.Chargen.NameForm`, so the break follows the language),
+  her title and name on top and her realm below; a part still too wide, or a name with no realm, is
+  broken into as many lines as filling them would take, but evenly, so no last word stands alone.
+  Measured in the nameplate's own style with wrapping off. An
   item's creation defaults are the Item class's too, as Air Bladder keeps them in its own (refactor,
   2026-12-05; they were a `preCreateItem` hook in `main.mjs`): a shield's Armor in `_preCreate`, per
   document, before the hooks; the place at the bottom of a Princess's list in `_preCreateOperation`,
