@@ -1819,8 +1819,8 @@ change and the content policy, which every note here assumes ("see Content polic
   2d20kl and Disadvantage 2d20kh, its card whispered to the GMs in core's GM-only message mode),
   first aid at 0 (a friend's WITS test with Advantage, Enter taking Normal, a kit), a Gift Dice
   roll's forced doubles bringing their hurt, healing and random spell as buttons, each done once,
-  spent Bonus and Self-Care dice held for her player while Self-Care Dice are locked, the GM's count
-  and spent Self-Care die held too, an ailing roll's dialog (its callout, the reason under the
+  Self-Care Dice locked holding only the count, the GM's too, while the dice are ticked and unticked
+  as when unlocked, an ailing roll's dialog (its callout, the reason under the
   shield, its default way glowing and no other; none glowing on the plain d20), an ailing, cursed
   Princess's badges on her card (kept at the roll) and no curse badge once the curse is gone, a curse
   shown in the chat from her sheet,
@@ -2064,38 +2064,27 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   Self-Care Dice", on or off, and renamed by the user, 2026-12-05). Unlocking asks, then sets every
   Princess's Self-Care dice back to 0 and unticks them (every `character` actor, filed in the Party
   folder or not; `pcSilent`, the public card tells it), and players may set theirs, 0 to 5. Locking
-  posts a public card, and **the count is locked for everyone, the GM included**, with a lock, and a
-  spent Self-Care die stays spent for everyone (the user's ruling, 2026-12-05: playing, the user
-  found the count still open as GM, which read as the lock not working; a GM-only Princess showed
-  it). The only way to reset a spent Self-Care die is the next unlock. The setting's key keeps its
-  first name, so no world needs a migration. The Bonus Die is not part of it: the GM still gives and
-  takes it with "+" and "−" and gives it back by hand while locked. `_processSubmitData`
-  (`#guardHeartDice`) holds it on a crafted form too: anyone's count while locked is dropped, a count
-  lowered takes the ticks past it, and while locked nobody unticks a spent Self-Care die and a
-  player not a spent Bonus Die (`heldHeart` in the sheet; Level dice may be unticked by hand, as
-  before). A refused
-  untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
-  says it dropped a change, and the sheet renders when no update did (review #6). The count's rule
-  is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets' extra-die toggles
-  share `extraTogglePatch` there), but her sheet passes the submit's count as the typed one (typed =
-  sent), so she keeps her behaviour from before: a count core's clean has already held (a 7 typed at
-  5) is not drawn back as the NPC's is; whether it should be is the maintainer's call. Review #6
-  left the box enabled, the controls' looks being the maintainer's; asked, the maintainer ruled
-  (2026-12-04) that **a spent Bonus or Self-Care die is drawn disabled for a player while the award
-  is off**: greyed out (`pc-die-held`, no lift on hover) with a tip, `heartSpentHeld`, saying only
-  the GM gives it back; since the GM is held too (2026-12-05), a Self-Care die's tip is
-  `careSpentHeld`, saying the next unlock does (`held` carries the tip's key). The tip has words of its own: the count's lock tip speaks of the count going
-  back to 0, which a Bonus Die never does. No lock glyph sits on each die, as the Gift's extra die
-  has: five on the Self-Care row would crowd it, and the count box beside them keeps its lock. The
-  disabled box lets the pointer through to its label, which carries the tip. Core's
-  `FormDataExtended` leaves a disabled box out of the submit, so its path is absent rather than
-  false; `#guardHeartDice` still holds a crafted form, over the same list (`heldHeart` in the
-  sheet). An unspent die stays as it was (anyone may still spend it by hand), and a GM's Bonus Die
-  is never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
-  `settings.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes
-  core disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
-  whether that look should change (a live trial of a lock on each die, or the plain spent look,
-  was offered), the maintainer kept it as built (2026-12-04).
+  posts a public card, and **the count is locked for everyone, the GM included**, with a lock (the
+  user's ruling, 2026-12-05: playing, the user found the count still open as GM, which read as the
+  lock not working; a GM-only Princess showed it). **The lock holds the count only** (the user's
+  ruling, 2026-12-09): the dice are ticked and unticked by hand as while unlocked, by anyone who may
+  edit her. From 2026-12-04 it had held more: a spent Self-Care die stayed spent for everyone and a
+  spent Bonus Die for a player, drawn disabled and greyed with tips of their own, and refused on a
+  crafted form. On 2026-12-09 a lock on every die for a player, while spent dice are kept track of,
+  was built at the user's ask and taken out the same day, the user explaining that the lock had only
+  ever been meant for the count; the holds went with it. The next unlock still sets every Self-Care
+  die back to 0, and neither a Rest nor the dashboard's "Give back spent dice" gives one back. The
+  setting's key keeps its first name, so no world needs a migration. The Bonus Die is not part of
+  it: the GM gives and takes it with "+" and "−". `_processSubmitData` (`#guardHeartDice`) holds the
+  count on a crafted form too: anyone's count while locked is dropped, and a count lowered takes the
+  ticks past it. A refused count is drawn back the same way as an emptied number box:
+  `#guardHeartDice` says it dropped a change, and the sheet renders when no update did (review #6).
+  The count's rule is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets'
+  extra-die toggles share `extraTogglePatch` there), but her sheet passes the submit's count as the
+  typed one (typed = sent), so she keeps her behaviour from before: a count core's clean has already
+  held (a 7 typed at 5) is not drawn back as the NPC's is; whether it should be is the maintainer's
+  call. The award's setting redraws every open Princess sheet (`redrawSheets` in `settings.mjs`), so
+  the count's lock follows a turn on or off at once.
 - **Players create Princesses: On / Off** (the user's ask, 2026-12-08: a switch on the dashboard):
   the `player-chargen` setting, still in the settings menu too, switched by a toggle on the Party page
   (`togglePlayerChargen`), shown to a GM who may write settings while the `chargen` setting is on.
@@ -2110,18 +2099,17 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   layout (221px, smaller dice, an icon-only Roll) was offered and passed over. The print page draws
   the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care). The
   sheet and the page build their boxes with one function (`heartBoxes` in `print-layout.mjs`), each
-  with its own labels; the sheet adds only its lock (`fromGift`) and its `held` mark. **The Level
+  with its own labels; the sheet adds only its lock (`fromGift`). **The Level
   dice's label is "Base"** (the user's pick of four, 2026-12-07; it was "Level"): beside the head's
   Level field the word stood twice, which confused players. "Base" says they are the dice she always
   has, against the Bonus and Self-Care ones; the tip still says one die per level. Leaving the label
   out, and "Own", were passed over. The groups' code names (`LEVEL_HEART`, `heartDice.level`) stay.
 - Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
   migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
-- **A spent Bonus Die is held for a player while Self-Care Dice are locked, and always while the world
-  plays without them** (`holdingHeart`; Foundry review #8): a world left unlocked when the setting went
-  off has no lock on the Party page to close. Its tip there is `heartSpentHeldNoCare`. With the setting
-  off, the Heart Dice's tip (`heartDiceNoCare`), the Party page's restore confirm (`RestoreConfirmNoCare`)
-  and the Rest card (`HeartKeptBonus`) say nothing of Self-Care, and the guide names the setting.
+- **With the Self-Care Dice setting off**, the Heart Dice's tip (`heartDiceNoCare`), the Party page's
+  restore confirm (`RestoreConfirmNoCare`) and the Rest card (`HeartKeptBonus`) say nothing of
+  Self-Care, and the guide names the setting. Foundry review #8 had a spent Bonus Die held for a
+  player then, as under a lock; with the lock holding only the count (2026-12-09), nothing is held.
 
 ### Rules terms in bold (2026-12-04)
 

@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { canHaveUses, usesOf } from './uses-rules.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -70,19 +70,6 @@ const T = `${SYSTEM_PATH}/templates/sheet`
 const TAB_IDS = ['virtues', 'gifts', 'purse', 'story', 'special']
 /** The pages a viewer with Limited permission does not see. */
 const OWNER_TABS = ['virtues', 'gifts', 'purse', 'special']
-/**
- * The Heart Dice nobody gives back by hand while Self-Care Dice are locked: her Self-Care dice, for
- * the GM too (the user's ruling, 2026-12-05), and her Bonus Die, for a player (the GM gives it; the
- * maintainer's ruling, 2026-12-04). Spent, they are drawn disabled (#heartGroups), and a crafted
- * form's untick is refused (#guardHeartDice).
- */
-const heldHeart = () => game.user.isGM ? CARE_HEART : [BONUS_HEART, ...CARE_HEART]
-/**
- * Whether heldHeart holds: while Self-Care Dice are locked, and always while the world plays without
- * them (the self-care setting), when the Party page has no lock to open (Foundry review #8: a world
- * left unlocked as the setting went off let a player give back a spent Bonus Die by hand).
- */
-const holdingHeart = () => !selfCareOpen() || !selfCareOn()
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -561,11 +548,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /**
-   * Her Self-Care count is held to 0 to 5 and set
-   * only while the GM's award is on (a GM always); while it is off, a player may not give back a
-   * spent Bonus or Self-Care die by hand (the maintainer's ruling, 2026-12-04: only the award's next
-   * turn on resets them). A change dropped here or in _processFormData is drawn back when no update
-   * redraws the sheet (form-numbers.mjs submitRestoring), so a refused tick shows spent again.
+   * Her Self-Care count is held to 0 to 5 and set only while Self-Care Dice are unlocked
+   * (#guardHeartDice). A change dropped here or in _processFormData is drawn back when no update
+   * redraws the sheet (form-numbers.mjs submitRestoring), so a refused count shows hers again.
    */
   async _processSubmitData (event, form, submitData, options) {
     const refused = this.#guardHeartDice(submitData)
@@ -580,20 +565,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /**
    * Her Heart Dice boxes in their three groups (print-layout.mjs heartBoxes, over dice-track.mjs
    * heartSources): each `{ key, label, checked }`, her Gift's extra Level die marked `fromGift` (drawn
-   * with a lock), and a spent die of heldHeart's marked `held` while it holds (holdingHeart): drawn
-   * disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04; the GM held too for
-   * Self-Care dice, the user's, 2026-12-05). A held Self-Care die is marked `careHeld` too, for its own
-   * tip: the GM's next unlock gives it back, where the Bonus Die's says the GM does. A disabled box is
-   * left out of the form's submit, so it can never send an untick; #guardHeartDice still holds a
-   * crafted form.
+   * with a lock). Every box is hers to tick and untick, Self-Care Dice locked or not: the lock holds
+   * only the count (the user's ruling, 2026-12-09; docs/design.md, Heart Dice from three sources).
    */
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
-    const holding = holdingHeart() ? heldHeart() : []
-    const mark = b => {
-      const held = b.checked && holding.includes(b.key)
-      return { ...b, fromGift: b.key === 'extraHeart', held, careHeld: held && CARE_HEART.includes(b.key) }
-    }
+    const mark = b => ({ ...b, fromGift: b.key === 'extraHeart' })
     return { level: groups.level.map(mark), bonus: groups.bonus.map(mark), care: groups.care.map(mark) }
   }
 
@@ -601,11 +578,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
    * submit of the form, so only a count that differs from hers is a change; anyone's while Self-Care
    * Dice are locked is dropped, the GM's too (the user's ruling, 2026-12-05), a crafted form included.
-   * A count lowered takes the ticks past it with it. While locked (holdingHeart: or while the world
-   * plays without them), nobody unticks a spent Self-Care die, and a player not a spent Bonus Die
-   * (heldHeart). Returns
-   * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
-   * out that differs from hers, or a refused untick. The count follows the rule both sheets share
+   * A count lowered takes the ticks past it with it. The lock holds the count only: the dice are
+   * ticked and unticked as while unlocked (the user's ruling, 2026-12-09). Returns whether it dropped
+   * a change the user made, so the control is drawn back (review #6): a count left out that differs
+   * from hers. The count follows the rule both sheets share
    * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
    * clean, not as typed, as the NPC sheet compares it (docs/design.md, Heart Dice from three
    * sources); a count written redraws the sheet, so only a dropped count's refusal is kept.
@@ -627,14 +603,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     } else if (plan) {
       foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
       for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
-    }
-    if (!holdingHeart()) return refused
-    for (const k of heldHeart()) {
-      const path = `system.heartDice.${k}`
-      if (foundry.utils.getProperty(submitData, path) === false && stored.heartDice?.[k]) {
-        foundry.utils.deleteProperty(submitData, path)
-        refused = true
-      }
     }
     return refused
   }

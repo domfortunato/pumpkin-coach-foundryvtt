@@ -558,13 +558,6 @@
 .pc-sheet .pc-face-die input:focus-visible + .pc-die-face { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 2px var(--pc-ink)); }
 .pc-sheet .pc-face-die { gap: 2px; }
 .pc-sheet .pc-face-die .pc-box-label { font-size: 12px; line-height: 12px; }
-/* A spent Bonus or Self-Care die held for a player while the GM's award is off (the maintainer's ruling,
-   2026-12-04; docs/design.md, Heart Dice from three sources): greyed out, no lift on hover. The pointer
-   passes through the disabled box to its label, which carries the tip. */
-.pc-sheet .pc-face-die.pc-die-held { cursor: default; }
-.pc-sheet .pc-face-die.pc-die-held input[type="checkbox"] { pointer-events: none; }
-.pc-sheet .pc-face-die.pc-die-held input:checked + .pc-die-face,
-.pc-sheet .pc-face-die.pc-die-held:hover input:checked + .pc-die-face { opacity: 0.4; filter: grayscale(1); transform: none; }
 /* The extra die and its grant (the maintainer's ruling, 2026-12-02): hers only when granted; a small
    round toggle on its corner gives or takes it, a lock when her Gift gives it. */
 .pc-sheet .pc-extra-die { position: relative; display: inline-flex; }

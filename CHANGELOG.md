@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Changes**
+
+- Locking Self-Care Dice now locks only how many each Princess has. Spent Heart Dice, Bonus and Self-Care dice included, are ticked and unticked on the sheet as when they are unlocked, and with Self-Care Dice turned off a player can untick a spent Bonus Die again.
+
 **Fixes**
 
 - A long token name breaks after the word that joins a Princess's name to her realm, so her realm stays on one line, and no last word stands alone.
