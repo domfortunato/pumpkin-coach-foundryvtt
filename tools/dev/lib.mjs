@@ -185,7 +185,13 @@ export function watchPage (page, errors = [], warnings = []) {
     // A race inside core's notification UI (it re-queries its own card after an animation).
     /Cannot set properties of null \(setting 'hidden'\)[\s\S]*#postNotification/,
     // A race inside core's journal sheet: its IntersectionObserver fires after the sheet has closed.
-    /Cannot read properties of null \(reading 'querySelector'\)[\s\S]*JournalEntrySheet\._synchronizeSidebar/
+    /Cannot read properties of null \(reading 'querySelector'\)[\s\S]*JournalEntrySheet\._synchronizeSidebar/,
+    // A fault inside core's editor element: a window popped out from the game window is first put back in
+    // its place (ApplicationV2#_insertElement replaces it with itself), and an open editor's save on the way
+    // out, closing it, runs its queued connectedCallback early; that rebuilds the editor's children and
+    // updates the editor it has not yet destroyed, whose menu is gone (HTMLProseMirrorElement#save). Matched
+    // by the frames below the four reported, so no other fault in the menu passes.
+    /Cannot read properties of null \(reading 'replaceWith'\)[\s\S]*ProseMirrorMenu\.render[\s\S]*\._toggleDisabled[\s\S]*\.connectedCallback/
   ]
   const keep = (t) => !ignore.some(re => re.test(t))
   page.on('console', m => {
@@ -199,9 +205,11 @@ export function watchPage (page, errors = [], warnings = []) {
     else if (m.type() === 'warning') warnings.push(`${m.text()}${where}`)
   })
   page.on('pageerror', e => {
-    const frames = String(e.stack ?? '').split('\n').slice(1, 5).map(s => s.trim()).join(' <- ')
+    const stack = String(e.stack ?? '').split('\n').slice(1).map(s => s.trim())
+    const frames = stack.slice(0, 4).join(' <- ')
     const t = `pageerror: ${e.message}${frames ? `\n    at ${frames}` : ''}`
-    if (keep(t)) errors.push(t)
+    // Four frames are reported; the patterns read them all.
+    if (keep(`${t}\n${stack.join(' <- ')}`)) errors.push(t)
   })
   page.on('response', r => {
     if (r.status() === 404 && r.url().includes(`/systems/${SYSTEM_ID}/`)) errors.push(`404 ${r.url().replace(FOUNDRY_URL, '')}`)

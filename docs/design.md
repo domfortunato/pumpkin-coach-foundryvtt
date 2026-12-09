@@ -1510,7 +1510,14 @@ change and the content policy, which every note here assumes ("see Content polic
   each sheet's `_configureRenderOptions` runs the same write when core configures a move (`movesWindow`: not
   a first render, `window.detach` or `window.attach` set), while the sheet is still rendered: the title bar's
   pop-out, core's Attach, a parent's move carrying a child sheet and the pop-out preference all pass there,
-  where overriding `detachWindow`/`attachWindow` would miss a parent's move.
+  where overriding `detachWindow`/`attachWindow` would miss a parent's move. A pop-out from the game window
+  with an editor open raises a page error that is core's own (14.371): the element replaced with itself,
+  the editor's save runs its queued `connectedCallback` early, which rebuilds its children and then
+  updates the editor it has not yet destroyed, whose menu is gone. Nothing is lost: the save goes on, the
+  draft is written by then, and the move into the new window builds the closed editor again whole. The
+  probes allow that one error by its frames (`lib.mjs` `watchPage`), and type into the popped-out window
+  as text, not keys: Playwright reports every page focused, so core's keybindings read the game window's
+  focus there and took the space bar and some letters.
 - **What the two checks read** (Foundry review #8; `tools/dev/book-check.py`, `private-check.py`). Both
   run git with fixed options (paths unquoted, `a/` and `b/` prefixes, whatever the user's git config
   says) and refuse, with exit 2, a diff whose added lines name no file they can read. The book check

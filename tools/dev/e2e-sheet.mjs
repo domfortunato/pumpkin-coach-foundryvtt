@@ -1890,11 +1890,16 @@ try {
     const ready = await globalThis.__pcUntil(() => editor.querySelector('.ProseMirror[contenteditable="true"]'), 8000)
     return { name: editor.name, ready: Boolean(ready), stored: String(foundry.utils.getProperty(a._source, editor.name) ?? '') }
   }, { aid: id, words })
+  // The words go in as text, with no key events: Playwright makes every page report the focus, so core's
+  // keybindings read the game window's focus (its body, no field) while the popup is typed in, and the
+  // space bar paused the game and the "u" toggled a setting, each key taken from the editor.
   const typeStory = async (where, name, words) => {
     await where.locator(`${sheetSel} prose-mirror[name="${name}"] .ProseMirror`).first().click({ timeout: scaled(10000) })
     await where.keyboard.press('Control+End')
-    await where.keyboard.type(` ${words}`)
+    await where.keyboard.insertText(` ${words}`)
   }
+  // Whether her open editor holds `words`, read from the editor itself (wherever the sheet is).
+  const editorHas = (name, words) => page.evaluate(({ aid, name, words }) => game.actors.get(aid).sheet.element?.querySelector(`prose-mirror[name="${name}"]`)?.value?.includes(words) === true, { aid: id, name, words })
   const storedHas = (name, words) => page.evaluate(({ aid, name, words }) => String(foundry.utils.getProperty(game.actors.get(aid)._source, name) ?? '').includes(words), { aid: id, name, words })
   const storedSoon = (name, words) => until(page, ({ aid, name, words }) => String(foundry.utils.getProperty(game.actors.get(aid)._source, name) ?? '').includes(words) || null, { aid: id, name, words }, { timeout: 8000 })
   await page.evaluate((aid) => game.actors.get(aid).sheet.render({ force: true }), id)
@@ -1905,6 +1910,7 @@ try {
     let popup = null
     try {
       await typeStory(page, name, 'spoon drawer')
+      carried.typedOut = await editorHas(name, 'spoon drawer')
       carried.unsavedOut = !(await storedHas(name, 'spoon drawer'))
       const popupOpened = page.waitForEvent('popup', { timeout: scaled(15000) }).catch(() => null)
       await page.locator(`${sheetSel} .window-header button[data-action="detach"]`).first().click({ timeout: scaled(10000) })
@@ -1920,6 +1926,7 @@ try {
         carried.reopened = Boolean((await storyOpen('spoon drawer'))?.ready)
         if (carried.reopened) {
           await typeStory(popup, name, 'teacup rack')
+          carried.typedBack = await editorHas(name, 'teacup rack')
           carried.unsavedBack = !(await storedHas(name, 'teacup rack'))
           // The title bar menu's Attach is core's attachWindow.
           await page.evaluate((aid) => game.actors.get(aid).sheet.attachWindow(), id)
@@ -1941,9 +1948,9 @@ try {
       if (popup && !popup.isClosed()) await popup.close().catch(() => {})
     }
   }
-  p.check(carried.ready && carried.unsavedOut && carried.popped && carried.keptOut,
+  p.check(carried.ready && carried.typedOut && carried.unsavedOut && carried.popped && carried.keptOut,
     'words typed in her open Story editor and not saved are stored when the sheet pops out', carried)
-  p.check(carried.reopened && carried.unsavedBack && carried.attached && carried.keptBack,
+  p.check(carried.reopened && carried.typedBack && carried.unsavedBack && carried.attached && carried.keptBack,
     'and words typed in it popped out are stored when it is attached again', carried)
 
   // An Observer: the sheet, without the owner's dice and tests.
