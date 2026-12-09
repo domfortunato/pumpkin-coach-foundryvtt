@@ -750,6 +750,36 @@ try {
   if (madeAs?.id) p.cleanup(() => deleteWithCards(page, madeAs.id))
   p.check(madeAs?.own === 'Princess' && madeAs.unnamed && madeAs.named === 'Marmalade',
     "a Princess made under core's default name keeps it, so one made in another language is unnamed here until a name is typed", madeAs)
+  // A new Princess's token is linked and Friendly (documents.mjs, system-fields.mjs princessTokenDefaults;
+  // the maintainer's ask, 2026-12-09), whether made by core's Create Actor or by code; one made with a
+  // disposition keeps it, and anyone else keeps core's own. The GM's Prototype Token Overrides, read where
+  // documents.mjs reads them, win: the probe world sets none, so the expected disposition is Friendly.
+  const tokens = await page.evaluate(async (ids) => {
+    const T = CONST.TOKEN_DISPOSITIONS
+    const [kept, npc] = await CONFIG.Actor.documentClass.createDocuments([
+      { name: 'Teekanne Hostile', type: 'character', prototypeToken: { disposition: T.HOSTILE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
+      { name: 'Teekanne NPC', type: 'npc' }
+    ], { renderSheet: false })
+    const of = a => (a ? { link: a.prototypeToken.actorLink, disposition: a.prototypeToken.disposition } : null)
+    const o = game.settings.get('core', 'prototypeTokenOverrides')
+    const fields = o?.schema?.fields ?? {}
+    return {
+      ids: [kept?.id, npc?.id],
+      made: ids.map(id => of(game.actors.get(id))),
+      kept: of(kept),
+      npc: of(npc),
+      readable: Boolean(fields.character?.fields?.disposition && fields.base?.fields?.disposition),
+      set: o?.character?.disposition ?? o?.base?.disposition ?? null,
+      T
+    }
+  }, [left?.ids?.[0], madeAs?.id].filter(Boolean))
+  for (const id of tokens?.ids ?? []) if (id) p.cleanup(() => deleteWithCards(page, id))
+  const friendly = tokens?.set ?? tokens?.T?.FRIENDLY
+  p.check(tokens?.readable && tokens.set === null, "the probe world's Prototype Token Overrides read as documents.mjs reads them, with no disposition set", tokens)
+  p.check(tokens?.made?.length === 2 && tokens.made.every(t => t?.link === true && t.disposition === friendly),
+    "a new Princess's token, from core's Create Actor or from code, is linked and Friendly", tokens)
+  p.check(tokens?.kept?.link === true && tokens.kept.disposition === tokens.T.HOSTILE && tokens.npc?.disposition === tokens.T.HOSTILE,
+    'a Princess made with a disposition keeps it, and an NPC keeps core\'s Hostile', tokens)
 
   // The GM's starting level at 2 (chargen/level-fields.mjs rollLevels, sheet/level-up.mjs rollStartLevels;
   // the user's ruling, 2026-12-07): a Princess made at random, by the generator or by core's Create

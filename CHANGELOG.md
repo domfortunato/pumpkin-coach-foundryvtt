@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- A new Princess's token is Friendly, unless your Prototype Token Overrides set a disposition.
+
 ## 1.0.0 (2026-12-08)
 
 **New**

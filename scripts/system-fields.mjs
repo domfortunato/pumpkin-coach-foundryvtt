@@ -292,3 +292,20 @@ export const dieOptions = (stored, noneLabel) => {
   const sizes = current && !DIE_SIZES.includes(current) ? [...DIE_SIZES, current] : DIE_SIZES
   return [{ value: '', label: noneLabel }, ...sizes.map(d => ({ value: d, label: d }))].map(d => ({ ...d, selected: d.value === current }))
 }
+
+/**
+ * A new Princess's token, as `PumpkinActor._preCreate` sets it (documents.mjs; docs/design.md, the
+ * Documents entry): linked, so a change on the canvas is a change to her, and Friendly, where core's
+ * own default is Hostile (the maintainer's ask, 2026-12-09). Only what the creation data leaves out: a
+ * duplicate, an import or a maker that names either keeps its own. The disposition is left alone while
+ * the Game Master's Prototype Token Overrides set one (core's setting, for her type or for every type),
+ * since core applies those to her token whenever it is loaded. The changes, as updateSource takes them.
+ */
+export const princessTokenDefaults = (data, overrides, friendly) => {
+  const token = data?.prototypeToken ?? {}
+  const overridden = [overrides?.character?.disposition, overrides?.base?.disposition].some(v => v !== undefined && v !== null)
+  const changes = {}
+  if (token.actorLink === undefined) changes['prototypeToken.actorLink'] = true
+  if (token.disposition === undefined && !overridden) changes['prototypeToken.disposition'] = friendly
+  return changes
+}

@@ -1,6 +1,6 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
+import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, princessTokenDefaults, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)
@@ -72,4 +72,17 @@ test('a number typed in the shield\'s box follows the same rule, and an emptied 
   expect(armorOverrideTyped('', { worn: 1, override: 0 })).toBeNull()
   expect(armorOverrideTyped('  ', { worn: 1, override: null })).toBeUndefined()
   expect(armorOverrideTyped('', {})).toBeUndefined()
+})
+
+test('a new Princess\'s token is linked and Friendly unless her data or the GM\'s overrides say otherwise', () => {
+  const FRIENDLY = 1
+  expect(princessTokenDefaults({ name: 'Plum' }, {}, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
+  expect(princessTokenDefaults({ prototypeToken: { texture: { src: 'a.webp' } } }, undefined, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
+  // A duplicate or an import keeps its own: Hostile, Neutral and Secret stay, and so does an unlinked token.
+  expect(princessTokenDefaults({ prototypeToken: { actorLink: false, disposition: -1 } }, {}, FRIENDLY)).toEqual({})
+  expect(princessTokenDefaults({ prototypeToken: { disposition: 0 } }, {}, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
+  // The GM's Prototype Token Overrides, for her type or for every type, are core's to apply.
+  expect(princessTokenDefaults({}, { character: { disposition: -1 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
+  expect(princessTokenDefaults({}, { base: { disposition: 0 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
+  expect(princessTokenDefaults({}, { base: {}, character: { displayName: 30 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
 })

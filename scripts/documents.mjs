@@ -2,7 +2,7 @@
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
 import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
-import { ARMOR_VALUES, armorOverrideFor, shieldLacksArmor } from './system-fields.mjs'
+import { ARMOR_VALUES, armorOverrideFor, princessTokenDefaults, shieldLacksArmor } from './system-fields.mjs'
 import { appendSorts } from './chargen/order.mjs'
 import { PACK_ID } from './rulebook/world-journal.mjs'
 import { FLAG_SCOPE } from './constants.mjs'
@@ -18,15 +18,17 @@ import { MADE_AS_FLAG, defaultNames } from './sheet/chargen-mode.mjs'
  */
 export class PumpkinActor extends foundry.documents.Actor {
   /**
-   * A Princess's token is her own: linked, so a change on the canvas is a change to her. A Princess
+   * A Princess's token is her own: linked, so a change on the canvas is a change to her, and Friendly
+   * unless the GM's Prototype Token Overrides say otherwise (system-fields.mjs princessTokenDefaults). A Princess
    * made under a default name (core's "Princess" from Create Actor), as the client making her reads
    * one in its own language, keeps that name in a flag, so creation mode on a client in another
    * language knows she has none yet (sheet/chargen-mode.mjs MADE_AS_FLAG; Foundry review #10).
    */
   async _preCreate (data, options, user) {
     if ((await super._preCreate(data, options, user)) === false) return false
-    if (this.type === 'character' && data.prototypeToken?.actorLink === undefined) {
-      this.updateSource({ 'prototypeToken.actorLink': true })
+    if (this.type === 'character') {
+      const token = princessTokenDefaults(data, game.settings.get('core', 'prototypeTokenOverrides'), CONST.TOKEN_DISPOSITIONS.FRIENDLY)
+      if (Object.keys(token).length) this.updateSource(token)
     }
     if (this.type === 'character' && isDefaultName(this.name, defaultNames())) {
       this.updateSource({ [`flags.${FLAG_SCOPE}.${MADE_AS_FLAG}`]: this.name })

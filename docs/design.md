@@ -268,7 +268,12 @@ change and the content policy, which every note here assumes ("see Content polic
   which would draw twice; the item sheet folds a scroll's Unused box in after `formNumbers`.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
   (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
-  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked. An
+  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked and
+  Friendly, where core's default is Hostile (the maintainer's ask, 2026-12-09: a module's disposition
+  dots showed every Princess as an enemy). Each is set only when the creation data leaves it out, so a
+  duplicate or an import keeps its own, and the disposition only while the GM's Prototype Token
+  Overrides set none for her type or for every type, since core applies those whenever her token
+  loads (`princessTokenDefaults` in `system-fields.mjs`). NPCs keep core's default. An
   item's creation defaults are the Item class's too, as Air Bladder keeps them in its own (refactor,
   2026-12-05; they were a `preCreateItem` hook in `main.mjs`): a shield's Armor in `_preCreate`, per
   document, before the hooks; the place at the bottom of a Princess's list in `_preCreateOperation`,
