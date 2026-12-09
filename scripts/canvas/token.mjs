@@ -2,25 +2,19 @@
 import { nameLines, realmJoiner } from './name-lines.mjs'
 
 /**
- * The system's token on the canvas: core's, with a long name wrapped onto more lines under it (the
- * maintainer's asks, 2026-12-09; docs/design.md, the Documents entry). Core's nameplate style already
- * gives a wrap width, two and a half times the token's width, but core's text style leaves wrapping
- * off, so a long name ran on in one line. Core draws the nameplate from `_getTextStyle` and draws it
- * again from there at every refresh. Every token, a Princess's or not. The lines are the system's own
- * (canvas/name-lines.mjs): her realm on a line of its own, and no last word left alone, where core's
- * wrapping filled each line as full as it could. A word longer than the width stays whole.
+ * The system's token on the canvas: core's, with a long name broken onto more lines under it (the
+ * maintainer's asks, 2026-12-09; docs/design.md, the Documents entry). Core's text style gives a wrap
+ * width, two and a half times the token's width, but leaves wrapping off, so a long name ran on in one
+ * line. Every token, a Princess's or not. The lines are the system's own (canvas/name-lines.mjs), put
+ * into the nameplate's text as line breaks at every refresh: her realm on a line of its own, and no
+ * last word left alone. A word longer than the width stays whole. Core's style is left as it is, wrap
+ * off: the elevation tooltip draws from it too (Foundry review #11: turned on there, a tiny token's
+ * elevation broke onto two lines).
  */
 export const registerTokenClass = () => {
   const Base = CONFIG.Token.objectClass
   CONFIG.Token.objectClass = class PumpkinToken extends Base {
-    /** Core's style, wrapped. */
-    _getTextStyle () {
-      const style = super._getTextStyle()
-      style.wordWrap = true
-      return style
-    }
-
-    /** Core's nameplate, its name broken into the system's lines, measured unwrapped in its own style. */
+    /** Core's nameplate, its name broken into the system's lines, measured in its own style. */
     _refreshNameplate () {
       super._refreshNameplate()
       const style = this.nameplate?.style

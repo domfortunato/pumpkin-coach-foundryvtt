@@ -18,10 +18,16 @@ export const nameLines = (name, measure, width, joiner = null) => {
   return parts.map(part => balanced(part, measure, width)).join('\n')
 }
 
-/** The words between a name and her realm in a name form such as "{name} of {realm}", or null. */
+/**
+ * The words between a name and her realm in a name form such as "{name} of {realm}", or null; its
+ * spaces read as nameLines reads a name's, any run of them one plain space (Foundry review #11: a form
+ * with a non-breaking space never matched). The form is the reader's language: a name made in another,
+ * whose joining words differ, finds none and is only balanced.
+ */
 export const realmJoiner = form => {
   const middle = String(form ?? '').split('{name}')[1]?.split('{realm}')
-  return middle && middle.length > 1 && middle[0].trim() ? middle[0] : null
+  const joiner = middle && middle.length > 1 ? middle[0].replace(/\s+/g, ' ') : ''
+  return joiner.trim() ? joiner : null
 }
 
 /**

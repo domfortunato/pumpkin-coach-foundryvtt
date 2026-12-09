@@ -11,6 +11,13 @@ test('the joiner is what the name form puts between a name and her realm', () =>
   expect(realmJoiner('{name}{realm}')).toBeNull()
   expect(realmJoiner('{name} {realm}')).toBeNull()
   expect(realmJoiner(undefined)).toBeNull()
+  // Its spaces as a name's are read: a non-breaking or doubled one is a plain space.
+  expect(realmJoiner('{name}\u00a0de  {realm}')).toBe(' de ')
+  expect(realmJoiner('{name}\u00a0{realm}')).toBeNull()
+})
+
+test("a form's joiner with odd spaces still finds a name written with them", () => {
+  expect(nameLines('Princess Plum\u00a0de Saucepan Shelf', letters, 24, realmJoiner('{name}\u00a0de {realm}'))).toBe('Princess Plum de\nSaucepan Shelf')
 })
 
 test('a name that fits stays one line', () => {

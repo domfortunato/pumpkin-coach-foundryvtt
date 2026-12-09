@@ -25,6 +25,8 @@ const L = k => game.i18n.localize(k)
 /** The recording open on this client, or null; `ended` settles once it closes (withOwnUndo waits on it). */
 let open = null
 let ended = Promise.resolve()
+/** The recording open now (read through a call, as a wait loop's test must see it change). */
+const recording = () => open
 
 /** Paths a write carries that are the document's bookkeeping, not what the action changed. */
 const BOOKKEEPING = /^(_id|_stats|sort|ownership)(\.|$)/
@@ -132,6 +134,28 @@ export const withOwnUndo = async fn => {
   if (!open) return withUndo(fn)
   await ended
   return withOwnUndo(fn)
+}
+
+/**
+ * Wait out `wait` (a die's landing: roll-cards.mjs diceGlimpse) with this client's recording set aside, so
+ * what else this client writes or posts meanwhile, a chat line or a tick on a sheet, is not taken into it
+ * and undone with it (Foundry review #11: a Mishap follow-up held its recording open for the Dice So Nice
+ * throw). An action started meanwhile records alone, as with no recording open; the one set aside waits
+ * for it to close before it records again. Outside a recording, `wait` alone.
+ */
+export const outsideRecording = async wait => {
+  const rec = open
+  if (!rec) return wait()
+  const recEnded = ended
+  open = null
+  try {
+    return await wait()
+  } finally {
+    // An action started meanwhile: waited out, as its own end sets the slot free again.
+    while (recording()) await ended
+    open = rec
+    ended = recEnded
+  }
 }
 
 /**

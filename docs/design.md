@@ -302,12 +302,15 @@ change and the content policy, which every note here assumes ("see Content polic
   scene, only tokens the user may change (`tokenRenames`). A token someone named on purpose keeps its
   name. An unlinked token's own actor renames only its token; a compendium's actor renames none.
   **A long name wraps under its token** (the maintainer's ask, 2026-12-09; `scripts/canvas/token.mjs`):
-  the system's Token class, extending whatever `CONFIG.Token.objectClass` was, turns `wordWrap` on in
-  core's `_getTextStyle`, whose wrap width (two and a half token widths) core sets but leaves off.
+  the system's Token class, extending whatever `CONFIG.Token.objectClass` was, puts its own lines into
+  the nameplate's text as line breaks, within the wrap width core's `_getTextStyle` sets (two and a half
+  token widths) but leaves off. Core's style keeps its wrapping off: the elevation tooltip draws from it
+  too, and turned on there it broke a tiny token's elevation onto two lines (Foundry review #11).
   Every token, a Princess's or not. **The lines are the system's** (the maintainer's ask the same day,
   from a Princess whose realm's last word stood alone; `canvas/name-lines.mjs`, from
   `_refreshNameplate`): a name too wide for one line breaks after the words the name form puts
-  between her name and her realm (`PUMPKINCOACH.Chargen.NameForm`, so the break follows the language),
+  between her name and her realm (`PUMPKINCOACH.Chargen.NameForm` in the reader's language, its spaces
+  read as the name's; a name made in a language whose words differ finds none and is only balanced),
   her title and name on top and her realm below; a part still too wide, or a name with no realm, is
   broken into as many lines as filling them would take, but evenly, so no last word stands alone.
   Measured in the nameplate's own style with wrapping off. An
@@ -1576,14 +1579,17 @@ change and the content policy, which every note here assumes ("see Content polic
   #9). Both checks now take git's `--numstat` of the same changes and read every path it counts no
   lines for whole, from its blob, through a UTF-16 or UTF-32 byte order mark; a file of a text kind
   holding a NUL is refused (`[nul-byte]`). Every diff is asked for with `--no-textconv`. The private
-  check's `--text` reads every line down to git's scissors line, since `-m` and `-F` keep `#` lines,
+  check's `--text` reads every line, since `-m` and `-F` keep `#` lines (down to git's scissors line
+  only before `commit -v`'s diff: below),
   and an allow-list line that is not a hash is read whole. The book check reads each PDF both with
   and without `-layout` and indexes the two texts together (Foundry review #9: laid out, 6.8% of the
   reading order's five-word runs crossed a column's wrap and were missing); the reading-order text
   is cached beside the other as `<name>.reading.txt`. A probe's cleanup that throws fails the probe.
   Each check reads its own allow list: a hash's comment, and any other line whole (the book check since
   Foundry review #10; it had skipped its list whole). The book check's `--text` also stops at git's scissors
-  line (review #10). The private check reads a UTF-16 or UTF-32 file of a kind off its text list through its
+  line (review #10). Both stop there only when the line wears git's comment mark (`#`, or the clone's
+  `core.commentChar`) and what follows it is `commit -v`'s diff or nothing but comments (`scissors_cut`):
+  `-m` and `-F` keep every line below such a line, which had gone unread into the commit (review #11). The private check reads a UTF-16 or UTF-32 file of a kind off its text list through its
   byte order mark as well as its printable runs, of which such a file has none (review #10).
 - **One on/off setting per feature**, so a feature broken by a system update can be turned off alone.
   A switch redraws only the cards the chat log shows (`chat/redraw.mjs redrawDrawn`): core's
@@ -2179,7 +2185,11 @@ log keeps display lines, and silent writes are not logged), so the system record
   on the client is waited out, never joined, so one Undo cannot take another action with it and a
   served Apply cannot go into the serving client's own action. The Heart help's repost is recorded
   nowhere (`pcUndo`). An action started on the client while such a recording is open still joins it:
-  making joiners wait would deadlock against the Heart Points queue (Foundry review #10).
+  making joiners wait would deadlock against the Heart Points queue (Foundry review #10). A wait for
+  a die to land inside a recording (a Mishap follow-up's damage or healing) is made with the recording
+  set aside (`outsideRecording`): nothing else is recorded meanwhile, an action started then records
+  alone, and the recording waits for it to close before it goes on (Foundry review #11: a chat line
+  typed while the Dice So Nice die rolled went into the follow-up's Undo).
 - **The button** (`bindUndo`, last in the `renderChatMessageHTML` chain): a small rotate-left glyph
   at the card's foot, right, for a GM only, on a card with a record. Its own class, not
   `pc-card-control`, since `bindDamageCard` stops at a card that has one. Old cards have no record and
@@ -2989,11 +2999,17 @@ the system can do. It goes with the `damage` setting, since it stands on its dam
   word. The GM's Apply for those near her passes it on.
 - **The roller is the card's speaker** as core reads it (`getSpeakerActor`): an unlinked Princess
   token's own actor, never the world one by id (Foundry review #9).
-- **A follow-up is marked used before it runs** (`mishap-card.mjs`, inside `withOwnUndo`, checked
-  again first): the mark is taken back when the follow-up does nothing or fails, so a press on another
-  client finds it used. Both writes are recorded, so Undo takes the mark back too. What a follow-up
-  rolls, and a Heart help's outcome, are written once the Dice So Nice die is seen to land
-  (`diceGlimpse`, five seconds at most, no wait without the module) (Foundry review #10).
+- **A follow-up is run by its card's one writer** (`mishap-card.mjs` `followWriterOf`, `followHere`,
+  the query `pumpkin-coach.followUp`): the card's author's client while they are online, else the
+  active GM's, as a healing card's Heal is, in a queue of its own, the card read again there. Who
+  pressed must be its author or a GM, and the writer one who may press it (`mayFollow`). Foundry
+  review #10 marked it used before it ran, which narrowed the window, but each client still checked
+  the mark on its own copy, so two presses within one round trip both ran (review #11). The mark is
+  written first, inside `withOwnUndo`, and taken back when the follow-up does nothing or fails; both
+  writes are recorded, so Undo takes the mark back too. What a follow-up rolls, and a Heart help's
+  outcome, are written once the Dice So Nice die is seen to land (`diceGlimpse`, five seconds at most,
+  no wait without the module) (Foundry review #10), the follow-up's wait outside its recording
+  (Undo on a card).
 
 ### The goodies (2026-12-04)
 

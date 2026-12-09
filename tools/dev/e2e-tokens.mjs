@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, canvas, foundry, game */
+/* global CONFIG, CONST, PIXI, canvas, foundry, game */
 // dev:tokens: an actor's tokens on the canvas (documents.mjs, canvas/token.mjs; the maintainer's asks,
 // 2026-12-09). A rename carries the prototype token's name while it still wore the former one, and every
 // placed token still on the former name, linked or unlinked; a token named on purpose keeps its name; an
 // unlinked token renamed through its own actor follows alone, the actor it came from untouched; a player
 // renaming their own Princess renames her token with no Game Master's hand. A Princess's placed token
 // shows her name to everyone and can see. A long name wraps onto more lines under its token, a
-// Princess's broken after the joiner, so her realm stands on a line of its own (canvas/name-lines.mjs).
-// Counts, names and ids only.
-import { PROBE_TAG, probe, probeUser, sweep, until } from './lib.mjs'
+// Princess's broken after the joiner, so her realm stands on a line of its own (canvas/name-lines.mjs),
+// where balancing alone would have broken it elsewhere; core's text style, which the elevation tooltip
+// draws from too, keeps its wrapping off. Counts, names and ids only.
+import { PROBE_TAG, probe, probeUser, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:tokens', { watchdogMs: 300000 })
 try {
@@ -33,8 +34,9 @@ try {
       at(npc, 600, 200),
       at(tall, 400, 600),
       at(short, 800, 600),
-      // A Princess-shaped name too wide for one line, on a token of its own name.
-      at(short, 1200, 600, { name: 'Princess Fig of Pantry Shelf' })
+      // A Princess-shaped name too wide for one line, on a token of its own name: one whose joiner break
+      // differs from the even break alone (Foundry review #11: the first name broke the same both ways).
+      at(short, 1200, 600, { name: 'Princess Fig of the Pantry' })
     ])
     const kept = canvas.scene?.id ?? null
     await scene.view()
@@ -101,23 +103,37 @@ try {
     { scene: setup.scene, mine, name: `${PROBE_TAG} Sloe` }, { timeout: 10000 }).catch(() => null)
   p.check(byPlayer === true && Boolean(followed), "a player renaming their own Princess renames her token with no Game Master's hand", { byPlayer, followed })
 
-  // A long name wraps under its token: the system's Token class turns core's wrapping on.
-  const wrap = await page.evaluate(({ tallId, shortId, figId }) => {
+  // A long name wraps under its token: the system's Token class breaks it into lines of its own, with
+  // core's text style left unwrapped (the elevation tooltip draws from it too).
+  const wrap = await page.evaluate(async ({ tallId, shortId, figId, lines }) => {
     const long = canvas.tokens.get(tallId)
     const short = canvas.tokens.get(shortId)
+    const fig = canvas.tokens.get(figId)
+    // The fig's name broken with the joiner and without it, measured as the token measures it.
+    const { nameLines, realmJoiner } = await import(lines)
+    const style = fig?.nameplate?.style
+    const flat = style?.clone()
+    if (flat) flat.wordWrap = false
+    const measure = text => PIXI.TextMetrics.measureText(text, flat).width
+    const joiner = realmJoiner(game.i18n.localize('PUMPKINCOACH.Chargen.NameForm'))
     return {
-      fig: canvas.tokens.get(figId)?.nameplate?.text ?? null,
+      fig: fig?.nameplate?.text ?? null,
+      figJoined: flat ? nameLines(fig.document.name, measure, style.wordWrapWidth, joiner) : null,
+      figBalanced: flat ? nameLines(fig.document.name, measure, style.wordWrapWidth) : null,
       cls: CONFIG.Token.objectClass.name,
       core: CONFIG.Token.objectClass.prototype instanceof foundry.canvas.placeables.Token,
-      wrap: long?.nameplate?.style?.wordWrap ?? null,
+      coreStyle: long?._getTextStyle().wordWrap ?? null,
+      tooltip: long?.tooltip?.style?.wordWrap ?? null,
       longHeight: Math.round(long?.nameplate?.height ?? 0),
       shortHeight: Math.round(short?.nameplate?.height ?? 0),
       within: Boolean(long && long.nameplate.width <= long.w * 2.5 * (long.nameplate.scale.x || 1) + 4)
     }
-  }, { tallId, shortId, figId })
-  p.check(wrap?.cls === 'PumpkinToken' && wrap.core && wrap.wrap === true, "the system's token class extends core's and wraps its nameplate", wrap)
+  }, { tallId, shortId, figId, lines: systemScript('canvas/name-lines.mjs') })
+  p.check(wrap?.cls === 'PumpkinToken' && wrap.core && wrap.coreStyle === false && wrap.tooltip === false,
+    "the system's token class extends core's and leaves core's text style, the elevation tooltip's too, unwrapped", wrap)
   p.check(wrap?.longHeight > wrap?.shortHeight * 1.5 && wrap.within, 'a long name runs onto more lines under its token, no wider than the wrap width', wrap)
-  p.check(wrap?.fig === 'Princess Fig of\nPantry Shelf', "a Princess's long name breaks after the joiner: her title and name on top, her realm below", wrap?.fig)
+  p.check(wrap?.fig === 'Princess Fig of\nthe Pantry' && wrap.figJoined === wrap.fig && wrap.figBalanced !== wrap.fig,
+    "a Princess's long name breaks after the joiner, her title and name on top and her realm below, where balancing alone would not", wrap && { fig: wrap.fig, joined: wrap.figJoined, balanced: wrap.figBalanced })
 } catch (err) {
   await p.threw(err)
 }

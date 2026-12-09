@@ -1326,6 +1326,7 @@
       "OnFace": "{label} (double {face}s)",
       "Done": "Done. {label}",
       "NearbyTip": "This puts it on her. The Game Master's Apply on the damage card gives it to the others it reaches.",
+      "NoAnswer": "{gm}'s client did not answer the follow-up. It may still be under way: look at the card before pressing it again.",
       "SpellsUnbuilt": "Build the Spells table in the import window to roll a random spell.",
       "AilmentTitle": "{name} is {ailment}",
       "AilmentTicked": "Ticked on the sheet.",

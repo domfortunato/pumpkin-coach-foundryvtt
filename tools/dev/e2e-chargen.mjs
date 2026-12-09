@@ -738,15 +738,17 @@ try {
   // Made under core's default name, she keeps it in a flag (documents.mjs), so one made on a client in
   // another language (the flag as that client writes it) is unnamed here: creation mode rolls her a
   // name. A name typed since is hers (Foundry review #10).
-  const madeAs = await page.evaluate(async ({ mode, id }) => {
+  const madeAs = await page.evaluate(async ({ mode, id, tag }) => {
     const { recordOf } = await import(mode)
     const own = game.actors.get(id)?.getFlag('pumpkin-coach', 'madeAs') ?? null
-    // `chargen.left`, so core's Create Actor dialog does not ask about her.
-    const a = await CONFIG.Actor.documentClass.create({ name: 'Teekanne', type: 'character', flags: { 'pumpkin-coach': { madeAs: 'Teekanne', chargen: { left: true } } } }, { renderSheet: false })
+    // `chargen.left`, so core's Create Actor dialog does not ask about her. Tagged until she is named
+    // (Foundry review #11), so a probe that dies before her cleanup is set leaves her to the sweep.
+    const as = `${tag} Teekanne`
+    const a = await CONFIG.Actor.documentClass.create({ name: as, type: 'character', flags: { 'pumpkin-coach': { madeAs: as, chargen: { left: true } } } }, { renderSheet: false })
     const unnamed = recordOf(a).first === null
     await a.update({ name: 'Marmalade' })
     return { id: a.id, own, unnamed, named: recordOf(game.actors.get(a.id)).first }
-  }, { mode: systemScript('sheet/chargen-mode.mjs'), id: left?.ids?.[0] ?? null })
+  }, { mode: systemScript('sheet/chargen-mode.mjs'), id: left?.ids?.[0] ?? null, tag: PROBE_TAG })
   if (madeAs?.id) p.cleanup(() => deleteWithCards(page, madeAs.id))
   p.check(madeAs?.own === 'Princess' && madeAs.unnamed && madeAs.named === 'Marmalade',
     "a Princess made under core's default name keeps it, so one made in another language is unnamed here until a name is typed", madeAs)
@@ -758,7 +760,8 @@ try {
   // (madeAs above was renamed Marmalade). A hand-made pile, then an NPC: the NPC still starts at None,
   // the pile's Limited replacing the ownership object rather than writing into it. Whether a write into
   // it would leak on this build (Air Bladder measured that it did on an earlier one) is noted, not checked.
-  const tokens = await page.evaluate(async (ids) => {
+  // Each made with the probe's tag (Foundry review #11): their cleanups are set only once this returns.
+  const tokens = await page.evaluate(async ({ ids, tag }) => {
     const T = CONST.TOKEN_DISPOSITIONS
     const D = CONST.TOKEN_DISPLAY_MODES
     const O = CONST.DOCUMENT_OWNERSHIP_LEVELS
@@ -770,11 +773,11 @@ try {
     const oldSpellingLeaks = new Actor({ name: 'Teekanne Measure Two', type: 'npc' }).ownership.default === O.LIMITED
     a1.updateSource({ 'ownership.default': O.NONE })
     const [kept, npc] = await Actor.createDocuments([
-      { name: 'Teekanne Hostile', type: 'character', prototypeToken: { disposition: T.HOSTILE, displayName: D.HOVER, sight: { enabled: false } }, ownership: { default: O.NONE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
-      { name: 'Teekanne NPC', type: 'npc' }
+      { name: `${tag} Teekanne Hostile`, type: 'character', prototypeToken: { disposition: T.HOSTILE, displayName: D.HOVER, sight: { enabled: false } }, ownership: { default: O.NONE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
+      { name: `${tag} Teekanne NPC`, type: 'npc' }
     ], { renderSheet: false })
-    const pile = await Actor.create({ name: 'Teekanne Pile', type: 'pile' }, { renderSheet: false })
-    const after = await Actor.create({ name: 'Teekanne NPC After', type: 'npc' }, { renderSheet: false })
+    const pile = await Actor.create({ name: `${tag} Teekanne Pile`, type: 'pile' }, { renderSheet: false })
+    const after = await Actor.create({ name: `${tag} Teekanne NPC After`, type: 'npc' }, { renderSheet: false })
     const of = a => (a
       ? { link: a.prototypeToken.actorLink, disposition: a.prototypeToken.disposition, displayName: a.prototypeToken.displayName, sight: a.prototypeToken.sight.enabled, seen: a.ownership.default ?? 0, name: a.prototypeToken.name }
       : null)
@@ -795,7 +798,7 @@ try {
       D,
       O
     }
-  }, [left?.ids?.[0], madeAs?.id].filter(Boolean))
+  }, { ids: [left?.ids?.[0], madeAs?.id].filter(Boolean), tag: PROBE_TAG })
   for (const id of tokens?.ids ?? []) if (id) p.cleanup(() => deleteWithCards(page, id))
   const verdict = tokens?.oldSpellingLeaks ? 'changes' : 'leaves'
   console.log(`  note  on this build a write into a new actor's ownership ${verdict} the next actor's (the pile's old spelling)`)

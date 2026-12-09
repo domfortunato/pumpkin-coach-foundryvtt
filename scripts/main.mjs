@@ -1,7 +1,7 @@
 /* global CONFIG, Hooks, foundry, game, HTMLElement, document */
 // Pumpkin Coach: the system's entry point. Registers its documents, data models and sheets, the
-// settings and their two menus (settings.mjs), the features' hooks, the buttons at the foot of the
-// Rollable Tables and Actors sidebars, and a small API at game.pumpkinCoach.
+// settings and their menus (settings.mjs, settings-menus.mjs), the features' hooks, the buttons at the
+// top of the Rollable Tables and Actors sidebars, and a small API at game.pumpkinCoach.
 import { FLAG_SCOPE, SYSTEM_ID } from './constants.mjs'
 import { canGenerate, createBlankPrincess, createPrincess, serveCreate } from './chargen/create.mjs'
 import { GeneratorApp } from './chargen/generator-app.mjs'
@@ -29,7 +29,7 @@ import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
 import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
 import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts, registerDamageQueries } from './sheet/damage.mjs'
 import { bindDefendCard, onDefendTest, onDefendTestGone, registerDefendQuery } from './sheet/defend.mjs'
-import { bindMishapCard } from './sheet/mishap-card.mjs'
+import { bindMishapCard, registerMishapQuery } from './sheet/mishap-card.mjs'
 import { bindAreaCard, registerAreaQuery } from './sheet/area-damage.mjs'
 import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
@@ -154,6 +154,8 @@ Hooks.once('init', () => {
   // writer (sheet/damage.mjs, sheet/area-damage.mjs).
   registerDamageQueries()
   registerAreaQuery()
+  // A Mishap's follow-up, run by its card's one writer (sheet/mishap-card.mjs).
+  registerMishapQuery()
   // What a Princess's own card did, recorded on it for the Game Master's Undo (chat/undo.mjs).
   registerUndoHooks()
   // The change log (changelog/): the hooks that tell a user's changes to a Princess.

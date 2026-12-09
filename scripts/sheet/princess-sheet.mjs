@@ -343,7 +343,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too;
       // none at all while the world plays without them (the self-care setting).
       selfCare: {
-        // Whether the world plays with them: the Heart Dice's tip and a held Bonus Die's tip have words for each (Foundry review #8).
+        // Whether the world plays with them: the Heart Dice's tip has words for each (Foundry review #8).
         on: selfCareOn(),
         count: selfCareOf(source),
         max: MAX_SELF_CARE,

@@ -9,6 +9,9 @@
 **Fixes**
 
 - A long token name breaks after the word that joins a Princess's name to her realm, so her realm stays on one line, and no last word stands alone.
+- A Mishap follow-up pressed by two people at the same moment runs once.
+- With Dice So Nice, a chat message or change made while a Mishap follow-up's die is rolling is no longer undone along with the follow-up.
+- A small token's elevation stays on one line: the wrapping added for long names in 1.1.0 had reached it too.
 
 ## 1.1.0 (2026-12-09)
 

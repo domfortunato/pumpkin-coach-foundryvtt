@@ -72,8 +72,8 @@ COMPILED = re.compile(r'(?:^|/)__pycache__/|\.py[cod]$', re.I)
 PRINTABLE = re.compile(rb'[\x20-\x7e]{6,}')
 # Where a signed tag's signature starts: git takes the last line that opens with one of these.
 SIGNATURES = ('-----BEGIN PGP SIGNATURE-----', '-----BEGIN PGP MESSAGE-----', '-----BEGIN SIGNED MESSAGE-----', '-----BEGIN SSH SIGNATURE-----')
-# git's scissors line in a commit message file: its comment mark, then this (wt-status.c).
-SCISSORS = re.compile(r'^\S+ -{24} >8 -{24}$')
+# git's scissors line in a commit message file: its comment mark, then this (wt-status.c); see scissors_cut.
+SCISSORS = re.compile(r'^(.+?) -{24} >8 -{24}$')
 # Every git call reads paths as they are, and every diff names its files in the a/ b/ form, whatever
 # this clone's config says (Foundry review #8: diff.noprefix, diff.mnemonicPrefix or a quoted path had
 # every added line skipped unread). A diff shows the stored text, not a textconv driver's.
@@ -113,6 +113,35 @@ def norm(s):
 
 def key(kind, text):
     return hashlib.sha1(f'{kind}:{norm(text)}'.encode('utf-8')).hexdigest()[:16]
+
+
+def comment_marks():
+    """The marks git puts before a comment line in a message file: '#', and this clone's own when its
+    config sets one (core.commentString or core.commentChar; 'auto' may pick any of git's candidates)."""
+    marks = {'#'}
+    for key in ('core.commentString', 'core.commentChar'):
+        got = subprocess.run(['git', 'config', '--get', key], cwd=ROOT, capture_output=True).stdout.decode('utf-8', errors='replace').strip()
+        if got == 'auto':
+            marks.update('#;@!$%^&|:')
+        elif got:
+            marks.add(got)
+    return marks
+
+
+def scissors_cut(lines):
+    """Where a commit message file's text ends: at git's scissors line, its own comment mark then the
+    dashes, only when what follows it is `commit -v`'s diff (the first line after it that is no comment
+    starts it), or nothing but comments. With `-m` or `-F` git keeps every line below such a line, so
+    there it is read past (Foundry review #11: the text below one went unread into the commit)."""
+    marks = tuple(comment_marks())
+    for i, line in enumerate(lines):
+        m = SCISSORS.match(line)
+        if not m or m.group(1) not in marks:
+            continue
+        rest = next((x for x in lines[i + 1:] if not x.startswith(marks)), None)
+        if rest is None or rest.startswith('diff --git '):
+            return i
+    return len(lines)
 
 
 def git(*args):
@@ -419,9 +448,9 @@ def lines_for(mode, arg):
         text = sys.stdin.read() if arg == '-' else io.open(arg, encoding='utf-8', errors='replace').read()
         # A commit message file, every line of it: `git commit -m` and `-F` keep a line that starts
         # with # (Foundry review #9: such lines were skipped). Below git's scissors line (commit -v)
-        # is the diff, which git cuts off.
+        # is the diff, which git cuts off; only then (scissors_cut).
         lines = text.splitlines()
-        cut = next((i for i, l in enumerate(lines) if SCISSORS.search(l)), len(lines))
+        cut = scissors_cut(lines)
         return (('(text)', i, l) for i, l in enumerate(lines[:cut], 1))
     if mode == '--all':
         tracked = paths_of(git('ls-files', '-z'))

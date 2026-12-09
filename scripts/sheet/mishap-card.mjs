@@ -18,11 +18,13 @@ import { AILMENTS } from '../system-fields.mjs'
 import { curseName, curseRows, rollCurse, toggleCurse } from './curses.mjs'
 import { tickedRows } from './curse-view.mjs'
 import { CURSE_ICON } from './cursed.mjs'
-import { DAMAGE_APPLIED, applyDamage, applyHeal, authorOwns, control, damageOn, rollWounded, stamp } from './damage.mjs'
+import { DAMAGE_APPLIED, applyDamage, applyHeal, authorOwns, control, damageOn, onWriter, rollWounded, stamp } from './damage.mjs'
 import { fillTokens } from './gift-lookup.mjs'
 import { SPELLS_TABLE } from './magic-rules.mjs'
 import { diceGlimpse, postCardMessage, postRollCard } from './roll-cards.mjs'
-import { withOwnUndo } from '../chat/undo.mjs'
+import { outsideRecording, withOwnUndo } from '../chat/undo.mjs'
+import { registerQueries } from '../give/relay.mjs'
+import { serial } from '../serial.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -63,7 +65,9 @@ export const followLabel = f => {
 /**
  * Damage or healing rolled where all can see, then put on her once its die is seen to land (Foundry review
  * #10: what it did was posted before Dice So Nice had thrown it; roll-cards.mjs diceGlimpse, a few seconds
- * at most, and no wait without it). Mishap damage is no physical blow: Armor does not count.
+ * at most, and no wait without it). The wait is outside the follow-up's Undo recording (Foundry review #11:
+ * a chat line typed while the die rolled went into it, and its Undo deleted it). Mishap damage is no
+ * physical blow: Armor does not count.
  */
 const rollOnto = async (actor, f) => {
   // What it is from: the GM's row's name, kept as it is, else the key of the system's words, which
@@ -74,11 +78,11 @@ const rollOnto = async (actor, f) => {
   if (f.kind === 'heal') {
     // No roll flag: the healing is put on her here, so the card draws no Heal (damage.mjs healOfCard).
     const posted = await postRollCard(actor, roll, 'item-roll', { name: source, sourceKey })
-    await diceGlimpse(posted?.id, { timeoutMs: 5000 })
+    await outsideRecording(() => diceGlimpse(posted?.id, { timeoutMs: 5000 }))
     return applyHeal(actor, roll.total, { source, sourceKey })
   }
   const message = await postRollCard(actor, roll, 'damage', { source, sourceKey }, { roll: { kind: 'damage' } })
-  await diceGlimpse(message?.id, { timeoutMs: 5000 })
+  await outsideRecording(() => diceGlimpse(message?.id, { timeoutMs: 5000 }))
   const landed = await applyDamage(actor, { amount: roll.total, physical: false, source, sourceKey })
   // Hers alone: the card is spent. Those near her too: the Game Master's Apply stays, for the others.
   if (landed && message && !f.nearby) await message.setFlag(FLAG_SCOPE, DAMAGE_APPLIED, { applied: [{ id: actor.id, taken: landed.taken }] })
@@ -158,9 +162,22 @@ const mayFollow = (message, actor) => Boolean(actor?.isOwner && (message.isAutho
 /** The follow-ups under way on this client, so a second click does nothing. */
 const running = new Set()
 
+/** The query a client sends a card's one writer with a follow-up pressed (registerMishapQuery). */
+const FOLLOW_UP = 'pumpkin-coach.followUp'
+
 /**
- * Do one follow-up of a message, once. Nothing while Damage and Wounds is off, which the follow-ups
- * go with: the writes happen here, so the switch is read here too (Foundry review #8).
+ * The one client that runs a card's follow-ups: its author's while they are online, else the active GM's,
+ * as a healing card's Heal is run (damage.mjs healWriterOf). The roller and every GM may press them, so
+ * every press is run in one place (Foundry review #11: each client checked the mark on its own copy, and
+ * two presses within one round trip both ran).
+ */
+const followWriterOf = message => message.author?.active ? message.author : (game.users.activeGM ?? null)
+
+/**
+ * Do one follow-up of a message, once, on the card's one writer (followWriterOf, followHere). Nothing
+ * while Damage and Wounds is off, which the follow-ups go with: the writes happen there, so the switch
+ * is read there too (Foundry review #8).
+ * @returns {Promise<{done: true}|null>}
  */
 export const runFollowUp = async (message, index) => {
   const f = message.getFlag(FLAG_SCOPE, FOLLOW)?.[index]
@@ -169,26 +186,41 @@ export const runFollowUp = async (message, index) => {
   if (!damageOn() || !f || !mayFollow(message, actor) || isFollowDone(message, index) || running.has(key)) return null
   running.add(key)
   try {
-    // One Undo for the follow-up and its cards, of its own: another follow-up pressed meanwhile waits for it
-    // (chat/undo.mjs withOwnUndo). Undone, its mark goes and its button comes back.
-    return await withOwnUndo(async () => {
-      if (isFollowDone(message, index)) return null
-      // Marked used before it runs, so a press on another client (the roller's and every GM's show the
-      // button) finds it used (Foundry review #10: the mark came after, and both ran); taken back when it
-      // did nothing or failed. Both writes are recorded: undone, the mark goes with what the follow-up did.
-      await message.setFlag(FLAG_SCOPE, followDoneKey(index), true)
-      let done = null
-      try {
-        done = await run(actor, f)
-      } finally {
-        if (!done && game.messages.has(message.id)) await message.unsetFlag(FLAG_SCOPE, followDoneKey(index))
-      }
-      return done
-    })
+    return await onWriter(followWriterOf(message), FOLLOW_UP, { messageId: message.id, index }, () => followHere(message.id, index, game.user), 'PUMPKINCOACH.Mishap.NoAnswer')
   } finally {
     running.delete(key)
   }
 }
+
+/**
+ * A follow-up run by the card's one writer, in the follow-up's own queue, the card read again there.
+ * `user`, who pressed, as the server says, must be the card's author or a GM, and this client one that may
+ * press it (mayFollow). One Undo for the follow-up and its cards, of its own: another follow-up meanwhile
+ * waits for it (chat/undo.mjs withOwnUndo). Undone, its mark goes and its button comes back.
+ * @returns {Promise<{done: true}|null>}
+ */
+const followHere = (messageId, index, user) => serial(`follow:${messageId}:${index}`, () => withOwnUndo(async () => {
+  const live = game.messages.get(String(messageId ?? ''))
+  const i = Number(index)
+  const f = Number.isInteger(i) && i >= 0 ? live?.getFlag(FLAG_SCOPE, FOLLOW)?.[i] : null
+  const actor = f ? rollerOf(live) : null
+  if (!f || !(user?.isGM || user?.id === live.author?.id) || !mayFollow(live, actor) || isFollowDone(live, i)) return null
+  // Marked used before it runs, so the card shows it used at once; taken back when it did nothing or
+  // failed. Both writes are recorded: undone, the mark goes with what the follow-up did.
+  await live.setFlag(FLAG_SCOPE, followDoneKey(i), true)
+  let done = null
+  try {
+    done = await run(actor, f)
+  } finally {
+    if (!done && game.messages.has(live.id)) await live.unsetFlag(FLAG_SCOPE, followDoneKey(i))
+  }
+  return done ? { done: true } : null
+}))
+
+/** The query a card's one writer answers (runFollowUp). Called once, at init. */
+export const registerMishapQuery = () => registerQueries({
+  [FOLLOW_UP]: ({ messageId, index }, { user }) => damageOn() ? followHere(String(messageId ?? ''), index, user) : null
+})
 
 /**
  * A rendered message (the `renderChatMessageHTML` hook, after the card is drawn again): a button
