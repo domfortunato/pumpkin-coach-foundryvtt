@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, PointerEvent, canvas, game, document, foundry, ui */
+/* global CONFIG, CONST, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
 // on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
@@ -255,10 +255,21 @@ try {
   // The toggle's words (the user's, 2026-12-05): "Self-Care Dice: Locked" with a lock, "Unlocked" with it open.
   const careLabel = () => page.evaluate(() => {
     const b = document.querySelector('#pc-party-self-care')
-    return { text: b?.textContent.trim(), open: Boolean(b?.querySelector('i.fa-lock-open')), shut: Boolean(b?.querySelector('i.fa-lock')) }
+    return { text: b?.textContent.trim(), open: Boolean(b?.querySelector('i.fa-lock-open')), shut: Boolean(b?.querySelector('i.fa-lock')), tip: b?.dataset.tooltipText, hints: b?.parentElement.querySelectorAll('.pc-hint').length }
   })
   const lockedLabel = await careLabel()
   const lockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOff'))
+  // What it does is its tooltip, as the Party page's other buttons have (the user's ask, 2026-12-09), shown on hover, upright.
+  const tipsWant = await page.evaluate(() => ({ off: game.i18n.localize('PUMPKINCOACH.SelfCare.TipOff'), on: game.i18n.localize('PUMPKINCOACH.SelfCare.TipOn') }))
+  await win.locator('#pc-party-self-care').hover()
+  const careShown = await until(page, (want) => {
+    const tip = game.tooltip?.tooltip
+    if (!tip?.classList.contains('active') || tip.textContent.trim() !== want) return null
+    return { text: tip.textContent.trim(), italic: [tip, ...tip.querySelectorAll('*')].some(el => getComputedStyle(el).fontStyle === 'italic') }
+  }, tipsWant.off, { timeout: 10000 }).catch(() => null)
+  await page.mouse.move(0, 0)
+  p.check(lockedLabel.tip === tipsWant.off && lockedLabel.hints === 0 && careShown && !careShown.italic,
+    'Locked, the Self-Care toggle says what it does as its tooltip, shown on hover, upright, with no line of words beside it', { tip: lockedLabel.tip, hints: lockedLabel.hints, careShown })
   const awardBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
@@ -274,6 +285,7 @@ try {
   const unlockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOn'))
   p.check(lockedLabel.text === lockedWant && lockedLabel.shut && !lockedLabel.open && unlockedLabel.text === unlockedWant && unlockedLabel.open,
     'the toggle reads Self-Care Dice: Locked with a lock, and Unlocked with the lock open', { lockedLabel, unlockedLabel })
+  p.check(unlockedLabel.tip === tipsWant.on, 'Unlocked, its tooltip says what Unlocked does', unlockedLabel.tip)
   const offBefore = await markMessages(page)
   await win.locator('#pc-party-self-care').click()
   const ended = await until(page, (before) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
