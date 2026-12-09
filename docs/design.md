@@ -547,8 +547,7 @@ change and the content policy, which every note here assumes ("see Content polic
   (a bed, `fa-bed`, the user's ask, 2026-12-02, in place of Air Bladder's campfire) and Picnic (`fa-sandwich`), stacked at 30px and 17px (the user asked for them larger, the same day), ask in her theme, then write once.
   The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
   warns when she has none**, going ahead anyway (her first food in list order: a use, else one of
-  its quantity; never deleted); the setting covers **both rows of dice and the buttons**, and
-  while it is on a player spends Heart Dice only by rolling (Heart Dice from three sources, below); and
+  its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and
   **a Rest gives back only her Level Heart Dice** (Heart Dice from three sources, below). The book leaves the
   Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
   The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
@@ -2074,7 +2073,7 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   (`#guardHeartDice`) holds it on a crafted form too: anyone's count while locked is dropped, a count
   lowered takes the ticks past it, and while locked nobody unticks a spent Self-Care die and a
   player not a spent Bonus Die (`heldHeart` in the sheet; Level dice may be unticked by hand, as
-  before, by a GM, and by a player only while spent dice are not kept track of: below). A refused
+  before). A refused
   untick, or a refused count, is drawn back the same way as an emptied number box: `#guardHeartDice`
   says it dropped a change, and the sheet renders when no update did (review #6). The count's rule
   is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets' extra-die toggles
@@ -2091,29 +2090,12 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   disabled box lets the pointer through to its label, which carries the tip. Core's
   `FormDataExtended` leaves a disabled box out of the submit, so its path is absent rather than
   false; `#guardHeartDice` still holds a crafted form, over the same list (`heldHeart` in the
-  sheet). An unspent die stays as it was (a GM may still spend it by hand, and a player while spent
-  dice are not kept track of), and a GM's Bonus Die
+  sheet). An unspent die stays as it was (anyone may still spend it by hand), and a GM's Bonus Die
   is never held. The award's setting redraws every open Princess sheet (`redrawSheets` in
   `settings.mjs`), so the boxes follow a turn on or off at once. A non-owner's view, whose boxes
   core disables anyway, is greyed the same way: the die is held from every player. Asked afterwards
   whether that look should change (a live trial of a lock on each die, or the plain spent look,
   was offered), the maintainer kept it as built (2026-12-04).
-- **A player spends Heart Dice only by rolling** (the user's ask, 2026-12-09: no ticking or
-  unticking a die by clicking it on the sheet; the Roll is the way to spend them). While spent dice
-  are kept track of (`track-dice`), every Heart Die on her sheet is drawn disabled for a user who is
-  not a GM (`heartByRollOnly`, `byRoll` in `#heartGroups`): in its own look, full or spent
-  (`pc-die-byroll`, no lift on hover), its tip (`heartByRoll`) saying the Roll or a Picnic spends
-  them, a Rest gives back the Level dice and the GM the others. A held die keeps its own look and
-  tip, which say more. `#guardHeartDice` drops every Heart Die a player's form sends before the
-  count's rule runs, so a crafted form changes nothing and is drawn back; the count's own untick of
-  the dice past a lowered count still stands, being the count's rule and not a click. What writes
-  the dice directly is untouched: the Roll, the Picnic, the Rest, the help on a failed test, the
-  dashboard and the Self-Care unlock. Three choices made with the plan, named to the user to change
-  if wanted: **the Picnic and the Rest stay a player's**; **the lock holds only while spent dice are
-  kept track of** (with the setting off nothing spends them, so the boxes are a player's own marks,
-  still hers to click); and **the Gift Dice are unchanged** (only the Heart Dice were asked about).
-  The GM ticks and unticks by hand as before, under the Self-Care holds. The setting redraws every
-  open sheet (`redrawSheets`), so the boxes follow it at once. The NPC sheet is not touched.
 - **Players create Princesses: On / Off** (the user's ask, 2026-12-08: a switch on the dashboard):
   the `player-chargen` setting, still in the settings menu too, switched by a toggle on the Party page
   (`togglePlayerChargen`), shown to a GM who may write settings while the `chargen` setting is on.

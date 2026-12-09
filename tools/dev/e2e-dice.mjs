@@ -19,9 +19,7 @@
 // her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
 // each done once. With the GM's Self-Care award off, her player's sheet holds her spent Bonus and Self-Care dice (disabled,
 // greyed, tipped; a click or a crafted untick changes nothing), lets them go when the award comes on and holds
-// them again when it goes off, and the GM's view holds none. With spent dice kept track of, every Heart Die is
-// shut for her player (a click or a crafted tick or untick changes nothing), the GM's are not, and her
-// player's Roll still ticks the die it rolls. Heart Dice help, with a second client: a failed
+// them again when it goes off, and the GM's view holds none. Heart Dice help, with a second client: a failed
 // test's card offers Add Heart Die, and the GM's help or a player's posts the card again with the roll
 // lowered; a success or a natural 20 takes none, and a player is offered none for their own Princess. Settings
 // it changes are put back as they were found. Counts and the system's own markup only.
@@ -916,12 +914,9 @@ try {
   // die spent. The two held boxes are disabled, greyed and tipped; the others are not; a click on one
   // changes nothing, and a crafted untick is still refused. The award turned on (the setting itself, never
   // the dashboard's switch, which would reset every Princess's Self-Care) redraws her sheet with nothing
-  // held; off again, the Bonus Die is held again. These run with spent dice not kept track of: with the
-  // setting on, a player's every die is shut (checked after them). The GM's own view holds her spent
-  // Self-Care die, never the Bonus Die (the user's ruling, 2026-12-05). She is deleted after.
+  // held; off again, the Bonus Die is held again. The GM's own view holds her spent Self-Care die, never
+  // the Bonus Die (the user's ruling, 2026-12-05). She is deleted after.
   await forceSetting(p, page, 'self-care-award', false)
-  // Put back on below, and as it was found however the probe ends (the forceSetting above, for the Rest).
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'track-dice', false))
   const heldId = await page.evaluate(async (tag) => {
     const a = await CONFIG.Actor.documentClass.create({ name: `${tag} held`, type: 'character', system: { level: { value: 2 }, extraDice: { heart: true }, selfCare: 2, heartDice: { heart1: true, bonusHeart: true, care1: true } } }, { pcSilent: true })
     return a?.id ?? null
@@ -945,16 +940,7 @@ try {
           // A held Self-Care die's tip says the next unlock gives it back; the Bonus Die's, the GM.
           const tipId = k.startsWith('care') ? 'careSpentHeld' : 'heartSpentHeld'
           const want = game.i18n.localize(`PUMPKINCOACH.Tip.${tipId}`)
-          const tipped = (id, text) => label?.dataset.pcTip === id && (tips ? label.dataset.tooltipText === text : !label.dataset.tooltipText)
-          return {
-            disabled: input.disabled,
-            checked: input.checked,
-            held: Boolean(label?.classList.contains('pc-die-held')),
-            tip: tipped(tipId, want),
-            // Shut for a player while spent dice are kept track of: spent only by rolling.
-            byRoll: Boolean(label?.classList.contains('pc-die-byroll')),
-            rollTip: tipped('heartByRoll', game.i18n.localize('PUMPKINCOACH.Tip.heartByRoll'))
-          }
+          return { disabled: input.disabled, checked: input.checked, held: Boolean(label?.classList.contains('pc-die-held')), tip: label?.dataset.pcTip === tipId && (tips ? label.dataset.tooltipText === want : !label.dataset.tooltipText) }
         }
         const boxes = [...el.querySelectorAll('.pc-head input[name^="system.heartDice."]')]
         return {
@@ -965,7 +951,6 @@ try {
           boxes: boxes.length,
           wrappers: el.querySelectorAll('.pc-head .pc-heart-dice .pc-extra-die').length,
           held: el.querySelectorAll('.pc-head .pc-die-held').length,
-          byRoll: el.querySelectorAll('.pc-head .pc-die-byroll').length,
           disabled: boxes.filter(i => i.disabled).length
         }
       }
@@ -975,7 +960,7 @@ try {
       p.cleanup(() => pg.evaluate(() => { delete globalThis.__pcHeldView }).catch(() => {}))
     }
     const isHeld = b => Boolean(b) && b.disabled && b.checked && b.held && b.tip
-    const isFree = b => Boolean(b) && !b.disabled && !b.held && !b.byRoll
+    const isFree = b => Boolean(b) && !b.disabled && !b.held
     // Her player's client opens her sheet once it knows she is theirs.
     await until(other, (id) => game.actors.get(id)?.isOwner || null, heldId, { timeout: 10000 })
     await other.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), heldId)
@@ -1019,64 +1004,14 @@ try {
       return v && v.held > 0 ? v : null
     }, heldId, { timeout: 10000 })
     p.check(Boolean(freed) && isHeld(heldAgain?.bonus), 'the award turned on redraws her player\'s sheet with no die held; turned off again, the spent Bonus Die is held again', { freed: Boolean(freed), bonus: heldAgain?.bonus })
-    // Spent dice kept track of (the user's ask, 2026-12-09; docs/design.md, Heart Dice from three sources):
-    // her player's sheet redraws by itself with every Heart Die shut, the held two as before and the rest,
-    // spent or not, in their own look with the roll's tip. A click changes nothing; a crafted tick of a
-    // fresh die and untick of a spent Level die are refused and drawn back; the GM's own dice are not shut
-    // (the GM's view, next); her player's Roll still ticks the die it rolls (after it).
-    await page.evaluate(() => game.settings.set('pumpkin-coach', 'track-dice', true))
-    const shut = await until(other, (id) => {
-      const v = globalThis.__pcHeldView(id)
-      return v && v.byRoll === 3 && v.disabled === 5 ? v : null
-    }, heldId, { timeout: 10000 })
-    const isShut = b => Boolean(b) && b.disabled && b.byRoll && !b.held && b.rollTip
-    p.check(Boolean(shut) && isHeld(shut.bonus) && isHeld(shut.care1) && isShut(shut.care2) && !shut.care2.checked && shut.level.every(isShut) && shut.level[0].checked && shut.held === 2,
-      "spent dice kept track of, her player's sheet redraws with every Heart Die shut: the held two as before, the rest, spent or not, in their own look with a tip saying a roll spends them", shut)
-    const shutWas = await heartOf()
-    await heldSheet.locator('.pc-head label.pc-die-byroll').first().click({ force: true, timeout: scaled(5000) })
-    await other.waitForTimeout(scaled(1200))
-    const shutClicked = (await heartOf()) === shutWas
-    // The fresh Self-Care die enabled and ticked, the spent Level die enabled and unticked, one change sent.
-    const crafting = await other.evaluate((id) => {
-      const box = k => document.querySelector(`.pc-sheet[id*="${id}"] .pc-head input[name="system.heartDice.${k}"]`)
-      const fresh = box('care2')
-      const spent = box('heart1')
-      if (!fresh || !spent) return false
-      fresh.disabled = false
-      spent.disabled = false
-      fresh.checked = true
-      spent.checked = false
-      fresh.dispatchEvent(new Event('change', { bubbles: true }))
-      return true
-    }, heldId)
-    const drawnBack = crafting && await until(other, (id) => {
-      const v = globalThis.__pcHeldView(id)
-      return v?.care2?.disabled && !v.care2.checked && v.level[0]?.disabled && v.level[0].checked ? v : null
-    }, heldId, { timeout: 8000 })
-    p.check(shutClicked && Boolean(drawnBack) && (await heartOf()) === shutWas,
-      'a click on a shut die changes nothing, and a crafted tick of a fresh die and untick of a spent one are refused, the boxes drawn shut again', { clicked: shutClicked, crafting, drawnBack: Boolean(drawnBack) })
-    // The GM's own view, locked: her spent Self-Care die held, the Bonus Die free, and none shut, spent dice
-    // kept track of as they are now.
+    // The GM's own view, locked: her spent Self-Care die held, the Bonus Die free.
     await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), heldId)
     const gmView = await until(page, (id) => {
       const v = globalThis.__pcHeldView(id)
       return v?.bonus ? v : null
     }, heldId, { timeout: 10000 })
-    p.check(Boolean(gmView) && isHeld(gmView.care1) && isFree(gmView.bonus) && gmView.bonus.checked && gmView.held === 1 && gmView.disabled === 1 && gmView.byRoll === 0,
-      "the GM's own view of her, locked, holds her spent Self-Care die and not the Bonus Die, and shuts none of her dice", gmView && { care1: gmView.care1, bonus: gmView.bonus, held: gmView.held, disabled: gmView.disabled, byRoll: gmView.byRoll })
-    // Her player's Roll Heart Dice (after the GM's view, as it spends her fresh Self-Care die), one die, the
-    // dialog's first offer: one more die is ticked.
-    const unspent = () => page.evaluate((id) => Object.entries(game.actors.get(id)._source.system.heartDice).filter(([, v]) => !v).map(([k]) => k).join(','), heldId)
-    const freshBefore = await unspent()
-    await heldSheet.locator('[data-action="rollHeartDice"]').first().click({ timeout: scaled(5000) })
-    const rollOk = other.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
-    await rollOk.waitFor({ state: 'visible', timeout: scaled(10000) })
-    await rollOk.click()
-    const rolledOne = await until(page, ({ id, before }) => {
-      const now = Object.entries(game.actors.get(id)._source.system.heartDice).filter(([, v]) => !v).map(([k]) => k)
-      return now.length === before.split(',').filter(Boolean).length - 1 ? now.join(',') : null
-    }, { id: heldId, before: freshBefore }, { timeout: 10000 })
-    p.check(Boolean(rolledOne), "and her player's Roll Heart Dice still ticks the die it rolls", { before: freshBefore, after: rolledOne })
+    p.check(Boolean(gmView) && isHeld(gmView.care1) && isFree(gmView.bonus) && gmView.bonus.checked && gmView.held === 1 && gmView.disabled === 1,
+      "the GM's own view of her, locked, holds her spent Self-Care die and not the Bonus Die", gmView && { care1: gmView.care1, bonus: gmView.bonus, held: gmView.held, disabled: gmView.disabled })
     await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
     await other.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), heldId)
     await deleteWithCards(page, heldId)

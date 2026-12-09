@@ -565,11 +565,6 @@
 .pc-sheet .pc-face-die.pc-die-held input[type="checkbox"] { pointer-events: none; }
 .pc-sheet .pc-face-die.pc-die-held input:checked + .pc-die-face,
 .pc-sheet .pc-face-die.pc-die-held:hover input:checked + .pc-die-face { opacity: 0.4; filter: grayscale(1); transform: none; }
-/* A player's die while spent dice are kept track of (the user's ask, 2026-12-09): spent only by rolling, so
-   not clickable, in its own look, full or spent, with no lift on hover; the label carries the tip. */
-.pc-sheet .pc-face-die.pc-die-byroll { cursor: default; }
-.pc-sheet .pc-face-die.pc-die-byroll input[type="checkbox"] { pointer-events: none; }
-.pc-sheet .pc-face-die.pc-die-byroll:hover .pc-die-face { transform: none; filter: none; }
 /* The extra die and its grant (the maintainer's ruling, 2026-12-02): hers only when granted; a small
    round toggle on its corner gives or takes it, a lock when her Gift gives it. */
 .pc-sheet .pc-extra-die { position: relative; display: inline-flex; }

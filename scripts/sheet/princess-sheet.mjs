@@ -83,14 +83,6 @@ const heldHeart = () => game.user.isGM ? CARE_HEART : [BONUS_HEART, ...CARE_HEAR
  * left unlocked as the setting went off let a player give back a spent Bonus Die by hand).
  */
 const holdingHeart = () => !selfCareOpen() || !selfCareOn()
-/**
- * Whether her Heart Dice change for this user only by rolling them: a player's, while spent dice are
- * kept track of (the user's ask, 2026-12-09: a player spends them with the Roll, or a Picnic, never by
- * clicking a die; a Rest gives back the Level dice, the GM the others). Drawn disabled
- * (#heartGroups), and a crafted form's tick or untick is dropped (#guardHeartDice). With tracking off
- * the boxes are a player's own marks, so they stay hers to click. The GM clicks them as before.
- */
-const heartByRollOnly = () => !game.user.isGM && trackDice()
 /** Each page's icon on the thumb rail (tab-rail.mjs); its name is the icon's tooltip and label. */
 const TAB_ICONS = {
   chargen: 'fa-solid fa-wand-magic-sparkles',
@@ -572,8 +564,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * Her Self-Care count is held to 0 to 5 and set
    * only while the GM's award is on (a GM always); while it is off, a player may not give back a
    * spent Bonus or Self-Care die by hand (the maintainer's ruling, 2026-12-04: only the award's next
-   * turn on resets them); while spent dice are kept track of, a player changes no Heart Die by hand
-   * (heartByRollOnly). A change dropped here or in _processFormData is drawn back when no update
+   * turn on resets them). A change dropped here or in _processFormData is drawn back when no update
    * redraws the sheet (form-numbers.mjs submitRestoring), so a refused tick shows spent again.
    */
   async _processSubmitData (event, form, submitData, options) {
@@ -592,19 +583,16 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * with a lock), and a spent die of heldHeart's marked `held` while it holds (holdingHeart): drawn
    * disabled, greyed, with a tip saying why (the maintainer's ruling, 2026-12-04; the GM held too for
    * Self-Care dice, the user's, 2026-12-05). A held Self-Care die is marked `careHeld` too, for its own
-   * tip: the GM's next unlock gives it back, where the Bonus Die's says the GM does. For a player
-   * while spent dice are kept track of, every other die is marked `byRoll` (heartByRollOnly): drawn
-   * disabled in its own look, full or spent, its tip saying what spends and gives back. A disabled box
-   * is left out of the form's submit, so it can never send a tick or an untick; #guardHeartDice still
-   * holds a crafted form.
+   * tip: the GM's next unlock gives it back, where the Bonus Die's says the GM does. A disabled box is
+   * left out of the form's submit, so it can never send an untick; #guardHeartDice still holds a
+   * crafted form.
    */
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
     const holding = holdingHeart() ? heldHeart() : []
-    const byRoll = heartByRollOnly()
     const mark = b => {
       const held = b.checked && holding.includes(b.key)
-      return { ...b, fromGift: b.key === 'extraHeart', held, careHeld: held && CARE_HEART.includes(b.key), byRoll: byRoll && !held }
+      return { ...b, fromGift: b.key === 'extraHeart', held, careHeld: held && CARE_HEART.includes(b.key) }
     }
     return { level: groups.level.map(mark), bonus: groups.bonus.map(mark), care: groups.care.map(mark) }
   }
@@ -615,9 +603,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
    * Dice are locked is dropped, the GM's too (the user's ruling, 2026-12-05), a crafted form included.
    * A count lowered takes the ticks past it with it. While locked (holdingHeart: or while the world
    * plays without them), nobody unticks a spent Self-Care die, and a player not a spent Bonus Die
-   * (heldHeart). A player's form, while spent dice are kept track of, changes no die at all
-   * (heartByRollOnly): every tick or untick it sends is dropped before the count's rule, whose own
-   * untick of the dice past a lowered count still stands. Returns
+   * (heldHeart). Returns
    * whether it dropped a change the user made, so the control is drawn back (review #6): a count left
    * out that differs from hers, or a refused untick. The count follows the rule both sheets share
    * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
@@ -627,14 +613,6 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   #guardHeartDice (submitData) {
     const stored = this.actor._source.system
     let refused = false
-    if (heartByRollOnly()) {
-      const sent = foundry.utils.getProperty(submitData, 'system.heartDice')
-      for (const [k, v] of Object.entries(sent && typeof sent === 'object' ? sent : {})) {
-        if (Boolean(v) !== Boolean(stored.heartDice?.[k])) refused = true
-        foundry.utils.deleteProperty(submitData, `system.heartDice.${k}`)
-      }
-      if (sent !== undefined && foundry.utils.isEmpty(foundry.utils.getProperty(submitData, 'system.heartDice') ?? {})) foundry.utils.deleteProperty(submitData, 'system.heartDice')
-    }
     const plan = countPlan({
       sent: foundry.utils.getProperty(submitData, 'system.selfCare'),
       stored: selfCareOf(stored),
@@ -645,7 +623,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     })
     if (plan?.drop) {
       foundry.utils.deleteProperty(submitData, 'system.selfCare')
-      refused ||= plan.refused
+      refused = plan.refused
     } else if (plan) {
       foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
       for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)

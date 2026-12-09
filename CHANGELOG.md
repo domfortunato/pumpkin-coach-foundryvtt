@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-**Changes**
-
-- While spent dice are kept track of, players can no longer tick or untick their Heart Dice by clicking them on the sheet: the Roll spends them, as do the Picnic, and a Rest gives the Level dice back. The Game Master still ticks and unticks them by hand.
-
 **Fixes**
 
 - A long token name breaks after the word that joins a Princess's name to her realm, so her realm stays on one line, and no last word stands alone.
