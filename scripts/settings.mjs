@@ -249,7 +249,8 @@ export const registerSettings = () => {
     }
   })
   // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that
-  // showed 4 to 6, a Heart Dice roll the dice rolled, and the sheet gains Rest and Picnic.
+  // showed 4 to 6, a Heart Dice roll the dice rolled, and the sheet gains Rest and Picnic; a player then
+  // spends Heart Dice only by rolling (the user's ask, 2026-12-09; princess-sheet.mjs heartByRollOnly).
   toggle(SETTINGS.trackDice, 'PUMPKINCOACH.Settings.TrackDice', 'PUMPKINCOACH.Settings.TrackDiceHint', { restricted: true, onChange: redrawSheets })
   // Encumbrance (the maintainer's ask, 2026-12-04; encumbrance.mjs): the Purse's note and count against
   // her RESOLVE, the Encumbered chip, and Weary ticked and unticked by her load.
