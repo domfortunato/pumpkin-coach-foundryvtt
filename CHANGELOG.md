@@ -1,70 +1,65 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-08)
 
-- **A Gift picker.** In creation mode the Gifts page shows her Gift in a box with a die and a list icon. The box or the icon opens a window of every Gift, grouped by book, each with the first sentence of its introduction; the Gift checked shows its whole introduction beside the list. Choose takes it with its items and talents, and Random rolls it. The generator has the same list icon beside its Gift.
-- **The Game Master can switch a Gift off** with the eye beside it in the picker. Players no longer see it, rolls skip it, and Abundant Gifts offers none of its abilities. A Princess who has it keeps it. One Gift always stays on.
-- **The printed sheet is two pages.** Page 2 has the Mishaps in full, then "My curses, injuries and trauma" with room to write, then space for notes. Page 1's Gift has the room the Mishaps left.
-- **Her talents print in one place**, in the left column: her Gift's talents and her other talents, each saying where they came from.
-- **Heart Points print as her Max and a blank Current**, to write in.
-- **The printed Virtue names are larger and bold.**
-- **The printed sheet leaves out the Special Abilities above her level.**
-- The printed level line shrinks to fit instead of being cut short.
-- **Ask for a test before the damage.** The dashboard's Damage page can ask everyone ticked for a test first: GRACE, RESOLVE or WITS for the Princesses, and their Save for anyone else. One card, seen by everyone, has a row for each target with a Test button for whoever plays them; the Game Master's Roll the Saves rolls every other character's at once. Apply damage then rolls the damage and hits each target who has tested: a failure takes it all, past her Armor on a natural 20, and a success takes nothing or half (rounded down), as you chose. A friend's Heart Die that turns her test is counted. Anyone still waiting is dealt with by pressing Apply again once they test.
-- **One damage roll for each target**, if you prefer it, whether the damage is applied at once or after a test.
-- **Pick the attacker** on the Damage page: any character who isn't a Princess, from the scene you're viewing or the sidebar, then one of their attacks. Source and Damage fill themselves in, and you can still change them.
-- **An Attack window for Princesses.** A red burst under the dice on her sheet, the same mark as Apply damage on its cards, opens it, and so do the Purse's d20 on a weapon and her hotbar macros. It asks, in three small folds: who she attacks (one or more tokens on the scene, her friends included, her current targets ticked), with what (her weapons, Improvised at 1d4 with what she uses, or Unarmed for 1), and which Virtue. The d20's three ways are its buttons. A hit rolls the damage once for everyone she picked, and the Game Master's Apply on the card hits them all, each less their own Armor, without asking who.
-- **Gift abilities and spells that deal damage get the Game Master's Apply.** The Gift Dice and cast windows have the same Target fold. Apply opens on the roll's total and the targets picked, and can ask for a test first: anyone who isn't a Princess tests their Save and a Princess the spell's Virtue (Grace for a Gift ability), a pass taking half. Without the test, the damage lands at once. Armor doesn't count unless you tick it.
-- **The d6 and d4 under the dice show six dice**, one picked, with a dropdown beside them to roll up to 12.
-- **A Princess added to a combat asks for her initiative.** Her player gets a window to roll it, or the Game Master does when none of her players is logged in. Princesses added together are asked about in one window, and it closes by itself once they are rolled some other way. A setting turns it off.
-- **The import window says what a Build would change.** Each table reads new, will change, unchanged or yours, and the things it makes and each adventure's characters are counted as new, to change, unchanged and kept. A character owed something by a newer version, such as a caster's Gift Dice, now shows as to change.
-- **Playing a character from the books no longer makes it yours.** Heart Points lost, Gift Dice spent, Sapped, Ailments, Trauma and curses don't count as changes, so a Build still updates the character, and it keeps them.
-- **The dashboard's hurt mark is the red burst** of Apply damage and the sheet's Attack button.
-- **Hover over a Gift on the dashboard** to read its introduction.
-- **The system's settings are in five windows**: Character Creation, Rulebooks, Rules and Play, Items and Sharing, and Game Master's Tools, each a button under Configure Settings with its own Reset Defaults and Save. Players may create Princesses greys out while Create a Princess is off, and Players may shop while the marketplace is off. The settings search still finds a setting behind its button. Each player's own settings for the sheet stay where they were.
-- **Formula for Rolling Virtues**, in Character Creation: the book's 4d4, or 3d4+4.
-- **Re-roll the Virtues until one is above 10**, in Character Creation, off at first. A new Princess whose three Virtues are all 10 or less rolls all three again until one is 11 or more, and her creation card says how many times.
-- **Turning on Players may create Princesses opens each player's Actors tab**, with the Party folder unfolded, for everyone logged in.
-- **Place the party on this scene**, a button on the dashboard's Party page: a token for everyone in the Party folder, the Princesses in marching order, around the middle of the scene you're viewing. Anyone already on it stays put, and no token lands on another.
-- **The Party page's buttons share one row**, what each does now a tooltip on hover rather than a line of words under it.
-- **A switch on the dashboard's Party page lets players create Princesses.** They no longer need Foundry's Create New Actors permission: the Game Master's Foundry makes their Princess for them, so a Game Master must be logged in. A player whose role can create actors still makes their own without one.
-- **Cards keep the [SUM] and [DICE] labels with their numbers**, as [SUM: 4] and [DICE: 3], on Gift Dice abilities, spells, goodies and Mishaps, and a goodie's badge in her Purse.
-- **A fifth theme, Goth**, last in the list on the Princess sheet and the Game Master's dashboard: black paper, light gray text, gray frames with silver edges. Her dialogs, the market and her chat cards wear it too.
-- **Fixes**:
-  - the Gifts page's ability cards wear the sheet's theme (they were always pink);
-  - a chat card's buttons wear its theme, whichever light or dark scheme Foundry uses, and so do the creation card's dice and notes;
-  - the amber warning text is darker, to read on the paper, and so is the warning text in the marketplace, the import and Create a Princess, and the dashboard's level badge;
-  - a friend's Heart Die asked for on an older card of the test lands on the newest, one the test no longer needs is given back, and Add Heart Die says so when none of your Princesses has one left;
-  - a healing card or a Mishap's buttons rolled by an unlinked Princess token reach that token;
-  - a goodie pressed twice is eaten once;
-  - a number typed by hand in the combat tracker sorts as its side, so the Game Master's drag orders it;
-  - a table shown to the players shows every row's name in bold, also when the row's text repeats the name;
-  - the marketplace search keeps its focus when the Game Master sets a price, and two prices set quickly both stick;
-  - a double click on a button that opens the marketplace, the import, the welcome, the guide, Create a Princess or a shown table opens one window;
-  - the import window holds Read, Browse and Upload while a Build runs, and keeps its read when closed and opened again; Browse with no book set no longer warns about a missing folder;
-  - the dashboard's Rulebook fold stays open or shut as left;
-  - a built thing or character whose text holds a double quote is no longer written again at every Build.
-  - words typed in an open editor on a sheet are kept when the sheet is popped out or attached back;
-  - keyboard focus stays on the Equip hand, a granted die's toggle, and the Creation and New level pages' buttons after pressing them;
-  - a settings window's button pressed while that window is open brings it forward, keeping what you have not saved yet;
-  - Place the party on a gridless scene no longer puts a token on top of another;
-  - a player whose Actors directory is popped out has that window brought forward when players may create Princesses;
-  - a shown table's window shows the table's current name;
-  - a player whose role lacks Foundry's Query Users permission is told so when creating a Princess, rather than that the Game Master did not answer;
-  - asking for a Princess again while the Game Master's Foundry is still making the last one is refused with a notice, rather than making a second;
-  - a thing moved between two of your Princesses, or from an Item Pile to a Princess, is written in her change log;
-  - Roll the rest names a Princess left with Foundry's default name, whatever language the Game Master reads;
-  - a Build no longer deletes a book character that the rows stopped making once she has been played: she is kept and named;
-  - the import window shows no things count for a table you made your own, and counts the shield's name and the relics' spells as the Build does;
-  - the initiative window stops naming a Princess once she has rolled or left the fight, and tells one whose curse puts her first that she needs no roll;
-  - the change log reads 1 use, not 1 uses, for a consumable's last use.
-  - two Game Masters pressing Apply on one damage card at once apply it once, and so for a Heal;
-  - an attack card shows the hit and the damage its dice rolled, and the Apply's tooltip names the amount;
-  - a Mishap's follow-up pressed on two clients at once runs once;
-  - a Mishap's follow-up and a friend's Heart Die show their outcome once the Dice So Nice die lands;
-  - a Gift ability shown in the chat, and a wound's card, read in each player's language;
-  - a defend card's later Apply adds to its one dice card rather than posting another;
-  - Undo on one card no longer takes back another action made in the same moment, such as a Princess made for a player or a Drop.
+**New**
+
+- A Gift picker on the Creation page and in the generator, with each Gift's introduction.
+- The Game Master can switch a Gift off, so players no longer see it or roll it.
+- The printed sheet is two pages, with Mishaps, curses and notes on page 2.
+- Print tweaks: talents in one place, blank Current Heart Points, bolder Virtue names, no abilities above her level.
+- The Damage page can ask for a test first: a Virtue for Princesses, a Save for everyone else.
+- One damage roll for each target, if you prefer.
+- Pick the attacker on the Damage page, and the source and damage fill themselves in.
+- An Attack window for Princesses: targets, weapon and Virtue in one place.
+- Gift abilities and spells that deal damage get the Game Master's Apply.
+- The d6 and d4 under the dice roll up to 12 dice.
+- A Princess added to a combat is asked for her initiative.
+- The import window says what a Build would change before you press it.
+- Playing a book character no longer stops a Build from updating it.
+- On the dashboard, the hurt mark is the red burst, and hovering over a Gift shows its introduction.
+- The system's settings are grouped into five windows under Configure Settings.
+- Formula for Rolling Virtues: the book's 4d4, or 3d4+4.
+- An option to re-roll the Virtues until one is above 10.
+- A switch on the Party page lets players create Princesses without Foundry's Create Actors permission.
+- Turning that switch on opens each player's Actors tab with the Party folder unfolded.
+- Place the party on this scene, a button on the Party page.
+- The Party page's buttons share one row, with tooltips.
+- Cards keep the [SUM] and [DICE] labels with their numbers.
+- A fifth theme, Goth.
+
+**Fixes**
+
+- Ability cards, chat card buttons and warning text match the sheet's theme.
+- A friend's Heart Die lands on the newest card and is given back if not needed.
+- Healing and Mishap buttons reach an unlinked Princess token.
+- A goodie pressed twice is eaten once.
+- A number typed in the combat tracker sorts onto its side.
+- A shown table bolds every row's name and shows the table's current name.
+- The marketplace search keeps its focus while prices are set.
+- A double click opens one window, not two.
+- The import window locks its buttons during a Build and keeps what it read.
+- The dashboard's Rulebook fold stays as you left it.
+- Built text with a double quote is no longer rewritten at every Build.
+- Words typed in a sheet's editor survive a pop-out or attach.
+- Keyboard focus stays on more buttons after you press them.
+- A settings window that is already open comes forward instead of opening again.
+- Place the party no longer stacks tokens on a gridless scene.
+- A player without Foundry's Query Users permission is told so when creating a Princess.
+- Asking twice for a Princess makes one Princess.
+- Moving a thing between your Princesses, or from a pile, shows in the change log.
+- Roll the rest names a Princess left with Foundry's default name, in any language.
+- A Build keeps a book character who has been played.
+- The import window's counts match what the Build makes.
+- The initiative window stops asking a Princess once she has rolled.
+- The change log says 1 use, not 1 uses.
+- Two Game Masters pressing Apply or Heal at once apply it once.
+- Attack cards show the damage their dice rolled, and Apply's tooltip names the amount.
+- A Mishap follow-up pressed on two screens runs once.
+- Mishap and Heart Die outcomes wait for the Dice So Nice die to land.
+- Gift ability cards and wound cards read in each player's language.
+- A defend card's later Apply adds to its one dice card.
+- Undo on one card no longer takes back another action from the same moment.
 
 ## 0.4.0 (2026-12-08)
 
