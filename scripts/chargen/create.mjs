@@ -100,8 +100,11 @@ const allowed = () => {
   return false
 }
 
-/** A player's Princess is the player's own: `owner` is that player's id, or null for a GM's own. */
-const ownershipFor = owner => (owner ? { ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE, [owner]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } } : {})
+/**
+ * A player's Princess is the player's own: `owner` is that player's id, or null for a GM's own. The
+ * level every other player has is left to `PumpkinActor._preCreate` (Observer; documents.mjs).
+ */
+const ownershipFor = owner => (owner ? { ownership: { [owner]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } } : {})
 
 /** Who owns a Princess this client makes for itself: none for a GM, else this player. */
 const ownOwner = () => (game.user.isGM ? null : game.user.id)

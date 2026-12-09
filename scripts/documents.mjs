@@ -2,32 +2,45 @@
 import { RANDOM_MONSTER, folderIdOf, makeRandomMonster, monsterTablesReady } from './monsters/random-monster.mjs'
 import { PILE_ICON, isDroppedPile } from './piles/pile.mjs'
 import { plural } from './i18n.mjs'
-import { ARMOR_VALUES, armorOverrideFor, princessTokenDefaults, shieldLacksArmor } from './system-fields.mjs'
+import { ARMOR_VALUES, armorOverrideFor, ownershipDefault, princessTokenDefaults, shieldLacksArmor, tokenRenames } from './system-fields.mjs'
 import { appendSorts } from './chargen/order.mjs'
 import { PACK_ID } from './rulebook/world-journal.mjs'
 import { FLAG_SCOPE } from './constants.mjs'
+import { fromThisTab, markTab } from './tab-mark.mjs'
 import { isDefaultName } from './chargen/fields.mjs'
 import { MADE_AS_FLAG, defaultNames } from './sheet/chargen-mode.mjs'
 /**
  * The system's Actor and Item. Little is theirs: the data is the models' (data/models.mjs), the
  * acts are the sheets'. A roll formula reads the document's system data as prepared (a Princess's
  * Armor is worked out from what she wears, never stored: review #5), an item's also its owner's as
- * `@actor`. Their creation defaults are theirs too: an actor's token, a Princess's default name kept
- * and a pile's picture, an item's shield Armor and its place at the bottom of a Princess's list. A
- * journal page's is who reads a page of the Rulebook compendium.
+ * `@actor`. Their creation defaults are theirs too: an actor's token and who may see her, a
+ * Princess's default name kept and a pile's picture, an item's shield Armor and its place at the
+ * bottom of a Princess's list. So is a rename's reach: an actor's tokens follow her name. A journal
+ * page's is who reads a page of the Rulebook compendium.
  */
+/** Where `_preUpdate` leaves an actor's former name for `_onUpdate`, by id: a batch shares its options. */
+const FORMER_NAMES = 'pcFormerNames'
+
 export class PumpkinActor extends foundry.documents.Actor {
   /**
-   * A Princess's token is her own: linked, so a change on the canvas is a change to her, and Friendly
-   * unless the GM's Prototype Token Overrides say otherwise (system-fields.mjs princessTokenDefaults). A Princess
-   * made under a default name (core's "Princess" from Create Actor), as the client making her reads
-   * one in its own language, keeps that name in a flag, so creation mode on a client in another
-   * language knows she has none yet (sheet/chargen-mode.mjs MADE_AS_FLAG; Foundry review #10).
+   * A Princess's token is her own: linked, so a change on the canvas is a change to her, Friendly,
+   * her name shown to everyone and able to see, each unless the creation data or the GM's Prototype
+   * Token Overrides say otherwise (system-fields.mjs princessTokenDefaults). Every player may see her
+   * (Observer) unless the creation data names a default; her maker, or the player she is made for, is
+   * her owner (the maintainer's ask, 2026-12-09). A Princess made under a default name (core's
+   * "Princess" from Create Actor), as the client making her reads one in its own language, keeps that
+   * name in a flag, so creation mode on a client in another language knows she has none yet
+   * (sheet/chargen-mode.mjs MADE_AS_FLAG; Foundry review #10).
    */
   async _preCreate (data, options, user) {
     if ((await super._preCreate(data, options, user)) === false) return false
     if (this.type === 'character') {
-      const token = princessTokenDefaults(data, game.settings.get('core', 'prototypeTokenOverrides'), CONST.TOKEN_DISPOSITIONS.FRIENDLY)
+      const token = princessTokenDefaults(data, game.settings.get('core', 'prototypeTokenOverrides'), {
+        actorLink: true,
+        disposition: CONST.TOKEN_DISPOSITIONS.FRIENDLY,
+        displayName: CONST.TOKEN_DISPLAY_MODES.ALWAYS,
+        'sight.enabled': true
+      })
       if (Object.keys(token).length) this.updateSource(token)
     }
     if (this.type === 'character' && isDefaultName(this.name, defaultNames())) {
@@ -36,11 +49,70 @@ export class PumpkinActor extends foundry.documents.Actor {
     // An Item Pile (piles/pile.mjs; docs/design.md, Item piles and Drop): the stack picture, and every
     // player may see what it holds unless the maker says otherwise (Limited; the Dropped Item Pile is
     // made Observer).
-    if (this.type === 'pile') {
-      const changes = {}
-      if (!data.img) changes.img = PILE_ICON
-      if (data.ownership?.default === undefined) changes['ownership.default'] = CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED
-      if (Object.keys(changes).length) this.updateSource(changes)
+    if (this.type === 'pile' && !data.img) this.updateSource({ img: PILE_ICON })
+    const level = { character: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER, pile: CONST.DOCUMENT_OWNERSHIP_LEVELS.LIMITED }[this.type]
+    if (level !== undefined) this.#defaultOwnership(data, level)
+  }
+
+  /**
+   * Every player's level, set when the creation data names none, by replacing the ownership object
+   * rather than writing into it (system-fields.mjs ownershipDefault): Air Bladder measured a write
+   * through `updateSource` changing core's shared initial, so every actor made after it in the session
+   * started at the level (its actor.js). 14.371 no longer shares it (dev:chargen notes it), but
+   * replacing is right on every build (docs/design.md, the Documents entry). Last, after every
+   * `updateSource` of `_preCreate`. The server adds the maker's own Owner after this.
+   */
+  #defaultOwnership (data, level) {
+    const ownership = ownershipDefault(data, this._source.ownership, level)
+    if (ownership) this._source.ownership = ownership
+  }
+
+  /**
+   * A rename takes the prototype token's name along while it still wore the former one, in the same
+   * write, and leaves the former name for `_onUpdate`, which carries the placed tokens (Air Bladder's
+   * rule, its actor.js; docs/design.md, the Documents entry). Core copies a name onto a token only
+   * while the token has none. A transition, not a presence: the sheet sends the name with every
+   * submit. An unlinked token's own actor reaches here too, before core turns the write into its
+   * delta's, so the options carry the former name to its `_onUpdate`; the prototype is a base actor's
+   * alone.
+   */
+  async _preUpdate (changed, options, user) {
+    if ((await super._preUpdate(changed, options, user)) === false) return false
+    if (typeof changed.name !== 'string' || changed.name === this.name) return
+    markTab(options)
+    ;(options[FORMER_NAMES] ??= {})[this.id] = this.name
+    const proto = foundry.utils.getProperty(changed, 'prototypeToken.name')
+    if (!this.isToken && proto === undefined && this.prototypeToken?.name === this.name) {
+      foundry.utils.setProperty(changed, 'prototypeToken.name', changed.name)
+    }
+  }
+
+  /** After a rename, from the very tab that made it, her placed tokens follow (`#renameTokens`). */
+  _onUpdate (changed, options, userId) {
+    super._onUpdate(changed, options, userId)
+    const former = options?.[FORMER_NAMES]?.[this.id]
+    if (former === undefined || former === this.name || !fromThisTab(options, userId)) return
+    this.#renameTokens(former).catch(err => console.error('Pumpkin Coach | her tokens could not follow her new name', err))
+  }
+
+  /**
+   * Every placed token still wearing the former name takes the new one, on every scene, linked or
+   * unlinked, one write per scene; a token someone named on purpose keeps its name, and a token this
+   * user may not change is left (system-fields.mjs tokenRenames). A token's permission is its actor's,
+   * so a player renaming her renames her tokens with no Game Master. An unlinked token's own actor has
+   * one token, its own. A compendium's actor has no placed tokens: one imported with its id kept shares
+   * that id with the world's.
+   */
+  async #renameTokens (former) {
+    if (this.isToken) {
+      const token = this.token
+      if (token?.name === former && token.isOwner) await token.update({ name: this.name })
+      return
+    }
+    if (this.pack) return
+    for (const scene of game.scenes) {
+      const updates = tokenRenames(scene.tokens, this.id, former, this.name)
+      if (updates.length) await scene.updateEmbeddedDocuments('Token', updates)
     }
   }
 

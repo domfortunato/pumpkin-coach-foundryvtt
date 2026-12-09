@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, Event, game, foundry, ui */
+/* global CONFIG, CONST, Event, Node, game, foundry, ui */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
 // sidebar for the GM and opens its window, which keeps what was typed and picked when it is opened
 // again while open; Princesses rolled through the API land with every step
@@ -750,36 +750,65 @@ try {
   if (madeAs?.id) p.cleanup(() => deleteWithCards(page, madeAs.id))
   p.check(madeAs?.own === 'Princess' && madeAs.unnamed && madeAs.named === 'Marmalade',
     "a Princess made under core's default name keeps it, so one made in another language is unnamed here until a name is typed", madeAs)
-  // A new Princess's token is linked and Friendly (documents.mjs, system-fields.mjs princessTokenDefaults;
-  // the maintainer's ask, 2026-12-09), whether made by core's Create Actor or by code; one made with a
-  // disposition keeps it, and anyone else keeps core's own. The GM's Prototype Token Overrides, read where
-  // documents.mjs reads them, win: the probe world sets none, so the expected disposition is Friendly.
+  // A new Princess's token is linked, Friendly, shows her name to everyone and can see, and every player
+  // is Observer on her (documents.mjs, system-fields.mjs princessTokenDefaults and ownershipDefault; the
+  // maintainer's asks, 2026-12-09), whether made by core's Create Actor or by code; one made with her
+  // own keeps it, and an NPC keeps the defaults core gives. Prototype Token Overrides, read where
+  // documents.mjs reads them, win: the probe world sets none. A rename took her prototype token's name along
+  // (madeAs above was renamed Marmalade). A hand-made pile, then an NPC: the NPC still starts at None,
+  // the pile's Limited replacing the ownership object rather than writing into it. Whether a write into
+  // it would leak on this build (Air Bladder measured that it did on an earlier one) is noted, not checked.
   const tokens = await page.evaluate(async (ids) => {
     const T = CONST.TOKEN_DISPOSITIONS
-    const [kept, npc] = await CONFIG.Actor.documentClass.createDocuments([
-      { name: 'Teekanne Hostile', type: 'character', prototypeToken: { disposition: T.HOSTILE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
+    const D = CONST.TOKEN_DISPLAY_MODES
+    const O = CONST.DOCUMENT_OWNERSHIP_LEVELS
+    const Actor = CONFIG.Actor.documentClass
+    // The fault the pile's old spelling had, on this build, in memory only: a write through a new
+    // document's ownership, read by the next one made, then put back in the same breath.
+    const a1 = new Actor({ name: 'Teekanne Measure', type: 'npc' })
+    a1.updateSource({ 'ownership.default': O.LIMITED })
+    const oldSpellingLeaks = new Actor({ name: 'Teekanne Measure Two', type: 'npc' }).ownership.default === O.LIMITED
+    a1.updateSource({ 'ownership.default': O.NONE })
+    const [kept, npc] = await Actor.createDocuments([
+      { name: 'Teekanne Hostile', type: 'character', prototypeToken: { disposition: T.HOSTILE, displayName: D.HOVER, sight: { enabled: false } }, ownership: { default: O.NONE }, flags: { 'pumpkin-coach': { chargen: { left: true } } } },
       { name: 'Teekanne NPC', type: 'npc' }
     ], { renderSheet: false })
-    const of = a => (a ? { link: a.prototypeToken.actorLink, disposition: a.prototypeToken.disposition } : null)
+    const pile = await Actor.create({ name: 'Teekanne Pile', type: 'pile' }, { renderSheet: false })
+    const after = await Actor.create({ name: 'Teekanne NPC After', type: 'npc' }, { renderSheet: false })
+    const of = a => (a
+      ? { link: a.prototypeToken.actorLink, disposition: a.prototypeToken.disposition, displayName: a.prototypeToken.displayName, sight: a.prototypeToken.sight.enabled, seen: a.ownership.default ?? 0, name: a.prototypeToken.name }
+      : null)
     const o = game.settings.get('core', 'prototypeTokenOverrides')
     const fields = o?.schema?.fields ?? {}
+    const anySet = ['disposition', 'displayName', 'sight.enabled'].some(path => [o?.character, o?.base].some(x => foundry.utils.getProperty(x ?? {}, path) != null))
     return {
-      ids: [kept?.id, npc?.id],
+      ids: [kept?.id, npc?.id, pile?.id, after?.id],
       made: ids.map(id => of(game.actors.get(id))),
       kept: of(kept),
       npc: of(npc),
-      readable: Boolean(fields.character?.fields?.disposition && fields.base?.fields?.disposition),
-      set: o?.character?.disposition ?? o?.base?.disposition ?? null,
-      T
+      pile: of(pile),
+      after: of(after),
+      oldSpellingLeaks,
+      readable: Boolean(fields.character?.fields?.disposition && fields.base?.fields?.displayName && fields.base?.fields?.sight?.fields?.enabled),
+      set: anySet,
+      T,
+      D,
+      O
     }
   }, [left?.ids?.[0], madeAs?.id].filter(Boolean))
   for (const id of tokens?.ids ?? []) if (id) p.cleanup(() => deleteWithCards(page, id))
-  const friendly = tokens?.set ?? tokens?.T?.FRIENDLY
-  p.check(tokens?.readable && tokens.set === null, "the probe world's Prototype Token Overrides read as documents.mjs reads them, with no disposition set", tokens)
-  p.check(tokens?.made?.length === 2 && tokens.made.every(t => t?.link === true && t.disposition === friendly),
-    "a new Princess's token, from core's Create Actor or from code, is linked and Friendly", tokens)
-  p.check(tokens?.kept?.link === true && tokens.kept.disposition === tokens.T.HOSTILE && tokens.npc?.disposition === tokens.T.HOSTILE,
-    'a Princess made with a disposition keeps it, and an NPC keeps core\'s Hostile', tokens)
+  const verdict = tokens?.oldSpellingLeaks ? 'changes' : 'leaves'
+  console.log(`  note  on this build a write into a new actor's ownership ${verdict} the next actor's (the pile's old spelling)`)
+  p.check(tokens?.readable && tokens.set === false, "the probe world's Prototype Token Overrides read as documents.mjs reads them, with none of the defaults set", tokens)
+  p.check(tokens?.made?.length === 2 && tokens.made.every(t => t?.link === true && t.disposition === tokens.T.FRIENDLY && t.displayName === tokens.D.ALWAYS && t.sight === true && t.seen === tokens.O.OBSERVER),
+    "a new Princess, from core's Create Actor or from code, has a linked, Friendly token that shows her name to everyone and can see, and every player may see her", tokens)
+  p.check(tokens?.made?.[1]?.name === 'Marmalade', "a rename took her prototype token's name along", tokens?.made?.[1])
+  p.check(tokens?.kept?.link === true && tokens.kept.disposition === tokens.T.HOSTILE && tokens.kept.displayName === tokens.D.HOVER && tokens.kept.sight === false && tokens.kept.seen === tokens.O.NONE,
+    'a Princess made with her own disposition, name display, sight and ownership keeps them', tokens?.kept)
+  p.check(tokens?.npc?.disposition === tokens?.T?.HOSTILE && tokens.npc.displayName === tokens.D.NONE && tokens.npc.sight === false && tokens.npc.seen === tokens.O.NONE,
+    "an NPC keeps core's defaults", tokens?.npc)
+  p.check(tokens?.pile?.seen === tokens?.O?.LIMITED && tokens.after?.seen === tokens.O.NONE,
+    'a hand-made pile is Limited, and the NPC made after it still starts at None', { pile: tokens?.pile, after: tokens?.after })
 
   // The GM's starting level at 2 (chargen/level-fields.mjs rollLevels, sheet/level-up.mjs rollStartLevels;
   // the user's ruling, 2026-12-07): a Princess made at random, by the generator or by core's Create
@@ -887,7 +916,13 @@ try {
   p.check(Boolean(turnedOn), "the Party page's switch, Off, turns players' creation on and then reads On", turnedOn)
   const pl = await p.pageAs(chargenPlayer.name)
   await sidebarTab(pl, 'actors')
-  const button = await until(pl, () => Boolean(ui.actors.element?.querySelector('.pumpkin-coach-chargen-open')) || null, null, { timeout: 10000 })
+  // At the top of the tab: the system's row stands before core's own header (main.mjs directoryActions).
+  const button = await until(pl, () => {
+    const b = ui.actors.element?.querySelector('.pumpkin-coach-chargen-open')
+    const row = b?.closest('header.pc-directory-actions')
+    const core = ui.actors.element?.querySelector('.directory-header:not(.pc-directory-actions)')
+    return (row && core && Boolean(row.compareDocumentPosition(core) & Node.DOCUMENT_POSITION_FOLLOWING)) || null
+  }, null, { timeout: 10000 })
   const asked = await pl.evaluate(async (tag) => {
     const api = game.pumpkinCoach
     const facts = a => a && {
@@ -895,7 +930,7 @@ try {
       owner: a.ownership[game.user.id] === CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
       // Core's server adds the creating GM as Owner too, as for anything a GM makes: only players count.
       others: Object.keys(a.ownership).filter(k => k !== game.user.id && k !== 'default' && !game.users.get(k)?.isGM).length,
-      seenByAll: a.ownership.default ?? 0,
+      seenByAll: (a.ownership.default ?? 0) === CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER,
       items: a.items.size,
       mode: Boolean(a.getFlag('pumpkin-coach', 'chargen')?.mode)
     }
@@ -909,10 +944,10 @@ try {
     return m ? { gmWrote: game.users.get(m.author?.id ?? m.author)?.isGM === true, toPlayer: m.whisper.includes(user) } : null
   }
   const card = asked?.rolled?.id && await until(page, cardOf, { id: asked.rolled.id, user: chargenPlayer.id }, { timeout: 10000 })
-  p.check(Boolean(button), 'switched on, the player has Create a Princess at the foot of their Actors tab', button)
-  p.check(asked?.rolled?.owner && asked.rolled.others === 0 && asked.rolled.seenByAll === 0 && asked.rolled.items > 0 && !asked.rolled.mode && card?.gmWrote && card.toPlayer,
-    "a player core lets create no actor rolls a Princess: the GM's client makes her with her things, the player her one player owner, and her card goes to the player", { rolled: asked?.rolled, card })
-  p.check(asked?.blank?.owner && asked.blank.others === 0 && asked.blank.mode,
+  p.check(Boolean(button), 'switched on, the player has Create a Princess at the top of their Actors tab, above core\'s own buttons', button)
+  p.check(asked?.rolled?.owner && asked.rolled.others === 0 && asked.rolled.seenByAll && asked.rolled.items > 0 && !asked.rolled.mode && card?.gmWrote && card.toPlayer,
+    "a player core lets create no actor rolls a Princess: the GM's client makes her with her things, the player her one player owner and every other player Observer, and her card goes to the player", { rolled: asked?.rolled, card })
+  p.check(asked?.blank?.owner && asked.blank.others === 0 && asked.blank.seenByAll && asked.blank.mode,
     'and a blank one, made the same way, is in creation mode', asked?.blank)
   const turnedOff = await flip('true') && await reads(false)
   const gone = await until(pl, () => !ui.actors.element?.querySelector('.pumpkin-coach-chargen-open') || null, null, { timeout: 10000 })

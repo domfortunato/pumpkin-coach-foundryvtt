@@ -4,7 +4,12 @@
 
 **New**
 
-- A new Princess's token is Friendly, unless your Prototype Token Overrides set a disposition.
+- A new Princess's token is Friendly, shows her name to everyone and has vision, unless your Prototype Token Overrides say otherwise.
+- Every player can see a new Princess's sheet (Observer); her player still owns her.
+- A token's name follows its actor's new name, unless the token was named on purpose.
+- A long name wraps onto more lines under its token.
+- Create a Princess, the Marketplace and Tables from your rulebook are at the top of their sidebar tabs.
+- The level on the Princess sheet is larger.
 
 ## 1.0.0 (2026-12-08)
 

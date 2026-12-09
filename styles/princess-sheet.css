@@ -293,9 +293,11 @@
 .pc-sheet .pc-pronouns-field { flex: 1 1 auto; }
 .pc-sheet .pc-pronouns-field input[type="text"] { flex: 1 1 auto; width: 0; }
 .pc-sheet .pc-level-field { flex: 0 0 auto; }
-.pc-sheet .pc-level-field select { width: 56px; }
+/* The level's number at the label's own 20px, a player's text and the Game Master's select alike (the user's ask,
+   2026-12-09: it was the sheet's 15px beside the label); bold in the text face, a value beside a heading. */
+.pc-sheet .pc-level-field select { width: 64px; font-size: 20px; font-weight: bold; padding-block: 0; }
 .pc-sheet .pc-ability-from { font-size: var(--font-size-11); font-variant: small-caps; color: var(--pc-ink-soft); }
-.pc-sheet .pc-level-field .pc-level-text { display: inline-block; min-width: 2em; text-align: center; font-weight: bold; }
+.pc-sheet .pc-level-field .pc-level-text { display: inline-block; min-width: 1.5em; text-align: center; font-size: 20px; font-weight: bold; line-height: 24px; }
 .pc-sheet .pc-level-pending { margin-left: 4px; color: var(--pc-accent, currentColor); }
 /* The Theme (in the foot) and the Gift (on the Gifts page): each select as wide as its longest
    choice, so none is cut short (the user's ask, 2026-11-30), and never the page's width (2026-12-01). */

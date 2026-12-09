@@ -198,7 +198,14 @@ try {
       hpWord: el.querySelector('.pc-hp-word')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.HeartPoints'),
       hpWordFits: (() => { const w = el.querySelector('.pc-hp-label'); return w ? w.scrollWidth <= w.clientWidth + 1 : false })(),
       headSelects: el.querySelectorAll('.pc-head select:not([name="system.level.value"])').length,
-      levelSelect: el.querySelectorAll('.pc-head select[name="system.level.value"]').length
+      levelSelect: el.querySelectorAll('.pc-head select[name="system.level.value"]').length,
+      // The level's number at the label's size (the user's ask, 2026-12-09), the row no taller for it.
+      levelSize: getComputedStyle(el.querySelector('.pc-head select[name="system.level.value"]') ?? el).fontSize,
+      levelRow: (() => {
+        const lv = el.querySelector('.pc-head .pc-level-field')?.getBoundingClientRect()
+        const pr = el.querySelector('.pc-head .pc-pronouns-field')?.getBoundingClientRect()
+        return lv && pr ? Math.round(lv.height - pr.height) : null
+      })()
     }
   }, id)
   p.check(layout.width === 700 && layout.circle === 88 && layout.examplesBelow === true, "the first sheet's shape at its width: 700 wide, 88px Virtue circles, the examples under the name", layout)
@@ -213,6 +220,7 @@ try {
   p.check(parseFloat(layout.nameSize) <= 40 && parseFloat(layout.nameSize) >= 15 && layout.armorLevel !== null && layout.armorLevel <= 4 && layout.storyIcon, 'the name is 40px (less for a long name, shrunk to fit), the Armor shield sits level with the Heart Points bar, and the Story page is the book with a heart', layout)
   p.check(layout.heartOneLine, 'the Heart Dice are the title and Roll on one line, over the dice in their groups', layout.heartOneLine)
   p.check(layout.noSlots && layout.hpWord && layout.hpWordFits && layout.headSelects === 0 && layout.levelSelect === 1, "the bar says Heart Points whole, the slots line is gone, and the head's one select is the GM's level", layout)
+  p.check(layout.levelSize === layout.label && layout.levelRow !== null && layout.levelRow <= 0, "the GM's level select is at the label's 20px, and the Level field is no taller than Pronouns", { levelSize: layout.levelSize, label: layout.label, levelRow: layout.levelRow })
   // A long name shrinks to fit its bar, and the bar keeps its height. Typed only (an input event, never
   // a change), so nothing is written: the sheet submits on change.
   const fitted = await page.evaluate(async () => {
@@ -2178,7 +2186,8 @@ try {
       const a = game.actors.get(id)
       await a.sheet.render({ force: true })
       const field = await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.pc-head .pc-level-field'), 8000)
-      const out = { owner: a.isOwner, field: Boolean(field), text: field?.querySelector('.pc-level-text')?.textContent.trim() ?? null, select: Boolean(field?.querySelector('select')), threw: null }
+      const text = field?.querySelector('.pc-level-text')
+      const out = { owner: a.isOwner, field: Boolean(field), text: text?.textContent.trim() ?? null, size: text ? getComputedStyle(text).fontSize : null, select: Boolean(field?.querySelector('select')), threw: null }
       try { await a.update({ 'system.level.value': 4 }) } catch (err) { out.threw = err.message }
       await globalThis.__pcSleep(800)
       out.level = game.actors.get(id).system.level.value
@@ -2186,8 +2195,8 @@ try {
       return out
     }, started.id)
     const gmLevel = await page.evaluate((id) => game.actors.get(id)?.system.level.value ?? null, started.id)
-    p.check(asPlayer.owner && asPlayer.field && asPlayer.text === '2' && !asPlayer.select && !asPlayer.threw && asPlayer.level === 2 && gmLevel === 2,
-      "her player's client shows her level as text, with no select, and a level it sends is refused: she stays at level 2", { ...asPlayer, gmLevel })
+    p.check(asPlayer.owner && asPlayer.field && asPlayer.text === '2' && asPlayer.size === '20px' && !asPlayer.select && !asPlayer.threw && asPlayer.level === 2 && gmLevel === 2,
+      "her player's client shows her level as text at the label's 20px, with no select, and a level it sends is refused: she stays at level 2", { ...asPlayer, gmLevel })
   }
   await page.evaluate((was) => game.settings.set('pumpkin-coach', 'start-level', was), startWas)
 } catch (err) {

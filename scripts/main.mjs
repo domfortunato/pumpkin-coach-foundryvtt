@@ -51,27 +51,52 @@ import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 import { registerSettings } from './settings.mjs'
 import { registerCombat, registerCombatOrderGuard } from './combat/combat.mjs'
 import { registerInitiativePrompt } from './combat/initiative-prompt.mjs'
+import { registerTokenClass } from './canvas/token.mjs'
 
-/** A button at the foot of a sidebar directory, replacing an earlier one of the same class. */
-const footerButton = (html, className, icon, label, onClick) => {
+/**
+ * The system's row of buttons at the top of a sidebar directory, above core's own Create and folder
+ * buttons (Air Bladder's `directoryActions`, its take-over.js; the maintainer's ask, 2026-12-09:
+ * docs/design.md, Buttons at the top of the sidebar). A header of its own before the directory's
+ * header, wearing core's header classes so its buttons look like core's. It is no part of core's
+ * template, so a render leaves it: each render takes the old row away and builds it again, so a
+ * button whose setting has turned off goes. Scoped to this render's root, so a popped-out directory
+ * gets its own. Null when the directory has no header to stand above.
+ */
+const directoryActions = html => {
   const root = html instanceof HTMLElement ? html : null
-  if (!root) return
-  root.querySelector(`.${className}`)?.remove()
-  let footer = root.querySelector('.directory-footer')
-  if (!footer) {
-    footer = document.createElement('footer')
-    footer.classList.add('directory-footer')
-    root.appendChild(footer)
-  }
+  root?.querySelector('header.pc-directory-actions')?.remove()
+  const header = root?.querySelector('.directory-header')
+  if (!header) return null
+  const section = document.createElement('header')
+  section.classList.add('pc-directory-actions', 'directory-header')
+  const row = document.createElement('div')
+  row.classList.add('header-actions', 'action-buttons', 'flexrow')
+  section.append(row)
+  header.before(section)
+  return row
+}
+
+/** One button in the system's row (directoryActions). */
+const directoryButton = (row, className, icon, label, onClick) => {
   const button = document.createElement('button')
   button.type = 'button'
   button.classList.add(className)
   const i = document.createElement('i')
   i.className = `fa-solid ${icon}`
   i.inert = true
-  button.append(i, document.createTextNode(` ${game.i18n.localize(label)}`))
+  const span = document.createElement('span')
+  span.textContent = game.i18n.localize(label)
+  button.append(i, span)
   button.addEventListener('click', onClick)
-  footer.appendChild(button)
+  row.append(button)
+}
+
+/** The system's buttons at the top of a directory, those given (each `[class, icon, label, onClick]`); none, no row. */
+const topButtons = (html, buttons) => {
+  const row = directoryActions(html)
+  if (!row) return
+  for (const b of buttons) directoryButton(row, ...b)
+  if (!row.children.length) row.closest('header')?.remove()
 }
 
 Hooks.once('init', () => {
@@ -79,6 +104,8 @@ Hooks.once('init', () => {
   CONFIG.Actor.documentClass = PumpkinActor
   CONFIG.Item.documentClass = PumpkinItem
   CONFIG.JournalEntryPage.documentClass = PumpkinJournalEntryPage
+  // A token's long name wraps onto more lines (canvas/token.mjs).
+  registerTokenClass()
   CONFIG.Actor.dataModels = ACTOR_DATA_MODELS
   CONFIG.Item.dataModels = ITEM_DATA_MODELS
   // A pile and a random monster track nothing. Their entries must be there and empty: a type with no
@@ -268,14 +295,15 @@ Hooks.once('ready', () => stripPlantedPileFlags())
 // A weapon dropped on the hotbar: a macro of its attack (sheet/attack-macro.mjs); any other drop is core's.
 Hooks.on('hotbarDrop', onHotbarDrop)
 
-// GM: the import window from the foot of the Rollable Tables sidebar.
+// GM: the import window from the top of the Rollable Tables sidebar.
 Hooks.on('renderRollTableDirectory', (_app, html) => {
-  if (!game.user.isGM) return
-  footerButton(html, 'pumpkin-coach-import-open', 'fa-table-list', 'PUMPKINCOACH.Sidebar.Import', () => ImportApp.open())
+  topButtons(html, game.user.isGM ? [['pumpkin-coach-import-open', 'fa-table-list', 'PUMPKINCOACH.Sidebar.Import', () => ImportApp.open()]] : [])
 })
 
-// The generator and the marketplace from the foot of the Actors sidebar, for whoever may use them.
+// The generator and the marketplace from the top of the Actors sidebar, for whoever may use them.
 Hooks.on('renderActorDirectory', (_app, html) => {
-  if (canGenerate()) footerButton(html, 'pumpkin-coach-chargen-open', 'fa-wand-magic-sparkles', 'PUMPKINCOACH.Sidebar.Chargen', () => GeneratorApp.open())
-  if (mayShop()) footerButton(html, 'pumpkin-coach-market-open', 'fa-store', 'PUMPKINCOACH.Sidebar.Market', () => MarketApp.open())
+  topButtons(html, [
+    canGenerate() && ['pumpkin-coach-chargen-open', 'fa-wand-magic-sparkles', 'PUMPKINCOACH.Sidebar.Chargen', () => GeneratorApp.open()],
+    mayShop() && ['pumpkin-coach-market-open', 'fa-store', 'PUMPKINCOACH.Sidebar.Market', () => MarketApp.open()]
+  ].filter(Boolean))
 })

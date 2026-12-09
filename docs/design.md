@@ -268,12 +268,41 @@ change and the content policy, which every note here assumes ("see Content polic
   which would draw twice; the item sheet folds a scroll's Unused box in after `formNumbers`.
 - **Documents** (`scripts/documents.mjs`): `getRollData` is the system data as prepared, as core's is
   (review #5: it was the stored source, so `@armor.value` read a Princess's stale stored Armor, not what
-  she wears), an item's a copy with its owner's as `@actor`; a new Princess's token is linked and
-  Friendly, where core's default is Hostile (the maintainer's ask, 2026-12-09: a module's disposition
-  dots showed every Princess as an enemy). Each is set only when the creation data leaves it out, so a
-  duplicate or an import keeps its own, and the disposition only while the GM's Prototype Token
-  Overrides set none for her type or for every type, since core applies those whenever her token
-  loads (`princessTokenDefaults` in `system-fields.mjs`). NPCs keep core's default. An
+  she wears), an item's a copy with its owner's as `@actor`. **A new Princess's token** is linked,
+  Friendly where core's default is Hostile (the maintainer's ask, 2026-12-09: a module's disposition
+  dots showed every Princess as an enemy), her name shown always to everyone (core shows none) and
+  able to see (the maintainer's asks, 2026-12-09). The sight is Air Bladder's ruling of 2026-08-02:
+  core's `sight.enabled` starts as `range > 0`, the range starts at 0, so every Princess was blind and a
+  player controlling her on a scene with Token Vision saw nothing; the range stays 0, which sees what
+  is lit. Each is set only when the creation data leaves it out, so a duplicate or an import keeps its
+  own, and each token value only while the GM's Prototype Token Overrides set none for her type or for
+  every type, since core applies those whenever her token loads (`princessTokenDefaults` in
+  `system-fields.mjs`). NPCs keep core's defaults. **Every player is Observer on a new Princess** (the
+  maintainer's ask, 2026-12-09) unless the creation data names a default; the player she is made for,
+  or her maker, is her owner, so the generator's player Princess names only her owner. Observer opens
+  her sheet's read-only view (no dice, tests or posting, secret blocks hidden) and core's shared
+  vision (a player controlling no token sees through every Princess's); every act stays her owner's,
+  and the change log still tells only GMs and owners. A hand-made Item Pile is Limited the same way.
+  **The default is written by replacing `_source.ownership`, never through `updateSource`** (Air
+  Bladder's measurement, its actor.js): core's `DocumentOwnershipField` hands every document made
+  without ownership one shared object, its initial, and a write through it (the dotted path, a whole
+  object, `ForcedReplacement`) changed the starting ownership of every actor made after it in the
+  session. On 14.371 it no longer does (dev:chargen measures it each run, in memory, and notes the
+  answer), but replacing is right on every build. The pile's Limited was written through
+  `updateSource` until 2026-12-09 (`ownershipDefault` in `system-fields.mjs`). **A rename carries its tokens** (Air Bladder's rule, ported whole, for every
+  actor; the maintainer's ask, 2026-12-09): core copies an actor's name onto a token only while the
+  token has none, so a rename left every token on its old name, and a Princess named in creation
+  mode after core's Create Actor kept a prototype token called "Princess". `_preUpdate`, on a name's
+  transition, takes the prototype's name along while it still wore the former one, in the same
+  write, and leaves the former name in the options by id; `_onUpdate`, from the very tab that made the
+  change (`tab-mark.mjs`, not Air Bladder's user test: a user logged in twice would write twice),
+  carries every placed token still on the former name, every scene, linked or unlinked, one write per
+  scene, only tokens the user may change (`tokenRenames`). A token someone named on purpose keeps its
+  name. An unlinked token's own actor renames only its token; a compendium's actor renames none.
+  **A long name wraps under its token** (the maintainer's ask, 2026-12-09; `scripts/canvas/token.mjs`):
+  the system's Token class, extending whatever `CONFIG.Token.objectClass` was, turns `wordWrap` on in
+  core's `_getTextStyle`, whose wrap width (two and a half token widths) core sets but leaves off.
+  Every token, a Princess's or not. An
   item's creation defaults are the Item class's too, as Air Bladder keeps them in its own (refactor,
   2026-12-05; they were a `preCreateItem` hook in `main.mjs`): a shield's Armor in `_preCreate`, per
   document, before the hooks; the place at the bottom of a Princess's list in `_preCreateOperation`,
@@ -431,7 +460,7 @@ change and the content policy, which every note here assumes ("see Content polic
   22px over two lines when it needs them (28px until layout A'), always glowing in the
   theme's colour and brighter under the pointer; a click opens the Gifts page, `openGifts`, live
   for an Observer too; not for a Limited viewer), beside two rows (52px name bar
-  in the theme colour, its name at 40px (the user asked for it a little larger, 2026-12-01); a long name shrinks to fit the bar, down to 18px, the bar keeping its height (`fit-name.mjs`, measured on a canvas in the display font; the user's choice of shrinking over wrapping, 2026-12-01), then Pronouns and Level), then **her appearance** (the
+  in the theme colour, its name at 40px (the user asked for it a little larger, 2026-12-01); a long name shrinks to fit the bar, down to 18px, the bar keeping its height (`fit-name.mjs`, measured on a canvas in the display font; the user's choice of shrinking over wrapping, 2026-12-01), then Pronouns and Level, the level's number at the label's 20px, bold in the text face, a player's text and the GM's select alike (the user's ask, 2026-12-09: it was the sheet's 15px)), then **her appearance** (the
   system's `appearance`, her clothes; the user moved it from the Purse page, 2026-12-01): core's
   toggled editor beside its label as Pronouns has, two lines at most at rest, a click on the text
   opening it (`open`), not for a Limited viewer; the head kept its height by moving the Heart Dice
@@ -1616,8 +1645,14 @@ change and the content policy, which every note here assumes ("see Content polic
 - `scripts/main.mjs`: entry; the documents, models and sheets; at `init`, the settings
   (`settings.mjs`) and then each feature's hooks and queries (the tab marks first, before the hooks
   that ask which tab made a change); at `ready`, the one-time upgrades and `game.pumpkinCoach`; the
-  chat cards' bindings, the canvas and hotbar drops, and the buttons at the foot of the Rollable
-  Tables sidebar (the import window) and the Actors sidebar (the generator, the marketplace)
+  chat cards' bindings, the canvas and hotbar drops, and the buttons at the top of the Rollable
+  Tables sidebar (the import window) and the Actors sidebar (the generator, the marketplace). **Buttons
+  at the top of the sidebar** (the maintainer's ask, 2026-12-09; they were at the foot, far from core's
+  Create Actor): Air Bladder's `directoryActions` ported, a header of the system's own before the
+  directory's header, wearing core's `directory-header` and `header-actions action-buttons flexrow`
+  classes so its buttons look like core's, above core's Create and folder row; rebuilt at every render,
+  since it is no part of core's template and a button whose setting turned off must go; each
+  directory's own, so a popped-out one has its row
 - `scripts/settings.mjs`: the world and client settings and the two settings menus (the import,
   the guide), registered in the order the settings window lists them, with the switches' redraws
   (`redrawSheets`, `redrawFeature`) and the `i18nInit` fill of the giving and piles hints. A world
@@ -2352,7 +2387,7 @@ it keeps its uses and gets no attack; with its uses turned off it is a weapon ag
 
 ## The generator (2026-11-29)
 
-**Create a Princess**, at the foot of the Actors sidebar for the GM (and for players when the
+**Create a Princess**, at the top of the Actors sidebar for the GM (and for players when the
 `player-chargen` setting is on, which the dashboard's Party page switches too; the `chargen` setting
 is the feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
 (blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table, chosen in its
@@ -3013,7 +3048,7 @@ named, so a redraw keeps its focus; `setPrice` runs one at a time (`serial`), so
 one round trip both stick (Foundry review #9). A purchase (`market.mjs`
 `buy`) takes the coins, then adds the item: one more of the same thing she already has (giving's
 rule, below), else a new item with `system.cost` set to its price and `source: 'market'`; then
-whispers the GM and her owners. Entry points: the Purse page's shop button, the foot of the Actors
+whispers the GM and her owners. Entry points: the Purse page's shop button, the top of the Actors
 sidebar, `api.openMarket(actor)`. The Gear Prices table (catalogue kind `amounts`: unnumbered
 entries that open with an amount and a colon, in two columns under the heading) is optional and only
 feeds the legend. A row linking an Item is fetched with `fromUuid`, since a compendium Item resolves

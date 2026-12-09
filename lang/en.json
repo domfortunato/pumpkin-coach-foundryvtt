@@ -19,7 +19,7 @@
       "Offset": "Page offset",
       "OffsetHint": "PDF page minus printed page, for each book. In the \"Digital Pages\" PDFs, printed page 1 is PDF page 3: offset 2. The one-page Bog Wisdom PDF has offset 0.",
       "Chargen": "Create a Princess",
-      "ChargenHint": "The Create a Princess button at the foot of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
+      "ChargenHint": "The Create a Princess button at the top of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
       "PlayerChargen": "Players may create Princesses",
       "PlayerChargenHint": "Shows the button to players too. Each player then rolls and owns their own Princess. A player whose role may not create actors has their Princess made by your Foundry, so a Game Master must be logged in. It also lets a player turn on creation mode on the sheet of a Princess they own. Turning it on opens the Actors tab of every player logged in, with the Party folder unfolded. The dashboard's Party page switches it too.",
       "SheetTooltips": "Tooltips on the Princess sheet",
@@ -183,8 +183,8 @@
       "ItemsDone": "Rulebook items: {created} created, {replaced} rebuilt, {kept} kept as you left them.",
       "ItemsKept": "Items kept, because you made or edited them: {names}. Delete one to rebuild it from the book.",
       "Stale": {
-        "one": "Pumpkin Coach: {n} Gift ability table was built by an older version, as one plain paragraph. Build it again in the import window (the button at the foot of the Rollable Tables) to keep your book's bold words and paragraphs.",
-        "other": "Pumpkin Coach: {n} Gift ability tables were built by an older version, as one plain paragraph each. Build them again in the import window (the button at the foot of the Rollable Tables) to keep your book's bold words and paragraphs."
+        "one": "Pumpkin Coach: {n} Gift ability table was built by an older version, as one plain paragraph. Build it again in the import window (the button at the top of the Rollable Tables) to keep your book's bold words and paragraphs.",
+        "other": "Pumpkin Coach: {n} Gift ability tables were built by an older version, as one plain paragraph each. Build them again in the import window (the button at the top of the Rollable Tables) to keep your book's bold words and paragraphs."
       },
       "CopiesRepaired": {
         "one": "{n} thing a character carries had its description cut short, and now reads in full.",
@@ -313,7 +313,7 @@
       "Step2": "Read the tables out of the books, look them over, and build them into this world.",
       "Step2Built": "built",
       "Step2NotYet": "not built yet",
-      "Step3": "Create a Princess from the foot of the Actors sidebar, and open her sheet.",
+      "Step3": "Create a Princess from the top of the Actors sidebar, and open her sheet.",
       "Guide": "Read the guide",
       "Import": "Tables from your rulebook",
       "Close": "Got it",
@@ -867,7 +867,7 @@
         "FolderHint": "Princesses with a player are outside the {folder} folder.",
         "PlayerChargenOn": "Players create Princesses: On",
         "PlayerChargenOff": "Players create Princesses: Off",
-        "PlayerChargenTipOn": "On: players have Create a Princess at the foot of their Actors tab. Each player owns the Princess they make. A player whose role may not create actors needs a Game Master logged in.",
+        "PlayerChargenTipOn": "On: players have Create a Princess at the top of their Actors tab. Each player owns the Princess they make. A player whose role may not create actors needs a Game Master logged in.",
         "PlayerChargenTipOff": "Off: only Game Masters create Princesses. Turning it on opens the Actors tab of every player logged in, with the Party folder unfolded.",
         "Place": "Place the party on this scene",
         "PlaceTip": "A token for everyone in the Party folder, the Princesses in marching order, around the middle of the scene you are viewing. Anyone already on it stays where they are, and no token lands on another.",

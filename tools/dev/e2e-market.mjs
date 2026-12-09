@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global game, document, foundry */
+/* global Node, game, document, foundry */
 // dev:market: the marketplace on the built tables. The shop button at the foot of the Actors sidebar
 // opens it; its stock has the kit, the purse, weapons, armor and every Gift's items as aisles, all
 // priced, and a "Market: …" table of the GM's joins as an aisle of its own. Buy, clicked for a rolled
@@ -49,7 +49,14 @@ try {
   await sidebarTab(page, 'actors')
   const opener = page.locator('#sidebar .pumpkin-coach-market-open').first()
   await opener.waitFor({ state: 'visible', timeout: scaled(15000) })
-  p.check(true, 'the Actors sidebar has the shop button for the GM')
+  // At the top of the tab: the system's row stands before core's own header (main.mjs directoryActions).
+  const atTop = await page.evaluate((cls) => {
+    const b = document.querySelector(`#sidebar .${cls}`)
+    const row = b?.closest('header.pc-directory-actions')
+    const core = row?.parentElement?.querySelector('.directory-header:not(.pc-directory-actions)')
+    return Boolean(row && core && (row.compareDocumentPosition(core) & Node.DOCUMENT_POSITION_FOLLOWING))
+  }, 'pumpkin-coach-market-open')
+  p.check(atTop, 'the Actors sidebar has the shop button for the GM, at the top above core\'s own buttons')
   await page.evaluate((id) => game.pumpkinCoach.openMarket(game.actors.get(id)), id)
   const win = page.locator('#pumpkin-coach-market')
   await win.waitFor({ state: 'visible', timeout: scaled(15000) })

@@ -293,19 +293,56 @@ export const dieOptions = (stored, noneLabel) => {
   return [{ value: '', label: noneLabel }, ...sizes.map(d => ({ value: d, label: d }))].map(d => ({ ...d, selected: d.value === current }))
 }
 
+/** A value at a dotted path of a plain object, or undefined. */
+const at = (obj, path) => path.split('.').reduce((o, k) => (o === null || o === undefined ? undefined : o[k]), obj)
+
 /**
  * A new Princess's token, as `PumpkinActor._preCreate` sets it (documents.mjs; docs/design.md, the
- * Documents entry): linked, so a change on the canvas is a change to her, and Friendly, where core's
- * own default is Hostile (the maintainer's ask, 2026-12-09). Only what the creation data leaves out: a
- * duplicate, an import or a maker that names either keeps its own. The disposition is left alone while
- * the Game Master's Prototype Token Overrides set one (core's setting, for her type or for every type),
- * since core applies those to her token whenever it is loaded. The changes, as updateSource takes them.
+ * Documents entry). `values` holds each default by its path in the prototype token: linked, so a change
+ * on the canvas is a change to her; Friendly, where core's own default is Hostile; her name shown
+ * always, to everyone; and sight on, since core's sight starts off while its range is 0 and she would
+ * see nothing on a scene with Token Vision (the maintainer's asks, 2026-12-09; the sight is Air
+ * Bladder's ruling). Only what the creation data leaves out: a duplicate, an import or a maker that
+ * names one keeps its own. A value is left alone while the Game Master's Prototype Token Overrides set
+ * one (core's setting, for her type or for every type), since core applies those to her token whenever
+ * it is loaded. The changes, as updateSource takes them.
  */
-export const princessTokenDefaults = (data, overrides, friendly) => {
+export const princessTokenDefaults = (data, overrides, values) => {
   const token = data?.prototypeToken ?? {}
-  const overridden = [overrides?.character?.disposition, overrides?.base?.disposition].some(v => v !== undefined && v !== null)
+  const overridden = path => [overrides?.character, overrides?.base].some(o => {
+    const v = at(o, path)
+    return v !== undefined && v !== null
+  })
   const changes = {}
-  if (token.actorLink === undefined) changes['prototypeToken.actorLink'] = true
-  if (token.disposition === undefined && !overridden) changes['prototypeToken.disposition'] = friendly
+  for (const [path, value] of Object.entries(values ?? {})) {
+    if (at(token, path) === undefined && !overridden(path)) changes[`prototypeToken.${path}`] = value
+  }
   return changes
+}
+
+/**
+ * A new document's ownership with a default level for every player, or null when the creation data
+ * names a default of its own (a duplicate, or a maker that says). A new object, never a change to the
+ * one the document holds: Air Bladder measured core handing every document made without ownership the
+ * same object, its field's initial, so a write into it changed every document made after it in the
+ * session (14.371 no longer does; docs/design.md, the Documents entry). `current` is the document's own.
+ */
+export const ownershipDefault = (data, current, level) =>
+  data?.ownership?.default === undefined ? { ...(current ?? {}), default: level } : null
+
+/**
+ * The placed tokens that follow an actor's rename (Air Bladder's rule, its actor.js
+ * #renameMatchingTokens; docs/design.md, the Documents entry): this actor's tokens still wearing the
+ * former name that this user may change, each to its own actor's name (an unlinked token's actor is
+ * its own, already renamed or not). A token someone named on purpose keeps its name. The updates, as
+ * a scene's updateEmbeddedDocuments('Token') takes them.
+ */
+export const tokenRenames = (tokens, actorId, former, name) => {
+  const updates = []
+  for (const token of tokens ?? []) {
+    if (token?.actorId !== actorId || token.name !== former || !token.isOwner) continue
+    const target = token.actor?.name ?? name
+    if (target && target !== token.name) updates.push({ _id: token.id, name: target })
+  }
+  return updates
 }

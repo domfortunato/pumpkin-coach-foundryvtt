@@ -1,6 +1,6 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, princessTokenDefaults, rollFormula, slotsOf } from '../../scripts/system-fields.mjs'
+import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, ownershipDefault, princessTokenDefaults, rollFormula, slotsOf, tokenRenames } from '../../scripts/system-fields.mjs'
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)
@@ -74,15 +74,52 @@ test('a number typed in the shield\'s box follows the same rule, and an emptied 
   expect(armorOverrideTyped('', {})).toBeUndefined()
 })
 
-test('a new Princess\'s token is linked and Friendly unless her data or the GM\'s overrides say otherwise', () => {
-  const FRIENDLY = 1
-  expect(princessTokenDefaults({ name: 'Plum' }, {}, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
-  expect(princessTokenDefaults({ prototypeToken: { texture: { src: 'a.webp' } } }, undefined, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
-  // A duplicate or an import keeps its own: Hostile, Neutral and Secret stay, and so does an unlinked token.
-  expect(princessTokenDefaults({ prototypeToken: { actorLink: false, disposition: -1 } }, {}, FRIENDLY)).toEqual({})
-  expect(princessTokenDefaults({ prototypeToken: { disposition: 0 } }, {}, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
-  // The GM's Prototype Token Overrides, for her type or for every type, are core's to apply.
-  expect(princessTokenDefaults({}, { character: { disposition: -1 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
-  expect(princessTokenDefaults({}, { base: { disposition: 0 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true })
-  expect(princessTokenDefaults({}, { base: {}, character: { displayName: 30 } }, FRIENDLY)).toEqual({ 'prototypeToken.actorLink': true, 'prototypeToken.disposition': FRIENDLY })
+test('a new Princess\'s token takes each default unless her data or the GM\'s overrides say otherwise', () => {
+  const VALUES = { actorLink: true, disposition: 1, displayName: 50, 'sight.enabled': true }
+  const ALL = { 'prototypeToken.actorLink': true, 'prototypeToken.disposition': 1, 'prototypeToken.displayName': 50, 'prototypeToken.sight.enabled': true }
+  const without = (...paths) => Object.fromEntries(Object.entries(ALL).filter(([k]) => !paths.includes(k.replace('prototypeToken.', ''))))
+  expect(princessTokenDefaults({ name: 'Plum' }, {}, VALUES)).toEqual(ALL)
+  expect(princessTokenDefaults({ prototypeToken: { texture: { src: 'a.webp' } } }, undefined, VALUES)).toEqual(ALL)
+  // A duplicate or an import keeps its own: Hostile, a name shown on hover, no sight, an unlinked token.
+  expect(princessTokenDefaults({ prototypeToken: { actorLink: false, disposition: -1, displayName: 30, sight: { enabled: false } } }, {}, VALUES)).toEqual({})
+  expect(princessTokenDefaults({ prototypeToken: { disposition: 0 } }, {}, VALUES)).toEqual(without('disposition'))
+  expect(princessTokenDefaults({ prototypeToken: { displayName: 0 } }, {}, VALUES)).toEqual(without('displayName'))
+  // A sight object without `enabled` (a range only) still takes it.
+  expect(princessTokenDefaults({ prototypeToken: { sight: { range: 5 } } }, {}, VALUES)).toEqual(ALL)
+  // The GM's Prototype Token Overrides, for her type or for every type, are core's to apply, field by field.
+  expect(princessTokenDefaults({}, { character: { disposition: -1 } }, VALUES)).toEqual(without('disposition'))
+  expect(princessTokenDefaults({}, { base: { disposition: 0 } }, VALUES)).toEqual(without('disposition'))
+  expect(princessTokenDefaults({}, { base: {}, character: { displayName: 30 } }, VALUES)).toEqual(without('displayName'))
+  expect(princessTokenDefaults({}, { base: { sight: { enabled: false } } }, VALUES)).toEqual(without('sight.enabled'))
+  // An override cleared is saved as nothing, which overrides nothing.
+  expect(princessTokenDefaults({}, { base: { disposition: null, sight: {} }, character: { displayName: undefined } }, VALUES)).toEqual(ALL)
+})
+
+test('a new document\'s default ownership: a new object, only when its data names no default', () => {
+  const shared = { default: 0 }
+  const own = ownershipDefault({ name: 'Plum' }, shared, 2)
+  expect(own).toEqual({ default: 2 })
+  expect(own).not.toBe(shared)
+  expect(shared).toEqual({ default: 0 })
+  // The player she is made for stays her owner.
+  expect(ownershipDefault({ ownership: { abc: 3 } }, { abc: 3, default: 0 }, 2)).toEqual({ abc: 3, default: 2 })
+  // A duplicate or a maker that names a default keeps it, None included.
+  expect(ownershipDefault({ ownership: { default: 0 } }, { default: 0 }, 2)).toBeNull()
+  expect(ownershipDefault({ ownership: { default: 1, abc: 3 } }, { default: 1, abc: 3 }, 2)).toBeNull()
+  expect(ownershipDefault(undefined, undefined, 1)).toEqual({ default: 1 })
+})
+
+test('a rename carries the tokens still on the former name, and only those this user may change', () => {
+  const token = (id, actorId, name, isOwner = true, actor) => ({ id, actorId, name, isOwner, actor })
+  const tokens = [
+    token('t1', 'a1', 'Plum'),
+    token('t2', 'a1', 'The Teapot'), // named on purpose
+    token('t3', 'a2', 'Plum'), // another actor's
+    token('t4', 'a1', 'Plum', false), // not this user's to change
+    token('t5', 'a1', 'Plum', true, { name: 'Plum' }), // unlinked, its own actor still on the old name
+    token('t6', 'a1', 'Plum', true, { name: 'Damson' })
+  ]
+  expect(tokenRenames(tokens, 'a1', 'Plum', 'Damson')).toEqual([{ _id: 't1', name: 'Damson' }, { _id: 't6', name: 'Damson' }])
+  expect(tokenRenames(tokens, 'a1', 'Gone', 'Damson')).toEqual([])
+  expect(tokenRenames(undefined, 'a1', 'Plum', 'Damson')).toEqual([])
 })
