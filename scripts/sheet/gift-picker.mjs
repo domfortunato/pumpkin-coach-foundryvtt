@@ -7,7 +7,9 @@
  * right a panel that follows the row checked, arrow keys too, with that Gift's introduction alone (the
  * user's answer the same day). The GM sees an eye on each row to switch the Gift off and on
  * (chargen/gift-switch.mjs); a player never sees a Gift switched off. A Gift another Princess of the
- * party has is on no one's list (`taken`; chargen/party-taken.mjs; the user's answers, 2026-12-09).
+ * party has is listed greyed for everyone, with a badge naming who has it, and cannot be chosen (`taken`;
+ * chargen/party-taken.mjs; the user's answers, 2026-12-09, and their ask, 2026-12-10: the picker stays
+ * open with every Gift held).
  *
  * As Air Bladder's: the radio group opens with a row checked, the Gift she has or else Random (a group
  * with none checked draws every circle invisible in core's styles); the buttons answer at once and a
@@ -21,6 +23,7 @@ import { maySwitchGifts, switchedOff, toggleGift } from '../chargen/gift-switch.
 import { giftRows } from './gift-view.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { dialogClasses } from './theme.mjs'
+import { takenBadge } from './taken-badge.mjs'
 
 const L = k => game.i18n.localize(k)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
@@ -31,10 +34,14 @@ const eyeHTML = gift => {
     `<i class="fa-solid ${gift.off ? 'fa-eye-slash' : 'fa-eye'}" inert></i></button>`
 }
 
-const rowHTML = (gift, checked, eyes) => `<label class="pc-gift-pick-row${gift.off ? ' pc-gift-pick-off' : ''}">` +
-  `<input type="radio" name="gift" value="${gift.n}"${checked ? ' checked' : ''}${gift.off ? ' disabled' : ''}>` +
-  `<span class="pc-gift-pick-name">${esc(gift.name)}</span>` +
-  `<span class="pc-gift-pick-tag">${esc(gift.tagline)}</span>${eyes ? eyeHTML(gift) : ''}</label>`
+const rowHTML = (gift, checked, eyes) => {
+  const taken = gift.taken != null
+  const badge = taken ? `<span class="pc-gift-pick-badge">${esc(takenBadge(gift.taken))}</span>` : ''
+  return `<label class="pc-gift-pick-row${gift.off ? ' pc-gift-pick-off' : ''}${taken ? ' pc-gift-pick-taken' : ''}">` +
+    `<input type="radio" name="gift" value="${gift.n}"${checked ? ' checked' : ''}${gift.off || taken ? ' disabled' : ''}>` +
+    `<span class="pc-gift-pick-name">${esc(gift.name)}${badge}</span>` +
+    `<span class="pc-gift-pick-tag">${esc(gift.tagline)}</span>${eyes ? eyeHTML(gift) : ''}</label>`
+}
 
 /**
  * The picker open on this client for each Princess, by her uuid. DialogV2 is not modal: a double click
@@ -47,9 +54,9 @@ const openFor = new Map()
  * Random, or false when dismissed (or when the Gifts table is not built, with a warning). One picker
  * at a time for a Princess: asked again while hers is open, it is brought to the front and this ask
  * resolves to false.
- * @param {{current?: number|null, from?: object, actor?: object, taken?: Set<string>|null}} [options]
+ * @param {{current?: number|null, from?: object, actor?: object, taken?: Map<string, string>|null}} [options]
  *   `current` the Gifts-table number of the Gift she has; `from` the application asking; `actor` whose
- *   theme the window wears; `taken` the Gifts the party's other Princesses have, left out
+ *   theme the window wears; `taken` the Gifts the party's other Princesses have, to who has each, greyed
  */
 export const promptGift = async ({ current = null, from = null, actor = null, taken = null } = {}) => {
   const mine = actor?.uuid ?? null
@@ -67,7 +74,7 @@ export const promptGift = async ({ current = null, from = null, actor = null, ta
   const groups = giftPickGroups(rows, { off: switchedOff(), showOff: eyes, taken })
   const all = groups.flatMap(g => g.gifts)
   const intros = Object.fromEntries(all.map(g => [String(g.n), g.intro]))
-  const hasCurrent = current != null && all.some(g => g.n === current && !g.off)
+  const hasCurrent = current != null && all.some(g => g.n === current && !g.off && g.taken == null)
   let list = `<label class="pc-gift-pick-row pc-gift-pick-random"><input type="radio" name="gift" value="${RANDOM_GIFT}"${hasCurrent ? '' : ' checked'}>` +
     `<span class="pc-gift-pick-name"><i class="fa-solid fa-dice" inert></i> ${esc(L('PUMPKINCOACH.GiftPick.Random'))}</span></label>`
   for (const group of groups) {
@@ -148,7 +155,8 @@ const bind = (root, intros) => {
       if (!now) return
       const off = isGiftOff(now, { key, n })
       row.classList.toggle('pc-gift-pick-off', off)
-      radio.disabled = off
+      // A Gift another Princess has stays out of reach when switched on again.
+      radio.disabled = off || row.classList.contains('pc-gift-pick-taken')
       if (off && radio.checked) {
         // The check cannot rest on a Gift nobody may have: it goes to Random.
         radio.checked = false

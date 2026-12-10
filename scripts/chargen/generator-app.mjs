@@ -2,10 +2,12 @@
 /**
  * The Create a Princess window: a title, a name (or none, to roll one), pronouns, the Gift (rolled,
  * or one of the Gifts table's rows, chosen in its select or in the Gift picker beside it), and whether
- * to open the sheet; then Roll and create. A Gift the GM switched off is on neither (gift-switch.mjs),
- * nor one another Princess of the party has (party-taken.mjs; the user's answers, 2026-12-09: the new
- * Princess goes into the Party folder). In One-shot Princesses a player gets no window: Create a
- * Princess asks once and rolls her whole (create.mjs createOneShot).
+ * to open the sheet; then Roll and create. A Gift the GM switched off is on neither (gift-switch.mjs).
+ * One another Princess of the party has is on both, greyed with who has it, and cannot be chosen
+ * (party-taken.mjs; the user's answers, 2026-12-09: the new Princess goes into the Party folder; their
+ * ask, 2026-12-10: the picker stays open). With every Gift or every godmother held there, the party is
+ * full: the window says so and makes no Princess. In One-shot Princesses a player gets no window:
+ * Create a Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
@@ -13,9 +15,10 @@ import { canGenerate, createBlankPrincess, createOneShot, createPrincess, missin
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { giftIsOff } from './gift-switch.mjs'
-import { takenGift } from './fields.mjs'
-import { partyTaken } from './party-taken.mjs'
+import { giftHolder } from './fields.mjs'
+import { fullKey, partyFull, partyTaken } from './party-taken.mjs'
 import { promptGift } from '../sheet/gift-picker.mjs'
+import { takenBadge } from '../sheet/taken-badge.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
@@ -57,13 +60,19 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // tables built since): a redraw would otherwise clear it (Foundry review #8).
     const kept = this.rendered ? new foundry.applications.ux.FormDataExtended(this.element).object : {}
     // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
-    const taken = partyTaken()?.gift
-    const giftOptions = (worldServices().rows(TABLES.gift) ?? [])
-      .filter(r => {
-        const gift = { key: giftKeyFor(r.name), n: r.range[0] }
-        return !giftIsOff(gift) && !takenGift(taken, gift)
+    const taken = partyTaken()
+    const full = partyFull(taken)
+    const giftRowsHere = worldServices().rows(TABLES.gift) ?? []
+    const giftOptions = giftRowsHere
+      .map(r => ({ row: r, gift: { key: giftKeyFor(r.name), n: r.range[0] } }))
+      .filter(({ gift }) => !giftIsOff(gift))
+      .map(({ row, gift }) => {
+        const holder = giftHolder(taken?.gift, gift)
+        const label = `${row.range[0]}. ${row.name}`
+        return holder === null
+          ? { value: row.range[0], label, selected: String(row.range[0]) === String(kept.gift ?? '') }
+          : { value: row.range[0], label: `${label} (${takenBadge(holder)})`, disabled: true, selected: false }
       })
-      .map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}`, selected: String(r.range[0]) === String(kept.gift ?? '') }))
     const missing = missingTables()
     return {
       honorific: kept.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
@@ -71,7 +80,9 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
       pronouns: kept.pronouns ?? '',
       sheet: kept.sheet ?? true,
       giftOptions,
-      noGifts: !giftOptions.length,
+      // The picker is off only while the Gifts table is not built: a Gift held is shown there greyed.
+      noGifts: !giftRowsHere.length,
+      full: full ? fullKey(full) : '',
       missing: missing.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(missing) : '',
       noTables: missing.length === ALL_TABLES.length,
       isGM: game.user.isGM
@@ -85,8 +96,8 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
    * The Gift picker: the Gift chosen goes into the select, Random sets it back to rolling. The select
    * is found again once the picker closes: an eye pressed there redraws this window, and the one read
-   * before is gone (Foundry review #9). A Gift no longer offered (switched off meanwhile) is not set.
-   * The party's Gifts are left out of the picker as out of the select.
+   * before is gone (Foundry review #9). A Gift no longer offered (switched off meanwhile, or taken by
+   * a Princess made meanwhile) is not set. The party's Gifts are greyed in the picker as in the select.
    */
   static async #onPickGift () {
     const before = this.element.querySelector('select[name="gift"]')
@@ -95,7 +106,7 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!choice || !this.rendered) return
     const select = this.element.querySelector('select[name="gift"]')
     const value = choice.random ? '' : String(choice.n)
-    if (select && [...select.options].some(o => o.value === value)) select.value = value
+    if (select && [...select.options].some(o => o.value === value && !o.disabled)) select.value = value
   }
 
   /** The window's fields as the generator's options. */

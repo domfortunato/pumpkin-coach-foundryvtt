@@ -26,7 +26,7 @@ test('each Gift is grouped under its book, the core book first, each group by nu
   const groups = giftPickGroups(GIFTS)
   expect(groups.map(g => g.book)).toEqual(['core', 'dragon', 'bog'])
   expect(groups[0].gifts.map(g => g.name)).toEqual(['Silver Spoon', 'Gold Cup'])
-  expect(groups[0].gifts[1]).toEqual({ n: 2, key: 'goldcup', name: 'Gold Cup', intro: 'You have a gold cup. It shines at night!', tagline: 'You have a gold cup.', off: false })
+  expect(groups[0].gifts[1]).toEqual({ n: 2, key: 'goldcup', name: 'Gold Cup', intro: 'You have a gold cup. It shines at night!', tagline: 'You have a gold cup.', off: false, taken: null })
   // A book with no Gift built has no group.
   expect(giftPickGroups(GIFTS.slice(0, 2)).map(g => g.book)).toEqual(['core'])
 })

@@ -1,4 +1,4 @@
-/* global CONST, foundry, game, ui */
+/* global foundry, game, ui */
 /**
  * The dashboard's Party page (Air Bladder's Party sheet, ported; the user's ask, 2026-12-01): the
  * Game Master's table of the party, one row a Princess, in marching order. The roster is the Actors
@@ -26,7 +26,8 @@ import { postedCard } from '../sheet/roll-cards.mjs'
 import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, usesTotal } from './rows.mjs'
-import { partyFolder } from './party-folder.mjs'
+import { partyFolder, playerUsersOf } from './party-folder.mjs'
+import { partyFull, warnPartyFull } from '../chargen/party-taken.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
 import { CURSE_ICON } from '../sheet/cursed.mjs'
@@ -62,12 +63,24 @@ export const ensurePartyFolder = async () => {
 /**
  * A new Princess goes into the Party folder (the maintainer's ask, 2026-12-04) unless a folder was
  * chosen for her or she is bound for a compendium. Core's Create Actor, the generator and a blank
- * Princess all pass here, on the creating client.
+ * Princess all pass here, on the creating client (the preCreateActor hook; false refuses the creation).
+ *
+ * A full party (every Gift or every godmother held there: chargen/party-taken.mjs partyFull) takes no
+ * new Princess (the user's pick, 2026-12-10): one made here, by core's Create Actor with no folder
+ * chosen, is refused with the warning (the generator refused her before rolling); a copy or an import
+ * from a compendium is made but left out of the folder, since moving one in is the GM's call.
  */
 export const fileNewPrincess = (actor, data) => {
   if (actor?.type !== 'character' || actor.pack || data?.folder) return
   const folder = partyFolder()
-  if (folder) actor.updateSource({ folder: folder.id })
+  if (!folder) return
+  const full = partyFull()
+  if (full) {
+    if (actor._stats?.duplicateSource || actor._stats?.compendiumSource) return
+    warnPartyFull(full)
+    return false
+  }
+  actor.updateSource({ folder: folder.id })
 }
 
 /** The party: every Princess in the Party folder. */
@@ -76,13 +89,8 @@ export const partyMembers = () => partyFolder()?.contents.filter(a => a.type ===
 /** The party in marching order (the world setting, leader first). */
 export const marchingOrder = () => inMarchingOrder(partyMembers(), game.settings.get(SYSTEM_ID, SETTINGS.marchingOrder), game.i18n.lang)
 
-/** Who plays her: the user assigned her, else the players given Owner on her by name (never the default level). */
-export const playersOf = actor => {
-  const players = game.users.filter(u => !u.isGM)
-  const assigned = players.filter(u => u.character?.id === actor.id)
-  const owners = assigned.length ? assigned : players.filter(u => (actor.ownership?.[u.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
-  return game.i18n.getListFormatter({ type: 'conjunction' }).format(owners.map(u => u.name))
-}
+/** Who plays her, named: the users assigned her, else the players given Owner on her by name (party-folder.mjs playerUsersOf). */
+export const playersOf = actor => game.i18n.getListFormatter({ type: 'conjunction' }).format(playerUsersOf(actor).map(u => u.name))
 
 /** The Princesses with a player who are not in the party yet, for the offer to make or fill the folder. */
 export const unfiledPrincesses = () => {

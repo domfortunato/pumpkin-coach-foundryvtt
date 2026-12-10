@@ -11,6 +11,7 @@
  * "#n" by its number in the Gifts table for a Gift whose name matches no key.
  */
 import { GIFT_SPREADS } from '../rulebook/gifts.mjs'
+import { giftHolder } from './fields.mjs'
 
 /** The value of the picker's Random row. */
 export const RANDOM_GIFT = 'random'
@@ -62,14 +63,14 @@ export const toggledOff = (off, gift, gifts) => {
  * The picker's groups: the GM's Gifts (`rows`, giftRows: [{ n, name, intro, key }]) under their books
  * in GIFT_BOOKS' order, each group's Gifts by number, each with its tagline and whether it is off. A
  * Gift switched off is left out unless `showOff` (the GM, who sees it greyed, to turn it on again);
- * a Gift another Princess of the party has (`taken`, its ids as the switched-off ones are kept:
- * chargen/party-taken.mjs) is left out for everyone; an empty book has no group.
- * @returns {{book: string, gifts: {n:number, key:string|null, name:string, intro:string, tagline:string, off:boolean}[]}[]}
+ * a Gift another Princess of the party has (`taken`, its ids to who has it: chargen/party-taken.mjs)
+ * is listed for everyone, `taken` naming who has it ('' when no one is named), greyed and not to be
+ * chosen (the user's ask, 2026-12-10); `taken` is null for one free. An empty book has no group.
+ * @returns {{book: string, gifts: {n:number, key:string|null, name:string, intro:string, tagline:string, off:boolean, taken:string|null}[]}[]}
  */
 export const giftPickGroups = (rows, { off = new Set(), showOff = false, taken = null } = {}) => {
   const gifts = (rows ?? [])
-    .filter(r => !isGiftOff(taken, r))
-    .map(r => ({ n: r.n, key: r.key ?? null, name: r.name ?? '', intro: r.intro ?? '', tagline: tagline(r.intro), off: isGiftOff(off, r) }))
+    .map(r => ({ n: r.n, key: r.key ?? null, name: r.name ?? '', intro: r.intro ?? '', tagline: tagline(r.intro), off: isGiftOff(off, r), taken: giftHolder(taken, r) }))
     .filter(g => showOff || !g.off)
     .sort((a, b) => a.n - b.n)
   const rank = book => (GIFT_BOOKS.includes(book) ? GIFT_BOOKS.indexOf(book) : GIFT_BOOKS.length)
@@ -79,8 +80,8 @@ export const giftPickGroups = (rows, { off = new Set(), showOff = false, taken =
 
 /**
  * What the picker answered, read from the Gifts it was built from (Air Bladder's rule, its review #36):
- * Random; or a Gift on the list and on now (`off` read again, since an eye may have been pressed while
- * it was open); anything else chooses nothing (false).
+ * Random; or a Gift on the list, held by no one else in the party, and on now (`off` read again, since
+ * an eye may have been pressed while it was open); anything else chooses nothing (false).
  * @returns {{random: true}|{n: number, key: string|null}|false}
  */
 export const pickedGift = (value, groups, off = new Set()) => {
@@ -88,6 +89,6 @@ export const pickedGift = (value, groups, off = new Set()) => {
   if (value === RANDOM_GIFT) return { random: true }
   const n = Number(value)
   const gift = (groups ?? []).flatMap(g => g.gifts).find(g => g.n === n)
-  if (!gift || isGiftOff(off, gift)) return false
+  if (!gift || gift.taken != null || isGiftOff(off, gift)) return false
   return { n: gift.n, key: gift.key }
 }

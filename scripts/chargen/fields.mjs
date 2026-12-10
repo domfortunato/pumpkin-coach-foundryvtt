@@ -102,14 +102,31 @@ export const SKIP_TRIES = 20
 /** A name as party uniqueness compares it (chargen/party-taken.mjs): no case, its spaces tidied. */
 export const normName = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 
-/** Whether a name is one another Princess of the party has: `set` holds them as normName keeps them. */
-export const takenName = (set, name) => Boolean(set?.size && name != null && set.has(normName(name)))
+/**
+ * Who of the party has a name: the holder `map` keeps for it (chargen/party-taken.mjs: a Map of names,
+ * as normName keeps them, to whoever plays her), '' when it keeps none (a Set), or null when no one has it.
+ */
+export const nameHolder = (map, name) => {
+  if (!map?.size || name == null) return null
+  const id = normName(name)
+  return map.has(id) ? (map.get?.(id) ?? '') : null
+}
+
+/** Whether a name is one another Princess of the party has (nameHolder). */
+export const takenName = (map, name) => nameHolder(map, name) !== null
 
 /**
- * Whether a Gift ({ key, n }) is one another Princess of the party has: `set` holds each by its system
- * key and by "#n", its number in the Gifts table, as the switched-off ones are kept (gift-pick.mjs).
+ * Who of the party has a Gift ({ key, n }), as nameHolder answers: `map` keeps each by its system key
+ * and by "#n", its number in the Gifts table, as the switched-off ones are kept (gift-pick.mjs).
  */
-export const takenGift = (set, { key = null, n = null } = {}) => Boolean(set?.size && ((key && set.has(key)) || (n != null && set.has(`#${n}`))))
+export const giftHolder = (map, { key = null, n = null } = {}) => {
+  if (!map?.size) return null
+  const id = key && map.has(key) ? key : (n != null && map.has(`#${n}`) ? `#${n}` : null)
+  return id == null ? null : (map.get?.(id) ?? '')
+}
+
+/** Whether a Gift ({ key, n }) is one another Princess of the party has (giftHolder). */
+export const takenGift = (map, gift) => giftHolder(map, gift ?? {}) !== null
 
 /**
  * The procedure's context over the services (roll, draw, rows, random, and the optional giftOff, a
@@ -129,9 +146,11 @@ export const context = ({ roll, draw, rows, random, giftOff = () => false, virtu
    * refuses (what another Princess of the party has, party-taken.mjs) is rolled again, as Air Bladder's
    * pool leaves out a background switched off; past SKIP_TRIES, a row neither refuses is taken at
    * random, and the step shows no roll. When every row is one `avoid` refuses, a repeat is let through
-   * (the party has every one), but never a row `skip` refuses. A row taken by `value` is never refused.
+   * (the party has every one), but never a row `skip` refuses; with `hard` (her Gift and her godmother:
+   * no repeat ever, the user's pick, 2026-12-10) no row is taken, and the note `${key}Taken` says why.
+   * A row taken by `value` is never refused.
    */
-  ctx.take = async (key, table, value, { skip, avoid } = {}) => {
+  ctx.take = async (key, table, value, { skip, avoid, hard = false } = {}) => {
     const given = wanted(value)
     let row = await draw(table, { value: given })
     let rolled = given == null
@@ -141,6 +160,10 @@ export const context = ({ roll, draw, rows, random, giftOff = () => false, virtu
       if (refuse(row)) {
         const all = (await rows(table)) ?? []
         let open = all.filter(r => !refuse(r))
+        if (!open.length && hard) {
+          ctx.note(`${key}Taken`, table)
+          return null
+        }
         // Every row taken by the party: the roll stands as a repeat, unless it is one switched off.
         if (!open.length) open = skip?.(row) ? all.filter(r => !skip(r)) : []
         if (open.length) {
@@ -212,13 +235,13 @@ const realm = record => { record.realm = record.adjective && record.place ? `${r
 
 /**
  * A field that is one roll on one table, its row's name the value. `avoid(ctx)` gives the rows its
- * roll steers clear of (ctx.take's `avoid`), or nothing.
+ * roll steers clear of (ctx.take's `avoid`), or nothing; `hard`, that it never repeats one (ctx.take).
  */
-const tableField = (key, table, { pick = true, set, get, patch, offers = false, avoid } = {}) => ({
+const tableField = (key, table, { pick = true, set, get, patch, offers = false, avoid, hard = false } = {}) => ({
   tables: [table],
   pick,
   roll: async (ctx, { value, offer } = {}) => {
-    const row = await ctx.take(key, table, value, { avoid: avoid?.(ctx) ?? undefined })
+    const row = await ctx.take(key, table, value, { avoid: avoid?.(ctx) ?? undefined, hard })
     set(ctx.record, row ? (offers ? ctx.choose(row, offer) : row.name) : null, row)
   },
   patch,
@@ -311,12 +334,14 @@ export const FIELDS = {
   // recorded for the card and the sheet, not written into the Princess's other talents: the book
   // keeps them beside the Gift, and the sheet shows them from the Gift's own table.
   // Each steers clear of what another Princess of the party has (party-taken.mjs; the user's ask,
-  // 2026-12-09); a Gift the GM switched off is never taken, even when the party has every other.
+  // 2026-12-09), and never repeats one: with every one taken, she gets none (the user's pick,
+  // 2026-12-10). A Gift the GM switched off is never taken.
   godmother: tableField('godmother', TABLES.godmother, {
     set: (r, v) => { r.godmother = v },
     get: r => r.godmother,
     patch: r => ({ system: { fairyGodmother: para(r.godmother) } }),
-    avoid: ctx => (ctx.taken?.godmother?.size ? r => takenName(ctx.taken.godmother, r.name) : null)
+    avoid: ctx => (ctx.taken?.godmother?.size ? r => takenName(ctx.taken.godmother, r.name) : null),
+    hard: true
   }),
   gift: {
     tables: [TABLES.gift],
@@ -327,7 +352,8 @@ export const FIELDS = {
       const gift = r => ({ key: giftKeyFor(r.name), n: r.range?.[0] ?? null })
       const row = await ctx.take('gift', TABLES.gift, value, {
         skip: r => ctx.giftOff(gift(r)),
-        avoid: ctx.taken?.gift?.size ? r => takenGift(ctx.taken.gift, gift(r)) : undefined
+        avoid: ctx.taken?.gift?.size ? r => takenGift(ctx.taken.gift, gift(r)) : undefined,
+        hard: true
       })
       record.gift = null
       dropItems(record, 'gift')

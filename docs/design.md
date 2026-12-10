@@ -2416,7 +2416,11 @@ is the feature's switch). A small window (`generator-app.mjs`) takes a title (de
 select or in the Gift picker its list icon opens) and whether to open the sheet;
 `api.createPrincess(options)` does the same without the window. The window keeps
 what was typed and picked when it is drawn again, as opening it again while open does to show tables
-built since (Foundry review #8).
+built since (Foundry review #8). A Gift another Princess of the party has is in the select greyed, "(Taken:
+…)" after its name, and the list icon is off only while the Gifts table is not built (the user's ask,
+2026-12-10: with every Gift held it had gone off, and the window looked broken). With the party full
+(A unique party, below) the window says so (`Chargen.PartyFullGift`/`PartyFullGodmother`) and its two
+Create buttons are off.
 
 **The Virtues' formula and the re-roll** (the user's asks, 2026-12-08): two Character Creation
 settings, read through `creationServices()` (gift-switch.mjs), so every way of making a Princess has
@@ -2472,9 +2476,16 @@ realm** (one adjective with another place is another realm); **only a Gift and a
 hand are refused**, a first name or realm picked by hand is free; and **the GM's picks follow the same
 rule**. Neither sibling had this to port; their patterns are the ones used: roll again while taken (Air
 Bladder's switched-off backgrounds, already the Gift switch's `skip`) and filter the list before the pick.
+**Revised 2026-12-10**, after the test world's party of 13 got repeats past the books' 11 Gifts and 8
+godmothers, which 03abd90 allowed without a word: the user picked **no repeated Gift or godmother, ever**
+(a new Princess for a full party is refused, for the GM and players alike), and asked that **the pickers
+stay open and list everything**, what is taken greyed with **"Taken: {player}"**, the players who own her,
+else "Game Master". **Moving a Princess into the folder is left to the GM**, and Princesses who repeat
+already keep their Gifts.
 - *What is taken* (`partyTaken`, its pure part `traitsOf`/`takenFrom` tested in Node): over the Party
-  folder's other Princesses (a Princess never counts against herself, `except`), four sets kept as
-  `normName` keeps a name (no case, spaces tidied). Her Gift and godmother, which a pick is refused for,
+  folder's other Princesses (a Princess never counts against herself, `except`), four maps, each value
+  as `normName` keeps a name (no case, spaces tidied) to who has it (`holderOf`: her players by the
+  Party page's rule, `playerUsersOf` in party-folder.mjs, else `Chargen.TakenGm`), for the badge. Her Gift and godmother, which a pick is refused for,
   are her sheet's (`giftChoice`, `fairyGodmother` read as plain words), with the number her creation kept
   while it is still that Gift, so one changed by hand frees the old one. Her first name and realm, which
   only steer rolls, are read from her record and besides from her name by the name form ("{name} of
@@ -2482,8 +2493,10 @@ Bladder's switched-off backgrounds, already the Gift switch's `skip`) and filter
   value too many there only steers a roll from it.
 - *Rolls steer clear* (`creationServices({ taken })` puts the sets on `ctx.taken`): a drawn row that
   `avoid` refuses is drawn again, as one `skip` refuses (a Gift switched off), up to `SKIP_TRIES`, then a
-  row neither refuses is taken at random. **When every row is taken, a repeat is let through** (more
-  Princesses than godmothers or Gifts; creation never fails), but never a Gift switched off. The Gift
+  row neither refuses is taken at random. **A Gift or a godmother is never repeated** (`hard`, since
+  2026-12-10): with every row refused, no row is taken and the step's note says so (`Chargen.Note.giftTaken`
+  /`godmotherTaken`, shown in the skipped-steps warning). **A first name or a realm may repeat** when
+  every row is taken (a hand-picked one is free anyway), but never with a Gift switched off. The Gift
   and godmother avoid their party's rows; a first name takes the row's other offer when one is taken and
   draws again on a row whose offers are both taken (`ctx.choose`'s `avoid`); the realm's place, and its
   adjective rolled again beside a place she has, avoid rows that would make a realm the party has. The
@@ -2494,12 +2507,24 @@ Bladder's switched-off backgrounds, already the Gift switch's `skip`) and filter
   Princess bound for the party is steered: the generator's and core's go into it (`fileNewPrincess`);
   creation mode steers while she is in it (`takenFor`), so a Princess outside it rolls freely.
 - *Picks refused*: the generator's Gift select and its picker, creation mode's Gift picker
-  (`giftPickGroups`' `taken`, for the GM's switched-off view too) and the godmother's pick list leave
-  the party's rows out; creation mode refuses a taken Gift or godmother at `value` when it writes
+  (`giftPickGroups`' `taken`, for the GM's switched-off view too) and the godmother's pick list
+  (`pickRow` entries' `disabled` and `badge`) show the party's rows greyed with the badge, not to be
+  ticked (left out until 2026-12-10, when a full party left only Random and the picker looked off; a
+  taken Gift's look is not the switched-off strike-through); `pickedGift` answers nothing for one, and
+  creation mode refuses a taken Gift or godmother at `value` when it writes
   (`pickedTaken`, read just before, `Chargen.GiftTakenPick`/`GodmotherTaken`), so the API and a list left
   open meanwhile are held too; a Gift asked of the generator or the GM's client that the party has is
   rolled for instead, with `Chargen.GiftTaken` (the GM's client sends `giftTaken` for the asker's to say).
   A godmother typed into the Story page's prose is no pick, and free.
+- *A full party* (`partyFull`, its pure part `openGifts`/`openGodmothers`/`fullOf`): no Gift both on and
+  untaken, or no godmother untaken, while the tables are built. Then no new Princess is made for the
+  party: the GM's `createPrincess` and `createBlankPrincess`, the GM's client for another user (`makeAsked`,
+  in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-shot's Create before its confirm (when
+  the player's client can read the tables; else the GM's client answers after it), the generator (above),
+  and core's Create Actor with no folder chosen, refused at `preCreateActor` (`fileNewPrincess`). A copy
+  or a compendium import is made but not filed in the folder: moving one in is the GM's call. A blank
+  Princess is refused too: she could never get a Gift. The warning names the way out: a Princess leaves
+  the folder, or the GM switches a Gift back on.
 - *One at a time* (`MAKING`, `serial.mjs`): on the active GM's client every Princess is rolled and written
   in one queue, a player's after the per-asker `busy` check, the GM's own `createPrincess` in the same
   queue, so the next starts only once the one before is written and filed and is read as taken. Her
@@ -2544,8 +2569,9 @@ picker closes (an eye pressed in the picker redraws the window), and only while 
 offered (Foundry review #9). The panel's words go in as text. It
 opens from the Gifts page's name box (a click, Enter or Space) and list icon, the Creation page's pick
 on the Gift step, and the generator's list icon; on the sheet it opens beside it, in a popped-out
-sheet's window. Left out of the port: Air Bladder's guide link for custom backgrounds (there are no
-custom Gifts), its translation overlay and secret blocks (the GM's tables are in the GM's words and
+sheet's window. A Gift another Princess of the party has is listed greyed, without the switched-off
+strike-through, with a badge naming who has it, and cannot be checked (A unique party). Left out of the
+port: Air Bladder's guide link for custom backgrounds (there are no custom Gifts), its translation overlay and secret blocks (the GM's tables are in the GM's words and
 hold no secrets) and its one-column Barebones layout (every Gift has an introduction).
 
 **The GM may switch a Gift off** (Air Bladder's Warden eye, the user's "yes", 2026-12-08;

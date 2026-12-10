@@ -15,9 +15,9 @@ import { realRows } from '../rulebook/world-rows.mjs'
 import { actorData, blankRecord, itemData, takenGift, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { creationServices, giftIsOff } from './gift-switch.mjs'
-import { ownsPartyPrincess, partyTaken } from './party-taken.mjs'
+import { ownsPartyPrincess, partyFull, partyTaken, warnPartyFull } from './party-taken.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
-import { refusalKey, requestOf } from './request.mjs'
+import { fullRefusal, refusalKey, requestOf } from './request.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { queued, serial } from '../serial.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
@@ -133,11 +133,15 @@ const ownOwner = () => (game.user.isGM ? null : game.user.id)
  * written. `warn: false` leaves the skipped steps' warning to the asking player's client; `operation`
  * goes with her card's creation (serveCreate's SERVED). She goes into the Party folder (fileNewPrincess),
  * so her rolls steer clear of what its other Princesses have, and a Gift asked for that one of them has
- * is rolled for instead (party-taken.mjs; the user's ask, 2026-12-09). Run in the MAKING queue.
- * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[], giftTaken: boolean}>}
+ * is rolled for instead (party-taken.mjs; the user's ask, 2026-12-09). With every Gift or every
+ * godmother held there, she is not made: no repeat, ever (the user's pick, 2026-12-10), and `{ full }`
+ * says which. Run in the MAKING queue, so the party is read as the Princess before left it.
+ * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[], giftTaken: boolean}|{full: string}>}
  */
 const makePrincess = async (options, owner, { warn = true, operation = {} } = {}) => {
   const taken = partyTaken()
+  const full = partyFull(taken)
+  if (full) return { full }
   const giftTaken = Boolean(options.gift && giftTakenAt(taken, options.gift))
   if (giftTaken) {
     if (warn) ui.notifications.warn('PUMPKINCOACH.Chargen.GiftTaken', { localize: true })
@@ -150,6 +154,8 @@ const makePrincess = async (options, owner, { warn = true, operation = {} } = {}
   const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
   // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
   const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
+  // A creation a hook refused (fileNewPrincess, the party filled meanwhile) makes nothing.
+  if (!actor) throw new Error('the Princess was not created')
   // She is made: a card the server refuses is said in the console, not as a failure to create her.
   const card = await reportSteps(actor, record.notes, steps, { warn, operation })
   return { actor, card, notes: record.notes, giftTaken }
@@ -204,6 +210,10 @@ export const createPrincess = async (options = {}) => {
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
     return null
   }
+  if (made.full) {
+    warnPartyFull(made.full)
+    return null
+  }
   await startLevels(made.actor)
   if (options.sheet !== false) {
     // Her dice get their moment before the sheet covers them (sheet/roll-cards.mjs diceGlimpse).
@@ -224,6 +234,12 @@ export const createOneShot = async () => {
   if (!allowed()) return null
   if (ownsPartyPrincess(game.user)) {
     ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotHave', { localize: true })
+    return null
+  }
+  // A full party is said before the question (the GM's client reads it again in its queue).
+  const full = partyFull()
+  if (full) {
+    warnPartyFull(full)
     return null
   }
   // Only a plain yes rolls: a closed window answers null (rejectClose false).
@@ -252,6 +268,12 @@ export const createBlankPrincess = async (options = {}) => {
   }
   const honorific = options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
   if (viaGm()) return askGm('blank', { ...options, honorific })
+  // She would join a full party that has no Gift or godmother left for her (the user's pick, 2026-12-10).
+  const full = partyFull()
+  if (full) {
+    warnPartyFull(full)
+    return null
+  }
   let actor = null
   try {
     actor = await makeBlank({ ...options, honorific }, ownOwner())
@@ -354,7 +376,8 @@ const giftTakenAt = (taken, n) => {
  * requestOf): she is made only while creation is on, and for a player only while players' creation is
  * on, owned by the player who asked alone (a GM's own by none). A Gift the GM switched off is rolled for
  * instead, as the picker never offers one, and so is one another Princess of the party has
- * (makePrincess). Answers `{ id, card, notes, giftTaken }`, or `{ refused }` naming a REFUSALS key.
+ * (makePrincess); a full party refuses her (partyFull). Answers `{ id, card, notes, giftTaken }`, or
+ * `{ refused }` naming a REFUSALS key.
  *
  * One at a time for each user (Foundry review #10: each ask made a Princess at once, as many as were
  * sent): one whose last ask is still being made is refused as `busy` (one who gave up waiting and asked
@@ -400,12 +423,17 @@ const makeAsked = async (data, user) => {
         ...(request.gift && !giftUnoffered(request.gift) ? { gift: request.gift } : {})
       }
   try {
-    if (request.kind === 'blank') return { id: (await makeBlank(options, owner)).id }
+    if (request.kind === 'blank') {
+      const full = partyFull()
+      if (full) return { refused: fullRefusal(full) }
+      return { id: (await makeBlank(options, owner)).id }
+    }
     if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
     const made = await serial(MAKING, () => (oneShot && ownsPartyPrincess(user)
       ? null
       : makePrincess(options, owner, { warn: false, operation: SERVED() })))
     if (!made) return { refused: 'oneShotHave' }
+    if (made.full) return { refused: fullRefusal(made.full) }
     // Her levels wait for no one else: they change nothing the next Princess's rolls compare.
     await startLevels(made.actor, SERVED())
     return { id: made.actor.id, card: made.card?.id ?? null, notes: made.notes.map(n => ({ key: n.key, table: n.table ?? null })), giftTaken: made.giftTaken }

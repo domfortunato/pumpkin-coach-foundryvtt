@@ -19,6 +19,9 @@ export const REFUSALS = {
   oneShot: 'PUMPKINCOACH.Chargen.OneShotNoBlank',
   /** One-shot Princesses: the player has a Princess in the Party folder already. */
   oneShotHave: 'PUMPKINCOACH.Chargen.OneShotHave',
+  /** Every Gift, or every godmother, is held in the Party folder (chargen/party-taken.mjs partyFull). */
+  partyFullGift: 'PUMPKINCOACH.Chargen.PartyFullGift',
+  partyFullGodmother: 'PUMPKINCOACH.Chargen.PartyFullGodmother',
   failed: 'PUMPKINCOACH.Chargen.Failed'
 }
 
@@ -38,6 +41,9 @@ export const requestOf = (data = {}) => {
     ...(Number.isInteger(gift) && gift > 0 ? { gift } : {})
   }
 }
+
+/** The refusal of a full party ('gift' or 'godmother'; party-taken.mjs partyFull). */
+export const fullRefusal = full => (full === 'godmother' ? 'partyFullGodmother' : 'partyFullGift')
 
 /** The language key a refusal shows: one of REFUSALS, never a key the answer names itself. */
 export const refusalKey = refused => REFUSALS[Object.hasOwn(REFUSALS, refused) ? refused : 'failed']

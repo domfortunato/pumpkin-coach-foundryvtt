@@ -79,6 +79,11 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-pick-dialog .pc-pick-label { font-weight: bold; }
 .pc-pick-dialog .pc-pick-random .pc-pick-label { font-style: italic; font-weight: normal; }
 .pc-pick-dialog .pc-pick-hint { font-size: var(--font-size-11); color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* A row another Princess of the party has (a godmother): greyed, with who has it, not to be ticked (the user's ask, 2026-12-10). */
+.pc-pick-dialog .pc-pick-taken { cursor: not-allowed; }
+.pc-pick-dialog .pc-pick-taken:hover { background: none; }
+.pc-pick-dialog .pc-pick-taken .pc-pick-label, .pc-pick-dialog .pc-pick-taken .pc-pick-hint { opacity: 0.5; }
+.pc-pick-dialog .pc-pick-badge, .pc-gift-pick-dialog .pc-gift-pick-badge { align-self: flex-start; margin: 1px 0; padding: 0 6px; border: 1px solid var(--color-border); border-radius: 8px; font-size: var(--font-size-11); font-weight: normal; font-style: normal; color: var(--color-text-subtle); white-space: nowrap; }
 
 /* ---- The Gift picker (scripts/sheet/gift-picker.mjs): Air Bladder's background picker, ported ----
    Its `.bg-pick-*` rules under this system's names (the user's ask, 2026-12-08): the list and the
@@ -96,6 +101,12 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-gift-pick-dialog .pc-gift-pick-eye:hover { color: inherit; }
 .pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-name, .pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-tag { opacity: 0.45; }
 .pc-gift-pick-dialog .pc-gift-pick-off .pc-gift-pick-name { text-decoration: line-through; }
+/* A Gift another Princess of the party has: greyed without the strike-through, its badge naming who has it (the user's ask, 2026-12-10). */
+.pc-gift-pick-dialog .pc-gift-pick-taken { cursor: not-allowed; }
+.pc-gift-pick-dialog .pc-gift-pick-taken:hover { background: none; }
+.pc-gift-pick-dialog .pc-gift-pick-taken .pc-gift-pick-name { color: var(--color-text-subtle); }
+.pc-gift-pick-dialog .pc-gift-pick-taken .pc-gift-pick-tag { opacity: 0.6; }
+.pc-gift-pick-dialog .pc-gift-pick-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
 .pc-gift-pick-dialog .pc-gift-pick-desc { font-size: 13px; overflow-y: auto; max-height: 380px; padding-right: 4px; }
 .pc-gift-pick-dialog .pc-gift-pick-desc p { margin: 0 0 6px; }
 

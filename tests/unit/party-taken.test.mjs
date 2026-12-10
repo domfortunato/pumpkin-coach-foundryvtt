@@ -2,10 +2,10 @@
 // what the Party folder's other Princesses have, read off each, and the rolls that steer clear of it.
 // Invented kitchen and geese words only; no book text here.
 import { expect, test } from 'vitest'
-import { nameParts, plainText, takenFrom, traitsOf } from '../../scripts/chargen/party-taken.mjs'
-import { SKIP_TRIES, blankRecord, context, FIELDS, normName, takenGift, takenName } from '../../scripts/chargen/fields.mjs'
-import { giftPickGroups } from '../../scripts/chargen/gift-pick.mjs'
-import { REFUSALS, refusalKey } from '../../scripts/chargen/request.mjs'
+import { fullOf, nameParts, openGifts, openGodmothers, plainText, takenFrom, traitsOf } from '../../scripts/chargen/party-taken.mjs'
+import { SKIP_TRIES, blankRecord, context, FIELDS, giftHolder, nameHolder, normName, takenGift, takenName } from '../../scripts/chargen/fields.mjs'
+import { giftPickGroups, pickedGift } from '../../scripts/chargen/gift-pick.mjs'
+import { REFUSALS, fullRefusal, refusalKey } from '../../scripts/chargen/request.mjs'
 import { TABLES } from '../../scripts/chargen/rules.mjs'
 import { chargenFakes, chargenWorld, rows } from './stand-ins.mjs'
 
@@ -56,11 +56,25 @@ test("her sheet's Gift and godmother are the word: one changed by hand frees the
   expect(traitsOf({ record }, JOINER).godmother).toEqual(['a patient tortoise.'])
 })
 
-test('the sets are every other Princessâ€™s traits together', () => {
-  const sets = takenFrom([{ gift: ['goldcup', '#2'], godmother: ['a goose'], first: ['teacup'], realm: [] }, { gift: ['#11'], first: ['crumpet'] }, null])
-  expect([...sets.gift]).toEqual(['goldcup', '#2', '#11'])
-  expect([...sets.first]).toEqual(['teacup', 'crumpet'])
+test("the maps are every other Princess's traits together, each to who has it", () => {
+  const sets = takenFrom([
+    { gift: ['goldcup', '#2'], godmother: ['a goose'], first: ['teacup'], realm: [], holder: 'Nell' },
+    { gift: ['#11', 'goldcup'], first: ['crumpet'], holder: 'Game Master' },
+    { gift: ['#5'] },
+    null
+  ])
+  expect([...sets.gift]).toEqual([['goldcup', 'Nell'], ['#2', 'Nell'], ['#11', 'Game Master'], ['#5', '']])
+  expect([...sets.first.keys()]).toEqual(['teacup', 'crumpet'])
   expect(sets.realm.size).toBe(0)
+  // Who has it, as the pickers' badge names her: the first to have it; '' when none is named; null when no one has it.
+  expect(giftHolder(sets.gift, { key: 'goldcup', n: 7 })).toBe('Nell')
+  expect(giftHolder(sets.gift, { key: null, n: 11 })).toBe('Game Master')
+  expect(giftHolder(sets.gift, { key: null, n: 5 })).toBe('')
+  expect(giftHolder(sets.gift, { key: 'silspoon', n: 1 })).toBe(null)
+  expect(nameHolder(sets.godmother, '  A GOOSE ')).toBe('Nell')
+  expect(nameHolder(sets.godmother, 'A swan')).toBe(null)
+  // A plain Set (no holders) still answers whether one is taken.
+  expect(giftHolder(new Set(['#3']), { n: 3 })).toBe('')
   expect(takenGift(sets.gift, { key: 'goldcup', n: 7 })).toBe(true)
   expect(takenGift(sets.gift, { key: null, n: 11 })).toBe(true)
   expect(takenGift(sets.gift, { key: 'silspoon', n: 1 })).toBe(false)
@@ -84,28 +98,40 @@ test('a Gift another Princess has is rolled again, and so is one switched off', 
   expect(step).toMatchObject({ roll: 3, text: 'Pewter Thimble' })
 })
 
-test('every Gift taken: a repeat stands, but never a Gift switched off', async () => {
+test('every Gift taken: no repeat, ever; she gets none, and the note says why', async () => {
   const world = { ...chargenWorld(), [TABLES.gift]: rows(['1 Silver Spoon|You have a SILVER SPOON.', '2 Gold Cup|You have a GOLD CUP.', '3 Pewter Thimble|You have a PEWTER THIMBLE.']) }
   const sets = taken({ gift: ['#1', '#2', '#3'] })
-  const off = ({ n }) => n === 1
-  const { record } = await roll('gift', sets, { world, giftOff: off })
-  expect(record.gift.n).not.toBe(1)
-  // A draw that always lands on the Gift switched off is taken off it, to a repeat.
+  const { record, ctx, step } = await roll('gift', sets, { world })
+  expect(record.gift).toBe(null)
+  expect(step).toBeUndefined()
+  expect(ctx.notes).toEqual([{ key: 'giftTaken', table: TABLES.gift }])
+  // The only Gift not taken is switched off: none either.
+  const off = await roll('gift', taken({ gift: ['#1', '#2'] }), { world, giftOff: ({ n }) => n === 3 })
+  expect(off.record.gift).toBe(null)
+  expect(off.ctx.notes.map(n => n.key)).toEqual(['giftTaken'])
+  // One left open: always that one, even when the draws keep landing on the others.
   const fakes = chargenFakes(world)
   const draw = async (table, opts = {}) => (table === TABLES.gift && !Number.isInteger(opts.value) ? { ...world[table][0], total: 1 } : fakes.draw(table, opts))
   const stuck = blankRecord({ honorific: 'Princess' })
-  const ctx = context({ ...fakes, draw, giftOff: off, taken: sets }, stuck)
-  await FIELDS.gift.roll(ctx)
+  const ctx2 = context({ ...fakes, draw, taken: taken({ gift: ['#1', '#3'] }) }, stuck)
+  await FIELDS.gift.roll(ctx2)
   expect(stuck.gift.n).toBe(2)
-  expect(ctx.steps.find(s => s.key === 'gift').roll).toBe(null)
+  expect(ctx2.steps.find(s => s.key === 'gift').roll).toBe(null)
 })
 
-test('a godmother another Princess has is rolled again; with every one taken, a repeat', async () => {
+test('a godmother another Princess has is rolled again; with every one taken, none and a note', async () => {
   const one = await roll('godmother', taken({ godmother: ['a tall lamplighter who hums.'] }))
   expect(one.record.godmother).toBe('A patient TORTOISE.')
   expect(one.step.roll).toBe(2)
   const all = await roll('godmother', taken({ godmother: ['a tall lamplighter who hums.', 'a patient tortoise.'] }))
-  expect(['A tall LAMPLIGHTER who hums.', 'A patient TORTOISE.']).toContain(all.record.godmother)
+  expect(all.record.godmother).toBe(null)
+  expect(all.ctx.notes).toEqual([{ key: 'godmotherTaken', table: TABLES.godmother }])
+})
+
+test('first names and realms still let a repeat through when every one is taken: only Gifts and godmothers are hard', async () => {
+  const first = await roll('first', taken({ first: ['alba', 'bran', 'cress'] }))
+  expect(first.record.first).toBeTruthy()
+  expect(first.ctx.notes).toEqual([])
 })
 
 test("a first name another Princess has: the row's other offer, or another row when both are taken", async () => {
@@ -138,16 +164,49 @@ test('a value taken by hand is never refused by the roll itself (creation mode r
   expect(SKIP_TRIES).toBeGreaterThan(0)
 })
 
-test("the Gift picker leaves out the party's Gifts for everyone, the GM's switched-off view included", () => {
+test("the Gift picker lists the party's Gifts for everyone, each with who has it, and none of them can be chosen", () => {
   const gifts = [{ n: 1, key: 'silspoon', name: 'Silver Spoon', intro: '' }, { n: 2, key: 'goldcup', name: 'Gold Cup', intro: '' }, { n: 11, key: null, name: 'Tin Whistle', intro: '' }]
-  const listed = groups => groups.flatMap(g => g.gifts.map(x => x.n))
-  expect(listed(giftPickGroups(gifts, { taken: new Set(['goldcup', '#11']) }))).toEqual([1])
-  expect(listed(giftPickGroups(gifts, { off: new Set(['silspoon']), showOff: true, taken: new Set(['goldcup']) }))).toEqual([1, 11])
-  expect(listed(giftPickGroups(gifts))).toEqual([1, 2, 11])
+  const held = new Map([['goldcup', 'Nell'], ['#11', 'Game Master']])
+  const listed = groups => groups.flatMap(g => g.gifts.map(x => [x.n, x.taken]))
+  expect(listed(giftPickGroups(gifts, { taken: held }))).toEqual([[1, null], [2, 'Nell'], [11, 'Game Master']])
+  // Switched off and not shown stays out; the GM's view shows it, still taken or not.
+  expect(listed(giftPickGroups(gifts, { off: new Set(['goldcup']), taken: held }))).toEqual([[1, null], [11, 'Game Master']])
+  expect(listed(giftPickGroups(gifts, { off: new Set(['silspoon']), showOff: true, taken: held }))).toEqual([[1, null], [2, 'Nell'], [11, 'Game Master']])
+  expect(listed(giftPickGroups(gifts))).toEqual([[1, null], [2, null], [11, null]])
+  // Chosen anyway (the form tampered with): nothing.
+  const groups = giftPickGroups(gifts, { taken: held })
+  expect(pickedGift('2', groups)).toBe(false)
+  expect(pickedGift('11', groups)).toBe(false)
+  expect(pickedGift('1', groups)).toEqual({ n: 1, key: 'silspoon' })
+})
+
+test('the Gifts and godmothers one may still have, and when the party is full', () => {
+  const gifts = [{ key: 'silspoon', n: 1 }, { key: 'goldcup', n: 2 }, { key: null, n: 11 }]
+  const godmothers = [{ name: 'A goose' }, { name: 'A patient TORTOISE.' }]
+  expect(openGifts(gifts, new Set(['silspoon']), new Map([['#11', 'Nell']]))).toEqual([{ key: 'goldcup', n: 2 }])
+  expect(openGodmothers(godmothers, new Map([['a goose', 'Nell']]))).toEqual([{ name: 'A patient TORTOISE.' }])
+  const all = takenFrom([{ gift: ['silspoon', 'goldcup'], godmother: ['a goose'], holder: 'Nell' }, { gift: ['#11'], godmother: ['a patient tortoise.'] }])
+  expect(fullOf({ gifts, godmothers, taken: all })).toBe('gift')
+  // A Gift switched off counts as none to have.
+  const two = takenFrom([{ gift: ['silspoon', 'goldcup'] }])
+  expect(fullOf({ gifts, godmothers, off: new Set(['#11']), taken: two })).toBe('gift')
+  expect(fullOf({ gifts, godmothers, taken: two })).toBe(null)
+  // Every godmother held, a Gift still open.
+  expect(fullOf({ gifts, godmothers, taken: takenFrom([{ godmother: ['a goose', 'a patient tortoise.'] }]) })).toBe('godmother')
+  // No Party folder (no taken), or a table not built: never full.
+  expect(fullOf({ gifts, godmothers, taken: null })).toBe(null)
+  expect(fullOf({ gifts: [], godmothers: null, taken: all })).toBe(null)
 })
 
 test("One-shot Princesses' refusals show their own words", () => {
   expect(refusalKey('oneShot')).toBe(REFUSALS.oneShot)
   expect(refusalKey('oneShotHave')).toBe('PUMPKINCOACH.Chargen.OneShotHave')
   expect(REFUSALS.oneShot).toBe('PUMPKINCOACH.Chargen.OneShotNoBlank')
+})
+
+test("a full party's refusal names what is held", () => {
+  expect(fullRefusal('gift')).toBe('partyFullGift')
+  expect(fullRefusal('godmother')).toBe('partyFullGodmother')
+  expect(refusalKey(fullRefusal('gift'))).toBe('PUMPKINCOACH.Chargen.PartyFullGift')
+  expect(refusalKey(fullRefusal('godmother'))).toBe('PUMPKINCOACH.Chargen.PartyFullGodmother')
 })

@@ -8,19 +8,22 @@
  * Outside the mode nothing here touches the actor.
  *
  * While she is in the Party folder, her rolls steer clear of what its other Princesses have, and a
- * Gift or a fairy godmother one of them has is neither offered nor taken by hand, for the GM too (the
- * user's answers, 2026-12-09; party-taken.mjs). A first name or a realm picked by hand is free. Her steps
- * are rolled in the one queue new Princesses are made in on this client (create.mjs MAKING).
+ * Gift or a fairy godmother one of them has is never taken by hand, for the GM too (the user's answers,
+ * 2026-12-09; party-taken.mjs): the pickers show it greyed, with who has it (the user's ask, 2026-12-10).
+ * Neither is ever repeated by a roll: with every one held, the step gives none and its note says why
+ * (fields.mjs ctx.take's `hard`). A first name or a realm picked by hand is free. Her steps are rolled in
+ * the one queue new Princesses are made in on this client (create.mjs MAKING).
  */
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { MAKING, chargenEnabled, playersMayCreate, reportSteps, strings } from '../chargen/create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
-import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom, takenGift, takenName } from '../chargen/fields.mjs'
+import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, nameHolder, recordFrom, takenGift, takenName } from '../chargen/fields.mjs'
 import { inParty, partyTaken } from '../chargen/party-taken.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { promptGift } from './gift-picker.mjs'
+import { takenBadge } from './taken-badge.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
 import { creationServices, virtueDice } from '../chargen/gift-switch.mjs'
@@ -181,8 +184,8 @@ export const rollRest = actor => serial(actor?.uuid, () => serial(MAKING, async 
 }))
 
 /**
- * Pick a row of a field's table by hand, or leave it to the dice. The godmothers other Princesses of
- * the party have are left out of the list (takenFor).
+ * Pick a row of a field's table by hand, or leave it to the dice. A godmother another Princess of the
+ * party has is listed greyed, with who has it, and cannot be chosen (takenFor; the user's ask, 2026-12-10).
  */
 export const pickField = async (actor, key, { from } = {}) => {
   const field = FIELDS[key]
@@ -195,8 +198,12 @@ export const pickField = async (actor, key, { from } = {}) => {
     return null
   }
   const taken = key === 'godmother' ? takenFor(actor)?.godmother : null
-  const open = taken?.size ? rows.filter(r => !takenName(taken, r.name)) : rows
-  const choice = await pickRow({ title: F('PUMPKINCOACH.Chargen.Pick.Title', { step: stepLabel(key) }), entries: pickEntries(open), from })
+  const holderAt = n => nameHolder(taken, rows.find(r => r.range[0] === n)?.name)
+  const entries = pickEntries(rows).map(e => {
+    const holder = e.random || !taken?.size ? null : holderAt(e.n)
+    return holder === null ? e : { ...e, disabled: true, badge: takenBadge(holder) }
+  })
+  const choice = await pickRow({ title: F('PUMPKINCOACH.Chargen.Pick.Title', { step: stepLabel(key) }), entries, from })
   if (!choice) return null
   return applyField(actor, key, choice === RANDOM ? {} : parseChoice(choice) ?? {})
 }
@@ -208,7 +215,7 @@ export const pickField = async (actor, key, { from } = {}) => {
  * already changes nothing (as Air Bladder's changeBackground). Null when dismissed or not allowed.
  * One picker at a time for her (promptGift brings an open one to the front). The picker is not modal,
  * so the Gift she has is read again in her queue once it is answered (Foundry review #9). The Gifts
- * other Princesses of the party have are left out of it (takenFor).
+ * other Princesses of the party have are listed greyed with who has each, not to be chosen (takenFor).
  */
 export const pickGift = async (actor, { from } = {}) => {
   if (!canUseMode(actor)) return null

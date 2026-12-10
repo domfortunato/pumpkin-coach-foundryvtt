@@ -386,6 +386,10 @@
       "GiftTaken": "Another Princess in the Party folder has that Gift, so another was rolled.",
       "GiftTakenPick": "Another Princess in the Party folder has that Gift. Pick another.",
       "GodmotherTaken": "Another Princess in the Party folder has that Fairy Godmother. Pick another.",
+      "PartyFullGift": "Every Gift is already held by a Princess in the Party folder, so no new Princess can join it. To make room, a Princess must leave the Party folder, or the Game Master can switch a Gift back on.",
+      "PartyFullGodmother": "Every Fairy Godmother is already held by a Princess in the Party folder, so no new Princess can join it. To make room, a Princess must leave the Party folder.",
+      "Taken": "Taken: {name}",
+      "TakenGm": "Game Master",
       "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings.",
       "Blank": "A blank Princess",
       "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
@@ -447,7 +451,9 @@
         "giftItems": "The table \"{table}\" is not built, so the Gift's own items were not added.",
         "giftTalents": "The table \"{table}\" is not built, so the Gift's own talents are not on the card.",
         "bonusColumn": "The bonus item's row (\"{table}\") names no purse column, so pick the bonus item yourself.",
-        "bonusItem": "Nothing could be drawn from \"{table}\" for the bonus item."
+        "bonusItem": "Nothing could be drawn from \"{table}\" for the bonus item.",
+        "giftTaken": "Every Gift is held by another Princess in the Party folder, so she has none yet. Free one, then roll her Gift again.",
+        "godmotherTaken": "Every Fairy Godmother is held by another Princess in the Party folder, so she has none yet. Free one, then roll again."
       },
       "HowTitle": "A new Princess",
       "HowAsk": "How would you like to make her? Randomly generate her from your rulebook's tables, or choose each result yourself, step by step.",

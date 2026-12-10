@@ -1,4 +1,4 @@
-/* global CONST, game */
+/* global CONST, game, ui */
 /**
  * What the party's Princesses already have, which a new one's rolls steer clear of (the user's ask,
  * 2026-12-09: every Princess in the Party folder unique in her Gift, her first name, her fairy
@@ -10,13 +10,21 @@
  * still that Gift, so one changed by hand since frees the old one. Her first name and realm, which only
  * steer rolls, are read from her creation record and besides from her name as the name form reads it
  * ("{name} of {realm}", her title the first word), so a Princess made or renamed by hand counts too:
- * reading too much there only steers a roll from one more value. The pure part (traitsOf, takenFrom)
- * is tested in Node.
+ * reading too much there only steers a roll from one more value.
+ *
+ * Each value is kept with who has it (her players, else the Game Master), for the pickers' "Taken" badge.
+ * No Gift and no godmother is ever repeated (the user's pick, 2026-12-10): with every one held, the party
+ * is full and no new Princess is made for it (partyFull). The pure part (traitsOf, takenFrom, openGifts,
+ * openGodmothers, fullOf) is tested in Node.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
-import { partyFolder } from '../dashboard/party-folder.mjs'
+import { partyFolder, playerUsersOf } from '../dashboard/party-folder.mjs'
 import { realmJoiner } from '../canvas/name-lines.mjs'
-import { normName } from './fields.mjs'
+import { worldServices } from '../rulebook/world-rows.mjs'
+import { normName, takenGift, takenName } from './fields.mjs'
+import { TABLES, giftKeyFor } from './rules.mjs'
+import { switchedOff } from './gift-switch.mjs'
+import { isGiftOff } from './gift-pick.mjs'
 
 /** The common entities of a text that went through escapeHtml (rulebook/marks.mjs), read back. */
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'", '&nbsp;': ' ' }
@@ -63,15 +71,46 @@ export const traitsOf = ({ name = '', record = null, giftKey = null, giftN = nul
   }
 }
 
-/** The four sets the rolls avoid (fields.mjs context's `taken`), from the traits of the others. */
+/**
+ * The four maps the rolls avoid (fields.mjs context's `taken`), from the traits of the others: each
+ * value to who has it (a trait's `holder`, '' when it names none), the first Princess to have it kept.
+ */
 export const takenFrom = traits => {
-  const taken = { gift: new Set(), godmother: new Set(), first: new Set(), realm: new Set() }
-  for (const t of traits ?? []) for (const k of Object.keys(taken)) for (const v of t?.[k] ?? []) taken[k].add(v)
+  const taken = { gift: new Map(), godmother: new Map(), first: new Map(), realm: new Map() }
+  for (const t of traits ?? []) {
+    for (const k of Object.keys(taken)) {
+      for (const v of t?.[k] ?? []) if (!taken[k].has(v)) taken[k].set(v, t.holder ?? '')
+    }
+  }
   return taken
+}
+
+/** The Gifts ([{ key, n }]) one may still have: switched on (`off`, the ids switched off) and held by no one in the party. */
+export const openGifts = (gifts, off, taken) => (gifts ?? []).filter(g => !isGiftOff(off, g) && !takenGift(taken, g))
+
+/** The godmothers' rows ([{ name }]) no one in the party has. */
+export const openGodmothers = (rows, taken) => (rows ?? []).filter(r => !takenName(taken, r.name))
+
+/**
+ * Whether the party is full, and by what: 'gift' when no Gift is open, 'godmother' when no godmother is,
+ * else null. A table not built (`gifts` or `godmothers` null or empty) fills nothing: its missing
+ * table is said where it is rolled.
+ */
+export const fullOf = ({ gifts = null, godmothers = null, off = null, taken = null } = {}) => {
+  if (!taken) return null
+  if (gifts?.length && !openGifts(gifts, off, taken.gift).length) return 'gift'
+  if (godmothers?.length && !openGodmothers(godmothers, taken.godmother).length) return 'godmother'
+  return null
 }
 
 /** The Princesses in the Party folder, but the one of this id. */
 const othersInParty = except => partyFolder()?.contents.filter(a => a.type === 'character' && a.id !== except) ?? []
+
+/** Who has her traits, as the pickers' "Taken" badge names them: her players (party-folder.mjs playerUsersOf), else the Game Master. */
+const holderOf = actor => {
+  const names = playerUsersOf(actor).map(u => u.name)
+  return names.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(names) : game.i18n.localize('PUMPKINCOACH.Chargen.TakenGm')
+}
 
 /**
  * What the Party folder's other Princesses have (takenFrom), or null with no Party folder. `except`:
@@ -82,15 +121,35 @@ export const partyTaken = ({ except = null } = {}) => {
   const joiner = realmJoiner(game.i18n.localize('PUMPKINCOACH.Chargen.NameForm'))
   return takenFrom(othersInParty(except).map(a => {
     const chargen = a.getFlag(FLAG_SCOPE, 'chargen') ?? {}
-    return traitsOf({
-      name: a.name,
-      record: chargen.record ?? null,
-      giftKey: a.system?.giftChoice?.value || null,
-      giftN: chargen.gift?.n ?? null,
-      godmotherText: a.system?.fairyGodmother ?? ''
-    }, joiner)
+    return {
+      ...traitsOf({
+        name: a.name,
+        record: chargen.record ?? null,
+        giftKey: a.system?.giftChoice?.value || null,
+        giftN: chargen.gift?.n ?? null,
+        godmotherText: a.system?.fairyGodmother ?? ''
+      }, joiner),
+      holder: holderOf(a)
+    }
   }))
 }
+
+/**
+ * Whether the Party folder is full (fullOf over the world's tables, the Gifts switched off, and
+ * `taken`, the party's by default): 'gift', 'godmother' or null. Null with no Party folder.
+ */
+export const partyFull = (taken = partyTaken()) => {
+  if (!taken) return null
+  const { rows } = worldServices()
+  const gifts = (rows(TABLES.gift) ?? []).map(r => ({ key: giftKeyFor(r.name), n: r.range[0] }))
+  return fullOf({ gifts, godmothers: rows(TABLES.godmother) ?? [], off: switchedOff(), taken })
+}
+
+/** The warning for a full party ('gift' or 'godmother'), said on this client. */
+export const warnPartyFull = full => ui.notifications.warn(fullKey(full), { localize: true })
+
+/** The language key of a full party's warning. */
+export const fullKey = full => (full === 'godmother' ? 'PUMPKINCOACH.Chargen.PartyFullGodmother' : 'PUMPKINCOACH.Chargen.PartyFullGift')
 
 /** Whether a Princess is in the Party folder now, so the party's others count against her rolls. */
 export const inParty = actor => {

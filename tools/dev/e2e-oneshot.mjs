@@ -1,17 +1,21 @@
 #!/usr/bin/env node
-/* global Event, document, foundry, game, ui */
+/* global CONFIG, Event, document, foundry, game, ui */
 // dev:oneshot: the dashboard's CharGen page, One-shot Princesses and a unique party (the user's asks,
 // 2026-12-09; dashboard/chargen-page.mjs, chargen/create.mjs, chargen/party-taken.mjs). The probe works
 // in a Party folder of its own, the world's set aside while it runs. The CharGen page is on the rail and
 // holds players' creation, One-shot Princesses and the starting level, each written as it is pressed or
 // picked, all off with Create a Princess off. Princesses the GM makes at once all differ in Gift, first
-// name, fairy godmother and realm. The GM's pick lists leave out the Gifts and godmothers another party
-// Princess has, a pick of one is refused, a Gift asked for that one has is rolled for instead, and a
-// Princess moved out of the Party folder no longer counts. With One-shot on, two players press Create a
-// Princess at the same moment: each is asked once, gets no window, and has a Princess at the starting
-// level, her sheet open, the two unlike each other and the party. A second press warns; a blank or a
-// second Princess asked by hand is refused, and a typed name, pronouns and Gift are left out. One-shot
-// off, Create a Princess opens the window again. Counts, keys and ids only.
+// name, fairy godmother and realm. The GM's pick lists show every Gift and godmother, those another party
+// Princess has greyed with who has it (the user's ask, 2026-12-10); a pick of one is refused, a Gift asked
+// for that one has is rolled for instead, and a Princess moved out of the Party folder no longer counts.
+// With One-shot on, two players press Create a Princess at the same moment: each is asked once, gets no
+// window, and has a Princess at the starting level, her sheet open, the two unlike each other and the
+// party. A second press warns; a blank or a second Princess asked by hand is refused, and a typed name,
+// pronouns and Gift are left out. One-shot off, Create a Princess opens the window again. Then the party
+// is filled: with every Gift held, and then every godmother, no Princess is made for it, by the GM, a
+// player, One-shot or core's Create Actor, and the pickers still open, every row greyed and badged; with
+// one of each freed, the next Princess gets exactly those (no repeat, ever: the user's pick, 2026-12-10).
+// Counts, keys and ids only.
 import { PROBE_TAG, deleteWithCards, forceSetting, probe, probeUser, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:oneshot', { watchdogMs: 300000 })
@@ -163,47 +167,65 @@ try {
     if (!a) return null
     out.id = a.id
     out.inParty = a.folder?.id === folder
-    // The Gift picker lists every Gift but the party's.
+    const sorted = list => [...list].sort((x, y) => x - y)
+    const gmWord = game.i18n.localize('PUMPKINCOACH.Chargen.TakenGm')
+    // The Gift picker lists every Gift; those the party's other Princesses have are greyed, each with who has it.
     const giftsListed = async () => {
       const asked = api.chargen.pickField(game.actors.get(a.id), 'gift')
       const el = await globalThis.__pcUntil(() => document.querySelector('.application.pc-gift-pick-dialog input[name="gift"]')?.closest('.application'), 8000)
-      const listed = [...(el?.querySelectorAll('input[name="gift"]') ?? [])].map(r => r.value).filter(v => v !== 'random').map(Number).sort((x, y) => x - y)
+      const radios = [...(el?.querySelectorAll('input[name="gift"]') ?? [])].filter(r => r.value !== 'random')
+      const seen = {
+        listed: sorted(radios.map(r => Number(r.value))),
+        open: sorted(radios.filter(r => !r.disabled).map(r => Number(r.value))),
+        badges: radios.filter(r => r.disabled).map(r => r.closest('label')?.querySelector('.pc-gift-pick-badge')?.textContent ?? '')
+      }
       el?.querySelector('button[data-action="cancel"]')?.click()
       await asked
       await globalThis.__pcUntil(() => !document.querySelector('.application.pc-gift-pick-dialog'), 3000)
-      return listed
+      return seen
     }
-    const wantGifts = () => gifts.map(r => r.range[0]).filter(n => !partyGifts().includes(n)).sort((x, y) => x - y)
-    out.gifts = { listed: await giftsListed(), want: wantGifts() }
-    // The godmother's pick list leaves out the party's.
+    const allGifts = sorted(gifts.map(r => r.range[0]))
+    const wantGifts = () => allGifts.filter(n => !partyGifts().includes(n))
+    const g = await giftsListed()
+    out.gifts = { listed: g.listed, all: allGifts, open: g.open, want: wantGifts(), badged: g.badges.length === allGifts.length - g.open.length && g.badges.every(b => b.includes(gmWord)) }
+    // The godmother's pick list shows every row; the party's greyed, each with its badge.
     const asked = api.chargen.pickField(game.actors.get(a.id), 'godmother')
     const dialog = await globalThis.__pcUntil(() => document.querySelector('.application.pc-pick-dialog input[name="pick"]')?.closest('.application'), 8000)
+    const entries = [...(dialog?.querySelectorAll('input[name="pick"]') ?? [])].filter(r => r.value !== 'random')
     // By row number: a row whose words hold "or" is listed once for each part (sheet/pick-list.mjs pickEntries).
-    const offered = [...new Set([...(dialog?.querySelectorAll('input[name="pick"]') ?? [])].map(r => r.value).filter(v => v !== 'random').map(v => Number(v.split(':')[0])))]
+    const rowsOf = list => [...new Set(list.map(r => Number(r.value.split(':')[0])))]
+    const offered = rowsOf(entries)
+    const greyed = rowsOf(entries.filter(r => r.disabled))
+    const badged = entries.filter(r => r.disabled).every(r => r.closest('label')?.querySelector('.pc-pick-badge')?.textContent?.includes(gmWord))
     dialog?.querySelector('button[data-action="cancel"]')?.click()
     await asked
     const nameAt = n => low(godmothers.find(r => r.range[0] <= n && n <= r.range[1])?.name)
-    out.godmothers = { offered: offered.length, theirs: offered.filter(n => partyGodmothers.includes(nameAt(n))).length, want: godmothers.length - new Set(partyGodmothers).size }
+    out.godmothers = { offered: offered.length, all: godmothers.length, greyed: greyed.length, theirs: greyed.filter(n => partyGodmothers.includes(nameAt(n))).length, want: new Set(partyGodmothers).size, badged }
     // A pick of one the party has, by number, is refused and leaves her as she was.
     const takenGift = record(partyIds[0]).gift?.n
     const takenGodmother = godmothers.find(r => low(r.name) === partyGodmothers[0])?.range[0]
     out.giftRefused = (await api.chargen.applyField(game.actors.get(a.id), 'gift', { value: takenGift })) === null && api.chargen.recordOf(game.actors.get(a.id)).gift == null
     out.godmotherRefused = (await api.chargen.applyField(game.actors.get(a.id), 'godmother', { value: takenGodmother })) === null && !api.chargen.recordOf(game.actors.get(a.id)).godmother
-    // The generator's window leaves the party's Gifts out of its list too.
+    // The generator's window lists them too, the party's greyed, and its picker stays on.
     const genList = async () => {
       await api.openGenerator()
       const gen = foundry.applications.instances.get('pumpkin-coach-generator')
-      const offered = [...(gen?.element?.querySelector('select[name="gift"]')?.options ?? [])].map(o => o.value).filter(Boolean).map(Number).sort((x, y) => x - y)
+      const options = [...(gen?.element?.querySelector('select[name="gift"]')?.options ?? [])].filter(o => o.value)
+      const seen = {
+        offered: sorted(options.map(o => Number(o.value))),
+        open: sorted(options.filter(o => !o.disabled).map(o => Number(o.value))),
+        picker: gen?.element?.querySelector('.pc-gift-pick-open')?.disabled === false
+      }
       await gen?.close()
-      return offered
+      return seen
     }
-    out.generator = { offered: await genList(), want: wantGifts() }
-    // A Princess moved out of the Party folder no longer counts: her Gift is offered again, and back in, it is not.
+    out.generator = { ...(await genList()), all: allGifts, want: wantGifts() }
+    // A Princess moved out of the Party folder no longer counts: her Gift is open again, and back in, it is not.
     const outsider = game.actors.get(partyIds[0])
     await outsider.update({ folder: null })
-    out.outside = { gift: takenGift, listed: (await giftsListed()).includes(takenGift), generator: (await genList()).includes(takenGift) }
+    out.outside = { gift: takenGift, listed: (await giftsListed()).open.includes(takenGift), generator: (await genList()).open.includes(takenGift) }
     await outsider.update({ folder })
-    out.backIn = !(await giftsListed()).includes(takenGift)
+    out.backIn = !(await giftsListed()).open.includes(takenGift)
     // The GM's own Create a Princess asking for a Gift the party has: another is rolled, and she is told.
     const asking = await api.createPrincess({ name: `${tag} Asked`, gift: takenGift, sheet: false })
     out.asked = asking ? { n: asking.getFlag('pumpkin-coach', 'chargen')?.gift?.n ?? null, warned: globalThis.__pcNotes.includes(game.i18n.localize('PUMPKINCOACH.Chargen.GiftTaken')) } : null
@@ -215,11 +237,14 @@ try {
     return out
   }, { tag: PROBE_TAG, url, partyIds, folder: setup.folder })
   if (picks?.id) p.cleanup(() => deleteWithCards(page, picks.id))
-  p.check(picks?.inParty && JSON.stringify(picks.gifts.listed) === JSON.stringify(picks.gifts.want) && picks.gifts.want.length >= 3,
-    "in the GM's own creation mode, the Gift picker lists every Gift but those the party's other Princesses have", picks?.gifts)
-  p.check(picks?.godmothers?.offered === picks?.godmothers?.want && picks.godmothers.theirs === 0, "and the godmother's pick list leaves out theirs", picks?.godmothers)
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y)
+  p.check(picks?.inParty && same(picks.gifts.listed, picks.gifts.all) && same(picks.gifts.open, picks.gifts.want) && picks.gifts.want.length >= 3 && picks.gifts.badged,
+    "in the GM's own creation mode, the Gift picker lists every Gift, those the party's other Princesses have greyed, each badged with the Game Master", picks?.gifts)
+  p.check(picks?.godmothers?.offered === picks?.godmothers?.all && picks.godmothers.greyed === picks.godmothers.want && picks.godmothers.theirs === picks.godmothers.want && picks.godmothers.badged,
+    "and the godmother's pick list shows every row, the party's greyed with their badge", picks?.godmothers)
   p.check(picks?.giftRefused && picks.godmotherRefused, 'a pick of a Gift or a godmother another party Princess has is refused, for the GM too, and she is left as she was', picks && { gift: picks.giftRefused, godmother: picks.godmotherRefused })
-  p.check(picks && JSON.stringify(picks.generator.offered) === JSON.stringify(picks.generator.want), "the generator's Gift list leaves out the party's Gifts", picks?.generator)
+  p.check(picks && same(picks.generator.offered, picks.generator.all) && same(picks.generator.open, picks.generator.want) && picks.generator.picker,
+    "the generator's Gift list shows every Gift, the party's greyed, and its picker is on", picks?.generator)
   p.check(picks?.outside?.listed && picks.outside.generator && picks.backIn, 'a Princess moved out of the Party folder no longer counts: her Gift is offered again, and once she is back, it is not', picks && { outside: picks.outside, backIn: picks.backIn })
   p.check(picks?.asked && picks.asked.n !== picks.outside?.gift && picks.asked.warned, "the GM's Create a Princess asking for a Gift the party has rolls another, and says so", picks?.asked)
 
@@ -303,6 +328,127 @@ try {
   const windowBack = await until(alder, () => foundry.applications.instances.get('pumpkin-coach-generator')?.rendered || null, null, { timeout: 10000 }).catch(() => null)
   await alder.evaluate(() => foundry.applications.instances.get('pumpkin-coach-generator')?.close())
   p.check(Boolean(oneShotOff && windowBack), "One-shot turned off on the CharGen page, the player's Create a Princess opens the window again", { off: Boolean(oneShotOff), window: Boolean(windowBack) })
+
+  /* ---- A full party: no repeat, ever ---- */
+  // Birch's typed Princess moved out too, so Birch has none in the party; then every Gift still open is
+  // given to a Princess made straight into the Party folder (a folder chosen: no refusal for her).
+  url.taken = systemScript('chargen/party-taken.mjs')
+  await page.evaluate((id) => game.actors.get(id)?.update({ folder: null }), typed?.id)
+  const gifted = await page.evaluate(async ({ tag, url, folder }) => {
+    const { realRows } = await import(url.rows)
+    const { TABLES, giftKeyFor } = await import(url.rules)
+    const { openGifts, partyFull, partyTaken } = await import(url.taken)
+    const gifts = realRows(TABLES.gift).map(r => ({ key: giftKeyFor(r.name), n: r.range[0] }))
+    const open = openGifts(gifts, new Set(), partyTaken().gift)
+    const made = await CONFIG.Actor.documentClass.createDocuments(open.map((g, i) => ({
+      name: `${tag} Gift holder ${i}`,
+      type: 'character',
+      folder,
+      system: { giftChoice: { value: g.key ?? '' } },
+      flags: { 'pumpkin-coach': { chargen: { record: { gift: { n: g.n, key: g.key } }, gift: { n: g.n } } } }
+    })))
+    return { ids: made.map(a => a.id), holders: made.map(a => ({ id: a.id, n: a.getFlag('pumpkin-coach', 'chargen').gift.n })), full: partyFull() }
+  }, { tag: PROBE_TAG, url, folder: setup.folder })
+  for (const id of gifted.ids) p.cleanup(() => deleteWithCards(page, id))
+  await page.evaluate(() => { globalThis.__pcNotes = [] })
+  const giftFull = await page.evaluate(async ({ tag, pantry, alderId, alderName, folder }) => {
+    const api = game.pumpkinCoach
+    const out = {}
+    const before = game.actors.size
+    out.created = Boolean(await api.createPrincess({ name: `${tag} Too many`, sheet: false }))
+    // Core's Create Actor with no folder chosen: refused at its creation.
+    out.core = Boolean(await CONFIG.Actor.documentClass.create({ name: `${tag} Core made`, type: 'character' }))
+    out.made = game.actors.size - before
+    // Every Gift greyed in the picker, the players' by name and the GM's as the Game Master.
+    const asked = api.chargen.pickField(game.actors.get(pantry), 'gift')
+    const el = await globalThis.__pcUntil(() => document.querySelector('.application.pc-gift-pick-dialog input[name="gift"]')?.closest('.application'), 8000)
+    const radios = [...(el?.querySelectorAll('input[name="gift"]') ?? [])].filter(r => r.value !== 'random')
+    const badgeOf = n => radios.find(r => Number(r.value) === n)?.closest('label')?.querySelector('.pc-gift-pick-badge')?.textContent ?? ''
+    const alderGift = game.actors.get(alderId)?.getFlag('pumpkin-coach', 'chargen')?.gift?.n
+    const gmGift = game.folders.get(folder).contents.find(a => !a.hasPlayerOwner && a.getFlag('pumpkin-coach', 'chargen')?.gift?.n != null)?.getFlag('pumpkin-coach', 'chargen').gift.n
+    out.picker = {
+      rows: radios.length,
+      greyed: radios.filter(r => r.disabled).length,
+      player: badgeOf(alderGift).includes(alderName),
+      gm: badgeOf(gmGift).includes(game.i18n.localize('PUMPKINCOACH.Chargen.TakenGm'))
+    }
+    el?.querySelector('button[data-action="cancel"]')?.click()
+    await asked
+    // The generator says the party is full and makes no one; its picker stays on.
+    await api.openGenerator()
+    const gen = foundry.applications.instances.get('pumpkin-coach-generator')?.element
+    const options = [...(gen?.querySelector('select[name="gift"]')?.options ?? [])].filter(o => o.value)
+    out.generator = {
+      notice: Boolean(gen?.querySelector('.pc-chargen-full')),
+      create: gen?.querySelector('button[type="submit"]')?.disabled === true,
+      blank: gen?.querySelector('button[data-action="createBlank"]')?.disabled === true,
+      picker: gen?.querySelector('.pc-gift-pick-open')?.disabled === false,
+      greyed: options.length > 0 && options.every(o => o.disabled)
+    }
+    await foundry.applications.instances.get('pumpkin-coach-generator')?.close()
+    return out
+  }, { tag: PROBE_TAG, pantry: picks?.id, alderId: theirs[0]?.id, alderName: players[0].name, folder: setup.folder })
+  const giftWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGift')
+  p.check(gifted.full === 'gift' && !giftFull.created && !giftFull.core && giftFull.made === 0 && Boolean(giftWarned),
+    "with every Gift held in the Party folder, neither the GM's Create a Princess nor core's Create Actor makes one, and the GM is told why", { full: gifted.full, ...giftFull, warned: Boolean(giftWarned) })
+  p.check(giftFull.picker.rows > 0 && giftFull.picker.greyed === giftFull.picker.rows && giftFull.picker.player && giftFull.picker.gm,
+    "the Gift picker still opens, every Gift greyed, a player's badged with the player's name and the GM's with the Game Master", giftFull.picker)
+  p.check(Object.values(giftFull.generator).every(Boolean), 'the generator says the party is full, its Create buttons off, every Gift greyed and its picker on', giftFull.generator)
+  // A player's request: refused by the GM's client.
+  const playerAsked = await ask(alder, { kind: 'rolled' })
+  p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", playerAsked)
+  // One-shot: Birch, with no Princess in the party, is told the party is full and gets none (asked
+  // first only when Birch's client can't read the tables, and so learns it from the GM's client).
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'one-shot', true))
+  await until(birch, () => game.settings.get('pumpkin-coach', 'one-shot') === true || null, null, { timeout: 10000 }).catch(() => null)
+  await birch.evaluate(() => { globalThis.__pcNotes = [] })
+  await birch.evaluate((b) => document.querySelector(b)?.click(), button)
+  const birchAsked = await until(birch, (y) => document.querySelector(y) || globalThis.__pcNotes.length || null, confirmYes, { timeout: 10000 }).catch(() => null)
+  const birchConfirm = await birch.evaluate((y) => { const b = document.querySelector(y); b?.click(); return Boolean(b) }, confirmYes)
+  const birchWarned = await heard(birch, 'PUMPKINCOACH.Chargen.PartyFullGift')
+  const birchNone = await page.evaluate(({ user, folder }) => !game.folders.get(folder).contents.some(a => (a.ownership?.[user] ?? 0) >= 3), { user: players[1].id, folder: setup.folder })
+  p.check(Boolean(birchAsked && birchWarned) && birchNone, "One-shot's Create a Princess on a full party: the player is told why, and nothing is made", { confirm: birchConfirm, warned: Boolean(birchWarned), none: birchNone })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'one-shot', false))
+
+  // One Gift freed, every godmother held: full by godmothers; the list shows every one greyed.
+  const freed = gifted.holders[0]
+  await deleteWithCards(page, freed.id)
+  const godded = await page.evaluate(async ({ tag, url, folder }) => {
+    const { realRows } = await import(url.rows)
+    const { TABLES } = await import(url.rules)
+    const { openGodmothers, partyFull, partyTaken } = await import(url.taken)
+    const open = openGodmothers(realRows(TABLES.godmother), partyTaken().godmother)
+    const html = s => `<p>${foundry.utils.escapeHTML(s)}</p>`
+    const made = await CONFIG.Actor.documentClass.createDocuments(open.map((r, i) => ({ name: `${tag} Godmother holder ${i}`, type: 'character', folder, system: { fairyGodmother: html(r.name) } })))
+    return { ids: made.map(a => a.id), names: open.map(r => r.name), full: partyFull() }
+  }, { tag: PROBE_TAG, url, folder: setup.folder })
+  for (const id of godded.ids) p.cleanup(() => deleteWithCards(page, id))
+  await page.evaluate(() => { globalThis.__pcNotes = [] })
+  const godFull = await page.evaluate(async ({ tag, pantry }) => {
+    const api = game.pumpkinCoach
+    const created = Boolean(await api.createPrincess({ name: `${tag} No godmother left`, sheet: false }))
+    const asked = api.chargen.pickField(game.actors.get(pantry), 'godmother')
+    const dialog = await globalThis.__pcUntil(() => document.querySelector('.application.pc-pick-dialog input[name="pick"]')?.closest('.application'), 8000)
+    const entries = [...(dialog?.querySelectorAll('input[name="pick"]') ?? [])].filter(r => r.value !== 'random')
+    const list = { rows: entries.length, greyed: entries.filter(r => r.disabled).length, badged: entries.every(r => r.closest('label')?.querySelector('.pc-pick-badge')), random: dialog?.querySelector('input[value="random"]')?.checked === true }
+    dialog?.querySelector('button[data-action="cancel"]')?.click()
+    await asked
+    return { created, list }
+  }, { tag: PROBE_TAG, pantry: picks?.id })
+  const godWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGodmother')
+  p.check(godded.full === 'godmother' && !godFull.created && Boolean(godWarned), 'with a Gift freed but every godmother held, the party is still full, and the GM is told why', { full: godded.full, created: godFull.created, warned: Boolean(godWarned) })
+  p.check(godFull.list.rows > 0 && godFull.list.greyed === godFull.list.rows && godFull.list.badged && godFull.list.random, 'the godmother list still opens, every row greyed and badged, Random ticked', godFull.list)
+
+  // One godmother freed too: the next Princess gets exactly the Gift and the godmother freed.
+  await deleteWithCards(page, godded.ids[0])
+  const last = await page.evaluate(async (tag) => {
+    const a = await game.pumpkinCoach.createPrincess({ name: `${tag} Last one`, sheet: false })
+    const r = a?.getFlag('pumpkin-coach', 'chargen')?.record
+    return a ? { id: a.id, gift: r?.gift?.n ?? null, godmother: String(r?.godmother ?? '').replace(/\s+/g, ' ').trim().toLowerCase() } : null
+  }, PROBE_TAG)
+  if (last?.id) p.cleanup(() => deleteWithCards(page, last.id))
+  const low = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  p.check(last && last.gift === freed.n && last.godmother === low(godded.names[0]), 'with one of each freed, the next Princess gets exactly that Gift and that godmother', { last, gift: freed.n })
 } catch (err) {
   await p.threw(err)
 }
