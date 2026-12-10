@@ -4,7 +4,7 @@
  * section's parts, the portrait's fallback, text out of enriched HTML, absolute URLs for a page with
  * no base of its own, and the dice boxes the sheet and the page both draw.
  */
-import { nameLines } from '../canvas/name-lines.mjs'
+import { bindJoiner, nameLines, unbound } from '../canvas/name-lines.mjs'
 
 /**
  * Each of the two fixed pages in mm: the A4 and US Letter intersection, so a Princess is two pages on
@@ -110,21 +110,6 @@ const BREAK = '\n'
 export const HEAD2_FIT = { max: 12, min: 9, step: 0.5 }
 
 /**
- * What binds the name form's joining words to the word after them while a name is broken into lines: no
- * whitespace, so nameLines never breaks there and never folds it into a space. Read back as a space.
- */
-const GLUE = '\u2060'
-
-/** A name's text with every space inside and after `lead` bound (GLUE), so those words start a line and never end one. */
-const glued = (text, lead) => {
-  const words = String(lead ?? '').trim()
-  return words ? text.split(` ${words} `).join(` ${words.replace(/ /g, GLUE)}${GLUE}`) : text
-}
-
-/** A broken name's text as it prints: its bound spaces plain again. */
-const unglued = text => text.split(GLUE).join(' ')
-
-/**
  * A name's lines and size for a box `width` wide (the print page's name and page 2's running head; the
  * user, 2026-12-10: a long name had been cut at the end of its one line): one line at `max` when it
  * fits; else broken into lines, still at `max` when no more than `lines` lines each fit, trying in turn:
@@ -133,33 +118,32 @@ const unglued = text => text.split(GLUE).join(' ')
  * "of" and her realm (the user's second print, 2026-12-10: "of" always starts the second line); the
  * whole balanced (her title and name too long for a line of their own). Only then is it stepped down,
  * to `min` at most: a larger name before a preferred break. `lead` is bound to the word after it
- * throughout, so it never ends a line. `measureAt(text, pt)` gives a line's width at that size. Pure.
- * At `min` with no fit and too many lines, the words are filled in instead, each line as full as it
- * fits and the last taking the rest, which its ellipsis then cuts: as much of the name shows as can.
+ * throughout (canvas/name-lines.mjs bindJoiner), so it never ends a line. `measureAt(text, pt)` gives a
+ * line's width at that size. Pure. At `min` with no fit and too many lines, the words are filled in
+ * instead, each line as full as it fits and the last taking the rest, which its ellipsis then cuts: as
+ * much of the name shows as can.
  * @returns {{size: number, text: string, lines: number, fits: boolean}} `text` holds its line breaks
  */
 export const nameFit = (text, measureAt, width, { max, min, step = 0.5, lines = 2, joiner = null, lead = null } = {}) => {
   const clean = String(text ?? '').replace(/\s+/g, ' ').trim()
-  const whole = glued(clean, lead)
-  const words = String(lead ?? '').trim()
-  const at = words ? whole.indexOf(` ${words.replace(/ /g, GLUE)}${GLUE}`) : -1
+  const whole = bindJoiner(clean, lead)
   let size = max
   for (;;) {
-    const measure = s => measureAt(unglued(s), size)
+    const measure = s => measureAt(unbound(s), size)
     const ways = [
       joiner && (() => nameLines(whole, measure, width, joiner)),
-      at > 0 && (() => measure(whole) <= width ? whole : [whole.slice(0, at), whole.slice(at + 1)].map(part => nameLines(part, measure, width)).join(BREAK)),
+      lead && (() => nameLines(clean, measure, width, lead)),
       () => nameLines(whole, measure, width)
     ].filter(Boolean)
     let rows = null
     for (const way of ways) {
       const broken = way()
       rows = broken ? broken.split(BREAK) : ['']
-      if (rows.length <= lines && rows.every(r => measure(r) <= width)) return { size, text: unglued(broken), lines: rows.length, fits: true }
+      if (rows.length <= lines && rows.every(r => measure(r) <= width)) return { size, text: broken, lines: rows.length, fits: true }
     }
     if (size <= min) {
       const kept = rows.length > lines ? filled(whole, measure, width, lines) : rows
-      return { size, text: unglued(kept.join(BREAK)), lines: kept.length, fits: false }
+      return { size, text: unbound(kept.join(BREAK)), lines: kept.length, fits: false }
     }
     size = Math.max(min, size - step)
   }

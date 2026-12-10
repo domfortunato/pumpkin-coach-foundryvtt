@@ -308,10 +308,13 @@ change and the content policy, which every note here assumes ("see Content polic
   too, and turned on there it broke a tiny token's elevation onto two lines (Foundry review #11).
   Every token, a Princess's or not. **The lines are the system's** (the maintainer's ask the same day,
   from a Princess whose realm's last word stood alone; `canvas/name-lines.mjs`, from
-  `_refreshNameplate`): a name too wide for one line breaks after the words the name form puts
+  `_refreshNameplate`): a name too wide for one line breaks before the words the name form puts
   between her name and her realm (`PUMPKINCOACH.Chargen.NameForm` in the reader's language, its spaces
   read as the name's; a name made in a language whose words differ finds none and is only balanced),
-  her title and name on top and her realm below; a part still too wide, or a name with no realm, is
+  her title and name on top and "of" and her realm below (the maintainer, 2026-12-10, after the print
+  did so: it had broken after them, "of" ending the first line); those words are bound to the word
+  after them (`bindJoiner`, a word joiner while breaking), so no line ends in them; a joiner that is no
+  word (", ") closes the first line instead; a part still too wide, or a name with no realm, is
   broken into as many lines as filling them would take, but evenly, so no last word stands alone.
   Measured in the nameplate's own style with wrapping off. An
   item's creation defaults are the Item class's too, as Air Bladder keeps them in its own (refactor,
@@ -1453,10 +1456,9 @@ change and the content policy, which every note here assumes ("see Content polic
   two lines** (the user, 2026-12-10: a Princess's name was cut short by its ellipsis; page 2's head too,
   their answer): one line at 22 pt when it fits; else two, broken before the name form's joining
   words (`realmJoiner`, " of "), so her title and name stand over "of" and her realm (the user's
-  second print, the same day: "of" had ended the first line, as on a token; the nameplate's
-  `nameLines` breaks after it and stays so), or, when her title and name alone are too wide for a
-  line, the whole balanced over two (`nameLines`); the joining words are bound to the word after
-  them throughout, so no line ends in "of"; only when neither fits is the size stepped down, to 14 pt
+  second print, the same day: "of" had ended the first line; the tokens then followed, `nameLines`),
+  or, when her title and name alone are too wide for a line, the whole balanced over two; the joining
+  words are bound to the word after them throughout (`bindJoiner`), so no line ends in "of"; only when neither fits is the size stepped down, to 14 pt
   (`nameFit`, `NAME_FIT`), so a larger name wins over the preferred break; at 14 pt the words fill two lines and the ellipsis and the clipped mark
   are the last resort. Two lines of 30 px, 6 px below them for the heading face's depth (it is taller
   than its line: without the room its descenders were cut, and Chrome counted the overflow, so every

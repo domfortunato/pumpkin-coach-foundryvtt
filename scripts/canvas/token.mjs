@@ -6,8 +6,8 @@ import { nameLines, realmJoiner } from './name-lines.mjs'
  * maintainer's asks, 2026-12-09; docs/design.md, the Documents entry). Core's text style gives a wrap
  * width, two and a half times the token's width, but leaves wrapping off, so a long name ran on in one
  * line. Every token, a Princess's or not. The lines are the system's own (canvas/name-lines.mjs), put
- * into the nameplate's text as line breaks at every refresh: her realm on a line of its own, and no
- * last word left alone. A word longer than the width stays whole. Core's style is left as it is, wrap
+ * into the nameplate's text as line breaks at every refresh: "of" and her realm on a line of their own,
+ * no line ending in "of", and no last word left alone. A word longer than the width stays whole. Core's style is left as it is, wrap
  * off: the elevation tooltip draws from it too (Foundry review #11: turned on there, a tiny token's
  * elevation broke onto two lines).
  */

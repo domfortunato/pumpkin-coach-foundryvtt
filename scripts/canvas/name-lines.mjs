@@ -2,21 +2,54 @@
  * A token's name broken into lines for its nameplate (canvas/token.mjs; the maintainer's ask,
  * 2026-12-09: core filled each line as full as it could, so a Princess's realm was split and its last
  * word stood alone). Pure, no Foundry: `measure` gives a line's drawn width and `width` the widest a line
- * may be. A name that fits stays one line. One that does not is broken after the words that join a name
- * to her realm (the name form's, `realmJoiner`), so her title and name stand on top and her realm below;
- * each part that is still too wide, or a name with no realm, is broken into as many lines as filling
- * them would take, but evenly, so no last word is left alone. A word wider than the width stays whole.
- * The lines, joined by line breaks.
+ * may be. A name that fits stays one line. One that does not is broken before the words that join a name
+ * to her realm (the name form's, `realmJoiner`), so her title and name stand on top and "of" and her
+ * realm below (the maintainer, 2026-12-10: "of" had ended the first line); those words are bound to the
+ * word after them (bindJoiner), so they never end a line. A joiner that is no word (", ") closes the
+ * first line instead. Each part that is still too wide, or a name with no realm, is broken
+ * into as many lines as filling them would take, but evenly, so no last word is left alone. A word wider
+ * than the width stays whole. The lines, joined by line breaks. A name already bound (the print page's)
+ * is read the same, measured and returned unbound.
  */
 export const nameLines = (name, measure, width, joiner = null) => {
   const text = String(name ?? '').replace(/\s+/g, ' ').trim()
-  if (!text || !(width > 0) || measure(text) <= width) return text
+  const sized = s => measure(unbound(s))
+  if (!text || !(width > 0) || sized(text) <= width) return unbound(text)
+  const words = leadingWords(joiner)
+  if (words) {
+    const bound = bindJoiner(text, joiner)
+    const at = bound.indexOf(` ${words}${GLUE}`)
+    const parts = at > 0 ? [bound.slice(0, at), bound.slice(at + 1)] : [bound]
+    return unbound(parts.map(part => balanced(part, sized, width)).join('\n'))
+  }
   const at = joiner ? text.indexOf(joiner) : -1
   const parts = at > 0 && at + joiner.length < text.length
     ? [text.slice(0, at + joiner.length).trimEnd(), text.slice(at + joiner.length).trimStart()]
     : [text]
-  return parts.map(part => balanced(part, measure, width)).join('\n')
+  return unbound(parts.map(part => balanced(part, sized, width)).join('\n'))
 }
+
+/**
+ * What binds a joiner's words to the word after them while a name is broken: no whitespace, so the
+ * breaking never splits there and never folds it into a space. Read back as a space (unbound).
+ */
+const GLUE = '\u2060'
+
+/** A joiner's words, bound to one another, when it has words and spaces round them (" of ", " de la "); else null. */
+const leadingWords = joiner => {
+  const j = String(joiner ?? '')
+  const words = j.trim()
+  return words && /\p{L}/u.test(words) && /^\s/.test(j) && /\s$/.test(j) ? words.replace(/ /g, GLUE) : null
+}
+
+/** A name with every joiner's words bound to one another and to the word after them, so they start a line and never end one. */
+export const bindJoiner = (text, joiner) => {
+  const words = leadingWords(joiner)
+  return words ? String(text).split(` ${words.split(GLUE).join(' ')} `).join(` ${words}${GLUE}`) : String(text)
+}
+
+/** A bound name as it is read and drawn: its bound spaces plain again. */
+export const unbound = text => String(text).split(GLUE).join(' ')
 
 /**
  * The words between a name and her realm in a name form such as "{name} of {realm}", or null; its

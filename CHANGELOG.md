@@ -14,6 +14,7 @@
 
 - "Players may create Princesses" and the starting level moved from the settings and the Party page to the dashboard's CharGen page.
 - Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.
+- A long token name puts the word that joins a Princess's name to her realm at the start of the second line, so no line ends with it.
 
 **Fixes**
 

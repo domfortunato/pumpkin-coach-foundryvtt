@@ -6,9 +6,10 @@
 // unlinked token renamed through its own actor follows alone, the actor it came from untouched; a player
 // renaming their own Princess renames her token with no Game Master's hand. A Princess's placed token
 // shows her name to everyone and can see. A long name wraps onto more lines under its token, a
-// Princess's broken after the joiner, so her realm stands on a line of its own (canvas/name-lines.mjs),
-// where balancing alone would have broken it elsewhere; core's text style, which the elevation tooltip
-// draws from too, keeps its wrapping off. Counts, names and ids only.
+// Princess's broken before the joiner, so "of" and her realm stand on a line of their own and no line
+// ends in "of" (canvas/name-lines.mjs; the maintainer, 2026-12-10), where balancing alone would have
+// broken it elsewhere; core's text style, which the elevation tooltip draws from too, keeps its wrapping
+// off. Counts, names and ids only.
 import { PROBE_TAG, probe, probeUser, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:tokens', { watchdogMs: 300000 })
@@ -103,6 +104,30 @@ try {
     { scene: setup.scene, mine, name: `${PROBE_TAG} Sloe` }, { timeout: 10000 }).catch(() => null)
   p.check(byPlayer === true && Boolean(followed), "a player renaming their own Princess renames her token with no Game Master's hand", { byPlayer, followed })
 
+  // A Princess-shaped name for the fig token, picked at the token's own wrap width: two lines by the
+  // joiner rule, and a different break by balancing alone, so the check below proves the rule is used.
+  const FIGS = ['Princess Fig of the Pantry Shelf', 'Princess Fig of Pantry Shelves', 'Lady Fig of the Pantry Shelf', 'Princess Marmalade Fig of the Pantry',
+    'Princess Fig of the Lower Pantry Shelves', 'Fig of the Pantry Shelf', 'Princess Fig of the Pantry']
+  const figName = await page.evaluate(async ({ figId, lines, names }) => {
+    const fig = canvas.tokens.get(figId)
+    const { nameLines, realmJoiner } = await import(lines)
+    const style = fig?.nameplate?.style
+    if (!style) return null
+    const flat = style.clone()
+    flat.wordWrap = false
+    const measure = text => PIXI.TextMetrics.measureText(text, flat).width
+    const joiner = realmJoiner(game.i18n.localize('PUMPKINCOACH.Chargen.NameForm'))
+    return names.find(n => {
+      const joined = nameLines(n, measure, style.wordWrapWidth, joiner)
+      return joined.split('\n').length === 2 && joined !== nameLines(n, measure, style.wordWrapWidth)
+    }) ?? null
+  }, { figId, lines: systemScript('canvas/name-lines.mjs'), names: FIGS })
+  if (figName) {
+    await page.evaluate(({ scene, figId, name }) => game.scenes.get(scene).tokens.get(figId).update({ name }), { scene: setup.scene, figId, name: figName })
+    await until(page, ({ figId, name }) => (canvas.tokens.get(figId)?.document.name === name && canvas.tokens.get(figId)?.nameplate?.text.includes('\n')) || null,
+      { figId, name: figName }, { timeout: 10000 }).catch(() => null)
+  }
+
   // A long name wraps under its token: the system's Token class breaks it into lines of its own, with
   // core's text style left unwrapped (the elevation tooltip draws from it too).
   const wrap = await page.evaluate(async ({ tallId, shortId, figId, lines }) => {
@@ -132,8 +157,9 @@ try {
   p.check(wrap?.cls === 'PumpkinToken' && wrap.core && wrap.coreStyle === false && wrap.tooltip === false,
     "the system's token class extends core's and leaves core's text style, the elevation tooltip's too, unwrapped", wrap)
   p.check(wrap?.longHeight > wrap?.shortHeight * 1.5 && wrap.within, 'a long name runs onto more lines under its token, no wider than the wrap width', wrap)
-  p.check(wrap?.fig === 'Princess Fig of\nthe Pantry' && wrap.figJoined === wrap.fig && wrap.figBalanced !== wrap.fig,
-    "a Princess's long name breaks after the joiner, her title and name on top and her realm below, where balancing alone would not", wrap && { fig: wrap.fig, joined: wrap.figJoined, balanced: wrap.figBalanced })
+  const figRows = wrap?.fig?.split('\n') ?? []
+  p.check(Boolean(figName) && figRows.length === 2 && figRows[1].startsWith('of ') && !figRows.some(r => /(^| )of$/.test(r)) && wrap.figJoined === wrap.fig && wrap.figBalanced !== wrap.fig,
+    "a Princess's long name breaks before the joiner, her title and name on top and \"of\" and her realm below, where balancing alone would not", wrap && { figName, fig: wrap.fig, joined: wrap.figJoined, balanced: wrap.figBalanced })
 } catch (err) {
   await p.threw(err)
 }
