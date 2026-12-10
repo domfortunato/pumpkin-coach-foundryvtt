@@ -1745,7 +1745,9 @@ try {
         inStory: Boolean(sections[0]?.closest('.side .story')),
         talents: talents.length,
         giftLabel: talents.length ? flat(giftPart).startsWith(game.i18n.format('PUMPKINCOACH.Print.TalentsFromGift', { gift: view?.name ?? view?.key ?? '' })) : !giftPart,
-        each: talents.map(t => count(`${who} ${flat(giftPart)}`, t)),
+        // Each talent as often as the name line and the list itself hold it, so one inside another's
+        // words or the Gift's name is not counted twice: 0 each when every talent is printed once.
+        each: talents.map(t => count(`${who} ${flat(giftPart)}`, t) - count(`${who} ${game.i18n.format('PUMPKINCOACH.Print.TalentsFromGift', { gift: view?.name ?? view?.key ?? '' })} ${talents.join(' · ')}`, t)),
         other: flat(otherPart),
         otherLabel: game.i18n.localize('PUMPKINCOACH.Print.TalentsOther'),
         curses: flat(write),
@@ -1765,7 +1767,7 @@ try {
     'at level 2 the print page shows exactly her two Special Abilities reached, none above her level',
     { level: paper.level, printed: paper.printed, reached: paper.reached, omitted: paper.omitted, lvs: paper.lvs, lvWant: paper.lvWant })
   p.check(paper.lines === 1 && !paper.headTalents, 'the head has no Talents line, only the level line under her name', { lines: paper.lines, headTalents: paper.headTalents })
-  p.check(paper.sections === 1 && paper.inStory && paper.talents > 0 && paper.giftLabel && paper.each.every(n => n === 1) && paper.other.startsWith(paper.otherLabel) && paper.other.endsWith(otherTalents),
+  p.check(paper.sections === 1 && paper.inStory && paper.talents > 0 && paper.giftLabel && paper.each.every(n => n === 0) && paper.other.startsWith(paper.otherLabel) && paper.other.endsWith(otherTalents),
     "the Story column has one Talents section: her Gift's talents under a label naming the Gift, each printed once, then her other talents",
     { sections: paper.sections, inStory: paper.inStory, talents: paper.talents, giftLabel: paper.giftLabel, each: paper.each, other: paper.other })
   p.check(paper.curses === cursesText && paper.cursesTop !== null && paper.cursesTop >= 0 && paper.cursesTop < 6, "her curses print at the top of page 2's section", { curses: paper.curses, cursesTop: paper.cursesTop })

@@ -944,7 +944,8 @@ try {
       return {
         boxes: boxes.length,
         disabled: boxes.filter(i => i.disabled).length,
-        tipped: boxes.filter(i => i.closest('label')?.dataset.pcTip).length,
+        // Every die says what a click does (dieAvailable/dieSpent, 2026-12-10); none says it is held or locked.
+        tipped: boxes.filter(i => !['dieAvailable', 'dieSpent'].includes(i.closest('label')?.dataset.pcTip)).length,
         countLocked: count ? count.readOnly || count.disabled : null
       }
     }, freeId)
@@ -975,7 +976,7 @@ try {
     const offView = await until(other, (id) => {
       const el = document.querySelector(`.pc-sheet[id*="${id}"]`)
       const bonus = el?.querySelector('.pc-head input[name="system.heartDice.bonusHeart"]')
-      return el && !el.querySelector('.pc-heart-care') && bonus?.checked ? { bonusDisabled: bonus.disabled, tipped: Boolean(bonus.closest('label')?.dataset.pcTip) } : null
+      return el && !el.querySelector('.pc-heart-care') && bonus?.checked ? { bonusDisabled: bonus.disabled, tipped: bonus.closest('label')?.dataset.pcTip !== 'dieSpent' } : null
     }, freeId, { timeout: 10000 })
     if (offView) {
       await clickDie('bonusHeart')
