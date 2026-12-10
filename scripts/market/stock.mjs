@@ -8,6 +8,7 @@
 import { weaponParts } from '../rulebook/row-shapes.mjs'
 import { armorParts, armorText, giftItems, itemFromText, kitLine, shieldName } from '../chargen/rules.mjs'
 import { priceInText, priceOf } from './prices.mjs'
+import { ARMOR_VALUES } from '../system-fields.mjs'
 
 /** The book's aisles, in the shop's order; a Gift's items come after, one aisle per Gift; Market tables last. */
 export const AISLES = ['kit', 'purse', 'weapons', 'armor']
@@ -81,6 +82,12 @@ export const stockFromTables = ({ kit = [], purse = [], weapons = [], armor = []
   ]
   return aisles.filter(a => a.items.length).map(a => ({ ...a, items: a.items.map(i => ({ ...i, price: priceOf(i, overrides) })) }))
 }
+
+/**
+ * The Armor a stock item gives, for its row's Armor line (docs/design.md, The Armor line): the book's
+ * armor and shields by their class, a thing from the GM's own tables by its own Armor; 0 for the rest.
+ */
+export const stockArmor = stock => (ARMOR_VALUES[stock?.armor] ?? Number(stock?.data?.system?.armor)) || 0
 
 /** The aisles with only the items whose name or description has the words of `query`; every aisle when it is blank. */
 export const filterStock = (aisles, query) => {

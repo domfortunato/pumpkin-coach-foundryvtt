@@ -149,6 +149,16 @@ export const ARMOR_VALUES = { light: 1, heavy: 2, shield: 1 }
 export const ARMOR_MAX = 3
 
 /**
+ * The line an armor's or a shield's description ends with: the Armor it gives (the user's ask,
+ * 2026-12-10; docs/design.md, The Armor line). Read from the thing's own `armor` each time it is shown,
+ * never stored, so it always says what the thing gives; nothing for 0. `format` is the language's.
+ */
+export const armorLine = (armor, format) => {
+  const n = Math.trunc(Number(armor) || 0)
+  return n > 0 ? format('PUMPKINCOACH.Sheet.ArmorLine', { n }) : ''
+}
+
+/**
  * A Princess's Armor (the maintainer's asks, 2026-12-02 and 2026-12-04): her best body armor plus her
  * best shield, of the things she wears (`worn`: everything she carries while the equip toggle is
  * off, so spare armor in her bag never stacks: light and heavy are never worn together, and she

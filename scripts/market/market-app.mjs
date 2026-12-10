@@ -9,7 +9,8 @@
 import { SYSTEM_PATH } from '../constants.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { aisleLabel, buy, canShopFor, coinItem, coinsOf, marketStock, maySetPrices, mayShop, mayTakeFree, priceLegend, setPrice } from './market.mjs'
-import { filterStock } from './stock.mjs'
+import { filterStock, stockArmor } from './stock.mjs'
+import { armorLine } from '../system-fields.mjs'
 import { dressElement } from '../sheet/theme.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -124,7 +125,9 @@ export class MarketApp extends HandlebarsApplicationMixin(ApplicationV2) {
       items: a.items.map(i => {
         this.#stock.set(i.key, i)
         const affordable = coins != null && coins >= i.price
-        return { ...i, search: `${i.name} ${i.description}`.toLowerCase(), buyDisabled: this.#busy || !actor || !affordable, takeDisabled: this.#busy || !actor }
+        // An armor's or a shield's row ends with the Armor it gives (docs/design.md, The Armor line).
+        const armorText = armorLine(stockArmor(i), (k, d) => game.i18n.format(k, d))
+        return { ...i, armorText, search: `${i.name} ${i.description}`.toLowerCase(), buyDisabled: this.#busy || !actor || !affordable, takeDisabled: this.#busy || !actor }
       })
     }))
     return {

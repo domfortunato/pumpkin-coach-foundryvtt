@@ -20,6 +20,7 @@ import { DIALOG_WIDTH, dialogClasses, dialogLead } from './theme.mjs'
 import { postRollCard, postedCard, rollCard, speakerOf, withBadges } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from './uses-rules.mjs'
+import { armorParagraph } from './item-rows.mjs'
 import { plural } from '../i18n.mjs'
 import { withUndo, withUndoFor } from '../chat/undo.mjs'
 
@@ -78,6 +79,9 @@ const askDice = async ({ title, label, value = 1, from, max = 12, more = null, d
 /** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
 
+/** A test's callout: "Testing {virtue} against {value}:" in bold, then the rules (theme.mjs dialogLead). */
+const testLead = (virtue, value) => dialogLead(L('PUMPKINCOACH.Sheet.Roll.VirtueAskRules'), D20_ICON, { lead: F('PUMPKINCOACH.Sheet.Roll.VirtueAskLead', { virtue, value }) })
+
 /**
  * A Virtue test: the d20 at or under the Virtue's value succeeds; a natural 1 always succeeds and a 20
  * always fails. The card keeps the total and the Princess, so a friend's Heart Die may lower a failed
@@ -92,7 +96,7 @@ export const virtueTest = async (actor, virtue, { from, defend = null } = {}) =>
   const ailing = ailmentHint(actor, [virtue])
   const mode = await askD20({
     title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-    content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON) + ailing.html,
+    content: testLead(label, value) + ailing.html,
     from,
     preset: ailing.keys.length ? 'disadvantage' : 'normal',
     ailing: ailing.keys.length > 0
@@ -119,7 +123,7 @@ export const saveTest = async (actor, { from, defend = null, mode: given = null 
     ? given
     : await askD20({
       title: F('PUMPKINCOACH.Sheet.Roll.VirtueTitle', { virtue: label }),
-      content: dialogLead(F('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: label, value }), D20_ICON),
+      content: testLead(label, value),
       from
     })
   if (!mode) return null
@@ -310,13 +314,16 @@ const enrich = (html, doc) => foundry.applications.ux.TextEditor.implementation.
   secrets: false, relativeTo: doc, rollData: doc.getRollData?.() ?? {}
 })
 
-/** An item's card in the chat: its picture, name, description and, when it has a die, a roll button. */
+/**
+ * An item's card in the chat: its picture, name, description (an armor's or a shield's ending with the
+ * Armor it gives: docs/design.md, The Armor line) and, when it has a die, a roll button.
+ */
 export const postItem = async (actor, item) => {
   const content = await render('item', {
     uuid: item.uuid,
     name: item.name,
     img: item.img,
-    description: await enrich(item.system.description, item),
+    description: (await enrich(item.system.description, item)) + armorParagraph(item.system.armor, F),
     formula: rollFormula(item.system.roll)
   })
   return CONFIG.ChatMessage.documentClass.create({ speaker: speakerOf(actor), content, flags: { [FLAG_SCOPE]: { item: item.uuid } } })

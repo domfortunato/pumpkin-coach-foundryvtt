@@ -48,8 +48,14 @@ export const DIALOG_WIDTH = 400
  * A system dialog's opening message as a callout (the user's pick of a live trial, 2026-12-06: the
  * message at the top of a page or a dialog drawn to the eye, like the Innate Abilities' cards): the
  * glyph its action wears on the sheet, then the words, escaped. styles/princess-sheet.css `.pc-callout`.
+ * `lead`, words that open the message in bold (a test's "Testing GRACE against 10:", the user's ask and
+ * pick of a mock-up, 2026-12-10), goes before them on the same lines.
  */
-export const dialogLead = (text, icon) => `<p class="pc-callout"><i class="${icon}" inert></i><span>${foundry.utils.escapeHTML(String(text ?? ''))}</span></p>`
+export const dialogLead = (text, icon, { lead = '' } = {}) => {
+  const esc = words => foundry.utils.escapeHTML(String(words ?? ''))
+  const head = lead ? `<strong>${esc(lead)}</strong> ` : ''
+  return `<p class="pc-callout"><i class="${icon}" inert></i><span>${head}${esc(text)}</span></p>`
+}
 
 /** Put `actor`'s theme on an element, replacing any other theme it wore, with its scheme on a themed window. */
 export const dressElement = (el, actor) => {

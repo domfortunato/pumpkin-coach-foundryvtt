@@ -1,7 +1,7 @@
 // The shop's stock out of invented tables in the book's shape. No book text here.
 import { expect, test } from 'vitest'
 import { itemData } from '../../scripts/chargen/fields.mjs'
-import { AISLES, MARKET_PREFIX, armorStock, boughtItem, filterStock, giftStock, kitStock, marketLabel, marketRowStock, purseStock, stockFromTables, weaponStock } from '../../scripts/market/stock.mjs'
+import { AISLES, MARKET_PREFIX, armorStock, boughtItem, stockArmor, filterStock, giftStock, kitStock, marketLabel, marketRowStock, purseStock, stockFromTables, weaponStock } from '../../scripts/market/stock.mjs'
 
 const rows = lines => lines.map((l, i) => {
   const [name, description = ''] = l.split('|')
@@ -84,4 +84,13 @@ test('a bought item is one of the thing, with its cost, from the market', () => 
   expect(data).toMatchObject({ name: 'Heavy armor', type: 'item', system: { quantity: 1, weight: 2, cost: '50 sp', description: '<p>Pots and pans.</p>' }, flags: { 'pumpkin-coach': { source: 'market' } } })
   const ladle = aisles.find(a => a.id === 'weapons').items[0]
   expect(itemData([boughtItem(ladle, { cost: '5 sp' })], strings)[0].system.roll).toEqual({ diceNum: 1, diceSize: 'd4', diceBonus: '' })
+})
+
+test("a stock item's Armor, for its row's Armor line: the book's by class, a GM's thing by its own", () => {
+  const [heavy, shield, light] = armorStock(TABLES.armor)
+  expect([stockArmor(heavy), stockArmor(shield), stockArmor(light)]).toEqual([2, 1, 1])
+  expect(stockArmor({ armor: null, data: { system: { armor: 2 } } })).toBe(2)
+  expect(stockArmor({ armor: null, data: { system: { armor: 0 } } })).toBe(0)
+  expect(stockArmor(weaponStock(TABLES.weapons)[0])).toBe(0)
+  expect(stockArmor(null)).toBe(0)
 })

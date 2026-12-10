@@ -976,6 +976,8 @@
 .pc-sheet .pc-item-desc[hidden] { display: none; }
 .pc-sheet .pc-item-desc p { margin: 0 0 4px; }
 .pc-sheet .pc-item-desc p:last-child { margin-bottom: 0; }
+/* An armor's or a shield's Armor, its description's last line (item-rows.mjs armorParagraph; the user's pick, A1 of the mock-ups, 2026-12-10). */
+.pc-sheet .pc-item-desc .pc-armor-line, .pc-chat .pc-chat-text .pc-armor-line { margin-top: 2px; }
 /* A thing from her Gift (the user's ask, 2026-12-01): a small chip after its name, kept whole. */
 .pc-sheet .pc-gift-tag { flex: 0 0 auto; padding: 0 6px; border: 1px solid var(--pc-accent); border-radius: 8px; background: var(--pc-soft); color: var(--pc-ink); font-size: 12px; font-variant: small-caps; line-height: 16px; }
 .pc-sheet .pc-item .pc-num { text-align: center; }

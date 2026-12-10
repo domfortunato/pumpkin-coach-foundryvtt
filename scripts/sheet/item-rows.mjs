@@ -7,10 +7,21 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { itemKind } from '../chargen/order.mjs'
-import { ITEM_TYPES } from '../system-fields.mjs'
+import { ITEM_TYPES, armorLine } from '../system-fields.mjs'
+import { escapeHtml } from '../rulebook/marks.mjs'
 import { isRanged } from './attack.mjs'
 import { unspentOf } from './dice-track.mjs'
 import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
+
+/**
+ * A thing's Armor as the last paragraph of its description, where the description is shown (the Purse's
+ * fold, its chat card): the `Sheet.ArmorLine` words with its number (system-fields.mjs armorLine); ''
+ * for a thing that gives none.
+ */
+export const armorParagraph = (armor, format) => {
+  const line = armorLine(armor, format)
+  return line ? `<p class="pc-armor-line">${escapeHtml(line)}</p>` : ''
+}
 
 /** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */
 export const KIND_ICONS = {

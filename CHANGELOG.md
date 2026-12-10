@@ -31,6 +31,8 @@
 - The other Formula for Rolling Virtues is now 3d4+3, giving 6 to 15, in place of 3d4+4. A world that had picked 3d4+4 changes to 3d4+3 the next time a Game Master logs in.
 - "Place the party on this scene" puts the party near the top right of your screen, left of the sidebar, instead of round the middle of the view, so everyone is in sight.
 - Self-Care dice are no longer Heart Dice: the Heart Dice are Base and Bonus again, on the sheet, in every roll, in a Rest, on the print page and on the dashboard.
+- A Virtue or SAVE test's window opens with "Testing … against …:" in bold.
+- An armor's or a shield's description ends with a line giving the Armor it adds, on the Purse page, its chat card and in the Marketplace; a shield with no description now has one.
 
 **Fixes**
 

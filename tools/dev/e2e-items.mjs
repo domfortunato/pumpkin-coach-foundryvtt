@@ -61,6 +61,14 @@ try {
 
   const before = await markMessages(page)
   await win.locator('button[data-action="rollSave"]').click()
+  await page.locator('.application.pc-dialog button[data-action="normal"]').last().waitFor({ state: 'visible', timeout: 10000 })
+  // Its dialog opens with "Testing SAVE against 13:" in bold, as a Virtue test's (the user's ask, 2026-12-10).
+  const saveLead = await page.evaluate(() => {
+    const strong = [...document.querySelectorAll('.application.pc-dialog .dialog-content > .pc-callout > span > strong')].pop()
+    const want = game.i18n.format('PUMPKINCOACH.Sheet.Roll.VirtueAskLead', { virtue: game.i18n.localize('PUMPKINCOACH.Npc.Save'), value: 13 })
+    return { text: strong?.textContent ?? null, want, weight: strong ? Number(globalThis.getComputedStyle(strong).fontWeight) : 0 }
+  })
+  p.check(saveLead.text === saveLead.want && saveLead.weight >= 600, 'the SAVE test\'s dialog opens with "Testing SAVE against 13:" in bold', saveLead)
   await page.locator('.application.pc-dialog button[data-action="normal"]').last().click()
   const tested = await until(page, (before) => {
     const m = game.messages.contents.findLast(m => !before.includes(m.id) && m.getFlag('pumpkin-coach', 'roll')?.kind === 'save')
@@ -255,6 +263,60 @@ try {
     return { pages: root.querySelectorAll('.pc-page').length, casts: root.querySelectorAll('[data-action="itemCast"]').length, chips: [...root.querySelectorAll('.pc-own-dice')].map(c => ({ text: c.textContent.trim(), marks: c.querySelectorAll('.pc-dice-marks i.fa-solid').length })) }
   }, mage.id, { timeout: 10000 })
   p.check(rows?.pages === 2 && rows.casts === 3 && rows.chips.some(c => c.text === '2 of 2' && c.marks === 2), "her Purse shows each book's page under it and a cast on the grimoire, the relic and the scroll", rows)
+
+  // The Armor line (the user's ask and pick, 2026-12-10; docs/design.md, The Armor line): a throwaway
+  // Princess's armor ends its description with the Armor it gives, read from the thing each time, and a
+  // shield with no words has a description holding just its line; its chat card ends with the line too.
+  // Invented kitchen things only; she goes with her cards in the sweep.
+  const armorer = await page.evaluate(async (tag) => {
+    const actor = await foundry.documents.Actor.create({
+      name: `Armorer ${tag}`,
+      type: 'character',
+      items: [
+        { name: `Pan plates ${tag}`, type: 'item', system: { armor: 2, equipped: true, weight: 2, description: '<p>Frying pans hammered flat and laced together.</p>' } },
+        { name: `Tray ${tag}`, type: 'item', system: { armor: 1, equipped: true, weight: 1 } }
+      ]
+    })
+    await actor.sheet.render({ force: true })
+    return { id: actor.id, plates: actor.items.find(i => i.name.startsWith('Pan plates')).id, tray: actor.items.find(i => i.name.startsWith('Tray')).id }
+  }, PROBE_TAG)
+  const armorerSheet = page.locator(`.pc-sheet[id*="${armorer.id}"]`)
+  await armorerSheet.locator('[data-action="tab"][data-tab="purse"]').click()
+  const folds = ({ id, plates, tray }) => {
+    const root = document.querySelector(`.pc-sheet[id*="${id}"] .pc-tab-purse`)
+    const fold = itemId => {
+      const row = root?.querySelector(`.pc-item[data-item-id="${itemId}"]`)
+      const desc = root?.querySelector(`.pc-item-desc[data-page-of="${itemId}"]`)
+      if (!row || !desc) return null
+      const paras = [...desc.querySelectorAll(':scope > p')]
+      return { glows: row.classList.contains('pc-has-desc') && Boolean(row.querySelector('[data-action="itemDescribe"]')), paras: paras.map(x => x.textContent.trim()), last: paras.at(-1)?.classList.contains('pc-armor-line') ?? false }
+    }
+    const line = n => game.i18n.format('PUMPKINCOACH.Sheet.ArmorLine', { n })
+    return root ? { plates: fold(plates), tray: fold(tray), two: line(2), one: line(1) } : null
+  }
+  const armorFolds = await until(page, folds, armorer, { timeout: 10000 })
+  p.check(armorFolds?.plates?.glows && armorFolds.plates.last && armorFolds.plates.paras.length === 2 && armorFolds.plates.paras[1] === armorFolds.two &&
+    armorFolds.plates.paras[0].startsWith('Frying pans'), "an armor's description ends with the Armor it gives, after its own words", armorFolds)
+  p.check(armorFolds?.tray?.glows && armorFolds.tray.last && armorFolds.tray.paras.length === 1 && armorFolds.tray.paras[0] === armorFolds.one,
+    'a shield with no words has a description holding just its Armor, so its name opens it', armorFolds)
+  // Read from the thing each time: its Armor changed, the line says the new number.
+  await page.evaluate(({ id, plates }) => game.actors.get(id).items.get(plates).update({ 'system.armor': 1 }), armorer)
+  const changed = await until(page, (a) => {
+    const root = document.querySelector(`.pc-sheet[id*="${a.id}"] .pc-tab-purse .pc-item-desc[data-page-of="${a.plates}"] .pc-armor-line`)
+    return root?.textContent.trim() === game.i18n.format('PUMPKINCOACH.Sheet.ArmorLine', { n: 1 }) || null
+  }, armorer, { timeout: 10000 })
+  p.check(changed, "the line follows the thing's Armor when it changes", changed)
+  const cardBefore = await markMessages(page)
+  await armorerSheet.locator(`.pc-item[data-item-id="${armorer.plates}"] button[data-action="itemPost"]`).click()
+  const armorCard = await until(page, ({ before, id }) => {
+    const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker?.actor === id)
+    const text = m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-item .pc-chat-text`)
+    if (!text) return null
+    const paras = [...text.querySelectorAll(':scope > p')]
+    return { paras: paras.map(x => x.textContent.trim()), last: paras.at(-1)?.classList.contains('pc-armor-line') ?? false, want: game.i18n.format('PUMPKINCOACH.Sheet.ArmorLine', { n: 1 }) }
+  }, { before: cardBefore, id: armorer.id }, { timeout: 15000 })
+  p.check(armorCard?.last && armorCard.paras.at(-1) === armorCard.want && armorCard.paras[0].startsWith('Frying pans'), "the armor's chat card ends with the Armor it gives", armorCard)
+  await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), armorer.id)
 
   // A chip on the name line (the whisk's "2 of 2") drops to a second line only when the name needs
   // the room, and the name is then not cut short: the whisk's name grows a word at a time until its

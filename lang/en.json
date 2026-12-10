@@ -557,6 +557,7 @@
       "ArmorOverridden": "Set by hand. The best armor and shield she carries give {worn}.",
       "ArmorReset": "Back to what she carries ({worn})",
       "ArmorDown": "One Armor less",
+      "ArmorLine": "Armor: {n}",
       "ArmorUp": "One Armor more",
       "Ailments": "Ailments",
       "Ailment": {
@@ -654,7 +655,8 @@
         "normal": "Normal",
         "disadvantage": "Disadvantage",
         "VirtueTitle": "{virtue} test",
-        "VirtueAsk": "Testing {virtue} against {value}: a roll at or under it succeeds, a natural 1 always succeeds and a natural 20 always fails. Advantage rolls two d20 and keeps the lower; disadvantage keeps the higher.",
+        "VirtueAskLead": "Testing {virtue} against {value}:",
+        "VirtueAskRules": "a roll at or under it succeeds, a natural 1 always succeeds and a natural 20 always fails. Advantage rolls two d20 and keeps the lower; disadvantage keeps the higher.",
         "Against": "Against {value}",
         "D20Title": "Roll a d20",
         "D20Ask": "Advantage rolls two d20 and keeps the lower; disadvantage keeps the higher.",

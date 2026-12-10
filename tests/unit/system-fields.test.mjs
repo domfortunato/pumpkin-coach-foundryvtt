@@ -1,6 +1,23 @@
 // The field map's own helpers; its paths are held against the data models in models.test.mjs.
 import { expect, test } from 'vitest'
-import { armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, ownershipDefault, princessTokenDefaults, rollFormula, slotsOf, tokenRenames } from '../../scripts/system-fields.mjs'
+import { armorLine, armorOverrideFor, armorOverrideTyped, dieGlyph, levelOf, ownershipDefault, princessTokenDefaults, rollFormula, slotsOf, tokenRenames } from '../../scripts/system-fields.mjs'
+import { armorParagraph } from '../../scripts/sheet/item-rows.mjs'
+
+// The language's format, as a stand-in: the key and the number it was given.
+const format = (key, data) => `${key}=${data.n}`
+
+test("an armor's or a shield's description ends with the Armor it gives, and nothing for none", () => {
+  expect(armorLine(2, format)).toBe('PUMPKINCOACH.Sheet.ArmorLine=2')
+  expect(armorLine(1, format)).toBe('PUMPKINCOACH.Sheet.ArmorLine=1')
+  expect(armorLine('3', format)).toBe('PUMPKINCOACH.Sheet.ArmorLine=3')
+  expect(armorLine(0, format)).toBe('')
+  expect(armorLine(-1, format)).toBe('')
+  expect(armorLine(undefined, format)).toBe('')
+  // As the description's last paragraph, its words escaped.
+  expect(armorParagraph(2, format)).toBe('<p class="pc-armor-line">PUMPKINCOACH.Sheet.ArmorLine=2</p>')
+  expect(armorParagraph(1, () => 'Kettle <lid>')).toBe('<p class="pc-armor-line">Kettle &lt;lid&gt;</p>')
+  expect(armorParagraph(0, format)).toBe('')
+})
 
 test('the level reads as a number, one at least', () => {
   expect(levelOf({ level: { value: '3' } })).toBe(3)

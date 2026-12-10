@@ -31,6 +31,7 @@
         <span class="pc-market-name">
           <span class="pc-market-title">{{name}}</span>
           {{#if description}}<span class="pc-market-desc">{{description}}</span>{{/if}}
+          {{#if armorText}}<span class="pc-market-desc pc-armor-line">{{armorText}}</span>{{/if}}
         </span>
         <span class="pc-market-slots" data-tooltip-text="{{localize 'PUMPKINCOACH.Market.SlotsTip'}}"><i class="fa-solid fa-weight-hanging" inert></i> {{slots}}</span>
         <span class="pc-market-price">

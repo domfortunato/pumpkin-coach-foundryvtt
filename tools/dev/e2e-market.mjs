@@ -68,6 +68,20 @@ try {
   const before = await purse()
   p.check(before.coins > 0, 'she has coins from her kit to spend', before.coins)
   await page.evaluate(() => document.querySelectorAll('#pumpkin-coach-market details').forEach(d => { d.open = true }))
+  // The armor aisle's rows end with the Armor each gives (the user's ask and pick, 2026-12-10; docs/design.md,
+  // The Armor line): heavy armor 2, light armor and the shield 1, as the book has them; the weapons say none.
+  const armorRows = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#pumpkin-coach-market details[data-sync="aisle-armor"] .pc-market-row')]
+    const line = n => game.i18n.format('PUMPKINCOACH.Sheet.ArmorLine', { n })
+    return {
+      lines: rows.map(r => { const l = r.querySelector('.pc-market-name > .pc-armor-line:last-child'); return l ? l.textContent.trim() : null }),
+      ones: line(1),
+      twos: line(2),
+      weapons: document.querySelectorAll('#pumpkin-coach-market details[data-sync="aisle-weapons"] .pc-armor-line').length
+    }
+  })
+  p.check(armorRows.lines.length > 0 && armorRows.lines.every(l => l === armorRows.ones || l === armorRows.twos) && armorRows.lines.includes(armorRows.twos) && armorRows.weapons === 0,
+    "each armor and shield in the Marketplace ends its row with the Armor it gives, and no weapon's does", armorRows)
   const buy = win.locator('button[data-action="buy"]:not([disabled])').first()
   await buy.click({ timeout: scaled(10000) })
   // The coins go first and the item follows: wait for both.

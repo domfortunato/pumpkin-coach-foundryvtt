@@ -687,7 +687,8 @@ try {
     const buttons = [...document.querySelectorAll('.application.pc-dialog .form-footer button[data-action]')]
     const grace = game.i18n.localize('PUMPKINCOACH.Sheet.Virtue.grace')
     const want = game.i18n.format('PUMPKINCOACH.Sheet.Roll.Ailing', { ailment: game.i18n.localize('PUMPKINCOACH.Sheet.Ailment.woozy'), virtue: grace })
-    const ask = game.i18n.format('PUMPKINCOACH.Sheet.Roll.VirtueAsk', { virtue: grace, value: Number(game.actors.get(id).system.virtues.grace.value) || 0 })
+    const askLead = game.i18n.format('PUMPKINCOACH.Sheet.Roll.VirtueAskLead', { virtue: grace, value: Number(game.actors.get(id).system.virtues.grace.value) || 0 })
+    const ask = `${askLead} ${game.i18n.localize('PUMPKINCOACH.Sheet.Roll.VirtueAskRules')}`
     const line = document.querySelector('.application.pc-dialog .pc-ailing')
     const lead = document.querySelector('.application.pc-dialog .dialog-content > .pc-callout')
     return {
@@ -698,7 +699,13 @@ try {
       shield: Boolean(line?.querySelector(':scope > i.fa-shield-exclamation')) && !line.querySelector('.fa-face-dizzy'),
       upright: Boolean(line) && globalThis.getComputedStyle(line).fontStyle === 'normal',
       glowing: buttons.filter(b => b.classList.contains('pc-ailing-default')).map(b => b.dataset.action).join(','),
-      lead: Boolean(lead?.querySelector(':scope > i.fa-dice-d20')) && lead.textContent.trim() === ask
+      lead: Boolean(lead?.querySelector(':scope > i.fa-dice-d20')) && lead.textContent.trim() === ask,
+      // "Testing GRACE against …:" opens it in bold (the user's ask and pick, 2026-12-10), the rules after it plain.
+      bold: (() => {
+        const strong = lead?.querySelector(':scope > span > strong')
+        return Boolean(strong) && strong.textContent === askLead && Number(globalThis.getComputedStyle(strong).fontWeight) >= 600 &&
+          Number(globalThis.getComputedStyle(strong.parentElement).fontWeight) < 600
+      })()
     }
   }, id)
   const cursedCard = await withDice(page, 0.27, async () => {
@@ -731,6 +738,7 @@ try {
     'a Woozy Princess\'s GRACE test offers all three ways, Disadvantage the default, and says why', ailAsked)
   p.check(ailAsked.shield && ailAsked.upright && ailAsked.glowing === 'disadvantage' && ailAsked.lead,
     'its dialog opens with its message in a callout under the d20, the reason upright under the shield, and only Disadvantage, the way her Ailment made the default, glowing', ailAsked)
+  p.check(ailAsked.bold, 'the callout opens with "Testing GRACE against …:" in bold, the rules after it plain', ailAsked)
   p.check(Boolean(cursedCard) && cursedCard.woozy && cursedCard.curse && cursedCard.kept && !cursedCard.fold && cursedCard.mode === 'disadvantage',
     'an ailing, cursed Princess\'s test card wears a badge for Woozy and one for the curse under the evil eye, each with what it does, kept at the roll, and no fold', cursedCard)
   // From the curse fold of her Special page, the ticked curse's button.

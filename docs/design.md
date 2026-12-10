@@ -1077,7 +1077,11 @@ change and the content policy, which every note here assumes ("see Content polic
   (`sheet/theme.mjs`, which escapes the words), so the dialogs cannot drift apart: the d20 for a
   Virtue test, a SAVE, the plain d20, an attack and the hotbar question; Rest's bed, Picnic's
   sandwich, first aid's kit, the goodie's cookie, Creation's wand for the new Princess's how-to, and
-  the Damage page's burst for the Apply picker's "who takes it".
+  the Damage page's burst for the Apply picker's "who takes it". A test's callout opens with
+  "Testing {Virtue} against {value}:" in bold (the user's ask from a screenshot of the Grace test, and
+  pick of a mock-up, 2026-12-10): `dialogLead`'s `lead`, the rules after it plain on the same lines, two
+  language keys (`Roll.VirtueAskLead`, `Roll.VirtueAskRules`). Only the Virtue and SAVE tests (their pick:
+  Rest, Picnic and First Aid, which also open with a phrase and a colon, are left as they were).
   An Ailment's warning sits under it on its own strip (Damage and Wounds). The same `pc-callout`
   leads the Creation and New level pages and the dashboard's Your tables (its tab's glyph) and Party
   foot (an open folder). The dashboard's confirms wear the dashboard's own theme
@@ -1100,7 +1104,8 @@ change and the content policy, which every note here assumes ("see Content polic
   counts each thing once). The open ones are this window's own (`#openDesc`), kept across renders;
   opening is in place, no render. The weapons and armor creation and the market deal carry the
   book's text; armor from a row of armor and a shield, which has none, takes its class's text from
-  the first row that gives it (`armorText`, chargen/rules.mjs).
+  the first row that gives it (`armorText`, chargen/rules.mjs). An armor's or a shield's description
+  ends with the Armor it gives, so a shield with no words of its own has one too (The Armor line).
 - **The portrait picker is Air Bladder's, with the GM's folder as its one gallery** (user,
   2026-12-01: "the same portrait picker mechanism that Air Bladder has"; Air Bladder's shipped
   galleries were left out by the user's pick, so the module ships no portraits). Ported from Air
@@ -2277,6 +2282,28 @@ Party page, the Self-Care count gives way to Pluck as current/max.
 - **The change log** tells her Pluck (`pluck.value`) as a number; the ceiling, which follows it, is not
   told apart. The print page has a Pluck box after Armor, blank to be written in as her Heart Points
   are, while the setting is on.
+
+### The Armor line (2026-12-10)
+
+The user's ask: armor and shields always say what Armor they add in their description, ending it
+with a line that gives the number, as their example of a heavy armor did. The book's text, as the import or the market reads it, never says
+the number, and a shield's is often empty.
+
+- **Drawn when shown, never stored** (the user's pick, asked against writing it into the stored
+  description when a thing is built, dealt at creation or bought): `armorLine` (`system-fields.mjs`)
+  reads the thing's own `system.armor` each time, so the line always says what the thing gives. A
+  changed Armor shows its new number at once, and things made by hand or built before need no new
+  Build. Nothing for 0.
+- **Where**: the last paragraph of the Purse's description fold (`armorParagraph`, `sheet/item-rows.mjs`;
+  a thing with no words but an Armor gets a fold holding only the line, so its name glows and opens as
+  the others do); the thing's chat card, written into the card when it is posted, as its description
+  is; and the Marketplace row, under its text (`stockArmor`, `market/stock.mjs`: the book's armor and
+  shields by their class, `ARMOR_VALUES`, a thing from the GM's own tables by its own Armor). Not on the
+  item sheet, whose Armor field sits above the description.
+- **Its look**: plain, `Sheet.ArmorLine` with its number on a line of its own in the description's type,
+  as the user's example (their pick, A1 of a mock-up beside the word in bold), `pc-armor-line`.
+- It says what the thing gives while she wears it; whether it counts toward her Armor is the equip tick's
+  business (`armorFrom`).
 
 ### Rules terms in bold (2026-12-04)
 

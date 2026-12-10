@@ -54,7 +54,7 @@ import { bindArmorBox, resetArmor, stepArmor, stepHp, stepPluck } from './number
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
-import { magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
+import { armorParagraph, magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
 import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitHolder, portraitStrip, randomPortrait, warnPortraitTaken } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
@@ -282,10 +282,14 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const giftDice = diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond)
     const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)
     // A thing with a description glows on hover, and its name opens the description on the line under it.
+    // An armor's or a shield's ends with the Armor it gives, read from the thing each time (docs/design.md,
+    // The Armor line), so a shield with no words of its own still has one.
     for (const row of gear) {
-      const html = this.actor.items.get(row.id)?.system.description
-      if (!plainText(html)) continue
-      row.description = (await proseView(actor, html)).enriched
+      const system = this.actor.items.get(row.id)?.system
+      const html = system?.description
+      const armor = armorParagraph(system?.armor, F)
+      if (!plainText(html) && !armor) continue
+      row.description = (plainText(html) ? (await proseView(actor, html)).enriched : '') + armor
       row.descOpen = this.#openDesc.has(row.id)
     }
     const tests = limited ? {} : virtueTexts(worldServices().rows(VIRTUE_TABLE))
