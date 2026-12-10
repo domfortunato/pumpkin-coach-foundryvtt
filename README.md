@@ -7,7 +7,7 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 
 <p align="center"><img src="art/lydia-comer/readme/Femme14.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme04.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme19.webp" alt="A portrait drawn by Lydia Comer" height="90"> <img src="art/lydia-comer/readme/Femme07.webp" alt="A portrait drawn by Lydia Comer" height="90"></p>
 
-> Version 1.2.0 is the latest release.
+> Version 1.3.0 is the latest release.
 
 ## What is, and is not, in the box
 
