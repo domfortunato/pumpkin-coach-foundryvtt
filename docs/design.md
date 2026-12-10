@@ -2631,8 +2631,10 @@ the book's 4d4, the default, or 3d4 + 3, which gives 6 to 15, inside 4d4's range
 needs nothing (3d4 + 4, 7 to 16, until the user's ask of 2026-12-10; a world that had picked it is moved
 to 3d4 + 3 by the active GM at ready, `upgradeVirtueDice` in gift-switch.mjs, since a key no longer
 among the choices would roll 4d4 without a word). The Creation page's Roll for a Virtue names the formula in use. `virtue-reroll`, off by
-default since the book has no such rule, rolls all three Virtues again while none is above 10 (11 or
-more), at most 200 times (`VIRTUE_REROLL`; with 4d4 about one Princess in five needs it). It runs
+default since the book has no such rule, rolls all three Virtues again while all three are 9 or less,
+until one is 10 or more, at most 200 times (`VIRTUE_REROLL`; with 4d4 about one Princess in fourteen needs it, at 3d4 + 3
+one in thirty-three). Until the user's ask of 2026-12-10 (at least one 10 or more) it rolled again
+until one was 11 or more, and one Princess in five needed it at 4d4. It runs
 after any Virtue roll that leaves all three set (`rerollLowVirtues`, fields.mjs), so in creation mode
 the roll that completes them rolls the other two again as well. The test reads the record's rolls, and
 the re-roll writes all three, over a value typed on the sheet too (the user's approval of the plan);

@@ -250,7 +250,7 @@ export const registerSettings = () => {
     default: 'book',
     onChange: redrawSheets
   })
-  // Three Virtues none above 10 rolled again until one is (the user's ask, 2026-12-08; chargen/fields.mjs
+  // Three Virtues all 9 or less rolled again until one is 10 or more (the user's ask, 2026-12-08; until 2026-12-10, 11 or more; chargen/fields.mjs
   // rerollLowVirtues). Off by default: the book has no such rule. Read as each Princess is rolled.
   toggle(SETTINGS.virtueReroll, 'PUMPKINCOACH.Settings.VirtueReroll', 'PUMPKINCOACH.Settings.VirtueRerollHint', { initial: false })
   // The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs; Air Bladder's Warden

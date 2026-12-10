@@ -83,7 +83,7 @@ export const noteLine = (n, { L, F, has }) => {
  * dice; or the line saying how many times the Virtues were rolled again (fields.mjs rerollLowVirtues).
  */
 const stepLine = (s, { L, F, P, list }) => {
-  if (s.key === 'rerolled') return { label: L('PUMPKINCOACH.Chargen.Step.rerolled'), text: P('PUMPKINCOACH.Chargen.Rerolled', Number(s.roll) || 0, { above: VIRTUE_REROLL.above }), dice: '' }
+  if (s.key === 'rerolled') return { label: L('PUMPKINCOACH.Chargen.Step.rerolled'), text: P('PUMPKINCOACH.Chargen.Rerolled', Number(s.roll) || 0, { least: VIRTUE_REROLL.least }), dice: '' }
   let text = s.text ?? (s.roll != null ? String(s.roll) : '')
   if (s.formula && s.text) text = `${s.roll} ${s.text}`
   if (s.chosen) text = F('PUMPKINCOACH.Chargen.Chose', { offers: s.text, chosen: s.chosen })

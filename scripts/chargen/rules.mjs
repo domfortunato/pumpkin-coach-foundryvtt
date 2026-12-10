@@ -30,10 +30,10 @@ export const virtueFormula = key => (Object.hasOwn(VIRTUE_DICE, key) ? VIRTUE_DI
  * The virtue-reroll setting's rule (the user's ask, 2026-12-08): when a Princess's three Virtues are
  * rolled and none is above `above`, all three are rolled again, at most `tries` times.
  */
-export const VIRTUE_REROLL = { above: 10, tries: 200 }
+export const VIRTUE_REROLL = { least: 10, tries: 200 }
 
 /** Whether all three Virtues are set and none is above the line: the case the re-roll answers. */
-export const virtuesLow = virtues => VIRTUES.every(v => Number.isFinite(virtues?.[v])) && VIRTUES.every(v => virtues[v] <= VIRTUE_REROLL.above)
+export const virtuesLow = virtues => VIRTUES.every(v => Number.isFinite(virtues?.[v])) && VIRTUES.every(v => virtues[v] < VIRTUE_REROLL.least)
 
 /** The tables the generator draws from, by catalogue name (scripts/rulebook/catalogue.mjs). */
 export const TABLES = {

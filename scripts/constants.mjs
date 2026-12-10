@@ -41,7 +41,7 @@ export const SETTINGS = {
   startLevel: 'start-level',
   /** The formula new Princesses' Virtues are rolled with, by key (chargen/rules.mjs VIRTUE_DICE); the book's by default. */
   virtueDice: 'virtue-dice',
-  /** Whether a Princess's three Virtues are rolled again while none is above 10 (chargen/fields.mjs rerollLowVirtues); off by default. */
+  /** Whether a Princess's three Virtues are rolled again until one is 10 or more (chargen/fields.mjs rerollLowVirtues); off by default. */
   virtueReroll: 'virtue-reroll',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',

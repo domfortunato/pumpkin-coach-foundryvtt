@@ -56,8 +56,8 @@
         "book": "4d4 (the book's)",
         "plus3": "3d4+3"
       },
-      "VirtueReroll": "Re-roll the Virtues until one is above 10",
-      "VirtueRerollHint": "When a new Princess's three Virtues are rolled and none is above 10, all three are rolled again, as many times as it takes, and her creation card says how many times. On her sheet's Creation page, the roll that completes the three rolls the other two again as well, whatever her sheet shows. Level-ups are not affected. This is not a rule of the book.",
+      "VirtueReroll": "Re-roll the Virtues until one is 10 or more",
+      "VirtueRerollHint": "When a new Princess's three Virtues are rolled and all three are 9 or less, all three are rolled again, as many times as it takes, and her creation card says how many times. On her sheet's Creation page, the roll that completes the three rolls the other two again as well, whatever her sheet shows. Level-ups are not affected. This is not a rule of the book.",
       "Groups": {
         "creation": {
           "Title": "Character Creation",
@@ -451,8 +451,8 @@
         "rerolled": "Virtues"
       },
       "Rerolled": {
-        "one": "Rolled again {n} time, until one was above {above}.",
-        "other": "Rolled again {n} times, until one was above {above}."
+        "one": "Rolled again {n} time, until one was {least} or more.",
+        "other": "Rolled again {n} times, until one was {least} or more."
       },
       "Note": {
         "table": "{step}: the table \"{table}\" is not built, so this step was skipped.",

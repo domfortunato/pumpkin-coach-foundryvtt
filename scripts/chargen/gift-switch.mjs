@@ -59,7 +59,7 @@ export const upgradeVirtueDice = async () => {
   if (Object.hasOwn(RETIRED_VIRTUE_DICE, now)) await game.settings.set(SYSTEM_ID, SETTINGS.virtueDice, RETIRED_VIRTUE_DICE[now])
 }
 
-/** Whether three Virtues none above 10 are rolled again (the virtue-reroll setting; off by default). */
+/** Whether three Virtues all 9 or less are rolled again (the virtue-reroll setting; off by default). */
 export const virtueReroll = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.virtueReroll))
 
 /**

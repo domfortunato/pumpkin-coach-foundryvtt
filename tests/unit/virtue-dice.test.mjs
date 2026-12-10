@@ -1,5 +1,5 @@
 // The Character Creation settings for the Virtues (the user's asks, 2026-12-08): the formula they are
-// rolled with, and three Virtues none above 10 rolled again until one is. Scripted dice; no book text.
+// rolled with, and three Virtues all 9 or less rolled again until one is 10 or more. Scripted dice; no book text.
 import { expect, test } from 'vitest'
 import { FIELDS, blankRecord, context } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
@@ -56,18 +56,19 @@ test('a Virtue rolls with the formula the services give, and the book\'s without
   for (const v of VIRTUES) expect(FIELDS[v]).toMatchObject({ dice: '4d4', virtue: true })
 })
 
-test('"none above 10": all three set and each 10 or less', () => {
-  expect(VIRTUE_REROLL).toEqual({ above: 10, tries: 200 })
-  expect(virtuesLow({ resolve: 10, grace: 10, wits: 10 })).toBe(true)
-  expect(virtuesLow({ resolve: 4, grace: 11, wits: 4 })).toBe(false)
+test('low: all three set and each 9 or less (since 2026-12-10; it was 10 or less)', () => {
+  expect(VIRTUE_REROLL).toEqual({ least: 10, tries: 200 })
+  expect(virtuesLow({ resolve: 9, grace: 9, wits: 9 })).toBe(true)
+  expect(virtuesLow({ resolve: 4, grace: 10, wits: 4 })).toBe(false)
+  expect(virtuesLow({ resolve: 10, grace: 10, wits: 10 })).toBe(false)
   expect(virtuesLow({ resolve: 4, grace: 4 })).toBe(false)
   expect(virtuesLow({ resolve: 4, grace: 4, wits: null })).toBe(false)
   expect(virtuesLow({})).toBe(false)
   expect(virtuesLow(undefined)).toBe(false)
 })
 
-test('on, three low Virtues are all rolled again until one is above 10; the card keeps the kept rolls and a count', async () => {
-  const services = scripted([8, 9, 10, 7, 6, 5, 7, 12, 5], { virtueReroll: true })
+test('on, three low Virtues are all rolled again until one is 10 or more; the card keeps the kept rolls and a count', async () => {
+  const services = scripted([8, 9, 7, 7, 6, 5, 7, 12, 5], { virtueReroll: true })
   const record = blankRecord()
   const ctx = context(services, record)
   for (const v of VIRTUES) await FIELDS[v].roll(ctx)
@@ -79,17 +80,17 @@ test('on, three low Virtues are all rolled again until one is above 10; the card
 })
 
 test('off, three low Virtues stay as rolled', async () => {
-  const services = scripted([8, 9, 10, 7, 12, 5])
+  const services = scripted([8, 9, 7, 7, 12, 5])
   const record = blankRecord()
   const ctx = context(services, record)
   for (const v of VIRTUES) await FIELDS[v].roll(ctx)
-  expect(record.virtues).toEqual({ resolve: 8, grace: 9, wits: 10 })
+  expect(record.virtues).toEqual({ resolve: 8, grace: 9, wits: 7 })
   expect(ctx.rerolls).toBe(0)
   expect(ctx.steps.some(s => s.key === 'rerolled')).toBe(false)
 })
 
-test('one Virtue above 10 is enough, and nothing is rolled again before all three are set', async () => {
-  const high = scripted([3, 11, 4], { virtueReroll: true })
+test('one Virtue of 10 or more is enough, a 10 included, and nothing is rolled again before all three are set', async () => {
+  const high = scripted([3, 10, 4], { virtueReroll: true })
   const ctx = context(high, blankRecord())
   for (const v of VIRTUES) await FIELDS[v].roll(ctx)
   expect(ctx.rerolls).toBe(0)
@@ -103,7 +104,7 @@ test('one Virtue above 10 is enough, and nothing is rolled again before all thre
 
 test('in creation mode the roll that completes the three rolls the other two again too', async () => {
   // Resolve and Wits were rolled earlier (or typed over on the sheet; the record holds the rolls).
-  const record = { ...blankRecord(), virtues: { resolve: 9, wits: 10 } }
+  const record = { ...blankRecord(), virtues: { resolve: 9, wits: 8 } }
   const services = scripted([6, 13, 2, 8], { virtueReroll: true })
   const ctx = context(services, record)
   await FIELDS.grace.roll(ctx)

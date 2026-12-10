@@ -23,7 +23,7 @@
 // each step rolled on it and the Creation page's Roll naming it; with the re-roll off, three Virtues
 // forced low stay low; on, the roll in creation mode that completes the three rolls all three again
 // and her card counts it, and the generator on dice forced low rolls hers again too, her card counting
-// it, and she has a Virtue above 10, her card's dice still hers. A Princess made under core's default
+// it, and she has a Virtue of 10 or more, her card's dice still hers. A Princess made under core's default
 // name keeps it, so one made in another language is unnamed here until a name is typed. Counts, keys
 // and ranges only. It runs with no Party folder in the world, where no Princess is compared with another
 // (chargen/party-taken.mjs): it makes more Princesses than the books have Gifts. dev:oneshot checks the
@@ -467,29 +467,29 @@ try {
         steps: (data?.steps ?? []).map(s => [s.key, s.roll]),
         thrown: card ? card.rolls.map(r => r.total) : [],
         line: data ? cardView('chargen-card', data, i18nHere()).steps.at(-1)?.text ?? '' : '',
-        expected: game.i18n.format('PUMPKINCOACH.Chargen.Rerolled.one', { n: 1, above: 10 })
+        expected: game.i18n.format('PUMPKINCOACH.Chargen.Rerolled.one', { n: 1, least: 10 })
       }
     }, { id, rules: facts.rules, cards: systemScript('sheet/roll-cards.mjs') }))
   }
   const rerollOff = await rerollRun('reroll off', false)
-  p.check(JSON.stringify(rerollOff?.sheet) === '[4,4,4]' && !rerollOff?.steps.some(([k]) => k === 'rerolled'), 'with the re-roll off, three Virtues none above 10 stay as rolled', rerollOff)
+  p.check(JSON.stringify(rerollOff?.sheet) === '[4,4,4]' && !rerollOff?.steps.some(([k]) => k === 'rerolled'), 'with the re-roll off, three Virtues all 9 or less stay as rolled', rerollOff)
   const rerollOn = await rerollRun('reroll on', true)
   p.check(JSON.stringify(rerollOn?.sheet) === '[16,16,16]' && JSON.stringify(rerollOn?.record) === '[16,16,16]',
-    'on, the roll in creation mode that completes three Virtues none above 10 rolls all three again, on her sheet and her record', rerollOn && { sheet: rerollOn.sheet, record: rerollOn.record })
+    'on, the roll in creation mode that completes three Virtues all 9 or less rolls all three again, on her sheet and her record', rerollOn && { sheet: rerollOn.sheet, record: rerollOn.record })
   p.check(JSON.stringify(rerollOn?.steps) === JSON.stringify([['resolve', 16], ['grace', 16], ['wits', 16], ['rerolled', 1]]) && JSON.stringify(rerollOn?.thrown) === '[16,16,16]',
     '...her card shows the Virtues kept, their dice thrown, and a line of the count', rerollOn && { steps: rerollOn.steps, thrown: rerollOn.thrown })
   p.check(Boolean(rerollOn?.line) && rerollOn.line === rerollOn.expected, "...that line in the reader's words", rerollOn?.line)
 
   // On, the generator rolls them again too (createPrincess reads the setting through creationServices):
   // on dice forced to 1s for long enough to cover every step before her Virtues and their first roll,
-  // then 4s, her card counts the rolls again, she has a Virtue above 10, and her card's dice are still
-  // hers. On unforced dice a Virtue above 10 came half the time with no re-roll (Foundry review #10).
+  // then 4s, her card counts the rolls again, she has a Virtue of 10 or more, and her card's dice are still
+  // hers. On unforced dice a Virtue above the line came most of the time with no re-roll (Foundry review #10).
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', true))
   const lowLong = [...Array(120).fill(0.999), ...Array(120).fill(0.001)]
   const high = await withDice(page, lowLong, () => rolledPrincess(p, page, 'chargen high'))
   const [highSeen] = high ? await virtueFacts({ ids: [high], ...facts }) : []
-  p.check(highSeen?.rerolled >= 1 && Math.max(...highSeen.virtues) >= 11,
-    'with the re-roll on, the generator on dice forced low rolls her Virtues again, her card counts it, and she has a Virtue above 10', highSeen && { virtues: highSeen.virtues, rerolled: highSeen.rerolled })
+  p.check(highSeen?.rerolled >= 1 && Math.max(...highSeen.virtues) >= 10,
+    'with the re-roll on, the generator on dice forced low rolls her Virtues again, her card counts it, and she has a Virtue of 10 or more', highSeen && { virtues: highSeen.virtues, rerolled: highSeen.rerolled })
   p.check(Boolean(highSeen) && JSON.stringify(highSeen.stepRolls) === JSON.stringify(highSeen.virtues) && JSON.stringify(highSeen.thrown) === JSON.stringify(highSeen.want),
     "...her card's Virtue steps and thrown dice are the Virtues she kept", highSeen && { steps: highSeen.stepRolls, thrown: highSeen.thrown, want: highSeen.want })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-reroll', false))

@@ -33,6 +33,7 @@
 - Self-Care dice are no longer Heart Dice: the Heart Dice are Base and Bonus again, on the sheet, in every roll, in a Rest, on the print page and on the dashboard.
 - A Virtue or SAVE test's window opens with "Testing … against …:" in bold.
 - An armor's or a shield's description ends with a line giving the Armor it adds, on the Purse page, its chat card and in the Marketplace; a shield with no description now has one.
+- The Virtue re-roll option now rolls again until one Virtue is 10 or more; it went on until one was 11 or more.
 
 **Fixes**
 
