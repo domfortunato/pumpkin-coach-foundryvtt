@@ -7,7 +7,7 @@
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
-import { cornerAnchor, cornerOffset, freeCells, overlapsToken, toPlace } from './cluster.mjs'
+import { cornerAnchor, cornerOffset, freeCells, insideRect, overlapsToken, toPlace } from './cluster.mjs'
 import { marchingOrder, partyFolder } from './party.mjs'
 
 const F = (k, d) => game.i18n.format(k, d)
@@ -75,7 +75,7 @@ const viewCorner = () => {
  * from it (cluster.mjs cornerOffset), held inside the scene. Core's `canvasCoordinatesFromClient` turns
  * the screen's corner into the scene's pixels at the view's pan and zoom. Anyone with a token on the
  * scene already is left where they are, and no token lands on a cell another stands on (on a gridless
- * scene, on a square another overlaps). One create for them all.
+ * scene, on a square another overlaps) or off the scene, while it has room. One create for them all.
  * @returns {Promise<{placed: number, there: number}|null>}
  */
 export const placeParty = async () => {
@@ -97,7 +97,8 @@ export const placeParty = async () => {
     return { placed: 0, there }
   }
   const size = scene.grid.size
-  const anchor = cornerAnchor({ corner: canvas.canvasCoordinatesFromClient(viewCorner()), size, rect: canvas.dimensions.sceneRect, gridless: canvas.grid.isGridless })
+  const rect = canvas.dimensions.sceneRect
+  const anchor = cornerAnchor({ corner: canvas.canvasCoordinatesFromClient(viewCorner()), size, rect, gridless: canvas.grid.isGridless, count: placing.length })
   const cellOf = point => {
     const { i, j } = canvas.grid.getOffset(point)
     return `${i},${j}`
@@ -114,7 +115,13 @@ export const placeParty = async () => {
     const occupied = new Set(scene.tokens.map(t => cellOf({ x: t.x + 1, y: t.y + 1 })))
     taken = cell => occupied.has(cellOf(pointOf(cell)))
   }
-  const cells = freeCells(placing.length, taken, undefined, cornerOffset)
+  // A cell off the scene is passed over too (Foundry review #12: the party grew past its edge); a scene
+  // too small for them all puts the rest on free cells past its edge rather than on one another.
+  const cells = freeCells(placing.length, cell => taken(cell) || !insideRect(pointOf(cell), size, rect), undefined, cornerOffset)
+  if (cells.length < placing.length) {
+    const chosen = new Set(cells.map(String))
+    cells.push(...freeCells(placing.length - cells.length, cell => taken(cell) || chosen.has(String(cell)), undefined, cornerOffset))
+  }
   // Core's own drop sets the level viewed and its floor (Air Bladder's review #34): without them a token
   // on a scene of several levels goes to the first.
   const level = canvas.level ?? null

@@ -59,16 +59,28 @@ export const cornerOffset = (() => {
  * or just inside it, held inside `rect` (the scene's rectangle), so a view zoomed out past the scene's
  * edge keeps the party on the scene. On a grid it is a point in the cell the token takes, whose
  * top-left lies at most a cell left of and below the corner; gridless, it is the token's top-left.
- * @param {{ corner: {x: number, y: number}, size: number, rect: {x: number, y: number, width: number, height: number}, gridless?: boolean }} at
+ * Held far enough from the scene's left and bottom edges for the rings `count` tokens fill (Foundry
+ * review #12: only the first token was held inside, and the rest could grow off the scene), as far as
+ * the scene is wide and tall enough.
+ * @param {{ corner: {x: number, y: number}, size: number, rect: {x: number, y: number, width: number, height: number}, gridless?: boolean, count?: number }} at
  * @returns {{x: number, y: number}}
  */
-export const cornerAnchor = ({ corner, size, rect, gridless = false }) => {
+export const cornerAnchor = ({ corner, size, rect, gridless = false, count = 1 }) => {
+  // n tokens fill the corner's rings 0 to R, (R + 1)² cells, when nothing is in the way.
+  const rings = Math.max(0, Math.ceil(Math.sqrt(Math.max(1, count))) - 1)
   const top = gridless ? corner.y : corner.y + size - 1
+  const right = rect.x + rect.width - size
+  const left = Math.min(right, rect.x + rings * size)
+  const bottom = Math.max(rect.y, rect.y + rect.height - (rings + 1) * size)
   return {
-    x: Math.max(rect.x, Math.min(rect.x + rect.width - size, corner.x - size)),
-    y: Math.max(rect.y, Math.min(rect.y + rect.height - size, top))
+    x: Math.max(left, Math.min(right, corner.x - size)),
+    y: Math.max(rect.y, Math.min(bottom, top))
   }
 }
+
+/** Whether the square of `size` pixels at `point` (its top-left corner) lies wholly inside `rect`. */
+export const insideRect = (point, size, rect) =>
+  point.x >= rect.x && point.y >= rect.y && point.x + size <= rect.x + rect.width && point.y + size <= rect.y + rect.height
 
 /**
  * The first `count` cells that `taken` does not refuse (a cell another token stands on), in the order

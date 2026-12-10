@@ -38,6 +38,14 @@
 
 - A long Princess name on the printed sheet spans two lines instead of being cut off, her realm on the second in a smaller size, and the name and Gift at the top of its second page wrap too.
 - The Heart Die help button shows on every failed Virtue test again, whatever dice are left.
+- With the dashboard turned off, its settings (players' creation, One-Shot Character Mode, the starting level and Players may shop) appear in the Character Creation and Items and Sharing settings instead.
+- In One-Shot Character Mode, Duplicate no longer leaves the copy in the Party folder, so no Gift or Fairy Godmother repeats there, and a full party also refuses a Princess created straight into its folder.
+- "Place the party on this scene" keeps the whole party on the scene, not only its first token.
+- When a Heart Die turns a miss into a hit, the damage roll is now shown and heard.
+- "Roll it!" on a Heart Die help says why nothing was rolled when the test's card changed while you picked, instead of doing nothing.
+- The NPC sheet's dice tooltips follow the "Tooltips on the Princess sheet" setting.
+- Renaming a player retitles their Princess's open sheet without drawing her other windows again.
+- A Princess's Pluck follows its lock however it is written, and when a player creates her.
 
 ## 1.2.0 (2026-12-09)
 

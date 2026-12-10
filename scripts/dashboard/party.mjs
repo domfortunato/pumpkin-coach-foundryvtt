@@ -26,7 +26,7 @@ import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf }
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, usesTotal } from './rows.mjs'
 import { partyFolder, playerUsersOf } from './party-folder.mjs'
-import { partyFull, warnPartyFull } from '../chargen/party-taken.mjs'
+import { partyFull, uniqueParty, warnPartyFull } from '../chargen/party-taken.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
 import { CURSE_ICON } from '../sheet/cursed.mjs'
@@ -66,20 +66,30 @@ export const ensurePartyFolder = async () => {
  *
  * A full party (every Gift or every godmother held there: chargen/party-taken.mjs partyFull) takes no
  * new Princess (the user's pick, 2026-12-10): one made here, by core's Create Actor with no folder
- * chosen, is refused with the warning (the generator refused her before rolling); a copy or an import
- * from a compendium is made but left out of the folder, since moving one in is the GM's call.
+ * chosen or with the Party folder chosen, is refused with the warning (the generator refused her
+ * before rolling). A copy or an import from a compendium is made but never filed in the folder while
+ * the party is unique (One-Shot Character Mode, uniqueParty): moving one in is the GM's call. Core's
+ * Duplicate keeps the folder, so a copy of a Party Princess is taken out of it (review #12: she
+ * repeated her Gift and godmother there); an import dropped on the folder is the GM's own move, and
+ * stays.
  */
 export const fileNewPrincess = (actor, data) => {
-  if (actor?.type !== 'character' || actor.pack || data?.folder) return
+  if (actor?.type !== 'character' || actor.pack) return
   const folder = partyFolder()
   if (!folder) return
+  const into = data?.folder
+  if (into && into !== folder.id) return
+  const copy = actor._stats?.duplicateSource || actor._stats?.compendiumSource
+  if (copy && uniqueParty()) {
+    if (into && actor._stats?.duplicateSource) actor.updateSource({ folder: null })
+    return
+  }
   const full = partyFull()
   if (full) {
-    if (actor._stats?.duplicateSource || actor._stats?.compendiumSource) return
     warnPartyFull(full)
     return false
   }
-  actor.updateSource({ folder: folder.id })
+  if (!into) actor.updateSource({ folder: folder.id })
 }
 
 /** The party: every Princess in the Party folder. */

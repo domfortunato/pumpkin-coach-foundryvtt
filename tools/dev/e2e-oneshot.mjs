@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, Event, document, foundry, game, ui */
+/* global CONFIG, Event, Hooks, document, foundry, game, ui */
 // dev:oneshot: the dashboard's CharGen page, One-Shot Character Mode and a unique party (the user's asks,
 // 2026-12-09; dashboard/chargen-page.mjs, chargen/create.mjs, chargen/party-taken.mjs). The probe works
 // in a Party folder of its own, the world's set aside while it runs. The CharGen page is on the rail and
@@ -41,6 +41,9 @@ const allDiffer = (list, key) => {
   const values = list.map(t => t[key])
   return values.every(v => v != null) && new Set(values).size === values.length
 }
+
+/** What a request to the GM's client came to, for a failing check to show: never a name. */
+const answerOf = a => (typeof a?.id === 'string' ? 'made' : a?.refused ?? a?.error ?? null)
 
 /** The traits on which two or more of these Princesses agree, for a failing check to show. */
 const clashes = list => Object.fromEntries(TRAITS.map(k => [k, list.length - new Set(list.map(t => t[k])).size]))
@@ -251,7 +254,7 @@ try {
     const framed = choices.filter(img => img.closest('.pc-portrait-taken'))
     const imgBefore = her.img
     framed[0]?.click()
-    await new Promise(resolve => setTimeout(resolve, 300))
+    await globalThis.__pcSleep(300)
     const unclicked = her.img === imgBefore && Boolean(picker?.isConnected)
     const input = picker?.querySelector('.pc-portrait-url-input')
     if (input) input.value = `/${[...partyImgs][0]}`
@@ -359,7 +362,7 @@ try {
     const a = game.actors.find(x => x.type === 'character' && x.folder?.id === folder && (x.ownership?.[user] ?? 0) >= 3)
     const up = a?.getFlag('pumpkin-coach', 'levelUp')
     if (!a || (up?.pending ?? []).length || !(up?.done ?? []).includes(2)) return null
-    return { id: a.id, name: a.name, level: a.system.level.value, owners: Object.keys(a.ownership).filter(k => k !== 'default' && !game.users.get(k)?.isGM) }
+    return { id: a.id, level: a.system.level.value, owners: Object.keys(a.ownership).filter(k => k !== 'default' && !game.users.get(k)?.isGM) }
   }, { user: u.id, folder: setup.folder }, { timeout: 60000 }).catch(() => null)))
   for (const t of theirs) if (t?.id) p.cleanup(() => deleteWithCards(page, t.id))
   const seen = await Promise.all(pages.map((pl, i) => theirs[i]?.id
@@ -389,20 +392,21 @@ try {
   p.check(Boolean(gmStars?.gmOnly) && gmStars.who.every((w, i) => w === players[i].name), "the GM's Actors tab stars each player's Princess with the player's name, and not the GM's own", { ...gmStars, players: players.map(u => u.name) })
   // Her sheet's title bar names her players in place of "Princess"; one no player owns keeps "Princess"
   // (the user's ask and answer, 2026-12-10).
-  const titles = await page.evaluate(async ({ mine, gmOnly }) => {
-    const titleOf = async id => {
-      const sheet = game.actors.get(id)?.sheet
-      await sheet?.render({ force: true })
-      await globalThis.__pcUntil(() => sheet?.rendered || null, 8000)
-      return { title: sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? null, name: game.actors.get(id)?.name }
+  // Compared in the page: a failing check prints no rolled name.
+  const titles = await page.evaluate(async ({ mine, gmOnly, player }) => {
+    const titleIs = async (id, lead) => {
+      const a = game.actors.get(id)
+      await a?.sheet?.render({ force: true })
+      await globalThis.__pcUntil(() => a?.sheet?.rendered || null, 8000)
+      return Boolean(a) && a.sheet?.element?.querySelector('.window-title')?.textContent.trim() === `${lead}: ${a.name}`
     }
-    const own = await titleOf(mine)
-    const gm = await titleOf(gmOnly)
+    const own = await titleIs(mine, player)
+    const gm = await titleIs(gmOnly, game.i18n.localize('TYPES.Actor.character'))
     await game.actors.get(gmOnly)?.sheet?.close()
     await game.actors.get(mine)?.sheet?.close()
-    return { own, gm, type: game.i18n.localize('TYPES.Actor.character') }
-  }, { mine: theirs[0]?.id, gmOnly: partyIds[0] })
-  p.check(titles.own.title === `${players[0].name}: ${titles.own.name}` && titles.gm.title === `${titles.type}: ${titles.gm.name}`,
+    return { own, gm }
+  }, { mine: theirs[0]?.id, gmOnly: partyIds[0], player: players[0].name })
+  p.check(titles.own && titles.gm,
     "a player's Princess's sheet is titled with the player's name, one no player owns with Princess", titles)
   const before = await page.evaluate(async ({ id, user }) => {
     const a = game.actors.get(id)
@@ -415,18 +419,44 @@ try {
   const lent = await until(pages[0], (id) => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) ? true : null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
   const lentTitle = await until(page, ({ id, names }) => {
     const t = game.actors.get(id)?.sheet?.element?.querySelector('.window-title')?.textContent ?? ''
-    return names.every(n => t.includes(n)) ? t.trim() : null
+    return names.every(n => t.includes(n)) || null
   }, { id: theirs[1]?.id, names: players.map(u => u.name) }, { timeout: 10000 }).catch(() => null)
   await page.evaluate(({ id, was }) => game.actors.get(id)?.update({ ownership: was }, { diff: false, recursive: false }), { id: theirs[1]?.id, was: before })
   const back = await until(pages[0], (id) => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
   const backTitle = await until(page, ({ id, want }) => {
     const a = game.actors.get(id)
     const t = a?.sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? ''
-    return t === `${want}: ${a?.name}` ? t : null
+    return (Boolean(a) && t === `${want}: ${a.name}`) || null
   }, { id: theirs[1]?.id, want: players[1].name }, { timeout: 10000 }).catch(() => null)
   await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), theirs[1]?.id)
   p.check(Boolean(lent && back), "given Owner on another's Princess, the player's tab stars her at once, and unstars her when it is taken back", { lent: Boolean(lent), back: Boolean(back) })
-  p.check(Boolean(lentTitle && backTitle), 'her open sheet\'s title bar follows: both players named while lent, her own player alone once taken back', { lentTitle, backTitle })
+  p.check(Boolean(lentTitle && backTitle), "her open sheet's title bar follows: both players named while lent, her own player alone once taken back", { lentTitle: Boolean(lentTitle), backTitle: Boolean(backTitle) })
+  // Her player renamed: her open sheet's title takes the new name, with neither the sheet nor her
+  // Configure Ownership window drawn again (owned-star.mjs; Foundry review #12: every window of hers was).
+  const renamed = await page.evaluate(async ({ id, user }) => {
+    const a = game.actors.get(id)
+    const u = game.users.get(user)
+    await a.sheet.render({ force: true })
+    const config = new foundry.applications.apps.DocumentOwnershipConfig({ document: a })
+    await config.render({ force: true })
+    await globalThis.__pcUntil(() => (a.sheet.rendered && config.rendered) || null, 8000)
+    const drawn = new Set()
+    const hook = Hooks.on('renderApplicationV2', app => { if (app === a.sheet || app === config) drawn.add(app === config ? 'config' : 'sheet') })
+    const was = u.name
+    const now = `${was} Renamed`
+    try {
+      await u.update({ name: now })
+      const titled = await globalThis.__pcUntil(() => (a.sheet.element?.querySelector('.window-title')?.textContent.trim() === `${now}: ${a.name}`) || null, 8000)
+      await globalThis.__pcSleep(300)
+      return { titled: Boolean(titled), drawn: [...drawn] }
+    } finally {
+      Hooks.off('renderApplicationV2', hook)
+      await u.update({ name: was })
+      await config.close()
+      await a.sheet.close()
+    }
+  }, { id: theirs[1]?.id, user: players[1].id })
+  p.check(renamed.titled && !renamed.drawn.length, "her player renamed, her open sheet's title takes the new name, and neither it nor her Configure Ownership window is drawn again", renamed)
   const everyone = await traitsOf(page, [...partyIds, ...theirs.map(t => t?.id)].filter(Boolean))
   p.check(theirs.every(Boolean) && TRAITS.every(key => allDiffer(everyone, key)),
     'pressed at the same moment, their two Princesses share no Gift, first name, fairy godmother, realm or portrait with each other or with the party', clashes(everyone))
@@ -436,7 +466,7 @@ try {
   await alder.evaluate(() => { globalThis.__pcNotes = [] })
   await alder.evaluate((b) => document.querySelector(b)?.click(), button)
   // The warning names her (the user's ask, 2026-12-10).
-  const warned = await until(alder, (name) => globalThis.__pcNotes?.includes(game.i18n.format('PUMPKINCOACH.Chargen.OneShotHaveName', { name })) || null, theirs[0]?.name ?? '', { timeout: 10000 }).catch(() => null)
+  const warned = await until(alder, (id) => globalThis.__pcNotes?.includes(game.i18n.format('PUMPKINCOACH.Chargen.OneShotHaveName', { name: game.actors.get(id)?.name ?? '' })) || null, theirs[0]?.id, { timeout: 10000 }).catch(() => null)
   const quiet = await alder.evaluate((y) => !document.querySelector(y), confirmYes)
   p.check(Boolean(warned) && quiet, 'pressed again, it warns that the player already has a Princess, naming her, and asks nothing', { warned: Boolean(warned), quiet })
 
@@ -454,6 +484,8 @@ try {
   }, { relay: url.relay, data })
   const blankAsked = await ask(birch, { kind: 'blank', name: `${PROBE_TAG} Scone` })
   const againAsked = await ask(birch, { kind: 'rolled' })
+  // Whether the refusal names hers, read in the page: a failing check prints no rolled name.
+  const againNamed = await page.evaluate(({ names, id }) => Array.isArray(names) && names.includes(game.actors.get(id)?.name), { names: againAsked?.names ?? null, id: theirs[1]?.id })
   await page.evaluate((id) => game.actors.get(id)?.update({ folder: null }), theirs[1]?.id)
   const typed = await ask(birch, { kind: 'rolled', name: `${PROBE_TAG} Typed`, pronouns: 'xe/xem', gift: freeGift })
   if (typeof typed?.id === 'string') p.cleanup(() => deleteWithCards(page, typed.id))
@@ -466,8 +498,8 @@ try {
     return { typedName: a.name.includes('Typed'), pronouns: a.system.pronouns?.value ?? '', giftRolled: Number.isInteger(giftStep?.roll) }
   }
   const made = typeof typed?.id === 'string' ? await until(page, facts, typed.id, { timeout: 30000 }).catch(() => null) : null
-  p.check(blankAsked?.refused === 'oneShot' && againAsked?.refused === 'oneShotHave' && Array.isArray(againAsked.names) && againAsked.names.includes(theirs[1]?.name), 'asked by hand, a blank Princess is refused, and so is a second one, the refusal naming hers', { blank: blankAsked, again: againAsked })
-  p.check(made && !made.typedName && !made.pronouns && made.giftRolled, 'with hers out of the party, one asked by hand is made, rolled whole: the name, pronouns and Gift sent are left out', { answer: typed?.id ? 'made' : typed, made })
+  p.check(blankAsked?.refused === 'oneShot' && againAsked?.refused === 'oneShotHave' && againNamed, 'asked by hand, a blank Princess is refused, and so is a second one, the refusal naming hers', { blank: answerOf(blankAsked), again: answerOf(againAsked), named: againNamed })
+  p.check(made && !made.typedName && !made.pronouns && made.giftRolled, 'with hers out of the party, one asked by hand is made, rolled whole: the name, pronouns and Gift sent are left out', { answer: answerOf(typed), made })
 
   /* ---- One-Shot Character Mode off: Create a Princess opens the window again ---- */
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
@@ -510,7 +542,14 @@ try {
     out.created = Boolean(await api.createPrincess({ name: `${tag} Too many`, sheet: false }))
     // Core's Create Actor with no folder chosen: refused at its creation.
     out.core = Boolean(await CONFIG.Actor.documentClass.create({ name: `${tag} Core made`, type: 'character' }))
+    // Core's Create Actor with the Party folder chosen: refused too.
+    out.coreInto = Boolean(await CONFIG.Actor.documentClass.create({ name: `${tag} Core into`, type: 'character', folder }))
     out.made = game.actors.size - before
+    // Core's Duplicate of a Party Princess (the directory's own clone, which keeps her folder): made,
+    // but out of the Party folder, where she would repeat her Gift.
+    const copy = await game.actors.get(alderId)?.clone({ name: `${tag} Copy` }, { save: true, addSource: true, discardInvalidEmbedded: true })
+    out.copy = { made: Boolean(copy), out: Boolean(copy) && copy.folder?.id !== folder }
+    await copy?.delete()
     // Every Gift greyed in the picker, the players' by name and the GM's as the Game Master.
     const asked = api.chargen.pickField(game.actors.get(pantry), 'gift')
     const el = await globalThis.__pcUntil(() => document.querySelector('.application.pc-gift-pick-dialog input[name="gift"]')?.closest('.application'), 8000)
@@ -550,14 +589,15 @@ try {
     return out
   }, { tag: PROBE_TAG, pantry: picks?.id, alderId: theirs[0]?.id, alderName: players[0].name, folder: setup.folder })
   const giftWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGift')
-  p.check(gifted.full === 'gift' && !giftFull.created && !giftFull.core && giftFull.made === 0 && Boolean(giftWarned),
-    "with every Gift held in the Party folder, neither the GM's Create a Princess nor core's Create Actor makes one, and the GM is told why", { full: gifted.full, ...giftFull, warned: Boolean(giftWarned) })
+  p.check(gifted.full === 'gift' && !giftFull.created && !giftFull.core && !giftFull.coreInto && giftFull.made === 0 && Boolean(giftWarned),
+    "with every Gift held in the Party folder, neither the GM's Create a Princess nor core's Create Actor, with no folder or the Party folder chosen, makes one, and the GM is told why", { full: gifted.full, ...giftFull, warned: Boolean(giftWarned) })
+  p.check(giftFull.copy.made && giftFull.copy.out, "core's Duplicate of a Party Princess is made, but left out of the Party folder", giftFull.copy)
   p.check(giftFull.picker.rows > 0 && giftFull.picker.greyed === giftFull.picker.rows && giftFull.picker.player && giftFull.picker.gm,
     "the Gift picker still opens, every Gift greyed, a player's badged with the player's name and the GM's with the Game Master", giftFull.picker)
   p.check(Object.values(giftFull.generator).every(Boolean), 'the generator is titled Party is full! with the crown, shows only why, what to do and one Close that closes it, and is wider', giftFull.generator)
   // A player's request: refused by the GM's client (Birch's: Birch has none in the party, which One-Shot Character Mode would refuse first).
   const playerAsked = await ask(birch, { kind: 'rolled' })
-  p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", playerAsked)
+  p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", answerOf(playerAsked))
   // One-Shot Character Mode: Birch, with no Princess in the party, is told the party is full and gets none (asked
   // first only when Birch's client can't read the tables, and so learns it from the GM's client).
   await birch.evaluate(() => { globalThis.__pcNotes = [] })
@@ -578,9 +618,13 @@ try {
     const open = openGodmothers(realRows(TABLES.godmother), partyTaken().godmother)
     const html = s => `<p>${foundry.utils.escapeHTML(s)}</p>`
     const made = await CONFIG.Actor.documentClass.createDocuments(open.map((r, i) => ({ name: `${tag} Godmother holder ${i}`, type: 'character', folder, system: { fairyGodmother: html(r.name) } })))
-    return { ids: made.map(a => a.id), names: open.map(r => r.name), full: partyFull() }
+    // Each holder found by her name, never by the order created (several made at once may come back in
+    // another); the first one's godmother kept in the page for the last check, so no row is printed.
+    const ids = open.map((r, i) => made.find(a => a.name === `${tag} Godmother holder ${i}`)?.id ?? null)
+    globalThis.__pcFreedGodmother = String(open[0]?.name ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+    return { ids, full: partyFull() }
   }, { tag: PROBE_TAG, url, folder: setup.folder })
-  for (const id of godded.ids) p.cleanup(() => deleteWithCards(page, id))
+  for (const id of godded.ids) if (id) p.cleanup(() => deleteWithCards(page, id))
   await page.evaluate(() => { globalThis.__pcNotes = [] })
   const godFull = await page.evaluate(async ({ tag, pantry }) => {
     const api = game.pumpkinCoach
@@ -623,11 +667,11 @@ try {
   const last = await page.evaluate(async (tag) => {
     const a = await game.pumpkinCoach.createPrincess({ name: `${tag} Last one`, sheet: false })
     const r = a?.getFlag('pumpkin-coach', 'chargen')?.record
-    return a ? { id: a.id, gift: r?.gift?.n ?? null, godmother: String(r?.godmother ?? '').replace(/\s+/g, ' ').trim().toLowerCase() } : null
+    const godmother = String(r?.godmother ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+    return a ? { id: a.id, gift: r?.gift?.n ?? null, godmother: Boolean(godmother) && godmother === globalThis.__pcFreedGodmother } : null
   }, PROBE_TAG)
   if (last?.id) p.cleanup(() => deleteWithCards(page, last.id))
-  const low = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
-  p.check(last && last.gift === freed.n && last.godmother === low(godded.names[0]), 'with one of each freed, the next Princess gets exactly that Gift and that godmother', { last, gift: freed.n })
+  p.check(last && last.gift === freed.n && last.godmother, 'with one of each freed, the next Princess gets exactly that Gift and that godmother', { last, gift: freed.n })
 } catch (err) {
   await p.threw(err)
 }

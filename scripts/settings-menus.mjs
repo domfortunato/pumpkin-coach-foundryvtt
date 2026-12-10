@@ -37,11 +37,15 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
  * @property {string} button     i18n key: the text on the button, naming what it opens
  * @property {string} hint       i18n key: the line under the button
  * @property {string} icon       Font Awesome classes for the button and the window
- * @property {string[]} keys     setting keys, in the order the rows are drawn
+ * @property {string[]|(() => string[])} keys  setting keys, in the order the rows are drawn; a function
+ *   is asked each time the window is drawn, for rows that come and go with another setting (groupKeys)
  * @property {{master: string, keys: string[]}|{master: string, keys: string[]}[]} [subOptions]
  *   rows that mean something only while a master switch is on: disabled and greyed while it is off,
  *   followed live when the master is in this window, read from the stored value when it is not
  */
+
+/** A group's keys as they stand now: its list, or what its function answers (SettingGroup.keys). */
+export const groupKeys = group => (typeof group.keys === 'function' ? group.keys() : group.keys)
 
 /** Core's file categories for a setting's `filePicker` (config.mjs); a folder has none. */
 const FILE_CATEGORIES = {
@@ -116,7 +120,7 @@ export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2)
   async _prepareContext (_options) {
     const ns = this.constructor.NAMESPACE
     const entries = []
-    for (const key of this.constructor.GROUP.keys) {
+    for (const key of groupKeys(this.constructor.GROUP)) {
       const id = `${ns}.${key}`
       const setting = game.settings.settings.get(id)
       // A group naming a key that is not registered: dev:settings fails on it.
@@ -147,7 +151,7 @@ export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2)
    */
   static async #onResetDefaults () {
     const ns = this.constructor.NAMESPACE
-    for (const key of this.constructor.GROUP.keys) {
+    for (const key of groupKeys(this.constructor.GROUP)) {
       const id = `${ns}.${key}`
       const setting = game.settings.settings.get(id)
       const input = this.form.elements[id]
@@ -267,7 +271,7 @@ export const indexSettingMenus = (root, namespace, groups) => {
   for (const group of groups) {
     const row = root.querySelector(`button[data-action="openSubmenu"][data-key="${namespace}.${group.id}"]`)?.closest('.form-group')
     if (!row || row.querySelector('[data-searchable]')) continue
-    const words = group.keys.flatMap(key => {
+    const words = groupKeys(group).flatMap(key => {
       const setting = game.settings.settings.get(`${namespace}.${key}`)
       return setting ? [setting.name, setting.hint].filter(Boolean).map(k => game.i18n.localize(k)) : []
     })

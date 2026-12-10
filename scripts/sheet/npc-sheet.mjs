@@ -15,7 +15,7 @@ import { AILMENTS, GIFT_DICE, ITEM_TYPES, MAX_GIVEN_GIFT, dieGlyph, givenGiftOf,
 import { countPlan, extraTogglePatch, giftKeys } from './dice-track.mjs'
 import { saveTest } from './rolls.mjs'
 import { bindCurseTicks, cursesView } from './curses.mjs'
-import { applyTooltips } from './tooltips.mjs'
+import { applyTooltips, tipKey } from './tooltips.mjs'
 import { PlainSheetMixin, proseView } from './plain-sheet.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
@@ -175,8 +175,9 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
     const dice = keys.map((key, i) => {
       const extra = key === extraKey
       const checked = Boolean(source.giftDice?.[key])
-      // What a click does, from the box's state (the user's words, 2026-12-10), then where an extra die is from.
-      const click = L(checked ? 'PUMPKINCOACH.Tip.dieSpent' : 'PUMPKINCOACH.Tip.dieAvailable')
+      // What a click does, from the box's state (the user's words, 2026-12-10), then where an extra die is
+      // from: tips by id, so the sheet-tooltips preference governs them (applyTooltips; Foundry review #12).
+      const tip = checked ? 'dieSpent' : 'dieAvailable'
       return {
         key,
         extra,
@@ -184,7 +185,8 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
         checked,
         locked: extra && fromItem,
         take: extra && granted && grants,
-        tip: extra ? `${click} ${L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven')}` : click
+        tip,
+        tipText: extra ? `${L(tipKey(tip))} ${L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven')}` : ''
       }
     })
     return {

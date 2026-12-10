@@ -610,10 +610,15 @@ change and the content policy, which every note here assumes ("see Content polic
   natural 20 takes help the same way, and a help that makes it a hit has the writer roll the damage
   from that die (with its thing's roll data) as the card's second roll and set the `roll` flag's
   `success`, which is what the card and the GM's Apply read (`helpedAttack`; a help never makes a
-  critical); the GM's Undo of that help makes it a miss again and takes the damage roll off. **Every
+  critical). That damage is new, so it is seen and heard (Foundry review #12: the repost's Dice So Nice
+  skip and no sound hid it): Dice So Nice's `showForRoll` throws that roll alone for those who may see
+  the card, else the repost carries core's dice sound (`throwDamage`). The GM's Undo of that help makes it a miss again and takes the damage roll off. **Every
   click asks first** (the user's ask, 2026-12-10, the GM too): "Check with GM first!" as the
   window's callout, the Princess who spends the die (named, or picked when there are several), then
-  Roll it! or Cancel; nothing is rolled or spent until Roll it! (`askHelper`). **The maintainer's
+  Roll it! or Cancel; nothing is rolled or spent until Roll it! (`askHelper`). The card is read again
+  once the window closes: changed meanwhile (another help put it up again, settled it, or spent that
+  Princess's die), Roll it! rolls nothing and says so (`HeartHelp.Changed`; Foundry review #12: it did
+  nothing at all). **The maintainer's
   rulings:** the book's way, only on a failed test; a player spends a Heart Die of a Princess **they
   own, other than the roller**; **each player adds at most one die to a roll, and none to a roll of a
   Princess they own** (2026-12-04, by the book's printed page 29: each person gives one die a roll;
@@ -1701,8 +1706,9 @@ change and the content policy, which every note here assumes ("see Content polic
   `SETTING_GROUPS` (settings.mjs), each opening a small ApplicationV2 whose rows are core's own
   `formGroup` rows (label, control, hint beneath). Core has no grouping inside its list, and a menu is
   its own way, as its Dice Configuration is. Five groups, their names and places proposed with the plan
-  and approved: **Character Creation** (Create a Princess, Players may create Princesses, the starting
-  level, the portrait folder, the Virtues' formula, the re-roll), **Rulebooks** (the three PDFs and
+  and approved: **Character Creation** (Create a Princess, the portrait folder, the Virtues' formula, the
+  re-roll; Players may create Princesses and the starting level moved to the dashboard's CharGen page,
+  2026-12-09, with One-Shot Character Mode), **Rulebooks** (the three PDFs and
   their offsets), **Rules and Play** (spent dice, Pluck Points, encumbrance, Damage and Wounds, the
   initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, giving, piles; Players
   may shop moved to the dashboard's Party page, 2026-12-10) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
@@ -1711,12 +1717,20 @@ change and the content policy, which every note here assumes ("see Content polic
   on are written before values switched off; each window's own Reset Defaults (core's skips
   `config: false` settings), which skips a disabled row; a sub-option greyed while its master is
   unticked (player-chargen under chargen and player-market under market, both since moved to the
-  dashboard, so no group has one now; the machinery stays for the next); and a hidden index of each
+  dashboard); and a hidden index of each
   group's labels and hints on its button's row, so core's search still finds a setting behind a
   button. One addition Air Bladder has no need of: core's file and folder pickers, built as core
   builds them, for the books' PDFs and the portrait folder. Each user's own settings (the sheet's
   tooltips, pop-out and rail) stay on core's list: only a user who may change the world's settings can
   open a submenu, so a player would lose them there. `dev:settings` checks all of it.
+  **The dashboard's four settings while it is off** (Foundry review #12: with the dashboard switched
+  off, Players may create Princesses, One-Shot Character Mode, the starting level and Players may shop
+  had no control anywhere, `config: false` and in no group): a group's `keys` may be a function, asked
+  each time its window is drawn (`groupKeys`), and the two groups name them while `dashboardEnabled()`
+  is false (`whileNoDashboard`): Character Creation's three after Create a Princess, Items and
+  Sharing's one after the marketplace, each a sub-option of that master, greyed while it is off as on
+  the dashboard. With the dashboard on they are on its pages only, as before. A window open while the
+  switch changes shows the change when next drawn.
 - **Tables are the GM's.** The import builds world RollTables under the names the generator looks
   up, each carrying a hash of its rows as built. A rebuild replaces a table only when that hash still
   matches, and reports the ones it kept. A table the GM made or edited is never overwritten. Nor is
@@ -2258,7 +2272,12 @@ Party page, the Self-Care count gives way to Pluck as current/max.
   `_preUpdate` (`#holdPluck`, beside the level guard), so the steps, a macro and a crafted update from
   a player or the GM are all held alike. The GM is held by the ceiling too (the user's pick): to go
   higher, the GM unlocks. The unlock's reset passes `pcPluckReset`, honoured only for a GM, the one
-  write the lock lets through.
+  write the lock lets through. **And whatever creates** (Foundry review #12): a player's new Princess
+  naming a Pluck is held in `_preCreate` as a change from 0/0 is; a Game Master's keeps what her data
+  names (a copy, an import), as her level does. **And through an operator** (Foundry review #12): a
+  `system`, `pluck` or `level` sent inside core's `_replace` or a ForcedReplacement is read through it
+  (`sentValue`, models.mjs; the level guard and the fall's mark too), and a part a guard takes out of a
+  `system` sent whole is put back as stored, since a part left out of a replacement is reset.
 - **The sheet**: after her Level on the Pronouns and Level line (`.pc-pluck-line`; the user's pick of
   three mock-ups, 2026-12-10, over a panel of its own under the Heart Dice and a line under Armor), its
   word, then − and + steps with the number between them, each step a clover with its sign over it, after
@@ -2727,10 +2746,17 @@ by hand stays free (the user's answer), so the page's words name a Gift, a godmo
   party: the GM's `createPrincess` and `createBlankPrincess`, the GM's client for another user (`makeAsked`,
   in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-Shot Character Mode's Create before its confirm (when
   the player's client can read the tables; else the GM's client answers after it), the generator (above),
-  and core's Create Actor with no folder chosen, refused at `preCreateActor` (`fileNewPrincess`). A copy
-  or a compendium import is made but not filed in the folder: moving one in is the GM's call. A blank
-  Princess is refused too: she could never get a Gift. The warning names the way out: a Princess leaves
-  the folder, or the GM switches a Gift back on.
+  and core's Create Actor with no folder or the Party folder chosen, refused at `preCreateActor`
+  (`fileNewPrincess`; the Party folder chosen was let through until Foundry review #12). A blank
+  Princess is refused too: she could never get a Gift. The warning names one way out: move one or more
+  Princesses out of the Party folder (a Gift switched back on also makes room when the Gifts are what is
+  full; the warning does not say so).
+- *Copies* (`fileNewPrincess`): while the party is unique, a copy (core's Duplicate, `duplicateSource`)
+  or a compendium import (`compendiumSource`) is never filed in the Party folder, full or not: moving one
+  in is the GM's call. Core's Duplicate keeps the original's folder, so a copy of a Party Princess is
+  taken out of it, to no folder (Foundry review #12: she had stayed in the folder, repeating her Gift,
+  godmother and portrait); an import dropped on the folder is the GM's own move, and stays. With
+  One-Shot Character Mode off, Princesses may share anything, so a copy stays where core puts it.
 - *One at a time* (`MAKING`, `serial.mjs`): on the active GM's client every Princess is rolled and written
   in one queue, a player's after the per-asker `busy` check, the GM's own `createPrincess` in the same
   queue, so the next starts only once the one before is written and filed and is read as taken. Her

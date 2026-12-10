@@ -43,10 +43,11 @@ export const applyTooltips = (root, on = tooltipsEnabled()) => {
   }
 }
 
-/** The preference changed: every open Princess sheet follows, without a re-render. */
+/** The preference changed: every open Princess sheet and NPC sheet follows, without a re-render. */
 export const syncTooltips = () => {
   const on = tooltipsEnabled()
   for (const app of foundry.applications.instances.values()) {
-    if (app.rendered && app.element?.classList.contains('pc-sheet')) applyTooltips(app.element, on)
+    const classes = app.rendered ? app.element?.classList : null
+    if (classes?.contains('pc-sheet') || classes?.contains('pc-npc-sheet')) applyTooltips(app.element, on)
   }
 }

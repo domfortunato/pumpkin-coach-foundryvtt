@@ -129,18 +129,21 @@ def comment_marks():
 
 
 def scissors_cut(lines):
-    """Where a commit message file's text ends: at git's scissors line, its own comment mark then the
-    dashes, only when what follows it is `commit -v`'s diff (the first line after it that is no comment
-    starts it), or nothing but comments. With `-m` or `-F` git keeps every line below such a line, so
-    there it is read past (Foundry review #11: the text below one went unread into the commit)."""
+    """Where a commit message file's text ends for the check: at the first line of `commit -v`'s diff
+    (`diff --git`), when git's scissors line (its own comment mark, then the dashes) stands before it
+    with nothing but comment lines between them. The scissors line and those comments are read, and a
+    message that ends in comments is read whole: with `-m` or `-F` git keeps every line below such a
+    line (Foundry review #11: the text below one went unread into the commit; review #12: so did the
+    comment lines after one). What a crafted `-F` message keeps below such a diff line is read where
+    the push hook reads each commit's message as git stored it."""
     marks = tuple(comment_marks())
     for i, line in enumerate(lines):
         m = SCISSORS.match(line)
         if not m or m.group(1) not in marks:
             continue
-        rest = next((x for x in lines[i + 1:] if not x.startswith(marks)), None)
-        if rest is None or rest.startswith('diff --git '):
-            return i
+        j = next((k for k in range(i + 1, len(lines)) if not lines[k].startswith(marks)), None)
+        if j is not None and lines[j].startswith('diff --git '):
+            return j
     return len(lines)
 
 

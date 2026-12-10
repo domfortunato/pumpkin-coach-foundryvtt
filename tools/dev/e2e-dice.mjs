@@ -166,6 +166,22 @@ try {
     return { value: a.system.pluck.value, max: a.system.pluck.max }
   }, id)
   p.check(gmHeld.value === 3 && gmHeld.max === 3, "locked, the GM's write of 5 is held at her ceiling of 3", gmHeld)
+  // Through a data operator too (Foundry review #12): core's _replace around her Pluck, and a
+  // ForcedReplacement made with new around her whole system data, are held alike, the rest of her kept.
+  const opHeld = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    const { ForcedReplacement } = foundry.data.operators
+    await a.update({ system: { pluck: ForcedReplacement.create({ value: 5, max: 5 }) } })
+    const replaced = { value: a.system.pluck.value, max: a.system.pluck.max }
+    const whole = foundry.utils.deepClone(a._source.system)
+    const level = whole.level.value
+    const hp = whole.hp.max
+    whole.pluck = { value: 5, max: 5 }
+    await a.update({ system: new ForcedReplacement(whole) })
+    return { replaced, forced: { value: a.system.pluck.value, max: a.system.pluck.max }, kept: a.system.level.value === level && a.system.hp.max === hp }
+  }, id)
+  p.check(opHeld.replaced.value === 3 && opHeld.replaced.max === 3 && opHeld.forced.value === 3 && opHeld.forced.max === 3 && opHeld.kept,
+    "and written through core's _replace, or with her whole system data replaced, it is held at 3 too, the rest of her kept", opHeld)
   // The Pluck Points setting off: no Pluck on her sheet, the GM's included; her Pluck is kept, and on again it is back.
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
   const pluckOff = await until(page, (id) => !document.querySelector('.pc-sheet .pc-pluck') && document.querySelector('.pc-sheet .pc-heart-dice') ? { value: game.actors.get(id).system.pluck.value } : null, id, { timeout: 8000 })
@@ -1157,7 +1173,7 @@ try {
       const ask = await readAsk(page)
       await page.locator(`${askWindow} button[data-action="cancel"]`).first().click()
       await until(page, (sel) => (document.querySelector(sel) ? null : true), askWindow, { timeout: 5000 }).catch(() => null)
-      await page.waitForTimeout(500)
+      await page.waitForTimeout(scaled(500))
       return page.evaluate(({ before, failed, ids, ticked, ask }) => ({
         ask,
         newCards: game.messages.contents.filter(m => !before.includes(m.id)).length,

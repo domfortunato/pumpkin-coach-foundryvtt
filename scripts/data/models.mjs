@@ -18,6 +18,16 @@ import { markTab } from '../tab-mark.mjs'
 import { fellToZero } from '../sheet/damage-rules.mjs'
 import { MAX_PLUCK, pluckOf, pluckOpen, pluckPlan } from '../sheet/pluck.mjs'
 
+/**
+ * A change's value as sent: a data operator (core's `_replace`, a ForcedReplacement made with `new`)
+ * keeps it under a symbol that a property read cannot see, so a guard reading `system.level` through
+ * one saw nothing (Foundry review #12). Anything else is given back as it is.
+ */
+const sentValue = v => {
+  const Op = foundry.data.operators?.DataFieldOperator
+  return Op && v instanceof Op ? Op.get(v) : v
+}
+
 const fields = foundry.data.fields
 
 const str = (initial = '') => new fields.StringField({ required: true, blank: true, initial })
@@ -104,7 +114,9 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    * Her level as she is made, on the creating client (chargen/level-fields.mjs startLevelData;
    * docs/design.md, Levelling up): the Game Master's starting level (the `start-level` setting), the
    * levels above 1 pending; a player's always takes it, a Game Master's keeps a level above 1 that her
-   * data names (a copy, an import). No raise card: her creation card tells her.
+   * data names (a copy, an import). No raise card: her creation card tells her. Her Pluck as a change
+   * from none is held (#holdPluck): a player's, from 0, by the lock as any change is; a Game Master's
+   * keeps what her data names, as her level does (Foundry review #12: a creation was not held at all).
    */
   async _preCreate (data, options, user) {
     if ((await super._preCreate(data, options, user)) === false) return false
@@ -119,6 +131,12 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
     const changes = {}
     if (value !== this.level?.value) changes['system.level.value'] = value
     if (pending.length || state.pending?.length) changes[`flags.${FLAG_SCOPE}.levelUp.pending`] = pending
+    const sent = foundry.utils.getProperty(data, 'system.pluck')
+    if (!user?.isGM && sent && typeof sent === 'object') {
+      const plan = pluckPlan({ stored: { value: 0, max: 0 }, sent, open: pluckOpen() }) ?? { value: 0, max: 0 }
+      if (plan.value !== this.pluck?.value) changes['system.pluck.value'] = plan.value
+      if (plan.max !== this.pluck?.max) changes['system.pluck.max'] = plan.max
+    }
     if (Object.keys(changes).length) this.parent.updateSource(changes)
     return undefined
   }
@@ -130,19 +148,27 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    */
   async _preUpdate (changes, options, user) {
     if ((await super._preUpdate(changes, options, user)) === false) return false
-    this.#markFall(changes, options)
-    this.#holdPluck(changes, options, user)
-    const to = foundry.utils.getProperty(changes, 'system.level.value')
+    // The system data as sent, read through an operator around it or around its parts (sentValue). Sent
+    // whole (an operator around it all), a part taken out would be reset, not kept: the stored one is
+    // put back instead.
+    const sys = sentValue(changes.system)
+    if (!sys || typeof sys !== 'object') return undefined
+    const whole = sys !== changes.system
+    this.#markFall(changes, sys, options)
+    this.#holdPluck(sys, options, user, whole)
+    const level = sentValue(sys.level)
+    const to = level && typeof level === 'object' ? level.value : undefined
     if (to === undefined) return undefined
     const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
     const state = this.parent?.getFlag?.(FLAG_SCOPE, 'levelUp') ?? {}
     const change = levelChange({ from: this.level?.value, to, isGM, pending: state.pending, done: state.done })
     if (!change.allowed) {
-      delete changes.system.level
+      if (whole) sys.level = foundry.utils.deepClone(this._source.level)
+      else delete sys.level
       if (user?.id === game.user?.id) ui.notifications?.warn('PUMPKINCOACH.Level.GMOnly', { localize: true })
       return undefined
     }
-    foundry.utils.setProperty(changes, 'system.level.value', change.value)
+    sys.level = { ...level, value: change.value }
     foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.levelUp.pending`, change.pending)
     // The raise's card is posted once the update lands, by this very tab alone (main.mjs, updateActor),
     // and only when it opened a level. Options are shared by every document of a batch: keyed by actor.
@@ -163,13 +189,14 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    * pluckPlan; the user's pick, 2026-12-10). `pcPluckReset`, sent by a GM's unlock alone
    * (dashboard/party.mjs togglePluck), writes both numbers as sent.
    */
-  #holdPluck (changes, options, user) {
-    const sent = changes.system?.pluck
+  #holdPluck (sys, options, user, whole = false) {
+    const sent = sentValue(sys.pluck)
     if (!sent || typeof sent !== 'object') return
     const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
     const plan = pluckPlan({ stored: pluckOf(this), sent, open: pluckOpen(), reset: Boolean(options?.pcPluckReset) && isGM })
-    if (plan) changes.system.pluck = plan
-    else delete changes.system.pluck
+    if (plan) sys.pluck = plan
+    else if (whole) sys.pluck = pluckOf(this)
+    else delete sys.pluck
   }
 
   /**
@@ -184,10 +211,10 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    * her from 0): the flag is put back from the record as any other value is (Foundry review #8: such
    * an Undo owed a new roll and posted a new prompt for a fall that never happened).
    */
-  #markFall (changes, options) {
+  #markFall (changes, sys, options) {
     const id = this.parent?.id
     if (!id || options?.pcNoWound || options?.pcUndo) return
-    if (!fellToZero(this.hp?.value, foundry.utils.getProperty(changes, 'system.hp.value'))) return
+    if (!fellToZero(this.hp?.value, sentValue(sys.hp)?.value)) return
     if (!game.settings.get(SYSTEM_ID, SETTINGS.damage)) return
     foundry.utils.setProperty(changes, `flags.${FLAG_SCOPE}.wound.pending`, true)
     if (options.pcWoundQuiet) return

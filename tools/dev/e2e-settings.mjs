@@ -13,25 +13,29 @@
 // Each window is opened as core's button opens it (`new type()`, the launcher), and is one window: a
 // second click brings it forward with the rows changed in it kept. Save through the real form writes,
 // closes and shows again; values switched on are written first; Reset Defaults puts the form back and
-// writes nothing; a sub-option greys while its master is unticked. Every setting the probe changes is
-// put back. Every wait before a read is an until on what it reads (Foundry review #10).
+// writes nothing; a sub-option greys while its master is unticked. With the dashboard switched off, its
+// four settings are rows of their windows, greyed while their master is off (Foundry review #12). Every
+// setting the probe changes is put back. Every wait before a read is an until on what it reads (Foundry review #10).
 import { forceSetting, probe, systemScript } from './lib.mjs'
 
 const p = probe('dev:settings', { watchdogMs: 300000 })
 try {
   const page = await p.gmPage()
   const settingsUrl = systemScript('settings.mjs')
+  const menusUrl = systemScript('settings-menus.mjs')
 
   /* ---- The registry against SETTING_GROUPS ---- */
-  const r = await page.evaluate(async (url) => {
+  await forceSetting(p, page, 'dashboard', true)
+  const r = await page.evaluate(async ({ url, menusUrl }) => {
     const { DASHBOARD_SETTINGS, SETTING_GROUPS } = await import(url)
+    const { groupKeys } = await import(menusUrl)
     const NS = 'pumpkin-coach'
     const mine = [...game.settings.settings.values()].filter(s => s.namespace === NS)
-    const grouped = SETTING_GROUPS.flatMap(g => g.keys)
+    const grouped = SETTING_GROUPS.flatMap(groupKeys)
     const placed = [...grouped, ...DASHBOARD_SETTINGS]
     const perPerson = ['sheet-tooltips', 'sheet-popout', 'sheet-rail']
     return {
-      groups: SETTING_GROUPS.map(g => ({ id: g.id, keys: g.keys })),
+      groups: SETTING_GROUPS.map(g => ({ id: g.id, keys: groupKeys(g) })),
       grouped,
       duplicates: grouped.filter((k, i) => grouped.indexOf(k) !== i),
       phantoms: grouped.filter(k => !game.settings.settings.has(`${NS}.${k}`)),
@@ -45,7 +49,7 @@ try {
       menus: [...game.settings.menus.keys()].filter(k => k.startsWith(`${NS}.`)).map(k => k.slice(NS.length + 1)),
       restricted: SETTING_GROUPS.every(g => game.settings.menus.get(`${NS}.${g.id}`)?.restricted === true)
     }
-  }, settingsUrl)
+  }, { url: settingsUrl, menusUrl })
   p.check(r.groups.length === 5 && r.groups[0].id === 'character-creation', 'five groups, Character Creation first', r.groups.map(g => g.id))
   p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
@@ -121,8 +125,9 @@ try {
   p.check(ui.control && Object.values(ui.control).every(Boolean), 'control: without the index the same search hides every button', ui.control)
 
   /* ---- Every window: its rows, hints, rules, pickers and buttons ---- */
-  const apps = await page.evaluate(async (url) => {
+  const apps = await page.evaluate(async ({ url, menusUrl }) => {
     const { SETTING_GROUPS } = await import(url)
+    const { groupKeys } = await import(menusUrl)
     const NS = 'pumpkin-coach'
     // Opened as core's button opens it (`new type()` rendered: the launcher), then the group's one
     // window once it is drawn with its rows.
@@ -137,7 +142,7 @@ try {
     const out = []
     for (const g of SETTING_GROUPS) {
       const menu = game.settings.menus.get(`${NS}.${g.id}`)
-      const rec = { id: g.id, keys: g.keys, registered: Boolean(menu) }
+      const rec = { id: g.id, keys: groupKeys(g), registered: Boolean(menu) }
       if (!menu) {
         out.push(rec)
         continue
@@ -152,7 +157,7 @@ try {
       rec.title = app.title
       rec.expectedTitle = game.i18n.localize(g.title)
       rec.rendered = [...root.querySelectorAll(`.pc-settings-rows [name^="${NS}."]`)].map(i => i.name.slice(NS.length + 1))
-      rec.hints = g.keys.map(k => {
+      rec.hints = rec.keys.map(k => {
         const hint = root.querySelector(`[name="${NS}.${k}"]`)?.closest('.form-group')?.querySelector('.hint')
         return { key: k, shown: Boolean(hint) && getComputedStyle(hint).display !== 'none' && Boolean(hint.textContent.trim()), expected: Boolean(game.settings.settings.get(`${NS}.${k}`)?.hint) }
       })
@@ -166,7 +171,7 @@ try {
       out.push(rec)
     }
     return { groups: out, coreReset: game.i18n.localize('SETTINGS.Reset') }
-  }, settingsUrl)
+  }, { url: settingsUrl, menusUrl })
   for (const g of apps.groups) {
     if (!p.check(g.registered, `the "${g.id}" submenu is registered`)) continue
     if (!p.check(g.opened, `the "${g.id}" button opens its window`)) continue
@@ -300,6 +305,65 @@ try {
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
   p.check(reset.marketRow && reset.noShopRow, 'the Items and Sharing window has the marketplace and no row for Players may shop, which is on the Party page', { market: reset.marketRow, noShop: reset.noShopRow })
+
+  /* ---- The dashboard switched off: its settings come back as rows of their windows ---- */
+  // With the dashboard off nothing else shows them (Foundry review #12): Character Creation draws the
+  // CharGen page's three under Create a Princess, Items and Sharing draws Players may shop under the
+  // marketplace, each greyed while its master is off; switched on again, the rows go.
+  await forceSetting(p, page, 'market', false)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', false))
+  const off = await page.evaluate(async () => {
+    const NS = 'pumpkin-coach'
+    const openMenu = async (id) => {
+      const Launcher = game.settings.menus.get(`${NS}.${id}`).type
+      await new Launcher().render(true)
+      return globalThis.__pcUntil(() => {
+        const app = foundry.applications.instances.get(`pc-settings-${id}`)
+        return app?.rendered && app.element.querySelector('.pc-settings-rows') ? app : null
+      }, 6000)
+    }
+    const rowsOf = app => [...app.element.querySelectorAll(`.pc-settings-rows [name^="${NS}."]`)].map(i => i.name.slice(NS.length + 1))
+    const greyed = (app, key) => {
+      const input = app.element.querySelector(`[name="${NS}.${key}"]`)
+      return Boolean(input?.disabled && input.closest('.form-group')?.classList.contains('pc-setting-disabled'))
+    }
+    const out = {}
+    const creation = await openMenu('character-creation')
+    try {
+      out.creation = rowsOf(creation)
+      const create = creation.element.querySelector(`[name="${NS}.chargen"]`)
+      const sub = ['player-chargen', 'one-shot', 'start-level']
+      create.checked = false
+      create.dispatchEvent(new Event('change', { bubbles: true }))
+      out.creationGreyed = sub.every(k => greyed(creation, k))
+      create.checked = true
+      create.dispatchEvent(new Event('change', { bubbles: true }))
+      out.creationLive = sub.every(k => !greyed(creation, k))
+    } finally {
+      await creation?.close()
+    }
+    const items = await openMenu('items-sharing')
+    try {
+      out.items = rowsOf(items)
+      out.shopGreyed = greyed(items, 'player-market')
+    } finally {
+      await items?.close()
+    }
+    await game.settings.set(NS, 'dashboard', true)
+    const back = await openMenu('character-creation')
+    try {
+      out.backOn = rowsOf(back)
+    } finally {
+      await back?.close()
+    }
+    return out
+  })
+  p.check(JSON.stringify(off.creation) === JSON.stringify(['chargen', 'player-chargen', 'one-shot', 'start-level', 'portrait-folder', 'virtue-dice', 'virtue-reroll']),
+    "with the dashboard off, the Character Creation window draws players' creation, One-Shot Character Mode and the starting level under Create a Princess", off.creation)
+  p.check(off.creationGreyed && off.creationLive, 'those three grey while Create a Princess is unticked, and come back as it is ticked', { greyed: off.creationGreyed, live: off.creationLive })
+  p.check(JSON.stringify(off.items) === JSON.stringify(['market', 'player-market', 'give', 'piles']) && off.shopGreyed,
+    'and the Items and Sharing window draws Players may shop under the marketplace, greyed while the marketplace is off', { rows: off.items, greyed: off.shopGreyed })
+  p.check(JSON.stringify(off.backOn) === JSON.stringify(['chargen', 'portrait-folder', 'virtue-dice', 'virtue-reroll']), 'with the dashboard on again, the rows go back to the dashboard', off.backOn)
   // Make sure a Character Creation window the probe opened is gone before the settings are put back.
   await page.evaluate(() => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith('pc-settings-')) app.close() })
 } catch (err) {

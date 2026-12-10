@@ -47,11 +47,11 @@
   <div class="pc-npc-gift">
     <div class="pc-npc-list-top"><span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.GiftDice"}}{{#if magic.count}}<span class="pc-dice-count pc-npc-count">{{magic.count}}</span>{{/if}}</span></div>
     <div class="pc-npc-gift-row">
-      {{#if magic.gm}}<label class="pc-doc-field pc-npc-given" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.GivenTip'}}"><span>{{localize "PUMPKINCOACH.Npc.Given"}}</span><input type="number" name="system.giftDiceGiven" value="{{magic.given}}" min="0" max="{{magic.max}}" step="1"></label>{{/if}}
+      {{#if magic.gm}}<label class="pc-doc-field pc-npc-given" data-pc-tip="npcGiven" data-pc-tip-text="{{localize 'PUMPKINCOACH.Npc.GivenTip'}}"><span>{{localize "PUMPKINCOACH.Npc.Given"}}</span><input type="number" name="system.giftDiceGiven" value="{{magic.given}}" min="0" max="{{magic.max}}" step="1"></label>{{/if}}
       <div class="pc-npc-gift-dice">
         {{#each magic.dice}}
         {{#if extra}}<span class="pc-extra-die">{{/if}}
-        <label class="pc-npc-die pc-face-die" data-tooltip-text="{{tip}}"><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"><span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span><span class="pc-npc-die-label">{{label}}{{#if locked}} <i class="fa-solid fa-lock" inert></i>{{/if}}</span></label>
+        <label class="pc-npc-die pc-face-die" data-pc-tip="{{tip}}"{{#if tipText}} data-pc-tip-text="{{tipText}}"{{/if}}><input type="checkbox" name="system.giftDice.{{key}}"{{#if checked}} checked{{/if}} aria-label="{{localize 'PUMPKINCOACH.Npc.DieSpent' die=label}}"><span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span><span class="pc-npc-die-label">{{label}}{{#if locked}} <i class="fa-solid fa-lock" inert></i>{{/if}}</span></label>
         {{#if take}}<button type="button" class="pc-extra-grant pc-extra-on" data-action="extraToggle" aria-label="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.ExtraTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}
         {{#if extra}}</span>{{/if}}
         {{else}}

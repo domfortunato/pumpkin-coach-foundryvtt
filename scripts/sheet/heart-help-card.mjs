@@ -110,8 +110,14 @@ export const addHeartDie = async message => {
   }
   const helper = await askHelper(candidates, roller)
   if (!helper) return null
+  // Read again after the asking window: another help may have put the card up again meanwhile (the
+  // old one gone), settled the test, or spent that Princess's die. Said, not silent (Foundry review #12:
+  // Roll it! did nothing at all).
   const latest = testOf(game.messages.get(message.id))
-  if (!latest || !helpedOutcome(latest).canHelp || !candidatesFor(latest).some(a => a.id === helper.id)) return null
+  if (!latest || !helpedOutcome(latest).canHelp || !candidatesFor(latest).some(a => a.id === helper.id)) {
+    ui.notifications.warn('PUMPKINCOACH.HeartHelp.Changed', { localize: true })
+    return null
+  }
   // Who will write the help, and whether this user may ask them, are known before the die is rolled:
   // a help nobody can write costs no Heart Die (review #5).
   const writer = writerOf(message)
@@ -179,6 +185,22 @@ const helpDamage = async (message, data) => {
   } catch (err) {
     console.error('Pumpkin Coach | the damage of a helped attack could not be rolled', err)
     return null
+  }
+}
+
+/**
+ * The damage roll a help has made, thrown by Dice So Nice for those who may see the card (its public
+ * API: shown to every such client, the card's whisper and blind kept), since the repost skips its
+ * dice. Without Dice So Nice, nothing to throw: the card's sound is the roll's. A dice module's
+ * failure never holds the help up.
+ */
+const throwDamage = async (damage, posted) => {
+  if (typeof game.dice3d?.showForRoll !== 'function') return
+  try {
+    const whisper = posted.whisper?.length ? posted.whisper : null
+    await game.dice3d.showForRoll(damage, posted.author ?? game.user, true, whisper, Boolean(posted.blind), posted.id, posted.speaker)
+  } catch (err) {
+    console.warn('Pumpkin Coach | the damage of a helped attack could not be thrown', err)
   }
 }
 
@@ -263,22 +285,27 @@ const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => 
   const source = message.toObject()
   // Dice So Nice throws the dice of any roll message made unless told to skip it (its own flag): the
   // d20 was thrown when the test was rolled, and is not thrown again on every client (Foundry review #8).
+  // A damage roll a help has just made is new, so it is thrown on its own below, and its sound played.
   const flags = foundry.utils.mergeObject(source.flags ?? {}, {
     [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered, ...(damage ? { damage: damage.total } : {}) } },
     'dice-so-nice': { skip: true }
   }, { inplace: false })
-  // The same author, speaker, roll and visibility; no sound, since nothing new was rolled. The sound
-  // is set to none, not left out: core gives a roll message without one the dice sound (review #5).
+  // The same author, speaker, roll and visibility; no sound, since nothing new was rolled, unless a help
+  // made the hit and its damage was rolled (Foundry review #12: that roll was neither thrown nor heard).
+  // The sound is set to none, not left out: core gives a roll message without one the dice sound
+  // (review #5); with Dice So Nice, its own throw sounds the damage instead.
   // Recorded in no Undo this client has open (`pcUndo`, chat/undo.mjs): the repost is written for whoever
   // helped, often over a query, and is no part of this user's own action (Foundry review #10); the card
   // keeps the test's own record, copied with it.
   const data = foundry.utils.deepClone(source)
   for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
   if (damage) data.rolls = [...(data.rolls ?? []).slice(0, 1), JSON.stringify(damage.toJSON())]
-  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags }, { pcUndo: true })
+  const sound = damage && !game.dice3d ? CONFIG.sounds.dice : null
+  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound, flavor, flags }, { pcUndo: true })
   if (!posted) return { refusal: 'notYours' }
   reposted.set(message.id, posted.id)
   await message.delete()
+  if (damage) await throwDamage(damage, posted)
   return { ok: true, messageId: posted.id }
 })
 

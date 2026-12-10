@@ -64,14 +64,17 @@ const markRows = html => {
 /**
  * The stars at every Actors directory render. When a player is renamed, changes role or goes, a GM's
  * directory is drawn again, and every client's open Princess sheets take their title bar again
- * (sheet/princess-sheet.mjs title). Called once, at init.
+ * (sheet/princess-sheet.mjs title): the title alone, as core's frame sets it, with no render, and only
+ * on a Princess sheet (`pc-sheet`; Foundry review #12: every window of a Princess, Configure Ownership
+ * among them, was drawn again whole, a form being typed in too). Called once, at init.
  */
 export const registerOwnedStars = () => {
   Hooks.on('renderActorDirectory', (_app, html) => markRows(html))
   const redraw = () => {
     if (game.user?.isGM) ui.actors?.render()
     for (const app of foundry.applications.instances.values()) {
-      if (app.rendered && app.hasFrame && app.document?.documentName === 'Actor' && app.document.type === 'character') app.render({ window: { title: app.title } })
+      if (!app.rendered || !app.hasFrame || !app.element?.classList.contains('pc-sheet') || !app.window?.title) continue
+      app.window.title.innerText = String(app.title ?? '').replace(/\s+/g, ' ').trim()
     }
   }
   Hooks.on('updateUser', (_user, changed) => { if ('name' in changed || 'role' in changed) redraw() })

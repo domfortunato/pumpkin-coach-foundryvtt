@@ -1,6 +1,6 @@
 // Where the Party page's Place button puts tokens (dashboard/cluster.mjs; Air Bladder's encounter cluster).
 import { expect, test } from 'vitest'
-import { CLUSTER_OFFSETS, clusterOffset, cornerAnchor, cornerOffset, freeCells, overlapsToken, toPlace } from '../../scripts/dashboard/cluster.mjs'
+import { CLUSTER_OFFSETS, clusterOffset, cornerAnchor, cornerOffset, freeCells, insideRect, overlapsToken, toPlace } from '../../scripts/dashboard/cluster.mjs'
 
 test('the cluster opens with the sixteen cells, the middle first, then every cell of the outer rings once', () => {
   for (const [n, cell] of CLUSTER_OFFSETS.entries()) expect(clusterOffset(n)).toEqual(cell)
@@ -50,6 +50,34 @@ test("the corner's first token stands with its top right at the view's corner, h
   expect(cornerAnchor({ corner: { x: 4000, y: -300 }, size, rect })).toEqual({ x: 2400, y: 400 })
   // A view far left of and below the scene (panned off it): its bottom-left cell, never outside.
   expect(cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect })).toEqual({ x: 500, y: 1800 })
+})
+
+// Foundry review #12: only the first token was held inside, and the party could grow off the scene.
+test("the corner is held far enough from the scene's left and bottom edges for the whole party", () => {
+  const rect = { x: 500, y: 400, width: 2000, height: 1500 }
+  const size = 100
+  // Five tokens fill rings 0 to 2 at most (nine cells): two cells of room to the left, three rows down.
+  expect(cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect, count: 5 })).toEqual({ x: 700, y: 1600 })
+  expect(cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect, count: 9 })).toEqual({ x: 700, y: 1600 })
+  expect(cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect, count: 10 })).toEqual({ x: 800, y: 1500 })
+  // A corner with room already is where it was.
+  expect(cornerAnchor({ corner: { x: 1830, y: 650 }, size, rect, count: 9 })).toEqual({ x: 1730, y: 749 })
+  // Every cell of those rings, from the held corner, inside the scene.
+  const at = cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect, count: 9 })
+  const cells = freeCells(9, () => false, 2000, cornerOffset)
+  expect(cells.every(([dx, dy]) => insideRect({ x: at.x + dx * size, y: at.y + dy * size }, size, rect))).toBe(true)
+  // A scene narrower and shorter than the party: held at its right and top edges, never past them.
+  const small = { x: 0, y: 0, width: 200, height: 200 }
+  expect(cornerAnchor({ corner: { x: 5000, y: -50 }, size, rect: small, count: 16 })).toEqual({ x: 100, y: 0 })
+})
+
+test('a square is inside the scene only when it lies wholly within it', () => {
+  const rect = { x: 500, y: 400, width: 2000, height: 1500 }
+  expect(insideRect({ x: 500, y: 400 }, 100, rect)).toBe(true)
+  expect(insideRect({ x: 2400, y: 1800 }, 100, rect)).toBe(true)
+  expect(insideRect({ x: 2401, y: 1800 }, 100, rect)).toBe(false)
+  expect(insideRect({ x: 499, y: 400 }, 100, rect)).toBe(false)
+  expect(insideRect({ x: 500, y: 1801 }, 100, rect)).toBe(false)
 })
 
 // A gridless scene has no cells: a square is taken when it overlaps a token (Foundry review #10).

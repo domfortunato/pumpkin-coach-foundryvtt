@@ -373,13 +373,24 @@ export const watchWithin = (page, { notice: { type = 'warning', key, data = {} }
  * speaker, such as the dashboard's damage roll, carries the tag only in what it is from; a combat, which
  * has no name, when a combatant carries it). Combats go before the actors and scenes they hold, folders
  * after what was in them (Foundry review #10: the folders, tables, macro and combats were left to each
- * probe's own cleanup, which a probe that died never ran). Returns how many went.
+ * probe's own cleanup, which a probe that died never ran). An actor in a probe's folder goes too, with
+ * its cards (Foundry review #12: a Princess rolled whole carries a rolled name, not the tag, and one
+ * whose cleanup was not yet registered when the probe died was left behind, out of its swept folder).
+ * Returns how many went.
  */
 export async function sweep (page) {
   return page.evaluate(async (tag) => {
     let n = 0
     const named = (d) => d.name?.includes(tag) || d.speaker?.alias?.includes(tag) || String(d.flavor ?? '').includes(tag)
     const mine = (d) => (d.documentName === 'Combat' ? d.combatants.some(named) : named(d))
+    const filed = game.actors.filter(a => !named(a) && a.folder?.name?.includes(tag)).map(a => a.id)
+    if (filed.length) {
+      const held = new Set(filed)
+      const cards = game.messages.filter(m => held.has(m.speaker?.actor) || held.has(m.getFlag('pumpkin-coach', 'chargen')?.actorId)).map(m => m.id)
+      if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
+      await foundry.documents.Actor.deleteDocuments(filed)
+      n += cards.length + filed.length
+    }
     for (const coll of [game.messages, game.combats, game.actors, game.items, game.scenes, game.tables, game.macros, game.folders, game.users]) {
       // A user still shown as connected is left for a later sweep: Foundry 14.371 keeps a user deleted while
       // connected in its active-user list until it restarts, and every /join after that throws.

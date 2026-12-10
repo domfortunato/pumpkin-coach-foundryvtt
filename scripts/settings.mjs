@@ -30,10 +30,18 @@ import { indexSettingMenus, registerSettingMenus } from './settings-menus.mjs'
 import { openActorsForPlayer } from './dashboard/party-tools.mjs'
 
 /**
+ * The dashboard's settings among a group's rows, while the dashboard is switched off and nothing else
+ * shows them (Foundry review #12: with it off they had no control anywhere); with it on, none.
+ */
+const whileNoDashboard = keys => (dashboardEnabled() ? [] : keys)
+
+/**
  * The submenus of Configure Settings, in the order of their buttons, each with its settings in the
  * order of their rows (settings-menus.mjs SettingGroup; Air Bladder's SETTING_GROUPS). Every world
- * setting the Game Master configures is in exactly one group (dev:settings checks it); the records
- * kept by the system and each user's own preferences are in none.
+ * setting the Game Master configures is in exactly one group or on the dashboard (DASHBOARD_SETTINGS;
+ * dev:settings checks it); the records kept by the system and each user's own preferences are in none.
+ * The dashboard's settings are rows of the group they belong to while the dashboard is off, under
+ * their master as sub-options, greyed while it is off as their dashboard controls are.
  */
 export const SETTING_GROUPS = [
   {
@@ -42,7 +50,8 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.creation.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.creation.Hint',
     icon: 'fa-solid fa-wand-magic-sparkles',
-    keys: [SETTINGS.chargen, SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll]
+    keys: () => [SETTINGS.chargen, ...whileNoDashboard([SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel]), SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
+    subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel] }
   },
   {
     id: 'rulebooks',
@@ -66,7 +75,8 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.items.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.items.Hint',
     icon: 'fa-solid fa-store',
-    keys: [SETTINGS.market, SETTINGS.give, SETTINGS.piles]
+    keys: () => [SETTINGS.market, ...whileNoDashboard([SETTINGS.playerMarket]), SETTINGS.give, SETTINGS.piles],
+    subOptions: { master: SETTINGS.market, keys: [SETTINGS.playerMarket] }
   },
   {
     id: 'gm-tools',
@@ -79,10 +89,11 @@ export const SETTING_GROUPS = [
 ]
 
 /**
- * The world settings the Game Master sets on the dashboard, so in no group; dev:settings counts them as
- * placed: the CharGen page's three (dashboard/chargen-page.mjs; the user's ask, 2026-12-09: in the
- * dashboard, not hidden in the settings), and the Party page's Players may shop (dashboard/party.mjs
- * togglePlayerMarket; the user's ask, 2026-12-10, on the Party page only).
+ * The world settings the Game Master sets on the dashboard, so in no group while it is on; dev:settings
+ * counts them as placed: the CharGen page's three (dashboard/chargen-page.mjs; the user's ask,
+ * 2026-12-09: in the dashboard, not hidden in the settings), and the Party page's Players may shop
+ * (dashboard/party.mjs togglePlayerMarket; the user's ask, 2026-12-10, on the Party page only). With
+ * the dashboard off they are rows of their groups (whileNoDashboard).
  */
 export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.playerMarket]
 

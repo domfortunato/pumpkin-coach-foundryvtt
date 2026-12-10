@@ -61,7 +61,7 @@ try {
 
   const before = await markMessages(page)
   await win.locator('button[data-action="rollSave"]').click()
-  await page.locator('.application.pc-dialog button[data-action="normal"]').last().waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('.application.pc-dialog button[data-action="normal"]').last().waitFor({ state: 'visible', timeout: scaled(10000) })
   // Its dialog opens with "Testing SAVE against 13:" in bold, as a Virtue test's (the user's ask, 2026-12-10).
   const saveLead = await page.evaluate(() => {
     const strong = [...document.querySelectorAll('.application.pc-dialog .dialog-content > .pc-callout > span > strong')].pop()
@@ -567,6 +567,21 @@ try {
     return count === want ? { count } : null
   }, cook.id, { timeout: 8000 }).catch(() => null)
   p.check(Boolean(count3), "with three given and one ticked, the NPC's Gift Dice heading counts 2 available, 1 spent", count3)
+  // Each die's tip says what a click does, as on her sheet, and this user's Tooltips on the Princess
+  // sheet preference takes them off and puts them back (Foundry review #12: the NPC's ignored it).
+  const npcTips = (want) => until(page, ({ id, want }) => {
+    const tip = k => document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.${k}"]`)?.closest('label')?.dataset.tooltipText ?? null
+    const L = k => game.i18n.localize(`PUMPKINCOACH.Tip.${k}`)
+    const now = { spent: tip('gift3'), free: tip('gift1') }
+    const ok = want ? now.spent === L('dieSpent') && now.free === L('dieAvailable') : now.spent === null && now.free === null
+    return ok ? now : null
+  }, { id: cook.id, want }, { timeout: 8000 }).catch(() => null)
+  const tipsOn = await npcTips(true)
+  await forceSetting(p, page, 'sheet-tooltips', false)
+  const tipsOff = await npcTips(false)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'sheet-tooltips', true))
+  const tipsBack = await npcTips(true)
+  p.check(Boolean(tipsOn && tipsOff && tipsBack), "the NPC's dice tip what a click does, and the tooltip preference turned off takes the tips away, turned on puts them back", { on: Boolean(tipsOn), off: Boolean(tipsOff), back: Boolean(tipsBack) })
   await giveBy(2)
   const lowered = await until(page, (id) => { const a = game.actors.get(id); return a.system.giftDiceGiven === 2 ? { gift3: a._source.system.giftDice.gift3 } : null }, cook.id, { timeout: 10000 })
   p.check(Boolean(ticked3) && lowered?.gift3 === false, 'lowered from 3 to 2, the third die ticked goes unticked with it', { ticked3, lowered })
