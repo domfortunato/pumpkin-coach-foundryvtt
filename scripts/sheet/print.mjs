@@ -115,14 +115,15 @@ const measurer = el => {
 
 /**
  * Fit a name to its box on two lines at most (print-layout.mjs nameFit; the user, 2026-12-10): one line
- * when it fits, else two broken after `joiner`, stepped down only when a line is still too wide. A
- * joiner that is no word (page 2's " · ") is left off the end, or the start, of a line it breaks.
+ * when it fits, else two, broken after `joiner` or before `lead` (the name form's joining words, which
+ * start a line and never end one), stepped down only when a line is still too wide. A joiner that is
+ * no word (page 2's " · ") is left off the end, or the start, of a line it breaks.
  */
-const fitName = (el, fit, joiner) => {
+const fitName = (el, fit, { joiner = null, lead = null } = {}) => {
   if (!el) return null
   const m = measurer(el)
   try {
-    const out = nameFit(el.textContent, m.at, el.clientWidth, { ...fit, joiner })
+    const out = nameFit(el.textContent, m.at, el.clientWidth, { ...fit, joiner, lead })
     const mark = joiner?.trim()
     const bare = mark && !/\p{L}/u.test(mark)
     const trim = l => {
@@ -161,8 +162,9 @@ export const buildPrintPage = async (win, actor) => {
   const doc = win.document
   await Promise.race([Promise.all([loaded, loadFaces(doc, actor.name), doc.fonts?.ready ?? Promise.resolve()]), settle])
   doc.documentElement.dataset.faces = String(facesIn(doc))
-  fitName(doc.querySelector('h1'), NAME_FIT, realmJoiner(L('PUMPKINCOACH.Chargen.NameForm')))
-  fitName(doc.querySelector('.head2'), HEAD2_FIT, ' · ')
+  const lead = realmJoiner(L('PUMPKINCOACH.Chargen.NameForm'))
+  fitName(doc.querySelector('h1'), NAME_FIT, { lead })
+  fitName(doc.querySelector('.head2'), HEAD2_FIT, { joiner: ' · ', lead })
   fitLine(doc.querySelector('.who .line'), LINE_FIT)
   for (const el of doc.querySelectorAll('.virtue .vk')) fitLine(el, VIRTUE_FIT)
   fitZone(doc.querySelector('.gift'), GIFT_FIT)

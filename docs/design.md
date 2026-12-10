@@ -1451,15 +1451,17 @@ change and the content policy, which every note here assumes ("see Content polic
   has one column no wider than itself** (`grid-template-columns: minmax(0, 1fr)`): the implicit
   column grew to a long name's width and the paper cut off the page's right side. **A long name takes
   two lines** (the user, 2026-12-10: a Princess's name was cut short by its ellipsis; page 2's head too,
-  their answer): one line at 22 pt when it fits; else two, broken by the token nameplate's rule
-  (`nameLines` with the name form's `realmJoiner`, so her title and name stand over her realm), or,
-  when her title and name alone are too wide for a line, the whole balanced over two; only when
-  neither fits is the size stepped down, to 14 pt (`nameFit`, `NAME_FIT`), so a larger name wins over
-  the break at the joiner; at 14 pt the words fill two lines and the ellipsis and the clipped mark
+  their answer): one line at 22 pt when it fits; else two, broken before the name form's joining
+  words (`realmJoiner`, " of "), so her title and name stand over "of" and her realm (the user's
+  second print, the same day: "of" had ended the first line, as on a token; the nameplate's
+  `nameLines` breaks after it and stays so), or, when her title and name alone are too wide for a
+  line, the whole balanced over two (`nameLines`); the joining words are bound to the word after
+  them throughout, so no line ends in "of"; only when neither fits is the size stepped down, to 14 pt
+  (`nameFit`, `NAME_FIT`), so a larger name wins over the preferred break; at 14 pt the words fill two lines and the ellipsis and the clipped mark
   are the last resort. Two lines of 30 px, 6 px below them for the heading face's depth (it is taller
   than its line: without the room its descenders were cut, and Chrome counted the overflow, so every
-  name was marked cut), and the level line fit the head's fixed 92 px, so the page count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking at its
-  " · " (left off the line it ends or starts), its row `auto` so the sections below give up at most
+  name was marked cut), and the level line fit the head's fixed 92 px, so the page count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking first at its
+  " · " (left off the line it ends or starts), then before "of", its row `auto` so the sections below give up at most
   16 px. **The faces load before any fit**: `document.fonts.ready` could resolve before the heading
   face was even asked for, so the fit had measured the fallback serif and the wider real face ran
   past the box (the user's print); the page now asks `document.fonts.load` for both faces, within
