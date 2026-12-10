@@ -25,7 +25,8 @@ import { SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
 import { AILMENTS, GIFT_DICE, ITEM_TYPES, STORY, TRAUMA, VIRTUES, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { giftView } from './gift-view.mjs'
 import { pagesOf } from './magic-rules.mjs'
-import { FEATURE_ROWS, GIFT_FIT, LINE_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, portraitOf, splitColumns, talentParts } from './print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, HEAD2_FIT, LINE_FIT, NAME_FIT, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, nameFit, portraitOf, splitColumns, talentParts } from './print-layout.mjs'
+import { realmJoiner } from '../canvas/name-lines.mjs'
 import { giftTitle, talentsLine } from './princess-view.mjs'
 import { heartSources } from './dice-track.mjs'
 
@@ -78,11 +79,71 @@ export const printPrincess = (actor, { from } = {}) => {
   return win
 }
 
+/** The page's two faces, as the fits ask for them: the heading face at the name's size, the text face. */
+const FACES = ['22pt "PC Heading"', '9pt "PC Body"']
+
 /**
- * Write the pages into an open window and settle them: fonts and the portrait loaded (three seconds
- * at most); the name, the level line and the Virtue names fitted to their widths; the Gift and the
- * Story given as many lines as their boxes hold; page 2's curses text clamped to its share of the
- * page; then the clipped marks. Apart from printing, so a check can measure the pages.
+ * The page's faces loaded (the user's print, 2026-12-10): `document.fonts.ready` alone can answer
+ * before a face is even asked for, and a fit measured on the fallback serif let the wider heading face
+ * overflow the name's line when it came. A face that fails to load leaves the fallback, as before.
+ */
+const loadFaces = (doc, text) => Promise.all(FACES.map(font => Promise.resolve(doc.fonts?.load?.(font, text || undefined)).catch(() => null)))
+
+/** Whether both faces are in (a check reads it off the page as `data-faces`). */
+const facesIn = doc => FACES.every(font => doc.fonts?.check?.(font) ?? false)
+
+/**
+ * A hidden span in an element's face, measuring a line at a size in points (nameFit's `measureAt`),
+ * in the print page itself, so the measure is the face the paper prints. `done()` takes it away.
+ */
+const measurer = el => {
+  const doc = el.ownerDocument
+  const cs = doc.defaultView.getComputedStyle(el)
+  const span = doc.createElement('span')
+  span.style.cssText = 'position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: pre;'
+  Object.assign(span.style, { fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle, letterSpacing: cs.letterSpacing })
+  doc.body.append(span)
+  return {
+    at: (text, pt) => {
+      span.style.fontSize = `${pt}pt`
+      span.textContent = text
+      return span.getBoundingClientRect().width
+    },
+    done: () => span.remove()
+  }
+}
+
+/**
+ * Fit a name to its box on two lines at most (print-layout.mjs nameFit; the user, 2026-12-10): one line
+ * when it fits, else two broken after `joiner`, stepped down only when a line is still too wide. A
+ * joiner that is no word (page 2's " · ") is left off the end, or the start, of a line it breaks.
+ */
+const fitName = (el, fit, joiner) => {
+  if (!el) return null
+  const m = measurer(el)
+  try {
+    const out = nameFit(el.textContent, m.at, el.clientWidth, { ...fit, joiner })
+    const mark = joiner?.trim()
+    const bare = mark && !/\p{L}/u.test(mark)
+    const trim = l => {
+      const end = l.endsWith(mark) ? l.slice(0, -mark.length).trimEnd() : l
+      return end.startsWith(mark) ? end.slice(mark.length).trimStart() : end
+    }
+    el.style.fontSize = `${out.size}pt`
+    el.textContent = bare && out.lines > 1 ? out.text.split('\n').map(trim).join('\n') : out.text
+    el.classList.toggle('two', out.lines > 1)
+    return out
+  } finally {
+    m.done()
+  }
+}
+
+/**
+ * Write the pages into an open window and settle them: the faces and the portrait loaded (three
+ * seconds at most); the name, and page 2's running head, on one line or two (fitName), the level line
+ * and the Virtue names fitted to their widths; the Gift and the Story given as many lines as their
+ * boxes hold; page 2's curses text clamped to its share of the page; then the clipped marks. Apart
+ * from printing, so a check can measure the pages.
  */
 export const buildPrintPage = async (win, actor) => {
   const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, await printContext(actor))
@@ -97,9 +158,11 @@ export const buildPrintPage = async (win, actor) => {
       img.addEventListener('error', resolve, { once: true })
     })
     : Promise.resolve()
-  await Promise.race([Promise.all([loaded, win.document.fonts?.ready ?? Promise.resolve()]), settle])
   const doc = win.document
-  fitLine(doc.querySelector('h1'))
+  await Promise.race([Promise.all([loaded, loadFaces(doc, actor.name), doc.fonts?.ready ?? Promise.resolve()]), settle])
+  doc.documentElement.dataset.faces = String(facesIn(doc))
+  fitName(doc.querySelector('h1'), NAME_FIT, realmJoiner(L('PUMPKINCOACH.Chargen.NameForm')))
+  fitName(doc.querySelector('.head2'), HEAD2_FIT, ' · ')
   fitLine(doc.querySelector('.who .line'), LINE_FIT)
   for (const el of doc.querySelectorAll('.virtue .vk')) fitLine(el, VIRTUE_FIT)
   fitZone(doc.querySelector('.gift'), GIFT_FIT)

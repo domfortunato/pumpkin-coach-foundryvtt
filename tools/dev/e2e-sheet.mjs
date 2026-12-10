@@ -1643,8 +1643,12 @@ try {
   // Abilities at or below her level print. The head has no Talents line: the Story column's one Talents
   // section holds her Gift's talents, under a label naming the Gift and each printed once, then her other
   // talents. Her curses print at the top of page 2's section. The level line is fitted between 9.5 and
-  // 12.5pt and not cut; the Virtue names are 8.5pt or more, bold, each within its column. Then a name of
-  // about sixty letters: fitted to its line between 14 and 22pt, the pages no wider, the level line whole.
+  // 12.5pt and not cut; the Virtue names are 8.5pt or more, bold, each within its column. Her short name
+  // prints on one line at 22pt, measured in the heading face, whole. Then a name with a realm too long for
+  // one line: two lines at 22pt, broken after the name form's joining words, whole, the head's height kept
+  // (the user, 2026-12-10: a long name was cut). Then a name of about sixty letters: two lines between 14
+  // and 22pt, whole, the head kept, page 2's running head on two lines at most and whole, the pages no
+  // wider, the level line whole.
   const printId = await rolledPrincess(p, page, 'printed')
   if (!printId) throw new Error('the generator made no Princess to print')
   const spice = `${PROBE_TAG} Spice tin`
@@ -1681,6 +1685,8 @@ try {
       const [one, two] = sheets
       const h1 = one?.querySelector('h1')
       const line = one?.querySelector('.who .line')
+      const head = one?.querySelector('.head')
+      const head2 = d.querySelector('.head2')
       const view = (await import(js)).giftView(a)
       const reached = (view?.special ?? []).filter(s => s.unlocked)
       const abilities = [...(one?.querySelectorAll('.gift .ability') ?? [])].filter(el => el.querySelector('.an .lv'))
@@ -1699,6 +1705,12 @@ try {
         wide: !sheets.length || sheets.some(s => s.scrollWidth > s.clientWidth + 1),
         column: sheets.length === 2 && sheets.every(s => parseFloat(cs(s).gridTemplateColumns) <= s.clientWidth + 1),
         namePt: h1 ? pt(h1) : null,
+        nameRows: h1 ? h1.textContent.split('\n') : [],
+        nameClipped: !h1 || h1.classList.contains('clipped'),
+        headFits: Boolean(head && line) && line.getBoundingClientRect().bottom <= head.getBoundingClientRect().bottom + 1,
+        head2Rows: head2 ? head2.textContent.split('\n').length : 0,
+        head2Clipped: !head2 || head2.classList.contains('clipped'),
+        faces: d.documentElement.dataset.faces === 'true',
         levelPt: line ? pt(line) : null,
         levelCut: !line || line.classList.contains('clipped') || line.scrollWidth > line.clientWidth + 1,
         lines: one?.querySelectorAll('.who .line').length ?? 0,
@@ -1746,12 +1758,23 @@ try {
   p.check(paper.curses === cursesText && paper.cursesTop !== null && paper.cursesTop >= 0 && paper.cursesTop < 6, "her curses print at the top of page 2's section", { curses: paper.curses, cursesTop: paper.cursesTop })
   p.check(paper.levelPt >= 9.5 && paper.levelPt <= 12.5 && !paper.levelCut, 'the level line is fitted between 9.5 and 12.5pt and not cut', { levelPt: paper.levelPt, levelCut: paper.levelCut })
   p.check(paper.virtues.length === 3 && paper.virtues.every(v => v.pt >= 8.5 && v.bold && v.fits), 'the Virtue names under the rings are 8.5pt or more, bold, and each fits its column', paper.virtues)
-  await page.evaluate((aid) => game.actors.get(aid).update({ name: `${game.actors.get(aid).name} Marmalade-Crumpet of the Lower Pantry Shelves` }, { pcSilent: true }), printId)
+  p.check(paper.faces && paper.nameRows.length === 1 && paper.namePt === 22 && !paper.nameClipped,
+    'her short name prints on one line at 22pt, whole, fitted in the heading face', { faces: paper.faces, nameRows: paper.nameRows, namePt: paper.namePt, nameClipped: paper.nameClipped })
+  const rename = name => page.evaluate(({ aid, name }) => game.actors.get(aid).update({ name }, { pcSilent: true }), { aid: printId, name })
+  await rename(`${PROBE_TAG} Teacup of the Copper Kettle`)
+  const realmPaper = await printRead()
+  p.check(realmPaper.faces && realmPaper.nameRows.length === 2 && realmPaper.namePt === 22 && realmPaper.nameRows[0].endsWith(' of') && !realmPaper.nameClipped && realmPaper.headFits,
+    'a name with a realm too long for one line prints on two at 22pt, broken after its joining words, whole, within the head',
+    { faces: realmPaper.faces, nameRows: realmPaper.nameRows, namePt: realmPaper.namePt, nameClipped: realmPaper.nameClipped, headFits: realmPaper.headFits })
+  await rename(`${printSetUp.name} Marmalade-Crumpet of the Lower Pantry Shelves`)
   const longPaper = await printRead()
-  await page.evaluate(({ aid, name }) => game.actors.get(aid).update({ name }, { pcSilent: true }), { aid: printId, name: printSetUp.name })
+  await rename(printSetUp.name)
   p.check(longPaper.opened && !longPaper.wide && longPaper.column && longPaper.namePt >= 14 && longPaper.namePt <= 22 && longPaper.levelPt >= 9.5 && !longPaper.levelCut,
     'with a name of about sixty letters the print pages are no wider than their paper, the name fitted between 14 and 22pt, the level line whole',
     { wide: longPaper.wide, column: longPaper.column, namePt: longPaper.namePt, levelPt: longPaper.levelPt, levelCut: longPaper.levelCut })
+  p.check(longPaper.nameRows.length === 2 && !longPaper.nameClipped && longPaper.headFits && longPaper.head2Rows <= 2 && !longPaper.head2Clipped,
+    "a name of about sixty letters prints whole on two lines within the head, and page 2's running head whole on two lines at most",
+    { nameRows: longPaper.nameRows, namePt: longPaper.namePt, nameClipped: longPaper.nameClipped, headFits: longPaper.headFits, head2Rows: longPaper.head2Rows, head2Clipped: longPaper.head2Clipped })
 
   // A Princess with no Gift (a blank one, nothing rolled): her Talents section holds only her other
   // talents, and page 2's Mishaps have no rows, only the no-Gift note.

@@ -1,8 +1,10 @@
 /**
- * The print pages' arithmetic (print.mjs), pure: the page, the row caps, the line fits, the Talents
+ * The print pages' arithmetic (print.mjs), pure: the page, the row caps, the line fits, the name's
+ * lines (nameFit, on the token nameplate's rule: canvas/name-lines.mjs), the Talents
  * section's parts, the portrait's fallback, text out of enriched HTML, absolute URLs for a page with
  * no base of its own, and the dice boxes the sheet and the page both draw.
  */
+import { nameLines } from '../canvas/name-lines.mjs'
 
 /**
  * Each of the two fixed pages in mm: the A4 and US Letter intersection, so a Princess is two pages on
@@ -99,6 +101,58 @@ export const fitLine = (el, { max, min, step = 0.5 } = NAME_FIT) => {
     el.style.fontSize = `${size}pt`
   }
   return size
+}
+
+/** A line break in a name's lines (nameLines joins its lines with it). */
+const BREAK = '\n'
+
+/** Page 2's running head ("{name} · {Gift}"), in points: its 12pt, fitted down to 9pt when two lines are not enough. */
+export const HEAD2_FIT = { max: 12, min: 9, step: 0.5 }
+
+/**
+ * A name's lines and size for a box `width` wide (the print page's name and page 2's running head; the
+ * user, 2026-12-10: a long name had been cut at the end of its one line): one line at `max` when it
+ * fits; else broken into lines by the token nameplate's rule (canvas/name-lines.mjs nameLines: after
+ * `joiner`, then balanced), still at `max` when no more than `lines` lines each fit; failing that, the
+ * whole balanced over its lines, the joiner ignored (her title and name too long for one line of their
+ * own); only then stepped down, to `min` at most: a larger name before a break at the joiner.
+ * `measureAt(text, pt)` gives a line's width at that size. Pure. At `min` with no fit and too many
+ * lines, the words are filled in instead, each line as full as it fits and the last taking the rest,
+ * which its ellipsis then cuts: as much of the name shows as can.
+ * @returns {{size: number, text: string, lines: number, fits: boolean}} `text` holds its line breaks
+ */
+export const nameFit = (text, measureAt, width, { max, min, step = 0.5, lines = 2, joiner = null } = {}) => {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim()
+  let size = max
+  for (;;) {
+    const measure = s => measureAt(s, size)
+    let rows = null
+    for (const j of joiner ? [joiner, null] : [null]) {
+      const broken = nameLines(clean, measure, width, j)
+      rows = broken ? broken.split(BREAK) : ['']
+      if (rows.length <= lines && rows.every(r => measure(r) <= width)) return { size, text: broken, lines: rows.length, fits: true }
+    }
+    if (size <= min) {
+      const kept = rows.length > lines ? filled(clean, measure, width, lines) : rows
+      return { size, text: kept.join(BREAK), lines: kept.length, fits: false }
+    }
+    size = Math.max(min, size - step)
+  }
+}
+
+/** Words filled into at most `lines` lines, each as full as `width` allows (a word wider stays whole), the last taking the rest. */
+const filled = (text, measure, width, lines) => {
+  const words = text.split(' ')
+  const out = []
+  let i = 0
+  while (out.length < lines - 1 && i < words.length) {
+    let j = i + 1
+    while (j < words.length && measure(words.slice(i, j + 1).join(' ')) <= width) j++
+    out.push(words.slice(i, j).join(' '))
+    i = j
+  }
+  if (i < words.length) out.push(words.slice(i).join(' '))
+  return out
 }
 
 /** The whole lines of `linePx` that `px` holds (a pixel's rounding allowed), none below zero. */

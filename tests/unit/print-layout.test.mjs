@@ -1,6 +1,6 @@
 // The print page's arithmetic, over invented values.
 import { expect, test } from 'vitest'
-import { FEATURE_ROWS, GIFT_FIT, LINE_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, portraitOf, splitColumns, talentParts, wholeLines } from '../../scripts/sheet/print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, HEAD2_FIT, LINE_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, nameFit, portraitOf, splitColumns, talentParts, wholeLines } from '../../scripts/sheet/print-layout.mjs'
 
 test('the page is the A4 and Letter intersection, and the caps are set', () => {
   expect(PAGE).toEqual({ width: 186, height: 261 })
@@ -154,6 +154,45 @@ test('a long name steps down to fit its width, never below the smallest size', (
   expect(longer.style.fontSize).toBe('20pt')
   expect(fitLine(line(50))).toBe(NAME_FIT.min)
   expect(fitLine(null)).toBe(null)
+})
+
+/** A face half a pixel wide per letter and point (a stand-in for the print page's measuring span). */
+const halfPx = (text, pt) => text.length * pt * 0.5
+
+test("a name too long for one line takes two at its full size, broken after the name form's joining words", () => {
+  const name = 'Princess Teacup of Umber Tarn'
+  expect(nameFit(name, halfPx, 400, { ...NAME_FIT, joiner: ' of ' })).toEqual({ size: 22, text: name, lines: 1, fits: true })
+  // 319 px on one line: two lines, still 22pt, her title and name above her realm.
+  expect(nameFit(name, halfPx, 200, { ...NAME_FIT, joiner: ' of ' })).toEqual({ size: 22, text: 'Princess Teacup of\nUmber Tarn', lines: 2, fits: true })
+  // No realm: balanced over two lines.
+  expect(nameFit('Princess Teacup Marmalade Crumpet', halfPx, 220, { ...NAME_FIT, joiner: ' of ' }).text).toBe('Princess Teacup\nMarmalade Crumpet')
+})
+
+test('her title and name too long for a line of their own: the whole balanced over two lines before any step down', () => {
+  // After "of", her first line would need 396px of 300: balanced whole, still 22pt.
+  expect(nameFit('Princess Teacup Marmalade Crumpet of Umber Tarn', halfPx, 300, { ...NAME_FIT, joiner: ' of ' }))
+    .toEqual({ size: 22, text: 'Princess Teacup Marmalade\nCrumpet of Umber Tarn', lines: 2, fits: true })
+  // No two lines fit at 22pt either way: stepped down to the largest size where two do, never three.
+  expect(nameFit('Princess Teacup of Umber Tarn', halfPx, 120, { ...NAME_FIT, joiner: ' of ' }))
+    .toEqual({ size: 16, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
+})
+
+test('a name that fits nowhere stops at the smallest size, filled into two lines at most, for its ellipsis to cut', () => {
+  const out = nameFit('Princess Teacup of Umber Tarn', halfPx, 50, { ...NAME_FIT, joiner: ' of ' })
+  expect(out.size).toBe(NAME_FIT.min)
+  expect(out.fits).toBe(false)
+  expect(out).toMatchObject({ lines: 2, text: 'Princess\nTeacup of Umber Tarn' })
+  // The first line is filled as full as it fits, not left at a balanced break's narrower first line.
+  const long = nameFit('Princess Teacup Marmalade Crumpet Scone Jam Butter Tart', halfPx, 200, NAME_FIT)
+  expect(long).toEqual({ size: 14, text: 'Princess Teacup Marmalade\nCrumpet Scone Jam Butter Tart', lines: 2, fits: false })
+})
+
+test("page 2's running head puts her Gift on a second line when the whole does not fit", () => {
+  expect(HEAD2_FIT).toEqual({ max: 12, min: 9, step: 0.5 })
+  const head = 'Princess Teacup of Umber Tarn · Gold Cup'
+  expect(nameFit(head, halfPx, 300, { ...HEAD2_FIT, joiner: ' · ' }).lines).toBe(1)
+  // The joiner stays on the first line here; the page leaves a joiner that is no word off its end (print.mjs fitName).
+  expect(nameFit(head, halfPx, 200, { ...HEAD2_FIT, joiner: ' · ' })).toEqual({ size: 12, text: 'Princess Teacup of Umber Tarn ·\nGold Cup', lines: 2, fits: true })
 })
 
 test('the level line starts at 12.5pt and steps down to fit, to 9.5pt at the least', () => {

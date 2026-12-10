@@ -15,6 +15,10 @@
 - "Players may create Princesses" and the starting level moved from the settings and the Party page to the dashboard's CharGen page.
 - Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.
 
+**Fixes**
+
+- A long Princess name on the printed sheet spans two lines instead of being cut off, and so does the name and Gift at the top of its second page.
+
 ## 1.2.0 (2026-12-09)
 
 **Changes**
