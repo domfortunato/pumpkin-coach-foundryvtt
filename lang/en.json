@@ -223,7 +223,9 @@
     "Sidebar": {
       "Import": "Tables from your rulebook",
       "Chargen": "Create a Princess",
-      "Market": "Marketplace"
+      "Market": "Marketplace",
+      "OwnedByYou": "You own her",
+      "OwnedBy": "Owned by {names}"
     },
     "Offer": {
       "PickTitle": "Give {item} to…",

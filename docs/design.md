@@ -1694,6 +1694,21 @@ change and the content policy, which every note here assumes ("see Content polic
   classes so its buttons look like core's, above core's Create and folder row; rebuilt at every render,
   since it is no part of core's template and a button whose setting turned off must go; each
   directory's own, so a popped-out one has its row
+- `scripts/owned-star.mjs`: **a star on the Princesses a player owns**, after the name in the Actors
+  sidebar. It was the user's ask, 2026-12-10, after One-shot's warning named a Princess nobody knew a
+  player owned by name. They picked A and G3 of six mock-ups:
+  - A player sees the star on each Princess they are given Owner on by name: the rule One-shot
+    Princesses counts by (`partyPrincessesOf`), so the two never disagree. The star shows in every
+    folder.
+  - The Game Master, who owns them all, sees it on every Princess a player owns so, with the players'
+    names beside it, cut short past 40% of the row.
+  - The default level never counts, and a Game Master is never named. Only Princesses (`character`)
+    get a star.
+  - The star carries its words as `aria-label` and tooltip (`Sidebar.OwnedByYou`/`OwnedBy`).
+  - It is drawn at each `renderActorDirectory`, after taking the old marks away. Core redraws the
+    directory when an actor's ownership changes (`renderUpdateKeys`), and a GM's is redrawn when a
+    player is renamed, changes role or is deleted.
+  - Gold with a soft glow on the dark scheme; a deeper gold, unglowing, on the light one.
 - `scripts/settings.mjs`: the world and client settings and the two settings menus (the import,
   the guide), registered in the order the settings window lists them, with the switches' redraws
   (`redrawSheets`, `redrawFeature`) and the `i18nInit` fill of the giving and piles hints. A world

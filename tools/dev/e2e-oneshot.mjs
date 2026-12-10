@@ -279,6 +279,34 @@ try {
   p.check(theirs.every((t, i) => t?.level === 2 && t.owners.length === 1 && t.owners[0] === players[i].id),
     "each gets a Princess of their own, at the starting level of 2 with her level rolled, made on the GM's client and filed in the Party folder", theirs)
   p.check(seen.every(s => s?.sheet && !s.window), 'with no generator window: her sheet opens on their screen', seen)
+
+  // The star in the Actors sidebar (owned-star.mjs; the user's picks, 2026-12-10): a player's on her own
+  // Princess only; the GM's on each player's, the player's name beside it; drawn again as ownership changes.
+  const alderStars = await until(pages[0], (mine) => {
+    const rows = [...(ui.actors?.element?.querySelectorAll('li.directory-item.entry') ?? [])]
+    const marked = rows.filter(r => r.querySelector('.pc-own-star')).map(r => r.dataset.entryId)
+    const own = rows.find(r => r.dataset.entryId === mine)
+    if (marked.length !== 1 || marked[0] !== mine) return null
+    return { marked: marked.length, noName: !own.querySelector('.pc-own-who'), label: own.querySelector('.pc-own-star').getAttribute('aria-label') === game.i18n.localize('PUMPKINCOACH.Sidebar.OwnedByYou') }
+  }, theirs[0]?.id, { timeout: 10000 }).catch(() => null)
+  p.check(Boolean(alderStars?.noName && alderStars.label), "a player's Actors tab stars her own Princess and no other, with no name beside it", alderStars)
+  const gmStars = await until(page, ({ ids, gmOnly }) => {
+    const row = id => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"]`)
+    const rows = ids.map(row)
+    if (rows.some(r => !r?.querySelector('.pc-own-star'))) return null
+    return { who: rows.map(r => r.querySelector('.pc-own-who')?.textContent.trim() ?? null), gmOnly: !row(gmOnly)?.querySelector('.pc-own-star, .pc-own-who') }
+  }, { ids: theirs.map(t => t?.id), gmOnly: partyIds[0] }, { timeout: 10000 }).catch(() => null)
+  p.check(Boolean(gmStars?.gmOnly) && gmStars.who.every((w, i) => w === players[i].name), "the GM's Actors tab stars each player's Princess with the player's name, and not the GM's own", { ...gmStars, players: players.map(u => u.name) })
+  const before = await page.evaluate(async ({ id, user }) => {
+    const a = game.actors.get(id)
+    const was = foundry.utils.deepClone(a.ownership)
+    await a.update({ ownership: { [user]: 3 } })
+    return was
+  }, { id: theirs[1]?.id, user: players[0].id })
+  const lent = await until(pages[0], (id) => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) ? true : null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
+  await page.evaluate(({ id, was }) => game.actors.get(id)?.update({ ownership: was }, { diff: false, recursive: false }), { id: theirs[1]?.id, was: before })
+  const back = await until(pages[0], (id) => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
+  p.check(Boolean(lent && back), "given Owner on another's Princess, the player's tab stars her at once, and unstars her when it is taken back", { lent: Boolean(lent), back: Boolean(back) })
   const everyone = await traitsOf(page, [...partyIds, ...theirs.map(t => t?.id)].filter(Boolean))
   p.check(theirs.every(Boolean) && ['gift', 'godmother', 'first', 'realm'].every(key => allDiffer(everyone, key)),
     'pressed at the same moment, their two Princesses share no Gift, first name, fairy godmother or realm with each other or with the party', clashes(everyone))

@@ -37,6 +37,7 @@ import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
 import { registerEncumbrance } from './encumbrance-hooks.mjs'
 import { fromThisTab, registerTabMarks } from './tab-mark.mjs'
+import { registerOwnedStars } from './owned-star.mjs'
 import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
@@ -139,6 +140,8 @@ Hooks.once('init', () => {
   // Before any hook that asks which tab made a change (the change log, encumbrance, core's Create Actor).
   registerTabMarks()
   registerEncumbrance()
+  // A star on the Princesses a player owns, in the Actors sidebar (owned-star.mjs).
+  registerOwnedStars()
   // An open shop follows her coins, who may shop for whom, and the tables its stock is read from.
   registerMarketHooks()
   // Giving items (give/offer.mjs): the questions one client asks another.

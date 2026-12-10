@@ -37,6 +37,14 @@
    gives up its own 8px below, so the two rows stand as far apart as core's buttons and its search. ---- */
 .directory .pc-directory-actions.directory-header { margin-block-end: 0; }
 
+/* ---- The star on a Princess a player owns, after her name in the Actors sidebar (scripts/owned-star.mjs; the user's
+   picks of six mock-ups, 2026-12-10: A for a player, the star and the player's name for the Game Master). Gold on the
+   dark scheme with a soft glow; a deeper gold, unglowing, on the light one. ---- */
+.directory .entry .pc-own-star { flex: 0 0 auto; align-self: center; margin: 0 8px 0 4px; font-size: var(--font-size-14); color: #f2c14e; text-shadow: 0 0 6px rgb(242 193 78 / 55%); }
+.directory .entry .pc-own-who { flex: 0 1 auto; align-self: center; max-width: 40%; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-11); color: #c8b98a; }
+.themed.theme-light .directory .entry .pc-own-star { color: #9a6a08; text-shadow: none; }
+.themed.theme-light .directory .entry .pc-own-who { color: #6b5520; }
+
 /* ---- The Create a Princess window (scripts/chargen/generator-app.mjs) ---- */
 .pc-chargen .window-content { padding: 8px 12px; }
 .pc-chargen .pc-body { display: flex; flex-direction: column; gap: 8px; }
