@@ -407,9 +407,14 @@ try {
   await turnTo('party')
   await settled({ page: 'party' })
   const partyTitle = await dashNow()
+  // One-Shot Mode on for this look, so the CharGen page holds its line on the party (drawn only then) and
+  // is taller than the window opens; put back once read.
+  const oneShotWas = await forceSetting(p, page, 'one-shot', true)
+  await until(page, () => document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page .pc-chargen-unique') || null, null, { timeout: 5000 }).catch(() => null)
   await turnTo('chargen')
   await settled({ page: 'chargen', arrow: false })
   const cgWhole = await dashNow()
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'one-shot', was), oneShotWas)
   const cgLook = await page.evaluate(() => {
     const el = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page')
     const heads = [...(el?.querySelectorAll('.pc-chargen-section > .pc-chargen-head') ?? [])]
