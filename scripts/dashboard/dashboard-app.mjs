@@ -4,7 +4,7 @@
  * Dashboard and Party sheet, no calendar): one window, its pages on the sheets' thumb rail.
  *
  * - **Party** (party.mjs): the party's table, in marching order, with the bulk buttons.
- * - **CharGen** (chargen-page.mjs): whether players create Princesses, One-Shot Mode and the level
+ * - **CharGen** (chargen-page.mjs): whether players create Princesses, One-Shot Character Mode and the level
  *   new Princesses start at (the user's ask, 2026-12-09).
  * - **Tables** (rows.mjs, tables.mjs): the world's roll tables on four tabs (the books' character
  *   creation tables, the Gifts' tables, the GM's Market tables, the GM's other tables), each a
@@ -533,7 +533,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     await this.#whileDisabled(target, () => togglePlayerChargen())
   }
 
-  /** The CharGen page's One-Shot Mode (chargen-page.mjs). */
+  /** The CharGen page's One-Shot Character Mode (chargen-page.mjs). */
   static async #onOneShot (_event, target) {
     await this.#whileDisabled(target, () => toggleOneShot())
   }

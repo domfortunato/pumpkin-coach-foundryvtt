@@ -1129,7 +1129,7 @@ change and the content policy, which every note here assumes ("see Content polic
   pick, 2026-12-04, of three live trials: 112px beside the strip, 128px above it, the head shown on
   Creation): the head is hidden on the Creation page, so a 112px copy of her portrait, in the head's
   frame and with its die and list corner buttons, stands left of the strip; the strip keeps its
-  height. Its die has no `pc-portrait-roll` class, which names the head's alone. **In One-Shot Mode a
+  height. Its die has no `pc-portrait-roll` class, which names the head's alone. **In One-Shot Character Mode a
   portrait another Princess of the party has is taken** (the user's ask, 2026-12-10; A unique party):
   greyed and marked in the picker and the strip, refused when typed or browsed to, skipped by the die.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
@@ -1285,7 +1285,13 @@ change and the content policy, which every note here assumes ("see Content polic
   scene the GM is viewing, as Air Bladder's encounter roller places its monsters (`spawnTokens`,
   `clusterOffset`, ported into `cluster.mjs`): each actor's own token from `Actor#getTokenDocument`
   (so a Princess's stays linked to her, nothing forced as the encounters force unlinked neutral
-  copies), in a cluster round the middle of the view, on the level viewed and its floor, in one create.
+  copies), on the level viewed and its floor, in one create. **Near the top right of the screen** (the
+  user's ask, 2026-12-10: "near the top right of the screen instead of the dead center"; it was a
+  cluster round the middle of the view): the marching leader's token stands with its top-right corner
+  at the view's top right, left of the sidebar (collapsed, its strip of tabs) and 24 pixels in, turned
+  into the scene's pixels by core's `canvasCoordinatesFromClient`, held inside the scene's rectangle so
+  a view zoomed out past its edge keeps the party on the scene (`cornerAnchor`); the rest grow from that
+  corner, ring by ring, left and down (`cornerOffset`), so the whole party is on screen.
   Anyone with a token on the scene already is left where they stand, and, one change from Air
   Bladder's, a cell another token stands on is passed over (`freeCells`); on a gridless scene, which has no
   cells (core's offset there is the pixel itself), a square of the grid's size overlapping a token already
@@ -1746,9 +1752,9 @@ change and the content policy, which every note here assumes ("see Content polic
   since it is no part of core's template and a button whose setting turned off must go; each
   directory's own, so a popped-out one has its row
 - `scripts/owned-star.mjs`: **a star on the Princesses a player owns**, after the name in the Actors
-  sidebar. It was the user's ask, 2026-12-10, after One-Shot Mode's warning named a Princess nobody knew a
+  sidebar. It was the user's ask, 2026-12-10, after One-Shot Character Mode's warning named a Princess nobody knew a
   player owned by name. They picked A and G3 of six mock-ups:
-  - A player sees the star on each Princess they are given Owner on by name: the rule One-Shot
+  - A player sees the star on each Princess they are given Owner on by name: the rule One-Shot Character
     Mode counts by (`partyPrincessesOf`), so the two never disagree. The star shows in every
     folder.
   - The Game Master, who owns them all, sees it on every Princess a player owns so, with the players'
@@ -2200,11 +2206,11 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   creation stuff" named CharGen, with "Players may create Princesses" moved from the Party page;
   `dashboard/chargen-page.mjs`, `templates/dashboard/chargen.hbs`). A page after Party on the rail
   (`fa-wand-magic-sparkles`), three controls each writing its world setting at once, as the Party
-  page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-Shot
+  page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-Shot Character
   Mode** (`one-shot`, The generator, below) and **Princesses start at level** (`start-level`, a
   1-to-4 select). The labels and hints are the settings' own (`Settings.PlayerChargen` and the rest), so
   the words live in one place. Then a callout on the party's uniqueness, which needs no switch, drawn
-  only while One-Shot Mode is on, the rule being that mode's (the user's ask, 2026-12-10). With
+  only while One-Shot Character Mode is on, the rule being that mode's (the user's ask, 2026-12-10). With
   the `chargen` feature off, the controls are drawn off and a callout says why; a GM whose role may not
   write world settings sees them off too. The three settings are registered as before (`config: false`)
   but in no settings group (`DASHBOARD_SETTINGS` in `settings.mjs`, which dev:settings counts as placed),
@@ -2552,8 +2558,10 @@ settings, read through `creationServices()` (gift-switch.mjs), so every way of m
 them: the generator, a player's Princess made by the GM's client, creation mode's Roll and Roll the
 rest, and Randomly Generate after core's Create Actor. `virtue-dice` is a dropdown over a fixed list
 (`VIRTUE_DICE`, rules.mjs), as Air Bladder's ability dice are, so nothing typed can fail at roll time:
-the book's 4d4, the default, or 3d4 + 4, which gives 7 to 16, inside 4d4's range, so the data model
-needs nothing. The Creation page's Roll for a Virtue names the formula in use. `virtue-reroll`, off by
+the book's 4d4, the default, or 3d4 + 3, which gives 6 to 15, inside 4d4's range, so the data model
+needs nothing (3d4 + 4, 7 to 16, until the user's ask of 2026-12-10; a world that had picked it is moved
+to 3d4 + 3 by the active GM at ready, `upgradeVirtueDice` in gift-switch.mjs, since a key no longer
+among the choices would roll 4d4 without a word). The Creation page's Roll for a Virtue names the formula in use. `virtue-reroll`, off by
 default since the book has no such rule, rolls all three Virtues again while none is above 10 (11 or
 more), at most 200 times (`VIRTUE_REROLL`; with 4d4 about one Princess in five needs it). It runs
 after any Virtue roll that leaves all three set (`rerollLowVirtues`, fields.mjs), so in creation mode
@@ -2607,9 +2615,9 @@ godmothers, which 03abd90 allowed without a word: the user picked **no repeated 
 stay open and list everything**, what is taken greyed with **"Taken: {player}"**, the players who own her,
 else "Game Master". **Moving a Princess into the folder is left to the GM**, and Princesses who repeat
 already keep their Gifts.
-**Revised again 2026-12-10: only in One-Shot Mode, and portraits too.** The user asked "One-shot mode
+**Revised again 2026-12-10: only in One-Shot Character Mode, and portraits too.** The user asked "One-shot mode
 should prevent Princesses from using Duplicate portraits too", and, answering, ruled that **the whole rule
-is One-Shot Mode's**: with the mode off, Princesses may share anything, Gifts and godmothers included, and
+is One-Shot Character Mode's**: with the mode off, Princesses may share anything, Gifts and godmothers included, and
 the CharGen page says nothing of it. `partyTaken` answers null, nothing taken, while the `one-shot`
 setting is off (`uniqueParty`, read there because `create.mjs` imports the file), so rolls, refusals,
 badges and a full party all follow from that one switch, and the setting's `onChange` redraws open sheets
@@ -2667,7 +2675,7 @@ by hand stays free (the user's answer), so the page's words name a Gift, a godmo
 - *A full party* (`partyFull`, its pure part `openGifts`/`openGodmothers`/`fullOf`): no Gift both on and
   untaken, or no godmother untaken, while the tables are built. Then no new Princess is made for the
   party: the GM's `createPrincess` and `createBlankPrincess`, the GM's client for another user (`makeAsked`,
-  in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-Shot Mode's Create before its confirm (when
+  in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-Shot Character Mode's Create before its confirm (when
   the player's client can read the tables; else the GM's client answers after it), the generator (above),
   and core's Create Actor with no folder chosen, refused at `preCreateActor` (`fileNewPrincess`). A copy
   or a compendium import is made but not filed in the folder: moving one in is the GM's call. A blank
@@ -2683,14 +2691,14 @@ by hand stays free (the user's answer), so the page's words name a Gift, a godmo
   not queued against each other; the queue is a tab's, so the active GM with two tabs open has two (the
   claim elects one tab per ask, which is not always the same).
 
-**One-Shot Mode** (named One-shot Princesses until the user asked, 2026-12-10, for it to be renamed
-One-Shot Mode; the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
+**One-Shot Character Mode** (named One-shot Princesses until the user asked, 2026-12-10, for it to be renamed
+One-Shot Mode, and renamed again at their ask the same evening; the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
 where a player's Create a Princess "just immediately randomly generates everything and opens the sheet",
 skipping the name, pronouns and Gift; `oneShotOn`, `oneShotFor`, `createOneShot` in `create.mjs`). The
 `one-shot` world setting, on the CharGen page, off by default. **A unique party is this mode's rule**
 (the user's ruling, 2026-12-10; above). The user's answers the same day: **players
 keep creation mode**, CharGen Mode since (bound by A unique party's picks); **one Princess per player**, in the Party folder
-(the GM can make more: One-Shot Mode binds players only); and **ask first**, a confirm before the roll (Air
+(the GM can make more: One-Shot Character Mode binds players only); and **ask first**, a confirm before the roll (Air
 Bladder's lesson: a create in one click made characters by accident). A player's Create a Princess
 (`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
 warned, naming her (`Chargen.OneShotHaveName`, `party-taken.mjs warnOneShotHave`; the user's ask,

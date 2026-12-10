@@ -10,7 +10,7 @@ export const SETTINGS = {
   /** The generator's own switch, and whether players may use it (docs/design.md: one setting per feature). */
   chargen: 'chargen',
   playerChargen: 'player-chargen',
-  /** One-Shot Mode (chargen/create.mjs oneShotFor): a player's Princess rolled whole, one each; on the dashboard's CharGen page. */
+  /** One-Shot Character Mode (chargen/create.mjs oneShotFor): a player's Princess rolled whole, one each; on the dashboard's CharGen page. */
   oneShot: 'one-shot',
   /** The sheet's client preferences: its tooltips (sheet/tooltips.mjs) and its pop-out (sheet/popout.mjs). */
   sheetTooltips: 'sheet-tooltips',

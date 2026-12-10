@@ -54,7 +54,7 @@ test('a roll never gives the current picture back while there is another', () =>
   expect(pickFrom(['x', 'y', 'z'], 'y', () => 0.99)).toBe('z')
 })
 
-test('in One-Shot Mode a roll skips portraits another party Princess has while any is left, then takes any', () => {
+test('in One-Shot Character Mode a roll skips portraits another party Princess has while any is left, then takes any', () => {
   const held = new Map([['y', 'Nell'], ['z', '']])
   expect(pickFrom(['x', 'y', 'z', 'w'], 'x', () => 0, held)).toBe('w')
   expect(pickFrom(['x', 'y', 'z', 'w'], 'x', () => 0.99, held)).toBe('w')

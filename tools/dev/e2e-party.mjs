@@ -2,8 +2,8 @@
 /* global CONST, canvas, document, foundry, game, getComputedStyle, ui */
 // dev:party: the party at the table (dashboard/party-tools.mjs). The Party page's Place the party on
 // this scene puts a token for everyone in the Party folder on the scene viewed: the Princesses in
-// marching order, then the folder's others, the leader at the middle of the view, each on a cell of
-// its own, a Princess's token linked; pressed again it places nobody and says so; a token taken away is
+// marching order, then the folder's others, the leader in the cell at the top right of the view, left of
+// the sidebar, everyone on screen (the user's ask, 2026-12-10), each on a cell of its own, a Princess's token linked; pressed again it places nobody and says so; a token taken away is
 // placed again on a free cell, the others left where they are, and on a gridless scene on a square no
 // token overlaps. The Party page's switch letting players
 // create Princesses, turned on, turns a logged-in player's sidebar, collapsed on the chat, to the Actors
@@ -91,29 +91,51 @@ try {
   p.check(shown && !shown.italic, 'hovered, Place shows its tooltip, not in italics', shown)
 
   /* ---- Place the party on this scene ---- */
-  const clickAndRead = async (selector, ready) => {
+  const clickAndRead = async (selector, ready, arg = setup) => {
     await page.evaluate(() => { globalThis.__pcNotes.length = 0 })
     await page.locator(selector).click()
-    return until(page, ready, setup, { timeout: 15000 })
+    return until(page, ready, arg, { timeout: 15000 })
   }
   const order = [ids[1], ids[0], setup.ally]
-  const placed = await clickAndRead('#pc-party-place', ({ scene }) => {
+  const placed = await clickAndRead('#pc-party-place', ({ scene, ids }) => {
     const s = game.scenes.get(scene)
     if (s.tokens.size < 3 || !globalThis.__pcNotes.length) return null
-    const middle = canvas.grid.getTopLeftPoint(canvas.stage.pivot)
     const tokens = [...s.tokens]
+    // The view's top right, left of the sidebar, 24 pixels in, held inside the scene (party-tools.mjs
+    // viewCorner, cluster.mjs cornerAnchor): the leader's cell is the one whose token's top-right
+    // corner stands there or just inside it.
+    const board = document.getElementById('board').getBoundingClientRect()
+    const side = ui.sidebar.element.getBoundingClientRect()
+    const right = side.width ? Math.min(board.right, side.left) : board.right
+    const size = s.grid.size
+    const view = canvas.canvasCoordinatesFromClient({ x: right - 24, y: board.top + 24 })
+    const r = canvas.dimensions.sceneRect
+    const corner = canvas.grid.getTopLeftPoint({
+      x: Math.max(r.x, Math.min(r.x + r.width - size, view.x - size)),
+      y: Math.max(r.y, Math.min(r.y + r.height - size, view.y + size - 1))
+    })
+    const box = t => {
+      const a = canvas.clientCoordinatesFromCanvas({ x: t.x, y: t.y })
+      const b = canvas.clientCoordinatesFromCanvas({ x: t.x + t.width * size, y: t.y + t.height * size })
+      return { left: a.x, top: a.y, right: b.x, bottom: b.y }
+    }
+    const lead = tokens.find(t => t.actorId === ids[1])
+    const mid = canvas.stage.pivot
     return {
       actors: tokens.map(t => t.actorId),
       cells: tokens.map(t => `${t.x},${t.y}`),
       linked: tokens.filter(t => t.actor?.type === 'character').every(t => t.actorLink),
-      middle: `${middle.x},${middle.y}`,
+      corner: `${corner.x},${corner.y}`,
+      onScreen: tokens.map(box).every(q => q.left >= board.left - 0.5 && q.right <= right + 0.5 && q.top >= board.top - 0.5 && q.bottom <= board.bottom + 0.5),
+      upperRight: Boolean(lead) && lead.x + size / 2 > mid.x && lead.y + size / 2 < mid.y,
       at: Object.fromEntries(tokens.map(t => [t.actorId, `${t.x},${t.y}`])),
       notes: [...globalThis.__pcNotes],
       want: game.i18n.format('PUMPKINCOACH.Dashboard.Party.Placed.other', { n: 3, scene: s.name })
     }
-  })
+  }, { ...setup, ids })
   p.check(placed && order.every(id => placed.actors.includes(id)) && placed.actors.length === 3, 'Place puts a token for everyone in the Party folder, the ally too, on the scene viewed', placed?.actors)
-  p.check(placed?.at[ids[1]] === placed?.middle, 'the marching leader stands at the middle of the view', placed && { leader: placed.at[ids[1]], middle: placed.middle })
+  p.check(placed?.at[ids[1]] === placed?.corner && placed.upperRight, "the marching leader stands in the cell at the top right of the view, left of the sidebar, right of and above the view's middle", placed && { leader: placed.at[ids[1]], corner: placed.corner, upperRight: placed.upperRight })
+  p.check(placed?.onScreen, 'everyone placed is on the screen, left of the sidebar', placed?.onScreen)
   p.check(placed && new Set(placed.cells).size === 3 && placed.linked, "each on a cell of its own, a Princess's token linked to her", placed && { cells: placed.cells, linked: placed.linked })
   p.check(placed?.notes.at(-1) === placed?.want, 'and it says how many it placed, and where', placed?.notes)
 

@@ -1,6 +1,7 @@
 /**
  * Where the Party page's Place button puts each token (party-tools.mjs placeParty): Air Bladder's
- * encounter cluster (encounters.js clusterOffset), ported. Pure, so it is tested in Node.
+ * encounter cluster (encounters.js clusterOffset), ported, and the corner the party grows from near the
+ * top right of the Game Master's view (the user's ask, 2026-12-10). Pure, so it is tested in Node.
  */
 
 /** The first sixteen cells, in grid steps from the middle: the middle, then round it, then a second ring. */
@@ -34,17 +35,56 @@ export const clusterOffset = (() => {
 })()
 
 /**
- * The first `count` cells of the cluster that `taken` does not refuse (a cell another token stands on),
- * in the cluster's order: one change from Air Bladder's, whose encounters land on whatever is there.
- * Gives up looking past `limit` cells, keeping what it found.
+ * The cell for the n-th token of a party grown from a corner (the user's ask, 2026-12-10: the Place
+ * button near the top right of the screen): the corner first, then ring by ring the cells that lie left
+ * of it and below it, so the party stays on the screen. Each ring is walked down its left side, from the
+ * corner's row, then along its foot towards the corner's column; each cell once.
+ */
+export const cornerOffset = (() => {
+  const cells = [[0, 0]]
+  let ring = 1
+  return n => {
+    while (cells.length <= n) {
+      for (let y = 0; y <= ring; y++) cells.push([-ring, y])
+      for (let x = 1 - ring; x <= 0; x++) cells.push([x, ring])
+      ring += 1
+    }
+    return cells[n]
+  }
+})()
+
+/**
+ * Where the party grown from a corner starts (cornerOffset): the top-left point of the first token's
+ * square, its top-right corner at `corner` (the top right of the Game Master's view, in canvas pixels)
+ * or just inside it, held inside `rect` (the scene's rectangle), so a view zoomed out past the scene's
+ * edge keeps the party on the scene. On a grid it is a point in the cell the token takes, whose
+ * top-left lies at most a cell left of and below the corner; gridless, it is the token's top-left.
+ * @param {{ corner: {x: number, y: number}, size: number, rect: {x: number, y: number, width: number, height: number}, gridless?: boolean }} at
+ * @returns {{x: number, y: number}}
+ */
+export const cornerAnchor = ({ corner, size, rect, gridless = false }) => {
+  const top = gridless ? corner.y : corner.y + size - 1
+  return {
+    x: Math.max(rect.x, Math.min(rect.x + rect.width - size, corner.x - size)),
+    y: Math.max(rect.y, Math.min(rect.y + rect.height - size, top))
+  }
+}
+
+/**
+ * The first `count` cells that `taken` does not refuse (a cell another token stands on), in the order
+ * `offset` gives (the ring cluster round a middle by default, cornerOffset for a corner): one change
+ * from Air Bladder's, whose encounters land on whatever is there. Gives up looking past `limit` cells,
+ * keeping what it found.
  * @param {number} count
  * @param {(offset: number[]) => boolean} taken
+ * @param {number} [limit]
+ * @param {(n: number) => number[]} [offset]
  * @returns {number[][]}
  */
-export const freeCells = (count, taken = () => false, limit = 2000) => {
+export const freeCells = (count, taken = () => false, limit = 2000, offset = clusterOffset) => {
   const out = []
   for (let n = 0; out.length < count && n < limit; n++) {
-    const cell = clusterOffset(n)
+    const cell = offset(n)
     if (!taken(cell)) out.push(cell)
   }
   return out

@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest'
 import { FIELDS, blankRecord, context } from '../../scripts/chargen/fields.mjs'
 import { rollPrincess } from '../../scripts/chargen/princess.mjs'
-import { DICE, VIRTUES, VIRTUE_DICE, VIRTUE_REROLL, virtueFormula, virtuesLow } from '../../scripts/chargen/rules.mjs'
+import { DICE, RETIRED_VIRTUE_DICE, VIRTUES, VIRTUE_DICE, VIRTUE_REROLL, virtueFormula, virtuesLow } from '../../scripts/chargen/rules.mjs'
 import { chargenFakes, chargenWorld } from './stand-ins.mjs'
 
 /** The fakes, with each Virtue roll's total taken in turn from `totals` (the last one kept once they run out). */
@@ -27,20 +27,28 @@ const scripted = (totals, extra = {}) => {
 
 const virtueSteps = steps => steps.filter(s => VIRTUES.includes(s.key))
 
-test("the formulas: the book's 4d4 first and the default, 3d4 + 4 the other; any other key is the book's", () => {
-  expect(Object.keys(VIRTUE_DICE)).toEqual(['book', 'plus4'])
+test('a retired key names a key still offered, and is offered no more (gift-switch.mjs upgradeVirtueDice)', () => {
+  expect(RETIRED_VIRTUE_DICE).toEqual({ plus4: 'plus3' })
+  for (const [old, now] of Object.entries(RETIRED_VIRTUE_DICE)) {
+    expect(Object.hasOwn(VIRTUE_DICE, now)).toBe(true)
+    expect(Object.hasOwn(VIRTUE_DICE, old)).toBe(false)
+  }
+})
+
+test("the formulas: the book's 4d4 first and the default, 3d4 + 3 the other; any other key is the book's", () => {
+  expect(Object.keys(VIRTUE_DICE)).toEqual(['book', 'plus3'])
   expect(virtueFormula('book')).toBe('4d4')
-  expect(virtueFormula('plus4')).toBe('3d4 + 4')
-  for (const key of [undefined, null, '', '3d4+4', 'toString', '__proto__', 'constructor']) expect(virtueFormula(key)).toBe(DICE.virtue)
+  expect(virtueFormula('plus3')).toBe('3d4 + 3')
+  for (const key of [undefined, null, '', '3d4+3', 'plus4', 'toString', '__proto__', 'constructor']) expect(virtueFormula(key)).toBe(DICE.virtue)
 })
 
 test('a Virtue rolls with the formula the services give, and the book\'s without one', async () => {
   const record = blankRecord()
-  const ctx = context({ ...chargenFakes(chargenWorld()), virtueDice: '3d4 + 4' }, record)
+  const ctx = context({ ...chargenFakes(chargenWorld()), virtueDice: '3d4 + 3' }, record)
   await FIELDS.grace.roll(ctx)
-  // The fakes throw every die as a 2: 3 × 2 + 4.
-  expect(record.virtues.grace).toBe(10)
-  expect(ctx.steps.at(-1)).toMatchObject({ key: 'grace', formula: '3d4 + 4', roll: 10 })
+  // The fakes throw every die as a 2: 3 × 2 + 3.
+  expect(record.virtues.grace).toBe(9)
+  expect(ctx.steps.at(-1)).toMatchObject({ key: 'grace', formula: '3d4 + 3', roll: 9 })
   const plain = context(chargenFakes(chargenWorld()), blankRecord())
   await FIELDS.wits.roll(plain)
   expect(plain.steps.at(-1)).toMatchObject({ key: 'wits', formula: '4d4', roll: 8 })
@@ -115,10 +123,10 @@ test('the re-rolls stop at the cap, keeping the last throw', async () => {
 })
 
 test('the generator rolls with the formula and the re-roll the services give', async () => {
-  const services = scripted([5, 6, 7, 14, 3, 3], { virtueReroll: true, virtueDice: '3d4 + 4' })
+  const services = scripted([6, 7, 8, 14, 6, 6], { virtueReroll: true, virtueDice: '3d4 + 3' })
   const { record, steps } = await rollPrincess(services)
-  expect(record.virtues).toEqual({ resolve: 14, grace: 3, wits: 3 })
-  expect(services.made.every(m => m.formula === '3d4 + 4')).toBe(true)
+  expect(record.virtues).toEqual({ resolve: 14, grace: 6, wits: 6 })
+  expect(services.made.every(m => m.formula === '3d4 + 3')).toBe(true)
   expect(steps.filter(s => s.key === 'rerolled')).toEqual([{ key: 'rerolled', roll: 1 }])
   // Heart Points are rolled after the Virtues, on their own dice.
   expect(steps.findIndex(s => s.key === 'hp')).toBeGreaterThan(steps.findIndex(s => s.key === 'rerolled'))

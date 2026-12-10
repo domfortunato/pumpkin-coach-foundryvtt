@@ -1,4 +1,4 @@
-/* global canvas, game, ui */
+/* global canvas, document, game, ui, window */
 /**
  * Two of the dashboard's Party page's helpers for the table (the user's asks, 2026-12-09; docs/design.md,
  * The party at the table): a player's Actors tab opened, the Party folder unfolded, when the Game Master
@@ -7,7 +7,7 @@
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
-import { freeCells, overlapsToken, toPlace } from './cluster.mjs'
+import { cornerAnchor, cornerOffset, freeCells, overlapsToken, toPlace } from './cluster.mjs'
 import { marchingOrder, partyFolder } from './party.mjs'
 
 const F = (k, d) => game.i18n.format(k, d)
@@ -49,13 +49,30 @@ export const partyToPlace = () => {
   return [...marchingOrder(), ...others]
 }
 
+/** How far in from the view's top and right edges, in the window's pixels, the party's corner stands. */
+const CORNER_MARGIN = 24
+
+/**
+ * The top right of what this Game Master sees, in the window's pixels: the board's top-right corner,
+ * left of the sidebar (collapsed, its strip of tabs is still there), a margin in from both edges.
+ */
+const viewCorner = () => {
+  const board = document.getElementById('board')?.getBoundingClientRect() ?? { top: 0, right: window.innerWidth }
+  const side = ui.sidebar?.element?.getBoundingClientRect?.()
+  const right = side?.width ? Math.min(board.right, side.left) : board.right
+  return { x: right - CORNER_MARGIN, y: board.top + CORNER_MARGIN }
+}
+
 /**
  * A token for everyone in the Party folder on the scene this GM is viewing, as Air Bladder's encounter
  * roller places its monsters (encounters.js spawnTokens): each actor's own token
- * (`Actor#getTokenDocument`, so a linked Princess's token stays linked), in a cluster round the middle
- * of the view, on the level viewed. Anyone with a token on the scene already is left where they are,
- * and no token lands on a cell another stands on (on a gridless scene, on a square another overlaps).
- * One create for them all.
+ * (`Actor#getTokenDocument`, so a linked Princess's token stays linked), on the level viewed. The party
+ * stands near the top right of the GM's screen (the user's ask, 2026-12-10; it was round the middle of
+ * the view), left of the sidebar, the marching leader in the corner and the rest growing left and down
+ * from it (cluster.mjs cornerOffset), held inside the scene. Core's `canvasCoordinatesFromClient` turns
+ * the screen's corner into the scene's pixels at the view's pan and zoom. Anyone with a token on the
+ * scene already is left where they are, and no token lands on a cell another stands on (on a gridless
+ * scene, on a square another overlaps). One create for them all.
  * @returns {Promise<{placed: number, there: number}|null>}
  */
 export const placeParty = async () => {
@@ -77,12 +94,12 @@ export const placeParty = async () => {
     return { placed: 0, there }
   }
   const size = scene.grid.size
-  const middle = canvas.stage.pivot
+  const anchor = cornerAnchor({ corner: canvas.canvasCoordinatesFromClient(viewCorner()), size, rect: canvas.dimensions.sceneRect, gridless: canvas.grid.isGridless })
   const cellOf = point => {
     const { i, j } = canvas.grid.getOffset(point)
     return `${i},${j}`
   }
-  const pointOf = ([dx, dy]) => canvas.grid.getTopLeftPoint({ x: middle.x + dx * size, y: middle.y + dy * size })
+  const pointOf = ([dx, dy]) => canvas.grid.getTopLeftPoint({ x: anchor.x + dx * size, y: anchor.y + dy * size })
   // On a square or hex grid a cell is taken when a token's top-left cell is it. A gridless grid has no
   // cells (its offset is the pixel itself), so there the square a token would stand on is taken when it
   // overlaps a token already there (Foundry review #10: tokens had been stacked).
@@ -94,7 +111,7 @@ export const placeParty = async () => {
     const occupied = new Set(scene.tokens.map(t => cellOf({ x: t.x + 1, y: t.y + 1 })))
     taken = cell => occupied.has(cellOf(pointOf(cell)))
   }
-  const cells = freeCells(placing.length, taken)
+  const cells = freeCells(placing.length, taken, undefined, cornerOffset)
   // Core's own drop sets the level viewed and its floor (Air Bladder's review #34): without them a token
   // on a scene of several levels goes to the first.
   const level = canvas.level ?? null

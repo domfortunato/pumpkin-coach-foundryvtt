@@ -4,12 +4,12 @@
 
 **New**
 
-- A CharGen page on the Game Master's dashboard: switches for whether players may create Princesses and for One-Shot Mode, and the level new Princesses start at, each taking effect at once.
-- One-Shot Mode: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
-- In One-Shot Mode, every Princess in the Party folder has her own Gift, first name, Fairy Godmother, place of origin and portrait. New Princesses' rolls steer clear of the others', and nobody, the Game Master included, can pick a Gift, a Fairy Godmother or a portrait another Princess in the folder has. With One-Shot Mode off, Princesses may share anything.
-- In One-Shot Mode, no Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
+- A CharGen page on the Game Master's dashboard: switches for whether players may create Princesses and for One-Shot Character Mode, and the level new Princesses start at, each taking effect at once.
+- One-Shot Character Mode: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
+- In One-Shot Character Mode, every Princess in the Party folder has her own Gift, first name, Fairy Godmother, place of origin and portrait. New Princesses' rolls steer clear of the others', and nobody, the Game Master included, can pick a Gift, a Fairy Godmother or a portrait another Princess in the folder has. With One-Shot Character Mode off, Princesses may share anything.
+- In One-Shot Character Mode, no Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
 - A star in the Actors tab marks the Princesses a player owns: each player sees it on their own, and the Game Master sees it on every player's Princess, with the player's name beside it. A Princess sheet's title bar starts with her player's name instead of "Princess".
-- The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. In One-Shot Mode, those another Princess in the Party folder has are greyed, marked with who plays her, and so are the portraits in the portrait picker and on the Creation page.
+- The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. In One-Shot Character Mode, those another Princess in the Party folder has are greyed, marked with who plays her, and so are the portraits in the portrait picker and on the Creation page.
 - Each die on the Princess and NPC sheets says whether it is available or spent and what a click does, and each row of dice counts how many are available and spent.
 - A friend's Heart Die can now help a missed attack too; if it turns the miss into a hit, the weapon's damage is rolled then.
 
@@ -24,7 +24,9 @@
 - The Roll Gift Dice window asks you to choose a Special Ability, or Other, before Roll works, warns that two or more dice risk a Mishap, and aims at your Foundry targets.
 - The Attack window is titled Attack, aims at your Foundry targets, and takes Improvised's dice in its own row; a new improvised attack's card no longer says what with.
 - The d20 test and Attack windows are narrower, and their default roll is filled with the theme's colour.
-- The Gifts page always shows the Mishaps, and the One-Shot Mode confirmation and the dice tooltips have plainer words.
+- The Gifts page always shows the Mishaps, and the One-Shot Character Mode confirmation and the dice tooltips have plainer words.
+- The other Formula for Rolling Virtues is now 3d4+3, giving 6 to 15, in place of 3d4+4. A world that had picked 3d4+4 changes to 3d4+3 the next time a Game Master logs in.
+- "Place the party on this scene" puts the party near the top right of your screen, left of the sidebar, instead of round the middle of the view, so everyone is in sight.
 
 **Fixes**
 

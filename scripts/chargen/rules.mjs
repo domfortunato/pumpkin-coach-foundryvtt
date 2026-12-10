@@ -15,9 +15,13 @@ export const DICE = { virtue: '4d4', hp: '1d4 + 4' }
 /**
  * The formulas a Game Master may roll new Princesses' Virtues with, by the virtue-dice setting's
  * stored key (the user's ask, 2026-12-08): the book's first and the default. A dropdown over this
- * fixed list, as Air Bladder's ability dice, so nothing typed can fail at roll time.
+ * fixed list, as Air Bladder's ability dice, so nothing typed can fail at roll time. The other was
+ * 3d4 + 4 (`plus4`) until the user's ask of 2026-12-10 (RETIRED_VIRTUE_DICE).
  */
-export const VIRTUE_DICE = { book: DICE.virtue, plus4: '3d4 + 4' }
+export const VIRTUE_DICE = { book: DICE.virtue, plus3: '3d4 + 3' }
+
+/** The keys a world may still hold from an earlier version, each with the key that replaced it (gift-switch.mjs upgradeVirtueDice). */
+export const RETIRED_VIRTUE_DICE = { plus4: 'plus3' }
 
 /** The formula for a stored key; anything else is the book's. */
 export const virtueFormula = key => (Object.hasOwn(VIRTUE_DICE, key) ? VIRTUE_DICE[key] : DICE.virtue)

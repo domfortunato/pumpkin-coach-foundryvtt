@@ -10,7 +10,7 @@ import { SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { isGiftOff, toggledOff } from './gift-pick.mjs'
-import { virtueFormula } from './rules.mjs'
+import { RETIRED_VIRTUE_DICE, virtueFormula } from './rules.mjs'
 
 /** The ids of the Gifts switched off. */
 export const switchedOff = () => new Set(game.settings.get(SYSTEM_ID, SETTINGS.disabledGifts) ?? [])
@@ -47,6 +47,17 @@ const toggleNow = async gift => {
 
 /** The formula the world rolls new Princesses' Virtues with (the virtue-dice setting; the book's 4d4 by default). */
 export const virtueDice = () => virtueFormula(game.settings.get(SYSTEM_ID, SETTINGS.virtueDice))
+
+/**
+ * A world that picked 3d4 + 4 before the alternative became 3d4 + 3 (the user's ask, 2026-12-10) is
+ * moved to it by the active GM, once (rules.mjs RETIRED_VIRTUE_DICE): a key no longer among the
+ * choices would roll the book's 4d4 without a word.
+ */
+export const upgradeVirtueDice = async () => {
+  if (!game.user.isGM || game.users.activeGM !== game.user || !mayWriteWorld()) return
+  const now = game.settings.get(SYSTEM_ID, SETTINGS.virtueDice)
+  if (Object.hasOwn(RETIRED_VIRTUE_DICE, now)) await game.settings.set(SYSTEM_ID, SETTINGS.virtueDice, RETIRED_VIRTUE_DICE[now])
+}
 
 /** Whether three Virtues none above 10 are rolled again (the virtue-reroll setting; off by default). */
 export const virtueReroll = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.virtueReroll))

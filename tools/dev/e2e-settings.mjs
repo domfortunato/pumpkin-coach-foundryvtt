@@ -3,7 +3,7 @@
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
 // world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
 // every world setting with a name is in exactly one group, but the three set on the dashboard's CharGen page
-// (players' creation, One-Shot Mode, the starting level), which are in none; no system row is
+// (players' creation, One-Shot Character Mode, the starting level), which are in none; no system row is
 // loose on core's list but each user's own three (client scope); the buttons stand in their order with
 // the import beside the Rulebooks and the guide last, each naming what it opens, and core's search finds
 // a setting behind its button (and, as a control, not without the hidden index). Each window draws its
@@ -50,7 +50,7 @@ try {
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
   p.check(!r.ungrouped.length, "every world setting with a name is in a group or on the dashboard's CharGen page (the records, which have none, in no group)", r.ungrouped)
   p.check(r.dashboard.length === 3 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
-    "players' creation, One-Shot Mode and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
+    "players' creation, One-Shot Character Mode and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
@@ -183,7 +183,7 @@ try {
   const folder = creation?.pickers?.find(fp => fp.name === 'portrait-folder')
   p.check(folder?.type === 'folder' && folder.value === folder.stored, 'the Character Creation window has a folder picker for the portrait folder, showing its stored folder', folder)
   const vd = creation?.virtueDice
-  p.check(JSON.stringify(vd?.options) === JSON.stringify([['book', "4d4 (the book's)"], ['plus4', '3d4+4']]) && vd.value === vd.stored, "the Virtues formula offers the book's 4d4 and 3d4+4, showing the stored one", vd)
+  p.check(JSON.stringify(vd?.options) === JSON.stringify([['book', "4d4 (the book's)"], ['plus3', '3d4+3']]) && vd.value === vd.stored, "the Virtues formula offers the book's 4d4 and 3d4+3, showing the stored one", vd)
 
   /* ---- Saving through the real form ---- */
   await forceSetting(p, page, 'virtue-reroll', false)
@@ -216,7 +216,7 @@ try {
       create.dispatchEvent(new Event('change', { bubbles: true }))
       reroll.checked = true
       reroll.dispatchEvent(new Event('change', { bubbles: true }))
-      dice.value = 'plus4'
+      dice.value = 'plus3'
       dice.dispatchEvent(new Event('change', { bubbles: true }))
       // A second click on its button while it is open: the same window, its changed rows kept, and
       // still one window of that id on the page (Foundry review #10: a second window had replaced it).
@@ -225,11 +225,11 @@ try {
       out.secondClick = {
         same: second === app,
         one: document.querySelectorAll(`#${id}`).length === 1,
-        kept: form('chargen')?.checked === false && form('virtue-reroll')?.checked === true && form('virtue-dice')?.value === 'plus4'
+        kept: form('chargen')?.checked === false && form('virtue-reroll')?.checked === true && form('virtue-dice')?.value === 'plus3'
       }
       app.element.requestSubmit()
       // Save writes the three, then closes the window: wait for both.
-      await globalThis.__pcUntil(() => !app.rendered && game.settings.get(NS, 'virtue-reroll') === true && game.settings.get(NS, 'chargen') === false && game.settings.get(NS, 'virtue-dice') === 'plus4', 8000)
+      await globalThis.__pcUntil(() => !app.rendered && game.settings.get(NS, 'virtue-reroll') === true && game.settings.get(NS, 'chargen') === false && game.settings.get(NS, 'virtue-dice') === 'plus3', 8000)
       out.closed = !app.rendered
       out.after = { reroll: game.settings.get(NS, 'virtue-reroll'), create: game.settings.get(NS, 'chargen'), dice: game.settings.get(NS, 'virtue-dice') }
       out.writes = [...writes]
@@ -247,11 +247,11 @@ try {
   })
   p.check(save.shown?.reroll === false && save.shown?.create === true && save.shown?.dice === 'book', 'the Character Creation window shows the stored values', save.shown)
   p.check(save.secondClick?.same && save.secondClick?.one && save.secondClick?.kept, 'a second click on its button brings the same window forward, the rows changed in it kept', save.secondClick)
-  p.check(save.closed && save.after?.reroll === true && save.after?.create === false && save.after?.dice === 'plus4', 'Save through the real form writes the settings and closes the window', save.after)
+  p.check(save.closed && save.after?.reroll === true && save.after?.create === false && save.after?.dice === 'plus3', 'Save through the real form writes the settings and closes the window', save.after)
   const firstOn = save.writes?.indexOf('virtue-reroll=true')
   const firstOff = save.writes?.indexOf('chargen=false')
   p.check(firstOn >= 0 && firstOff >= 0 && firstOn < firstOff, 'the value switched on is written before the one switched off', save.writes)
-  p.check(save.reopened?.reroll === true && save.reopened?.create === false && save.reopened?.dice === 'plus4', 'the window opened again shows what was saved', save.reopened)
+  p.check(save.reopened?.reroll === true && save.reopened?.create === false && save.reopened?.dice === 'plus3', 'the window opened again shows what was saved', save.reopened)
 
   /* ---- Reset Defaults, and the marketplace's sub-option greyed while its master is off ---- */
   const reset = await page.evaluate(async () => {
@@ -300,7 +300,7 @@ try {
     }
     return out
   })
-  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Mode or the starting level", reset.noPlayers)
+  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Character Mode or the starting level", reset.noPlayers)
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
   p.check(reset.shopOff && reset.shopOn, 'Players may shop greys while the marketplace is unticked, and comes back', { off: reset.shopOff, on: reset.shopOn })

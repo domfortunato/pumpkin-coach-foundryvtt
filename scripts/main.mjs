@@ -35,6 +35,7 @@ import { loadSheetPartials } from './sheet/curses.mjs'
 import { bindRaiseButton, levelApi, postRaise } from './sheet/level-up.mjs'
 import { bindChangeLog, registerChangeLog } from './changelog/changelog.mjs'
 import { registerCoreCreate } from './chargen/core-create.mjs'
+import { upgradeVirtueDice } from './chargen/gift-switch.mjs'
 import { registerEncumbrance } from './encumbrance-hooks.mjs'
 import { fromThisTab, registerTabMarks } from './tab-mark.mjs'
 import { registerOwnedStars } from './owned-star.mjs'
@@ -185,6 +186,8 @@ Hooks.once('ready', () => {
     .catch(err => console.warn('Pumpkin Coach | the armor upgrade failed', err))
   // The active GM opens a Rulebook pack built before players could see it, page by page, once.
   upgradeRulebookShown().catch(err => console.warn('Pumpkin Coach | the Rulebook upgrade failed', err))
+  // The active GM moves a world that picked 3d4 + 4 for the Virtues to 3d4 + 3, once (chargen/gift-switch.mjs).
+  upgradeVirtueDice().catch(err => console.warn('Pumpkin Coach | the Virtues formula upgrade failed', err))
   // The active GM makes sure of the portrait folder and scans it (portraits/folder.mjs).
   scanOnReady()
   // The active GM is told of Gift ability tables an older version built flat (rulebook/world-tables.mjs).

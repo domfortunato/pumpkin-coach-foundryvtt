@@ -1,6 +1,6 @@
 // Where the Party page's Place button puts tokens (dashboard/cluster.mjs; Air Bladder's encounter cluster).
 import { expect, test } from 'vitest'
-import { CLUSTER_OFFSETS, clusterOffset, freeCells, overlapsToken, toPlace } from '../../scripts/dashboard/cluster.mjs'
+import { CLUSTER_OFFSETS, clusterOffset, cornerAnchor, cornerOffset, freeCells, overlapsToken, toPlace } from '../../scripts/dashboard/cluster.mjs'
 
 test('the cluster opens with the sixteen cells, the middle first, then every cell of the outer rings once', () => {
   for (const [n, cell] of CLUSTER_OFFSETS.entries()) expect(clusterOffset(n)).toEqual(cell)
@@ -17,6 +17,39 @@ test('a cell another token stands on is passed over, the order kept', () => {
   expect(freeCells(3, ([x, y]) => taken.has(`${x},${y}`))).toEqual([[1, 0], [1, 1], [-1, 0]])
   // Nothing free within the limit: what was found is kept.
   expect(freeCells(2, () => true, 10)).toEqual([])
+})
+
+// The Place button near the top right of the screen (the user's ask, 2026-12-10): the party grows from a corner.
+test('from a corner: the corner first, then ring by ring left of it and below it, each cell once', () => {
+  expect(Array.from({ length: 9 }, (_, n) => cornerOffset(n))).toEqual([
+    [0, 0], [-1, 0], [-1, 1], [0, 1], [-2, 0], [-2, 1], [-2, 2], [-1, 2], [0, 2]
+  ])
+  // Six rings: a seven by seven square, every cell left of the corner's column and below its row.
+  const cells = Array.from({ length: 49 }, (_, n) => cornerOffset(n))
+  expect(new Set(cells.map(c => c.join())).size).toBe(49)
+  expect(cells.every(([x, y]) => x <= 0 && x >= -6 && y >= 0 && y <= 6)).toBe(true)
+  // Ring by ring: no cell comes before one of a ring nearer the corner.
+  const rings = cells.map(([x, y]) => Math.max(-x, y))
+  expect(rings.every((r, i) => i === 0 || r >= rings[i - 1])).toBe(true)
+})
+
+test('from a corner, a cell another token stands on is passed over too', () => {
+  expect(freeCells(3, () => false, 2000, cornerOffset)).toEqual([[0, 0], [-1, 0], [-1, 1]])
+  const taken = new Set(['0,0', '-1,1'])
+  expect(freeCells(3, ([x, y]) => taken.has(`${x},${y}`), 2000, cornerOffset)).toEqual([[-1, 0], [0, 1], [-2, 0]])
+})
+
+test("the corner's first token stands with its top right at the view's corner, held inside the scene", () => {
+  const rect = { x: 500, y: 400, width: 2000, height: 1500 }
+  const size = 100
+  // The view's corner inside the scene: on a grid, a point in the cell whose token's top-right corner is
+  // at the view's corner or within a cell left of and below it; gridless, the token's own top left.
+  expect(cornerAnchor({ corner: { x: 1830, y: 650 }, size, rect })).toEqual({ x: 1730, y: 749 })
+  expect(cornerAnchor({ corner: { x: 1830, y: 650 }, size, rect, gridless: true })).toEqual({ x: 1730, y: 650 })
+  // Zoomed out past the scene's top right: its own top-right cell.
+  expect(cornerAnchor({ corner: { x: 4000, y: -300 }, size, rect })).toEqual({ x: 2400, y: 400 })
+  // A view far left of and below the scene (panned off it): its bottom-left cell, never outside.
+  expect(cornerAnchor({ corner: { x: 0, y: 9000 }, size, rect })).toEqual({ x: 500, y: 1800 })
 })
 
 // A gridless scene has no cells: a square is taken when it overlaps a token (Foundry review #10).

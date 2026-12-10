@@ -5,7 +5,7 @@
  * named CharGen): three controls, each writing its world setting at once.
  *
  * - **Players may create Princesses** (`player-chargen`), moved here from the Party page's row.
- * - **One-Shot Mode** (`one-shot`, chargen/create.mjs oneShotFor): a player's Create a Princess asks
+ * - **One-Shot Character Mode** (`one-shot`, chargen/create.mjs oneShotFor): a player's Create a Princess asks
  *   once, then rolls her whole and opens her sheet, one Princess each in the Party folder.
  * - **Princesses start at level** (`start-level`), moved here from the settings' Character creation menu.
  *
@@ -57,7 +57,7 @@ const flip = async key => {
 /** Whether players create Princesses (the user's ask, 2026-12-08), the player-chargen setting. */
 export const togglePlayerChargen = () => flip(SETTINGS.playerChargen)
 
-/** One-Shot Mode on or off (the one-shot setting). */
+/** One-Shot Character Mode on or off (the one-shot setting). */
 export const toggleOneShot = () => flip(SETTINGS.oneShot)
 
 /**

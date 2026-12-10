@@ -247,7 +247,7 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-portrait-dialog .pc-portrait-head { margin: 6px 0 4px; font-weight: 600; }
 .pc-portrait-dialog .pc-portrait-licence { font-weight: 400; font-size: 12px; opacity: 0.75; }
 .pc-portrait-dialog .pc-portrait-shipped { max-height: 240px; }
-/* A portrait another Princess of the party has (One-Shot Mode; picker.mjs): greyed, not clicked, a lock
+/* A portrait another Princess of the party has (One-Shot Character Mode; picker.mjs): greyed, not clicked, a lock
    in a round mark at its top right and who has it in the tooltip (look B of the user's mock-ups, 2026-12-10). */
 .pc-portrait-dialog .pc-portrait-taken { position: relative; display: block; width: 72px; height: 72px; cursor: not-allowed; }
 .pc-portrait-dialog .pc-portrait-taken .pc-portrait-choice { filter: grayscale(1); opacity: 0.45; cursor: not-allowed; }

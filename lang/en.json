@@ -22,7 +22,7 @@
       "ChargenHint": "The Create a Princess button at the top of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
       "PlayerChargen": "Players may create Princesses",
       "PlayerChargenHint": "Players see the \"Create a Princess\" button at the top of the Actors tab and can create their own Princesses when the GM is logged in. They can also use CharGen Mode on their own Princess's sheet to change its features. Turning this ON opens your players' Actors tab so they can find the button.",
-      "OneShot": "One-Shot Mode",
+      "OneShot": "One-Shot Character Mode",
       "OneShotHint": "For a game played in one sitting. A player clicks Create a Princess, says yes once, and gets a fully generated Princess at the starting level you set below. A player may only have one Princess at a time. GMs can create as many as they like. Players can still use CharGen Mode to change their Princess's features but cannot use a Godmother, Gift or portrait that another Princess already has.",
       "SheetTooltips": "Tooltips on the Princess sheet",
       "SheetTooltipsHint": "Rest on a heading or a control of Pumpkin Coach's sheet to read what it is for. Off takes those notes away; the labels on its icon buttons stay. Yours only.",
@@ -51,10 +51,10 @@
       "StartLevel": "New Princesses start at level",
       "StartLevelHint": "The Core Rulebook suggests level 2 for a one-sitting game (page 45). Princesses you copy or import keep their own level.",
       "VirtueDice": "Formula for Rolling Virtues",
-      "VirtueDiceHint": "How each of a new Princess's three Virtues is rolled, by Create a Princess and on her sheet's Creation page. The Core Rulebook's 4d4 gives 4 to 16; 3d4+4 gives 7 to 16. Level-ups are not affected.",
+      "VirtueDiceHint": "How each of a new Princess's three Virtues is rolled, by Create a Princess and on her sheet's Creation page. The Core Rulebook's 4d4 gives 4 to 16; 3d4+3 gives 6 to 15. Level-ups are not affected.",
       "VirtueDiceChoice": {
         "book": "4d4 (the book's)",
-        "plus4": "3d4+4"
+        "plus3": "3d4+3"
       },
       "VirtueReroll": "Re-roll the Virtues until one is above 10",
       "VirtueRerollHint": "When a new Princess's three Virtues are rolled and none is above 10, all three are rolled again, as many times as it takes, and her creation card says how many times. On her sheet's Creation page, the roll that completes the three rolls the other two again as well, whatever her sheet shows. Level-ups are not affected. This is not a rule of the book.",
@@ -62,7 +62,7 @@
         "creation": {
           "Title": "Character Creation",
           "Button": "Configure Character Creation",
-          "Hint": "Create a Princess, the portrait folder, and how Virtues are rolled. Whether players may create, One-Shot Mode and the starting level are on the dashboard's CharGen page."
+          "Hint": "Create a Princess, the portrait folder, and how Virtues are rolled. Whether players may create, One-Shot Character Mode and the starting level are on the dashboard's CharGen page."
         },
         "rulebooks": {
           "Title": "Rulebooks",
@@ -384,9 +384,9 @@
       "Busy": "The Game Master's Foundry is still making the last Princess you asked for. Ask again once she appears.",
       "OneShotTitle": "Create your Princess",
       "OneShotAsk": "Create your Princess now? Her name, her Gift and everything else will be chosen for you at random. Each player makes one Princess for this game. Once she is made, you can change her name and anything else about her.",
-      "OneShotHave": "You already have a Princess in the Party folder. In One-Shot Mode, each player makes one.",
-      "OneShotHaveName": "You already have a Princess in the Party folder: {name}. In One-Shot Mode, each player makes one.",
-      "OneShotNoBlank": "In One-Shot Mode, a player's Princess is rolled whole: use Create a Princess.",
+      "OneShotHave": "You already have a Princess in the Party folder. In One-Shot Character Mode, each player makes one.",
+      "OneShotHaveName": "You already have a Princess in the Party folder: {name}. In One-Shot Character Mode, each player makes one.",
+      "OneShotNoBlank": "In One-Shot Character Mode, a player's Princess is rolled whole: use Create a Princess.",
       "GiftTaken": "Another Princess in the Party folder has that Gift, so another was rolled.",
       "GiftTakenPick": "Another Princess in the Party folder has that Gift. Pick another.",
       "GodmotherTaken": "Another Princess in the Party folder has that Fairy Godmother. Pick another.",
@@ -901,7 +901,7 @@
         "EmptyFolder": "The {folder} folder has no Princesses in it. Drag a Princess into it in the Actors sidebar.",
         "FolderHint": "Princesses with a player are outside the {folder} folder.",
         "Place": "Place the party on this scene",
-        "PlaceTip": "A token for everyone in the Party folder, the Princesses in marching order, around the middle of the scene you are viewing. Anyone already on it stays where they are, and no token lands on another.",
+        "PlaceTip": "A token for everyone in the Party folder, the Princesses in marching order, near the top right of your screen on the scene you are viewing. Anyone already on it stays where they are, and no token lands on another.",
         "PlaceNoScene": "View a scene first: the party is placed on the scene you are viewing.",
         "PlaceNoParty": "There is no one in the Party folder to place.",
         "PlaceAllThere": "Everyone in the Party folder is on {scene} already.",

@@ -36,7 +36,7 @@ export const setPortrait = async (actor, img) => {
 
 /**
  * A random portrait's data for a new Princess (her picture and her token's), or {} with none to pick.
- * `taken`: the pictures the party's other Princesses have (One-Shot Mode; chargen/party-taken.mjs), skipped
+ * `taken`: the pictures the party's other Princesses have (One-Shot Character Mode; chargen/party-taken.mjs), skipped
  * while any other is left.
  */
 export const randomPortraitData = (taken = null) => {

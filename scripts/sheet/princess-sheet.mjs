@@ -298,7 +298,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       limited,
       chargen: creating ? chargenView(actor) : null,
       // The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): the gallery, then
-      // the GM's folder's loose pictures; the current one ringed, and in One-Shot Mode those another party Princess has greyed.
+      // the GM's folder's loose pictures; the current one ringed, and in One-Shot Character Mode those another party Princess has greyed.
       portraitStrip: creating && this.isEditable ? portraitStrip(actor.img, this.#takenPortraits()) : null,
       levelup: leveling ? levelView(actor) : null,
       // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
@@ -901,7 +901,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /**
-   * The portraits the party's other Princesses have, which she may not take (One-Shot Mode, the Game
+   * The portraits the party's other Princesses have, which she may not take (One-Shot Character Mode, the Game
    * Master bound too; the user's ask, 2026-12-10): a Map of pictures to holders, or null.
    */
   #takenPortraits () {

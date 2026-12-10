@@ -205,7 +205,7 @@ test('the Gifts and godmothers one may still have, and when the party is full', 
   expect(fullOf({ gifts: [], godmothers: null, taken: all })).toBe(null)
 })
 
-test("One-Shot Mode's refusals show their own words", () => {
+test("One-Shot Character Mode's refusals show their own words", () => {
   expect(refusalKey('oneShot')).toBe(REFUSALS.oneShot)
   expect(refusalKey('oneShotHave')).toBe('PUMPKINCOACH.Chargen.OneShotHave')
   expect(REFUSALS.oneShot).toBe('PUMPKINCOACH.Chargen.OneShotNoBlank')
@@ -218,7 +218,7 @@ test("a full party's refusal names what is held", () => {
   expect(refusalKey(fullRefusal('godmother'))).toBe('PUMPKINCOACH.Chargen.PartyFullGodmother')
 })
 
-test("the party is unique only in One-Shot Mode: with it off, nothing is taken (the user's ruling, 2026-12-10)", () => {
+test("the party is unique only in One-Shot Character Mode: with it off, nothing is taken (the user's ruling, 2026-12-10)", () => {
   const was = { game: globalThis.game, CONST: globalThis.CONST }
   let oneShot = false
   const princess = (id, name, img, owner) => ({

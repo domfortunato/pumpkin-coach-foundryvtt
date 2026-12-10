@@ -6,7 +6,7 @@
  * picture's address, and core's file picker for a user who may browse files. A click picks and
  * closes. And the die on the portrait: a picture from the same subfolder, at random.
  *
- * In One-Shot Mode a portrait another Princess of the party has is taken (the user's ask, 2026-12-10;
+ * In One-Shot Character Mode a portrait another Princess of the party has is taken (the user's ask, 2026-12-10;
  * chargen/party-taken.mjs): greyed with who has it and not to be clicked, refused when typed or browsed
  * to, and skipped by the die. Her own current portrait stays hers. `taken` is that Map, or null.
  */
@@ -92,7 +92,7 @@ export const warnPortraitTaken = holder => ui.notifications.warn(game.i18n.forma
 /**
  * Open the picker. `onPick(src)` is awaited, then the dialog closes; `from` is the sheet, whose child
  * the dialog is (core's renderChild): it opens in the sheet's browser window and moves with it.
- * `taken`: the pictures the party's other Princesses have (One-Shot Mode), or null.
+ * `taken`: the pictures the party's other Princesses have (One-Shot Character Mode), or null.
  */
 export const pickPortrait = async ({ current, onPick, from, taken = null }) => {
   const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(portraitPaths(), current, taken))

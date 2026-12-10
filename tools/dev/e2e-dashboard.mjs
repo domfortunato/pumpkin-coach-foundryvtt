@@ -407,7 +407,7 @@ try {
   await turnTo('party')
   await settled({ page: 'party' })
   const partyTitle = await dashNow()
-  // One-Shot Mode on for this look, so the CharGen page holds its line on the party (drawn only then) and
+  // One-Shot Character Mode on for this look, so the CharGen page holds its line on the party (drawn only then) and
   // is taller than the window opens; put back once read.
   const oneShotWas = await forceSetting(p, page, 'one-shot', true)
   await until(page, () => document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page .pc-chargen-unique') || null, null, { timeout: 5000 }).catch(() => null)

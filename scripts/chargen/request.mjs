@@ -15,9 +15,9 @@ export const REFUSALS = {
   noTables: 'PUMPKINCOACH.Chargen.NoTables',
   /** The last Princess this player asked for is still being made (create.mjs serveCreate; Foundry review #10). */
   busy: 'PUMPKINCOACH.Chargen.Busy',
-  /** One-Shot Mode: a player's Princess is rolled whole, never blank (create.mjs makeAsked). */
+  /** One-Shot Character Mode: a player's Princess is rolled whole, never blank (create.mjs makeAsked). */
   oneShot: 'PUMPKINCOACH.Chargen.OneShotNoBlank',
-  /** One-Shot Mode: the player has a Princess in the Party folder already. */
+  /** One-Shot Character Mode: the player has a Princess in the Party folder already. */
   oneShotHave: 'PUMPKINCOACH.Chargen.OneShotHave',
   /** Every Gift, or every godmother, is held in the Party folder (chargen/party-taken.mjs partyFull). */
   partyFullGift: 'PUMPKINCOACH.Chargen.PartyFullGift',

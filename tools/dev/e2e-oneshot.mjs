@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /* global CONFIG, Event, document, foundry, game, ui */
-// dev:oneshot: the dashboard's CharGen page, One-Shot Mode and a unique party (the user's asks,
+// dev:oneshot: the dashboard's CharGen page, One-Shot Character Mode and a unique party (the user's asks,
 // 2026-12-09; dashboard/chargen-page.mjs, chargen/create.mjs, chargen/party-taken.mjs). The probe works
 // in a Party folder of its own, the world's set aside while it runs. The CharGen page is on the rail and
-// holds players' creation, One-Shot Mode and the starting level, each written as it is pressed or
-// picked, all off with Create a Princess off. The party's uniqueness is One-Shot Mode's rule (the user's
+// holds players' creation, One-Shot Character Mode and the starting level, each written as it is pressed or
+// picked, all off with Create a Princess off. The party's uniqueness is One-Shot Character Mode's rule (the user's
 // ruling, 2026-12-10): with it on, Princesses the GM makes at once all differ in Gift, first name, fairy
 // godmother, realm and portrait; with it off, the party's Gifts are offered unbadged and the CharGen page
 // says nothing of the rule. The GM's pick lists show every Gift and godmother, those another party
@@ -12,12 +12,12 @@
 // for that one has is rolled for instead, and a Princess moved out of the Party folder no longer counts.
 // Her portrait too: those another party Princess has are greyed and badged on her Creation page's strip and in the picker,
 // never clicked, refused when typed, and skipped by the die.
-// With One-Shot Mode on, two players press Create a Princess at the same moment: each is asked once, gets no
+// With One-Shot Character Mode on, two players press Create a Princess at the same moment: each is asked once, gets no
 // window, and has a Princess at the starting level, her sheet open, the two unlike each other and the
 // party, portraits included. A second press warns; a blank or a second Princess asked by hand is refused, and a typed name,
-// pronouns and Gift are left out. One-Shot Mode off, Create a Princess opens the window again. Then the party
+// pronouns and Gift are left out. One-Shot Character Mode off, Create a Princess opens the window again. Then the party
 // is filled: with every Gift held, and then every godmother, no Princess is made for it, by the GM, a
-// player, One-Shot Mode or core's Create Actor, and the pickers still open, every row greyed and badged; with
+// player, One-Shot Character Mode or core's Create Actor, and the pickers still open, every row greyed and badged; with
 // one of each freed, the next Princess gets exactly those (no repeat, ever: the user's pick, 2026-12-10).
 // Counts, keys and ids only.
 import { PROBE_TAG, deleteWithCards, forceSetting, probe, probeUser, sidebarTab, sweep, systemScript, until } from './lib.mjs'
@@ -33,7 +33,7 @@ const traitsOf = (page, ids) => page.evaluate((ids) => ids.map(id => {
   return { id, gift: r.gift?.n ?? null, godmother: low(r.godmother), first: low(r.first), realm: low(r.realm), portrait }
 }), ids)
 
-/** The traits no two of the party's Princesses share in One-Shot Mode. */
+/** The traits no two of the party's Princesses share in One-Shot Character Mode. */
 const TRAITS = ['gift', 'godmother', 'first', 'realm', 'portrait']
 
 /** Whether every Princess has a value for `key` and no two share one. */
@@ -81,7 +81,7 @@ try {
   }, setup.was))
   await forceSetting(p, page, 'chargen', true)
   await forceSetting(p, page, 'player-chargen', false)
-  // The party's uniqueness is One-Shot Mode's rule (the user's ruling, 2026-12-10): on for the party made below.
+  // The party's uniqueness is One-Shot Character Mode's rule (the user's ruling, 2026-12-10): on for the party made below.
   await forceSetting(p, page, 'one-shot', true)
   await forceSetting(p, page, 'start-level', 1)
   await forceSetting(p, page, 'disabled-gifts', [])
@@ -106,9 +106,9 @@ try {
   const filed = await page.evaluate(({ ids, folder }) => ids.every(id => game.actors.get(id)?.folder?.id === folder), { ids: partyIds, folder: setup.folder })
   p.check(partyIds.every(Boolean) && filed, `the GM's ${k} Princesses, asked for at once, are made and filed in the Party folder`, { made: partyIds.filter(Boolean).length, filed })
   p.check(TRAITS.every(key => allDiffer(party, key)),
-    'in One-Shot Mode, no two of them share a Gift, a first name, a fairy godmother, a realm or a portrait', clashes(party))
+    'in One-Shot Character Mode, no two of them share a Gift, a first name, a fairy godmother, a realm or a portrait', clashes(party))
 
-  /* ---- One-Shot Mode off: the party may share anything (the user's ruling, 2026-12-10) ---- */
+  /* ---- One-Shot Character Mode off: the party may share anything (the user's ruling, 2026-12-10) ---- */
   const loose = await page.evaluate(async () => {
     await game.settings.set('pumpkin-coach', 'one-shot', false)
     await game.pumpkinCoach.openGenerator()
@@ -119,7 +119,7 @@ try {
     await gen?.close()
     return seen
   })
-  p.check(loose.offered > 0 && loose.greyed === 0 && loose.badged === 0, "with One-Shot Mode off, the generator's Gift list offers every Gift unbadged, the party's included", loose)
+  p.check(loose.offered > 0 && loose.greyed === 0 && loose.badged === 0, "with One-Shot Character Mode off, the generator's Gift list offers every Gift unbadged, the party's included", loose)
 
   /* ---- The CharGen page ---- */
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
@@ -141,7 +141,7 @@ try {
   }, null, { timeout: 15000 })
   p.check(shown?.rail?.[1] === 'chargen', 'the CharGen page stands on the rail after Party', shown?.rail)
   p.check(shown?.players === 'false' && shown.oneShot === 'false' && shown.level === '1' && shown.levels >= 4 && shown.live && !shown.unique,
-    "it holds players' creation and One-Shot Mode, both off, the starting level at 1, all live, and no line on the party's uniqueness while One-Shot Mode is off", shown)
+    "it holds players' creation and One-Shot Character Mode, both off, the starting level at 1, all live, and no line on the party's uniqueness while One-Shot Character Mode is off", shown)
   p.check(shown && !shown.partySwitch, "the Party page no longer has players' switch", shown?.partySwitch)
   const press = (id, was) => until(page, ({ id, was }) => {
     const b = document.querySelector(`#pumpkin-coach-dashboard .pc-chargen-page #${id}`)
@@ -161,9 +161,9 @@ try {
   })
   const levelSet = await reads('start-level', 2)
   const levelShown = levelSet && await until(page, () => document.querySelector('#pumpkin-coach-dashboard select[name="startLevel"]')?.value === '2' || null, null, { timeout: 5000 }).catch(() => null)
-  p.check(Boolean(playersOn && oneShotOn && levelSet && levelShown), "pressed and picked there, players' creation and One-Shot Mode turn on and the starting level becomes 2, and the page shows it",
+  p.check(Boolean(playersOn && oneShotOn && levelSet && levelShown), "pressed and picked there, players' creation and One-Shot Character Mode turn on and the starting level becomes 2, and the page shows it",
     { playersOn: Boolean(playersOn), oneShotOn: Boolean(oneShotOn), levelSet: Boolean(levelSet), levelShown: Boolean(levelShown) })
-  p.check(Boolean(uniqueShown), "with One-Shot Mode on, the page shows the line on the party's uniqueness", { uniqueShown: Boolean(uniqueShown) })
+  p.check(Boolean(uniqueShown), "with One-Shot Character Mode on, the page shows the line on the party's uniqueness", { uniqueShown: Boolean(uniqueShown) })
   // Create a Princess off: the controls go off and the page says why; on again, they are back.
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'chargen', false))
   const dead = await until(page, () => {
@@ -328,7 +328,7 @@ try {
   p.check(picks?.outside?.listed && picks.outside.generator && picks.backIn, 'a Princess moved out of the Party folder no longer counts: her Gift is offered again, and once she is back, it is not', picks && { outside: picks.outside, backIn: picks.backIn })
   p.check(picks?.asked && picks.asked.n !== picks.outside?.gift && picks.asked.warned, "the GM's Create a Princess asking for a Gift the party has rolls another, and says so", picks?.asked)
 
-  /* ---- One-Shot Mode: two players at the same moment ---- */
+  /* ---- One-Shot Character Mode: two players at the same moment ---- */
   const players = [await probeUser(p, page, 'One-shot Alder'), await probeUser(p, page, 'One-shot Birch')]
   const pages = []
   for (const u of players) {
@@ -352,7 +352,7 @@ try {
       want: game.i18n.localize('PUMPKINCOACH.Chargen.OneShotAsk')
     }
   }, confirmYes)
-  p.check(askWords.title === 'Create your Princess' && askWords.text === askWords.want && askWords.text.startsWith('Create your Princess now?'), "One-Shot Mode's confirm is titled Create your Princess and asks in the user's words", askWords)
+  p.check(askWords.title === 'Create your Princess' && askWords.text === askWords.want && askWords.text.startsWith('Create your Princess now?'), "One-Shot Character Mode's confirm is titled Create your Princess and asks in the user's words", askWords)
   await Promise.all(pages.map(pl => pl.evaluate((y) => document.querySelector(y)?.click(), confirmYes)))
   // Each player's Princess, found on the GM's client: owned by that player by name, in the Party folder, her level 2 done.
   const theirs = await Promise.all(players.map(u => until(page, ({ user, folder }) => {
@@ -365,7 +365,7 @@ try {
   const seen = await Promise.all(pages.map((pl, i) => theirs[i]?.id
     ? until(pl, (id) => (game.actors.get(id)?.sheet?.rendered ? { sheet: true, window: Boolean(foundry.applications.instances.get('pumpkin-coach-generator')) } : null), theirs[i].id, { timeout: 15000 }).catch(() => null)
     : null))
-  p.check(bothReady.every(Boolean) && asked.every(Boolean), 'with One-Shot Mode on, both players have Create a Princess, and pressing it asks each of them once', { ready: bothReady.map(Boolean), asked: asked.map(Boolean) })
+  p.check(bothReady.every(Boolean) && asked.every(Boolean), 'with One-Shot Character Mode on, both players have Create a Princess, and pressing it asks each of them once', { ready: bothReady.map(Boolean), asked: asked.map(Boolean) })
   p.check(theirs.every((t, i) => t?.level === 2 && t.owners.length === 1 && t.owners[0] === players[i].id),
     "each gets a Princess of their own, at the starting level of 2 with her level rolled, made on the GM's client and filed in the Party folder", theirs)
   p.check(seen.every(s => s?.sheet && !s.window), 'with no generator window: her sheet opens on their screen', seen)
@@ -469,15 +469,15 @@ try {
   p.check(blankAsked?.refused === 'oneShot' && againAsked?.refused === 'oneShotHave' && Array.isArray(againAsked.names) && againAsked.names.includes(theirs[1]?.name), 'asked by hand, a blank Princess is refused, and so is a second one, the refusal naming hers', { blank: blankAsked, again: againAsked })
   p.check(made && !made.typedName && !made.pronouns && made.giftRolled, 'with hers out of the party, one asked by hand is made, rolled whole: the name, pronouns and Gift sent are left out', { answer: typed?.id ? 'made' : typed, made })
 
-  /* ---- One-Shot Mode off: Create a Princess opens the window again ---- */
+  /* ---- One-Shot Character Mode off: Create a Princess opens the window again ---- */
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
   const oneShotOff = await press('pc-chargen-one-shot', 'true') && await reads('one-shot', false, 'pc-chargen-one-shot')
   await until(alder, () => game.settings.get('pumpkin-coach', 'one-shot') === false || null, null, { timeout: 10000 }).catch(() => null)
   await alder.evaluate((b) => document.querySelector(b)?.click(), button)
   const windowBack = await until(alder, () => foundry.applications.instances.get('pumpkin-coach-generator')?.rendered || null, null, { timeout: 10000 }).catch(() => null)
   await alder.evaluate(() => foundry.applications.instances.get('pumpkin-coach-generator')?.close())
-  p.check(Boolean(oneShotOff && windowBack), "One-Shot Mode turned off on the CharGen page, the player's Create a Princess opens the window again", { off: Boolean(oneShotOff), window: Boolean(windowBack) })
-  // On again: a full party is One-Shot Mode's, like the rest of the party's uniqueness.
+  p.check(Boolean(oneShotOff && windowBack), "One-Shot Character Mode turned off on the CharGen page, the player's Create a Princess opens the window again", { off: Boolean(oneShotOff), window: Boolean(windowBack) })
+  // On again: a full party is One-Shot Character Mode's, like the rest of the party's uniqueness.
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'one-shot', true))
   await until(birch, () => game.settings.get('pumpkin-coach', 'one-shot') === true || null, null, { timeout: 10000 }).catch(() => null)
 
@@ -555,10 +555,10 @@ try {
   p.check(giftFull.picker.rows > 0 && giftFull.picker.greyed === giftFull.picker.rows && giftFull.picker.player && giftFull.picker.gm,
     "the Gift picker still opens, every Gift greyed, a player's badged with the player's name and the GM's with the Game Master", giftFull.picker)
   p.check(Object.values(giftFull.generator).every(Boolean), 'the generator is titled Party is full! with the crown, shows only why, what to do and one Close that closes it, and is wider', giftFull.generator)
-  // A player's request: refused by the GM's client (Birch's: Birch has none in the party, which One-Shot Mode would refuse first).
+  // A player's request: refused by the GM's client (Birch's: Birch has none in the party, which One-Shot Character Mode would refuse first).
   const playerAsked = await ask(birch, { kind: 'rolled' })
   p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", playerAsked)
-  // One-Shot Mode: Birch, with no Princess in the party, is told the party is full and gets none (asked
+  // One-Shot Character Mode: Birch, with no Princess in the party, is told the party is full and gets none (asked
   // first only when Birch's client can't read the tables, and so learns it from the GM's client).
   await birch.evaluate(() => { globalThis.__pcNotes = [] })
   await birch.evaluate((b) => document.querySelector(b)?.click(), button)
@@ -566,7 +566,7 @@ try {
   const birchConfirm = await birch.evaluate((y) => { const b = document.querySelector(y); b?.click(); return Boolean(b) }, confirmYes)
   const birchWarned = await heard(birch, 'PUMPKINCOACH.Chargen.PartyFullGift')
   const birchNone = await page.evaluate(({ user, folder }) => !game.folders.get(folder).contents.some(a => (a.ownership?.[user] ?? 0) >= 3), { user: players[1].id, folder: setup.folder })
-  p.check(Boolean(birchAsked && birchWarned) && birchNone, "One-Shot Mode's Create a Princess on a full party: the player is told why, and nothing is made", { confirm: birchConfirm, warned: Boolean(birchWarned), none: birchNone })
+  p.check(Boolean(birchAsked && birchWarned) && birchNone, "One-Shot Character Mode's Create a Princess on a full party: the player is told why, and nothing is made", { confirm: birchConfirm, warned: Boolean(birchWarned), none: birchNone })
 
   // One Gift freed, every godmother held: full by godmothers; the list shows every one greyed.
   const freed = gifted.holders[0]

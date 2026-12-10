@@ -19,7 +19,7 @@
 // in creation mode and in the generator; the GM's eye switches a Gift off, and rolls and the generator
 // then leave it out, the last one never off. The CharGen page's switch lets players create: a player core
 // lets create no actor has their Princess made by the GM's client, and switched off, is refused. The
-// Character Creation settings for the Virtues: at 3d4+4 the generator's Virtues fall between 7 and 16,
+// Character Creation settings for the Virtues: at 3d4+3 the generator's Virtues fall between 6 and 15,
 // each step rolled on it and the Creation page's Roll naming it; with the re-roll off, three Virtues
 // forced low stay low; on, the roll in creation mode that completes the three rolls all three again
 // and her card counts it, and the generator on dice forced low rolls hers again too, her card counting
@@ -27,7 +27,7 @@
 // name keeps it, so one made in another language is unnamed here until a name is typed. Counts, keys
 // and ranges only. It runs with no Party folder in the world, where no Princess is compared with another
 // (chargen/party-taken.mjs): it makes more Princesses than the books have Gifts. dev:oneshot checks the
-// party's uniqueness and One-Shot Mode.
+// party's uniqueness and One-Shot Character Mode.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -402,8 +402,17 @@ try {
     '"Roll the rest" throws the dice of her Virtues and Heart Points with the dice sound; her name rolled again throws none', blank && { rest: blank.restDice, name: blank.nameDice })
   p.check(blank?.off, 'creation mode turns off')
 
-  // The Character Creation settings for the Virtues (the user's asks, 2026-12-08). The formula first.
+  // The Character Creation settings for the Virtues (the user's asks, 2026-12-08). The formula first:
+  // a world that picked 3d4 + 4 before it became 3d4 + 3 is moved to it by the active GM (the user's
+  // ask, 2026-12-10; gift-switch.mjs upgradeVirtueDice).
   await forceSetting(p, page, 'virtue-dice', 'plus4')
+  const upgraded = await page.evaluate(async (url) => {
+    const { upgradeVirtueDice } = await import(url)
+    await upgradeVirtueDice()
+    return game.settings.get('pumpkin-coach', 'virtue-dice')
+  }, systemScript('chargen/gift-switch.mjs'))
+  p.check(upgraded === 'plus3', 'a world that had picked 3d4+4 is moved to 3d4+3 by the active GM', upgraded)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-dice', 'plus3'))
   await forceSetting(p, page, 'virtue-reroll', false)
   const plus = []
   for (let i = 1; i <= 3; i++) {
@@ -431,9 +440,9 @@ try {
   }, { ids, rules, mode })
   const facts = { rules: systemScript('chargen/rules.mjs'), mode: systemScript('sheet/chargen-mode.mjs') }
   const plusSeen = await virtueFacts({ ids: plus, ...facts })
-  p.check(plus.length === 3 && plusSeen.every(s => s.virtues.every(v => v >= 7 && v <= 16)), 'at 3d4+4, each Virtue the generator rolls is between 7 and 16', plusSeen.map(s => s.virtues))
-  p.check(plusSeen.length === 3 && plusSeen.every(s => s.formulas.length === 3 && s.formulas.every(f => f === '3d4 + 4')), "...each Virtue's step on her card rolled 3d4 + 4", plusSeen.map(s => s.formulas))
-  p.check(plusSeen.length > 0 && plusSeen.every(s => s.label.includes('3d4 + 4')), "...and the Creation page's Roll for a Virtue names it", plusSeen[0]?.label)
+  p.check(plus.length === 3 && plusSeen.every(s => s.virtues.every(v => v >= 6 && v <= 15)), 'at 3d4+3, each Virtue the generator rolls is between 6 and 15', plusSeen.map(s => s.virtues))
+  p.check(plusSeen.length === 3 && plusSeen.every(s => s.formulas.length === 3 && s.formulas.every(f => f === '3d4 + 3')), "...each Virtue's step on her card rolled 3d4 + 3", plusSeen.map(s => s.formulas))
+  p.check(plusSeen.length > 0 && plusSeen.every(s => s.label.includes('3d4 + 3')), "...and the Creation page's Roll for a Virtue names it", plusSeen[0]?.label)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'virtue-dice', 'book'))
 
   // The re-roll, in creation mode, on dice forced to 1s for the first three Virtues and 4s after them.

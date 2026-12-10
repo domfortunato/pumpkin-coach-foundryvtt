@@ -1,5 +1,5 @@
 {{!-- The dashboard's CharGen page (scripts/dashboard/chargen-page.mjs; the user's ask, 2026-12-09): whether
-      players create Princesses, One-Shot Mode and the level new Princesses start at, each written
+      players create Princesses, One-Shot Character Mode and the level new Princesses start at, each written
       to its world setting at once; then a line on the party's uniqueness. One root element, the page's tab.
       Each is a section whose header carries its control on the same line, the description under it (the
       user's pick of mock-ups, 2026-12-10): the two on/off ones a switch with On or Off beside it, its name
@@ -32,6 +32,6 @@
     </div>
     <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.StartLevelHint"}}</p>
   </section>
-  {{!-- The party's rule, only while One-Shot Mode makes it (the user's ruling, 2026-12-10). --}}
+  {{!-- The party's rule, only while One-Shot Character Mode makes it (the user's ruling, 2026-12-10). --}}
   {{#if chargen.oneShot}}<p class="pc-callout pc-chargen-unique"><i class="fa-solid fa-users" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}</span></p>{{/if}}
 </div>

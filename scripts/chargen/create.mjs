@@ -32,9 +32,9 @@ const version = () => game.system?.version ?? null
 export const chargenEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.chargen))
 /** Whether the GM lets players create, and use the sheet's creation mode on their own Princesses. */
 export const playersMayCreate = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.playerChargen))
-/** One-Shot Mode, the GM's switch on the dashboard's CharGen page (the user's ask, 2026-12-09). */
+/** One-Shot Character Mode, the GM's switch on the dashboard's CharGen page (the user's ask, 2026-12-09). */
 export const oneShotOn = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.oneShot))
-/** Whether One-Shot Mode binds this user: a player, while it is on. A Game Master creates as ever. */
+/** Whether One-Shot Character Mode binds this user: a player, while it is on. A Game Master creates as ever. */
 export const oneShotFor = (user = game.user) => oneShotOn() && !user?.isGM
 /**
  * Who may create: the GM always; a player when the GM allows it. A player's Princess is made by the
@@ -153,7 +153,7 @@ const makePrincess = async (options, owner, { warn = true, operation = {} } = {}
   // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
   const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
   // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04), none the
-  // party's others have in One-Shot Mode: read in this queue, two made at once never share one.
+  // party's others have in One-Shot Character Mode: read in this queue, two made at once never share one.
   const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(taken?.portrait), data, { inplace: false }), items })
   // A creation a hook refused (fileNewPrincess, the party filled meanwhile) makes nothing.
   if (!actor) throw new Error('the Princess was not created')
@@ -225,7 +225,7 @@ export const createPrincess = async (options = {}) => {
 }
 
 /**
- * One-Shot Mode, a player's Create a Princess (generator-app.mjs open; the user's ask, 2026-12-09):
+ * One-Shot Character Mode, a player's Create a Princess (generator-app.mjs open; the user's ask, 2026-12-09):
  * one Princess each in the Party folder, asked once (Air Bladder's lesson: a create in one click made
  * characters by accident), then rolled whole on the GM's client, nothing typed or picked, at the GM's
  * starting level, and her sheet opened. The GM's client holds a player to the same (makeAsked).
@@ -263,7 +263,7 @@ export const createOneShot = async () => {
  */
 export const createBlankPrincess = async (options = {}) => {
   if (!allowed()) return null
-  // One-Shot Mode: a player's Princess is rolled whole (createOneShot); the GM's client refuses a blank one too.
+  // One-Shot Character Mode: a player's Princess is rolled whole (createOneShot); the GM's client refuses a blank one too.
   if (oneShotFor()) {
     ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotNoBlank', { localize: true })
     return null
@@ -334,7 +334,7 @@ const askGm = async (kind, options) => {
     return null
   }
   if (typeof answer?.id !== 'string') {
-    // One-Shot Mode's refusal names her: as this client sees her, else as the GM's client did.
+    // One-Shot Character Mode's refusal names her: as this client sees her, else as the GM's client did.
     if (answer?.refused === 'oneShotHave') {
       const mine = partyPrincessesOf(game.user).map(a => a.name)
       warnOneShotHave(mine.length ? mine : answer.names)
@@ -409,7 +409,7 @@ export const serveCreate = async (data, { user } = {}) => {
 const SERVED = () => ({ pcUndo: true })
 
 /**
- * serveCreate's work, once the asker is let through: the request rebuilt, then she is made. One-Shot Mode
+ * serveCreate's work, once the asker is let through: the request rebuilt, then she is made. One-Shot Character Mode
  * Princesses (oneShotFor) holds a player to one in the Party folder, rolled whole: a typed name,
  * pronouns or Gift is left out, and a blank one is refused (the user's ask, 2026-12-09). Whether the
  * player has one already is read in the queue, after the Princesses asked for before.

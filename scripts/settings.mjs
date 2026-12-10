@@ -147,7 +147,7 @@ export const registerSettings = () => {
       openActorsForPlayer(on)
     }
   })
-  // One-Shot Mode (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page. It
+  // One-Shot Character Mode (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page. It
   // makes the party unique (chargen/party-taken.mjs uniqueParty; the user's ruling, 2026-12-10), so the
   // sheets (their pickers and the Creation page's portraits) and the generator's Gift list draw again.
   toggle(SETTINGS.oneShot, 'PUMPKINCOACH.Settings.OneShot', 'PUMPKINCOACH.Settings.OneShotHint', {

@@ -2,7 +2,7 @@
 /**
  * What the party's Princesses already have, which a new one's rolls steer clear of (the user's ask,
  * 2026-12-09: every Princess in the Party folder unique in her Gift, her first name, her fairy
- * godmother and her place of origin; docs/design.md, A unique party). Only in One-Shot Mode (the
+ * godmother and her place of origin; docs/design.md, A unique party). Only in One-Shot Character Mode (the
  * user's ruling, 2026-12-10): with it off, nothing is taken and Princesses may share anything. Only
  * the Party folder's Princesses count (dashboard/party-folder.mjs), and a Princess never counts
  * against herself. Her portrait counts too (the user's ask, 2026-12-10), the default picture never.
@@ -120,14 +120,14 @@ const holderOf = actor => {
 }
 
 /**
- * Whether the party's Princesses must differ: One-Shot Mode's rule (the user's ruling, 2026-12-10).
+ * Whether the party's Princesses must differ: One-Shot Character Mode's rule (the user's ruling, 2026-12-10).
  * Read here rather than through chargen/create.mjs oneShotOn, which imports this file.
  */
 export const uniqueParty = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.oneShot))
 
 /**
  * What the Party folder's other Princesses have (takenFrom), or null, nothing taken, with no Party
- * folder or while One-Shot Mode is off (uniqueParty). `except`: the Princess being rolled again, who
+ * folder or while One-Shot Character Mode is off (uniqueParty). `except`: the Princess being rolled again, who
  * never counts against herself.
  */
 export const partyTaken = ({ except = null } = {}) => {
@@ -172,13 +172,13 @@ export const inParty = actor => {
   return Boolean(folder && actor?.folder?.id === folder.id)
 }
 
-/** The Princesses in the Party folder a user owns by name (never by the default level): One-Shot Mode's one each. */
+/** The Princesses in the Party folder a user owns by name (never by the default level): One-Shot Character Mode's one each. */
 export const partyPrincessesOf = user => (user
   ? othersInParty(null).filter(a => (a.ownership?.[user.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
   : [])
 
 /**
- * One-Shot Mode's warning that this player has a Princess in the Party folder already, naming her (the
+ * One-Shot Character Mode's warning that this player has a Princess in the Party folder already, naming her (the
  * user's ask, 2026-12-10: a player was told so and nobody could see which). Core escapes the name.
  * With no name to give (the GM's client saw her before this one did), the warning names none.
  */

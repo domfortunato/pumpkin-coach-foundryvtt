@@ -927,7 +927,7 @@
 .pc-sheet .pc-strip-choice:hover, .pc-sheet .pc-strip-choice:focus-visible { border-color: var(--pc-accent); }
 .pc-sheet .pc-strip-choice.pc-selected { border-color: var(--pc-accent); box-shadow: 0 0 0 2px var(--pc-accent); }
 .pc-sheet .pc-strip-col > .pc-button { align-self: flex-start; }
-/* One another Princess of the party has (One-Shot Mode): greyed with the picker's lock (pumpkin-coach.css
+/* One another Princess of the party has (One-Shot Character Mode): greyed with the picker's lock (pumpkin-coach.css
    .pc-portrait-taken-mark), no ring on hover; the keyboard's focus still shows. */
 .pc-sheet .pc-strip-choice.pc-strip-taken { position: relative; cursor: not-allowed; }
 .pc-sheet .pc-strip-choice.pc-strip-taken img { filter: grayscale(1); opacity: 0.45; }
