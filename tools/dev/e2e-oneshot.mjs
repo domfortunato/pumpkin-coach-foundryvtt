@@ -297,16 +297,46 @@ try {
     return { who: rows.map(r => r.querySelector('.pc-own-who')?.textContent.trim() ?? null), gmOnly: !row(gmOnly)?.querySelector('.pc-own-star, .pc-own-who') }
   }, { ids: theirs.map(t => t?.id), gmOnly: partyIds[0] }, { timeout: 10000 }).catch(() => null)
   p.check(Boolean(gmStars?.gmOnly) && gmStars.who.every((w, i) => w === players[i].name), "the GM's Actors tab stars each player's Princess with the player's name, and not the GM's own", { ...gmStars, players: players.map(u => u.name) })
+  // Her sheet's title bar names her players in place of "Princess"; one no player owns keeps "Princess"
+  // (the user's ask and answer, 2026-12-10).
+  const titles = await page.evaluate(async ({ mine, gmOnly }) => {
+    const titleOf = async id => {
+      const sheet = game.actors.get(id)?.sheet
+      await sheet?.render({ force: true })
+      await globalThis.__pcUntil(() => sheet?.rendered || null, 8000)
+      return { title: sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? null, name: game.actors.get(id)?.name }
+    }
+    const own = await titleOf(mine)
+    const gm = await titleOf(gmOnly)
+    await game.actors.get(gmOnly)?.sheet?.close()
+    await game.actors.get(mine)?.sheet?.close()
+    return { own, gm, type: game.i18n.localize('TYPES.Actor.character') }
+  }, { mine: theirs[0]?.id, gmOnly: partyIds[0] })
+  p.check(titles.own.title === `${players[0].name}: ${titles.own.name}` && titles.gm.title === `${titles.type}: ${titles.gm.name}`,
+    "a player's Princess's sheet is titled with the player's name, one no player owns with Princess", titles)
   const before = await page.evaluate(async ({ id, user }) => {
     const a = game.actors.get(id)
+    await a.sheet.render({ force: true })
+    await globalThis.__pcUntil(() => a.sheet.rendered || null, 8000)
     const was = foundry.utils.deepClone(a.ownership)
     await a.update({ ownership: { [user]: 3 } })
     return was
   }, { id: theirs[1]?.id, user: players[0].id })
   const lent = await until(pages[0], (id) => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) ? true : null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
+  const lentTitle = await until(page, ({ id, names }) => {
+    const t = game.actors.get(id)?.sheet?.element?.querySelector('.window-title')?.textContent ?? ''
+    return names.every(n => t.includes(n)) ? t.trim() : null
+  }, { id: theirs[1]?.id, names: players.map(u => u.name) }, { timeout: 10000 }).catch(() => null)
   await page.evaluate(({ id, was }) => game.actors.get(id)?.update({ ownership: was }, { diff: false, recursive: false }), { id: theirs[1]?.id, was: before })
   const back = await until(pages[0], (id) => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
+  const backTitle = await until(page, ({ id, want }) => {
+    const a = game.actors.get(id)
+    const t = a?.sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? ''
+    return t === `${want}: ${a?.name}` ? t : null
+  }, { id: theirs[1]?.id, want: players[1].name }, { timeout: 10000 }).catch(() => null)
+  await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), theirs[1]?.id)
   p.check(Boolean(lent && back), "given Owner on another's Princess, the player's tab stars her at once, and unstars her when it is taken back", { lent: Boolean(lent), back: Boolean(back) })
+  p.check(Boolean(lentTitle && backTitle), 'her open sheet\'s title bar follows: both players named while lent, her own player alone once taken back', { lentTitle, backTitle })
   const everyone = await traitsOf(page, [...partyIds, ...theirs.map(t => t?.id)].filter(Boolean))
   p.check(theirs.every(Boolean) && ['gift', 'godmother', 'first', 'realm'].every(key => allDiffer(everyone, key)),
     'pressed at the same moment, their two Princesses share no Gift, first name, fairy godmother or realm with each other or with the party', clashes(everyone))

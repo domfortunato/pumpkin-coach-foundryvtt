@@ -1709,6 +1709,12 @@ change and the content policy, which every note here assumes ("see Content polic
     directory when an actor's ownership changes (`renderUpdateKeys`), and a GM's is redrawn when a
     player is renamed, changes role or is deleted.
   - Gold with a soft glow on the dark scheme; a deeper gold, unglowing, on the light one.
+  - **Her sheet's title bar names the same players** in place of core's "Princess" (`PrincessSheet`'s
+    `title`, from `playerNamesOf`): "Ladle: Princess …", or "Ladle and Whisk: …". This was the user's
+    ask, 2026-12-10. With no player owning her, core's "Princess: …" stays: their answer, matching the
+    tab, where she has no star. Core sets the title again only when her name changes, so
+    `_configureRenderOptions` also sets it when an update changes her `ownership`. When a player is
+    renamed, changes role or is deleted, every open Princess sheet takes its title again.
 - `scripts/settings.mjs`: the world and client settings and the two settings menus (the import,
   the guide), registered in the order the settings window lists them, with the switches' redraws
   (`redrawSheets`, `redrawFeature`) and the `i18nInit` fill of the giving and piles hints. A world

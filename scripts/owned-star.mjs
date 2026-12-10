@@ -1,11 +1,12 @@
-/* global CONST, HTMLElement, Hooks, game, ui */
+/* global CONST, HTMLElement, Hooks, foundry, game, ui */
 /**
  * A star on the Princesses a user owns, in the Actors sidebar (the user's picks of six mock-ups,
  * 2026-12-10, after One-shot's warning named a Princess nobody knew a player owned). A player sees a
  * star after the name of each Princess the player is given Owner on by name, the rule One-shot Princesses
  * counts by (chargen/party-taken.mjs partyPrincessesOf). The Game Master, who owns them all, sees it on
  * every Princess a player owns so, with the players' names beside it. The default level never counts.
- * Drawn at each render of the directory: core redraws it when an actor's ownership changes.
+ * Drawn at each render of the directory: core redraws it when an actor's ownership changes. Her sheet's
+ * title bar names the same players (sheet/princess-sheet.mjs title).
  */
 
 /**
@@ -17,12 +18,18 @@
  * @param {number} owner      the Owner level
  */
 export const starFor = (ownership, users, viewer, owner) => {
-  const owns = u => (ownership?.[u.id] ?? 0) >= owner
   if (!viewer) return null
-  if (!viewer.isGM) return owns(viewer) ? [] : null
-  const names = users.filter(u => !u.isGM && owns(u)).map(u => u.name)
+  if (!viewer.isGM) return (ownership?.[viewer.id] ?? 0) >= owner ? [] : null
+  const names = playerOwners(ownership, users, owner)
   return names.length ? names : null
 }
+
+/** Pure: the names of the players (never a Game Master) given Owner on her by name, in the users' order. */
+export const playerOwners = (ownership, users, owner) =>
+  users.filter(u => !u.isGM && (ownership?.[u.id] ?? 0) >= owner).map(u => u.name)
+
+/** The players who own a Princess by name, as the star and her sheet's title bar name them. */
+export const playerNamesOf = actor => playerOwners(actor?.ownership, game.users.contents, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
 
 /** The stars on one directory's Princess rows, its old ones taken away first (a render may keep rows). */
 const markRows = html => {
@@ -54,10 +61,19 @@ const markRows = html => {
   }
 }
 
-/** The stars at every Actors directory render, and again for a GM when a player is renamed, changes role or goes. Called once, at init. */
+/**
+ * The stars at every Actors directory render. When a player is renamed, changes role or goes, a GM's
+ * directory is drawn again, and every client's open Princess sheets take their title bar again
+ * (sheet/princess-sheet.mjs title). Called once, at init.
+ */
 export const registerOwnedStars = () => {
   Hooks.on('renderActorDirectory', (_app, html) => markRows(html))
-  const redraw = () => { if (game.user?.isGM) ui.actors?.render() }
+  const redraw = () => {
+    if (game.user?.isGM) ui.actors?.render()
+    for (const app of foundry.applications.instances.values()) {
+      if (app.rendered && app.hasFrame && app.document?.documentName === 'Actor' && app.document.type === 'character') app.render({ window: { title: app.title } })
+    }
+  }
   Hooks.on('updateUser', (_user, changed) => { if ('name' in changed || 'role' in changed) redraw() })
   Hooks.on('deleteUser', redraw)
 }

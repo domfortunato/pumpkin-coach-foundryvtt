@@ -8,7 +8,7 @@
 - One-shot Princesses: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
 - Every Princess in the Party folder has her own Gift, first name, Fairy Godmother and place of origin. New Princesses' rolls steer clear of the others', and nobody can pick a Gift or a Fairy Godmother another Princess in the folder has.
 - No Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
-- A star in the Actors tab marks the Princesses a player owns: each player sees it on their own, and the Game Master sees it on every player's Princess, with the player's name beside it.
+- A star in the Actors tab marks the Princesses a player owns: each player sees it on their own, and the Game Master sees it on every player's Princess, with the player's name beside it. A Princess sheet's title bar starts with her player's name instead of "Princess".
 - The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. Those another Princess in the Party folder has are greyed, marked with who plays her.
 
 **Changes**

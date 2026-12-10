@@ -38,6 +38,7 @@ import { applyTooltips } from './tooltips.mjs'
 import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
+import { playerNamesOf } from '../owned-star.mjs'
 import { countPlan, extraTogglePatch, giftKeys, heartSources, selfCareOn } from './dice-track.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { proseView } from './plain-sheet.mjs'
@@ -402,10 +403,27 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     saveProseDrafts(this)
   }
 
-  /** And before the pop-out or Attach moves the window, which is no render (prose-drafts.mjs; Foundry review #10). */
+  /**
+   * Her players' names, not "Princess", before her name in the title bar: "Ladle: Princess …". The
+   * players are those given Owner on her by name, as her star in the Actors tab names them
+   * (owned-star.mjs). With no such player, core's "Princess: …" stays (the user's ask and answer, 2026-12-10).
+   */
+  get title () {
+    const names = playerNamesOf(this.document)
+    if (!names.length) return super.title
+    return `${game.i18n.getListFormatter({ type: 'conjunction' }).format(names)}: ${this.document.name || this.document.id}`
+  }
+
+  /**
+   * And before the pop-out or Attach moves the window, which is no render (prose-drafts.mjs; Foundry review #10).
+   * Her title bar is set again when her ownership changes (title above), as core does when her name does.
+   */
   _configureRenderOptions (options) {
     super._configureRenderOptions(options)
     if (movesWindow(options)) saveProseDrafts(this)
+    if (this.hasFrame && options.renderContext && options.renderData && typeof options.renderData === 'object' && 'ownership' in options.renderData) {
+      options.window = Object.assign(options.window ?? {}, { title: this.title })
+    }
   }
 
   async _onRender (context, options) {
