@@ -382,6 +382,7 @@
       "OneShotTitle": "Roll your Princess",
       "OneShotAsk": "Roll your Princess now? Her name, her Gift and everything else are rolled at random, and her sheet opens once she is made. Each player makes one Princess for this game.",
       "OneShotHave": "You already have a Princess in the Party folder. With One-shot Princesses, each player makes one.",
+      "OneShotHaveName": "You already have a Princess in the Party folder: {name}. With One-shot Princesses, each player makes one.",
       "OneShotNoBlank": "With One-shot Princesses, a player's Princess is rolled whole: use Create a Princess.",
       "GiftTaken": "Another Princess in the Party folder has that Gift, so another was rolled.",
       "GiftTakenPick": "Another Princess in the Party folder has that Gift. Pick another.",

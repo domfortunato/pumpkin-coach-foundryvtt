@@ -2575,12 +2575,15 @@ keep creation mode** (bound by A unique party's picks); **one Princess per playe
 (the GM can make more: One-shot binds players only); and **ask first**, a confirm before the roll (Air
 Bladder's lesson: a create in one click made characters by accident). A player's Create a Princess
 (`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
-warned (`Chargen.OneShotHave`) and asked nothing; any other is asked (`Chargen.OneShotTitle`/`OneShotAsk`;
+warned, naming her (`Chargen.OneShotHaveName`, `party-taken.mjs warnOneShotHave`; the user's ask,
+2026-12-10, after a player who owned one by name was told so and nobody could see which), and asked
+nothing; any other is asked (`Chargen.OneShotTitle`/`OneShotAsk`;
 only a strict `true` rolls, DialogV2's null-callback trap), then `createPrincess({})` rolls her whole on
 the GM's client at the starting level and opens her sheet. **The GM's client holds a player to it** too
 (`makeAsked`), so a request sent by hand gets the same: the typed name, pronouns and Gift are left out, a
 blank one is refused (`oneShot`), and one from a player who already has a Princess in the Party folder is
-refused (`oneShotHave`), read in the `MAKING` queue after the Princesses asked for before. The player's
+refused (`oneShotHave`, with her name, which the player's client shows when it cannot see her yet), read
+in the `MAKING` queue after the Princesses asked for before. The player's
 own `createBlankPrincess` refuses first (`Chargen.OneShotNoBlank`). Not covered: a player whose role core
 lets create actors can still make one with core's Create Actor, outside the system's paths.
 

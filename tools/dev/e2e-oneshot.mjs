@@ -43,7 +43,7 @@ const hearNotices = (page) => page.evaluate(() => {
   for (const kind of ['info', 'warn', 'error']) {
     const was = ui.notifications[kind].bind(ui.notifications)
     ui.notifications[kind] = (message, options) => {
-      globalThis.__pcNotes.push(options?.localize ? game.i18n.localize(message) : String(message))
+      globalThis.__pcNotes.push(options?.format ? game.i18n.format(message, options.format) : options?.localize ? game.i18n.localize(message) : String(message))
       return was(message, options)
     }
   }
@@ -269,7 +269,7 @@ try {
     const a = game.actors.find(x => x.type === 'character' && x.folder?.id === folder && (x.ownership?.[user] ?? 0) >= 3)
     const up = a?.getFlag('pumpkin-coach', 'levelUp')
     if (!a || (up?.pending ?? []).length || !(up?.done ?? []).includes(2)) return null
-    return { id: a.id, level: a.system.level.value, owners: Object.keys(a.ownership).filter(k => k !== 'default' && !game.users.get(k)?.isGM) }
+    return { id: a.id, name: a.name, level: a.system.level.value, owners: Object.keys(a.ownership).filter(k => k !== 'default' && !game.users.get(k)?.isGM) }
   }, { user: u.id, folder: setup.folder }, { timeout: 60000 }).catch(() => null)))
   for (const t of theirs) if (t?.id) p.cleanup(() => deleteWithCards(page, t.id))
   const seen = await Promise.all(pages.map((pl, i) => theirs[i]?.id
@@ -287,9 +287,10 @@ try {
   const [alder, birch] = pages
   await alder.evaluate(() => { globalThis.__pcNotes = [] })
   await alder.evaluate((b) => document.querySelector(b)?.click(), button)
-  const warned = await heard(alder, 'PUMPKINCOACH.Chargen.OneShotHave')
+  // The warning names her (the user's ask, 2026-12-10).
+  const warned = await until(alder, (name) => globalThis.__pcNotes?.includes(game.i18n.format('PUMPKINCOACH.Chargen.OneShotHaveName', { name })) || null, theirs[0]?.name ?? '', { timeout: 10000 }).catch(() => null)
   const quiet = await alder.evaluate((y) => !document.querySelector(y), confirmYes)
-  p.check(Boolean(warned) && quiet, 'pressed again, it warns that the player already has a Princess, and asks nothing', { warned: Boolean(warned), quiet })
+  p.check(Boolean(warned) && quiet, 'pressed again, it warns that the player already has a Princess, naming her, and asks nothing', { warned: Boolean(warned), quiet })
 
   // Asked by hand of the GM's client: a blank one is refused; a second one is refused; with hers moved
   // out of the party, one is made, but rolled whole: no typed name, pronouns or Gift.
@@ -317,7 +318,7 @@ try {
     return { typedName: a.name.includes('Typed'), pronouns: a.system.pronouns?.value ?? '', giftRolled: Number.isInteger(giftStep?.roll) }
   }
   const made = typeof typed?.id === 'string' ? await until(page, facts, typed.id, { timeout: 30000 }).catch(() => null) : null
-  p.check(blankAsked?.refused === 'oneShot' && againAsked?.refused === 'oneShotHave', 'asked by hand, a blank Princess is refused, and so is a second one', { blank: blankAsked, again: againAsked })
+  p.check(blankAsked?.refused === 'oneShot' && againAsked?.refused === 'oneShotHave' && Array.isArray(againAsked.names) && againAsked.names.includes(theirs[1]?.name), 'asked by hand, a blank Princess is refused, and so is a second one, the refusal naming hers', { blank: blankAsked, again: againAsked })
   p.check(made && !made.typedName && !made.pronouns && made.giftRolled, 'with hers out of the party, one asked by hand is made, rolled whole: the name, pronouns and Gift sent are left out', { answer: typed?.id ? 'made' : typed, made })
 
   /* ---- One-shot off: Create a Princess opens the window again ---- */

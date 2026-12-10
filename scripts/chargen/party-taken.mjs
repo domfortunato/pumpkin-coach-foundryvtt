@@ -157,6 +157,18 @@ export const inParty = actor => {
   return Boolean(folder && actor?.folder?.id === folder.id)
 }
 
-/** Whether a user owns a Princess in the Party folder by name (never by the default level): One-shot Princesses' one each. */
-export const ownsPartyPrincess = user => Boolean(user) && othersInParty(null)
-  .some(a => (a.ownership?.[user.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
+/** The Princesses in the Party folder a user owns by name (never by the default level): One-shot Princesses' one each. */
+export const partyPrincessesOf = user => (user
+  ? othersInParty(null).filter(a => (a.ownership?.[user.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
+  : [])
+
+/**
+ * One-shot's warning that this player has a Princess in the Party folder already, naming her (the
+ * user's ask, 2026-12-10: a player was told so and nobody could see which). Core escapes the name.
+ * With no name to give (the GM's client saw her before this one did), the warning names none.
+ */
+export const warnOneShotHave = names => {
+  const list = (Array.isArray(names) ? names : []).filter(n => typeof n === 'string' && n.trim()).map(n => n.trim().slice(0, 120))
+  if (!list.length) return ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotHave', { localize: true })
+  return ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotHaveName', { format: { name: game.i18n.getListFormatter({ type: 'conjunction' }).format(list) } })
+}

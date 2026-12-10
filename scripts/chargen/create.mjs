@@ -15,7 +15,7 @@ import { realRows } from '../rulebook/world-rows.mjs'
 import { actorData, blankRecord, itemData, takenGift, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { creationServices, giftIsOff } from './gift-switch.mjs'
-import { ownsPartyPrincess, partyFull, partyTaken, warnPartyFull } from './party-taken.mjs'
+import { partyFull, partyPrincessesOf, partyTaken, warnOneShotHave, warnPartyFull } from './party-taken.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { fullRefusal, refusalKey, requestOf } from './request.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
@@ -232,8 +232,9 @@ export const createPrincess = async (options = {}) => {
  */
 export const createOneShot = async () => {
   if (!allowed()) return null
-  if (ownsPartyPrincess(game.user)) {
-    ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotHave', { localize: true })
+  const mine = partyPrincessesOf(game.user)
+  if (mine.length) {
+    warnOneShotHave(mine.map(a => a.name))
     return null
   }
   // A full party is said before the question (the GM's client reads it again in its queue).
@@ -332,7 +333,11 @@ const askGm = async (kind, options) => {
     return null
   }
   if (typeof answer?.id !== 'string') {
-    ui.notifications.warn(refusalKey(answer?.refused), { localize: true })
+    // One-shot's refusal names her: as this client sees her, else as the GM's client did.
+    if (answer?.refused === 'oneShotHave') {
+      const mine = partyPrincessesOf(game.user).map(a => a.name)
+      warnOneShotHave(mine.length ? mine : answer.names)
+    } else ui.notifications.warn(refusalKey(answer?.refused), { localize: true })
     return null
   }
   const actor = await arrived(answer.id)
@@ -429,10 +434,11 @@ const makeAsked = async (data, user) => {
       return { id: (await makeBlank(options, owner)).id }
     }
     if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
-    const made = await serial(MAKING, () => (oneShot && ownsPartyPrincess(user)
-      ? null
-      : makePrincess(options, owner, { warn: false, operation: SERVED() })))
-    if (!made) return { refused: 'oneShotHave' }
+    const made = await serial(MAKING, () => {
+      const mine = oneShot ? partyPrincessesOf(user) : []
+      return mine.length ? { have: mine.map(a => a.name) } : makePrincess(options, owner, { warn: false, operation: SERVED() })
+    })
+    if (made.have) return { refused: 'oneShotHave', names: made.have }
     if (made.full) return { refused: fullRefusal(made.full) }
     // Her levels wait for no one else: they change nothing the next Princess's rolls compare.
     await startLevels(made.actor, SERVED())

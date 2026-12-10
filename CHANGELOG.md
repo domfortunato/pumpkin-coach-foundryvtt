@@ -5,7 +5,7 @@
 **New**
 
 - A CharGen page on the Game Master's dashboard: whether players may create Princesses, One-shot Princesses and the level new Princesses start at, each taking effect at once.
-- One-shot Princesses: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess.
+- One-shot Princesses: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
 - Every Princess in the Party folder has her own Gift, first name, Fairy Godmother and place of origin. New Princesses' rolls steer clear of the others', and nobody can pick a Gift or a Fairy Godmother another Princess in the folder has.
 - No Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
 - The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. Those another Princess in the Party folder has are greyed, marked with who plays her.
