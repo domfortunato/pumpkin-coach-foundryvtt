@@ -1220,6 +1220,9 @@
 
 /* The Party page: the folder's offer, the bulk bar, then the table, which scrolls both ways. */
 .pc-dashboard .pc-party-offer, .pc-dashboard .pc-party-session, .pc-dashboard .pc-party-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* Players may shop (the user's ask, 2026-12-10): the CharGen page's switch after its name, in the session row. */
+.pc-dashboard .pc-party-switch { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; }
+.pc-dashboard .pc-party-switch > .pc-label { font-size: 15px; font-weight: 700; }
 .pc-dashboard .pc-party-bulk select { width: auto; }
 .pc-dashboard .pc-party-bulk .pc-button { height: 28px; padding: 0 10px; font-size: 14px; }
 .pc-dashboard .pc-party-drop-hint { margin-left: auto; font-size: 13px; }

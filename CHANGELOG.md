@@ -12,10 +12,12 @@
 - The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. In One-Shot Character Mode, those another Princess in the Party folder has are greyed, marked with who plays her, and so are the portraits in the portrait picker and on the Creation page.
 - Each die on the Princess and NPC sheets says whether it is available or spent and what a click does, and each row of dice counts how many are available and spent.
 - A friend's Heart Die can now help a missed attack too; if it turns the miss into a hit, the weapon's damage is rolled then.
+- A "Players may shop" switch on the dashboard's Party page shows and hides the players' Marketplace button. Turning it on opens every player's Actors tab, where the button is. It is greyed out while the marketplace is off.
 
 **Changes**
 
 - "Players may create Princesses" and the starting level moved from the settings and the Party page to the dashboard's CharGen page.
+- "Players may shop" moved from the Items and Sharing settings to the dashboard's Party page.
 - The sheet's creation mode is now called CharGen Mode.
 - The Game Master's dashboard is titled with the page it is on, and each page opens tall enough to show all of it, up to the height of your screen. When it can't, the bouncing down arrow shows there is more. A size you give a page yourself is kept until Foundry is reloaded.
 - Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.

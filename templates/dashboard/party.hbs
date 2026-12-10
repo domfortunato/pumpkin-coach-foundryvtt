@@ -25,6 +25,14 @@
           scripts/dashboard/party-tools.mjs placeParty). --}}
     <button type="button" id="pc-party-place" class="pc-button" data-action="placeParty" data-tooltip-text="{{localize "PUMPKINCOACH.Dashboard.Party.PlaceTip"}}"><i class="fa-solid fa-map-location-dot" inert></i> {{localize "PUMPKINCOACH.Dashboard.Party.Place"}}</button>
     {{/if}}
+    {{#if market.show}}
+    {{!-- Players may shop (the user's ask, 2026-12-10): the CharGen page's switch, titled by the setting's
+          name; its tip on the wrapper, so it shows while the switch is off with the Marketplace off. --}}
+    <span class="pc-party-switch" data-tooltip-text="{{#if market.can}}{{localize "PUMPKINCOACH.Settings.PlayerMarketHint"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.Party.MarketOffTip"}}{{/if}}">
+      <span class="pc-label" id="pc-party-market-title">{{localize "PUMPKINCOACH.Settings.PlayerMarket"}}</span>
+      <button type="button" id="pc-party-market" class="pc-switch" role="switch" aria-checked="{{#if market.on}}true{{else}}false{{/if}}" aria-labelledby="pc-party-market-title" data-action="playerMarket"{{#unless market.can}} disabled{{/unless}}><span class="pc-switch-track" inert></span><span class="pc-switch-word" inert>{{#if market.on}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</span></button>
+    </span>
+    {{/if}}
   </div>
   {{/if}}
   {{#if rows.length}}

@@ -66,8 +66,7 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.items.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.items.Hint',
     icon: 'fa-solid fa-store',
-    keys: [SETTINGS.market, SETTINGS.playerMarket, SETTINGS.give, SETTINGS.piles],
-    subOptions: { master: SETTINGS.market, keys: [SETTINGS.playerMarket] }
+    keys: [SETTINGS.market, SETTINGS.give, SETTINGS.piles]
   },
   {
     id: 'gm-tools',
@@ -80,11 +79,12 @@ export const SETTING_GROUPS = [
 ]
 
 /**
- * The world settings the Game Master sets on the dashboard's CharGen page (dashboard/chargen-page.mjs;
- * the user's ask, 2026-12-09: in the dashboard, not hidden in the settings), so in no group; dev:settings
- * counts them as placed.
+ * The world settings the Game Master sets on the dashboard, so in no group; dev:settings counts them as
+ * placed: the CharGen page's three (dashboard/chargen-page.mjs; the user's ask, 2026-12-09: in the
+ * dashboard, not hidden in the settings), and the Party page's Players may shop (dashboard/party.mjs
+ * togglePlayerMarket; the user's ask, 2026-12-10, on the Party page only).
  */
-export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel]
+export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.playerMarket]
 
 // Core's settings search finds a setting behind its submenu's button (settings-menus.mjs indexSettingMenus).
 Hooks.on('renderSettingsConfig', (_app, element) => indexSettingMenus(element, SYSTEM_ID, SETTING_GROUPS))
@@ -305,8 +305,22 @@ export const registerSettings = () => {
   })
   registerSettingMenus(SYSTEM_ID, rest)
   // The marketplace (market/market.mjs): its switch, whether players may shop, and the GM's prices by item.
-  toggle(SETTINGS.market, 'PUMPKINCOACH.Settings.Market', 'PUMPKINCOACH.Settings.MarketHint', { onChange: redrawFeature })
-  toggle(SETTINGS.playerMarket, 'PUMPKINCOACH.Settings.PlayerMarket', 'PUMPKINCOACH.Settings.PlayerMarketHint', { onChange: redrawFeature })
+  // The Party page's switch for players shopping is live only while the Marketplace is on, so it draws again too.
+  toggle(SETTINGS.market, 'PUMPKINCOACH.Settings.Market', 'PUMPKINCOACH.Settings.MarketHint', {
+    onChange: () => {
+      redrawFeature()
+      refreshParty()
+    }
+  })
+  // Set on the Party page's switch (dashboard/party.mjs togglePlayerMarket). Turned on, each player's
+  // Foundry opens its Actors tab, where the Marketplace button is (dashboard/party-tools.mjs).
+  toggle(SETTINGS.playerMarket, 'PUMPKINCOACH.Settings.PlayerMarket', 'PUMPKINCOACH.Settings.PlayerMarketHint', {
+    onChange: on => {
+      redrawFeature()
+      refreshParty()
+      openActorsForPlayer(on, SETTINGS.market)
+    }
+  })
   // Every client's open shop shows the GM's new price, the GM's own included: through the shop's queued
   // redraw, which waits while its user types in the search or a price box (Foundry review #9).
   record(SETTINGS.marketPrices, Object, {}, () => foundry.applications.instances.get(MARKET_ID)?.queueRender())

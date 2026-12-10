@@ -103,6 +103,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       playerChargen: Dashboard.#onPlayerChargen,
       oneShot: Dashboard.#onOneShot,
       placeParty: Dashboard.#onPlaceParty,
+      playerMarket: Dashboard.#onPlayerMarket,
       postCurse: Dashboard.#onPostCurse,
       rollDamage: Dashboard.#onRollDamage
     }
@@ -536,6 +537,11 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   /** The CharGen page's One-Shot Character Mode (chargen-page.mjs). */
   static async #onOneShot (_event, target) {
     await this.#whileDisabled(target, () => toggleOneShot())
+  }
+
+  /** The Party page's "Players may shop" (party.mjs togglePlayerMarket); the setting's change draws the page again. */
+  static async #onPlayerMarket (_event, target) {
+    await this.#whileDisabled(target, () => this.party.togglePlayerMarket())
   }
 
   /** A token for everyone in the Party folder on the scene this GM is viewing (party-tools.mjs). */

@@ -10,7 +10,10 @@
 // tab with the Party folder unfolded; the Game Master's own sidebar stays where it was, and turning the
 // switch off opens nothing; a player's popped-out Actors directory is brought forward in its stead, the
 // sidebar left alone. The switches and Place share one row, what each does its tooltip, upright (the
-// user's ask, 2026-12-09). Counts and ids only.
+// user's ask, 2026-12-09). The Party page's Players may shop switch (the user's ask, 2026-12-10), in the
+// CharGen page's style: turned on, the setting is written and a player's Actors tab opens on the
+// Marketplace button; off, the button goes and nothing opens; greyed while the Marketplace is off.
+// Counts and ids only.
 import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, sweep, until } from './lib.mjs'
 
 const p = probe('dev:party', { watchdogMs: 300000 })
@@ -252,6 +255,57 @@ try {
     await game.actors.get(id).sheet.close()
     await ui.actors.popout?.close()
   }, ids[0])
+
+  /* ---- Players may shop, on the Party page (the user's ask, 2026-12-10): the CharGen page's switch ---- */
+  await forceSetting(p, page, 'market', true)
+  await forceSetting(p, page, 'player-market', false)
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  const shopLook = await until(page, () => {
+    const b = document.querySelector('#pumpkin-coach-dashboard .pc-party-session #pc-party-market')
+    if (!b || b.disabled || b.getAttribute('aria-checked') !== 'false') return null
+    return {
+      role: b.getAttribute('role'),
+      word: b.querySelector('.pc-switch-word')?.textContent.trim(),
+      track: Boolean(b.querySelector('.pc-switch-track')),
+      title: document.getElementById(b.getAttribute('aria-labelledby'))?.textContent.trim(),
+      tip: b.closest('.pc-party-switch')?.dataset.tooltipText,
+      want: { title: game.i18n.localize('PUMPKINCOACH.Settings.PlayerMarket'), tip: game.i18n.localize('PUMPKINCOACH.Settings.PlayerMarketHint') }
+    }
+  }, null, { timeout: 15000 }).catch(() => null)
+  p.check(shopLook?.role === 'switch' && shopLook.track && shopLook.word === 'Off' && shopLook.title === shopLook.want.title && shopLook.tip === shopLook.want.tip,
+    "the Party page's row has the Players may shop switch in the CharGen page's style, off, what it does its tooltip", shopLook)
+  const shopFlip = (was) => until(page, (was) => {
+    const b = document.querySelector('#pumpkin-coach-dashboard #pc-party-market')
+    if (!b || b.disabled || b.getAttribute('aria-checked') !== was) return null
+    b.click()
+    return true
+  }, was, { timeout: 10000 })
+  // Turned on: the setting written, the switch drawn on, and the player's Actors tab opened with the
+  // Marketplace button at its top.
+  await pl.evaluate(parked)
+  await shopFlip('false')
+  const shopOn = await until(pl, () => {
+    if (game.settings.get('pumpkin-coach', 'player-market') !== true) return null
+    if (ui.sidebar.tabGroups.primary !== 'actors' || !ui.sidebar.expanded) return null
+    return ui.actors.element?.querySelector('.pumpkin-coach-market-open') ? true : null
+  }, null, { timeout: 15000 }).catch(() => null)
+  const drawnOn = await until(page, () => document.querySelector('#pumpkin-coach-dashboard #pc-party-market')?.getAttribute('aria-checked') === 'true' || null, null, { timeout: 10000 }).catch(() => null)
+  p.check(shopOn && drawnOn, "turned on, the setting is written, the switch shows On, and the player's sidebar turns to the Actors tab with the Marketplace button", { opened: Boolean(shopOn), drawnOn: Boolean(drawnOn) })
+  // Turned off: the button goes, and the player is left where they are.
+  await pl.evaluate(parked)
+  await shopFlip('true')
+  const shopOff = await until(pl, () => (game.settings.get('pumpkin-coach', 'player-market') === false && !ui.actors.element?.querySelector('.pumpkin-coach-market-open')) || null, null, { timeout: 10000 }).catch(() => null)
+  await pl.evaluate(() => globalThis.__pcSleep(1000))
+  const shopStay = await pl.evaluate(() => ({ tab: ui.sidebar.tabGroups.primary, expanded: ui.sidebar.expanded }))
+  p.check(shopOff && shopStay.tab === 'chat' && !shopStay.expanded, "turned off, the player's Marketplace button goes and the player is left where they are", { off: Boolean(shopOff), ...shopStay })
+  // The Marketplace off: the switch greyed, its tip saying why.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'market', false))
+  const shopGrey = await until(page, () => {
+    const b = document.querySelector('#pumpkin-coach-dashboard #pc-party-market')
+    if (!b?.disabled) return null
+    return { tip: b.closest('.pc-party-switch')?.dataset.tooltipText, want: game.i18n.localize('PUMPKINCOACH.Dashboard.Party.MarketOffTip') }
+  }, null, { timeout: 10000 }).catch(() => null)
+  p.check(shopGrey && shopGrey.tip === shopGrey.want, 'with the Marketplace off, the switch is greyed and its tooltip says why', shopGrey)
 } catch (err) {
   await p.threw(err)
 }

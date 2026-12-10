@@ -2,8 +2,8 @@
 /**
  * Two of the dashboard's Party page's helpers for the table (the user's asks, 2026-12-09; docs/design.md,
  * The party at the table): a player's Actors tab opened, the Party folder unfolded, when the Game Master
- * lets players create Princesses; and the Place button's token for everyone in the Party folder on the
- * scene viewed.
+ * lets players create Princesses or shop; and the Place button's token for everyone in the Party folder
+ * on the scene viewed.
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
@@ -14,8 +14,11 @@ const F = (k, d) => game.i18n.format(k, d)
 
 /**
  * A player's Foundry when the Game Master lets players create Princesses (the user's ask, 2026-12-09:
- * the player-chargen setting turned on, from the Party page's switch or the settings, opens every
- * player's Actors tab with the Party folder unfolded, so Create a Princess and the party are in sight).
+ * the player-chargen setting turned on, from the CharGen page's switch, opens every player's Actors tab
+ * with the Party folder unfolded, so Create a Princess and the party are in sight) or shop (the user's
+ * ask, 2026-12-10: the player-market setting turned on, from the Party page's switch, does the same, so
+ * the Marketplace button is in sight). `feature` is the setting of the feature the button belongs to:
+ * Create a Princess (`chargen`, the default) or the Marketplace (`market`).
  * A world setting's change reaches every connected client, so each player's Foundry does it for itself:
  * no message passes between clients. The Actors tab is opened with core's own SidebarTab#activate: on
  * the sidebar's directory it turns the sidebar to the tab, a collapsed sidebar expanded; on a popped-out
@@ -25,10 +28,10 @@ const F = (k, d) => game.i18n.format(k, d)
  * a folder: its own toggle records the folder in `game.folders._expanded`, which the directory draws
  * from, so the Party folder and any folder above it are recorded there and the directory drawn again
  * (core's render of the sidebar's directory draws its popout too). A Game Master's Foundry is left
- * alone, and so is everyone's while Create a Princess is off.
+ * alone, and so is everyone's while the feature is off.
  */
-export const openActorsForPlayer = on => {
-  if (!on || game.user.isGM || !game.settings.get(SYSTEM_ID, SETTINGS.chargen) || !ui.actors) return false
+export const openActorsForPlayer = (on, feature = SETTINGS.chargen) => {
+  if (!on || game.user.isGM || !game.settings.get(SYSTEM_ID, feature) || !ui.actors) return false
   const folder = partyFolder()
   if (folder) {
     for (const f of [...(folder.ancestors ?? []), folder]) game.folders._expanded[f.uuid] = true

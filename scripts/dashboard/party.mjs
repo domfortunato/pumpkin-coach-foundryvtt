@@ -14,7 +14,7 @@
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, isWorldWriter, mayWriteWorld } from '../constants.mjs'
 import { itemKind } from '../chargen/order.mjs'
 import { usesOf } from '../sheet/uses-rules.mjs'
-import { coinsOf } from '../market/market.mjs'
+import { coinsOf, marketEnabled, playersMayShop } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
@@ -182,6 +182,9 @@ export const partyContext = (picks, ailment) => {
   const selfCare = { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() }
   // The party placed on the scene viewed (party-tools.mjs placeParty).
   const tools = game.user.isGM
+  // Players may shop (the player-market setting; the user's ask, 2026-12-10): a switch for the GM, live
+  // while the Marketplace is on and the GM may write settings (togglePlayerMarket).
+  const market = { show: game.user.isGM, can: game.user.isGM && mayWriteWorld() && marketEnabled(), on: playersMayShop() }
   return {
     rows,
     folder: folder?.name ?? null,
@@ -199,9 +202,10 @@ export const partyContext = (picks, ailment) => {
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
     selfCare,
     tools,
-    // The two share one row (templates/dashboard/party.hbs), drawn while either shows. Whether players
-    // create Princesses moved to the CharGen page (chargen-page.mjs; the user's ask, 2026-12-09).
-    sessionRow: selfCare.can || tools
+    market,
+    // They share one row (templates/dashboard/party.hbs), drawn while any shows. Whether players create
+    // Princesses moved to the CharGen page (chargen-page.mjs; the user's ask, 2026-12-09).
+    sessionRow: selfCare.can || tools || market.show
   }
 }
 
@@ -374,6 +378,20 @@ export class PartyPage {
     await game.settings.set(SYSTEM_ID, SETTINGS.selfCareAward, on)
     const { html, flag } = await postedCard('self-care', { on })
     await foundry.utils.getDocumentClass('ChatMessage').create({ author: game.user.id, content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
+    return on
+  }
+
+  /**
+   * Players may shop, on or off (the player-market setting; the user's ask, 2026-12-10: a switch on the
+   * Party page, in the CharGen page's style, that shows and hides the players' Marketplace button). The
+   * setting's change opens each player's Actors tab when it turns on (settings.mjs; party-tools.mjs
+   * openActorsForPlayer). The new state, or null when this user may not switch it: a GM who may write
+   * settings, while the Marketplace is on.
+   */
+  async togglePlayerMarket () {
+    if (!game.user.isGM || !mayWriteWorld() || !marketEnabled()) return null
+    const on = !playersMayShop()
+    await game.settings.set(SYSTEM_ID, SETTINGS.playerMarket, on)
     return on
   }
 

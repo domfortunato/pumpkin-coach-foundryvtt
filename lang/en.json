@@ -41,7 +41,7 @@
       "Market": "The marketplace",
       "MarketHint": "A shop stocked from the tables built from your rulebook (the kit, the purse, weapons, armor, each Gift's items) and from any roll table you name \"Market: …\". A Princess pays in the coins her kit gave her; you can set any item's price in the shop.",
       "PlayerMarket": "Players may shop",
-      "PlayerMarketHint": "Lets players open the marketplace for the Princesses they own. Off, only the Game Master shops, for any Princess.",
+      "PlayerMarketHint": "Lets players open the marketplace for the Princesses they own. Off, only the Game Master shops, for any Princess. Turning this ON opens your players' Actors tab so they can find the Marketplace button.",
       "Give": "Giving items",
       "GiveHint": "A Princess can give one of her things to another: an offer card in the chat that the other's owner accepts or declines, with no Game Master needed, and drops of an item onto another Princess's sheet or token. Players need core's \"{permission}\" permission to answer an offer they did not post themselves; without it, the Game Master can accept for them.",
       "Piles": "Item piles and Drop",
@@ -77,7 +77,7 @@
         "items": {
           "Title": "Items and Sharing",
           "Button": "Configure Items and Sharing",
-          "Hint": "The marketplace, whether players may shop, giving items, and item piles."
+          "Hint": "The marketplace, giving items, and item piles. Whether players may shop is on the dashboard's Party page."
         },
         "tools": {
           "Title": "Game Master's Tools",
@@ -901,6 +901,7 @@
         "EmptyFolder": "The {folder} folder has no Princesses in it. Drag a Princess into it in the Actors sidebar.",
         "FolderHint": "Princesses with a player are outside the {folder} folder.",
         "Place": "Place the party on this scene",
+        "MarketOffTip": "The marketplace is off: turn it on in the Items and Sharing settings to let players shop.",
         "PlaceTip": "A token for everyone in the Party folder, the Princesses in marching order, near the top right of your screen on the scene you are viewing. Anyone already on it stays where they are, and no token lands on another.",
         "PlaceNoScene": "View a scene first: the party is placed on the scene you are viewing.",
         "PlaceNoParty": "There is no one in the Party folder to place.",

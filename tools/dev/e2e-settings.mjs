@@ -2,8 +2,9 @@
 /* global Event, Hooks, document, foundry, game, getComputedStyle */
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
 // world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
-// every world setting with a name is in exactly one group, but the three set on the dashboard's CharGen page
-// (players' creation, One-Shot Character Mode, the starting level), which are in none; no system row is
+// every world setting with a name is in exactly one group, but the four set on the dashboard (players'
+// creation, One-Shot Character Mode and the starting level on the CharGen page, Players may shop on the
+// Party page), which are in none; no system row is
 // loose on core's list but each user's own three (client scope); the buttons stand in their order with
 // the import beside the Rulebooks and the guide last, each naming what it opens, and core's search finds
 // a setting behind its button (and, as a control, not without the hidden index). Each window draws its
@@ -48,9 +49,9 @@ try {
   p.check(r.groups.length === 5 && r.groups[0].id === 'character-creation', 'five groups, Character Creation first', r.groups.map(g => g.id))
   p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
-  p.check(!r.ungrouped.length, "every world setting with a name is in a group or on the dashboard's CharGen page (the records, which have none, in no group)", r.ungrouped)
-  p.check(r.dashboard.length === 3 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
-    "players' creation, One-Shot Character Mode and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
+  p.check(!r.ungrouped.length, 'every world setting with a name is in a group or on the dashboard (the records, which have none, in no group)', r.ungrouped)
+  p.check(r.dashboard.length === 4 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
+    "players' creation, One-Shot Character Mode, the starting level and Players may shop are world settings in no submenu, set on the dashboard", r.dashboard)
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
@@ -284,17 +285,12 @@ try {
     // A check that nothing is written: a moment for a write that should not come.
     await globalThis.__pcSleep(300)
     out.untouched = game.settings.get(NS, 'virtue-reroll') === stored.reroll && game.settings.get(NS, 'virtue-dice') === stored.dice && game.settings.get(NS, 'chargen') === stored.chargen
-    // The marketplace's sub-option, read from the form the same way.
+    // Players may shop is on the dashboard's Party page only (the user's ask, 2026-12-10): the Items and
+    // Sharing window has the marketplace's row and none for it.
     const items = await openMenu('items-sharing')
     try {
-      const market = items.element.querySelector(`[name="${NS}.market"]`)
-      const shop = items.element.querySelector(`[name="${NS}.player-market"]`)
-      market.checked = false
-      market.dispatchEvent(new Event('change', { bubbles: true }))
-      out.shopOff = shop.disabled && shop.closest('.form-group').classList.contains('pc-setting-disabled')
-      market.checked = true
-      market.dispatchEvent(new Event('change', { bubbles: true }))
-      out.shopOn = !shop.disabled && !shop.closest('.form-group').classList.contains('pc-setting-disabled')
+      out.marketRow = Boolean(items.element.querySelector(`[name="${NS}.market"]`))
+      out.noShopRow = !items.element.querySelector(`[name="${NS}.player-market"]`)
     } finally {
       await items?.close()
     }
@@ -303,7 +299,7 @@ try {
   p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Character Mode or the starting level", reset.noPlayers)
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
-  p.check(reset.shopOff && reset.shopOn, 'Players may shop greys while the marketplace is unticked, and comes back', { off: reset.shopOff, on: reset.shopOn })
+  p.check(reset.marketRow && reset.noShopRow, 'the Items and Sharing window has the marketplace and no row for Players may shop, which is on the Party page', { market: reset.marketRow, noShop: reset.noShopRow })
   // Make sure a Character Creation window the probe opened is gone before the settings are put back.
   await page.evaluate(() => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith('pc-settings-')) app.close() })
 } catch (err) {

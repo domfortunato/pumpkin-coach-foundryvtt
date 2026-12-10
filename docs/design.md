@@ -1296,10 +1296,19 @@ change and the content policy, which every note here assumes ("see Content polic
   Bladder's, a cell another token stands on is passed over (`freeCells`); on a gridless scene, which has no
   cells (core's offset there is the pixel itself), a square of the grid's size overlapping a token already
   there (`overlapsToken`; Foundry review #10: tokens had been stacked). The notice says how many were
-  placed and how many were there. `dev:party` checks both. The Self-Care toggle, the players
-  switch and Place stand in one row, each with what it does as core's tooltip (`data-tooltip-text`,
+  placed and how many were there. `dev:party` checks both. **Players may shop** (the user's ask,
+  2026-12-10: a toggle on the Party page "same style used for toggles on CharGen sheet" to show and
+  hide the Marketplace button, which "should open everyone's actors tab" when turned on, as players'
+  creation does; on the Party page only, the user's pick): the `player-market` setting, moved out of
+  the Items and Sharing menu into `DASHBOARD_SETTINGS`, as a `pc-switch` titled by the setting's name
+  after Place (`togglePlayerMarket`, `#whileDisabled`). It is the players' button only: the GM's
+  follows the Marketplace setting, unchanged (the user's pick). Its tip is the setting's hint, on its
+  wrapper, so a greyed switch still says why (the Marketplace off, `MarketOffTip`). Turned on, the
+  setting's `onChange` runs `openActorsForPlayer(on, market)` on every client, the opener gated on the
+  feature its button belongs to; the Marketplace's own change redraws the page, so the switch follows.
+  The lock toggle, Place and the switch stand in one row, each with what it does as core's tooltip (`data-tooltip-text`,
   upright), not a line of italic words under it (the user's ask, 2026-12-09: the lines read as
-  clutter); the row is drawn while any of the three shows (`sessionRow`). The bulk buttons (the
+  clutter); the row is drawn while any of them shows (`sessionRow`). The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
   Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
@@ -1600,7 +1609,8 @@ change and the content policy, which every note here assumes ("see Content polic
   the kit's dice line is her coin item (flagged `coins` at creation; found by the kit's name for
   older Princesses), and buying takes from its quantity. The coins go first and come back if the
   item cannot be added. The GM takes without paying, and so does a Princess in creation mode
-  (she is still packing); `player-market` lets players shop for their own Princesses.
+  (she is still packing); `player-market` lets players shop for their own Princesses, switched on the
+  dashboard's Party page (The party at the table).
 - **Giving is an offer, settled between the two players' clients** (2026-11-30; `scripts/give/`).
   A Princess's owner offers one of her things to another Princess on a public chat card; the
   other's owner accepts or declines on it, with no Game Master needed. The receiver creates the
@@ -1688,13 +1698,14 @@ change and the content policy, which every note here assumes ("see Content polic
   and approved: **Character Creation** (Create a Princess, Players may create Princesses, the starting
   level, the portrait folder, the Virtues' formula, the re-roll), **Rulebooks** (the three PDFs and
   their offsets), **Rules and Play** (spent dice, Self-Care Dice, encumbrance, Damage and Wounds, the
-  initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, Players may shop, giving,
-  piles) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
+  initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, giving, piles; Players
+  may shop moved to the dashboard's Party page, 2026-12-10) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
   Rulebooks, the guide's last. Every grouped setting is `config: false` and otherwise unchanged (scope,
   default, onChange, stored value), so no world needs a migration. With the port come: values switched
   on are written before values switched off; each window's own Reset Defaults (core's skips
   `config: false` settings), which skips a disabled row; a sub-option greyed while its master is
-  unticked (player-chargen under chargen, player-market under market); and a hidden index of each
+  unticked (player-chargen under chargen and player-market under market, both since moved to the
+  dashboard, so no group has one now; the machinery stays for the next); and a hidden index of each
   group's labels and hints on its button's row, so core's search still finds a setting behind a
   button. One addition Air Bladder has no need of: core's file and folder pickers, built as core
   builds them, for the books' PDFs and the portrait folder. Each user's own settings (the sheet's
