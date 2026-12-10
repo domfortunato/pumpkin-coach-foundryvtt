@@ -41,7 +41,10 @@ try {
     ])
     const kept = canvas.scene?.id ?? null
     await scene.view()
-    return { princess: princess.id, npc: npc.id, tall: tall.id, short: short.id, scene: scene.id, kept, tokens: tokens.map(t => t.id) }
+    // Each found by where it stands: tokens made in one call may come back in another order.
+    const byAt = (x, y) => tokens.find(t => t.x === x && t.y === y)?.id ?? null
+    const ids = [[200, 200], [400, 200], [600, 200], [400, 600], [800, 600], [1200, 600]].map(([x, y]) => byAt(x, y))
+    return { princess: princess.id, npc: npc.id, tall: tall.id, short: short.id, scene: scene.id, kept, tokens: ids }
   }, { tag: PROBE_TAG, long: LONG })
   p.cleanup(() => page.evaluate(async ({ scene, kept, princess, npc, tall, short }) => {
     if (canvas.scene?.id === scene) {
