@@ -249,6 +249,18 @@ export const diceBoxes = (keys, stored, level, { numerals = ROMAN, extraLabel = 
 }))
 
 /**
+ * How many of a row's dice are free and how many spent, in words (the user's ask, 2026-12-10): "{n}
+ * available", then ", {m} spent" only when some are; '' for a row with no dice, which shows no count.
+ * `F` formats a language key with its data (game.i18n.format on the sheets).
+ */
+export const diceCount = (boxes, F) => {
+  if (!boxes?.length) return ''
+  const spent = boxes.filter(b => b.checked).length
+  const available = boxes.length - spent
+  return spent ? F('PUMPKINCOACH.Sheet.DiceCountSpent', { available, spent }) : F('PUMPKINCOACH.Sheet.DiceCount', { available })
+}
+
+/**
  * Her Heart Dice as boxes, in the three groups of their sources (`groups`, dice-track.mjs heartSources;
  * docs/design.md, Heart Dice from three sources): each `{ key, label, checked }` against `heartDice`,
  * the stored ticks. Her Level dice are numbered I to IV and her Gift's extra one takes `extraLabel`,

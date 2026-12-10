@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, game, document, Event, foundry */
+/* global CONFIG, game, document, Event, foundry, getComputedStyle */
 // dev:dice: a rolled Princess's Heart and Gift Dice, what spends them and what gives them back, apart from
 // dev:sheet so that a throw there hides none of these checks (docs/design.md, Layout). With the GM's
 // Self-Care award on, a count of 3 draws three Self-Care dice in their own group at the end of her pool, the
@@ -120,6 +120,24 @@ try {
   p.check(locked?.spentTip === 'dieSpent' && locked.spentText === 'Spent: Untick to mark this die as available. Ask your GM first.' &&
     locked.freeTip === 'dieAvailable' && locked.freeText === 'Available: Tick to mark this die as spent.',
   'a spent Heart Die says Spent: untick it, ask your GM first; an available one says Available: tick it', locked)
+  // Each row's count of free and spent dice (the user's ask, 2026-12-10), read against its own boxes:
+  // "{n} available", and ", {m} spent" only when some are; a group with no dice shows none.
+  const countsOf = (selector, rows) => page.evaluate(({ selector, rows }) => [...document.querySelectorAll(rows)].map(row => {
+    const boxes = [...row.querySelectorAll('input[type="checkbox"][name*="Dice."]')]
+    const spent = boxes.filter(b => b.checked).length
+    const available = boxes.length - spent
+    const count = row.querySelector(selector)
+    return {
+      row: row.className,
+      count: count?.textContent.replace(/^:\s*/, '').trim() ?? null,
+      want: !boxes.length ? null : game.i18n.format(spent ? 'PUMPKINCOACH.Sheet.DiceCountSpent' : 'PUMPKINCOACH.Sheet.DiceCount', { available, spent }),
+      capitals: count ? getComputedStyle(count).textTransform !== 'none' : false
+    }
+  }), { selector, rows })
+  const heartCounts = await countsOf('.pc-heart-glabel .pc-dice-count', '.pc-sheet .pc-heart-group')
+  const careCount = heartCounts.find(c => c.row.includes('pc-heart-care'))
+  p.check(heartCounts.length > 0 && heartCounts.every(c => c.count === c.want && !c.capitals) && /,/.test(careCount?.count ?? ''),
+    "each Heart Dice group's name runs on into its count, not in capitals: so many available, and so many spent once some are (her Self-Care's one spent); a group with no dice shows none", heartCounts)
   // The Self-Care Dice setting off (the user's ask, 2026-12-07): no Self-Care group on her sheet, the GM's
   // included, and none in her pool; her count is kept, and on again they come back.
   await forceSetting(p, page, 'self-care', false)
@@ -166,6 +184,8 @@ try {
   const giftBefore = await markMessages(page)
   await sheet.locator('[data-action="rollGiftDice"]').first().click()
   await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
+  // Roll waits for a choice (rolls.mjs askGiftDice): Other.
+  await page.locator('.application.pc-dialog select[name="ability"]').first().selectOption('other')
   await okButton.click()
   const gRoll = await until(page, (before) => {
     const m = game.messages.contents.find(x => !before.includes(x.id) && `${x.flavor}${x.content}`.includes('pc-chat-gift-dice'))
@@ -177,6 +197,16 @@ try {
   const gHigh = gRoll ? gRoll.faces.filter(f => f >= (gRoll.sapped ? 3 : 4)).length : -1
   const gTicked = await until(page, ({ id, want }) => Object.values(game.actors.get(id).system.giftDice).filter(Boolean).length === want, { id, want: gHigh }, { timeout: 8000 })
   p.check(Boolean(gRoll?.spentLine) && gTicked, 'a Gift Dice roll ticks a box for each die showing 4 to 6, and its card says so', { gRoll, gHigh, ticked: await ticks('giftDice') })
+  // The Gift Dice' count beside the title follows the ticks, redrawn with the sheet.
+  const giftCount = await until(page, async (want) => {
+    const rows = document.querySelectorAll('.pc-sheet .pc-gift-dice input[name^="system.giftDice."]')
+    const spent = [...rows].filter(b => b.checked).length
+    if (spent !== want) return null
+    const count = document.querySelector('.pc-sheet .pc-gift-dice .pc-dice-row > .pc-gift-count')
+    const words = game.i18n.format(spent ? 'PUMPKINCOACH.Sheet.DiceCountSpent' : 'PUMPKINCOACH.Sheet.DiceCount', { available: rows.length - spent, spent })
+    return count?.textContent.trim() === words ? { count: words, besideTitle: count.previousElementSibling?.classList.contains('pc-dice-title') } : null
+  }, gHigh, { timeout: 8000 }).catch(() => null)
+  p.check(Boolean(giftCount?.besideTitle), "the Gift Dice' count beside the title follows the roll's ticks", giftCount)
 
   // A Heart Dice roll: one tick for each die rolled.
   await sheet.locator('nav [data-tab="virtues"]').first().click()

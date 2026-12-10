@@ -8,7 +8,7 @@
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { rollFormula } from '../system-fields.mjs'
 import { D20, IMPROVISED, UNARMED, UNARMED_FORMULA, attackOutcome, critFormula, d20Outcome, improvisedFormula, modeButtons } from './attack.mjs'
-import { askAttack, bindTargetFold, readTargets, releaseTargetFold, targetFold } from './attack-window.mjs'
+import { askAttack, targetFold } from './attack-window.mjs'
 import { doubles } from './gift-lookup.mjs'
 import { bindDicePickers, dicePicker, pickerMax, pickerValue } from './dice-picker.mjs'
 import { diceUpdate, giftKeys, heartKeys, sapOutcome, spendPatch, unspentOf } from './dice-track.mjs'
@@ -200,11 +200,16 @@ export const giftAbilities = actor => {
   return view.special.map((r, i) => r.unlocked ? row('special', r, i) : null).filter(a => a?.name)
 }
 
+/** The Gift Dice dialog's choice for something else than a Special Ability (askGiftDice). */
+const OTHER_ABILITY = 'other'
+
 /**
- * Asks which ability the Gift Dice are for, how many to roll, and, while Damage and Wounds is on, who
- * it is aimed at (attack-window.mjs targetFold, closed; for the GM's Apply on an ability that deals
- * damage, area-damage.mjs): { count, ability, targets } (ability null for Other), or null when
- * dismissed. Other comes first and is the default; then her unlocked Special Abilities under their heading.
+ * Asks which ability the Gift Dice are for and how many to roll: { count, ability, targets } (ability
+ * null for Other), or null when dismissed. The choice opens on "Select before rolling…" and Roll waits
+ * for one; her unlocked Special Abilities come under their heading, then Other, last (the user's ask,
+ * 2026-12-10). The warning below the choice is the dialogs' callout, the user's words. The dice are
+ * aimed at her Foundry targets, read as Roll is pressed (attack-window.mjs targetFold, for the GM's
+ * Apply on an ability that deals damage, area-damage.mjs); the dialog had a Target fold until then.
  */
 const askGiftDice = async (actor, { value, max, from }) => {
   const esc = foundry.utils.escapeHTML
@@ -215,30 +220,35 @@ const askGiftDice = async (actor, { value, max, from }) => {
     return rows.length ? `<optgroup label="${esc(L(label))}">${rows.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup>` : ''
   }
   const content = `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbility'))}</label>` +
-    `<div class="form-fields"><select name="ability"><option value="" selected>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option>` +
-    group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') + '</select></div></div>' +
+    `<div class="form-fields"><select name="ability"><option value="" selected disabled>${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityPick'))}</option>` +
+    group('special', 'PUMPKINCOACH.Sheet.SpecialAbilities') +
+    `<option value="${OTHER_ABILITY}">${esc(L('PUMPKINCOACH.Sheet.Roll.GiftAbilityOther'))}</option></select></div></div>` +
+    dialogLead(L('PUMPKINCOACH.Sheet.Roll.GiftDiceWarn'), 'fa-solid fa-triangle-exclamation') +
     traumaHint(actor) + pickerField({ label: F('PUMPKINCOACH.Sheet.Roll.GiftDiceAskLeft', { left: top }), max: top, value, die: 'd6' })
-  const target = targetFold(actor)
-  let root = null
   const result = await foundry.applications.api.DialogV2.input({
     ...dialogWindow(L('PUMPKINCOACH.Sheet.Roll.GiftDiceTitle'), from),
     classes: dialogClasses(actor, 'pc-picker-dialog'),
-    content: content + target.html,
+    content,
     rejectClose: false,
     render: (_event, dialog) => {
-      root = dialog.element
+      const root = dialog.element
       bindDicePickers(root)
-      bindTargetFold(root)
+      // Roll waits for a choice (the user's ask, 2026-12-10).
+      const select = root.querySelector('select[name="ability"]')
+      const roll = root.querySelector('footer button[data-action="ok"]')
+      const sync = () => { if (roll) roll.disabled = !select?.value }
+      select?.addEventListener('change', sync)
+      sync()
     },
     ok: {
       label: 'PUMPKINCOACH.Sheet.Roll.Roll',
       icon: 'fa-solid fa-dice',
-      callback: (_event, button) => ({ ...new foundry.applications.ux.FormDataExtended(button.form).object, targets: readTargets(button.form, target.names) })
+      callback: (_event, button) => new foundry.applications.ux.FormDataExtended(button.form).object
     }
-  }).finally(() => releaseTargetFold(root))
-  if (!result) return null
+  })
+  if (!result?.ability) return null
   const picked = abilities.find(a => a.id === result.ability)
-  return { count: pickerValue({ max: top, value: result.count }), ability: picked ? { name: picked.name, text: picked.text } : null, targets: result.targets ?? [] }
+  return { count: pickerValue({ max: top, value: result.count }), ability: picked ? { name: picked.name, text: picked.text } : null, targets: targetFold(actor).ticked }
 }
 
 /**
@@ -337,11 +347,12 @@ export const postAbility = async (actor, { name, text = '', kindKey = '', kind =
 
 /**
  * What an Attack window's answer attacks with: her thing (its name, die and roll data), Improvised (the
- * die typed, a d4 when it cannot be rolled; what with, as she typed it) or Unarmed (1). `kind` keeps the
- * reader's word for the last two (roll-cards.mjs); null when her thing is gone.
+ * dice typed, a d4 when they cannot be rolled; named by nothing more since the user's ask of 2026-12-10,
+ * so a new card says just Improvised attack, while an older card keeps its what-with) or Unarmed (1).
+ * `kind` keeps the reader's word for the last two (roll-cards.mjs); null when her thing is gone.
  */
-const attackWeapon = (actor, { weaponId, what = '', formula = '' }) => {
-  if (weaponId === IMPROVISED) return { name: what, kind: IMPROVISED, formula: improvisedFormula(formula, f => Roll.validate(f)), item: null }
+const attackWeapon = (actor, { weaponId, formula = '' }) => {
+  if (weaponId === IMPROVISED) return { name: '', kind: IMPROVISED, formula: improvisedFormula(formula, f => Roll.validate(f)), item: null }
   if (weaponId === UNARMED) return { name: '', kind: UNARMED, formula: UNARMED_FORMULA, item: null }
   const item = actor.items.get(weaponId)
   const f = item ? rollFormula(item.system.roll) : ''

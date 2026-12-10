@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { AILING_DEFAULT, D20, D20_MODES, attackOutcome, attackVirtue, critFormula, d20Outcome, isRanged, modeButtons, weaponIcon } from '../../scripts/sheet/attack.mjs'
+import { AILING_DEFAULT, D20, D20_DEFAULT, D20_MODES, attackOutcome, attackVirtue, critFormula, d20Outcome, isRanged, modeButtons, weaponIcon } from '../../scripts/sheet/attack.mjs'
 
 test("the d20's three ways, in order: advantage keeps the lower die, disadvantage the higher", () => {
   expect(D20).toEqual({ advantage: '2d20kl', normal: '1d20', disadvantage: '2d20kh' })
@@ -16,14 +16,17 @@ test('only the preset way submits, so Enter never takes advantage', () => {
   expect(ailing.map(b => [b.type, b.default])).toEqual([['button', false], ['button', false], ['submit', true]])
 })
 
-test("the way an Ailment made the default glows, and no other; a preset not from an Ailment, or a plain dialog's, wears no class", () => {
+test('the preset way is filled with the accent, the way an Ailment made the default glows in its place, and no other wears a mark', () => {
   expect(AILING_DEFAULT).toBe('pc-ailing-default')
+  expect(D20_DEFAULT).toBe('pc-d20-default')
   const ailing = modeButtons(null, 'disadvantage', { ailing: true })
   expect(ailing.map(b => b.class ?? null)).toEqual([null, null, 'pc-ailing-default'])
-  expect(modeButtons(null, 'disadvantage').some(b => 'class' in b)).toBe(false)
-  expect(modeButtons().some(b => 'class' in b)).toBe(false)
+  // A preset not from an Ailment, or a plain dialog's, is filled.
+  expect(modeButtons(null, 'disadvantage').map(b => b.class ?? null)).toEqual([null, null, 'pc-d20-default'])
+  expect(modeButtons().map(b => b.class ?? null)).toEqual([null, 'pc-d20-default', null])
   // With a callback too (the attack and first aid dialogs).
   expect(modeButtons(mode => mode, 'disadvantage', { ailing: true }).map(b => b.class ?? null)).toEqual([null, null, 'pc-ailing-default'])
+  expect(modeButtons(mode => mode).map(b => b.class ?? null)).toEqual([null, 'pc-d20-default', null])
 })
 
 test("with a callback, each way's button answers it with its own mode", () => {

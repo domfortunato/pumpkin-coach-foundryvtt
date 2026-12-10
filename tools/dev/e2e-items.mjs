@@ -368,6 +368,8 @@ try {
       await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
       // The picker starts on one die: two, for the double.
       await page.locator('dialog .pc-pick-die[data-n="2"], .application.pc-dialog .pc-pick-die[data-n="2"]').first().click()
+      // Roll waits for a choice (rolls.mjs askGiftDice): Other.
+      await page.locator('.application.pc-dialog select[name="ability"]').first().selectOption('other')
       await ok.click()
       return until(page, ({ id, before }) => {
         const m = game.messages.contents.find(x => !before.includes(x.id) && x.speaker.actor === id && x.getFlag('pumpkin-coach', 'roll')?.kind === 'giftDice')
@@ -461,10 +463,11 @@ try {
       value: input.value,
       dice: el.querySelectorAll('input[name^="system.giftDice."]').length,
       none: el.querySelector('.pc-npc-gift-dice .pc-hint')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Npc.NoneGiven'),
-      sapped: Boolean(el.querySelector('input[name="system.sapped"]'))
+      sapped: Boolean(el.querySelector('input[name="system.sapped"]')),
+      count: Boolean(el.querySelector('.pc-npc-count'))
     }
   }, cook.id, { timeout: 10000 })
-  p.check(gift0?.value === '0' && gift0.dice === 0 && gift0.none && gift0.sapped, "the GM sees their Gift Dice block: the GM's number at 0, no dice and the hint that none are given, and the Sapped box", gift0)
+  p.check(gift0?.value === '0' && gift0.dice === 0 && gift0.none && gift0.sapped && !gift0.count, "the GM sees their Gift Dice block: the GM's number at 0, no dice, no count and the hint that none are given, and the Sapped box", gift0)
   const givenBox = cookSheet.locator('input[name="system.giftDiceGiven"]')
   const giveBy = async (n) => {
     await givenBox.fill(String(n))
@@ -474,9 +477,11 @@ try {
   const gift2 = await until(page, (id) => {
     const el = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-gift`)
     const has = k => Boolean(el?.querySelector(`input[name="system.giftDice.${k}"]`))
-    return game.actors.get(id).system.giftDiceGiven === 2 && has('gift1') && has('gift2') ? { gift3: has('gift3'), extra: has('extraGift'), hint: Boolean(el.querySelector('.pc-npc-gift-hint')) } : null
+    return game.actors.get(id).system.giftDiceGiven === 2 && has('gift1') && has('gift2')
+      ? { gift3: has('gift3'), extra: has('extraGift'), hint: Boolean(el.querySelector('.pc-npc-gift-hint')), count: el.querySelector('.pc-npc-list-top .pc-npc-count')?.textContent.trim() ?? null, want: game.i18n.format('PUMPKINCOACH.Sheet.DiceCount', { available: 2 }) }
+      : null
   }, cook.id, { timeout: 10000 })
-  p.check(gift2 && !gift2.gift3 && !gift2.extra && gift2.hint, 'set to 2 by the GM, their number is kept and draws two dice, I and II, with the hint of how they are spent', gift2)
+  p.check(gift2 && !gift2.gift3 && !gift2.extra && gift2.hint && gift2.count === gift2.want, 'set to 2 by the GM, their number is kept and draws two dice, I and II, the heading counting 2 available, with the hint of how they are spent', gift2)
   await giveBy(9)
   const held4 = await until(page, (id) => {
     const input = document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDiceGiven"]`)
@@ -493,6 +498,13 @@ try {
   await until(page, (id) => game.actors.get(id).system.giftDiceGiven === 3 && Boolean(document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift3"]`)) && !document.querySelector(`.pc-npc-sheet[id*="${id}"] input[name="system.giftDice.gift4"]`), cook.id, { timeout: 10000 })
   await cookSheet.locator('input[name="system.giftDice.gift3"]').check()
   const ticked3 = await until(page, (id) => game.actors.get(id).system.giftDice.gift3 === true || null, cook.id, { timeout: 8000 })
+  // The heading's count follows the tick: two available, one spent.
+  const count3 = await until(page, (id) => {
+    const count = document.querySelector(`.pc-npc-sheet[id*="${id}"] .pc-npc-list-top .pc-npc-count`)?.textContent.trim()
+    const want = game.i18n.format('PUMPKINCOACH.Sheet.DiceCountSpent', { available: 2, spent: 1 })
+    return count === want ? { count } : null
+  }, cook.id, { timeout: 8000 }).catch(() => null)
+  p.check(Boolean(count3), "with three given and one ticked, the NPC's Gift Dice heading counts 2 available, 1 spent", count3)
   await giveBy(2)
   const lowered = await until(page, (id) => { const a = game.actors.get(id); return a.system.giftDiceGiven === 2 ? { gift3: a._source.system.giftDice.gift3 } : null }, cook.id, { timeout: 10000 })
   p.check(Boolean(ticked3) && lowered?.gift3 === false, 'lowered from 3 to 2, the third die ticked goes unticked with it', { ticked3, lowered })

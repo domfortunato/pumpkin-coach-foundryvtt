@@ -576,6 +576,10 @@
 .pc-sheet .pc-heart-group { display: flex; flex-direction: column; align-items: flex-start; }
 .pc-sheet .pc-heart-group + .pc-heart-group { padding-left: 10px; border-left: 1px solid var(--pc-accent); }
 .pc-sheet .pc-heart-glabel { font-size: 11px; line-height: 13px; }
+/* Each row's count of free and spent dice (the user's pick, 2026-12-10, look A): a Heart Dice group's runs on
+   from its name, not in capitals; the Gift Dice' (hers and an NPC's) sits beside the title in the soft ink. */
+.pc-sheet .pc-heart-glabel .pc-dice-count { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.pc-sheet .pc-gift-count, .pc-npc .pc-npc-count { margin-left: 10px; font: 600 15px/1 var(--pc-body); color: var(--pc-ink-soft); text-shadow: none; text-transform: none; letter-spacing: 0; }
 .pc-sheet .pc-heart-group .pc-face-boxes { gap: 6px; flex-wrap: nowrap; align-items: center; }
 /* Her Self-Care count after its dice: read-only with a lock while the GM's award is off. */
 .pc-sheet .pc-care-count { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
@@ -1015,6 +1019,13 @@
 .pc-themed.application > .window-content button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: var(--pc-ink); }
 .pc-themed.application > .window-content button:hover, .pc-themed.application > .window-content button:focus-visible { background: var(--pc-accent); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
 .pc-themed.application > .window-content .form-footer button[autofocus], .pc-themed.application > .window-content .form-footer button.default { border-width: 2px; font-weight: 700; }
+/* A d20 dialog's default way, filled with a wash of the accent so it is plain to see (the user's pick,
+   2026-12-10, look A; attack.mjs modeButtons `pc-d20-default`); an Ailment's default glows instead, below. */
+.pc-themed.application > .window-content .form-footer button.pc-d20-default { background: color-mix(in srgb, var(--pc-accent) 60%, var(--pc-field)); border: 2px solid var(--pc-edge); font-weight: 700; }
+.pc-themed.application > .window-content .form-footer button.pc-d20-default:hover { background: var(--pc-accent); }
+/* A button that waits for a choice (the Gift Dice' Roll, rolls.mjs askGiftDice) is greyed and does not light up. */
+.pc-themed.application > .window-content .form-footer button:disabled { opacity: 0.5; cursor: not-allowed; }
+.pc-themed.application > .window-content .form-footer button:disabled:hover { background: var(--pc-soft); box-shadow: none; }
 
 /* Chat cards, in the theme of the Princess who speaks them (sheet/theme.mjs). Their lines are in the
    body face at 15px, so they read at a glance and never fall back to core's chat face (the maintainer's
@@ -1162,8 +1173,8 @@
 .pc-dialog .pc-attack-target, .pc-dialog .pc-attack-weapon { display: flex; align-items: center; gap: 6px; }
 .pc-dialog .pc-attack-weapon-name { flex: 1; min-width: 0; }
 .pc-dialog .pc-attack-die { flex: none; font-variant-numeric: tabular-nums; color: var(--pc-ink-soft); }
-.pc-dialog .pc-attack-improvised { padding: 2px 0 4px 22px; }
-.pc-dialog .pc-attack-improvised[hidden] { display: none; }
+/* Improvised's dice, typed in its row where the others show theirs (the user's pick, 2026-12-10). */
+.pc-dialog .pc-attack-weapon .pc-attack-formula { flex: none; width: 70px; height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
 .pc-dialog .pc-attack-virtues { display: flex; flex-direction: column; gap: 4px; margin: 2px 0; }
 .pc-dialog .pc-attack-virtue { display: flex; align-items: center; gap: 6px; }
 

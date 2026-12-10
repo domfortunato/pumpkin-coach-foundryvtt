@@ -1,21 +1,25 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, Event, canvas, game, document, foundry */
+/* global CONFIG, CONST, Event, canvas, game, document, foundry, getComputedStyle */
 // dev:attack: a Princess's Attack window (sheet/attack-window.mjs; docs/design.md, Damage and Wounds: A
-// Princess's Attack window). The player's sheet has a red burst under the dice; it opens the window on
-// three closed folds, each head saying its pick: her weapons with dice (a thing of uses left out), then
-// Improvised and Unarmed. Where the tabs draw a canvas, a throwaway scene holds her token, a friend's (a
-// Princess of the GM's, Armor 2) and four unlinked tokens of a character who is no Princess (Armor 1), the
-// third hidden and the fourth secret: her Target fold lists the friend and the first two, not her own nor
-// the hidden or secret ones, her Foundry target ticked to start. With that target and her friend ticked
-// and a forced hit (a d20 15 against RESOLVE 16, a 5 on her d6), one card names both, with one damage roll;
-// the GM's Apply asks nothing and hits both, each less their own Armor (4 and 3), the second token
-// untouched; on a card naming its targets otherwise, the Apply's tip still names them as the world does. The
-// Apply's tip names the amount it deals. A player's card claiming a hit for 3 over a roll of 60 is drawn as
-// 60, its Apply's tip saying 60; a damage card that names targets still has its Apply ask. The Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8,
-// what with on the card); Unarmed on a natural 1 does 2. The window then opens on the weapon last used. An
-// Ailment on the Virtue picked makes disadvantage the default, glowing, and the default follows the
-// Virtue. With Damage and Wounds off, there is no Target fold and a hit's card has no Apply. Everything
-// made is removed, the GM's view put back.
+// Princess's Attack window). The player's sheet has a red burst under the dice; it opens the window,
+// titled Attack, on two closed folds, each head saying its pick: her weapons with dice (a thing of uses
+// left out), then Improvised, its dice typed in its row (1d4 to start), and Unarmed; then the Virtue.
+// There is no Target fold, and the plain roll, the default, is filled with the accent. Where the tabs draw
+// a canvas, a throwaway scene holds her token, a friend's (a Princess of the GM's, Armor 2) and four
+// unlinked tokens of a character who is no Princess (Armor 1), the third hidden and the fourth secret. Her
+// Foundry targets, her own token, the friend and three of those (not the second), aim a forced hit (a d20 15 against RESOLVE 16, a 5 on
+// her d6): one card names the friend and the first token only, with one damage roll; the GM's Apply asks
+// nothing and hits both, each less their own Armor (4 and 3), the second token untouched; on a card naming
+// its targets otherwise, the Apply's tip still names them as the world does. The Apply's tip names the
+// amount it deals. A player's card claiming a hit for 3 over a roll of 60 is drawn as 60, its Apply's tip
+// saying 60; a damage card that names targets still has its Apply ask. The Purse's d20 opens the window on
+// its weapon; typing Improvised's dice picks it, and it rolls them (a 6 on a d8), the card saying just an
+// improvised attack and, with no Foundry target, naming no one; Unarmed on a natural 1 does 2. The window
+// then opens on the weapon last used. An Ailment on the Virtue picked makes disadvantage the default,
+// glowing, and the default and its mark follow the Virtue. The cast dialog keeps the Target fold: it lists
+// the friend and the first two tokens, numbered as the GM's list numbers them, not her own nor the hidden
+// or secret ones, her Foundry target ticked. With Damage and Wounds off a hit's card has no Apply.
+// Everything made is removed, the GM's view put back.
 import { PROBE_TAG, forceSetting, markMessages, messagesSince, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
 const p = probe('dev:attack', { watchdogMs: 300000 })
@@ -94,13 +98,13 @@ try {
     await pp.evaluate((t) => canvas.tokens.get(t)?.setTarget(true, { releaseOthers: true }), scene.ws[0].id)
   }
   const names = await page.evaluate(({ b, w }) => ({
+    title: game.i18n.localize('PUMPKINCOACH.Attack.Title'),
     friend: game.actors.get(b).name,
     w1: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 1 }),
     w2: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 2 }),
-    more: game.i18n.format('PUMPKINCOACH.Attack.TargetMore', { name: game.i18n.format('PUMPKINCOACH.Damage.Copy', { name: game.actors.get(w).prototypeToken.name, n: 1 }), n: 1 }),
     nobody: game.i18n.localize('PUMPKINCOACH.Attack.NoTarget'),
-    // The card's title by the weapon's kind (roll-cards.mjs attackTitle).
-    improvised: game.i18n.format('PUMPKINCOACH.Sheet.Roll.AttackTitleImprovisedWith', { what: 'teapot' }),
+    // The card's title by the weapon's kind (roll-cards.mjs attackTitle): a new Improvised one names nothing more.
+    improvised: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.AttackTitleImprovised'),
     unarmed: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.AttackTitleUnarmed')
   }), { b, w: made.w })
 
@@ -108,25 +112,38 @@ try {
   const sheet = pp.locator('.pc-sheet').first()
   await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
   const dialog = pp.locator('.application.pc-attack-dialog').first()
-  // The window as drawn: its folds, their heads, the choices and the footer's default.
+  // The window as drawn: its title, folds, their heads, the choices and the footer's default and marks.
   const windowState = () => pp.evaluate(() => {
     const root = document.querySelector('.application.pc-attack-dialog')
     if (!root) return null
     const folds = [...root.querySelectorAll('.pc-attack-fold')]
-    const submit = [...root.querySelectorAll('footer button[data-action]')].find(b => b.type === 'submit')
+    const buttons = [...root.querySelectorAll('footer button[data-action]')]
+    const submit = buttons.find(b => b.type === 'submit')
+    const improvised = root.querySelector('input[name="weapon"][value="improvised"]')?.closest('label')
     return {
+      title: root.querySelector('.window-title')?.textContent.trim() ?? null,
       folds: folds.map(f => f.dataset.fold),
       open: folds.map(f => f.open),
       heads: Object.fromEntries(folds.map(f => [f.dataset.fold, f.querySelector('.pc-attack-fold-head')?.textContent.trim() ?? ''])),
       weapons: [...root.querySelectorAll('input[name="weapon"]')].map(r => r.value),
       weapon: root.querySelector('input[name="weapon"]:checked')?.value ?? null,
       virtue: root.querySelector('input[name="virtue"]:checked')?.value ?? null,
-      targets: [...root.querySelectorAll('input[name="target"]')].map(b => ({ value: b.value, ticked: b.checked, name: b.closest('label')?.textContent.trim() })),
-      noScene: Boolean(root.querySelector('.pc-attack-fold[data-fold="target"] .pc-hint')),
+      // Improvised's dice field, in its own row.
+      formula: improvised?.querySelector('input[name="formula"]')?.value ?? null,
+      whatWith: Boolean(root.querySelector('input[name="what"]')),
       submit: submit?.dataset.action ?? null,
-      glow: Boolean(submit?.classList.contains('pc-ailing-default'))
+      glow: Boolean(submit?.classList.contains('pc-ailing-default')),
+      // The accent's fill marks the default only (attack.mjs modeButtons pc-d20-default).
+      marked: buttons.filter(b => b.classList.contains('pc-d20-default')).map(b => b.dataset.action),
+      fill: submit ? getComputedStyle(submit).backgroundColor : null,
+      plainFill: buttons.find(b => b !== submit) ? getComputedStyle(buttons.find(b => b !== submit)).backgroundColor : null
     }
   })
+  // Her Foundry targets, set on her page (the window reads them as a button is pressed).
+  const targetOn = (ids) => pp.evaluate((ids) => {
+    canvas.tokens.setTargets(ids, { mode: 'replace' })
+    return [...game.user.targets].map(t => t.id)
+  }, ids)
   const pick = (selector) => pp.evaluate((selector) => {
     const el = document.querySelector(`.application.pc-attack-dialog ${selector}`)
     if (!el) return false
@@ -165,36 +182,26 @@ try {
   await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
   await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
   const opened = await windowState()
-  p.check(Boolean(rail) && rail.last && rail.icon.includes('fa-burst') && Boolean(opened) && opened.open.every(o => !o) &&
-    opened.folds.join() === 'target,weapon,virtue' &&
+  p.check(Boolean(rail) && rail.last && rail.icon.includes('fa-burst') && Boolean(opened) && opened.title === names.title && opened.open.every(o => !o) &&
+    opened.folds.join() === 'weapon,virtue' &&
     Object.values(opened.heads).every(Boolean) && opened.weapons.includes(made.pin) && !opened.weapons.includes(made.tonic) &&
-    opened.weapons.slice(-2).join() === 'improvised,unarmed',
-  'the red burst, last on the dice rail, opens the Attack window on three closed folds, each head saying its pick; her weapons with dice are listed, a thing of uses left out, then Improvised and Unarmed', { rail, opened })
+    opened.weapons.slice(-2).join() === 'improvised,unarmed' && opened.formula === '1d4' && !opened.whatWith,
+  'the red burst, last on the dice rail, opens the window titled Attack on two closed folds, Weapon and Virtue, each head saying its pick, and no Target fold; her weapons with dice are listed, a thing of uses left out, then Improvised, its dice (1d4) typed in its own row with no What with, and Unarmed', { rail, opened, want: names.title })
 
-  if (drawn) {
-    const values = opened.targets.map(t => t.value).sort()
-    const want = [b, scene.ws[0].uuid, scene.ws[1].uuid].sort()
-    const first = opened.targets.find(t => t.value === scene.ws[0].uuid)
-    p.check(values.join() === want.join() && first?.ticked && first.name === names.w1 && opened.targets.filter(t => t.ticked).length === 1 &&
-      opened.targets.find(t => t.value === b)?.name === names.friend && opened.heads.target === names.w1,
-    "the Target fold lists her friend and the tokens she may see, numbered as the GM's list numbers them, not her own nor a hidden or secret one; her Foundry target is ticked to start and heads the fold", { targets: opened.targets, want, head: opened.heads.target })
-    await pick(`input[name="target"][value="${b}"]`)
-  } else {
-    p.check(opened.noScene && opened.heads.target === names.nobody, 'with no scene drawn, the Target fold says so and its head names no one', opened)
-  }
   await pick(`input[name="weapon"][value="${made.pin}"]`)
   const ready = await windowState()
-  if (drawn) {
-    p.check(ready.heads.target === names.more && ready.weapon === made.pin && ready.virtue === 'resolve' && ready.submit === 'normal',
-      "a second tick turns the Target fold's head to the first name and one more; the rolling pin picked sets RESOLVE, and Enter rolls plain", ready)
-  }
+  p.check(ready?.weapon === made.pin && ready.virtue === 'resolve' && ready.submit === 'normal' && ready.marked.join() === 'normal' && !ready.glow && ready.fill !== ready.plainFill,
+    'the rolling pin picked sets RESOLVE; Enter rolls plain, and the plain roll, the default, alone is filled with the accent', ready)
+  // Aimed at her Foundry targets: her own token, her friend's and three of the four, the hidden and secret
+  // ones too, are targeted on her page; the card names only the friend and the token she may be told about.
+  const aimed = drawn ? await targetOn([scene.own.id, scene.friend.id, ...scene.ws.filter((_, i) => i !== 1).map(t => t.id)]) : []
   const hpBefore = drawn ? { w1: await hpOf(page, scene.ws[0].uuid), w2: await hpOf(page, scene.ws[1].uuid), b: await hpOf(page, b) } : null
   const hitId = await roll(0.27)
   const hit = hitId ? await until(pp, ({ id }) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-attack`) ? true : null, { id: hitId }, { timeout: 8000 }).then(() => attackOf(pp, hitId)) : null
   const named = hit?.data?.targets?.map(t => t.value).sort() ?? []
   p.check(Boolean(hit) && hit.data.success === true && hit.rolls.length === 2 && hit.rolls[1].total === 5 && hit.data.damage === 5 &&
     (!drawn || (named.join() === [b, scene.ws[0].uuid].sort().join() && hit.against?.includes(names.friend) && hit.against.includes(names.w1))),
-  'a forced hit (a d20 15 against RESOLVE 16) rolls the damage once, a 5, on one card naming both targets', { hit, named })
+  'a forced hit (a d20 15 against RESOLVE 16) rolls the damage once, a 5, on one card naming her Foundry targets, her friend and the first token, not a hidden or secret one', { hit, named, aimed })
 
   // The GM's Apply: no picker, both hit, each less their own Armor.
   await sidebarTab(page, 'chat')
@@ -291,25 +298,23 @@ try {
   await sheet.locator(`.pc-item[data-item-id="${made.pin}"] .pc-attack`).first().click()
   await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
   const fromPurse = await windowState()
-  await pick('input[name="weapon"][value="improvised"]')
+  // Typed into Improvised's dice, with the rolling pin still picked: the typing picks Improvised.
   await pp.evaluate(() => {
-    const root = document.querySelector('.application.pc-attack-dialog')
-    for (const [name, value] of [['what', 'teapot'], ['formula', '1d8']]) {
-      const input = root.querySelector(`input[name="${name}"]`)
-      input.value = value
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    for (const box of root.querySelectorAll('input[name="target"]:checked')) {
-      box.checked = false
-      box.dispatchEvent(new Event('change', { bubbles: true }))
-    }
+    const input = document.querySelector('.application.pc-attack-dialog input[name="formula"]')
+    input.focus()
+    input.value = '1d8'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  const improvisedHead = (await windowState())?.heads.weapon
+  const typed = await windowState()
+  // No Foundry target: the card names no one.
+  const unaimed = drawn ? await targetOn([]) : []
   const impId = await roll(0.27)
   const imp = impId ? await attackOf(pp, impId) : null
-  p.check(fromPurse?.weapon === made.pin && Boolean(imp) && imp.data.weaponKind === 'improvised' && imp.data.weapon === 'teapot' && imp.data.damageFormula === '1d8' &&
-    imp.rolls[1]?.total === 6 && imp.title === names.improvised && improvisedHead?.includes('1d8') && !imp.data.targets,
-  "the Purse's d20 opens the window on its weapon; Improvised rolls the die typed (a 6 on a d8), the card titled an improvised attack with what, and no one ticked names no one", { fromPurse: fromPurse?.weapon, imp, improvisedHead, want: names.improvised })
+  p.check(fromPurse?.weapon === made.pin && typed?.weapon === 'improvised' && Boolean(imp) && imp.data.weaponKind === 'improvised' && !imp.data.weapon && imp.data.damageFormula === '1d8' &&
+    imp.rolls[1]?.total === 6 && imp.title === names.improvised && typed.heads.weapon?.includes('1d8') && !imp.data.targets && unaimed.length === 0,
+  "the Purse's d20 opens the window on its weapon; typing Improvised's dice picks it, and it rolls them (a 6 on a d8), the card saying just an improvised attack, and with no Foundry target it names no one", { fromPurse: fromPurse?.weapon, typed, imp, want: names.improvised })
+  // Her one target again, for the Gift Dice and the cast below.
+  if (drawn) await targetOn([scene.ws[0].id])
 
   // The rail opens on the weapon last used; Unarmed on a natural 1 does 2.
   await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
@@ -332,8 +337,8 @@ try {
   await dialog.locator('header [data-action="close"]').first().click()
   await dialog.waitFor({ state: 'detached', timeout: scaled(5000) }).catch(() => {})
   await page.evaluate((a) => game.actors.get(a).update({ 'system.ailments.weary': false }, { pcSilent: true }), a)
-  p.check(ailing?.virtue === 'resolve' && ailing.submit === 'disadvantage' && ailing.glow && graceNow?.submit === 'normal' && !graceNow.glow,
-    'Weary makes disadvantage the default on RESOLVE, glowing; GRACE picked, plain is the default again', { ailing, graceNow })
+  p.check(ailing?.virtue === 'resolve' && ailing.submit === 'disadvantage' && ailing.glow && ailing.marked.length === 0 && graceNow?.submit === 'normal' && !graceNow.glow && graceNow.marked.join() === 'normal',
+    "Weary makes disadvantage the default on RESOLVE, glowing, and the plain roll loses the accent's fill; GRACE picked, plain is the default again, filled", { ailing, graceNow })
 
   // A friend's Heart Die on a miss (the user's ask, 2026-12-10): an 18 against her RESOLVE 16 misses; the
   // GM helps with B (a 3), which makes it a hit, and the card's writer (her player's client) rolls the
@@ -449,7 +454,8 @@ try {
     (!drawn || applied.asked.ticked.includes(who)) && applied.after === applied.before - 5 && Boolean(applied.stamped?.applied) && !applied.stamped.apply,
   'its Apply opens on the sum, a test asked for with half on a pass, GRACE, Armor not counting, the target ticked; with no test the one ticked takes all 5, and the card is stamped', applied)
 
-  // A spell: the cast dialog has the Target fold; Apply with the test posts a defend card holding the sum.
+  // A spell: the cast dialog keeps the Target fold (the one window that does), listing the tokens she may be
+  // told about; Apply with the test posts a defend card holding the sum.
   const spell = await page.evaluate(async ({ a, tag }) => (await game.actors.get(a).createEmbeddedDocuments('Item', [{ name: `${tag} Saucepan Storm`, type: 'spell', system: { save: 'WITS', range: 'Nearby', description: '<p>Pans rain down on everyone near for [SUM] damage.</p>' } }], { pcSilent: true }))[0].id, { a, tag: PROBE_TAG })
   let mark = await markMessages(pp)
   await pp.evaluate(async ({ js, a, spell }) => { (await import(js)).castFrom(game.actors.get(a), game.actors.get(a).items.get(spell)) }, { js: magicJs, a, spell })
@@ -457,15 +463,31 @@ try {
   await castDialog.waitFor({ state: 'visible', timeout: scaled(10000) })
   const castFold = await pp.evaluate(() => {
     const fold = document.querySelector('.application.pc-picker-dialog .pc-attack-fold[data-fold="target"]')
-    return fold ? { open: fold.open, ticked: [...fold.querySelectorAll('input[name="target"]:checked')].map(x => x.value) } : null
+    return fold
+      ? {
+          open: fold.open,
+          ticked: [...fold.querySelectorAll('input[name="target"]:checked')].map(x => x.value),
+          rows: [...fold.querySelectorAll('input[name="target"]')].map(x => ({ value: x.value, name: x.closest('label')?.textContent.trim() })),
+          head: fold.querySelector('.pc-attack-fold-head')?.textContent.trim() ?? '',
+          noScene: Boolean(fold.querySelector('.pc-hint'))
+        }
+      : null
   })
+  const listed = castFold?.rows.map(r => r.value).sort() ?? []
   const spellId = await withDice(pp, 0.27, async () => {
     await castDialog.locator('footer button[data-action="cast"]').click()
     return newestCard(pp, 'spell', mark)
   })
   const cast = spellId ? await areaWhen(spellId, s => s.apply) : null
-  p.check(Boolean(castFold) && !castFold.open && (!drawn || castFold.ticked.join() === scene.ws[0].uuid) && Boolean(cast?.apply) && (!drawn || cast.targets.join() === scene.ws[0].uuid),
-    "the cast dialog has the Target fold, closed, her target ticked; the spell's card, whose words mention damage, shows the GM's Apply aimed at it", { castFold, cast })
+  p.check(Boolean(castFold) && !castFold.open && Boolean(cast?.apply) &&
+    (drawn
+      ? castFold.ticked.join() === scene.ws[0].uuid && cast.targets.join() === scene.ws[0].uuid && castFold.head === names.w1 &&
+        listed.join() === [b, scene.ws[0].uuid, scene.ws[1].uuid].sort().join() && castFold.rows.find(r => r.value === scene.ws[0].uuid)?.name === names.w1 &&
+        castFold.rows.find(r => r.value === b)?.name === names.friend
+      : castFold.noScene && castFold.head === names.nobody),
+  drawn
+    ? "the cast dialog keeps the Target fold, closed: it lists her friend and the tokens she may see, numbered as the GM's list numbers them, not her own nor a hidden or secret one, her Foundry target ticked and heading it; the spell's card, whose words mention damage, shows the GM's Apply aimed at it"
+    : "the cast dialog keeps the Target fold, closed, saying no scene is drawn and naming no one; the spell's card, whose words mention damage, shows the GM's Apply", { castFold, cast })
 
   let asked = null
   if (cast?.apply) {
@@ -499,7 +521,7 @@ try {
       "the token's SAVE passes and the defend card's Apply deals half the sum, 2, rolling no dice", { row, before, after, dice })
   }
 
-  // With Damage and Wounds off: no Target fold, and a hit's card has no Apply.
+  // With Damage and Wounds off, a hit's card has no Apply.
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
   await until(pp, () => game.settings.get('pumpkin-coach', 'damage') === false || null, null, { timeout: 5000 })
   await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
@@ -511,8 +533,8 @@ try {
     ? await until(page, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat`) ? { apply: Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] .pc-damage-apply`)) } : null, offId, { timeout: 8000 })
     : null
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
-  p.check(Boolean(off) && !off.folds.includes('target') && Boolean(offApply) && offApply.apply === false,
-    'with Damage and Wounds off the window has no Target fold, and a hit has no Apply', { folds: off?.folds, offApply })
+  p.check(Boolean(off) && off.folds.join() === 'weapon,virtue' && Boolean(offApply) && offApply.apply === false,
+    'with Damage and Wounds off the window is the same, and a hit has no Apply', { folds: off?.folds, offApply })
 } catch (err) {
   await p.threw(err)
 }

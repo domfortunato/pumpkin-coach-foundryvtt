@@ -650,11 +650,23 @@ change and the content policy, which every note here assumes ("see Content polic
   answer once the die is rolled: the user is told; the die stays spent and its card posted. The card
   posted again sets `sound: null`: core gives a roll message with no sound key the dice sound.
 - **The Gift Dice dialog asks which ability the roll is for** (the maintainer's ask, 2026-12-04;
-  `giftAbilities`, `askGiftDice` in `sheet/rolls.mjs`): Other first and the default, then her
-  unlocked Special Abilities as the Gifts page shows them (the level-up's picks applied). **Never her
-  Innate Abilities** (the maintainer's ruling, the same day): by the core book's Gift pages they need
-  no dice, and only Special Abilities spend them. The ability picked heads the card, its words the
-  GM's table's with each [SUM] and [DICE] filled from the roll, bold in brackets (`tokenSegments`).
+  `giftAbilities`, `askGiftDice` in `sheet/rolls.mjs`): her unlocked Special Abilities as the Gifts
+  page shows them (the level-up's picks applied), then Other. **Never her Innate Abilities** (the
+  maintainer's ruling, the same day): by the core book's Gift pages they need no dice, and only
+  Special Abilities spend them. The ability picked heads the card, its words the GM's table's with
+  each [SUM] and [DICE] filled from the roll, bold in brackets (`tokenSegments`).
+  - **A choice before rolling** (the user's ask, 2026-12-10, from a screenshot): the label is Choose
+    Special Ability; the list opens on Select before rolling…, a placeholder that cannot be picked
+    again, and Other moved from first place and the default to the bottom; Roll is disabled until a
+    choice is made, Other included (the direct reading of their words: a press with no choice cannot
+    roll by accident). A disabled dialog button is greyed and does not light up.
+  - **The warning below the choice**, the user's words with the grammar mended: Rolling two or more
+    dice increases your Gift's power but risks a Mishap. In the dialogs' callout with the warning
+    triangle (`dialogLead`), upright, before the Trauma hint and the dice (the user's pick of look W2
+    over a plain line, 2026-12-10).
+  - **No Target fold** (the same ask): the dice are aimed at her Foundry targets, read as Roll is
+    pressed (`targetFold(actor).ticked`), as a roll asked for without the dialog already was, so the
+    GM's Apply on an ability that deals damage still pre-ticks them.
 - **A filled placeholder keeps its name** (the user's ask, 2026-12-08): every card writes a [SUM] or a
   [DICE] as `[SUM: 7]` or `[DICE: 2]` (`gift-lookup.mjs filledToken`), the Gift Dice ability's bold
   and a spell's, a goodie's or a Mishap's plain (`fillTokens`), so the number is read as what it
@@ -2683,8 +2695,8 @@ Bladder's lesson: a create in one click made characters by accident). A player's
 (`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
 warned, naming her (`Chargen.OneShotHaveName`, `party-taken.mjs warnOneShotHave`; the user's ask,
 2026-12-10, after a player who owned one by name was told so and nobody could see which), and asked
-nothing; any other is asked (`Chargen.OneShotTitle`/`OneShotAsk`;
-only a strict `true` rolls, DialogV2's null-callback trap), then `createPrincess({})` rolls her whole on
+nothing; any other is asked (`Chargen.OneShotTitle`/`OneShotAsk`, titled Create your Princess, its words
+the user's of 2026-12-10, edited for spelling and clarity; only a strict `true` rolls, DialogV2's null-callback trap), then `createPrincess({})` rolls her whole on
 the GM's client at the starting level and opens her sheet. **The GM's client holds a player to it** too
 (`makeAsked`), so a request sent by hand gets the same: the typed name, pronouns and Gift are left out, a
 blank one is refused (`oneShot`), and one from a player who already has a Princess in the Party folder is
@@ -2862,6 +2874,17 @@ every render and when the `sheet-tooltips` client setting changes, without a re-
 carries a tip or a label tooltip, never both. A test checks that every tip id on the templates has
 its text and arguments, and every text a place; another that every language key the templates and
 scripts name is a string (a key naming a group showed on the sheet as the key itself, 2026-11-30).
+A tip whose text is empty shows nothing (`applyTooltips` strips it): the user left the four Self-Care
+Dice tips blank (`Tip.heartDice`, `heartCare`, `heartCareCount`, `heartCareLocked`, 2026-12-10) until
+Self-Care Dice are reworked; the keys and ids stay for their new words. The dice tips are the user's
+plain words of 2026-12-10 (Claude's rewrites, which the user edited), and each die says what a click
+does by its state, the user's words: Available: Tick to mark this die as spent. / Spent: Untick to
+mark this die as available. Ask your GM first. (`dieAvailable`/`dieSpent`, the NPC sheet's dice
+too, an extra die's where-from tip after it). Each row of dice counts them (the user's ask and pick of
+look A, 2026-12-10; `print-layout.mjs diceCount`): "{n} available", then ", {m} spent" only when some
+are, run on from each Heart Dice group's name ("Base: 2 available", not in capitals) and beside the
+Gift Dice title in the soft ink, on the NPC sheet's Gift Dice heading too; a group with no dice shows
+none.
 
 The print page (`print.mjs`, `templates/print/princess-print.hbs`) is self-contained HTML, styles
 inline and URLs absolute (`absoluteUrl`: a URL of its own passes through, a path goes through
@@ -3071,20 +3094,27 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   `--pc-failure`, under the d4, for an owner only as the dice are) opens it on the weapon she last
   attacked with this session, else her first; the Purse's d20 on a weapon and her hotbar macro open it
   on their weapon (the macro's Virtue too). `rolls.mjs weaponAttack` rolls its answer.
-  - **Folds, to keep it small** (the user's word): Target, Weapon and Virtue, closed to start, each
-    head saying the pick and following it; the d20's three ways are the footer, the Ailment default
-    glowing as before and following the Virtue picked.
-  - **Target**, shown only while Damage and Wounds is on (nothing else would use it): ticks for the
-    viewed scene's tokens she may be told about (no hidden token she does not own, no secret one), her
-    own left out, Others then Princesses (abilities and spells catch friends, so friends are listed);
-    her Foundry targets ticked to start; none ticked is no one in particular. A copy is numbered among
-    all the scene's tokens of its name, as the GM's list numbers it, so the card's names and the Apply's
-    stamp agree; a player may so learn a hidden copy exists, and that is accepted. Rows light their token
-    as the Damage page's do.
+  - **Titled just Attack** (the user's ask, 2026-12-10; it was "{name} attacks"), the burst kept.
+  - **Folds, to keep it small** (the user's word): Weapon and Virtue, closed to start, each head saying
+    the pick and following it; the d20's three ways are the footer, the default filled with the accent
+    (A d20 dialog's default, below), the Ailment default glowing as before, and the mark following the
+    Virtue picked.
+  - **Her Foundry targets, no Target fold** (the user's ask, 2026-12-10, from a screenshot; it had a
+    Target fold from 2026-12-08). The attack is aimed at her Foundry targets, read as a button is
+    pressed (`targetFold(actor).ticked`): the viewed scene's tokens she may be told about (no hidden
+    token she does not own, no secret one), her own left out, a copy numbered among all the scene's
+    tokens of its name as the GM's list numbers it, so the card's names and the Apply's stamp agree (a
+    player may so learn a hidden copy exists, and that is accepted). None targeted is no one in
+    particular. The fold itself is kept for the cast dialog (Area damage, below), the one window that
+    still has it.
   - **Weapon**: her things and features with a damage die that are no thing of uses (`attacksOf`), then
-    **Improvised**, a d4 with its die and what with typed (the book has no rule; its everyday weapons
-    are d4s; the user's ruling), and **Unarmed**, 1 (the core book's Fighting page). Both test RESOLVE
-    to start. A die that cannot be rolled falls back to the d4. Picking a weapon sets the Virtue to its way.
+    **Improvised**, a d4 to start (the book has no rule; its everyday weapons are d4s; the user's
+    ruling), its dice typed in a small field in its own row, where the other rows show their die; typing
+    there or clicking into it picks Improvised (the user's pick, 2026-12-10; it was a sub-form shown
+    once picked). **No What with** (the user's answer, 2026-12-10): a new card says just Improvised
+    attack; an older card keeps the what-with it stored and is still drawn with it. And **Unarmed**, 1
+    (the core book's Fighting page). Both test RESOLVE to start. A die that cannot be rolled falls back
+    to the d4. Picking a weapon sets the Virtue to its way.
   - **One damage roll for every target** (the books give an area one amount for all; the user asked
     whether more were needed, and they are not); a natural 1 doubles it, so Unarmed's 1 becomes 2.
   - **No save against a weapon**: monsters test their SAVE only against spells and Gift abilities (the
@@ -3096,14 +3126,16 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     card's Against line name each value as the target list names it now (`worldTargetName`), and use
     the name kept at the roll only for a value that names no one here (Foundry review #9: the kept
     names are the author's word, tied to nothing). The title follows the weapon's kind: a thing, bare
-    hands, or improvised (with what).
+    hands, or improvised (with what, on a card from before 2026-12-10).
 - **Area damage from Gift abilities and spells** (the user's yes, 2026-12-08; `sheet/area-damage.mjs`,
   pure part `damage-rules.mjs areaDamage` and `saveVirtueOf`). A Gift Dice card for an ability, or a
   spell's card, gets the GM's Apply when its words (the GM's own table's) mention damage (the user's
   pick over every such card); its amount is the card's [SUM].
-  - **Targets at the roll** (the user's pick): the Gift Dice and cast dialogs carry the Attack window's
-    Target fold, closed; a scroll, a spell cast at will and a Gift Dice roll asked for without its
-    dialog take the caster's Foundry targets. An unlinked token's actor leaves out its own token.
+  - **Targets at the roll** (the user's pick): the cast dialog carries the Target fold
+    (`attack-window.mjs targetFold`), closed, her Foundry targets ticked; the Gift Dice dialog and the
+    Attack window had it too until the user's ask of 2026-12-10, and now take her Foundry targets as
+    their button is pressed, as a scroll, a spell cast at will and a Gift Dice roll asked for without its
+    dialog do. An unlinked token's actor leaves out its own token.
   - **Apply asks** in a small window: who (the Damage page's list, the card's targets ticked: the caster
     and friends can be picked, since these hit friends), the damage (the [SUM], the GM's to change, for a
     spell whose bolts each deal a die's face), Ask for a test first and Passing takes half (both ticked:
@@ -3185,6 +3217,14 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   the plain d20, first aid or a SAVE), and its button wears `pc-ailing-default` (DialogV2 buttons take
   `class`): the border ink, a wash and an outer glow in the accent, and no dark focus ring, focused or
   not. On the parchment the default pink accent is light, so the glow is slight there by design.
+- **A d20 dialog's default** (the user's ask, 2026-12-10: the default should be a little more
+  obvious): the preset way of every d20 dialog (`modeButtons`: a Virtue test, the plain d20, a SAVE,
+  first aid, the Wounded roll, the Attack window) wears `pc-d20-default`, filled with a 60% wash of the
+  theme's accent, the ink border at 2px and the label bold (the user's pick of look A of three on a
+  mock-up page, over a check mark and a "default" tag); it had only the 2px border and bold, easy to
+  miss beside the other two. An Ailment's default wears `pc-ailing-default` in its place, never both,
+  and its glow stays the louder; the mark follows the preset, as the Attack window's Virtue moves it.
+  Other dialogs' default buttons keep the 2px border and bold alone.
 - **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
   a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)

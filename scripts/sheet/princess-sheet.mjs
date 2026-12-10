@@ -28,7 +28,7 @@ import { giftView } from './gift-view.mjs'
 import { abilityToShare } from './gift-lookup.mjs'
 import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
-import { ROMAN, diceBoxes, heartBoxes } from './print-layout.mjs'
+import { ROMAN, diceBoxes, diceCount, heartBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
 import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
@@ -65,6 +65,7 @@ import { extraRows, giftTitle, loadNote, talentsLine } from './princess-view.mjs
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
+const F = (k, data) => game.i18n.format(k, data)
 const T = `${SYSTEM_PATH}/templates/sheet`
 
 /** The pages, in the user's order (2026-12-01): Virtues, Gifts, Purse, Story, Special. A sheet opens on Virtues. */
@@ -276,6 +277,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     for (const key of PROSE_FIELDS) prose[key] = await proseView(actor, source[key])
     const gift = limited ? null : giftView(actor)
     const dice = { numerals: ROMAN, extraLabel: L('PUMPKINCOACH.Sheet.Extra') }
+    const giftDice = diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond)
     const gear = this.#items(ITEM_TYPES.gear, ITEM_TYPES.spell)
     // A thing with a description glows on hover, and its name opens the description on the line under it.
     for (const row of gear) {
@@ -356,7 +358,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       extra: extraRows(source, actor.system),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.
       trackDice: !limited && trackDice(),
-      giftDice: diceBoxes(GIFT_DICE, source.giftDice, level, { ...dice, extra: hasExtra(actor.system, 'gift') }).filter(b => !b.beyond),
+      giftDice,
+      // How many are free and spent, beside the row's title (the user's ask, 2026-12-10; diceCount).
+      giftCount: diceCount(giftDice, F),
       sapped: Boolean(source.sapped),
       // What each Ailment does and how it ends, from the GM's Ailments table (ailment-view.mjs), as its tip.
       ailments: AILMENTS.map(key => ({ key, checked: Boolean(source.ailments?.[key]), label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), tip: ailmentTip(ills[key]) })),
@@ -589,7 +593,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
     const mark = b => ({ ...b, fromGift: b.key === 'extraHeart' })
-    return { level: groups.level.map(mark), bonus: groups.bonus.map(mark), care: groups.care.map(mark) }
+    const level = groups.level.map(mark)
+    const bonus = groups.bonus.map(mark)
+    const care = groups.care.map(mark)
+    // Each group's count of free and spent dice, after its name (the user's ask, 2026-12-10; diceCount).
+    return { level, bonus, care, counts: { level: diceCount(level, F), bonus: diceCount(bonus, F), care: diceCount(care, F) } }
   }
 
   /**

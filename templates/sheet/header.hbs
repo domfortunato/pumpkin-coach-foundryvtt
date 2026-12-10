@@ -61,7 +61,9 @@
     {{!-- The Heart Dice, one pool from three sources (the maintainer's ruling, 2026-12-04): the title
           and the Roll on one line, then the dice in three labelled groups, Level, Bonus and Self-Care,
           spent from the end of the row (Self-Care first). The numbers under the dice are left out to
-          save height (layout A', the maintainer's pick): each die keeps its label for a screen reader. --}}
+          save height (layout A', the maintainer's pick): each die keeps its label for a screen reader.
+          Each group's name runs on into its count of free and spent dice, "Base: 2 available" (the
+          user's pick, 2026-12-10); a group with no dice shows none. --}}
     <div class="pc-dice-panel pc-heart-dice">
       <div class="pc-dice-row pc-heart-top">
         <i class="fa-solid fa-heart pc-dice-emblem" aria-hidden="true"></i>
@@ -72,14 +74,14 @@
       </div>
       <div class="pc-heart-groups">
         <div class="pc-heart-group pc-heart-level">
-          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartLevel">{{localize "PUMPKINCOACH.Sheet.HeartLevel"}}</span>
+          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartLevel">{{localize "PUMPKINCOACH.Sheet.HeartLevel"}}{{#if heartDice.counts.level}}<span class="pc-dice-count">: {{heartDice.counts.level}}</span>{{/if}}</span>
           <div class="pc-boxes pc-face-boxes">
             {{#each heartDice.level}}{{#if fromGift}}<span class="pc-extra-die">{{> heartDie}}{{#if @root.editable}}<span class="pc-extra-grant pc-extra-locked" data-pc-tip="extraFromGift"><i class="fa-solid fa-lock" inert></i></span>{{/if}}</span>{{else}}{{> heartDie}}{{/if}}{{/each}}
           </div>
         </div>
         {{#if (or bonus.has bonus.gm)}}
         <div class="pc-heart-group pc-heart-bonus">
-          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartBonus">{{localize "PUMPKINCOACH.Sheet.HeartBonus"}}</span>
+          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartBonus">{{localize "PUMPKINCOACH.Sheet.HeartBonus"}}{{#if heartDice.counts.bonus}}<span class="pc-dice-count">: {{heartDice.counts.bonus}}</span>{{/if}}</span>
           <div class="pc-boxes pc-face-boxes">
             {{!-- Only a GM gives or takes the Bonus Die: the "−" on its corner, or a "+" while she has none.
                   The two are one toggle, never drawn together, so they share an id: the keyboard's focus
@@ -91,7 +93,7 @@
         {{/if}}
         {{#if selfCare.show}}
         <div class="pc-heart-group pc-heart-care">
-          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartCare">{{localize "PUMPKINCOACH.Sheet.HeartCare"}}</span>
+          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartCare">{{localize "PUMPKINCOACH.Sheet.HeartCare"}}{{#if heartDice.counts.care}}<span class="pc-dice-count">: {{heartDice.counts.care}}</span>{{/if}}</span>
           <div class="pc-boxes pc-face-boxes">
             {{#each heartDice.care}}{{> heartDie}}{{/each}}
             {{!-- Set while the GM has Self-Care Dice unlocked; locked for everyone, the GM too, until the next unlock. --}}

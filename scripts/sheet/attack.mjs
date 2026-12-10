@@ -98,20 +98,25 @@ export const D20_MODES = Object.keys(D20)
 /** The class of the way an Ailment made a d20 dialog's default (modeButtons). */
 export const AILING_DEFAULT = 'pc-ailing-default'
 
+/** The class of a d20 dialog's default way when no Ailment set it, filled with the accent (modeButtons). */
+export const D20_DEFAULT = 'pc-d20-default'
+
 /**
  * A dialog button for each way, in that order. Only the plain roll submits the form: Enter in a
  * dialog's field submits with its first submit button, which would otherwise be advantage. The
  * other two are plain buttons, which DialogV2 still answers by their action on a click. `preset`
  * is the way Enter takes; with a `callback`, each button answers `callback(mode, event, button)`.
- * `ailing`: an Ailment made the preset, so its button wears `pc-ailing-default`, which glows (the
- * user's pick of a live trial, 2026-12-06; damage.mjs ailmentHint).
+ * The preset's button wears `pc-d20-default`, filled with the accent so the default is plain to see
+ * (the user's pick, 2026-12-10); `ailing`: an Ailment made the preset, so its button wears
+ * `pc-ailing-default` in its place, which glows, the louder of the two (the user's pick of a live
+ * trial, 2026-12-06; damage.mjs ailmentHint).
  */
 export const modeButtons = (callback = null, preset = 'normal', { ailing = false } = {}) => D20_MODES.map(mode => ({
   action: mode,
   label: `PUMPKINCOACH.Sheet.Roll.${mode}`,
   default: mode === preset,
   type: mode === preset ? 'submit' : 'button',
-  ...(ailing && mode === preset ? { class: AILING_DEFAULT } : {}),
+  ...(mode === preset ? { class: ailing ? AILING_DEFAULT : D20_DEFAULT } : {}),
   ...(callback ? { callback: (event, button) => callback(mode, event, button) } : {})
 }))
 

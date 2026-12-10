@@ -3,24 +3,23 @@
  * A Princess's Attack window (the user's ask, 2026-12-08; docs/design.md, Damage and Wounds: A
  * Princess's Attack window), Air Bladder's `askAttack` ported: one window for every attack of hers,
  * opened by the dice rail's burst, the Purse's d20 on a weapon (on that weapon) and her hotbar macro
- * (on its weapon and Virtue). Three folds, closed to start, each head saying what is picked, so the
- * window opens a few lines tall:
+ * (on its weapon and Virtue), titled just Attack (the user's ask, 2026-12-10). Two folds, closed to
+ * start, each head saying what is picked, so the window opens a few lines tall:
  *
- * - Target (while Damage and Wounds is on, since nothing else would use it): the viewed scene's tokens
- *   she may be told about (Air Bladder's `nameableTokens`: no hidden token she does not own, no secret
- *   one), her own left out, Others then Princesses, ticked for one or more; her Foundry targets ticked
- *   to start; none ticked is no one in particular. A copy is named as the Damage page names it, so the
- *   card and the GM's Apply agree.
- * - Weapon: her weapons with dice, in the sheet's order, then Improvised (a d4 to start, its die and
- *   what with hers to type) and Unarmed (1). Picking one sets the Virtue to its way.
+ * - Weapon: her weapons with dice, in the sheet's order, then Improvised, its dice typed in its own
+ *   row (1d4 to start; typing there picks it), and Unarmed (1). Picking one sets the Virtue to its way.
  * - Virtue: RESOLVE at hand, GRACE ranged.
  *
- * The d20's three ways are the footer; an Ailment on the Virtue picked makes disadvantage the default,
- * glowing (attack.mjs modeButtons), and follows the Virtue as it changes. The Target fold is also
- * used by the Gift Dice and cast dialogs (sheet/area-damage.mjs), through `targetFold`.
+ * The attack is aimed at her Foundry targets, read as the button is pressed (`targetFold(...).ticked`:
+ * only the tokens she may be told about, named as the Damage page names them), so a hit's card names
+ * them and the GM's Apply hits them; it had a Target fold of its own until the user's ask of
+ * 2026-12-10. The d20's three ways are the footer; the default is filled with the accent (attack.mjs
+ * modeButtons), an Ailment on the Virtue picked makes disadvantage the default, glowing, and the mark
+ * follows the Virtue as it changes. The Target fold below is the cast dialog's (sheet/magic.mjs),
+ * through `targetFold`.
  */
 import { attacksOf } from './attacker-rules.mjs'
-import { AILING_DEFAULT, IMPROVISED, UNARMED, attackChoices, attackTargetGroups, modeButtons, openingWeapon, targetHead } from './attack.mjs'
+import { AILING_DEFAULT, D20_DEFAULT, IMPROVISED, UNARMED, attackChoices, attackTargetGroups, modeButtons, openingWeapon, targetHead } from './attack.mjs'
 import { damageTargetGroups, targetValueOfToken } from './damage-rules.mjs'
 import { bindDamageList, targetNames, tokenFacts, unlightDamageList } from './damage-targets.mjs'
 import { ailmentHint, damageOn } from './damage.mjs'
@@ -127,9 +126,10 @@ const lastWeapon = new Map()
 const choiceName = c => (c.id === IMPROVISED ? L('PUMPKINCOACH.Attack.Improvised') : c.id === UNARMED ? L('PUMPKINCOACH.Attack.Unarmed') : c.name)
 
 /**
- * Asks who, with what, which Virtue and how the d20 is rolled. `weaponId` opens on that weapon (an item
- * id, IMPROVISED or UNARMED) when it is on offer; `virtue` (a hotbar macro's) overrides its way.
- * @returns {Promise<null|{mode: string, weaponId: string, virtue: string, what: string, formula: string, targets: {value: string, name: string}[]}>}
+ * Asks with what, which Virtue and how the d20 is rolled; the targets are her Foundry targets. `weaponId`
+ * opens on that weapon (an item id, IMPROVISED or UNARMED) when it is on offer; `virtue` (a hotbar
+ * macro's) overrides its way.
+ * @returns {Promise<null|{mode: string, weaponId: string, virtue: string, formula: string, targets: {value: string, name: string}[]}>}
  */
 export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
   const weapons = attacksOf(actor.items.contents).map(w => ({ ...w, description: actor.items.get(w.id)?.system?.description ?? '' }))
@@ -141,20 +141,17 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
   const virtueWords = k => F(k === 'grace' ? 'PUMPKINCOACH.Sheet.Roll.AttackRanged' : 'PUMPKINCOACH.Sheet.Roll.AttackAtHand', { virtue: L(`PUMPKINCOACH.Sheet.Virtue.${k}`), value: values[k] })
   const weaponHead = (name, formula) => F('PUMPKINCOACH.Attack.WeaponHead', { name, formula })
 
-  const target = targetFold(actor)
-  const weaponRows = choices.map(c => {
-    const radio = `<label class="pc-attack-weapon"><input type="radio" name="weapon" value="${esc(c.id)}" data-virtue="${c.virtue}" data-formula="${esc(c.formula)}"${c.id === chosen ? ' checked' : ''}> ` +
-      `<span class="pc-attack-weapon-name">${esc(choiceName(c))}</span> <span class="pc-attack-die">${esc(c.formula)}</span></label>`
-    if (c.id !== IMPROVISED) return radio
-    return radio + `<div class="pc-attack-improvised"${chosen === IMPROVISED ? '' : ' hidden'}>` +
-      `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Attack.WhatWith'))}</label><div class="form-fields"><input type="text" name="what" placeholder="${esc(L('PUMPKINCOACH.Attack.WhatWithHint'))}"></div></div>` +
-      `<div class="form-group"><label>${esc(L('PUMPKINCOACH.Attack.Die'))}</label><div class="form-fields"><input type="text" name="formula" value="${esc(c.formula)}"></div></div></div>`
-  }).join('')
+  // Improvised's dice are typed in its row, where the others show theirs (the user's pick, 2026-12-10).
+  const weaponRows = choices.map(c => `<label class="pc-attack-weapon"><input type="radio" name="weapon" value="${esc(c.id)}" data-virtue="${c.virtue}" data-formula="${esc(c.formula)}"${c.id === chosen ? ' checked' : ''}> ` +
+    `<span class="pc-attack-weapon-name">${esc(choiceName(c))}</span> ` +
+    (c.id === IMPROVISED
+      ? `<input type="text" name="formula" class="pc-attack-formula" value="${esc(c.formula)}" aria-label="${esc(L('PUMPKINCOACH.Attack.Formula'))}">`
+      : `<span class="pc-attack-die">${esc(c.formula)}</span>`) + '</label>').join('')
   const virtueRows = ['resolve', 'grace'].map(k => `<label class="pc-attack-virtue"><input type="radio" name="virtue" value="${k}"${k === startVirtue ? ' checked' : ''}> ${esc(virtueWords(k))}</label>`).join('')
   // An Ailment on either Virtue is told above the folds; one on the Virtue picked makes disadvantage the default.
   const ailing = ailmentHint(actor, ['resolve', 'grace'])
   const presetOf = v => (ailing.keys.includes(v) ? 'disadvantage' : 'normal')
-  const content = `<div class="pc-attack">${ailing.html}${target.html}` +
+  const content = `<div class="pc-attack">${ailing.html}` +
     foldHtml('weapon', L('PUMPKINCOACH.Attack.Weapon'), first ? weaponHead(choiceName(first), first.formula) : '', weaponRows) +
     foldHtml('virtue', L('PUMPKINCOACH.Attack.Virtue'), virtueWords(startVirtue), `<div class="pc-attack-virtues">${virtueRows}</div>`) + '</div>'
 
@@ -164,33 +161,32 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
       mode,
       weaponId: form?.querySelector('input[name="weapon"]:checked')?.value ?? chosen,
       virtue: form?.querySelector('input[name="virtue"]:checked')?.value ?? startVirtue,
-      what: String(form?.elements?.what?.value ?? '').trim(),
       formula: String(form?.elements?.formula?.value ?? '').trim(),
-      targets: readTargets(form, target.names)
+      targets: targetFold(actor).ticked
     }
   }
-  let root = null
   const answer = await foundry.applications.api.DialogV2.wait({
-    window: { title: F('PUMPKINCOACH.Attack.Title', { name: actor.name }), icon: 'fa-solid fa-burst' },
+    window: { title: L('PUMPKINCOACH.Attack.Title'), icon: 'fa-solid fa-burst' },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor, 'pc-attack-dialog'),
     position: { width: DIALOG_WIDTH },
     content,
     rejectClose: false,
     render: (_event, dialog) => {
-      root = dialog.element
-      bindTargetFold(root)
+      const root = dialog.element
       const head = key => root.querySelector(`.pc-attack-fold[data-fold="${key}"] .pc-attack-fold-head`)
-      const improvised = root.querySelector('.pc-attack-improvised')
       const formula = root.querySelector('input[name="formula"]')
-      // The footer's default follows the Virtue: the one Enter presses, glowing when an Ailment set it.
+      // The footer's default follows the Virtue: the one Enter presses, filled with the accent, or
+      // glowing when an Ailment set it.
       const syncMode = () => {
         const v = root.querySelector('input[name="virtue"]:checked')?.value ?? startVirtue
         const preset = presetOf(v)
+        const ail = ailing.keys.includes(v)
         for (const b of root.querySelectorAll('footer button[data-action]')) {
           const on = b.dataset.action === preset
           b.type = on ? 'submit' : 'button'
-          b.classList.toggle(AILING_DEFAULT, on && preset === 'disadvantage')
+          b.classList.toggle(AILING_DEFAULT, on && ail)
+          b.classList.toggle(D20_DEFAULT, on && !ail)
           b.toggleAttribute('autofocus', on)
         }
         const h = head('virtue')
@@ -199,7 +195,6 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
       const syncWeapon = () => {
         const radio = root.querySelector('input[name="weapon"]:checked')
         const isImprovised = radio?.value === IMPROVISED
-        if (improvised) improvised.hidden = !isImprovised
         const c = choices.find(x => x.id === radio?.value)
         const h = head('weapon')
         if (c && h) h.textContent = weaponHead(choiceName(c), isImprovised ? formula?.value.trim() || c.formula : c.formula)
@@ -213,13 +208,26 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
           syncMode()
         })
       }
-      formula?.addEventListener('input', syncWeapon)
+      // Typing Improvised's dice, or clicking into them, picks it (a click on a field inside a label
+      // does not check the label's radio).
+      const pickImprovised = () => {
+        const radio = root.querySelector(`input[name="weapon"][value="${IMPROVISED}"]`)
+        if (radio && !radio.checked) {
+          radio.checked = true
+          radio.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+      }
+      formula?.addEventListener('focus', pickImprovised)
+      formula?.addEventListener('input', () => {
+        pickImprovised()
+        syncWeapon()
+      })
       for (const r of root.querySelectorAll('input[name="virtue"]')) r.addEventListener('change', syncMode)
       syncWeapon()
       syncMode()
     },
     buttons: modeButtons(read, presetOf(startVirtue), { ailing: ailing.keys.includes(startVirtue) })
-  }).finally(() => releaseTargetFold(root))
+  })
   if (!answer || typeof answer !== 'object') return null
   lastWeapon.set(actor.id, answer.weaponId)
   return answer

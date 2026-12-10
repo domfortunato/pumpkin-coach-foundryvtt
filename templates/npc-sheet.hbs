@@ -45,7 +45,7 @@
         draws hers: a GM's round "+" after the last die grants it, the "−" on the granted box's corner takes it away, a lock
         while Robes & Hats give it with no grant (the maintainer's ruling, 2026-12-04). --}}
   <div class="pc-npc-gift">
-    <div class="pc-npc-list-top"><span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.GiftDice"}}</span></div>
+    <div class="pc-npc-list-top"><span class="pc-doc-label">{{localize "PUMPKINCOACH.Npc.GiftDice"}}{{#if magic.count}}<span class="pc-dice-count pc-npc-count">{{magic.count}}</span>{{/if}}</span></div>
     <div class="pc-npc-gift-row">
       {{#if magic.gm}}<label class="pc-doc-field pc-npc-given" data-tooltip-text="{{localize 'PUMPKINCOACH.Npc.GivenTip'}}"><span>{{localize "PUMPKINCOACH.Npc.Given"}}</span><input type="number" name="system.giftDiceGiven" value="{{magic.given}}" min="0" max="{{magic.max}}" step="1"></label>{{/if}}
       <div class="pc-npc-gift-dice">

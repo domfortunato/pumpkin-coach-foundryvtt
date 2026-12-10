@@ -20,11 +20,12 @@ import { PlainSheetMixin, proseView } from './plain-sheet.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { magicRow, ownerDiceMarks } from './item-rows.mjs'
-import { ROMAN } from './print-layout.mjs'
+import { ROMAN, diceCount } from './print-layout.mjs'
 import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
+const F = (k, data) => game.i18n.format(k, data)
 
 /**
  * The Item types the sheet takes: every one of the system's (a thing, a feature, a spell; the
@@ -171,25 +172,28 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
     const granted = Boolean(source.extraDice?.gift)
     const fromItem = !granted && Boolean(this.actor.system.extraDice?.fromItem)
     const extraKey = GIFT_DICE[MAX_GIVEN_GIFT]
+    const dice = keys.map((key, i) => {
+      const extra = key === extraKey
+      const checked = Boolean(source.giftDice?.[key])
+      // What a click does, from the box's state (the user's words, 2026-12-10), then where an extra die is from.
+      const click = L(checked ? 'PUMPKINCOACH.Tip.dieSpent' : 'PUMPKINCOACH.Tip.dieAvailable')
+      return {
+        key,
+        extra,
+        label: extra ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i],
+        checked,
+        locked: extra && fromItem,
+        take: extra && granted && grants,
+        tip: extra ? `${click} ${L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven')}` : click
+      }
+    })
     return {
       gm,
       given: givenGiftOf(source),
       max: MAX_GIVEN_GIFT,
-      dice: keys.map((key, i) => {
-        const extra = key === extraKey
-        const checked = Boolean(source.giftDice?.[key])
-        // What a click does, from the box's state (the user's words, 2026-12-10), then where an extra die is from.
-        const click = L(checked ? 'PUMPKINCOACH.Tip.dieSpent' : 'PUMPKINCOACH.Tip.dieAvailable')
-        return {
-          key,
-          extra,
-          label: extra ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i],
-          checked,
-          locked: extra && fromItem,
-          take: extra && granted && grants,
-          tip: extra ? `${click} ${L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven')}` : click
-        }
-      }),
+      dice,
+      // How many are free and spent, beside the heading, as on her sheet (the user's ask, 2026-12-10).
+      count: diceCount(dice, F),
       give: grants && !hasExtra(this.actor.system, 'gift'),
       sapped
     }

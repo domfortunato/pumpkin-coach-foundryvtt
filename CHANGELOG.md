@@ -10,6 +10,8 @@
 - In One-Shot Mode, no Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
 - A star in the Actors tab marks the Princesses a player owns: each player sees it on their own, and the Game Master sees it on every player's Princess, with the player's name beside it. A Princess sheet's title bar starts with her player's name instead of "Princess".
 - The Gift picker, the Create a Princess window's Gift list and the Fairy Godmother list show every choice. In One-Shot Mode, those another Princess in the Party folder has are greyed, marked with who plays her, and so are the portraits in the portrait picker and on the Creation page.
+- Each die on the Princess and NPC sheets says whether it is available or spent and what a click does, and each row of dice counts how many are available and spent.
+- A friend's Heart Die can now help a missed attack too; if it turns the miss into a hit, the weapon's damage is rolled then.
 
 **Changes**
 
@@ -18,10 +20,16 @@
 - The Game Master's dashboard is titled with the page it is on, and each page opens tall enough to show all of it, up to the height of your screen. When it can't, the bouncing down arrow shows there is more. A size you give a page yourself is kept until Foundry is reloaded.
 - Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.
 - A long token name puts the word that joins a Princess's name to her realm at the start of the second line, so no line ends with it.
+- The Heart Die help button is now "Use Heart Die to help!", and it asks "Check with GM first!" before anything is rolled.
+- The Roll Gift Dice window asks you to choose a Special Ability, or Other, before Roll works, warns that two or more dice risk a Mishap, and aims at your Foundry targets.
+- The Attack window is titled Attack, aims at your Foundry targets, and takes Improvised's dice in its own row; a new improvised attack's card no longer says what with.
+- The d20 test and Attack windows are narrower, and their default roll is filled with the theme's colour.
+- The Gifts page always shows the Mishaps, and the One-Shot Mode confirmation and the dice tooltips have plainer words.
 
 **Fixes**
 
 - A long Princess name on the printed sheet spans two lines instead of being cut off, her realm on the second in a smaller size, and the name and Gift at the top of its second page wrap too.
+- The Heart Die help button shows on every failed Virtue test again, whatever dice are left and with Self-Care Dice off.
 
 ## 1.2.0 (2026-12-09)
 

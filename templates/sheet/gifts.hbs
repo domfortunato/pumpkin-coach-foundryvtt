@@ -36,7 +36,7 @@
   <div class="pc-block pc-dice-panel pc-gift-dice">
     <div class="pc-dice-row">
       <i class="fa-solid fa-gift pc-dice-emblem" aria-hidden="true"></i>
-      <span class="pc-label pc-dice-title">{{localize "PUMPKINCOACH.Sheet.GiftDice"}}</span>
+      <span class="pc-label pc-dice-title">{{localize "PUMPKINCOACH.Sheet.GiftDice"}}</span>{{#if giftCount}}<span class="pc-dice-count pc-gift-count">{{giftCount}}</span>{{/if}}
       <div class="pc-boxes pc-face-boxes">
         {{#each giftDice}}
         {{#if isExtra}}<span class="pc-extra-die">{{/if}}

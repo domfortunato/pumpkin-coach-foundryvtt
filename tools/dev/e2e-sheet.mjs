@@ -1076,10 +1076,24 @@ try {
   // As wide as the Attack window, its three ways on one row (the user's report, 2026-12-10: it ran the screen's width).
   const testWidth = await page.evaluate(() => {
     const app = document.querySelector('.application.pc-dialog button[data-action="normal"]')?.closest('.application')
-    const tops = [...(app?.querySelectorAll('footer button') ?? [])].map(b => Math.round(b.getBoundingClientRect().top))
-    return { width: Math.round(app?.getBoundingClientRect().width ?? 0), buttons: tops.length, oneRow: tops.length === 3 && new Set(tops).size === 1 }
+    const buttons = [...(app?.querySelectorAll('footer button') ?? [])]
+    const tops = buttons.map(b => Math.round(b.getBoundingClientRect().top))
+    // The default way is filled with the accent (the user's pick, 2026-12-10), or glows when an Ailment set it.
+    const submit = buttons.find(b => b.type === 'submit')
+    const other = buttons.find(b => b !== submit)
+    return {
+      width: Math.round(app?.getBoundingClientRect().width ?? 0),
+      buttons: tops.length,
+      oneRow: tops.length === 3 && new Set(tops).size === 1,
+      submit: submit?.dataset.action ?? null,
+      marked: buttons.filter(b => b.classList.contains('pc-d20-default')).map(b => b.dataset.action),
+      glow: Boolean(submit?.classList.contains('pc-ailing-default')),
+      filled: Boolean(submit && other) && getComputedStyle(submit).backgroundColor !== getComputedStyle(other).backgroundColor
+    }
   })
   p.check(testWidth.width > 0 && testWidth.width <= 420 && testWidth.oneRow, "the Virtue test's window is no wider than the Attack window, its three ways on one row", testWidth)
+  p.check(testWidth.filled && (testWidth.glow ? testWidth.marked.length === 0 : testWidth.submit === 'normal' && testWidth.marked.join() === 'normal'),
+    "the Virtue test's default way stands out: the plain roll filled with the accent, the others not (or, an Ailment's, glowing)", testWidth)
   await normal.click()
   const vcard = await until(page, (before) => game.messages.contents.some(m => !before.includes(m.id) && `${m.flavor}${m.content}`.includes('pc-chat-virtue')), fresh.mark, { timeout: 10000 })
   p.check(Boolean(vcard), 'a Virtue test clicked on the sheet posts its card')
@@ -1131,24 +1145,55 @@ try {
   p.check(Boolean(graceTwenty) && graceTwenty.natural === 20 && graceTwenty.success === false && graceTwenty.chip?.success === false && graceTwenty.chip.text === graceTwenty.wantChip && graceTwenty.hint === graceTwenty.wantHint,
     'a natural 20 on a GRACE test fails, wears the Critical failure chip and the Armor hint', graceTwenty)
 
-  // The Gift Dice, clicked: the count dialog's default, then the card.
+  // The Gift Dice, clicked (the user's ask, 2026-12-10): the dialog opens on Choose Special Ability at
+  // Select before rolling…, Other last, Roll waiting for a choice, the warning upright in the dialogs'
+  // callout just below the choice, and no Target fold. Other picked, Roll rolls, and the card follows.
   await sheet.locator('nav [data-tab="gifts"]').first().click()
   await sheet.locator('[data-action="rollGiftDice"]').first().click()
   const ok = page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first()
   await ok.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const giftAsk = await page.evaluate(() => {
+    const select = document.querySelector('.application.pc-dialog select[name="ability"]')
+    const root = select?.closest('.application')
+    if (!root) return null
+    const options = [...select.options]
+    const group = select.closest('.form-group')
+    const warn = group?.nextElementSibling
+    const roll = root.querySelector('footer button[data-action="ok"]')
+    const state = {
+      label: group?.querySelector('label')?.textContent.trim() ?? null,
+      first: { value: options[0]?.value, text: options[0]?.textContent.trim(), chosen: select.value === '' && options[0]?.selected },
+      last: options.at(-1)?.value ?? null,
+      waits: Boolean(roll?.disabled),
+      warn: warn?.classList.contains('pc-callout') ? { text: warn.textContent.trim(), icon: Boolean(warn.querySelector('.fa-triangle-exclamation')), style: getComputedStyle(warn).fontStyle } : null,
+      targetFold: Boolean(root.querySelector('.pc-attack-fold[data-fold="target"]')),
+      want: {
+        label: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.GiftAbility'),
+        first: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.GiftAbilityPick'),
+        warn: game.i18n.localize('PUMPKINCOACH.Sheet.Roll.GiftDiceWarn')
+      }
+    }
+    select.value = 'other'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    state.ready = Boolean(roll && !roll.disabled)
+    return state
+  })
+  p.check(Boolean(giftAsk) && giftAsk.label === giftAsk.want.label && giftAsk.first.value === '' && giftAsk.first.text === giftAsk.want.first && giftAsk.first.chosen &&
+    giftAsk.last === 'other' && giftAsk.waits && giftAsk.ready && giftAsk.warn?.text === giftAsk.want.warn && giftAsk.warn.icon && giftAsk.warn.style === 'normal' && !giftAsk.targetFold,
+  'the Gift Dice dialog asks Choose Special Ability, opening on Select before rolling…, Other last; Roll waits for a choice and wakes once Other is picked; the warning sits upright in a callout just below the choice; no Target fold', giftAsk)
   await ok.click()
   const gcard = await until(page, (before) => game.messages.contents.some(m => !before.includes(m.id) && `${m.flavor}${m.content}`.includes('pc-chat-gift-dice')), fresh.mark, { timeout: 10000 })
   p.check(Boolean(gcard), 'the Gift Dice clicked on the sheet post their card')
-  // The Gift Dice ask what they are for: Other first and the default (that card names no ability), then
-  // her unlocked Special Abilities, never an Innate one (they spend no dice). One picked heads the card with its name, and each [SUM] and
-  // [DICE] of its words shows bold in brackets, its name kept with the roll's sum or count. Structure and numbers only:
-  // the row's words are never printed.
+  // Rolled for Other, the card names no ability. Her unlocked Special Abilities are offered, never an
+  // Innate one (they spend no dice). One picked heads the card with its name, and each [SUM] and [DICE] of
+  // its words shows bold in brackets, its name kept with the roll's sum or count. Structure and numbers
+  // only: the row's words are never printed.
   const otherCard = await page.evaluate((before) => {
     const m = game.messages.contents.findLast(x => !before.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'gift-dice')
     const el = m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`)
     return m ? { flagged: Boolean(m.getFlag('pumpkin-coach', 'card').data.ability), shown: Boolean(el?.querySelector('.pc-gift-ability')) } : null
   }, fresh.mark)
-  p.check(otherCard && !otherCard.flagged && !otherCard.shown, "the Gift Dice rolled for Other (the dialog's default) name no ability on their card", otherCard)
+  p.check(otherCard && !otherCard.flagged && !otherCard.shown, 'the Gift Dice rolled for Other name no ability on their card', otherCard)
   await page.evaluate((id) => { const a = game.actors.get(id); return a.update({ 'system.giftDice': Object.fromEntries(Object.keys(a._source.system.giftDice).map(k => [k, false])) }) }, id)
   const abilityBefore = await markMessages(page)
   // The first dialog fades out after its roll: wait for it to go, or its hidden OK is the one found.
@@ -1159,12 +1204,13 @@ try {
     const select = document.querySelector('.application.pc-dialog select[name="ability"]')
     if (!select) return null
     const options = [...select.options]
-    const first = options.find(o => o.value)
+    const first = options.find(o => o.value && o.value !== 'other')
     const groups = [...select.querySelectorAll('optgroup')].length
-    const otherFirst = options[0]?.value === '' && select.value === ''
+    const placeholder = options[0]?.value === '' && select.value === ''
+    const otherLast = options.at(-1)?.value === 'other'
     if (first) { select.value = first.value; select.dispatchEvent(new Event('change', { bubbles: true })) }
     const innate = options.filter(o => o.value.startsWith('innate:')).length
-    return { otherFirst, groups, innate, abilities: options.filter(o => o.value).length, picked: Boolean(first) }
+    return { placeholder, otherLast, groups, innate, abilities: options.filter(o => o.value && o.value !== 'other').length, picked: Boolean(first) }
   })
   await ok.click()
   const abilityCard = await until(page, (before) => {
@@ -1181,7 +1227,7 @@ try {
       noRaw: !/\[\s*(SUM|DICE)\s*\]/i.test(el.querySelector('.pc-gift-ability')?.textContent ?? '')
     }
   }, abilityBefore, { timeout: 10000 })
-  p.check(abilityPicker?.otherFirst && abilityPicker.picked && abilityPicker.groups === 1 && abilityPicker.innate === 0, 'the Gift Dice dialog offers Other first, as its default, then her Special Abilities alone, no Innate one', abilityPicker)
+  p.check(abilityPicker?.placeholder && abilityPicker.otherLast && abilityPicker.picked && abilityPicker.groups === 1 && abilityPicker.innate === 0, 'the Gift Dice dialog offers her Special Abilities alone under their heading, no Innate one, between Select before rolling… and Other', abilityPicker)
   p.check(abilityCard?.named && abilityCard.tokensMatch && abilityCard.noRaw, "the ability picked heads the card, its tokens bold in brackets, each name kept with the roll's sum or count", abilityCard)
   // The Heart Dice, clicked: d4s, as the rulebook has them, the count dialog offering the dice she has not spent.
   await sheet.locator('nav [data-tab="virtues"]').first().click()

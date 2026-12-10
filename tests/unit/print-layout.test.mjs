@@ -1,6 +1,6 @@
 // The print page's arithmetic, over invented values.
 import { expect, test } from 'vitest'
-import { FEATURE_ROWS, GIFT_FIT, HEAD2_FIT, LINE_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, nameFit, portraitOf, splitColumns, talentParts, wholeLines } from '../../scripts/sheet/print-layout.mjs'
+import { FEATURE_ROWS, GIFT_FIT, HEAD2_FIT, LINE_FIT, NAME_FIT, PAGE, PURSE_COLUMN_ROWS, PURSE_ROWS, ROMAN, STORY_FIT, VIRTUE_FIT, absoluteUrl, capRows, clampToBox, diceBoxes, diceCount, fitLine, fitZone, flatText, fullUses, heartBoxes, isAbsolute, nameFit, portraitOf, splitColumns, talentParts, wholeLines } from '../../scripts/sheet/print-layout.mjs'
 
 test('the page is the A4 and Letter intersection, and the caps are set', () => {
   expect(PAGE).toEqual({ width: 186, height: 261 })
@@ -292,4 +292,15 @@ test("the Talents section names each part's source, and leaves out a part with n
 test("the paper starts a thing's uses full", () => {
   expect(fullUses({ value: 2, max: 6 })).toEqual({ value: 6, max: 6 })
   expect(fullUses(null)).toBe(null)
+})
+
+test("a row's count says how many dice are available, and how many spent only when some are", () => {
+  const F = (key, data) => `${key.split('.').pop()}${JSON.stringify(data)}`
+  const boxes = (...ticks) => ticks.map(checked => ({ checked }))
+  expect(diceCount(boxes(false, false), F)).toBe('DiceCount{"available":2}')
+  expect(diceCount(boxes(false, true), F)).toBe('DiceCountSpent{"available":1,"spent":1}')
+  expect(diceCount(boxes(true, true), F)).toBe('DiceCountSpent{"available":0,"spent":2}')
+  // A row with no dice shows no count.
+  expect(diceCount([], F)).toBe('')
+  expect(diceCount(undefined, F)).toBe('')
 })
