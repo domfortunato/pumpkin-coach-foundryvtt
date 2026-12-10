@@ -76,7 +76,7 @@
   /* Heart Points: her maximum, and Current as an empty box to write in (the user, 2026-12-08). */
   .hp-parts { display: flex; gap: 8px; }
   .hp-part { min-width: 0; }
-  .hp-current { width: 40px; height: 26px; margin-top: 2px; border: 1px solid #000; }
+  .hp-current, .pluck-write { width: 40px; height: 26px; margin-top: 2px; border: 1px solid #000; }
   .boxes { display: flex; gap: 7px; padding-top: 6px; }
   .bx { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6.5pt; line-height: 9px; color: #333; }
   .bx.beyond { color: #aaa; }
@@ -159,6 +159,7 @@
   <section class="strip" data-zone="strip">
     <div class="cell hp"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.HeartPoints"}}</div><div class="hp-parts"><div class="hp-part"><div class="lbl">{{localize "PUMPKINCOACH.Print.HpMax"}}</div><div class="val hp-max">{{hpMax}}</div></div><div class="hp-part"><div class="lbl">{{localize "PUMPKINCOACH.Print.HpCurrent"}}</div><div class="hp-current"></div></div></div></div>
     <div class="cell"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.Armor"}}</div><div class="val">{{armor}}</div></div>
+    {{#if pluck}}<div class="cell pluck"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.Pluck"}}</div><div class="pluck-write"></div></div>{{/if}}
     <div class="cell dice"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</div><div class="boxes">{{#each heartDice}}<span class="bx{{#if beyond}} beyond{{/if}}"><i class="box{{#if checked}} on{{/if}}"></i><span>{{label}}</span></span>{{/each}}</div></div>
     <div class="cell dice"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.GiftDice"}}</div><div class="boxes">{{#each giftDice}}<span class="bx{{#if beyond}} beyond{{/if}}"><i class="box{{#if checked}} on{{/if}}"></i><span>{{label}}</span></span>{{/each}}</div></div>
     <div class="cell list"><div class="lbl">{{localize "PUMPKINCOACH.Sheet.Ailments"}}</div>{{#each ailments}}<div class="row"><i class="box{{#if checked}} on{{/if}}"></i>{{label}}</div>{{/each}}</div>

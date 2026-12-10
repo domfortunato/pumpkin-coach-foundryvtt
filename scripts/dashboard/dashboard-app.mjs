@@ -99,7 +99,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       openSheet: Dashboard.#onOpenSheet,
       partyBulk: Dashboard.#onPartyBulk,
       fileParty: Dashboard.#onFileParty,
-      selfCare: Dashboard.#onSelfCare,
+      pluck: Dashboard.#onPluck,
       playerChargen: Dashboard.#onPlayerChargen,
       oneShot: Dashboard.#onOneShot,
       placeParty: Dashboard.#onPlaceParty,
@@ -525,8 +525,9 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     await this.#whileDisabled(target, () => this.party.fileParty())
   }
 
-  static async #onSelfCare (_event, target) {
-    await this.#whileDisabled(target, () => this.party.toggleSelfCare())
+  /** Pluck Points, Unlocked or Locked (party.mjs togglePluck). */
+  static async #onPluck (_event, target) {
+    await this.#whileDisabled(target, () => this.party.togglePluck())
   }
 
   /** The CharGen page's "Players may create Princesses" (chargen-page.mjs); the setting's change draws the page again. */

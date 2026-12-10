@@ -63,9 +63,9 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
 
   /**
    * The GM's number of Gift Dice is held to 0 to 4 and written only by a Game Master (a crafted form
-   * from anyone else is dropped); lowered, the ticks of the boxes past it go with it, as her Self-Care
-   * dice's do. The GM's grant of the extra die is a Game Master's alone too: no field of the form
-   * carries it (the toggle is an action), so one a crafted form from anyone else carries is dropped.
+   * from anyone else is dropped); lowered, the ticks of the boxes past it go with it. The GM's grant
+   * of the extra die is a Game Master's alone too: no field of the form carries it (the toggle is an
+   * action), so one a crafted form from anyone else carries is dropped.
    * A change dropped here or in _processFormData is drawn back when no update redraws the sheet
    * (plain-sheet.mjs, form-numbers.mjs submitRestoring). Both guards run, whatever the first found.
    */

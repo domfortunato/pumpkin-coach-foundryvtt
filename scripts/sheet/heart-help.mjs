@@ -9,8 +9,7 @@
  * the roller (the maintainer's ask, 2026-12-04: a GM had been one person, held to one die), and owns no
  * roll as a player does. Each Princess still helps a roll once; a
  * natural 20 stays failed, so it takes no help. An attack is a Virtue test too (the user's ask,
- * 2026-12-10: every failed Virtue test's card takes help, an attack's included, whatever the Self-Care
- * setting): a miss that was no natural 20 takes help the same way, and a help that makes it a hit has
+ * 2026-12-10: every failed Virtue test's card takes help, an attack's included): a miss that was no natural 20 takes help the same way, and a help that makes it a hit has
  * its damage rolled then. The card and the click are heart-help-card.mjs.
  */
 

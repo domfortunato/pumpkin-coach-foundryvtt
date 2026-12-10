@@ -113,32 +113,30 @@ test('the extra dice box is beyond until she has it', () => {
   expect(diceBoxes(keys, null, 2).map(b => b.isExtra)).toEqual([false, false, false, false, true])
 })
 
-test('the Heart Dice boxes keep their three groups, each box labelled and ticked as stored', () => {
-  const groups = { level: ['heart1', 'heart2', 'extraHeart'], bonus: ['bonusHeart'], care: ['care1', 'care2', 'care3'] }
-  const page = heartBoxes(groups, { heart2: true, extraHeart: true, care3: true }, { extraLabel: '+', bonusLabel: 'B' })
+test('the Heart Dice boxes keep their two groups, each box labelled and ticked as stored', () => {
+  const groups = { level: ['heart1', 'heart2', 'extraHeart'], bonus: ['bonusHeart'] }
+  const page = heartBoxes(groups, { heart2: true, extraHeart: true, bonusHeart: true }, { extraLabel: '+', bonusLabel: 'B' })
   // In box order, as the print page lays them out flat.
-  expect(Object.keys(page)).toEqual(['level', 'bonus', 'care'])
+  expect(Object.keys(page)).toEqual(['level', 'bonus'])
   expect(page.level).toEqual([
     { key: 'heart1', label: 'I', checked: false },
     { key: 'heart2', label: 'II', checked: true },
     { key: 'extraHeart', label: '+', checked: true }
   ])
-  expect(page.bonus).toEqual([{ key: 'bonusHeart', label: 'B', checked: false }])
-  expect(page.care.map(b => b.label)).toEqual(['1', '2', '3'])
-  expect(page.care.map(b => b.checked)).toEqual([false, false, true])
+  expect(page.bonus).toEqual([{ key: 'bonusHeart', label: 'B', checked: true }])
   // The sheet passes its own words for the extra die and the Bonus Die.
   const sheet = heartBoxes(groups, null, { extraLabel: 'Spare', bonusLabel: 'Treat' })
   expect(sheet.level.map(b => b.label)).toEqual(['I', 'II', 'Spare'])
   expect(sheet.bonus.map(b => b.label)).toEqual(['Treat'])
   expect(Object.values(sheet).flat().some(b => b.checked)).toBe(false)
-  const empty = heartBoxes({ level: [], bonus: [], care: [] }, {}, { extraLabel: '+', bonusLabel: 'B' })
-  expect(empty).toEqual({ level: [], bonus: [], care: [] })
+  const empty = heartBoxes({ level: [], bonus: [] }, {}, { extraLabel: '+', bonusLabel: 'B' })
+  expect(empty).toEqual({ level: [], bonus: [] })
 })
 
 test('four Level dice are numbered I to IV, the numerals every dice box and Trauma box shares', () => {
   expect(ROMAN).toEqual(['I', 'II', 'III', 'IV'])
   const level = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
-  expect(heartBoxes({ level, bonus: [], care: [] }, {}, { extraLabel: '+', bonusLabel: 'B' }).level.map(b => b.label)).toEqual([...ROMAN, '+'])
+  expect(heartBoxes({ level, bonus: [] }, {}, { extraLabel: '+', bonusLabel: 'B' }).level.map(b => b.label)).toEqual([...ROMAN, '+'])
 })
 
 /** A one-line text 15 px wide a point of its size, in a box of `room` px. */

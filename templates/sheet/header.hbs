@@ -2,15 +2,14 @@
       Bladder's: the portrait beside the name as a bar, then Pronouns and Level, then the Heart Dice
       under them (the user's ask, 2026-12-01), between them her appearance (moved from the Purse page,
       the user's ask, 2026-12-01: her clothes, two lines at rest, a click opens the editor): her d4s, drawn as Font Awesome's d4, a heart before the title, a spent one
-      hollow, and their roll, in three groups (Level, Bonus, Self-Care) under the title.
+      hollow, and their roll, in two groups (Level, Bonus) under the title. Her Pluck, while the world
+      plays with Pluck Points, follows her Level on its line.
       The Theme is in the foot of every page (footer.hbs), the Gift on the Gifts page. The head is the
       Virtues page's: the stylesheet hides it while another page is open; a Limited viewer, who has
       the Story page alone, keeps it (pc-head-always) without the Heart Dice. Under the portrait, her Gift,
       glowing in the theme's colour, opens the Gifts page (the user's ask, 2026-12-01). The dice are on
-      the rail. Every die is a box to tick and untick, Self-Care Dice locked or not: the lock holds
-      only the Self-Care count (the user's ruling, 2026-12-09). While the world plays without
-      Self-Care Dice (the self-care setting) the Heart Dice's tip says nothing of Self-Care (Foundry
-      review #8). --}}
+      the rail. Every die is a box to tick and untick. --}}
+{{#*inline "pluckStep"}}<button type="button" class="pc-pluck-step" data-action="pluckStep" data-step="{{step}}" aria-label="{{label}}"{{#unless on}} disabled{{/unless}}><i class="fa-solid fa-clover pc-step-clover" inert></i><i class="fa-solid {{sign}} pc-step-sign" inert></i></button>{{/inline}}
 {{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die"{{#if checked}} data-pc-tip="dieSpent"{{else}} data-pc-tip="dieAvailable"{{/if}}>
   <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}} aria-label="{{label}}">
   <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
@@ -52,22 +51,37 @@
         {{/if}}
         {{#if levelPending}}<i class="fa-solid fa-arrow-up pc-level-pending" data-tooltip-text="{{levelPending}}" aria-label="{{levelPending}}"></i>{{/if}}
       </label>
+      {{#if pluck.show}}
+      {{!-- Her Pluck (scripts/sheet/pluck.mjs; the user's ask, 2026-12-10), after her Level on this line (the user's
+            pick of three places, 2026-12-10): − and + steps like the Armor's, for whoever may edit her, each off
+            at its end (− at 0; + at 5, or at the ceiling while the GM has Pluck Points locked, a lock beside the
+            number then). The system counts it and never spends it; its one tip is the user's words. --}}
+      <div class="pc-pluck pc-pluck-line{{#if pluck.locked}} pc-locked{{/if}}" data-pc-tip="pluck">
+        <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Pluck"}}</span>
+        <span class="pc-pluck-steps">
+          {{#if editable}}{{> pluckStep step=-1 sign="fa-minus" on=pluck.down label=(localize "PUMPKINCOACH.Sheet.PluckDown")}}{{/if}}
+          <span class="pc-pluck-value">{{pluck.value}}</span>
+          {{#if editable}}{{> pluckStep step=1 sign="fa-plus" on=pluck.up label=(localize "PUMPKINCOACH.Sheet.PluckUp")}}{{/if}}
+          {{#if pluck.locked}}<i class="fa-solid fa-lock pc-pluck-lock" role="img" aria-label="{{localize 'PUMPKINCOACH.Sheet.PluckLocked'}}"></i>{{/if}}
+        </span>
+      </div>
+      {{/if}}
     </div>
     {{#unless limited}}
     <div class="pc-id-field pc-appearance-field">
       <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.AppearanceShort"}}</span>
       <prose-mirror name="system.appearance" value="{{appearance.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{appearance.enriched}}}</prose-mirror>
     </div>
-    {{!-- The Heart Dice, one pool from three sources (the maintainer's ruling, 2026-12-04): the title
-          and the Roll on one line, then the dice in three labelled groups, Level, Bonus and Self-Care,
-          spent from the end of the row (Self-Care first). The numbers under the dice are left out to
+    {{!-- The Heart Dice, one pool from two sources (the maintainer's ruling, 2026-12-04): the title
+          and the Roll on one line, then the dice in two labelled groups, Level and Bonus, spent from
+          the end of the row (the Bonus Die first). The numbers under the dice are left out to
           save height (layout A', the maintainer's pick): each die keeps its label for a screen reader.
           Each group's name runs on into its count of free and spent dice, "Base: 2 available" (the
           user's pick, 2026-12-10); a group with no dice shows none. --}}
     <div class="pc-dice-panel pc-heart-dice">
       <div class="pc-dice-row pc-heart-top">
         <i class="fa-solid fa-heart pc-dice-emblem" aria-hidden="true"></i>
-        <span class="pc-label pc-dice-title"{{#if selfCare.on}} data-pc-tip="heartDice"{{else}} data-pc-tip="heartDiceNoCare"{{/if}}>{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
+        <span class="pc-label pc-dice-title" data-pc-tip="heartDice">{{localize "PUMPKINCOACH.Sheet.HeartDice"}}</span>
         {{#if editable}}
         <button type="button" class="pc-button pc-roll-dice pc-roll-heart" data-action="rollHeartDice" data-pc-tip="rollHeartDice" aria-label="{{localize 'PUMPKINCOACH.Sheet.RollHeartDice'}}"><span class="pc-roll-icon" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-roll-die" inert></i><i class="fa-solid fa-heart pc-roll-badge" inert></i></span> {{localize "PUMPKINCOACH.Sheet.RollShort"}}</button>
         {{/if}}
@@ -88,19 +102,6 @@
                   comes back to it after the redraw (Foundry review #10; the Gift Dice's extra die too). --}}
             {{#each heartDice.bonus}}<span class="pc-extra-die">{{> heartDie}}{{#if @root.bonus.gm}}<button type="button" id="{{@root.rootId}}-extra-heart" class="pc-extra-grant pc-extra-on" data-action="extraToggle" data-row="heart" data-pc-tip="bonusTake" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusTake'}}" aria-pressed="true"><i class="fa-solid fa-minus" inert></i></button>{{/if}}</span>{{/each}}
             {{#if bonus.gm}}{{#unless bonus.has}}<button type="button" id="{{@root.rootId}}-extra-heart" class="pc-extra-grant pc-extra-add" data-action="extraToggle" data-row="heart" data-pc-tip="bonusGive" aria-label="{{localize 'PUMPKINCOACH.Tip.bonusGive'}}" aria-pressed="false"><i class="fa-solid fa-plus" inert></i></button>{{/unless}}{{/if}}
-          </div>
-        </div>
-        {{/if}}
-        {{#if selfCare.show}}
-        <div class="pc-heart-group pc-heart-care">
-          <span class="pc-colhead pc-heart-glabel" data-pc-tip="heartCare">{{localize "PUMPKINCOACH.Sheet.HeartCare"}}{{#if heartDice.counts.care}}<span class="pc-dice-count">: {{heartDice.counts.care}}</span>{{/if}}</span>
-          <div class="pc-boxes pc-face-boxes">
-            {{#each heartDice.care}}{{> heartDie}}{{/each}}
-            {{!-- Set while the GM has Self-Care Dice unlocked; locked for everyone, the GM too, until the next unlock. --}}
-            {{#if selfCare.locked}}<label class="pc-care-count pc-locked" data-pc-tip="heartCareLocked">{{else}}<label class="pc-care-count" data-pc-tip="heartCareCount">{{/if}}
-              <input type="number" name="system.selfCare" value="{{selfCare.count}}" min="0" max="{{selfCare.max}}" step="1" aria-label="{{localize 'PUMPKINCOACH.Sheet.HeartCareCount'}}"{{#if selfCare.locked}} readonly{{/if}}>
-              {{#if selfCare.locked}}<i class="fa-solid fa-lock pc-count-lock" inert></i>{{/if}}
-            </label>
           </div>
         </div>
         {{/if}}

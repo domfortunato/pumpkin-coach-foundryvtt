@@ -191,17 +191,14 @@ describe('cardView', () => {
     expect(rest.lines).toEqual([
       '«Hp»{"hp":7,"max":7,"healed":3}',
       '«Dice»{"heart":"2 «HeartBack»","gift":"1 «GiftBack»"}',
-      // Her spent Bonus and Self-Care dice stay spent, and the card says how many.
-      '3 «HeartKept»',
+      // Her spent Bonus Die stays spent, and the card says so.
+      '3 «HeartKeptBonus»',
       '«Ate»{"food":"Jam toast"}',
       '«AilmentsEnded»'
     ])
-    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null }, i18n).lines).not.toContain('0 «HeartKept»')
-    // A world without Self-Care Dice names only the Bonus Die; a card from before says both.
-    const bonus = cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 1, care: false, meal: null }, i18n)
-    expect(bonus.lines).toContain('1 «HeartKeptBonus»')
-    expect(bonus.lines).not.toContain('1 «HeartKept»')
-    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 2, care: true, meal: null }, i18n).lines).toContain('2 «HeartKept»')
+    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 0, meal: null }, i18n).lines).not.toContain('0 «HeartKeptBonus»')
+    // A card from the days of Self-Care dice (`care` stored on it) names only the Bonus Die too.
+    expect(cardView('rest', { name: 'Clementine', hp: 7, max: 7, healed: 0, heart: 0, gift: 0, kept: 2, care: true, meal: null }, i18n).lines).toContain('2 «HeartKeptBonus»')
     const picnic = cardView('picnic', { name: 'Clementine', dice: 0, hp: 4, max: 7, healed: 0, meal: null, ailments: false }, i18n)
     expect(picnic.lines).toEqual(['«NoDice»', '«Hp»{"hp":4,"max":7,"healed":0}', '«NoFood»'])
   })

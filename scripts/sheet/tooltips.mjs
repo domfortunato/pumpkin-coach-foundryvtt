@@ -32,8 +32,7 @@ export const tooltipsEnabled = () => game.settings.get(SYSTEM_ID, SETTINGS.sheet
  * Put the tips on every marked element under root, or take them off. Safe on every render. An
  * element may carry its tip's text from the GM's own table (`data-pc-tip-text`: what a Virtue is
  * tested for, virtue-view.mjs), shown in place of the system's words for its id; the user's
- * preference governs both. A tip whose text is empty shows nothing (the Self-Care Dice tips, left
- * blank by the user, 2026-12-10, until Self-Care Dice are reworked).
+ * preference governs both. A tip whose text is empty shows nothing.
  */
 export const applyTooltips = (root, on = tooltipsEnabled()) => {
   for (const el of root?.querySelectorAll?.('[data-pc-tip]') ?? []) {

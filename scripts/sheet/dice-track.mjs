@@ -4,13 +4,12 @@
  * Pure: the boxes are the stored ticks, the items plain objects or documents. The rules are the core
  * book's (Gift Dice showing 4 to 6 are used up until a Rest; a spent Heart Die is gone until a Rest;
  * a Rest gives back every spent die; a Rest and a Picnic each eat a meal), but of the Heart Dice a Rest
- * gives back only her Level dice (the maintainer's ruling, 2026-12-04: the Bonus Die and the
- * Self-Care dice stay spent; system-fields.mjs LEVEL_HEART).
+ * gives back only her Level dice (the maintainer's ruling, 2026-12-04: the Bonus Die stays spent;
+ * system-fields.mjs LEVEL_HEART).
  */
 import { USES_PATH, itemKind } from '../chargen/order.mjs'
 import { usesOf } from './uses-rules.mjs'
-import { BONUS_HEART, CARE_HEART, GIFT_DICE, LEVEL_HEART, MAX_SELF_CARE, givenGiftOf, hasBonus, hasExtra, levelOf, selfCareOf } from '../system-fields.mjs'
-import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
+import { BONUS_HEART, GIFT_DICE, LEVEL_HEART, givenGiftOf, hasBonus, hasExtra, levelOf } from '../system-fields.mjs'
 
 /** The numbered boxes, before the extra one. */
 const NUMBERED = 4
@@ -50,34 +49,24 @@ export const giftKeys = actor => giftKeysOf(actor?.type, actor?.system)
 
 /**
  * Her Heart Dice by source (system-fields.mjs): the Level dice (one a level, and her Gift's extra
- * one), the Bonus Die once the GM gives it, and as many Self-Care dice as her player awarded.
- * @param {{ level: number, gift?: boolean, bonus?: boolean, care?: number }} her
+ * one), and the Bonus Die once the GM gives it.
+ * @param {{ level: number, gift?: boolean, bonus?: boolean }} her
  */
-export const heartGroups = ({ level, gift = false, bonus = false, care = 0 }) => ({
+export const heartGroups = ({ level, gift = false, bonus = false }) => ({
   level: usableKeys(LEVEL_HEART, level, gift),
-  bonus: bonus ? [BONUS_HEART] : [],
-  care: CARE_HEART.slice(0, Math.max(0, Math.min(MAX_SELF_CARE, Math.round(Number(care) || 0))))
+  bonus: bonus ? [BONUS_HEART] : []
 })
 
 /**
- * Her Heart Dice as one pool, in box order: Level, Bonus, Self-Care. Spent dice come off the end of
- * the row (spendPatch), so the Self-Care dice go first, then the Bonus Die, then the Level dice (the
- * maintainer's ruling, 2026-12-04).
+ * Her Heart Dice as one pool, in box order: Level, then Bonus. Spent dice come off the end of the row
+ * (spendPatch), so the Bonus Die goes first, then the Level dice (the maintainer's ruling, 2026-12-04).
  */
 export const heartPool = her => Object.values(heartGroups(her)).flat()
 
-/**
- * Whether the world plays with Self-Care Dice (the `self-care` setting; the user's ask, 2026-12-07).
- * Off, her Self-Care dice are in no group and no pool, so no sheet, roll, Picnic, Rest, help or
- * print page counts them; her stored count is kept for when it is on again. Read where Foundry runs,
- * where it is off at first; on in Node's tests, which have no game.
- */
-export const selfCareOn = () => globalThis.game?.settings?.get?.(SYSTEM_ID, SETTINGS.selfCare) !== false
-
 /** What her Heart Dice are drawn from, read off her system data (system-fields.mjs). */
-const heartFacts = system => ({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system), care: selfCareOn() ? selfCareOf(system) : 0 })
+const heartFacts = system => ({ level: levelOf(system), gift: hasExtra(system, 'heart'), bonus: hasBonus(system) })
 
-/** Her Heart Dice by source (heartGroups): Level, Bonus, Self-Care. */
+/** Her Heart Dice by source (heartGroups): Level, Bonus. */
 export const heartSources = system => heartGroups(heartFacts(system))
 
 /** Her Heart Dice boxes as one pool, in box order (heartPool); spent from the end (spendPatch). */
@@ -87,9 +76,8 @@ export const heartKeys = actor => heartPool(heartFacts(actor.system))
 export const diceUpdate = (row, patch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [`system.${row}.${k}`, v]))
 
 /**
- * What a count box writes on a submit, for both actor sheets (her Self-Care count, the GM's number of
- * Gift Dice on anyone else's; docs/design.md, Heart Dice from three sources, and Magic for anyone who
- * is no Princess): null when the submit carries no count. Otherwise the count is held to 0 to `max`.
+ * What a count box writes on a submit (the GM's number of Gift Dice on the sheet of anyone who is no
+ * Princess; docs/design.md, Magic for anyone who is no Princess): null when the submit carries no count. Otherwise the count is held to 0 to `max`.
  * It is dropped (`drop`) when it is the stored one already or the user may not write it, else written
  * (`write`) with the boxes of `keys` past it to untick, so a die given again comes unspent. `refused`
  * says whether the box shows something other than the count kept, so the sheet draws it back

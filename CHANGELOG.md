@@ -13,6 +13,7 @@
 - Each die on the Princess and NPC sheets says whether it is available or spent and what a click does, and each row of dice counts how many are available and spent.
 - A friend's Heart Die can now help a missed attack too; if it turns the miss into a hit, the weapon's damage is rolled then.
 - A "Players may shop" switch on the dashboard's Party page shows and hides the players' Marketplace button. Turning it on opens every player's Actors tab, where the button is. It is greyed out while the marketplace is off.
+- **Pluck Points** replace Self-Care Dice. With the Pluck Points setting on (it is off at first), each Princess has Pluck, 0 to 5, beside her level, with a minus and a plus. The system only counts it; what spending it does is up to the table. The Game Master unlocks and locks it on the dashboard's Party page: unlocking sets every Princess's Pluck back to 0, and players set it again. Locked, it still goes down and back up, but never above what was set while unlocked, the Game Master's too. The Party page's table shows each Princess's Pluck of that most, as in 2/3.
 
 **Changes**
 
@@ -29,11 +30,12 @@
 - The Gifts page always shows the Mishaps, and the One-Shot Character Mode confirmation and the dice tooltips have plainer words.
 - The other Formula for Rolling Virtues is now 3d4+3, giving 6 to 15, in place of 3d4+4. A world that had picked 3d4+4 changes to 3d4+3 the next time a Game Master logs in.
 - "Place the party on this scene" puts the party near the top right of your screen, left of the sidebar, instead of round the middle of the view, so everyone is in sight.
+- Self-Care dice are no longer Heart Dice: the Heart Dice are Base and Bonus again, on the sheet, in every roll, in a Rest, on the print page and on the dashboard.
 
 **Fixes**
 
 - A long Princess name on the printed sheet spans two lines instead of being cut off, her realm on the second in a smaller size, and the name and Gift at the top of its second page wrap too.
-- The Heart Die help button shows on every failed Virtue test again, whatever dice are left and with Self-Care Dice off.
+- The Heart Die help button shows on every failed Virtue test again, whatever dice are left.
 
 ## 1.2.0 (2026-12-09)
 

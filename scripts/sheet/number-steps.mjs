@@ -6,11 +6,12 @@
  * rail (tab-rail.mjs) do, and the sheet's actions keep their guards. Each write is queued per
  * Princess and reads her inside the job, so presses land in the order made: her Heart Points in one
  * queue, which the steps, Rest, Picnic, first aid, damage and healing share (hpQueue), her Armor in
- * another (armorQueue).
+ * another (armorQueue), her Pluck in a third (stepPluck).
  */
 import { serial } from '../serial.mjs'
 import { armorOverrideFor, armorOverrideTyped } from '../system-fields.mjs'
 import { hpStepValue } from './dice-track.mjs'
+import { pluckOf } from './pluck.mjs'
 
 /** Run `job` in her Heart Points queue, which the bar's steps, damage, healing, first aid, Rest and Picnic share. */
 export const hpQueue = (actor, job) => serial(`hp:${actor.uuid}`, job)
@@ -35,6 +36,16 @@ export const stepArmor = (actor, step) => armorQueue(actor, () => {
   const write = armorOverrideFor((Number(actor.system.armor?.value) || 0) + step, actor.system.armor)
   if (write === undefined) return
   return actor.update({ 'system.armor.override': write })
+})
+
+/**
+ * Pluck's steps (pluck.mjs; docs/design.md, Pluck Points): her Pluck one up or down. Queued per
+ * Princess and read inside the job, as the Armor steps are; the Princess model holds it to 0 to 5,
+ * or to her ceiling while locked, so a step past it writes nothing new.
+ */
+export const stepPluck = (actor, step) => serial(`pluck:${actor.uuid}`, () => {
+  const { value } = pluckOf(actor.system)
+  return actor.update({ 'system.pluck.value': value + step })
 })
 
 /** The circular arrow on the shield: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */

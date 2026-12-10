@@ -4,8 +4,7 @@
  * maintainer's rulings, 2026-12-04, and the user's ask, 2026-12-10). The card gains "Use Heart Die to
  * help!" for every user who may help it: one who owns a Princess other than the roller (a GM, any
  * Princess), while the test still fails and was no natural 20. It is drawn whatever Heart Dice anyone
- * has left, so no setting (Self-Care Dice off takes those dice out of the pool) hides it; the dice
- * left are counted at the click. A click asks first, of everyone, the GM too: "Check with GM first!",
+ * has left; the dice left are counted at the click. A click asks first, of everyone, the GM too: "Check with GM first!",
  * the Princess who spends the die (picked there when there is more than one), Roll it! or Cancel. Then
  * it rolls her d4 as a small card of its own (so the die is seen), spends the die when dice are kept
  * track of, and writes the help onto the test card; an attack the help makes a hit has its damage

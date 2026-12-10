@@ -10,12 +10,13 @@
  * `scripts/system-fields.mjs` is the map the sheets and the generator write through. Nothing derived
  * is stored.
  */
-import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, MAX_SELF_CARE, PROSE_FIELDS, RELIC_DICE, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, MAX_GIVEN_GIFT, MAX_OWN_DICE, PROSE_FIELDS, RELIC_DICE, TRAUMA, VIRTUES, armorFrom, giftDieFromItems } from '../system-fields.mjs'
 import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { loadOf, loadState } from '../encumbrance.mjs'
 import { levelChange, startLevelData } from '../chargen/level-fields.mjs'
 import { markTab } from '../tab-mark.mjs'
 import { fellToZero } from '../sheet/damage-rules.mjs'
+import { MAX_PLUCK, pluckOf, pluckOpen, pluckPlan } from '../sheet/pluck.mjs'
 
 const fields = foundry.data.fields
 
@@ -63,10 +64,14 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       pronouns: boxed(str()),
       princessTheme: boxed(str()),
       giftChoice: boxed(str()),
-      // Her Heart Dice from three sources (system-fields.mjs LEVEL_HEART, BONUS_HEART, CARE_HEART).
+      // Her Heart Dice from two sources (system-fields.mjs LEVEL_HEART, BONUS_HEART).
       heartDice: ticks(HEART_DICE),
-      // How many Self-Care Heart Dice her player awarded her while the GM's award was on (0 to 5).
-      selfCare: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_SELF_CARE, initial: 0 }),
+      // Her Pluck and her ceiling, 0 to 5 (sheet/pluck.mjs; docs/design.md, Pluck Points). The Self-Care
+      // count and dice it replaced are no longer read: every Princess starts at 0.
+      pluck: new fields.SchemaField({
+        value: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_PLUCK, initial: 0 }),
+        max: new fields.NumberField({ required: true, nullable: false, integer: true, min: 0, max: MAX_PLUCK, initial: 0 })
+      }),
       giftDice: ticks(GIFT_DICE),
       // The GM's grants: the Bonus Heart Die (heart) and the extra Gift Die (gift: a magic item, a GM's word).
       extraDice: new fields.SchemaField({ heart: bool(), gift: bool() }),
@@ -126,6 +131,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
   async _preUpdate (changes, options, user) {
     if ((await super._preUpdate(changes, options, user)) === false) return false
     this.#markFall(changes, options)
+    this.#holdPluck(changes, options, user)
     const to = foundry.utils.getProperty(changes, 'system.level.value')
     if (to === undefined) return undefined
     const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
@@ -149,6 +155,21 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       markTab(options)
     }
     return undefined
+  }
+
+  /**
+   * Her Pluck, however it is written (the sheet's steps, a macro, a crafted update): unlocked, what is
+   * set is her ceiling too; locked, it moves only between 0 and that ceiling, the GM's too (sheet/pluck.mjs
+   * pluckPlan; the user's pick, 2026-12-10). `pcPluckReset`, sent by a GM's unlock alone
+   * (dashboard/party.mjs togglePluck), writes both numbers as sent.
+   */
+  #holdPluck (changes, options, user) {
+    const sent = changes.system?.pluck
+    if (!sent || typeof sent !== 'object') return
+    const isGM = Boolean(user?.isGM ?? game.users?.get(user)?.isGM)
+    const plan = pluckPlan({ stored: pluckOf(this), sent, open: pluckOpen(), reset: Boolean(options?.pcPluckReset) && isGM })
+    if (plan) changes.system.pluck = plan
+    else delete changes.system.pluck
   }
 
   /**

@@ -1,7 +1,7 @@
 // Spent dice kept track of (sheet/dice-track.mjs), over invented boxes and kitchen things.
 import { expect, test } from 'vitest'
-import { countPlan, diceUpdate, extraTogglePatch, giftSpent, healed, heartGroups, heartKeys, heartSources, hpStepValue, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, selfCareOn, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
-import { CARE_HEART, EXTRA_HEART_GIFTS, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT, MAX_SELF_CARE } from '../../scripts/system-fields.mjs'
+import { countPlan, diceUpdate, extraTogglePatch, giftSpent, healed, heartGroups, heartKeys, heartSources, hpStepValue, heartPool, mealOf, restPatch, sapOutcome, sapsFrom, spendPatch, unspentOf, usableKeys } from '../../scripts/sheet/dice-track.mjs'
+import { EXTRA_HEART_GIFTS, GIFT_DICE, HEART_DICE, LEVEL_HEART, MAX_GIVEN_GIFT } from '../../scripts/system-fields.mjs'
 
 const KEYS = ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart']
 const ticked = (...keys) => Object.fromEntries(keys.map(k => [k, true]))
@@ -14,65 +14,64 @@ test('the boxes she has: her level of numbered ones, the extra only when she has
   expect(usableKeys(KEYS, 0)).toEqual(['heart1'])
 })
 
-test('the Heart Dice are one pool from three sources: Level, Bonus, Self-Care', () => {
-  expect(heartGroups({ level: 2 })).toEqual({ level: ['heart1', 'heart2'], bonus: [], care: [] })
-  expect(heartGroups({ level: 1, gift: true, bonus: true, care: 3 })).toEqual({ level: ['heart1', 'extraHeart'], bonus: ['bonusHeart'], care: ['care1', 'care2', 'care3'] })
-  expect(heartGroups({ level: 4, care: 9 }).care).toHaveLength(5)
-  expect(heartGroups({ level: 4, care: -2 }).care).toEqual([])
-  // Ten at most: four Level, the Bonus, five Self-Care (her Gift's extra makes eleven); every box is a field.
-  const all = heartPool({ level: 4, gift: true, bonus: true, care: 5 })
-  expect(all).toHaveLength(11)
-  expect(all.every(k => HEART_DICE.includes(k))).toBe(true)
+test('the Heart Dice are one pool from two sources: Level, then Bonus', () => {
+  expect(heartGroups({ level: 2 })).toEqual({ level: ['heart1', 'heart2'], bonus: [] })
+  expect(heartGroups({ level: 1, gift: true, bonus: true })).toEqual({ level: ['heart1', 'extraHeart'], bonus: ['bonusHeart'] })
+  // Six at most: four Level, her Gift's extra, the Bonus; every box is a field, and every field a box.
+  const all = heartPool({ level: 4, gift: true, bonus: true })
+  expect(all).toHaveLength(6)
+  expect(all).toEqual(HEART_DICE)
 })
-
-test('her Heart Dice read off her system data: Level, Bonus, Self-Care, in box order', () => {
-  // A Gift whose own ability grants the extra Level die (named by its system key), the GM's Bonus Die, two Self-Care dice.
-  const her = { level: { value: 3 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] }, extraDice: { heart: true }, selfCare: 2 }
-  expect(heartSources(her)).toEqual({ level: ['heart1', 'heart2', 'heart3', 'extraHeart'], bonus: ['bonusHeart'], care: ['care1', 'care2'] })
-  expect(Object.keys(heartSources(her))).toEqual(['level', 'bonus', 'care'])
-  // One pool of the same boxes, Level first and Self-Care last, so a roll spends Self-Care first.
-  expect(heartKeys({ type: 'character', system: her })).toEqual(heartPool({ level: 3, gift: true, bonus: true, care: 2 }))
-  expect(heartKeys({ system: her })).toEqual(['heart1', 'heart2', 'heart3', 'extraHeart', 'bonusHeart', 'care1', 'care2'])
-  // Another Gift gives no extra die; no Bonus Die; Self-Care is held to five, and a level to at least 1.
-  const plain = { level: { value: 0 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: false }, selfCare: 9 }
-  expect(heartSources(plain)).toEqual({ level: ['heart1'], bonus: [], care: CARE_HEART })
-  expect(heartKeys({ system: plain })).toEqual(['heart1', ...CARE_HEART])
-  expect(heartSources({ level: { value: 7 }, selfCare: 2.6 })).toEqual({ level: LEVEL_HEART.slice(0, 4), bonus: [], care: ['care1', 'care2', 'care3'] })
-  expect(heartSources(null)).toEqual({ level: ['heart1'], bonus: [], care: [] })
+test('her Heart Dice read off her system data: Level, then Bonus, in box order', () => {
+  // A Gift whose own ability grants the extra Level die (named by its system key), and the GM's Bonus Die.
+  const her = { level: { value: 3 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] }, extraDice: { heart: true } }
+  expect(heartSources(her)).toEqual({ level: ['heart1', 'heart2', 'heart3', 'extraHeart'], bonus: ['bonusHeart'] })
+  expect(Object.keys(heartSources(her))).toEqual(['level', 'bonus'])
+  // One pool of the same boxes, Level first and the Bonus Die last, so a roll spends the Bonus Die first.
+  expect(heartKeys({ type: 'character', system: her })).toEqual(heartPool({ level: 3, gift: true, bonus: true }))
+  expect(heartKeys({ system: her })).toEqual(['heart1', 'heart2', 'heart3', 'extraHeart', 'bonusHeart'])
+  // Another Gift gives no extra die; no Bonus Die; a level is held to at least 1 and at most 4.
+  const plain = { level: { value: 0 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: false } }
+  expect(heartSources(plain)).toEqual({ level: ['heart1'], bonus: [] })
+  expect(heartKeys({ system: plain })).toEqual(['heart1'])
+  expect(heartSources({ level: { value: 7 } })).toEqual({ level: LEVEL_HEART.slice(0, 4), bonus: [] })
+  expect(heartSources(null)).toEqual({ level: ['heart1'], bonus: [] })
   // The Gift's extra die is a Level die and the GM's grant is the Bonus Die: each without the other.
-  expect(heartSources({ level: { value: 2 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] } })).toEqual({ level: ['heart1', 'heart2', 'extraHeart'], bonus: [], care: [] })
-  expect(heartSources({ level: { value: 2 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: true } })).toEqual({ level: ['heart1', 'heart2'], bonus: ['bonusHeart'], care: [] })
+  expect(heartSources({ level: { value: 2 }, giftChoice: { value: EXTRA_HEART_GIFTS[0] } })).toEqual({ level: ['heart1', 'heart2', 'extraHeart'], bonus: [] })
+  expect(heartSources({ level: { value: 2 }, giftChoice: { value: 'soup-ladle' }, extraDice: { heart: true } })).toEqual({ level: ['heart1', 'heart2'], bonus: ['bonusHeart'] })
+  // A Self-Care count or box a Princess still holds from an earlier version is no Heart Die.
+  expect(heartKeys({ system: { level: { value: 1 }, selfCare: 3, heartDice: { care1: true } } })).toEqual(['heart1'])
 })
-
 test("a row's patch becomes an actor update on that row's fields, in the patch's order", () => {
-  const update = diceUpdate('heartDice', { care2: true, heart1: false })
-  expect(update).toEqual({ 'system.heartDice.care2': true, 'system.heartDice.heart1': false })
-  expect(Object.keys(update)).toEqual(['system.heartDice.care2', 'system.heartDice.heart1'])
+  const update = diceUpdate('heartDice', { bonusHeart: true, heart1: false })
+  expect(update).toEqual({ 'system.heartDice.bonusHeart': true, 'system.heartDice.heart1': false })
+  expect(Object.keys(update)).toEqual(['system.heartDice.bonusHeart', 'system.heartDice.heart1'])
   expect(diceUpdate('giftDice', spendPatch({}, GIFT_DICE.slice(0, 2), 1).patch)).toEqual({ 'system.giftDice.gift2': true })
   expect(diceUpdate('relicDice', {})).toEqual({})
 })
 
-// The count boxes as the two sheets give them: her Self-Care count, the GM's number on anyone else's.
-const care = (sent, stored, extra = {}) => countPlan({ sent, stored, max: MAX_SELF_CARE, allowed: true, keys: CARE_HEART, ...extra })
+// The count box as the NPC sheet gives it, the GM's number of Gift Dice: `given` with what was typed, `sent`
+// without, so it is compared as the submit sends it.
+const sent = (n, stored, extra = {}) => countPlan({ sent: n, stored, max: MAX_GIVEN_GIFT, allowed: true, keys: GIFT_DICE.slice(0, MAX_GIVEN_GIFT), ...extra })
 const given = (sent, typed, stored, extra = {}) => countPlan({ sent, typed, stored, max: MAX_GIVEN_GIFT, allowed: true, keys: GIFT_DICE.slice(0, MAX_GIVEN_GIFT), ...extra })
 
 test('a submit with no count has nothing to plan', () => {
-  expect(care(undefined, 3)).toBeNull()
+  expect(sent(undefined, 3)).toBeNull()
   expect(given(undefined, '2', 2)).toBeNull()
 })
 
 test('a count that is the stored one is dropped, and nothing was refused', () => {
-  expect(care(3, 3)).toEqual({ drop: true, refused: false })
+  expect(sent(3, 3)).toEqual({ drop: true, refused: false })
   expect(given(0, '0', 0)).toEqual({ drop: true, refused: false })
 })
 
-test('her count is compared as the submit sends it: a count core held to 5 is dropped unrefused', () => {
-  // Core's clean has already held a typed 7 to 5 and a typed 2.4 to 2, so she sends what she has.
-  expect(care(5, 5)).toEqual({ drop: true, refused: false })
-  expect(care(2, 2)).toEqual({ drop: true, refused: false })
-  // Sent as it was typed, a count past 5 at 5, or a part of a die, is refused.
-  expect(care(7, 5)).toEqual({ drop: true, refused: true })
-  expect(care(2.4, 2)).toEqual({ drop: true, refused: true })
+test('without what was typed, a count is compared as the submit sends it: one core held to 4 is dropped unrefused', () => {
+  // Core's clean has already held a typed 7 to 4 and a typed 2.4 to 2, so the submit sends what is stored.
+  expect(sent(4, 4)).toEqual({ drop: true, refused: false })
+  expect(sent(2, 2)).toEqual({ drop: true, refused: false })
+  // Sent as it was typed, a count past 4 at 4, or a part of a die, is refused.
+  expect(sent(7, 4)).toEqual({ drop: true, refused: true })
+  expect(sent(2.4, 2)).toEqual({ drop: true, refused: true })
 })
 
 test('the GM’s number is compared as typed: a 9 typed at 4 arrives as 4 and is refused', () => {
@@ -82,19 +81,19 @@ test('the GM’s number is compared as typed: a 9 typed at 4 arrives as 4 and is
 })
 
 test('a count the user may not write is dropped, refused only when the box shows another', () => {
-  expect(care(4, 2, { allowed: false })).toEqual({ drop: true, refused: true })
-  expect(care(2, 2, { allowed: false })).toEqual({ drop: true, refused: false })
+  expect(sent(4, 2, { allowed: false })).toEqual({ drop: true, refused: true })
+  expect(sent(2, 2, { allowed: false })).toEqual({ drop: true, refused: false })
   expect(given(3, '3', 1, { allowed: false })).toEqual({ drop: true, refused: true })
   expect(given(3, '1', 1, { allowed: false })).toEqual({ drop: true, refused: false })
 })
 
 test('a count changed is written, held to the range, and unticks the boxes past it', () => {
-  expect(care(2, 4)).toEqual({ write: 2, untick: ['care3', 'care4', 'care5'], refused: false })
-  expect(care(5, 1)).toEqual({ write: 5, untick: [], refused: false })
-  expect(care(0, 3)).toEqual({ write: 0, untick: CARE_HEART, refused: false })
-  expect(care(-2, 3)).toEqual({ write: 0, untick: CARE_HEART, refused: true })
-  expect(care(9, 3).write).toBe(5)
-  expect(care('', 3).write).toBe(0)
+  expect(sent(2, 4)).toEqual({ write: 2, untick: ['gift3', 'gift4'], refused: false })
+  expect(sent(4, 1)).toEqual({ write: 4, untick: [], refused: false })
+  expect(sent(0, 3)).toEqual({ write: 0, untick: GIFT_DICE.slice(0, 4), refused: false })
+  expect(sent(-2, 3)).toEqual({ write: 0, untick: GIFT_DICE.slice(0, 4), refused: true })
+  expect(sent(9, 3).write).toBe(4)
+  expect(sent('', 3).write).toBe(0)
   expect(given(1, '1', 3)).toEqual({ write: 1, untick: ['gift2', 'gift3', 'gift4'], refused: false })
   // Typed past 4 from 2: written as 4, and the box is drawn back to it.
   expect(given(4, '9', 2)).toEqual({ write: 4, untick: [], refused: true })
@@ -117,10 +116,10 @@ test('the extra Gift Die’s toggle gives or takes it and its tick, unless a wor
   expect(extraTogglePatch({ fromItem: true }, 'gift')).toEqual({ 'system.extraDice.gift': true })
 })
 
-test('spent from the end of the pool: Self-Care first, then the Bonus Die, then the Level dice', () => {
-  const pool = heartPool({ level: 2, bonus: true, care: 2 })
-  expect(spendPatch({}, pool, 2).patch).toEqual({ care1: true, care2: true })
-  expect(spendPatch(ticked('care1', 'care2'), pool, 2).patch).toEqual({ heart2: true, bonusHeart: true })
+test('spent from the end of the pool: the Bonus Die first, then the Level dice', () => {
+  const pool = heartPool({ level: 2, bonus: true })
+  expect(spendPatch({}, pool, 1).patch).toEqual({ bonusHeart: true })
+  expect(spendPatch(ticked('bonusHeart'), pool, 2).patch).toEqual({ heart1: true, heart2: true })
 })
 
 test('a roll ticks unticked boxes from the end of the row, and says what it could not tick', () => {
@@ -177,11 +176,11 @@ test('a Rest gives back every spent die of the keys it is given', () => {
 })
 
 test('of the Heart Dice a Rest gives back only the Level dice, her Gift’s extra among them', () => {
-  const spent = ticked('heart1', 'extraHeart', 'bonusHeart', 'care1', 'care2')
+  const spent = ticked('heart1', 'extraHeart', 'bonusHeart')
   const back = restPatch(spent, LEVEL_HEART)
   expect(back).toEqual({ patch: { heart1: false, extraHeart: false }, back: 2 })
   const after = { ...spent, ...back.patch }
-  expect(unspentOf(after, ['bonusHeart', 'care1', 'care2'])).toBe(0)
+  expect(unspentOf(after, ['bonusHeart'])).toBe(0)
 })
 
 const food = (name, extra = {}) => ({ name, type: 'item', system: { quantity: 1 }, flags: { 'pumpkin-coach': {} }, ...extra })
@@ -220,23 +219,4 @@ test('a step of the Heart Points bar stays between 0 and her maximum, and goes d
   expect(hpStepValue(12, 0, 1)).toBe(13)
   expect(hpStepValue('5', '6', 1)).toBe(6)
   expect(hpStepValue(undefined, undefined, -1)).toBe(0)
-})
-
-test('with the world playing without Self-Care Dice, her Self-Care dice are in no group and no pool; her count stays', () => {
-  const her = { level: { value: 2 }, extraDice: { heart: true }, selfCare: 3, heartDice: { care1: true } }
-  const was = globalThis.game
-  try {
-    globalThis.game = { settings: { get: (scope, key) => !(scope === 'pumpkin-coach' && key === 'self-care') } }
-    expect(selfCareOn()).toBe(false)
-    expect(heartSources(her)).toEqual({ level: ['heart1', 'heart2'], bonus: ['bonusHeart'], care: [] })
-    expect(heartKeys({ system: her })).toEqual(['heart1', 'heart2', 'bonusHeart'])
-    expect(her.selfCare).toBe(3)
-    globalThis.game = { settings: { get: () => true } }
-    expect(selfCareOn()).toBe(true)
-    expect(heartSources(her).care).toEqual(['care1', 'care2', 'care3'])
-  } finally {
-    globalThis.game = was
-  }
-  // With no game at all (these tests), they are on.
-  expect(selfCareOn()).toBe(true)
 })

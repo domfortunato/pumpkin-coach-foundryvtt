@@ -1,7 +1,7 @@
 /**
  * The change log's pure half (Air Bladder's change log, ported at the user's ask, 2026-11-30): what
  * is tracked on a Princess, the entries a change makes, their lines and the fields' names. Numbers (Heart Points and
- * their maximum, the Virtues, Armor, Level), ticks (Ailments, Trauma, Curses, Heart and Gift Dice) and her
+ * their maximum, the Virtues, Armor, Level, Pluck), ticks (Ailments, Trauma, Curses, Heart and Gift Dice) and her
  * things (added, removed, quantity, a consumable's uses, renamed); never story text, descriptions or the list's order.
  * Entries are data, never text, so each reader's card is written in the reader's own language
  * (changelog.mjs). No Foundry here, but for the plural lines' default (i18n.mjs plural, which reads
@@ -26,8 +26,8 @@ export const TRACKED = [
   // Her curses, a set of the GM's Curses rows (sheet/curse-view.mjs): one entry per curse ticked or unticked.
   { path: 'system.curses', id: 'curses', rows: true },
   ...HEART_DICE.map(d => ({ path: `system.${PATHS.heartDie(d)}`, id: `heart.${d}`, tick: true })),
-  // How many Self-Care Heart Dice her player awarded her.
-  { path: 'system.selfCare', id: 'selfCare' },
+  // Her Pluck (sheet/pluck.mjs); its ceiling follows what is set, so it is not told apart.
+  { path: 'system.pluck.value', id: 'pluck' },
   ...GIFT_DICE.map(d => ({ path: `system.${PATHS.giftDie(d)}`, id: `gift.${d}`, tick: true })),
   // The GM's grants on her sheet: the Bonus Heart Die (heart) and the extra Gift Die (gift).
   ...['heart', 'gift'].map(row => ({ path: `system.extraDice.${row}`, id: `extra.${row}`, tick: true, grant: true }))
@@ -154,13 +154,15 @@ export const labelOf = (id, { localize: L, format: F }) => {
     case 'ailment': return L(`PUMPKINCOACH.Sheet.Ailment.${key}`)
     case 'sapped': return L('PUMPKINCOACH.Sheet.Sapped')
     case 'trauma': return F('PUMPKINCOACH.ChangeLog.Trauma', { n: ROMAN[Number(key.slice(3)) - 1] ?? key })
-    // The Heart Dice's three sources (system-fields.mjs): Level I to IV and her Gift's extra, the Bonus Die, Self-Care 1 to 5.
+    // The Heart Dice's two sources (system-fields.mjs): Level I to IV and her Gift's extra, then the Bonus Die. An entry
+    // from the days of Self-Care dice (care1 to care5, and their count, `selfCare`) keeps its words.
     case 'heart':
       if (/^extra/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: L('PUMPKINCOACH.ChangeLog.Extra') })
       if (/^bonus/.test(key)) return L('PUMPKINCOACH.ChangeLog.HeartBonus')
       if (/^care/.test(key)) return F('PUMPKINCOACH.ChangeLog.HeartCare', { n: key.slice(4) })
       return F('PUMPKINCOACH.ChangeLog.HeartDie', { n: ROMAN[Number(key.slice(5)) - 1] ?? key })
-    case 'selfCare': return L('PUMPKINCOACH.Sheet.HeartCareCount')
+    case 'selfCare': return L('PUMPKINCOACH.ChangeLog.SelfCareCount')
+    case 'pluck': return L('PUMPKINCOACH.Sheet.Pluck')
     case 'gift': return F('PUMPKINCOACH.ChangeLog.GiftDie', { n: /^extra/.test(key) ? L('PUMPKINCOACH.ChangeLog.Extra') : ROMAN[Number(key.slice(4)) - 1] ?? key })
     case 'extra': return L(key === 'heart' ? 'PUMPKINCOACH.ChangeLog.ExtraHeart' : 'PUMPKINCOACH.ChangeLog.ExtraGift')
     default: return id

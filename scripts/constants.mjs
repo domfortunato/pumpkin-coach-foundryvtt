@@ -48,17 +48,17 @@ export const SETTINGS = {
   /** The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs): their keys, or "#n" by number. */
   disabledGifts: 'disabled-gifts',
   /**
-   * Self-Care Dice: Unlocked (true) or Locked (dashboard's Party page). Unlocked, each player sets her
-   * Self-Care Heart Dice, 0 to 5, and unlocking sets every Princess's back to none; locked, nobody
-   * changes them, the GM included (sheet/rolls.mjs selfCareOpen). The key keeps its first name.
+   * Pluck Points: Unlocked (true) or Locked (the dashboard's Party page; sheet/pluck.mjs pluckOpen).
+   * Unlocked, her Pluck is set, 0 to 5, and what is set is her ceiling; locked, it moves only between 0
+   * and that ceiling, the GM's too. The key keeps the name of the Self-Care Dice it replaced.
    */
-  selfCareAward: 'self-care-award',
+  pluckLock: 'self-care-award',
   /**
-   * Whether the world plays with Self-Care Dice at all (the user's ask, 2026-12-07; off by default,
-   * the user's ruling the same day). Off, they are on no sheet and in no pool, and the Party page has no lock;
-   * each Princess's count is kept for when it is on again (sheet/dice-track.mjs selfCareOn).
+   * Whether the world plays with Pluck Points at all (off by default; sheet/pluck.mjs pluckOn). Off,
+   * no sheet shows Pluck and the Party page has neither the lock nor the Pluck column. The key keeps
+   * the name of the Self-Care Dice setting it replaced, so a world keeps its choice.
    */
-  selfCare: 'self-care',
+  pluck: 'self-care',
   /** Spent dice kept track of: a roll ticks what it spends, Rest and Picnic give back and spend (sheet/dice-track.mjs). */
   trackDice: 'track-dice',
   /** Encumbrance (encumbrance.mjs): the Purse's note and count, the Encumbered chip, and Weary by her load. */

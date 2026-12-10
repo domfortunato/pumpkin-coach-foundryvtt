@@ -15,7 +15,7 @@ import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { canHaveUses, usesOf } from './uses-rules.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
-import { AILMENTS, CARE_HEART, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, MAX_SELF_CARE, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, hasBonus, hasExtra, levelOf, rollFormula, selfCareOf, slotsOf } from '../system-fields.mjs'
+import { AILMENTS, EQUIP_TOGGLE, GIFT_DICE, ITEM_TYPES, PROSE_FIELDS, STORY, THEMES, TRAUMA, VIRTUES, hasBonus, hasExtra, levelOf, rollFormula, slotsOf } from '../system-fields.mjs'
 import { arrivalData, canGive, giveEnabled, moveItem, offerFromDrop, refuseCoins } from '../give/offer.mjs'
 import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
@@ -30,7 +30,7 @@ import { popOutOnOpen } from './popout.mjs'
 import { RAILED, placeRail, placeRailSoon } from './tab-rail.mjs'
 import { ROMAN, diceBoxes, diceCount, heartBoxes } from './print-layout.mjs'
 import { printPrincess } from './print.mjs'
-import { postAbility, rollGiftDice, rollHeartDice, rollPool, selfCareOpen, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
+import { postAbility, rollGiftDice, rollHeartDice, rollPool, trackDice, virtueTest, weaponAttack } from './rolls.mjs'
 import { picnicPrincess, restPrincess } from './rest.mjs'
 import { damageOn, firstAid, removeWound, rollWounded, woundOwed, woundsView } from './damage.mjs'
 import { goodieOf } from './goodie-rules.mjs'
@@ -39,7 +39,8 @@ import { watchName } from './fit-name.mjs'
 import { watchMore } from './more-below.mjs'
 import { askCount } from './count-dialog.mjs'
 import { playerNamesOf } from '../owned-star.mjs'
-import { countPlan, extraTogglePatch, giftKeys, heartSources, selfCareOn } from './dice-track.mjs'
+import { extraTogglePatch, giftKeys, heartSources } from './dice-track.mjs'
+import { pluckOf, pluckOn, pluckOpen, pluckSteps } from './pluck.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { proseView } from './plain-sheet.mjs'
 import { movesWindow, saveProseDrafts, watchProse } from './prose-drafts.mjs'
@@ -49,7 +50,7 @@ import { AILMENT_TABLE, ailmentTexts, ailmentTip } from './ailment-view.mjs'
 import { HP_TABLE, hpTip } from './hp-view.mjs'
 import { TRAUMA_TABLE, traumaTexts } from './trauma-view.mjs'
 import { bindCurseTicks, cursesView } from './curses.mjs'
-import { bindArmorBox, resetArmor, stepArmor, stepHp } from './number-steps.mjs'
+import { bindArmorBox, resetArmor, stepArmor, stepHp, stepPluck } from './number-steps.mjs'
 import { grimoiresOf, writeIn } from './magic.mjs'
 import { takesPages } from './magic-rules.mjs'
 import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
@@ -109,6 +110,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       hpStep: editable(PrincessSheet.#onHpStep),
       armorReset: editable(PrincessSheet.#onArmorReset),
       armorStep: editable(PrincessSheet.#onArmorStep),
+      pluckStep: editable(PrincessSheet.#onPluckStep),
       itemEquip: editable(PrincessSheet.#onItemEquip),
       itemCreate: editable(itemCreateOf(Object.values(ITEM_TYPES))),
       itemEdit,
@@ -338,21 +340,14 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Armor, worked out from what she wears unless a value was typed over it (armorFrom).
       armor: { value: Number(this.actor.system.armor?.value) || 0, worn: Number(this.actor.system.armor?.worn) || 0, overridden: Boolean(this.actor.system.armor?.overridden), fromGift: Boolean(this.actor.system.armor?.fromGift) },
       // Only the dice that are hers are drawn (the maintainer's ask, 2026-12-03: dice she has not got
-      // were confusing), in three groups (the maintainer's ruling, 2026-12-04): her Level dice (her
-      // Gift's extra one locked among them), the GM's Bonus Die, her Self-Care dice.
+      // were confusing), in two groups (the maintainer's ruling, 2026-12-04): her Level dice (her
+      // Gift's extra one locked among them), and the GM's Bonus Die.
       heartDice: this.#heartGroups(source),
       // The GM gives or takes the Bonus Die; a player sees it only once given.
       bonus: { has: hasBonus(source), gm: game.user.isGM && this.isEditable },
-      // Her Self-Care dice: set while the GM has them unlocked, then locked for everyone, the GM too;
-      // none at all while the world plays without them (the self-care setting).
-      selfCare: {
-        // Whether the world plays with them: the Heart Dice's tip has words for each (Foundry review #8).
-        on: selfCareOn(),
-        count: selfCareOf(source),
-        max: MAX_SELF_CARE,
-        locked: !selfCareOpen(),
-        show: !limited && selfCareOn() && (selfCareOf(source) > 0 || selfCareOpen() || game.user.isGM)
-      },
+      // Her Pluck (pluck.mjs; the user's ask, 2026-12-10), while the world plays with Pluck Points: its
+      // steps, each off at its end (− at 0; + at 5, or at her ceiling while the GM has them locked).
+      pluck: this.#pluckView(source, limited),
       // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
       extra: extraRows(source, actor.system),
@@ -569,14 +564,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return formNumbers(this, super._processFormData(event, form, formData))
   }
 
-  /**
-   * Her Self-Care count is held to 0 to 5 and set only while Self-Care Dice are unlocked
-   * (#guardHeartDice). A change dropped here or in _processFormData is drawn back when no update
-   * redraws the sheet (form-numbers.mjs submitRestoring), so a refused count shows hers again.
-   */
+  /** A number box emptied in _processFormData is drawn back when no update redraws the sheet (form-numbers.mjs submitRestoring). */
   async _processSubmitData (event, form, submitData, options) {
-    const refused = this.#guardHeartDice(submitData)
-    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options), refused)
+    return submitRestoring(this, () => super._processSubmitData(event, form, submitData, options))
   }
 
   /** The fold's label over the Special Abilities above her level, in the language's plural form. */
@@ -585,52 +575,35 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /**
-   * Her Heart Dice boxes in their three groups (print-layout.mjs heartBoxes, over dice-track.mjs
+   * Her Heart Dice boxes in their two groups (print-layout.mjs heartBoxes, over dice-track.mjs
    * heartSources): each `{ key, label, checked }`, her Gift's extra Level die marked `fromGift` (drawn
-   * with a lock). Every box is hers to tick and untick, Self-Care Dice locked or not: the lock holds
-   * only the count (the user's ruling, 2026-12-09; docs/design.md, Heart Dice from three sources).
+   * with a lock). Every box is hers to tick and untick.
    */
   #heartGroups (source) {
     const groups = heartBoxes(heartSources(source), source.heartDice, { extraLabel: L('PUMPKINCOACH.Sheet.Extra'), bonusLabel: L('PUMPKINCOACH.Sheet.HeartBonus') })
     const mark = b => ({ ...b, fromGift: b.key === 'extraHeart' })
     const level = groups.level.map(mark)
     const bonus = groups.bonus.map(mark)
-    const care = groups.care.map(mark)
     // Each group's count of free and spent dice, after its name (the user's ask, 2026-12-10; diceCount).
-    return { level, bonus, care, counts: { level: diceCount(level, F), bonus: diceCount(bonus, F), care: diceCount(care, F) } }
+    return { level, bonus, counts: { level: diceCount(level, F), bonus: diceCount(bonus, F) } }
   }
 
   /**
-   * The Heart Dice's rules on a submit (the maintainer's ruling, 2026-12-04). The count box is in every
-   * submit of the form, so only a count that differs from hers is a change; anyone's while Self-Care
-   * Dice are locked is dropped, the GM's too (the user's ruling, 2026-12-05), a crafted form included.
-   * A count lowered takes the ticks past it with it. The lock holds the count only: the dice are
-   * ticked and unticked as while unlocked (the user's ruling, 2026-12-09). Returns whether it dropped
-   * a change the user made, so the control is drawn back (review #6): a count left out that differs
-   * from hers. The count follows the rule both sheets share
-   * (dice-track.mjs countPlan), compared as the submit sends it, already held to 0 to 5 by core's
-   * clean, not as typed, as the NPC sheet compares it (docs/design.md, Heart Dice from three
-   * sources); a count written redraws the sheet, so only a dropped count's refusal is kept.
+   * Her Pluck as the sheet draws it (pluck.mjs; docs/design.md, Pluck Points): shown while the world
+   * plays with Pluck Points, to anyone who sees more than her name; its steps, drawn for whoever may
+   * edit her, off at their ends. The model holds the rule whatever writes.
    */
-  #guardHeartDice (submitData) {
-    const stored = this.actor._source.system
-    let refused = false
-    const plan = countPlan({
-      sent: foundry.utils.getProperty(submitData, 'system.selfCare'),
-      stored: selfCareOf(stored),
-      max: MAX_SELF_CARE,
-      // Never while the world plays without them: the box is not drawn, so only a crafted form sends it.
-      allowed: selfCareOpen() && selfCareOn(),
-      keys: CARE_HEART
-    })
-    if (plan?.drop) {
-      foundry.utils.deleteProperty(submitData, 'system.selfCare')
-      refused = plan.refused
-    } else if (plan) {
-      foundry.utils.setProperty(submitData, 'system.selfCare', plan.write)
-      for (const k of plan.untick) foundry.utils.setProperty(submitData, `system.heartDice.${k}`, false)
+  #pluckView (source, limited) {
+    const pluck = pluckOf(source)
+    const open = pluckOpen()
+    const steps = pluckSteps(pluck, open)
+    return {
+      show: !limited && pluckOn(),
+      ...pluck,
+      locked: !open,
+      down: steps.down,
+      up: steps.up
     }
-    return refused
   }
 
   /** The actor's items of the types given, in their stored order (then by name), as the lists show them. */
@@ -798,6 +771,11 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** The shield's steps, her Armor one up or down (number-steps.mjs stepArmor). */
   static #onArmorStep (_event, target) {
     return stepArmor(this.actor, Number(target.dataset.step) || 0)
+  }
+
+  /** Pluck's steps, one up or down within what the lock allows (number-steps.mjs stepPluck). */
+  static #onPluckStep (_event, target) {
+    return stepPluck(this.actor, Number(target.dataset.step) || 0)
   }
 
   /** The circular arrow on the shield: back to what she wears (number-steps.mjs resetArmor). */

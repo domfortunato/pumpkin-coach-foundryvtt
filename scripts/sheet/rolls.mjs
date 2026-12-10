@@ -75,14 +75,6 @@ const askDice = async ({ title, label, value = 1, from, max = 12, more = null, d
   return pickerValue({ max: most, value: result.more ?? result.count })
 }
 
-/**
- * Whether the GM has Self-Care Dice unlocked (the `self-care-award` world setting): while unlocked,
- * players set how many Self-Care dice their Princesses have; while locked, nobody does, the GM included
- * (the user's ruling, 2026-12-05), and the dice are ticked and unticked as while unlocked (the user's,
- * 2026-12-09; docs/design.md, Heart Dice from three sources).
- */
-export const selfCareOpen = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.selfCareAward))
-
 /** Whether spent dice are kept track of (the `track-dice` world setting; sheet/dice-track.mjs). */
 export const trackDice = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.trackDice))
 

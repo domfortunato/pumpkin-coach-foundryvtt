@@ -7,8 +7,7 @@
  * things and spells as the sheet does (encumbrance.mjs), against double her RESOLVE, the most she may carry.
  *
  * Bulk buttons act on the ticked rows (the user's pick): an Ailment marked or cleared, and spent
- * Heart Dice and Gift Dice given back, all but the Self-Care dice (docs/design.md, Heart Dice from
- * three sources). Marking and restoring ask once, naming those they change; clearing does not ask,
+ * Heart Dice and Gift Dice given back (docs/design.md, Heart Dice from two sources). Marking and restoring ask once, naming those they change; clearing does not ask,
  * as the sheet's own boxes do not.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SETTINGS, isWorldWriter, mayWriteWorld } from '../constants.mjs'
@@ -18,12 +17,12 @@ import { coinsOf, marketEnabled, playersMayShop } from '../market/market.mjs'
 import { arrivalData, refuseCoins } from '../give/offer.mjs'
 import { plural } from '../i18n.mjs'
 import { giftOf, giftRowFor, giftRows } from '../sheet/gift-view.mjs'
-import { selfCareOpen } from '../sheet/rolls.mjs'
-import { diceUpdate, giftKeys, heartKeys, restPatch, selfCareOn } from '../sheet/dice-track.mjs'
+import { pluckOf, pluckOn, pluckOpen } from '../sheet/pluck.mjs'
+import { diceUpdate, giftKeys, heartKeys, restPatch } from '../sheet/dice-track.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { dashboardTheme, themedDialogClasses } from '../sheet/theme.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
-import { AILMENTS, BONUS_HEART, CARE_HEART, GIFT_DICE, ITEM_TYPES, LEVEL_HEART, TRAUMA, VIRTUES, levelOf, selfCareOf } from '../system-fields.mjs'
+import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf } from '../system-fields.mjs'
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, usesTotal } from './rows.mjs'
 import { partyFolder, playerUsersOf } from './party-folder.mjs'
@@ -135,6 +134,8 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
     coins: coins ?? '',
     carry: carryOf(loadOf(actor.items), resolve),
     heart: diceLeft(sys.heartDice, heartKeys(actor)),
+    // Her Pluck and her ceiling, "2/3" (sheet/pluck.mjs; the user's ask, 2026-12-10), drawn while the world plays with Pluck Points.
+    pluck: pluckOf(sys),
     giftDice: diceLeft(sys.giftDice, giftKeys(actor)),
     light: lights.length
       ? { uses: lightUses, tone: lights.some(usesOf) && !lightUses ? 'alert' : '', tip: plural('PUMPKINCOACH.Dashboard.Party.LightTip', lightUses) }
@@ -148,23 +149,16 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
   }
 }
 
-/**
- * The bulk acts, each over the ticked rows it would change. A confirm with words of its own for a
- * world that plays without Self-Care Dice (`confirmNoCare`, the self-care setting) says nothing of
- * them: the plain one points to a lock the Party page then does not draw (Foundry review #8).
- */
+/** The bulk acts, each over the ticked rows it would change. */
 export const BULK = {
   markAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Mark', confirm: 'PUMPKINCOACH.Dashboard.Party.MarkConfirm' },
   clearAilment: { label: 'PUMPKINCOACH.Dashboard.Party.Clear' },
-  restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm', confirmNoCare: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirmNoCare' }
+  restoreDice: { label: 'PUMPKINCOACH.Dashboard.Party.RestoreDice', confirm: 'PUMPKINCOACH.Dashboard.Party.RestoreConfirm' }
 }
 
-/** The Heart Dice the bulk "Give back spent dice" gives back: the Level dice and the Bonus Die, not the Self-Care dice. */
-const RESTORED = [...LEVEL_HEART, BONUS_HEART]
-
-/** What "Give back spent dice" writes to a Princess: her spent RESTORED and Gift Dice unticked; {} when none is spent. */
+/** What "Give back spent dice" writes to a Princess: her spent Heart Dice, Level and Bonus, and Gift Dice unticked; {} when none is spent. */
 const givenBack = system => ({
-  ...diceUpdate('heartDice', restPatch(system.heartDice, RESTORED).patch),
+  ...diceUpdate('heartDice', restPatch(system.heartDice, HEART_DICE).patch),
   ...diceUpdate('giftDice', restPatch(system.giftDice, GIFT_DICE).patch)
 })
 
@@ -177,9 +171,9 @@ export const partyContext = (picks, ailment) => {
   const rows = marchingOrder().map((a, i) => ({ ...rowFor(a, i, gifts, curses), picked: picks.has(a.id) }))
   const folder = partyFolder()
   const unfiled = unfiledPrincesses()
-  // The GM's Self-Care award (toggleSelfCare), for a GM who may write settings, while the world
-  // plays with Self-Care Dice (the self-care setting).
-  const selfCare = { can: game.user.isGM && mayWriteWorld() && selfCareOn(), on: selfCareOpen() }
+  // Pluck Points (sheet/pluck.mjs), while the world plays with them: the column for everyone who sees
+  // the page, the lock (togglePluck) for a GM who may write settings.
+  const pluck = { show: pluckOn(), can: game.user.isGM && mayWriteWorld() && pluckOn(), on: pluckOpen() }
   // The party placed on the scene viewed (party-tools.mjs placeParty).
   const tools = game.user.isGM
   // Players may shop (the player-market setting; the user's ask, 2026-12-10): a switch for the GM, live
@@ -200,12 +194,12 @@ export const partyContext = (picks, ailment) => {
     nonePicked: !rows.some(r => r.picked),
     ailments: AILMENTS.map(a => ({ key: a, label: L(`PUMPKINCOACH.Sheet.Ailment.${a}`), selected: a === ailment })),
     bulk: Object.entries(BULK).map(([id, b]) => ({ id, label: L(b.label) })),
-    selfCare,
+    pluck,
     tools,
     market,
     // They share one row (templates/dashboard/party.hbs), drawn while any shows. Whether players create
     // Princesses moved to the CharGen page (chargen-page.mjs; the user's ask, 2026-12-09).
-    sessionRow: selfCare.can || tools || market.show
+    sessionRow: pluck.can || tools || market.show
   }
 }
 
@@ -336,7 +330,6 @@ export class PartyPage {
     this.pruneTicks()
     const picked = marchingOrder().filter(a => this.picks.has(a.id))
     const ailment = this.ailment
-    // Self-Care dice are left alone: only the GM's next award resets them (the maintainer's ruling, 2026-12-04).
     const targets = picked.filter(a => {
       if (id === 'restoreDice') return Object.keys(givenBack(a.system)).length > 0
       const has = Boolean(a.system.ailments?.[ailment])
@@ -347,8 +340,7 @@ export class PartyPage {
       return 0
     }
     if (spec.confirm && !confirmed) {
-      const key = (!selfCareOn() && spec.confirmNoCare) || spec.confirm
-      const text = F(key, { names: nameList(targets), ailment: L(`PUMPKINCOACH.Sheet.Ailment.${ailment}`) })
+      const text = F(spec.confirm, { names: nameList(targets), ailment: L(`PUMPKINCOACH.Sheet.Ailment.${ailment}`) })
       if (!await confirmIn(this.app, L(spec.label), text)) return 0
     }
     for (const a of targets) {
@@ -359,23 +351,24 @@ export class PartyPage {
   }
 
   /**
-   * Self-Care Dice, Unlocked or Locked (the maintainer's ruling, 2026-12-04; the user's words and the
-   * GM locked too, 2026-12-05). Unlocking (it asks first): every Princess's Self-Care Heart Dice go
-   * back to 0, spent or not, then players may set up to 5. Locking: nobody changes them, and a spent
-   * one stays spent. Each tells the table in a public card. The new state (true unlocked), or null
-   * when nothing happened.
+   * Pluck Points, Unlocked or Locked (the user's ask, 2026-12-10; sheet/pluck.mjs). Unlocking (it asks
+   * first) sets every Princess's Pluck and ceiling back to 0 (the user's pick), then her Pluck is set
+   * again, up to 5; locking writes nothing to anyone, her Pluck then moving only between 0 and what was
+   * set. Each tells the table in a public card. The new state (true unlocked), or null when nothing
+   * happened.
    */
-  async toggleSelfCare ({ confirmed = false } = {}) {
-    if (!game.user.isGM || !mayWriteWorld() || !selfCareOn()) return null
-    const on = !selfCareOpen()
-    if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.SelfCare.ConfirmTitle'), L('PUMPKINCOACH.SelfCare.Confirm'))) return null
+  async togglePluck ({ confirmed = false } = {}) {
+    if (!game.user.isGM || !mayWriteWorld() || !pluckOn()) return null
+    const on = !pluckOpen()
+    if (on && !confirmed && !await confirmIn(this.app, L('PUMPKINCOACH.Pluck.ConfirmTitle'), L('PUMPKINCOACH.Pluck.Confirm'))) return null
     if (on) {
-      // Every Princess, filed in the Party folder or not; the card tells it, so the change log keeps quiet.
-      const reset = game.actors.filter(a => a.type === 'character' && (selfCareOf(a._source.system) > 0 || CARE_HEART.some(k => a._source.system.heartDice?.[k])))
-      const updates = reset.map(a => ({ _id: a.id, 'system.selfCare': 0, ...Object.fromEntries(CARE_HEART.map(k => [`system.heartDice.${k}`, false])) }))
-      if (updates.length) await foundry.documents.Actor.updateDocuments(updates, { pcSilent: true })
+      // Every Princess, filed in the Party folder or not, written before the lock opens: the reset is the
+      // one write the lock lets through (`pcPluckReset`). The card tells it, so the change log keeps quiet.
+      const reset = game.actors.filter(a => a.type === 'character' && Object.values(pluckOf(a._source.system)).some(n => n > 0))
+      const updates = reset.map(a => ({ _id: a.id, 'system.pluck.value': 0, 'system.pluck.max': 0 }))
+      if (updates.length) await foundry.documents.Actor.updateDocuments(updates, { pcSilent: true, pcPluckReset: true })
     }
-    await game.settings.set(SYSTEM_ID, SETTINGS.selfCareAward, on)
+    await game.settings.set(SYSTEM_ID, SETTINGS.pluckLock, on)
     const { html, flag } = await postedCard('self-care', { on })
     await foundry.utils.getDocumentClass('ChatMessage').create({ author: game.user.id, content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
     return on

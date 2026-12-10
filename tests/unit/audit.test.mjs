@@ -44,6 +44,14 @@ test('a sheet submit sends every field; only real changes make entries', () => {
   expect(actorEntries(undefined, after)).toEqual([])
 })
 
+// Pluck Points (sheet/pluck.mjs): her Pluck is logged as a number; its ceiling, which follows it, is not.
+test('a change of her Pluck is one entry, its ceiling none', () => {
+  const before = princess({ pluck: { value: 2, max: 3 } })
+  const stash = stashActor(before, { 'system.pluck.value': 1, 'system.pluck.max': 3 })
+  expect(stash).toEqual({ 'system.pluck.value': 2 })
+  expect(actorEntries(stash, princess({ pluck: { value: 1, max: 3 } }))).toEqual([{ k: 'field', id: 'pluck', from: 2, to: 1 }])
+})
+
 test('a curse ticked or unticked is one entry each, named by the GM table', () => {
   const before = princess({ curses: [2, 5] })
   const stash = stashActor(before, { 'system.curses': [5, 9] })
@@ -92,8 +100,10 @@ test("every tracked field's name is a language string, never the raw key (old ca
   }
   // Curses (rows) are named by the GM's table, never through a label.
   const ids = TRACKED.filter(t => !t.rows).map(t => t.id)
-  expect(ids).toEqual(expect.arrayContaining(['heart.care1', 'heart.bonusHeart', 'heart.extraHeart', 'selfCare', 'trauma.box2', 'gift.extraGift']))
-  for (const id of [...ids, 'extra.heart', 'extra.gift']) {
+  expect(ids).toEqual(expect.arrayContaining(['heart.bonusHeart', 'heart.extraHeart', 'pluck', 'trauma.box2', 'gift.extraGift']))
+  expect(ids).not.toContain('selfCare')
+  // An older card's entries keep their names: the Self-Care dice and their count, no longer tracked.
+  for (const id of [...ids, 'extra.heart', 'extra.gift', 'heart.care1', 'selfCare']) {
     const { text, keys, ns } = named(id)
     const sub = id.split('.')[1]
     expect(text, id).not.toBe(id)

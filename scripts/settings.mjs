@@ -58,7 +58,7 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.rules.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.rules.Hint',
     icon: 'fa-solid fa-dice',
-    keys: [SETTINGS.trackDice, SETTINGS.selfCare, SETTINGS.encumbrance, SETTINGS.damage, SETTINGS.initiativePrompt, SETTINGS.abundantGifts]
+    keys: [SETTINGS.trackDice, SETTINGS.pluck, SETTINGS.encumbrance, SETTINGS.damage, SETTINGS.initiativePrompt, SETTINGS.abundantGifts]
   },
   {
     id: 'items-sharing',
@@ -251,16 +251,16 @@ export const registerSettings = () => {
   })
   // The book's optional Abundant Gifts (core page 45): a level-up may take another Gift's next ability.
   toggle(SETTINGS.abundantGifts, 'PUMPKINCOACH.Settings.AbundantGifts', 'PUMPKINCOACH.Settings.AbundantGiftsHint', { initial: false, restricted: true, onChange: redrawSheets })
-  // The GM's Self-Care award (the maintainer's ruling, 2026-12-04): switched on the dashboard's Party
-  // page, not in the settings menu. While on, players set their Princesses' Self-Care Heart Dice.
-  record(SETTINGS.selfCareAward, Boolean, false, () => {
+  // Pluck Points, Unlocked or Locked (the user's ask, 2026-12-10; sheet/pluck.mjs): switched on the
+  // dashboard's Party page, not in the settings menu. The key is the Self-Care Dice award's it replaced.
+  record(SETTINGS.pluckLock, Boolean, false, () => {
     redrawSheets()
     refreshParty()
   })
-  // Whether the world plays with Self-Care Dice at all (the user's ask, 2026-12-07; off at first, the
-  // user's ruling the same day): off, they leave every sheet and every pool, and the Party page's lock
-  // goes (sheet/dice-track.mjs selfCareOn).
-  toggle(SETTINGS.selfCare, 'PUMPKINCOACH.Settings.SelfCare', 'PUMPKINCOACH.Settings.SelfCareHint', {
+  // Whether the world plays with Pluck Points at all (off at first): off, Pluck leaves every sheet, and
+  // the Party page loses its lock and its Pluck column (sheet/pluck.mjs pluckOn). The key is the
+  // Self-Care Dice setting's it replaced, so a world keeps its choice.
+  toggle(SETTINGS.pluck, 'PUMPKINCOACH.Settings.Pluck', 'PUMPKINCOACH.Settings.PluckHint', {
     initial: false,
     restricted: true,
     onChange: () => {

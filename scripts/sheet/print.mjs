@@ -29,13 +29,14 @@ import { FEATURE_ROWS, GIFT_FIT, HEAD2_FIT, LINE_FIT, NAME_FIT, PURSE_COLUMN_ROW
 import { realmJoiner } from '../canvas/name-lines.mjs'
 import { giftTitle, talentsLine } from './princess-view.mjs'
 import { heartSources } from './dice-track.mjs'
+import { pluckOn } from './pluck.mjs'
 
 const L = k => game.i18n.localize(k)
 
 /**
- * Her Heart Dice as the print page's tick boxes, the three sources in order (print-layout.mjs
- * heartBoxes): Level I to IV and her Gift's extra (+), the Bonus Die (B), Self-Care 1 to 5. None
- * ticked: the paper starts fresh.
+ * Her Heart Dice as the print page's tick boxes, the two sources in order (print-layout.mjs
+ * heartBoxes): Level I to IV and her Gift's extra (+), then the Bonus Die (B). None ticked: the paper
+ * starts fresh.
  */
 const heartPrintBoxes = system => Object.values(heartBoxes(heartSources(system), {}, { extraLabel: '+', bonusLabel: 'B' })).flat()
 const F = (k, d) => game.i18n.format(k, d)
@@ -246,6 +247,9 @@ export const printContext = async actor => {
     // Her maximum only: Current prints blank, to be written in (the user, 2026-12-08).
     hpMax: Number(system.hp?.max) || 0,
     armor: Number(system.armor?.value) || 0,
+    // A box for her Pluck after the Armor, blank to be written in as her Heart Points are, while the world
+    // plays with Pluck Points (pluck.mjs; docs/design.md, Pluck Points).
+    pluck: pluckOn(),
     heartDice: heartPrintBoxes(system),
     giftDice: diceBoxes(GIFT_DICE, {}, level, { extra: hasExtra(system, 'gift') }).filter(b => !b.beyond),
     ailments: AILMENTS.map(key => ({ label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: false })),

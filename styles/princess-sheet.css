@@ -566,9 +566,9 @@
 .pc-sheet .pc-extra-grant.pc-extra-locked { cursor: default; color: var(--pc-ink-soft); }
 /* The extra die not yet hers is not drawn: its "+" sits after the row's last die instead of on a box's corner. */
 .pc-sheet .pc-extra-grant.pc-extra-add { position: static; align-self: center; margin-left: 2px; }
-/* The Heart Dice in the head, layout A' (the maintainer's pick, 2026-12-04, of live trials for room
-   for ten dice): the title and the Roll on one line, then the dice in three groups, Level, Bonus and
-   Self-Care, each under a small label, a rule between them; no numbers under the dice. */
+/* The Heart Dice in the head, layout A' (the maintainer's pick, 2026-12-04, of live trials): the title
+   and the Roll on one line, then the dice in two groups, Level and Bonus, each under a small label, a
+   rule between them; no numbers under the dice. */
 .pc-sheet .pc-heart-dice { gap: 2px; padding: 6px 10px; }
 .pc-sheet .pc-heart-dice .pc-heart-top { column-gap: 8px; }
 .pc-sheet .pc-heart-dice .pc-heart-top .pc-roll-heart { height: 32px; }
@@ -581,11 +581,22 @@
 .pc-sheet .pc-heart-glabel .pc-dice-count { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .pc-sheet .pc-gift-count, .pc-npc .pc-npc-count { margin-left: 10px; font: 600 15px/1 var(--pc-body); color: var(--pc-ink-soft); text-shadow: none; text-transform: none; letter-spacing: 0; }
 .pc-sheet .pc-heart-group .pc-face-boxes { gap: 6px; flex-wrap: nowrap; align-items: center; }
-/* Her Self-Care count after its dice: read-only with a lock while the GM's award is off. */
-.pc-sheet .pc-care-count { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
-.pc-sheet .pc-care-count input[type="number"] { width: 38px; height: 26px; text-align: center; }
-.pc-sheet .pc-care-count.pc-locked input[type="number"] { border-style: dashed; cursor: default; }
-.pc-sheet .pc-care-count .pc-count-lock { font-size: 12px; color: var(--pc-ink-soft); }
+/* Her Pluck after her Level on the Pronouns and Level line (sheet/pluck.mjs; docs/design.md, Pluck Points;
+   the user's pick of mock-ups, 2026-12-10): its word, then the steps with the number between them; each step
+   a clover with its sign over it, as the shield's steps are a shield with theirs. The sign is positioned so the clover's drop-shadow filter, which makes a
+   stacking context, does not paint over it. A lock after the number while the GM has Pluck locked. */
+.pc-sheet .pc-pluck { display: flex; align-items: center; gap: 6px; }
+.pc-sheet .pc-pluck-steps { display: inline-flex; align-items: center; gap: 4px; }
+.pc-sheet .pc-pluck-line { flex: 0 0 auto; align-self: flex-end; gap: 4px; }
+.pc-sheet .pc-pluck-step { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: none; background: transparent; box-shadow: none; color: var(--pc-ink); line-height: 1; cursor: pointer; }
+.pc-sheet .pc-pluck-step > i { grid-area: 1 / 1; line-height: 1; }
+.pc-sheet .pc-pluck-step .pc-step-clover { font-size: 26px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
+.pc-sheet .pc-pluck-step .pc-step-sign { position: relative; font-size: 10px; color: var(--pc-ink); }
+.pc-sheet .pc-pluck-step:hover { background: transparent; box-shadow: none; }
+.pc-sheet .pc-pluck-step:not(:disabled):hover .pc-step-clover { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-accent)); }
+.pc-sheet .pc-pluck-step:disabled { opacity: 0.35; cursor: default; }
+.pc-sheet .pc-pluck-value { display: inline-flex; align-items: baseline; justify-content: center; min-width: 32px; height: 30px; box-sizing: border-box; padding: 0 6px; border: 2px solid var(--pc-accent); border-radius: 15px; background: var(--pc-paper-color); font: 700 20px/26px var(--pc-body); font-variant-numeric: tabular-nums; color: var(--pc-ink); }
+.pc-sheet .pc-pluck-lock { font-size: 12px; color: var(--pc-ink-soft); margin-left: 2px; }
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
 .pc-sheet .pc-button.pc-roll-dice:hover { background: var(--pc-accent); box-shadow: 0 0 6px var(--pc-accent); filter: brightness(1.05); }
 

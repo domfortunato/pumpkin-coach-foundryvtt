@@ -172,8 +172,7 @@ try {
       })(),
       looksOffPurse: !el.querySelector('.pc-tab-purse prose-mirror[name="system.appearance"]'),
       heartTip: el.querySelector('.pc-head .pc-heart-dice .pc-dice-title')?.dataset.pcTip ?? null,
-      // The tip names Self-Care dice only while the world plays with them (the self-care setting).
-      heartTipWant: game.settings.get('pumpkin-coach', 'self-care') === false ? 'heartDiceNoCare' : 'heartDice',
+      heartTipWant: 'heartDice',
       noHeartHint: !el.querySelector('.pc-heart-hint'),
       heartOneLine: (() => {
         const box = q => el.querySelector(`.pc-head .pc-heart-dice ${q}`)?.getBoundingClientRect()

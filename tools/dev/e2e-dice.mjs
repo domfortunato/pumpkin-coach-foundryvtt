@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-/* global CONFIG, game, document, Event, foundry, getComputedStyle */
+/* global CONFIG, game, document, foundry, getComputedStyle */
 // dev:dice: a rolled Princess's Heart and Gift Dice, what spends them and what gives them back, apart from
-// dev:sheet so that a throw there hides none of these checks (docs/design.md, Layout). With the GM's
-// Self-Care award on, a count of 3 draws three Self-Care dice in their own group at the end of her pool, the
-// roll offers her unspent dice and spends a Self-Care die first; off, the count is locked for everyone, the GM
-// included, and the dice are not. With spent dice kept track of, a Gift Dice roll ticks a box for each die showing 4 to 6 and a
+// dev:sheet so that a throw there hides none of these checks (docs/design.md, Layout). Her Heart Dice are of
+// two sources, Level and Bonus; the roll offers her unspent dice and spends from the end of the row. Pluck
+// Points: after her Level on its line, its steps setting her Pluck and ceiling while unlocked, and while locked
+// stopping at the ceiling and at 0, the GM held too; the setting off, it goes. With spent dice kept track of, a Gift Dice roll ticks a box for each die showing 4 to 6 and a
 // Heart Dice roll one for each die; Picnic heals by its roll and Rest fills her Heart Points and gives the dice
-// back, each eating a meal; all ten Heart Dice in the head, the Virtues page still fits, and a Rest gives back
-// only the Level dice; with the setting off nothing is ticked. The extra Heart Die is hers only when granted
+// back, each eating a meal; all six Heart Dice and her Pluck in the head, the Virtues page still fits, and a
+// Rest gives back only the Level dice; with the setting off nothing is ticked. The extra Heart Die is hers only when granted
 // (or locked on by her Gift), the roll offers no more dice than she has left, and with none left it asks
 // nothing. A Gift's own Armor counts while she carries none. Damage and Wounds: Armor off a hit, one Wounded
 // prompt at 0 (no roll by itself), a Trauma and no prompt at double her maximum, healing up to her maximum,
@@ -17,11 +17,12 @@
 // mode, whispers its card to the GMs; the rail's d6 and d4 show six dice and a dropdown up to 12, kept in
 // step (a die clicked past the dice brings the count back to it), its count the one rolled; first aid at 0 Heart Points, by a friend's WITS test or a kit, brings
 // her back to 1; a Gift Dice roll's forced doubles bring their hurt, healing and random spell as buttons,
-// each done once. With the GM's Self-Care award off, her player's sheet locks the count but leaves every Heart
-// Die free: a click unticks a spent Bonus or Self-Care die and ticks a fresh one, and with the Self-Care Dice
-// setting off a spent Bonus Die is still hers to untick. Heart Dice help, with a second client: a failed
+// each done once. With Pluck Points locked, her player's steps move her Pluck between 0 and her ceiling and a
+// crafted write past it is held, every Heart Die stays hers to tick and untick, and with the setting off her
+// player's sheet has no Pluck. Heart Dice help, with a second client: a failed
 // test's card offers Add Heart Die, and the GM's help or a player's posts the card again with the roll
-// lowered; a success or a natural 20 takes none, and a player is offered none for their own Princess. Settings
+// lowered; a success or a natural 20 takes none, a player is offered none for their own Princess, and one whose
+// Princesses have spent every Heart Die is still offered it, told at the click that none is left. Settings
 // it changes are put back as they were found. Counts and the system's own markup only.
 import { PROBE_TAG, deleteWithCards, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sweep, systemScript, until, withDice } from './lib.mjs'
 
@@ -37,37 +38,17 @@ try {
   const sheet = page.locator('.pc-sheet').first()
   await sheet.waitFor({ state: 'visible', timeout: scaled(15000) })
 
-  // Self-Care Dice (the maintainer's ruling, 2026-12-04): while unlocked, the count box sets her
-  // Self-Care Heart Dice, drawn after her Level dice in a group of their own, spent first, and the roll
-  // offers them with the rest of her pool. Locked, the count is locked for everyone, the GM too (the
-  // user's ruling, 2026-12-05).
+  // The Heart Dice roll offers her unspent dice, as d4s, and spends from the end of the row: the Bonus Die
+  // first when she has it, then her Level dice (docs/design.md, Heart Dice from two sources).
   await sheet.locator('nav [data-tab="virtues"]').first().click()
-  // Self-Care Dice are off at first (the user's ruling, 2026-12-07): on for this probe, which checks them throughout.
-  await forceSetting(p, page, 'self-care', true)
-  await forceSetting(p, page, 'self-care-award', true)
-  const careInput = await until(page, () => Boolean(document.querySelector('.pc-sheet input[name="system.selfCare"]:not([readonly])')), null, { timeout: 8000 })
-  await page.evaluate(() => {
-    const input = document.querySelector('.pc-sheet input[name="system.selfCare"]')
-    input.value = '3'
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  const care = await until(page, async ({ id, diceTrack }) => {
-    const a = game.actors.get(id)
-    if (a.system.selfCare !== 3) return null
+  const pool = await page.evaluate(async ({ id, diceTrack }) => {
     const { heartKeys } = await import(diceTrack)
+    const a = game.actors.get(id)
     const keys = heartKeys(a)
-    const drawn = document.querySelectorAll('.pc-sheet .pc-heart-die').length
-    if (drawn !== keys.length) return null
-    return {
-      drawn,
-      careDrawn: document.querySelectorAll('.pc-sheet .pc-heart-care .pc-heart-die').length,
-      lastThree: keys.slice(-3).join(','),
-      want: keys.filter(k => !a.system.heartDice?.[k]).length,
-      levelLabel: Boolean(document.querySelector('.pc-sheet .pc-heart-level .pc-heart-glabel'))
-    }
-  }, { id, diceTrack: systemScript('sheet/dice-track.mjs') }, { timeout: 8000 })
-  p.check(careInput && Boolean(care) && care.careDrawn === 3 && care.lastThree === 'care1,care2,care3' && care.levelLabel,
-    'with the Self-Care award on, a count of 3 draws three Self-Care dice in their own group at the end of her pool', care)
+    return { keys, want: keys.filter(k => !a.system.heartDice?.[k]).length, last: keys.filter(k => !a.system.heartDice?.[k]).at(-1) ?? null }
+  }, { id, diceTrack: systemScript('sheet/dice-track.mjs') })
+  const drawn = await until(page, (n) => document.querySelectorAll('.pc-sheet .pc-heart-die').length === n || null, pool.keys.length, { timeout: 8000 })
+  p.check(Boolean(drawn) && pool.keys.every(k => !k.startsWith('care')), 'her sheet draws her Heart Dice of two sources, Level and Bonus, and nothing else', pool)
   // The dice an earlier roll spent stay spent: only the die this roll spends counts.
   const spentBefore = await page.evaluate((id) => Object.entries(game.actors.get(id).system.heartDice).filter(([, v]) => v).map(([k]) => k), id)
   await sheet.locator('[data-action="rollHeartDice"]').first().click()
@@ -77,49 +58,29 @@ try {
     return { dice: picker.querySelectorAll('.pc-pick-die[data-n]').length, picked: Number(picker.querySelector('input:checked')?.value), glyph: Boolean(picker.querySelector('.fa-dice-d4')) }
   })
   await page.locator('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]').first().click()
-  p.check(Boolean(care) && offered.dice === care.want && offered.picked === 1 && offered.glyph, 'the Heart Dice roll draws her unspent dice of the whole pool as d4s, one picked at first', { ...offered, want: care?.want })
+  p.check(offered.dice === pool.want && offered.picked === 1 && offered.glyph, 'the Heart Dice roll draws her unspent dice of the whole pool as d4s, one picked at first', { ...offered, want: pool.want })
   await until(page, () => !document.querySelector('.application.pc-dialog .pc-dice-picker'), null, { timeout: 8000 })
-  // With spent dice kept track of (on at first), the die rolled is a Self-Care one: they go first.
-  const careFirst = await until(page, ({ id, was }) => {
+  // With spent dice kept track of (on at first), the die rolled is the last of the row she has left.
+  const lastFirst = await until(page, ({ id, was }) => {
     const h = game.actors.get(id).system.heartDice
     const now = Object.keys(h).filter(k => h[k] && !was.includes(k))
     return now.length === 1 ? { spent: now[0] } : null
   }, { id, was: spentBefore }, { timeout: 8000 })
-  p.check(careFirst?.spent === 'care3', 'a Heart Dice roll spends a Self-Care die first, from the end of the row', careFirst)
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
-  const locked = await until(page, async (rolls) => {
-    const { selfCareOpen } = await import(rolls)
-    const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
-    if (!box?.readOnly) return null
-    const spent = document.querySelector('.pc-sheet .pc-heart-care input[name="system.heartDice.care3"]')
+  p.check(Boolean(pool.last) && lastFirst?.spent === pool.last, 'a Heart Dice roll spends from the end of the row', { lastFirst, last: pool.last })
+  const dieTips = await page.evaluate(() => {
+    const spent = document.querySelector('.pc-sheet .pc-heart-die input:checked')
     const free = document.querySelector('.pc-sheet .pc-heart-die input:not(:checked)')
     return {
-      open: selfCareOpen(),
-      lockTip: box.closest('label')?.dataset.pcTip,
-      spentFree: Boolean(spent && !spent.disabled && spent.checked),
       spentTip: spent?.closest('label')?.dataset.pcTip ?? null,
       spentText: spent?.closest('label')?.dataset.tooltipText ?? null,
       freeTip: free?.closest('label')?.dataset.pcTip ?? null,
       freeText: free?.closest('label')?.dataset.tooltipText ?? null
     }
-  }, systemScript('sheet/rolls.mjs'), { timeout: 8000 })
-  // The GM's count typed anyway (the box made writable by hand, as a crafted form would) is dropped and drawn back.
-  await page.evaluate(() => {
-    const input = document.querySelector('.pc-sheet input[name="system.selfCare"]')
-    input.readOnly = false
-    input.value = '1'
-    input.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  const kept = await until(page, (id) => {
-    const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
-    return box?.readOnly && box.value === '3' && game.actors.get(id).system.selfCare === 3 ? { count: 3 } : null
-  }, id, { timeout: 8000 })
-  p.check(Boolean(locked) && !locked.open && locked.lockTip === 'heartCareLocked' && locked.spentFree && Boolean(kept),
-    'Self-Care Dice locked hold the GM too: the count read-only and a count typed anyway dropped, while a spent Self-Care die stays free to untick', { locked, kept })
   // Each die says what a click does, by its state (the user's words, 2026-12-10).
-  p.check(locked?.spentTip === 'dieSpent' && locked.spentText === 'Spent: Untick to mark this die as available. Ask your GM first.' &&
-    locked.freeTip === 'dieAvailable' && locked.freeText === 'Available: Tick to mark this die as spent.',
-  'a spent Heart Die says Spent: untick it, ask your GM first; an available one says Available: tick it', locked)
+  p.check(dieTips.spentTip === 'dieSpent' && dieTips.spentText === 'Spent: Untick to mark this die as available. Ask your GM first.' &&
+    (pool.keys.length < 2 || (dieTips.freeTip === 'dieAvailable' && dieTips.freeText === 'Available: Tick to mark this die as spent.')),
+  'a spent Heart Die says Spent: untick it, ask your GM first; an available one says Available: tick it', dieTips)
   // Each row's count of free and spent dice (the user's ask, 2026-12-10), read against its own boxes:
   // "{n} available", and ", {m} spent" only when some are; a group with no dice shows none.
   const countsOf = (selector, rows) => page.evaluate(({ selector, rows }) => [...document.querySelectorAll(rows)].map(row => {
@@ -135,26 +96,82 @@ try {
     }
   }), { selector, rows })
   const heartCounts = await countsOf('.pc-heart-glabel .pc-dice-count', '.pc-sheet .pc-heart-group')
-  const careCount = heartCounts.find(c => c.row.includes('pc-heart-care'))
-  p.check(heartCounts.length > 0 && heartCounts.every(c => c.count === c.want && !c.capitals) && /,/.test(careCount?.count ?? ''),
-    "each Heart Dice group's name runs on into its count, not in capitals: so many available, and so many spent once some are (her Self-Care's one spent); a group with no dice shows none", heartCounts)
-  // The Self-Care Dice setting off (the user's ask, 2026-12-07): no Self-Care group on her sheet, the GM's
-  // included, and none in her pool; her count is kept, and on again they come back.
-  await forceSetting(p, page, 'self-care', false)
-  const careOff = await until(page, async ({ id, diceTrack }) => {
-    if (document.querySelector('.pc-sheet .pc-heart-care')) return null
-    const { heartKeys } = await import(diceTrack)
+  p.check(heartCounts.length > 0 && heartCounts.every(c => c.count === c.want && !c.capitals) && heartCounts.some(c => /,/.test(c.count ?? '')),
+    "each Heart Dice group's name runs on into its count, not in capitals: so many available, and so many spent once some are (the one just rolled); a group with no dice shows none", heartCounts)
+
+  // Pluck Points (the user's ask, 2026-12-10; sheet/pluck.mjs), off at first: on for these checks. After her
+  // Level on its line, 0 to 5 with a − and a +, its one tip the user's words. Unlocked, what is set is her ceiling too;
+  // locked, + stops at the ceiling and − at 0, the GM held too (the user's pick); the setting off, it goes.
+  await forceSetting(p, page, 'self-care', true)
+  await forceSetting(p, page, 'self-care-award', true)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.pluck.value': 0 }), id)
+  const pluckRead = () => page.evaluate((id) => {
+    const el = document.querySelector('.pc-sheet .pc-head .pc-pluck')
+    const s = game.actors.get(id).system.pluck
+    return el
+      ? {
+          value: el.querySelector('.pc-pluck-value')?.textContent.trim(),
+          down: el.querySelector('.pc-pluck-step[data-step="-1"]')?.disabled ?? null,
+          up: el.querySelector('.pc-pluck-step[data-step="1"]')?.disabled ?? null,
+          lock: Boolean(el.querySelector('.pc-pluck-lock')),
+          tip: el.dataset.tooltipText ?? null,
+          label: el.querySelector('.pc-label')?.textContent.trim(),
+          // After her Level on the Pronouns and Level line (the user's pick, 2026-12-10), on that line's height.
+          afterLevel: (() => {
+            const level = document.querySelector('.pc-sheet .pc-head .pc-id-line > .pc-level-field')
+            if (!level || el.parentElement !== level.parentElement || level.nextElementSibling !== el) return false
+            const a = level.getBoundingClientRect()
+            const b = el.getBoundingClientRect()
+            return b.left >= a.right - 1 && b.top < a.bottom && b.bottom > a.top
+          })(),
+          stored: { value: s.value, max: s.max }
+        }
+      : null
+  }, id)
+  const pluckAt = (want) => until(page, ({ id, want }) => {
+    const el = document.querySelector('.pc-sheet .pc-head .pc-pluck')
+    const s = game.actors.get(id).system.pluck
+    return el && el.querySelector('.pc-pluck-value')?.textContent.trim() === String(want.value) && s.value === want.value && s.max === want.max ? true : null
+  }, { id, want }, { timeout: 8000 })
+  await pluckAt({ value: 0, max: 0 })
+  const fresh = await pluckRead()
+  const pluckTipWant = 'Ask GM about spending Pluck'
+  p.check(fresh?.value === '0' && fresh.down === true && fresh.up === false && !fresh.lock && fresh.tip === pluckTipWant && fresh.label === 'Pluck' && fresh.afterLevel,
+    'Pluck sits after her Level on its line, labelled Pluck, its tip the user\'s words; at 0, unlocked, − is off and + on', fresh)
+  const pluckStep = sign => sheet.locator(`.pc-pluck .pc-pluck-step[data-step="${sign}"]`).first().click()
+  let three = true
+  for (let n = 1; n <= 3; n++) {
+    await pluckStep(1)
+    three = three && Boolean(await pluckAt({ value: n, max: n }))
+  }
+  await pluckStep(-1)
+  const two = await pluckAt({ value: 2, max: 2 })
+  p.check(Boolean(three) && Boolean(two), 'unlocked, three presses of + set her Pluck to 3 and her ceiling with it, and − brings both to 2', await pluckRead())
+  await pluckStep(1)
+  await pluckAt({ value: 3, max: 3 })
+  // Locked: a lock beside the number, + off at her ceiling; − takes her down and + back up to it, no higher.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care-award', false))
+  const lockedTop = await until(page, () => document.querySelector('.pc-sheet .pc-pluck .pc-pluck-lock') ? true : null, null, { timeout: 8000 }).then(() => pluckRead())
+  await pluckStep(-1)
+  await pluckAt({ value: 2, max: 3 })
+  const lockedMid = await pluckRead()
+  await pluckStep(1)
+  await pluckAt({ value: 3, max: 3 })
+  p.check(lockedTop?.lock && lockedTop.up === true && lockedTop.down === false && lockedMid?.up === false && lockedMid.stored.max === 3,
+    'locked, a lock shows; at her ceiling + is off, − takes her to 2 with her ceiling kept, and + brings her back to 3', { lockedTop, lockedMid })
+  // The GM's crafted write past the ceiling is held at it (the user's pick: the ceiling holds the GM too).
+  const gmHeld = await page.evaluate(async (id) => {
     const a = game.actors.get(id)
-    const keys = heartKeys(a)
-    return { care: keys.filter(k => k.startsWith('care')).length, drawn: document.querySelectorAll('.pc-sheet .pc-heart-die').length, keys: keys.length, count: a.system.selfCare }
-  }, { id, diceTrack: systemScript('sheet/dice-track.mjs') }, { timeout: 8000 })
+    await a.update({ 'system.pluck.value': 5, 'system.pluck.max': 5 })
+    return { value: a.system.pluck.value, max: a.system.pluck.max }
+  }, id)
+  p.check(gmHeld.value === 3 && gmHeld.max === 3, "locked, the GM's write of 5 is held at her ceiling of 3", gmHeld)
+  // The Pluck Points setting off: no Pluck on her sheet, the GM's included; her Pluck is kept, and on again it is back.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
+  const pluckOff = await until(page, (id) => !document.querySelector('.pc-sheet .pc-pluck') && document.querySelector('.pc-sheet .pc-heart-dice') ? { value: game.actors.get(id).system.pluck.value } : null, id, { timeout: 8000 })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
-  const careBack = await until(page, () => {
-    const n = document.querySelectorAll('.pc-sheet .pc-heart-care .pc-heart-die').length
-    return n ? { careDrawn: n } : null
-  }, null, { timeout: 8000 })
-  p.check(Boolean(careOff) && careOff.care === 0 && careOff.drawn === careOff.keys && careOff.count === 3 && careBack?.careDrawn === 3,
-    'with the Self-Care Dice setting off her sheet has no Self-Care group and her pool none, her count kept; on again, they come back', { careOff, careBack })
+  const pluckBack = await until(page, () => document.querySelector('.pc-sheet .pc-pluck .pc-pluck-value')?.textContent.trim() === '3' || null, null, { timeout: 8000 })
+  p.check(pluckOff?.value === 3 && Boolean(pluckBack), 'with the Pluck Points setting off her sheet has no Pluck, hers kept; on again, it is back', { pluckOff, pluckBack })
 
   // Spent dice kept track of (the track-dice setting, on by default): a Gift Dice roll ticks a box for each
   // face of 4 to 6, a Heart Dice roll one for each die; Picnic heals by its roll, ticks those dice and eats a
@@ -169,8 +186,8 @@ try {
   await forceSetting(p, page, 'track-dice', true)
   await page.evaluate(async ({ id, off }) => {
     const a = game.actors.get(id)
-    // No Self-Care dice here (the count stays after the award goes off): a Rest gives back only Level dice, checked below.
-    await a.update({ ...off, 'system.selfCare': 0, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
+    // No Bonus Die here: a Rest gives back only Level dice, checked below.
+    await a.update({ ...off, 'system.extraDice.heart': false, 'system.level.value': 2, 'system.hp.max': 9, 'system.hp.value': 4 })
     // Her kit's own food would be eaten first (her list's order): only the probe's food is left to eat.
     const kitFood = a.items.filter(i => /\b(rations?|food|meals?|provisions?|snacks?)\b/i.test(i.name)).map(i => i.id)
     if (kitFood.length) await a.deleteEmbeddedDocuments('Item', kitFood)
@@ -255,20 +272,20 @@ try {
   }, { id, before: fullRestBefore }, { timeout: 10000 })
   p.check(Boolean(rest) && rest.hp === 9 && rest.spent === 0, 'Rest fills her Heart Points, gives every die back and eats a meal', rest)
 
-  // Her pool at its largest, ten dice (four Level, the Bonus Die, five Self-Care), all spent: a Rest gives
-  // back only the four Level dice and its card says the other six stay spent. With all ten in the head, the
-  // Virtues page still fits the sheet's opening size whole.
+  // Her pool at its largest, six dice (four Level, her Gift's extra one, the Bonus Die), all spent, and her
+  // Pluck under them (Pluck Points on since its checks above): a Rest gives back the five Level dice and its
+  // card says the Bonus Die stays spent. With all six and her Pluck in the head, the Virtues page still fits
+  // the sheet's opening size whole.
   await page.evaluate(async (id) => {
     await game.actors.get(id).update({
       'system.level.value': 4,
-      'system.giftChoice.value': 'kitchmag',
+      'system.giftChoice.value': 'healtouch',
       'system.extraDice.heart': true,
-      'system.selfCare': 5,
-      ...Object.fromEntries(['heart1', 'heart2', 'heart3', 'heart4', 'bonusHeart', 'care1', 'care2', 'care3', 'care4', 'care5'].map(k => [`system.heartDice.${k}`, true]))
+      ...Object.fromEntries(['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart', 'bonusHeart'].map(k => [`system.heartDice.${k}`, true]))
     })
   }, id)
-  await until(page, () => document.querySelectorAll('.pc-sheet .pc-heart-die').length === 10, null, { timeout: 8000 })
-  // With the count's row in the head, the Virtues page still fits the sheet's opening size whole. Measured
+  await until(page, () => document.querySelectorAll('.pc-sheet .pc-heart-die').length === 6 && document.querySelector('.pc-sheet .pc-head .pc-pluck'), null, { timeout: 8000 })
+  // With her Pluck in the head, the Virtues page still fits the sheet's opening size whole. Measured
   // with no chip on the line of states: the rolled Princess may carry more than her RESOLVE (her Virtues are
   // dice, her kit a table's), and the Encumbered chip that puts there is a line of its own, a case this check
   // is not about. So the encumbrance setting is off while it measures (no Weary changes: nothing is done when
@@ -298,7 +315,7 @@ try {
       }
     }
   }, id)
-  p.check(fitsWhole.client > 0 && (fitsWhole.height < fitsWhole.want || fitsWhole.scroll <= fitsWhole.client + 1), "with all ten Heart Dice in the head, the Virtues page fits the sheet's opening size without scrolling", fitsWhole)
+  p.check(fitsWhole.client > 0 && (fitsWhole.height < fitsWhole.want || fitsWhole.scroll <= fitsWhole.client + 1), "with all six Heart Dice and her Pluck in the head, the Virtues page fits the sheet's opening size without scrolling", fitsWhole)
   const restBefore = await markMessages(page)
   await sheet.locator('.pc-rest-buttons button[data-action="rest"]').first().click()
   await okButton.waitFor({ state: 'visible', timeout: scaled(10000) })
@@ -308,13 +325,13 @@ try {
     const card = game.messages.contents.find(x => !before.includes(x.id) && `${x.flavor}${x.content}`.includes('pc-chat-rest'))
     if (!card) return null
     return {
-      level: ['heart1', 'heart2', 'heart3', 'heart4'].every(k => !h[k]),
-      kept: ['bonusHeart', 'care1', 'care2', 'care3', 'care4', 'care5'].every(k => h[k]),
+      level: ['heart1', 'heart2', 'heart3', 'heart4', 'extraHeart'].every(k => !h[k]),
+      kept: h.bonusHeart === true,
       keptLine: card.getFlag('pumpkin-coach', 'card')?.data?.kept
     }
   }, { id, before: restBefore }, { timeout: 10000 })
-  p.check(Boolean(levelOnly) && levelOnly.level && levelOnly.kept && levelOnly.keptLine === 6, 'a Rest gives back only her Level Heart Dice; the Bonus and Self-Care dice stay spent, and the card says so', levelOnly)
-  await page.evaluate((id) => game.actors.get(id).update({ 'system.extraDice.heart': false, 'system.selfCare': 0, 'system.level.value': 2 }), id)
+  p.check(Boolean(levelOnly) && levelOnly.level && levelOnly.kept && levelOnly.keptLine === 1, "a Rest gives back only her Level Heart Dice, her Gift's extra among them; the Bonus Die stays spent, and the card says so", levelOnly)
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.extraDice.heart': false, 'system.giftChoice.value': 'kitchmag', 'system.level.value': 2 }), id)
 
   // Off: no ticks and no buttons.
   await page.evaluate(({ id, off }) => Promise.all([game.settings.set('pumpkin-coach', 'track-dice', false), game.actors.get(id).update(off)]), { id, off: DICE_OFF })
@@ -951,74 +968,87 @@ try {
   // held dice and the help below need a second one.
   const other = await p.pageAs(viewer.name)
 
-  // Self-Care Dice locked hold only the count (the user's ruling, 2026-12-09; docs/design.md, Heart Dice
-  // from three sources): on a throwaway at level 2 her player owns, the Bonus Die and the first Self-Care
-  // die spent, the second not, and a Level die spent, her player's sheet draws every box enabled and none
-  // greyed; a click unticks the spent Bonus Die and Self-Care die and ticks the fresh one, and the count
-  // stays locked. With the Self-Care Dice setting off, her spent Bonus Die is still hers to untick. She
-  // is deleted after.
-  await forceSetting(p, page, 'self-care-award', false)
+  // Pluck under the lock, on her player's sheet (the user's ask, 2026-12-10: the steps work for players
+  // even when locked, never past what was set while unlocked; docs/design.md, Pluck Points). On a throwaway
+  // at level 2 her player owns, Pluck 1 of a ceiling of 2, the Bonus Die and a Level die spent: her player's
+  // sheet draws every Heart Die enabled and her Pluck with its lock; + takes her to 2 and stops there, − takes
+  // her to 0 and stops there, a crafted write of 5 is held at 2, and a click unticks her spent Bonus Die. With
+  // the Pluck Points setting off, her player's sheet has no Pluck. She is deleted after.
+  // Both forced above, so put back as found at the end: written directly here.
+  await page.evaluate(async () => {
+    await game.settings.set('pumpkin-coach', 'self-care', true)
+    await game.settings.set('pumpkin-coach', 'self-care-award', false)
+  })
   const freeId = await page.evaluate(async (tag) => {
-    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} free`, type: 'character', system: { level: { value: 2 }, extraDice: { heart: true }, selfCare: 2, heartDice: { heart1: true, bonusHeart: true, care1: true } } }, { pcSilent: true })
+    const a = await CONFIG.Actor.documentClass.create({ name: `${tag} free`, type: 'character', system: { level: { value: 2 }, extraDice: { heart: true }, pluck: { value: 1, max: 2 }, heartDice: { heart1: true, bonusHeart: true } } }, { pcSilent: true })
     return a?.id ?? null
   }, PROBE_TAG)
   if (freeId) {
     p.cleanup(() => deleteWithCards(page, freeId))
     await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 3 }), { id: freeId, user: viewer.id })
-    // Her head's Heart Dice as her player's client draws them.
+    // Her head as her player's client draws it.
     const freeView = () => other.evaluate((id) => {
       const el = document.querySelector(`.pc-sheet[id*="${id}"]`)
       if (!el) return null
       const boxes = [...el.querySelectorAll('.pc-head input[name^="system.heartDice."]')]
-      const count = el.querySelector('input[name="system.selfCare"]')
+      const pluck = el.querySelector('.pc-head .pc-pluck')
       return {
         boxes: boxes.length,
         disabled: boxes.filter(i => i.disabled).length,
         // Every die says what a click does (dieAvailable/dieSpent, 2026-12-10); none says it is held or locked.
         tipped: boxes.filter(i => !['dieAvailable', 'dieSpent'].includes(i.closest('label')?.dataset.pcTip)).length,
-        countLocked: count ? count.readOnly || count.disabled : null
+        pluck: pluck
+          ? {
+              value: pluck.querySelector('.pc-pluck-value')?.textContent.trim(),
+              lock: Boolean(pluck.querySelector('.pc-pluck-lock')),
+              down: pluck.querySelector('.pc-pluck-step[data-step="-1"]')?.disabled ?? null,
+              up: pluck.querySelector('.pc-pluck-step[data-step="1"]')?.disabled ?? null
+            }
+          : null
       }
     }, freeId)
-    const stored = () => page.evaluate((id) => {
-      const h = game.actors.get(id)._source.system.heartDice
-      return { bonus: h.bonusHeart, care1: h.care1, care2: h.care2 }
-    }, freeId)
+    const storedPluck = () => page.evaluate((id) => ({ ...game.actors.get(id)._source.system.pluck }), freeId)
+    const freePluckAt = (want) => until(other, ({ id, want }) => {
+      const el = document.querySelector(`.pc-sheet[id*="${id}"] .pc-pluck .pc-pluck-value`)
+      const s = game.actors.get(id).system.pluck
+      return el?.textContent.trim() === String(want.value) && s.value === want.value && s.max === want.max ? true : null
+    }, { id: freeId, want }, { timeout: 8000 })
     await until(other, (id) => game.actors.get(id)?.isOwner || null, freeId, { timeout: 10000 })
     await other.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), freeId)
     const freeSheet = other.locator(`.pc-sheet[id*="${freeId}"]`)
     await freeSheet.waitFor({ state: 'visible', timeout: scaled(15000) })
-    const lockedView = await until(other, (id) => document.querySelectorAll(`.pc-sheet[id*="${id}"] .pc-head input[name^="system.heartDice."]`).length === 5 || null, freeId, { timeout: 10000 }) && await freeView()
-    p.check(lockedView?.boxes === 5 && lockedView.disabled === 0 && lockedView.tipped === 0 && lockedView.countLocked === true,
-      "Self-Care Dice locked, her player's sheet locks the count but draws every Heart Die enabled, spent or not, none greyed or tipped", lockedView)
-    const clickDie = (k) => freeSheet.locator(`.pc-head label:has(input[name="system.heartDice.${k}"])`).first().click({ force: true, timeout: scaled(5000) })
-    await clickDie('bonusHeart')
-    await until(page, (id) => game.actors.get(id)._source.system.heartDice.bonusHeart === false || null, freeId, { timeout: 8000 })
-    await clickDie('care1')
-    await until(page, (id) => game.actors.get(id)._source.system.heartDice.care1 === false || null, freeId, { timeout: 8000 })
-    await clickDie('care2')
-    await until(page, (id) => game.actors.get(id)._source.system.heartDice.care2 === true || null, freeId, { timeout: 8000 })
-    const clicked = await stored()
-    p.check(clicked.bonus === false && clicked.care1 === false && clicked.care2 === true,
-      'locked, her player unticks her spent Bonus and Self-Care dice and ticks a fresh one by clicking them', clicked)
-    // The Self-Care Dice setting off: her player's sheet redraws with no Self-Care group, the Bonus Die free.
-    await page.evaluate((id) => game.actors.get(id).update({ 'system.heartDice.bonusHeart': true }), freeId)
+    const lockedView = await until(other, (id) => document.querySelectorAll(`.pc-sheet[id*="${id}"] .pc-head input[name^="system.heartDice."]`).length === 3 || null, freeId, { timeout: 10000 }) && await freeView()
+    p.check(lockedView?.boxes === 3 && lockedView.disabled === 0 && lockedView.tipped === 0 && lockedView.pluck?.value === '1' && lockedView.pluck.lock &&
+      lockedView.pluck.down === false && lockedView.pluck.up === false,
+    "Pluck Points locked, her player's sheet draws every Heart Die enabled, none tipped as held, and her Pluck with its lock, both steps on", lockedView)
+    const freeStep = sign => freeSheet.locator(`.pc-pluck .pc-pluck-step[data-step="${sign}"]`).first().click({ timeout: scaled(5000) })
+    await freeStep(1)
+    const atTop = await freePluckAt({ value: 2, max: 2 }) && await freeView()
+    await freeStep(-1)
+    await freePluckAt({ value: 1, max: 2 })
+    await freeStep(-1)
+    const atBottom = await freePluckAt({ value: 0, max: 2 }) && await freeView()
+    p.check(atTop?.pluck?.up === true && atTop.pluck.down === false && atBottom?.pluck?.down === true && atBottom.pluck.up === false,
+      'locked, her player raises her Pluck to her ceiling of 2, where + stops, and lowers it to 0, where − stops, her ceiling kept', { atTop, atBottom })
+    // A crafted write from her player's client past the ceiling is held at it, the ceiling not raised.
+    await other.evaluate((id) => game.actors.get(id).update({ 'system.pluck.value': 5, 'system.pluck.max': 5 }), freeId)
+    const crafted = await until(page, (id) => game.actors.get(id)._source.system.pluck.value === 2 || null, freeId, { timeout: 8000 }) && await storedPluck()
+    p.check(crafted?.value === 2 && crafted.max === 2, "locked, her player's crafted write of 5 is held at her ceiling of 2", crafted)
+    // Every Heart Die is hers to tick and untick: a click unticks her spent Bonus Die.
+    await freeSheet.locator('.pc-head label:has(input[name="system.heartDice.bonusHeart"])').first().click({ force: true, timeout: scaled(5000) })
+    const unticked = await until(page, (id) => game.actors.get(id)._source.system.heartDice.bonusHeart === false || null, freeId, { timeout: 8000 })
+    p.check(Boolean(unticked), 'her player unticks her spent Bonus Die by clicking it', unticked)
+    // The Pluck Points setting off: her player's sheet redraws with no Pluck.
     await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
     const offView = await until(other, (id) => {
       const el = document.querySelector(`.pc-sheet[id*="${id}"]`)
-      const bonus = el?.querySelector('.pc-head input[name="system.heartDice.bonusHeart"]')
-      return el && !el.querySelector('.pc-heart-care') && bonus?.checked ? { bonusDisabled: bonus.disabled, tipped: bonus.closest('label')?.dataset.pcTip !== 'dieSpent' } : null
+      return el && el.querySelector('.pc-heart-dice') && !el.querySelector('.pc-pluck') ? true : null
     }, freeId, { timeout: 10000 })
-    if (offView) {
-      await clickDie('bonusHeart')
-      await until(page, (id) => game.actors.get(id)._source.system.heartDice.bonusHeart === false || null, freeId, { timeout: 8000 })
-    }
-    const offBonus = (await stored()).bonus
     await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
-    p.check(Boolean(offView) && !offView.bonusDisabled && !offView.tipped && offBonus === false,
-      'with the Self-Care Dice setting off, her player still unticks her spent Bonus Die by clicking it', { offView, offBonus })
+    p.check(Boolean(offView), "with the Pluck Points setting off, her player's sheet has no Pluck", offView)
     await other.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), freeId)
     await deleteWithCards(page, freeId)
-  } else p.check(false, 'a throwaway Princess for the Heart Dice under the lock', { freeId })
+  } else p.check(false, 'a throwaway Princess for Pluck under the lock', { freeId })
 
   // Heart Dice help (heart-help-card.mjs) on throwaways: A (WITS 10) fails a test on a forced 15; as GM,
   // B adds a Heart Die (a forced 3): its own card, B's die ticked, A's card posted again after it (the old
@@ -1173,32 +1203,29 @@ try {
   const byD = seen ? await helpWith(other, relayed, helpD) : null
   const onGM = byD ? await cardState(page, byD, ids) : null
   p.check(seen && byD && onGM?.helps === 1 && onGM.now, "a player's Heart Die on a test the GM rolled is put on a new card by the GM's client, the old one deleted", { seen, byD, onGM })
-  // Self-Care Dice off (the user's bug, 2026-12-10): the button is drawn whatever dice are left, so the
-  // setting never hides it. The player's C and D have only Self-Care dice left, which the setting takes
-  // out of the pool: the card still offers the button, and a click says nobody has a die to help with.
-  const noCare = await page.evaluate(async ({ c, d }) => {
+  // The button is drawn whatever dice are left (the user's bug, 2026-12-10). The player's C and D have every
+  // Heart Die spent: the card still offers the button, and a click says nobody has a die to help with.
+  const spentOut = await page.evaluate(async ({ c, d }) => {
     const spendAll = id => {
       const a = game.actors.get(id)
-      return a.update({ 'system.heartDice': Object.fromEntries(Object.keys(a._source.system.heartDice ?? {}).map(k => [k, !k.startsWith('care')])), 'system.selfCare': 2 }, { pcSilent: true })
+      return a.update({ 'system.heartDice': Object.fromEntries(Object.keys(a._source.system.heartDice ?? {}).map(k => [k, true])) }, { pcSilent: true })
     }
     await spendAll(c)
     await spendAll(d)
-    await game.settings.set('pumpkin-coach', 'self-care', false)
-    return game.settings.get('pumpkin-coach', 'self-care')
+    return [c, d].every(id => Object.values(game.actors.get(id).system.heartDice).every(Boolean))
   }, { c: helpC, d: helpD })
-  const careless = noCare === false ? await testOn(0.27) : null
-  const carelessSeen = careless ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-virtue`) ? true : null, careless, { timeout: 10000 }) : null
-  const carelessButton = carelessSeen ? await other.evaluate((id) => Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`)), careless) : null
-  let carelessNote = null
-  if (carelessButton) {
+  const dry = spentOut ? await testOn(0.27) : null
+  const drySeen = dry ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-virtue`) ? true : null, dry, { timeout: 10000 }) : null
+  const dryButton = drySeen ? await other.evaluate((id) => Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`)), dry) : null
+  let dryNote = null
+  if (dryButton) {
     await other.evaluate(() => { globalThis.__pcHelpNotes = []; const warn = ui.notifications.warn.bind(ui.notifications); ui.notifications.warn = (m, o) => { globalThis.__pcHelpNotes.push(o?.localize ? game.i18n.localize(m) : m); return warn(m, o) } })
-    await other.locator(`.chat-log [data-message-id="${careless}"] [data-pc-heart-help]`).first().click()
-    carelessNote = await until(other, () => (globalThis.__pcHelpNotes?.length ? { notes: globalThis.__pcHelpNotes, asked: Boolean(document.querySelector('.application.pc-heart-help-dialog')) } : null), null, { timeout: 8000 }).catch(() => null)
+    await other.locator(`.chat-log [data-message-id="${dry}"] [data-pc-heart-help]`).first().click()
+    dryNote = await until(other, () => (globalThis.__pcHelpNotes?.length ? { notes: globalThis.__pcHelpNotes, asked: Boolean(document.querySelector('.application.pc-heart-help-dialog')) } : null), null, { timeout: 8000 }).catch(() => null)
   }
   const wantNone = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.HeartHelp.NoneLeft'))
-  p.check(noCare === false && carelessButton === true && carelessNote?.notes?.includes(wantNone) && !carelessNote.asked,
-    'with Self-Care Dice off, a failed test still offers Use Heart Die to help! to a player whose Princesses hold only Self-Care dice; the click says none has a die left and asks nothing', { noCare, carelessButton, carelessNote })
-  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
+  p.check(spentOut && dryButton === true && dryNote?.notes?.includes(wantNone) && !dryNote.asked,
+    'a failed test still offers Use Heart Die to help! to a player whose Princesses have spent every Heart Die; the click says none has a die left and asks nothing', { spentOut, dryButton, dryNote })
 } catch (err) {
   await p.threw(err)
 }

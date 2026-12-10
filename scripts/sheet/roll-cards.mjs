@@ -412,10 +412,9 @@ const viewOf = (name, data, i18n) => {
       lines: [
         F('PUMPKINCOACH.Rest.Hp', { hp: data.hp, max: data.max, healed: data.healed ?? 0 }),
         F('PUMPKINCOACH.Rest.Dice', { heart: P('PUMPKINCOACH.Rest.HeartBack', data.heart ?? 0), gift: P('PUMPKINCOACH.Rest.GiftBack', data.gift ?? 0) }),
-        // Her Bonus Die and Self-Care dice that were spent stay spent (the maintainer's ruling, 2026-12-04);
-        // a world without Self-Care Dice (`care` false) names only the Bonus Die (Foundry review #8). A card
-        // from before keeps no `care`, and says both.
-        ...(data.kept > 0 ? [data.care === false ? P('PUMPKINCOACH.Rest.HeartKeptBonus', data.kept) : P('PUMPKINCOACH.Rest.HeartKept', data.kept)] : []),
+        // Her Bonus Die, spent, stays spent (the maintainer's ruling, 2026-12-04). A card from the days of
+        // Self-Care dice reads the same: they are no longer Heart Dice (docs/design.md, Pluck Points).
+        ...(data.kept > 0 ? [P('PUMPKINCOACH.Rest.HeartKeptBonus', data.kept)] : []),
         mealLine(data.meal, i18n),
         ...(data.ailments ? [L('PUMPKINCOACH.Rest.AilmentsEnded')] : []),
         ...woundsEndedLine(data.woundsEnded, i18n),
@@ -522,10 +521,11 @@ const viewOf = (name, data, i18n) => {
     }
     // A level-up (sheet/level-up.mjs): a raise says so and opens her sheet; a level done tells its steps.
     case 'level-up': return levelUpView(data, i18n)
-    // The GM's Self-Care award turned on or off (dashboard/party.mjs toggleSelfCare).
+    // Pluck Points unlocked or locked (dashboard/party.mjs togglePluck). The id is the Self-Care Dice
+    // card's it replaced, so such a card in the log reads in Pluck's words.
     case 'self-care': return data.on
-      ? { title: L('PUMPKINCOACH.SelfCare.CardOnTitle'), text: L('PUMPKINCOACH.SelfCare.CardOnText') }
-      : { title: L('PUMPKINCOACH.SelfCare.CardOffTitle'), text: L('PUMPKINCOACH.SelfCare.CardOffText') }
+      ? { title: L('PUMPKINCOACH.Pluck.CardOnTitle'), text: L('PUMPKINCOACH.Pluck.CardOnText') }
+      : { title: L('PUMPKINCOACH.Pluck.CardOffTitle'), text: L('PUMPKINCOACH.Pluck.CardOffText') }
     case 'chargen-card': return {
       title: F(data.title === 'mode' ? 'PUMPKINCOACH.Chargen.ModeCardTitle' : 'PUMPKINCOACH.Chargen.CardTitle', { name: data.name ?? '' }),
       steps: (Array.isArray(data.steps) ? data.steps : []).map(s => stepLine(s, i18n)),

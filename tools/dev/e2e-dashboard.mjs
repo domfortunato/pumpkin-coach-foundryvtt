@@ -21,8 +21,9 @@
 // the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted, and
 // a combat shown in the tracker opens its list on an In combat fold, kept live, whose rows tick with
 // their twins and are hit once; the dashboard switch off closes it and takes its button. Popped out (core's detach), Give back spent
-// dice asks in the dashboard's own browser window, and a page turn titles that window. The Self-Care award reaches every Princess: the
-// others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
+// dice asks in the dashboard's own browser window, and a page turn titles that window. Pluck Points: the lock, its unlock resetting
+// every Princess, the Party table's Pluck column, the ceiling holding the GM; the unlock reaches every Princess, so the others' Pluck
+// is put back when the probe ends. Counts and keys only: no row of a table is printed.
 import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
@@ -216,90 +217,111 @@ try {
   const cleared = await until(page, (ids) => ids.every(id => !game.actors.get(id).system.ailments?.woozy), ids, { timeout: 10000 })
   p.check(cleared, 'Clear takes it off again, without asking')
 
-  // Self-Care Dice are off at first (the user's ruling, 2026-12-07): on for the checks of them below.
-  await forceSetting(p, page, 'self-care', true)
-  // A spent die each, then Give back spent dice.
-  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true, 'system.selfCare': 1, 'system.heartDice.care1': true }))), ids)
+  // A spent die each, then Give back spent dice: her Level and Bonus Heart Dice and her Gift Dice come back.
+  await page.evaluate((ids) => Promise.all(ids.map(id => game.actors.get(id).update({ 'system.heartDice.heart1': true, 'system.giftDice.gift1': true }))), ids)
   await win.locator('#pc-party-bulk-restoreDice').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
   const restored = await until(page, (ids) => ids.every(id => {
     const s = game.actors.get(id).system
     return !s.heartDice.heart1 && !s.giftDice.gift1
   }), ids, { timeout: 10000 })
-  const careKept = await page.evaluate((ids) => ids.every(id => game.actors.get(id).system.heartDice.care1), ids)
-  p.check(restored && careKept, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die but the Self-Care ones', { restored, careKept })
+  p.check(restored, 'Give back spent dice, asked once, unticks every spent Heart Die and Gift Die', restored)
 
-  // The Self-Care award (the maintainer's ruling, 2026-12-04): on, asked once, sets every Princess's
-  // Self-Care Heart Dice back to 0, spent or not, and tells the table; off locks them and says so.
-  // The award reaches every Princess in the world, not only the probe's: each other one's Self-Care
-  // count and marks are kept first and written back (silently, as the award writes them) when the
-  // probe ends, the award's own state is put back as it was found, and its two cards go.
+  // Pluck Points (the user's ask, 2026-12-10; sheet/pluck.mjs), off at first: on for the checks of them below.
+  // The lock, on, asked once, sets every Princess's Pluck and ceiling back to 0 and tells the table; off locks
+  // it and says so. The Party table's Pluck column shows her Pluck of her ceiling, "2/3". The unlock reaches
+  // every Princess in the world, not only the probe's: each other one's Pluck is kept first and written back
+  // (silently, as the unlock writes it, through the lock as the unlock does) when the probe ends, the lock's
+  // own state is put back as it was found, and its two cards go.
+  await forceSetting(p, page, 'self-care', true)
   await forceSetting(p, page, 'self-care-award', false)
-  // Only the Self-Care boxes (system-fields.mjs CARE_HEART): the rest of her Heart Dice may be spent meanwhile.
-  const careKeys = await page.evaluate(async ({ ids, fieldsJs }) => {
-    const { CARE_HEART } = await import(fieldsJs)
-    return game.actors.filter(a => a.type === 'character' && !ids.includes(a.id)).map(a => {
-      const s = a._source.system
-      const keys = { 'system.selfCare': s.selfCare }
-      for (const k of CARE_HEART) keys[`system.heartDice.${k}`] = s.heartDice?.[k]
-      return { _id: a.id, ...Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)) }
-    })
-  }, { ids, fieldsJs: systemScript('system-fields.mjs') })
+  const pluckKept = await page.evaluate((ids) => game.actors.filter(a => a.type === 'character' && !ids.includes(a.id))
+    .map(a => ({ _id: a.id, 'system.pluck.value': a._source.system.pluck?.value ?? 0, 'system.pluck.max': a._source.system.pluck?.max ?? 0 })), ids)
   p.cleanup(() => page.evaluate(async (kept) => {
     const back = kept.filter(k => game.actors.get(k._id))
-    if (back.length) await foundry.documents.Actor.updateDocuments(back, { pcSilent: true })
-  }, careKeys))
-  const awardSince = await page.evaluate(() => Date.now())
+    if (back.length) await foundry.documents.Actor.updateDocuments(back, { pcSilent: true, pcPluckReset: true })
+  }, pluckKept))
+  const lockSince = await page.evaluate(() => Date.now())
   p.cleanup(() => page.evaluate(async (since) => {
     const cards = game.messages.filter(m => m.timestamp >= since && (m.getFlag('pumpkin-coach', 'card')?.name === 'self-care' || String(m.content).includes('pc-chat-self-care'))).map(m => m.id)
     if (cards.length) await foundry.documents.ChatMessage.deleteDocuments(cards)
-  }, awardSince))
-  await win.locator('#pc-party-self-care[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
-  // The toggle's words (the user's, 2026-12-05): "Self-Care Dice: Locked" with a lock, "Unlocked" with it open.
-  const careLabel = () => page.evaluate(() => {
-    const b = document.querySelector('#pc-party-self-care')
+  }, lockSince))
+  // Pluck 2 of a ceiling of 3 for each of the probe's, written through the lock as the unlock's reset is.
+  await page.evaluate((ids) => foundry.documents.Actor.updateDocuments(ids.map(_id => ({ _id, 'system.pluck.value': 2, 'system.pluck.max': 3 })), { pcSilent: true, pcPluckReset: true }), ids)
+  await win.locator('#pc-party-pluck[aria-pressed="false"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const pluckColumn = () => page.evaluate((ids) => {
+    const head = [...document.querySelectorAll('.pc-dashboard .pc-party thead th')].find(th => th.querySelector('i.fa-clover'))
+    const heads = [...document.querySelectorAll('.pc-dashboard .pc-party thead th')]
+    const cells = ids.map(id => document.querySelector(`.pc-dashboard .pc-party tr[data-actor-id="${id}"] td[data-col="pluck"]`)?.textContent.trim() ?? null)
+    return { head: Boolean(head), tip: head?.dataset.tooltipText ?? null, afterHeart: Boolean(head?.previousElementSibling?.querySelector('i.fa-heart')), at: heads.indexOf(head), cells }
+  }, ids)
+  const column = await until(page, async (ids) => ids.every(id => document.querySelector(`.pc-dashboard .pc-party tr[data-actor-id="${id}"] td[data-col="pluck"]`)?.textContent.trim() === '2/3') || null, ids, { timeout: 10000 }).then(() => pluckColumn())
+  const columnTip = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PluckTip'))
+  p.check(column.head && column.afterHeart && column.tip === columnTip && column.cells.every(c => c === '2/3'),
+    "the Party table's Pluck column, after the Heart Dice's, shows each Princess's Pluck of her ceiling, its tip what the two numbers are", column)
+  // The toggle's words: "Pluck Points: Locked" with a lock, "Unlocked" with it open.
+  const lockLabel = () => page.evaluate(() => {
+    const b = document.querySelector('#pc-party-pluck')
     return { text: b?.textContent.trim(), open: Boolean(b?.querySelector('i.fa-lock-open')), shut: Boolean(b?.querySelector('i.fa-lock')), tip: b?.dataset.tooltipText, hints: b?.parentElement.querySelectorAll('.pc-hint').length }
   })
-  const lockedLabel = await careLabel()
-  const lockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOff'))
+  const lockedLabel = await lockLabel()
+  const lockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Pluck.LabelOff'))
   // What it does is its tooltip, as the Party page's other buttons have (the user's ask, 2026-12-09), shown on hover, upright.
-  const tipsWant = await page.evaluate(() => ({ off: game.i18n.localize('PUMPKINCOACH.SelfCare.TipOff'), on: game.i18n.localize('PUMPKINCOACH.SelfCare.TipOn') }))
-  await win.locator('#pc-party-self-care').hover()
-  const careShown = await until(page, (want) => {
+  const tipsWant = await page.evaluate(() => ({ off: game.i18n.localize('PUMPKINCOACH.Pluck.TipOff'), on: game.i18n.localize('PUMPKINCOACH.Pluck.TipOn') }))
+  await win.locator('#pc-party-pluck').hover()
+  const lockShown = await until(page, (want) => {
     const tip = game.tooltip?.tooltip
     if (!tip?.classList.contains('active') || tip.textContent.trim() !== want) return null
     return { text: tip.textContent.trim(), italic: [tip, ...tip.querySelectorAll('*')].some(el => getComputedStyle(el).fontStyle === 'italic') }
   }, tipsWant.off, { timeout: 10000 }).catch(() => null)
   await page.mouse.move(0, 0)
-  p.check(lockedLabel.tip === tipsWant.off && lockedLabel.hints === 0 && careShown && !careShown.italic,
-    'Locked, the Self-Care toggle says what it does as its tooltip, shown on hover, upright, with no line of words beside it', { tip: lockedLabel.tip, hints: lockedLabel.hints, careShown })
-  const awardBefore = await markMessages(page)
-  await win.locator('#pc-party-self-care').click()
+  p.check(lockedLabel.tip === tipsWant.off && lockedLabel.hints === 0 && lockShown && !lockShown.italic,
+    'Locked, the Pluck Points toggle says what it does as its tooltip, shown on hover, upright, with no line of words beside it', { tip: lockedLabel.tip, hints: lockedLabel.hints, lockShown })
+  const unlockBefore = await markMessages(page)
+  await win.locator('#pc-party-pluck').click()
   await page.locator('.application.pc-dialog button[data-action="yes"]').last().click()
-  const awarded = await until(page, ({ ids, before }) => {
+  const unlocked = await until(page, ({ ids, before }) => {
     if (!game.settings.get('pumpkin-coach', 'self-care-award')) return null
-    const reset = ids.every(id => { const s = game.actors.get(id).system; return s.selfCare === 0 && !s.heartDice.care1 })
+    const reset = ids.every(id => { const s = game.actors.get(id).system; return s.pluck.value === 0 && s.pluck.max === 0 })
     const card = game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care'))
-    return reset && card ? { reset, card } : null
-  }, { ids, before: awardBefore }, { timeout: 10000 })
-  p.check(Boolean(awarded), "Self-Care Dice unlocked, asked once, set every Princess's Self-Care dice back to 0 and post their card", awarded)
-  await win.locator('#pc-party-self-care[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
-  const unlockedLabel = await careLabel()
-  const unlockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.SelfCare.LabelOn'))
+    const cells = ids.map(id => document.querySelector(`.pc-dashboard .pc-party tr[data-actor-id="${id}"] td[data-col="pluck"]`)?.textContent.trim())
+    return reset && card && cells.every(c => c === '0/0') ? { reset, card, cells } : null
+  }, { ids, before: unlockBefore }, { timeout: 10000 })
+  p.check(Boolean(unlocked), "Pluck Points unlocked, asked once, set every Princess's Pluck and ceiling back to 0, the column with them, and post their card", unlocked)
+  await win.locator('#pc-party-pluck[aria-pressed="true"]').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const unlockedLabel = await lockLabel()
+  const unlockedWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Pluck.LabelOn'))
   p.check(lockedLabel.text === lockedWant && lockedLabel.shut && !lockedLabel.open && unlockedLabel.text === unlockedWant && unlockedLabel.open,
-    'the toggle reads Self-Care Dice: Locked with a lock, and Unlocked with the lock open', { lockedLabel, unlockedLabel })
+    'the toggle reads Pluck Points: Locked with a lock, and Unlocked with the lock open', { lockedLabel, unlockedLabel })
   p.check(unlockedLabel.tip === tipsWant.on, 'Unlocked, its tooltip says what Unlocked does', unlockedLabel.tip)
+  // Unlocked, what is set is her ceiling too: the column shows the two alike.
+  await page.evaluate((id) => game.actors.get(id).update({ 'system.pluck.value': 4 }), ids[0])
+  const setOpen = await until(page, (id) => document.querySelector(`.pc-dashboard .pc-party tr[data-actor-id="${id}"] td[data-col="pluck"]`)?.textContent.trim() === '4/4' || null, ids[0], { timeout: 10000 })
+  p.check(setOpen, 'unlocked, a Pluck of 4 set makes her ceiling 4 too, and the column shows 4/4', setOpen)
   const offBefore = await markMessages(page)
-  await win.locator('#pc-party-self-care').click()
+  await win.locator('#pc-party-pluck').click()
   const ended = await until(page, (before) => !game.settings.get('pumpkin-coach', 'self-care-award') &&
     game.messages.contents.some(m => !before.includes(m.id) && String(m.content).includes('pc-chat-self-care')), offBefore, { timeout: 10000 })
-  p.check(ended, 'Self-Care Dice locked, with no question, post their card', ended)
-  // The Self-Care Dice setting off takes the toggle off the Party page; on again, it is back.
-  await forceSetting(p, page, 'self-care', false)
-  const toggleGone = await until(page, () => !document.querySelector('#pc-party-self-care') && Boolean(document.querySelector('.pc-dashboard')), null, { timeout: 10000 })
+  p.check(ended, 'Pluck Points locked, with no question, post their card', ended)
+  // Locked, the GM's write goes no higher than her ceiling (the user's pick), and down it goes.
+  const heldGM = await page.evaluate(async (id) => {
+    const a = game.actors.get(id)
+    await a.update({ 'system.pluck.value': 5, 'system.pluck.max': 5 })
+    const up = { value: a.system.pluck.value, max: a.system.pluck.max }
+    await a.update({ 'system.pluck.value': 1 })
+    return { up, down: { value: a.system.pluck.value, max: a.system.pluck.max } }
+  }, ids[0])
+  const heldCell = await until(page, (id) => document.querySelector(`.pc-dashboard .pc-party tr[data-actor-id="${id}"] td[data-col="pluck"]`)?.textContent.trim() === '1/4' || null, ids[0], { timeout: 10000 })
+  p.check(heldGM.up.value === 4 && heldGM.up.max === 4 && heldGM.down.value === 1 && heldGM.down.max === 4 && heldCell,
+    "locked, the GM's write of 5 is held at her ceiling of 4, and a lower one lands; the column shows 1/4", { heldGM, heldCell })
+  // The Pluck Points setting off takes the toggle and the column off the Party page; on again, they are back.
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
+  const pluckGone = await until(page, () => !document.querySelector('#pc-party-pluck') && !document.querySelector('.pc-dashboard .pc-party [data-col="pluck"]') &&
+    ![...document.querySelectorAll('.pc-dashboard .pc-party thead th')].some(th => th.querySelector('i.fa-clover')) && Boolean(document.querySelector('.pc-dashboard')), null, { timeout: 10000 })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
-  await win.locator('#pc-party-self-care').waitFor({ state: 'visible', timeout: scaled(10000) })
-  p.check(toggleGone, 'with the Self-Care Dice setting off the Party page has no Self-Care toggle, and on again it is back', toggleGone)
+  await win.locator('#pc-party-pluck').waitFor({ state: 'visible', timeout: scaled(10000) })
+  const pluckBack = await until(page, () => Boolean(document.querySelector('.pc-dashboard .pc-party [data-col="pluck"]')) || null, null, { timeout: 10000 })
+  p.check(pluckGone && pluckBack, 'with the Pluck Points setting off the Party page has neither the toggle nor the Pluck column, and on again they are back', { pluckGone, pluckBack })
 
   // The marching order, and a note.
   const moved = await page.evaluate(async ({ app, ids }) => {
@@ -1369,7 +1391,7 @@ try {
   // window of its own (window.open; Playwright sees it as a popup of this page, its viewport the size
   // window.open asked for). The Party page's Give back spent dice asks there: its question is opened
   // in the dashboard's own window (host-window.mjs dialogBesideOf, the window's id as the dialog's
-  // render option), and it gives back her spent Level, Bonus and Gift dice but not the Self-Care ones.
+  // render option), and it gives back her spent Level, Bonus and Gift dice.
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
   await win.waitFor({ state: 'visible', timeout: scaled(15000) })
   const tablesTabAfter = await page.evaluate(async (app) => (await import(app)).currentDashboard()?.tabGroups.tables ?? null, app)
@@ -1378,9 +1400,7 @@ try {
     'system.extraDice.heart': true,
     'system.heartDice.heart1': true,
     'system.heartDice.bonusHeart': true,
-    'system.giftDice.gift1': true,
-    'system.selfCare': 1,
-    'system.heartDice.care1': true
+    'system.giftDice.gift1': true
   }))), ids)
   // The Party part redraws for the change, debounced: the rows are ticked once it has.
   await page.waitForTimeout(scaled(600))
@@ -1433,14 +1453,10 @@ try {
       const s = game.actors.get(id).system
       return !s.heartDice.heart1 && !s.heartDice.bonusHeart && !s.giftDice.gift1
     }), ids, { timeout: 10000 })
-    const care = await page.evaluate((ids) => ids.every(id => {
-      const s = game.actors.get(id).system
-      return s.heartDice.care1 === true && s.selfCare === 1
-    }), ids)
-    givenBack = { stray, asked, back: Boolean(back), care, after: (await page.evaluate(asking, app))?.n ?? 0 }
+    givenBack = { stray, asked, back: Boolean(back), after: (await page.evaluate(asking, app))?.n ?? 0 }
   }
-  const givenOk = givenBack.asked?.n === 1 && givenBack.asked.beside && givenBack.asked.there && givenBack.back && givenBack.care && givenBack.after === 0
-  p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice but not the Self-Care ones", givenBack)
+  const givenOk = givenBack.asked?.n === 1 && givenBack.asked.beside && givenBack.asked.there && givenBack.back && givenBack.after === 0
+  p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice", givenBack)
   if (popup && !givenOk) await p.shot(popup, 'popped-out')
   p.check(poppedOut?.theme === 'dragon' && Boolean(givenBack.asked?.green), 'popped out, the dashboard still wears its theme, Green, and so does its question there', { theme: poppedOut?.theme ?? null, asked: givenBack.asked ?? null })
   // Popped out, a page turn titles that browser window as well as the title bar (core titled it as it left).

@@ -99,8 +99,7 @@ change and the content policy, which every note here assumes ("see Content polic
     already held a typed 9 to 4 when the guard reads the submit, so the guard compares the box's
     typed value: at 4, a 9 typed writes nothing and the box is drawn back. The model does not
     refuse it: whoever owns an NPC may already write every other number on its sheet. Lowered, the
-    ticks of the boxes past it go with it, as her Self-Care dice's do, so a die given again later
-    comes unspent.
+    ticks of the boxes past it go with it, so a die given again later comes unspent.
   - **No Rest.** A spent die is given back by unticking its box, by the GM or the NPC's owner.
     Sapped is her rule (a 3 used up too, on their dice and their things' own; a Magic Mishap that
     saps ticks it; only a hand unticks it). A thing's own dice come back by its Recharge, as hers.
@@ -479,8 +478,9 @@ change and the content policy, which every note here assumes ("see Content polic
   toggled editor beside its label as Pronouns has, two lines at most at rest, a click on the text
   opening it (`open`), not for a Limited viewer; the head kept its height by moving the Heart Dice
   hint into their title's tooltip (`heartDice`), and the Heart Dice are the title and a short Roll
-  button (its full name its accessible label) over the dice in their three groups (Heart Dice from
-  three sources, below); **a foot on every page**
+  button (its full name its accessible label) over the dice in their two groups (Heart Dice from
+  two sources, below); her Pluck follows her Level on its line while the world plays with it (Pluck Points, below);
+  **a foot on every page**
   (`footer.hbs`, a part after the pages; the user's ask, 2026-12-01) with the Theme select, **the
   module's notice** (the user's words, 11px so the foot stays one 40px row; it matches the books'
   own notice wording, so its matches are in `book-check.allow` with the user's say-so, 2026-12-01),
@@ -537,9 +537,9 @@ change and the content policy, which every note here assumes ("see Content polic
   **d4s**, the count dialog offering the unspent dice, a card of its own). **Heart Dice are d4s**:
   the core book's rule on page 43, its quick reference and its character sheet all say so; round
   7 (2026-12-01) wrongly made them d6s from the user's wish for six-sided dice with hearts, and
-  the user corrected it the same day. **The Heart Dice are one pool from three sources** since 2026-12-04 (the
-  entry Heart Dice from three sources, below), which replaced the GM's free Heart Dice option (a
-  count of 1 to 5 set once a session) and its New session.
+  the user corrected it the same day. **The Heart Dice are one pool** since 2026-12-04, from two sources since
+  2026-12-10 (the entry Heart Dice from two sources, below); it replaced the GM's free Heart Dice
+  option (a count of 1 to 5 set once a session) and its New session.
 - **Spent dice are kept track of** (the maintainer's ask, 2026-12-02; `track-dice`, a restricted
   world setting, on by default; `sheet/dice-track.mjs` pure, `sheet/rest.mjs`). The rules are the
   core book's (Heart Dice and Recovering Heart Points, pages 29 and 30): Gift Dice that show 4 to 6
@@ -554,7 +554,7 @@ change and the content policy, which every note here assumes ("see Content polic
   The maintainer's answers: **a Picnic gives back no dice** (by the book); **each eats a meal and
   warns when she has none**, going ahead anyway (her first food in list order: a use, else one of
   its quantity; never deleted); the setting covers **both rows of dice and the buttons**; and
-  **a Rest gives back only her Level Heart Dice** (Heart Dice from three sources, below). The book leaves the
+  **a Rest gives back only her Level Heart Dice** (Heart Dice from two sources, below). The book leaves the
   Ailments to the GM, so both dialogs offer an unticked "End her Ailments too" while she has one.
   The Picnic offers at first the dice an average roll needs to fill her up. Their writes pass
   `pcSilent`: the cards (`rest`, `picnic`, in each reader's language) tell all of it. Rest's
@@ -590,7 +590,7 @@ change and the content policy, which every note here assumes ("see Content polic
   system key (`EXTRA_HEART_GIFTS`, locked on) make it hers (`hasExtra` in `system-fields.mjs`).
   Until then it is never offered, counted or spent: `usableKeys` and the dashboard read the same
   rule. Since 2026-12-04 the Heart Die's grant on her sheet is the GM's Bonus Die, a box of its own
-  (Heart Dice from three sources, below). The change log tells a grant given or taken away.
+  (Heart Dice from two sources, below). The change log tells a grant given or taken away.
   **Only her dice are drawn** (the maintainer's ask, 2026-12-03: dice drawn dimmed that she has not
   got were confusing; until then the boxes past her level and an ungranted extra were dimmed): the
   sheet and the print page leave out `diceBoxes`' `beyond` boxes. An ungranted extra die is not
@@ -603,9 +603,8 @@ change and the content policy, which every note here assumes ("see Content polic
   While the test still fails, and was no natural 20, the card gains **Use Heart Die to help!** (the
   user's words, 2026-12-10; added by JS after `bindRollCard` redraws the card) for **every user who may
   help it, whatever Heart Dice anyone has left** (the user's bug, 2026-12-10: it had been drawn only for
-  a user with a Princess holding a die, and with Self-Care Dice off those dice leave the pool, so the
-  button vanished with the setting; `candidatesFor(..., { anyDice: true })`; the dice left are counted
-  at the click, `NoneLeft`). **An attack takes help too** (the user's ask, 2026-12-10: every failed
+  a user with a Princess holding a die, and a setting of the day that took dice out of the pool made it
+  vanish; `candidatesFor(..., { anyDice: true })`; the dice left are counted at the click, `NoneLeft`). **An attack takes help too** (the user's ask, 2026-12-10: every failed
   Virtue test, an attack's included): its card keeps `total`, `natural`, `actorId`, `helps: []` and the
   weapon's die (`weaponFormula`) from the roll (`helpableTest` reads either card); a miss that was no
   natural 20 takes help the same way, and a help that makes it a hit has the writer roll the damage
@@ -1241,7 +1240,7 @@ change and the content policy, which every note here assumes ("see Content polic
   of the settings window since the select is its one control), worn as the sheet's `data-theme` in
   `_onRender`, as it is picked and when the setting changes (`applyTheme`, nothing drawn again), and
   again as the window moves to or from a browser window of its own. It was always the default
-  before. The confirms it opens (the bulk asks, Self-Care, the Party folder) wear it too.
+  before. The confirms it opens (the bulk asks, Pluck Points' unlock, the Party folder) wear it too.
   Each page's own context (the Tables page's panels, the rolls' visibility choices and the Rulebook
   fold; the Damage page's ticks) is built only when the render draws its part (`options.parts`),
   still in `_prepareContext`, so the Rulebook read ends before core marks the window as rendering
@@ -1306,12 +1305,14 @@ change and the content policy, which every note here assumes ("see Content polic
   wrapper, so a greyed switch still says why (the Marketplace off, `MarketOffTip`). Turned on, the
   setting's `onChange` runs `openActorsForPlayer(on, market)` on every client, the opener gated on the
   feature its button belongs to; the Marketplace's own change redraws the page, so the switch follows.
+  **Pluck Points** (Pluck Points, below): the lock toggle and the table's Pluck column, after the Heart
+  Dice's, drawn while the world plays with them.
   The lock toggle, Place and the switch stand in one row, each with what it does as core's tooltip (`data-tooltip-text`,
   upright), not a line of italic words under it (the user's ask, 2026-12-09: the lines read as
   clutter); the row is drawn while any of them shows (`sessionRow`). The bulk buttons (the
   user's pick: Ailments and dice, not Rest) act on the ticked rows: an Ailment from a select marked
   (asks, naming who changes) or cleared (does not ask), and the spent Gift Dice, Level dice and
-  Bonus Die given back, not the Self-Care dice (asks; Heart Dice from three sources, below). The
+  Bonus Die given back (asks; Heart Dice from two sources, below). The
   GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
   secret. The part redraws on actor, item, folder and user changes, debounced, and waits for a focused
   note to blur. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
@@ -1697,7 +1698,7 @@ change and the content policy, which every note here assumes ("see Content polic
   its own way, as its Dice Configuration is. Five groups, their names and places proposed with the plan
   and approved: **Character Creation** (Create a Princess, Players may create Princesses, the starting
   level, the portrait folder, the Virtues' formula, the re-roll), **Rulebooks** (the three PDFs and
-  their offsets), **Rules and Play** (spent dice, Self-Care Dice, encumbrance, Damage and Wounds, the
+  their offsets), **Rules and Play** (spent dice, Pluck Points, encumbrance, Damage and Wounds, the
   initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, giving, piles; Players
   may shop moved to the dashboard's Party page, 2026-12-10) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
   Rulebooks, the guide's last. Every grouped setting is `config: false` and otherwise unchanged (scope,
@@ -1871,7 +1872,7 @@ change and the content policy, which every note here assumes ("see Content polic
   as a message renders by `bindRollCard`) and the posting helpers most cards go through
   (`speakerOf`; `postCardMessage` for a card with no roll and `postRollCard` for a roll, both in the
   user's message mode; `whisperCard` for the whispered creation, level-up and market cards; the
-  attack and item cards, the dashboard's damage roll and the Self-Care card are still built
+  attack and item cards, the dashboard's damage roll and the Pluck Points card are still built
   where they are posted); `gift-view.mjs`: a Gift's text from the GM's tables; `gift-lookup.mjs`
   (pure): tables by flags, doubles, placeholders, the default dice count, what a Gift ability's
   share icon posts (`abilityToShare`); `host-window.mjs`: opening a dialog or sheet beside a
@@ -1936,13 +1937,12 @@ change and the content policy, which every note here assumes ("see Content polic
   `sheet` (pages, rolls, tooltips, theme, the
   creation wand, print, an Observer's view; Armor from a token cleared when it lands on what she
   wears), `dice` (split from `sheet`, 2026-12-05, so that a throw in one hides no check of the
-  other: the GM's Self-Care award and its dice, spent dice with Picnic and Rest, the extra die, a
+  other: the Heart Dice's pool and roll, Pluck and its lock, spent dice with Picnic and Rest, the extra die, a
   Gift's Armor, Damage and Wounds, a Mishap follow-up, the sheet's d20 (its three ways, Advantage
   2d20kl and Disadvantage 2d20kh, its card whispered to the GMs in core's GM-only message mode),
   first aid at 0 (a friend's WITS test with Advantage, Enter taking Normal, a kit), a Gift Dice
   roll's forced doubles bringing their hurt, healing and random spell as buttons, each done once,
-  Self-Care Dice locked holding only the count, the GM's too, while the dice are ticked and unticked
-  as when unlocked, an ailing roll's dialog (its callout, the reason under the
+  Pluck under the lock on her player's sheet, the dice ticked and unticked by hand, an ailing roll's dialog (its callout, the reason under the
   shield, its default way glowing and no other; none glowing on the plain d20), an ailing, cursed
   Princess's badges on her card (kept at the roll) and no curse badge once the curse is gone, a curse
   shown in the chat from her sheet,
@@ -2151,62 +2151,32 @@ stored as one `<p>`, and the sheet read it back as plain text.
   that a Build in the import window keeps the bold and the paragraphs. Nothing is read or built by
   itself: reading the PDFs is the GM's. A table the GM edited is never counted, as a Build keeps it.
 
-### Heart Dice from three sources (2026-12-04)
+### Heart Dice from two sources (2026-12-04; Self-Care taken out 2026-12-10)
 
-The maintainer's ruling: the Heart Dice are one pool from three sources. The book has one Heart Die a
-level and a Rest that gives back every spent one (core page 43), and one Gift's Innate Ability that
-grants an extra Heart Die; Self-Care is the maintainer's table rule, in place of the free Heart Dice
-option (a count of 1 to 5 set once a session at the GM's New session), which is gone.
+The maintainer's ruling: the Heart Dice are one pool, from two sources since 2026-12-10. The book has
+one Heart Die a level and a Rest that gives back every spent one (core page 43), and one Gift's Innate
+Ability that grants an extra Heart Die. From 2026-12-04 to 2026-12-10 a third source, up to five
+**Self-Care** dice the GM unlocked and locked, stood in for the GM's free Heart Dice option; the user
+replaced it with Pluck Points, which have nothing to do with the Heart Dice (Pluck Points, below).
 
-- **The three** (`LEVEL_HEART`, `BONUS_HEART`, `CARE_HEART` in `system-fields.mjs`; `heartGroups` in
-  `dice-track.mjs`, `heartSources` beside it): her **Level** dice, one a level, with her Gift's
-  extra die among them (asked: it is a Level die, so it comes back at a Rest as the book has it); the
-  GM's **Bonus Die** (`bonusHeart`, granted by `extraDice.heart`; only a GM's "+" gives it and its
-  "−" takes it, its tick with it); and up to five **Self-Care** dice (`care1` to `care5`, as many as
-  the new field `selfCare`, 0 to 5). All one pool: the roll, the Picnic, the help on a failed test
-  and the dashboard read `heartKeys`, the three in box order.
-- **Spent Self-Care first, then the Bonus Die, then the Level dice** (asked; the maintainer's pick
-  over spending the Level dice first). The row is drawn Level, Bonus, Self-Care, so `spendPatch`'s
-  "spent from the end of the row" is the rule unchanged.
+- **The two** (`LEVEL_HEART`, `BONUS_HEART` in `system-fields.mjs`; `heartGroups` in `dice-track.mjs`,
+  `heartSources` beside it): her **Level** dice, one a level, with her Gift's extra die among them
+  (asked: it is a Level die, so it comes back at a Rest as the book has it); and the GM's **Bonus Die**
+  (`bonusHeart`, granted by `extraDice.heart`; only a GM's "+" gives it and its "−" takes it, its tick
+  with it). One pool: the roll, the Picnic, the help on a failed test and the dashboard read
+  `heartKeys`, the two in box order.
+- **Spent the Bonus Die first, then the Level dice** (asked; the maintainer's pick over spending the
+  Level dice first). The row is drawn Level, then Bonus, so `spendPatch`'s "spent from the end of the
+  row" is the rule unchanged.
 - **Only the Level dice come back at a Rest** (`restPatch` over `LEVEL_HEART`); the Rest card says
-  how many Bonus and Self-Care dice stay spent. The dashboard's "Give back spent dice" gives back the
-  Level dice and the Bonus Die, not the Self-Care ones.
-- **The Self-Care Dice setting** (`self-care`, a world setting, GM only; the user's ask, 2026-12-07:
-  a game setting to turn them on and off, with no Self-Care box on the sheet while off; the only
-  control had been the Party page's lock, under which the GM still saw the group). **Off at first**
-  (the user's ruling the same day): a GM turns it on to play with them, and the probes that check
-  Self-Care dice turn it on for their run. Off, Self-Care dice are out of the game: `heartFacts`
-  counts none (`selfCareOn` in `dice-track.mjs`), so they leave `heartKeys` and with it every roll,
-  the Picnic, the Rest card, the help on a failed test, the print and the dashboard; the sheet draws
-  no Self-Care group for anyone, the GM included; the submit guard drops a count sent anyway; and
-  the Party page has no lock toggle. Her stored count and ticks are kept, not cleared, so turning it
-  on again brings back what she had. A change redraws every open sheet and the Party page.
-- **Self-Care Dice: Unlocked / Locked** (`self-care-award`, a world setting off the settings menu,
-  switched by a toggle on the dashboard's Party page, `toggleSelfCare`; first built as "Award
-  Self-Care Dice", on or off, and renamed by the user, 2026-12-05). Unlocking asks, then sets every
-  Princess's Self-Care dice back to 0 and unticks them (every `character` actor, filed in the Party
-  folder or not; `pcSilent`, the public card tells it), and players may set theirs, 0 to 5. Locking
-  posts a public card, and **the count is locked for everyone, the GM included**, with a lock (the
-  user's ruling, 2026-12-05: playing, the user found the count still open as GM, which read as the
-  lock not working; a GM-only Princess showed it). **The lock holds the count only** (the user's
-  ruling, 2026-12-09): the dice are ticked and unticked by hand as while unlocked, by anyone who may
-  edit her. From 2026-12-04 it had held more: a spent Self-Care die stayed spent for everyone and a
-  spent Bonus Die for a player, drawn disabled and greyed with tips of their own, and refused on a
-  crafted form. On 2026-12-09 a lock on every die for a player, while spent dice are kept track of,
-  was built at the user's ask and taken out the same day, the user explaining that the lock had only
-  ever been meant for the count; the holds went with it. The next unlock still sets every Self-Care
-  die back to 0, and neither a Rest nor the dashboard's "Give back spent dice" gives one back. The
-  setting's key keeps its first name, so no world needs a migration. The Bonus Die is not part of
-  it: the GM gives and takes it with "+" and "−". `_processSubmitData` (`#guardHeartDice`) holds the
-  count on a crafted form too: anyone's count while locked is dropped, and a count lowered takes the
-  ticks past it. A refused count is drawn back the same way as an emptied number box:
-  `#guardHeartDice` says it dropped a change, and the sheet renders when no update did (review #6).
-  The count's rule is the NPC sheet's number's too (`countPlan` in `dice-track.mjs`; both sheets'
-  extra-die toggles share `extraTogglePatch` there), but her sheet passes the submit's count as the
-  typed one (typed = sent), so she keeps her behaviour from before: a count core's clean has already
-  held (a 7 typed at 5) is not drawn back as the NPC's is; whether it should be is the maintainer's
-  call. The award's setting redraws every open Princess sheet (`redrawSheets` in `settings.mjs`), so
-  the count's lock follows a turn on or off at once.
+  how many Bonus Dice stay spent (`HeartKeptBonus`; a card from before keeps its `care` flag unread and
+  reads the same). The dashboard's "Give back spent dice" gives back every Heart Die, Level and Bonus.
+- **Every die is a box to tick and untick** by anyone who may edit her (the user's ruling, 2026-12-09,
+  when a lock on the Self-Care dice had held more than their count).
+- **Self-Care's data is left unread**, not migrated (as the free option's flags were): `selfCare` and
+  `heartDice.care1` to `care5` are out of the schema, so a Princess who had them has her Level and
+  Bonus dice alone, and her Pluck starts at 0. The change log keeps the old ids' names
+  (`ChangeLog.HeartCare`, `ChangeLog.SelfCareCount`), so an older card still reads.
 - **Players create Princesses: On / Off** (the user's ask, 2026-12-08: a switch on the dashboard):
   the `player-chargen` setting, on the dashboard's CharGen page since 2026-12-09 (below; it was a
   toggle on the Party page and a row of the settings menu). Both it and `chargen` redraw the CharGen
@@ -2246,25 +2216,67 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   Mode" capitalized as the mode's name) and "Origin" left out of the One-Shot hint and the callout, as
   a place of origin picked by hand stays free. The level's hint lost its sentence on how levels above
   1 are rolled, as they asked.
-- **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
-  the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
-  and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
-  label with a rule between them; the numbers under the dice are left out (each die keeps its label
-  for a screen reader). The head was 288px tall; with all ten dice it is 259px. A tighter one-row
-  layout (221px, smaller dice, an icon-only Roll) was offered and passed over. The print page draws
-  the pool as tick boxes: I to IV and + (her Gift's), B (the Bonus Die), 1 to 5 (Self-Care). The
-  sheet and the page build their boxes with one function (`heartBoxes` in `print-layout.mjs`), each
-  with its own labels; the sheet adds only its lock (`fromGift`). **The Level
+- **The head, layout A'** (the maintainer's pick of live trials, made for room for ten dice when
+  Self-Care dice were among them): the portrait 140px (from 180), the Gift's name 22px over two lines,
+  and the Heart Dice panel as the title and Roll over the dice in groups, each under a small label with
+  a rule between them; the numbers under the dice are left out (each die keeps its label for a screen
+  reader). A tighter one-row layout (221px, smaller dice, an icon-only Roll) was offered and passed
+  over. The print page draws the pool as tick boxes: I to IV and + (her Gift's), then B (the Bonus
+  Die). The sheet and the page build their boxes with one function (`heartBoxes` in
+  `print-layout.mjs`), each with its own labels; the sheet adds only its lock (`fromGift`). **The Level
   dice's label is "Base"** (the user's pick of four, 2026-12-07; it was "Level"): beside the head's
   Level field the word stood twice, which confused players. "Base" says they are the dice she always
-  has, against the Bonus and Self-Care ones; the tip still says one die per level. Leaving the label
-  out, and "Own", were passed over. The groups' code names (`LEVEL_HEART`, `heartDice.level`) stay.
+  has, against the Bonus one; the tip still says one die per level. Leaving the label out, and "Own",
+  were passed over. The groups' code names (`LEVEL_HEART`, `heartDice.level`) stay.
+- **The Heart Dice's tip** (`Tip.heartDice`) is the words the user approved on 2026-12-10 for a world
+  without Self-Care dice, the only kind since: d4s, Base and Bonus, a ticked die spent, the Bonus Die
+  spent first.
 - Old worlds: the free option's flags (`heartDiceCount`, `heartDiceSession`) are left unread, not
-  migrated; a Princess starts with her Level dice and no Self-Care until the GM's first award.
-- **With the Self-Care Dice setting off**, the Heart Dice's tip (`heartDiceNoCare`), the Party page's
-  restore confirm (`RestoreConfirmNoCare`) and the Rest card (`HeartKeptBonus`) say nothing of
-  Self-Care, and the guide names the setting. Foundry review #8 had a spent Bonus Die held for a
-  player then, as under a lock; with the lock holding only the count (2026-12-09), nothing is held.
+  migrated.
+
+### Pluck Points (2026-12-10)
+
+The user's ask, replacing Self-Care Dice: "Pluck" is short for Princess Luck. In their words: the
+Game Master still unlocks and locks them; the value is labelled simply "Pluck", at most 5; it adds no
+Heart Dice to the sheet, but has a + and − button like Armor's that players can use to adjust, "even
+when locked. But when the locked it cannot go over the amount it was set to when it was unlocked by the
+GM"; it has no mechanical use in the system, being handled at the table by hand; and its hover tip is
+simply "Ask GM about spending Pluck". Their picks, asked: unlocking sets every Princess's Pluck back to
+0, as Self-Care's unlock did; and the ceiling holds the GM too. Their added ask: on the dashboard's
+Party page, the Self-Care count gives way to Pluck as current/max.
+
+- **Data** (`pluck: { value, max }` on `CharacterData`, each 0 to 5; `MAX_PLUCK`, `pluckOf` in
+  `sheet/pluck.mjs`). `max` is her ceiling. **While unlocked, a change sets both**, so the ceiling
+  follows what is set and locking writes nothing to anyone; **while locked, only `value` moves**, held
+  to 0..`max`, and a `max` sent is dropped.
+- **The rule holds whatever writes**: one pure function (`pluckPlan`) applied in the model's
+  `_preUpdate` (`#holdPluck`, beside the level guard), so the steps, a macro and a crafted update from
+  a player or the GM are all held alike. The GM is held by the ceiling too (the user's pick): to go
+  higher, the GM unlocks. The unlock's reset passes `pcPluckReset`, honoured only for a GM, the one
+  write the lock lets through.
+- **The sheet**: after her Level on the Pronouns and Level line (`.pc-pluck-line`; the user's pick of
+  three mock-ups, 2026-12-10, over a panel of its own under the Heart Dice and a line under Armor), its
+  word, then − and + steps with the number between them, each step a clover with its sign over it, after
+  the shield steps of Armor. Locked, a lock follows the number (the user's pick over showing the ceiling
+  as "2/3"). The steps queue per Princess
+  (`stepPluck` in `number-steps.mjs`) and are drawn for whoever may edit her, each off at its end:
+  − at 0, + at 5, or at her ceiling while locked, with a lock beside the number then. No typed box: 0 to
+  5 is a short range. The whole panel carries the user's tip (`Tip.pluck`).
+- **The Party page**: the lock button stays as Self-Care's was, reworded "Pluck Points: Unlocked" /
+  "Pluck Points: Locked" with its tips, its confirm and its public card (`togglePluck`). Unlocking asks,
+  then sets every Princess's Pluck and ceiling to 0 (every `character` actor, filed in the Party folder
+  or not; `pcSilent`, the card tells it). A **Pluck column** after the Heart Dice's shows her Pluck of
+  her ceiling, "2/3", as the table's other ratios are, under a clover with a tip saying what the two
+  numbers are.
+- **The setting** "Pluck Points" (Rules and Play), off at first as Self-Care's was. Off, no sheet shows
+  Pluck and the Party page has neither the lock nor the column; her numbers are kept.
+- **Names**: the code says `pluck` (`pluckOn`, `pluckOpen`, `SETTINGS.pluck`, `SETTINGS.pluckLock`), but
+  the two settings keep their stored keys (`self-care`, `self-care-award`) and the lock's card its id
+  and template (`self-care`), so a world keeps its choice and an older card in the log draws, now in
+  Pluck's words.
+- **The change log** tells her Pluck (`pluck.value`) as a number; the ceiling, which follows it, is not
+  told apart. The print page has a Pluck box after Armor, blank to be written in as her Heart Points
+  are, while the setting is on.
 
 ### Rules terms in bold (2026-12-04)
 
@@ -2827,7 +2839,7 @@ darker, `#c09a4a` in place of the washed-out `#cec58e`) and a pumpkin in its acc
 Gift (its name box, die and list icon, the Gift picker's way in; see "The Gift picker") is on the
 Gifts page; the d20/d6/d4 buttons are the
 dice rail's, under the rail of pages; the Heart Dice and their roll are in the head (only the dice
-she has, since 2026-12-03: The extra die, and Heart Dice from three sources). Virtues: the
+she has, since 2026-12-03: The extra die, and Heart Dice from two sources). Virtues: the
 three Virtues in rings with a banner each that runs the test, Heart Points, Armor, then the
 Ailments (each with its tip from the GM's Ailments table) and Trauma on one line. Story: six `<prose-mirror>` editors under the headings the
 fields are named for (see the upstream quirk above). Gifts: the Gift's chooser (in creation mode only), the Gift's name and introduction, the Gift Dice and
@@ -2893,9 +2905,9 @@ every render and when the `sheet-tooltips` client setting changes, without a re-
 carries a tip or a label tooltip, never both. A test checks that every tip id on the templates has
 its text and arguments, and every text a place; another that every language key the templates and
 scripts name is a string (a key naming a group showed on the sheet as the key itself, 2026-11-30).
-A tip whose text is empty shows nothing (`applyTooltips` strips it): the user left the four Self-Care
-Dice tips blank (`Tip.heartDice`, `heartCare`, `heartCareCount`, `heartCareLocked`, 2026-12-10) until
-Self-Care Dice are reworked; the keys and ids stay for their new words. The dice tips are the user's
+A tip whose text is empty shows nothing (`applyTooltips` strips it). The Self-Care Dice tips the user
+left blank on 2026-12-10 went with Self-Care Dice the same day: `Tip.heartDice` took the words written
+for a world without them, and Pluck's one tip is the user's (Pluck Points). The dice tips are the user's
 plain words of 2026-12-10 (Claude's rewrites, which the user edited), and each die says what a click
 does by its state, the user's words: Available: Tick to mark this die as spent. / Spent: Untick to
 mark this die as available. Ask your GM first. (`dieAvailable`/`dieSpent`, the NPC sheet's dice

@@ -3,7 +3,7 @@
  * Rest and Picnic, the sheet's two buttons while spent dice are kept track of (the `track-dice`
  * setting; the maintainer's asks, 2026-12-02, by the core book's rules):
  * - a Rest fills her Heart Points and gives back every spent Gift Die and her spent Level Heart
- *   Dice; her Bonus Die and Self-Care dice stay spent (the maintainer's ruling, 2026-12-04);
+ *   Dice; her Bonus Die stays spent (the maintainer's ruling, 2026-12-04);
  * - a Picnic spends the Heart Dice she chooses, rolls them and heals their sum, up to her maximum,
  *   and gives no dice back;
  * - each eats one meal from her Purse, and warns when she has none (it still goes ahead: the GM may
@@ -15,7 +15,7 @@
  */
 import { bySortThenName } from '../chargen/order.mjs'
 import { AILMENTS, GIFT_DICE, LEVEL_HEART } from '../system-fields.mjs'
-import { diceUpdate, healed, heartKeys, heartSources, mealOf, restPatch, selfCareOn, spendPatch, unspentOf } from './dice-track.mjs'
+import { diceUpdate, healed, heartKeys, heartSources, mealOf, restPatch, spendPatch, unspentOf } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard } from './roll-cards.mjs'
@@ -115,10 +115,9 @@ export const restPrincess = async (actor, { from } = {}) => {
     const sys = actor.system
     const hp = Number(sys.hp?.value) || 0
     const max = Number(sys.hp?.max) || 0
-    // Only her Level dice come back; the Bonus Die and the Self-Care dice she spent stay spent.
+    // Only her Level dice come back; the Bonus Die she spent stays spent.
     const heart = restPatch(sys.heartDice, LEVEL_HEART)
-    const { bonus, care } = heartSources(sys)
-    const kept = [...bonus, ...care].filter(k => sys.heartDice?.[k]).length
+    const kept = heartSources(sys).bonus.filter(k => sys.heartDice?.[k]).length
     const gift = restPatch(sys.giftDice, GIFT_DICE)
     const now = max > 0 ? Math.max(hp, max) : hp
     const ailments = Boolean(answer.ailments)
@@ -133,9 +132,7 @@ export const restPrincess = async (actor, { from } = {}) => {
     const meal = await eatMeal(actor)
     // The goodies she holds lose their potency (goodies.mjs).
     const spoiled = await spoilGoodies(actor)
-    // `care`: whether the world plays with Self-Care Dice, so the card's kept line names only the Bonus
-    // Die when it does not (Foundry review #8).
-    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, care: selfCareOn(), meal, ailments, woundsEnded: wounds.names, spoiled: spoiled.length })
+    await postCardMessage(actor, 'rest', { name: actor.name, hp: now, max, healed: now - hp, heart: heart.back, gift: gift.back, kept, meal, ailments, woundsEnded: wounds.names, spoiled: spoiled.length })
     return { hp: now, heart: heart.back, gift: gift.back, meal }
   })))
 }
