@@ -6,7 +6,7 @@
  * One another Princess of the party has is on both, greyed with who has it, and cannot be chosen
  * (party-taken.mjs; the user's answers, 2026-12-09: the new Princess goes into the Party folder; their
  * ask, 2026-12-10: the picker stays open). With every Gift or every godmother held there, the party is
- * full: the window says so and makes no Princess. In One-shot Princesses a player gets no window:
+ * full: the window shows only that warning (the user, 2026-12-10) and makes no Princess. In One-shot Princesses a player gets no window:
  * Create a Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'

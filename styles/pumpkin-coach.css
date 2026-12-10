@@ -55,7 +55,7 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-chargen .form-fields { display: flex; flex: 1; align-items: center; gap: 4px; }
 .pc-chargen .form-fields input[type="text"], .pc-chargen .form-fields select { flex: 1; }
 .pc-chargen .form-fields input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
-.pc-chargen .pc-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+.pc-chargen .pc-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
 .pc-chargen .pc-foot button { width: auto; }
 
 /* ---- The creation card in the chat (templates/chargen-card.hbs) ---- */

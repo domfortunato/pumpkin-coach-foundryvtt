@@ -133,6 +133,15 @@ try {
   const win = await page.waitForFunction(() => [...foundry.applications.instances.values()]
     .some(a => a.constructor.name === 'GeneratorApp' && a.rendered), null, { timeout: scaled(15000) }).then(() => true).catch(() => false)
   p.check(win, 'Create a Princess at the foot of the Actors sidebar opens the generator window')
+  // Its two buttons stand apart (they had touched, with no gap between them).
+  const apart = await page.evaluate(() => {
+    const form = [...foundry.applications.instances.values()].find(a => a.constructor.name === 'GeneratorApp')?.element
+    const blank = form?.querySelector('.pc-foot button[data-action="createBlank"]')?.getBoundingClientRect()
+    const create = form?.querySelector('.pc-foot button[type="submit"]')?.getBoundingClientRect()
+    return blank && create ? Math.round(create.left - blank.right) : null
+  })
+  p.check(apart !== null && apart >= 4, "the generator's A blank Princess and Roll and create buttons stand apart", { gap: apart })
+
   // Create, submitted twice at once (a double click), makes one Princess, not two.
   const twice = `${PROBE_TAG} twice`
   await page.evaluate((name) => {

@@ -374,16 +374,14 @@ try {
     }
     el?.querySelector('button[data-action="cancel"]')?.click()
     await asked
-    // The generator says the party is full and makes no one; its picker stays on.
+    // The generator shows only the warning: no field, no picker, no button to make one.
     await api.openGenerator()
     const gen = foundry.applications.instances.get('pumpkin-coach-generator')?.element
-    const options = [...(gen?.querySelector('select[name="gift"]')?.options ?? [])].filter(o => o.value)
     out.generator = {
-      notice: Boolean(gen?.querySelector('.pc-chargen-full')),
-      create: gen?.querySelector('button[type="submit"]')?.disabled === true,
-      blank: gen?.querySelector('button[data-action="createBlank"]')?.disabled === true,
-      picker: gen?.querySelector('.pc-gift-pick-open')?.disabled === false,
-      greyed: options.length > 0 && options.every(o => o.disabled)
+      notice: gen?.querySelector('.pc-chargen-full')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Chargen.PartyFullGift'),
+      only: gen?.querySelector('.pc-body')?.children.length === 1,
+      fields: (gen?.querySelectorAll('input, select').length ?? 1) === 0,
+      buttons: (gen?.querySelectorAll('.window-content button').length ?? 1) === 0
     }
     await foundry.applications.instances.get('pumpkin-coach-generator')?.close()
     return out
@@ -393,7 +391,7 @@ try {
     "with every Gift held in the Party folder, neither the GM's Create a Princess nor core's Create Actor makes one, and the GM is told why", { full: gifted.full, ...giftFull, warned: Boolean(giftWarned) })
   p.check(giftFull.picker.rows > 0 && giftFull.picker.greyed === giftFull.picker.rows && giftFull.picker.player && giftFull.picker.gm,
     "the Gift picker still opens, every Gift greyed, a player's badged with the player's name and the GM's with the Game Master", giftFull.picker)
-  p.check(Object.values(giftFull.generator).every(Boolean), 'the generator says the party is full, its Create buttons off, every Gift greyed and its picker on', giftFull.generator)
+  p.check(Object.values(giftFull.generator).every(Boolean), 'the generator shows only the full-party warning: no field, no picker, no button', giftFull.generator)
   // A player's request: refused by the GM's client.
   const playerAsked = await ask(alder, { kind: 'rolled' })
   p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", playerAsked)

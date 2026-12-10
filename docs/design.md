@@ -2442,8 +2442,11 @@ what was typed and picked when it is drawn again, as opening it again while open
 built since (Foundry review #8). A Gift another Princess of the party has is in the select greyed, "(Taken:
 …)" after its name, and the list icon is off only while the Gifts table is not built (the user's ask,
 2026-12-10: with every Gift held it had gone off, and the window looked broken). With the party full
-(A unique party, below) the window says so (`Chargen.PartyFullGift`/`PartyFullGodmother`) and its two
-Create buttons are off.
+(A unique party, below) the window shows only the warning (`Chargen.PartyFullGift`/`PartyFullGodmother`),
+no fields and no buttons (the user, 2026-12-10: nothing there could make a Princess; it had shown the
+whole form with both Create buttons off), and the warning says what makes room: moving one or more
+Princesses out of the Party folder (their words). The two buttons stand apart (`gap`: they had touched
+since A blank Princess was added beside Roll and create).
 
 **The Virtues' formula and the re-roll** (the user's asks, 2026-12-08): two Character Creation
 settings, read through `creationServices()` (gift-switch.mjs), so every way of making a Princess has

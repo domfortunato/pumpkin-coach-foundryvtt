@@ -1,10 +1,11 @@
 {{!-- The Create a Princess window (scripts/chargen/generator-app.mjs). --}}
 <div class="pc-body">
-  <p class="hint">{{localize "PUMPKINCOACH.Chargen.Intro"}}</p>
   {{#if full}}
-  {{!-- Every Gift or every godmother is held in the Party folder (chargen/party-taken.mjs partyFull). --}}
+  {{!-- Every Gift or every godmother is held in the Party folder (chargen/party-taken.mjs partyFull): only
+        the warning, since nothing here could make a Princess (the user, 2026-12-10). --}}
   <p class="pc-warning pc-chargen-full">{{localize full}}</p>
-  {{/if}}
+  {{else}}
+  <p class="hint">{{localize "PUMPKINCOACH.Chargen.Intro"}}</p>
   {{#if noTables}}
   <p class="pc-warning">{{localize "PUMPKINCOACH.Chargen.NoTables"}}</p>
   {{else if missing}}
@@ -43,7 +44,8 @@
     <div class="form-fields"><input type="checkbox" name="sheet" {{checked sheet}}></div>
   </div>
   <footer class="pc-foot">
-    <button type="button" data-action="createBlank" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.BlankHint'}}" {{disabled full}}><i class="fa-solid fa-file" inert></i> {{localize "PUMPKINCOACH.Chargen.Blank"}}</button>
-    <button type="submit" {{disabled (or noTables full)}}><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{localize "PUMPKINCOACH.Chargen.Create"}}</button>
+    <button type="button" data-action="createBlank" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.BlankHint'}}"><i class="fa-solid fa-file" inert></i> {{localize "PUMPKINCOACH.Chargen.Blank"}}</button>
+    <button type="submit" {{disabled noTables}}><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{localize "PUMPKINCOACH.Chargen.Create"}}</button>
   </footer>
+  {{/if}}
 </div>
