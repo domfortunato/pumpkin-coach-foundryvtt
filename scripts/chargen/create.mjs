@@ -152,8 +152,9 @@ const makePrincess = async (options, owner, { warn = true, operation = {} } = {}
   // The actor and her items in one write: a failure leaves no Princess without her things.
   // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
   const items = orderItems(itemData(record.items, strings())).map(({ item, sort }) => ({ ...item, sort }))
-  // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04).
-  const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
+  // A portrait picked for her too (portraits/set-portrait.mjs; the maintainer's ask, 2026-12-04), none the
+  // party's others have in One-Shot Mode: read in this queue, two made at once never share one.
+  const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(taken?.portrait), data, { inplace: false }), items })
   // A creation a hook refused (fileNewPrincess, the party filled meanwhile) makes nothing.
   if (!actor) throw new Error('the Princess was not created')
   // She is made: a card the server refuses is said in the console, not as a failure to create her.

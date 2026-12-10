@@ -174,11 +174,13 @@ export const rollRest = actor => serial(actor?.uuid, () => serial(MAKING, async 
     return []
   }
   const notes = []
-  const ctx = context(creationServices({ taken: takenFor(actor) }), record, { notes })
+  const taken = takenFor(actor)
+  const ctx = context(creationServices({ taken }), record, { notes })
   for (const key of keys) await FIELDS[key].roll(ctx, {})
   await commit(actor, record, withRerolled(ctx, keys))
-  // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
-  await portraitIfDefault(actor).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
+  // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask,
+  // 2026-12-04), none the party's others have in One-Shot Mode.
+  await portraitIfDefault(actor, taken?.portrait).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
   await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
 }))

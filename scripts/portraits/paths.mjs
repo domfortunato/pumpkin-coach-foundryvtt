@@ -75,12 +75,31 @@ export const poolFor = (current, paths) => {
   return same.length > 1 ? same : all
 }
 
-/** One of the pool, never the current picture when there is another; null for an empty pool. */
-export const pickFrom = (pool, current, random = Math.random) => {
+/**
+ * One of the pool, never the current picture when there is another, nor one `avoid` holds (a Map or a
+ * Set holding the pictures another Princess of the party has; chargen/party-taken.mjs) while any other is left: with
+ * every one held, any (the user's ask, 2026-12-10). Null for an empty pool.
+ */
+export const pickFrom = (pool, current, random = Math.random, avoid = null) => {
   if (!pool?.length) return null
   const others = pool.filter(p => p !== current)
-  const choices = others.length ? others : pool
+  const free = avoid?.size ? others.filter(p => !avoid.has(p)) : others
+  const choices = free.length ? free : others.length ? others : pool
   return choices[Math.floor(random() * choices.length)]
+}
+
+/**
+ * Who has a picture (`taken`, a Map of pictures to holders; chargen/party-taken.mjs), or null when no one
+ * does: the address as given, and as a path on this server (`origin` and leading slashes read away), so a
+ * picture typed with its full address or a leading slash is found too.
+ */
+export const heldPicture = (taken, src, origin = '') => {
+  if (!taken?.size || !src) return null
+  const given = String(src).trim()
+  let path = origin && given.startsWith(`${origin}/`) ? given.slice(origin.length) : given
+  path = path.replace(/^\/+/, '')
+  const key = [given, path, `/${path}`].find(k => taken.has(k))
+  return key === undefined ? null : taken.get(key)
 }
 
 /** Whether a picture is core's default (an `icons/svg/` icon) or none: no portrait picked yet. */

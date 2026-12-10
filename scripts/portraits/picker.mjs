@@ -5,27 +5,44 @@
  * the sheet: the loose pictures, a tile per subfolder opening its pictures, the GM's Refresh, a
  * picture's address, and core's file picker for a user who may browse files. A click picks and
  * closes. And the die on the portrait: a picture from the same subfolder, at random.
+ *
+ * In One-Shot Mode a portrait another Princess of the party has is taken (the user's ask, 2026-12-10;
+ * chargen/party-taken.mjs): greyed with who has it and not to be clicked, refused when typed or browsed
+ * to, and skipped by the die. Her own current portrait stays hers. `taken` is that Map, or null.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ART_URL, galleryPool, galleryPortraits } from './gallery.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { mayScan, portraitFolder, portraitPaths, refreshPortraits } from './folder.mjs'
-import { clientPathPrefix, foldersOf, pickFrom, pictureName, poolFor, withCurrent } from './paths.mjs'
+import { clientPathPrefix, foldersOf, heldPicture, pickFrom, pictureName, poolFor, withCurrent } from './paths.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
+import { takenBadge } from '../sheet/taken-badge.mjs'
 
 const TEMPLATE = `${SYSTEM_PATH}/templates/portrait-picker.hbs`
 const L = k => game.i18n.localize(k)
 
+/** Who has a picture, as `taken` (a Map, or null) says, or null: never for her own current portrait. */
+const holderOf = (taken, src, current) => (src && src !== current ? heldPicture(taken, src, globalThis.location?.origin ?? '') : null)
+
+/** The "Taken" badge of a picture another Princess of the party has, or null. */
+const badgeOf = (taken, src, current) => {
+  const holder = holderOf(taken, src, current)
+  return holder === null ? null : takenBadge(holder)
+}
+
+/** A picture's choice in the template: its address, name, whether it is hers now, and its badge when taken. */
+const choiceOf = (src, current, taken) => ({ src, label: pictureName(src), selected: src === current, taken: badgeOf(taken, src, current) })
+
 /** The template's data from the cached list. */
-const pickerData = (paths, current) => {
+const pickerData = (paths, current, taken = null) => {
   const root = portraitFolder()
   const gallery = galleryPortraits(SYSTEM_PATH)
   const { loose, folders } = foldersOf(paths, root)
   const prefix = clientPathPrefix(root)
   return {
     // The drawings that come with the system first, then the GM's own.
-    gallery: gallery.map(src => ({ src, label: pictureName(src), selected: src === current })),
-    loose: loose.map(src => ({ src, label: pictureName(src), selected: src === current })),
+    gallery: gallery.map(src => choiceOf(src, current, taken)),
+    loose: loose.map(src => choiceOf(src, current, taken)),
     folders: folders.map(f => ({ ...f, face: `${prefix}${f.key}/${f.names[0]}` })),
     count: paths.length,
     // One string with the artist's name in it, so a language may put the name where it belongs (review #5).
@@ -36,22 +53,49 @@ const pickerData = (paths, current) => {
   }
 }
 
-/** A thumbnail, built as an element: a folder's names are the GM's, never markup. */
-const cell = (src, current) => {
+/**
+ * A thumbnail, built as an element: a folder's names are the GM's, never markup. A taken one is the
+ * template's taken cell: the picture greyed in a frame with a lock, its badge the tooltip, not clicked.
+ */
+const cell = (src, current, taken) => {
   const img = document.createElement('img')
   img.className = `pc-portrait-choice${src === current ? ' selected' : ''}`
   img.src = src
   img.dataset.src = src
   img.title = img.alt = pictureName(src)
-  return img
+  const badge = badgeOf(taken, src, current)
+  if (badge === null) return img
+  img.removeAttribute('title')
+  img.alt = `${img.alt}: ${badge}`
+  const frame = document.createElement('span')
+  frame.className = 'pc-portrait-taken'
+  frame.dataset.tooltipText = img.alt
+  frame.append(img, takenMark())
+  return frame
 }
+
+/** The mark on a taken thumbnail, a lock (the user's pick of mock-ups, 2026-12-10): who has it is the tooltip's. */
+const takenMark = () => {
+  const mark = document.createElement('span')
+  mark.className = 'pc-portrait-taken-mark'
+  mark.setAttribute('aria-hidden', 'true')
+  const lock = document.createElement('i')
+  lock.className = 'fa-solid fa-lock'
+  lock.inert = true
+  mark.append(lock)
+  return mark
+}
+
+/** The warning for a picture another Princess of the party has, naming who. */
+export const warnPortraitTaken = holder => ui.notifications.warn(game.i18n.format('PUMPKINCOACH.Portrait.Taken', { badge: takenBadge(holder) }))
 
 /**
  * Open the picker. `onPick(src)` is awaited, then the dialog closes; `from` is the sheet, whose child
  * the dialog is (core's renderChild): it opens in the sheet's browser window and moves with it.
+ * `taken`: the pictures the party's other Princesses have (One-Shot Mode), or null.
  */
-export const pickPortrait = async ({ current, onPick, from }) => {
-  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(portraitPaths(), current))
+export const pickPortrait = async ({ current, onPick, from, taken = null }) => {
+  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(portraitPaths(), current, taken))
   const dialog = new foundry.applications.api.DialogV2({
     window: { title: L('PUMPKINCOACH.Portrait.Title'), icon: 'fa-solid fa-image' },
     classes: dialogClasses(from?.actor, 'pc-portrait-dialog'),
@@ -62,7 +106,10 @@ export const pickPortrait = async ({ current, onPick, from }) => {
   await openFrom(dialog, from)
   const root = dialog.element
 
+  // A taken picture typed or browsed to is refused, and the picker stays open for another.
   const commit = async src => {
+    const holder = holderOf(taken, src, current)
+    if (holder !== null) return warnPortraitTaken(holder)
     try {
       await onPick(src)
     } catch (err) {
@@ -72,7 +119,9 @@ export const pickPortrait = async ({ current, onPick, from }) => {
       dialog.close()
     }
   }
-  const wireChoices = scope => scope.querySelectorAll('.pc-portrait-choice').forEach(img => img.addEventListener('click', () => commit(img.dataset.src)))
+  const wireChoices = scope => scope.querySelectorAll('.pc-portrait-choice').forEach(img => {
+    if (!img.closest('.pc-portrait-taken')) img.addEventListener('click', () => commit(img.dataset.src))
+  })
 
   const wirePane = pane => {
     wireChoices(pane)
@@ -85,7 +134,7 @@ export const pickPortrait = async ({ current, onPick, from }) => {
       tiles.querySelectorAll('.pc-portrait-folder').forEach(btn => btn.addEventListener('click', () => {
         const folder = folders.find(f => f.key === btn.dataset.key)
         if (!folder) return
-        grid.replaceChildren(...folder.names.map(n => cell(`${prefix}${folder.key}/${n}`, current)))
+        grid.replaceChildren(...folder.names.map(n => cell(`${prefix}${folder.key}/${n}`, current, taken)))
         wireChoices(grid)
         tiles.hidden = true
         drill.hidden = false
@@ -100,7 +149,7 @@ export const pickPortrait = async ({ current, onPick, from }) => {
     refresh?.addEventListener('click', async () => {
       refresh.disabled = true
       const list = await refreshPortraits()
-      const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(list, current))
+      const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(list, current, taken))
       const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('.pc-portrait-pane')
       pane.replaceWith(fresh)
       wirePane(fresh)
@@ -126,16 +175,22 @@ export const pickPortrait = async ({ current, onPick, from }) => {
 
 /**
  * The Creation page's strip (the maintainer's ask, 2026-12-04): the system's gallery, then the GM's
- * folder's loose pictures, each { src, label, selected }, with her current picture first when it is
- * none of them (withCurrent). The picker's More… holds the rest.
+ * folder's loose pictures, each { src, label, selected, taken }, with her current picture first when it
+ * is none of them (withCurrent). The picker's More… holds the rest. `taken` as the picker's.
  */
-export const portraitStrip = current => {
-  const { gallery, loose } = pickerData(portraitPaths(), current)
+export const portraitStrip = (current, taken = null) => {
+  const { gallery, loose } = pickerData(portraitPaths(), current, taken)
   return withCurrent([...gallery, ...loose], current, pictureName(current))
 }
 
-/** The die on the portrait: another of the system's gallery, or of the current picture's subfolder of the GM's folder (else the folder). */
-export const randomPortrait = current => {
+/** Who has a picture of the strip or the sheet (`taken` as the picker's), or null: never for her own current portrait. */
+export const portraitHolder = (taken, src, current) => holderOf(taken, src, current)
+
+/**
+ * The die on the portrait: another of the system's gallery, or of the current picture's subfolder of
+ * the GM's folder (else the folder), none another Princess of the party has while any other is left.
+ */
+export const randomPortrait = (current, taken = null) => {
   const own = portraitPaths()
-  return pickFrom(galleryPool(current, SYSTEM_PATH, own.length > 0) ?? poolFor(current, own), current)
+  return pickFrom(galleryPool(current, SYSTEM_PATH, own.length > 0) ?? poolFor(current, own), current, Math.random, taken)
 }

@@ -21,7 +21,7 @@ import { MarketApp } from '../market/market-app.mjs'
 import { canDrop, confirmDrop, pileName, pilesEnabled, refuseNoSource } from '../piles/pile.mjs'
 import { WelcomeApp } from '../welcome/welcome-app.mjs'
 import { canShopFor } from '../market/market.mjs'
-import { applyField, canUseMode, chargenView, inMode, pickField, pickGift, rollRest, setMode } from './chargen-mode.mjs'
+import { applyField, canUseMode, chargenView, inMode, pickField, pickGift, rollRest, setMode, takenFor } from './chargen-mode.mjs'
 import { canLevel, clearLevelStep, finishLevel, levelView, pendingText, rollLevelStep } from './level-up.mjs'
 import { levelChoices } from '../chargen/level-fields.mjs'
 import { giftView } from './gift-view.mjs'
@@ -55,7 +55,7 @@ import { takesPages } from './magic-rules.mjs'
 import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemGive, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
 import { magicRow, ownerDiceMarks, rowKind } from './item-rows.mjs'
 import { toggleEquip } from './equip.mjs'
-import { pickPortrait, portraitStrip, randomPortrait } from '../portraits/picker.mjs'
+import { pickPortrait, portraitHolder, portraitStrip, randomPortrait, warnPortraitTaken } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
 import { plural } from '../i18n.mjs'
@@ -296,8 +296,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       limited,
       chargen: creating ? chargenView(actor) : null,
       // The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): the gallery, then
-      // the GM's folder's loose pictures; the current one ringed.
-      portraitStrip: creating && this.isEditable ? portraitStrip(actor.img) : null,
+      // the GM's folder's loose pictures; the current one ringed, and in One-Shot Mode those another party Princess has greyed.
+      portraitStrip: creating && this.isEditable ? portraitStrip(actor.img, this.#takenPortraits()) : null,
       levelup: leveling ? levelView(actor) : null,
       // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
       levelOptions: levelChoices(level),
@@ -892,17 +892,25 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     this.changeTab('purse', 'primary')
   }
 
+  /**
+   * The portraits the party's other Princesses have, which she may not take (One-Shot Mode, the Game
+   * Master bound too; the user's ask, 2026-12-10): a Map of pictures to holders, or null.
+   */
+  #takenPortraits () {
+    return takenFor(this.actor)?.portrait ?? null
+  }
+
   /** The portrait, or its list button, opens the picker (portraits/picker.mjs). */
   static #onEditPortrait (event) {
     event.preventDefault()
-    return pickPortrait({ current: this.actor.img, from: this, onPick: src => this.#setPortrait(src) })
+    return pickPortrait({ current: this.actor.img, from: this, taken: this.#takenPortraits(), onPick: src => this.#setPortrait(src) })
   }
 
-  /** The die on the portrait: another picture of the same gallery or folder, at random. */
+  /** The die on the portrait: another picture of the same gallery or folder, at random, none another Princess of the party has. */
   static async #onRollPortrait (event) {
     event.preventDefault()
     event.stopPropagation()
-    const src = randomPortrait(this.actor.img)
+    const src = randomPortrait(this.actor.img, this.#takenPortraits())
     if (src) await this.#setPortrait(src)
   }
 
@@ -911,10 +919,17 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return setPortrait(this.actor, img)
   }
 
-  /** A thumbnail of the Creation page's strip: that picture becomes her portrait. */
+  /**
+   * A thumbnail of the Creation page's strip: that picture becomes her portrait. A taken one is drawn
+   * disabled; one taken since the strip was drawn is refused here.
+   */
   static async #onStripPortrait (event, target) {
     event.preventDefault()
-    if (target.dataset.src) await this.#setPortrait(target.dataset.src)
+    const src = target.dataset.src
+    if (!src) return
+    const holder = portraitHolder(this.#takenPortraits(), src, this.actor.img)
+    if (holder !== null) return warnPortraitTaken(holder)
+    await this.#setPortrait(src)
   }
 
   /** The foot's logo opens the system's welcome (welcome/welcome-app.mjs), for anyone who can see the sheet. */

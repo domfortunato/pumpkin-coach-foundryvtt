@@ -28,7 +28,12 @@
       <div class="pc-label">{{localize "PUMPKINCOACH.Chargen.Portrait"}}</div>
       <div class="pc-strip-row">
         {{#each portraitStrip}}
+        {{#if taken}}
+        {{!-- Another Princess of the party has it (One-Shot Mode): greyed with a lock, no action; the tooltip says who. --}}
+        <button type="button" class="pc-strip-choice pc-strip-taken" data-src="{{src}}" aria-disabled="true" aria-label="{{label}}: {{taken}}" data-tooltip-text="{{label}}: {{taken}}"><img src="{{src}}" alt=""><span class="pc-portrait-taken-mark" aria-hidden="true"><i class="fa-solid fa-lock" inert></i></span></button>
+        {{else}}
         <button type="button" class="pc-strip-choice{{#if selected}} pc-selected{{/if}}" data-action="stripPortrait" data-src="{{src}}" aria-label="{{label}}" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" data-tooltip-text="{{label}}"><img src="{{src}}" alt=""></button>
+        {{/if}}
         {{/each}}
       </div>
       <button type="button" class="pc-button pc-inline" data-action="editPortrait"><i class="fa-solid fa-images" inert></i> {{localize "PUMPKINCOACH.Chargen.MorePortraits"}}</button>

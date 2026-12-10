@@ -147,11 +147,17 @@ export const registerSettings = () => {
       openActorsForPlayer(on)
     }
   })
-  // One-Shot Mode (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page.
+  // One-Shot Mode (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page. It
+  // makes the party unique (chargen/party-taken.mjs uniqueParty; the user's ruling, 2026-12-10), so the
+  // sheets (their pickers and the Creation page's portraits) and the generator's Gift list draw again.
   toggle(SETTINGS.oneShot, 'PUMPKINCOACH.Settings.OneShot', 'PUMPKINCOACH.Settings.OneShotHint', {
     initial: false,
     restricted: true,
-    onChange: () => refreshChargenPage()
+    onChange: () => {
+      refreshChargenPage()
+      redrawSheets()
+      foundry.applications.instances.get(GENERATOR_ID)?.render()
+    }
   })
   // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
   for (const source of Object.values(SOURCES)) {

@@ -2,7 +2,7 @@
 // what the Party folder's other Princesses have, read off each, and the rolls that steer clear of it.
 // Invented kitchen and geese words only; no book text here.
 import { expect, test } from 'vitest'
-import { fullOf, nameParts, openGifts, openGodmothers, plainText, takenFrom, traitsOf } from '../../scripts/chargen/party-taken.mjs'
+import { fullOf, nameParts, openGifts, openGodmothers, partyTaken, plainText, takenFrom, traitsOf } from '../../scripts/chargen/party-taken.mjs'
 import { SKIP_TRIES, blankRecord, context, FIELDS, giftHolder, nameHolder, normName, takenGift, takenName } from '../../scripts/chargen/fields.mjs'
 import { giftPickGroups, pickedGift } from '../../scripts/chargen/gift-pick.mjs'
 import { REFUSALS, fullRefusal, refusalKey } from '../../scripts/chargen/request.mjs'
@@ -35,13 +35,18 @@ test("a Princess's traits come from her record, her name and her sheet, as normN
     gift: ['goldcup', '#2'],
     godmother: ['a patient tortoise.'],
     first: ['teacup'],
-    realm: ['umber tarn']
+    realm: ['umber tarn'],
+    portrait: []
   })
   // Renamed by hand: both names steer the rolls.
   expect(traitsOf({ name: 'Duchess Crumpet of Pale Scarp', record }, JOINER)).toMatchObject({ first: ['teacup', 'crumpet'], realm: ['umber tarn', 'pale scarp'] })
   // Made by hand, with no record: her name and her sheet alone.
   expect(traitsOf({ name: 'Princess Toffee of Pale Tarn', giftKey: 'silspoon', godmotherText: '<p>A goose</p>' }, JOINER))
-    .toEqual({ gift: ['silspoon'], godmother: ['a goose'], first: ['toffee'], realm: ['pale tarn'] })
+    .toEqual({ gift: ['silspoon'], godmother: ['a goose'], first: ['toffee'], realm: ['pale tarn'], portrait: [] })
+  // Her portrait counts, core's default picture never (the user's ask, 2026-12-10).
+  expect(traitsOf({ img: 'pictures/kettle.webp' }, JOINER).portrait).toEqual(['pictures/kettle.webp'])
+  expect(traitsOf({ img: 'icons/svg/mystery-man.svg' }, JOINER).portrait).toEqual([])
+  expect(traitsOf({ img: null }, JOINER).portrait).toEqual([])
 })
 
 test("her sheet's Gift and godmother are the word: one changed by hand frees the one she was rolled", () => {
@@ -66,6 +71,8 @@ test("the maps are every other Princess's traits together, each to who has it", 
   expect([...sets.gift]).toEqual([['goldcup', 'Nell'], ['#2', 'Nell'], ['#11', 'Game Master'], ['#5', '']])
   expect([...sets.first.keys()]).toEqual(['teacup', 'crumpet'])
   expect(sets.realm.size).toBe(0)
+  expect(takenFrom([{ portrait: ['p/kettle.webp'], holder: 'Nell' }, { portrait: ['p/kettle.webp', 'p/ladle.webp'] }]).portrait)
+    .toEqual(new Map([['p/kettle.webp', 'Nell'], ['p/ladle.webp', '']]))
   // Who has it, as the pickers' badge names her: the first to have it; '' when none is named; null when no one has it.
   expect(giftHolder(sets.gift, { key: 'goldcup', n: 7 })).toBe('Nell')
   expect(giftHolder(sets.gift, { key: null, n: 11 })).toBe('Game Master')
@@ -209,4 +216,34 @@ test("a full party's refusal names what is held", () => {
   expect(fullRefusal('godmother')).toBe('partyFullGodmother')
   expect(refusalKey(fullRefusal('gift'))).toBe('PUMPKINCOACH.Chargen.PartyFullGift')
   expect(refusalKey(fullRefusal('godmother'))).toBe('PUMPKINCOACH.Chargen.PartyFullGodmother')
+})
+
+test("the party is unique only in One-Shot Mode: with it off, nothing is taken (the user's ruling, 2026-12-10)", () => {
+  const was = { game: globalThis.game, CONST: globalThis.CONST }
+  let oneShot = false
+  const princess = (id, name, img, owner) => ({
+    id, name, img, type: 'character', ownership: owner ? { [owner]: 3 } : {}, system: { giftChoice: { value: 'goldcup' }, fairyGodmother: '<p>A goose</p>' }, getFlag: () => null
+  })
+  const party = { type: 'Actor', name: 'Party', getFlag: () => true, contents: [princess('a', 'Princess Teacup of Umber Tarn', 'p/kettle.webp', 'u1'), princess('b', 'Princess Toffee', 'icons/svg/mystery-man.svg', null)] }
+  try {
+    globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } }
+    globalThis.game = {
+      settings: { get: (scope, key) => scope === 'pumpkin-coach' && key === 'one-shot' && oneShot },
+      folders: [party],
+      users: [{ id: 'u1', name: 'Nell', isGM: false }],
+      i18n: { localize: k => (k === 'PUMPKINCOACH.Chargen.NameForm' ? '{name} of {realm}' : k), getListFormatter: () => ({ format: l => l.join(', ') }) }
+    }
+    expect(partyTaken()).toBe(null)
+    oneShot = true
+    const sets = partyTaken({ except: 'b' })
+    expect(sets.portrait).toEqual(new Map([['p/kettle.webp', 'Nell']]))
+    expect(sets.gift.get('goldcup')).toBe('Nell')
+    expect(sets.first.has('teacup')).toBe(true)
+    // The default picture of a Princess no player has never counts; she is the Game Master's.
+    expect(partyTaken({ except: 'a' }).portrait.size).toBe(0)
+    expect(partyTaken({ except: 'a' }).gift.get('goldcup')).toBe('PUMPKINCOACH.Chargen.TakenGm')
+  } finally {
+    globalThis.game = was.game
+    globalThis.CONST = was.CONST
+  }
 })

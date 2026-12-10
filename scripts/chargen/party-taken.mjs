@@ -2,8 +2,10 @@
 /**
  * What the party's Princesses already have, which a new one's rolls steer clear of (the user's ask,
  * 2026-12-09: every Princess in the Party folder unique in her Gift, her first name, her fairy
- * godmother and her place of origin; docs/design.md, A unique party). Only the Party folder's
- * Princesses count (dashboard/party-folder.mjs), and a Princess never counts against herself.
+ * godmother and her place of origin; docs/design.md, A unique party). Only in One-Shot Mode (the
+ * user's ruling, 2026-12-10): with it off, nothing is taken and Princesses may share anything. Only
+ * the Party folder's Princesses count (dashboard/party-folder.mjs), and a Princess never counts
+ * against herself. Her portrait counts too (the user's ask, 2026-12-10), the default picture never.
  *
  * Each is read from what she has now. Her Gift and her godmother, which a pick is refused for, are her
  * sheet's (`system.giftChoice`, `system.fairyGodmother`), with the number her creation kept while it is
@@ -14,10 +16,11 @@
  *
  * Each value is kept with who has it (her players, else the Game Master), for the pickers' "Taken" badge.
  * No Gift and no godmother is ever repeated (the user's pick, 2026-12-10): with every one held, the party
- * is full and no new Princess is made for it (partyFull). The pure part (traitsOf, takenFrom, openGifts,
+ * is full and no new Princess is made for it (partyFull). Portraits never fill it: with every one held,
+ * a roll takes any (portraits/paths.mjs pickFrom). The pure part (traitsOf, takenFrom, openGifts,
  * openGodmothers, fullOf) is tested in Node.
  */
-import { FLAG_SCOPE } from '../constants.mjs'
+import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { partyFolder, playerUsersOf } from '../dashboard/party-folder.mjs'
 import { realmJoiner } from '../canvas/name-lines.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
@@ -25,6 +28,7 @@ import { normName, takenGift, takenName } from './fields.mjs'
 import { TABLES, giftKeyFor } from './rules.mjs'
 import { switchedOff } from './gift-switch.mjs'
 import { isGiftOff } from './gift-pick.mjs'
+import { isDefaultPicture } from '../portraits/paths.mjs'
 
 /** The common entities of a text that went through escapeHtml (rulebook/marks.mjs), read back. */
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'", '&nbsp;': ' ' }
@@ -49,13 +53,14 @@ export const nameParts = (name, joiner) => {
 
 /**
  * One Princess's traits as party uniqueness reads them: her Gift as the ids `takenGift` compares (its
- * key, "#n"), and her godmother, first names and realms as normName keeps them.
- * @param {{name?: string, record?: object|null, giftKey?: string|null, giftN?: number|null, godmotherText?: string|null}} her
+ * key, "#n"), her godmother, first names and realms as normName keeps them, and her portrait's path
+ * (none for core's default picture).
+ * @param {{name?: string, record?: object|null, giftKey?: string|null, giftN?: number|null, godmotherText?: string|null, img?: string|null}} her
  *   `giftKey` her sheet's Gift; `giftN` the number her creation kept; `godmotherText` her sheet's
- *   godmother (HTML), or null to read her record's
+ *   godmother (HTML), or null to read her record's; `img` her portrait
  * @param {string|null} joiner   the name form's joining words (canvas/name-lines.mjs realmJoiner)
  */
-export const traitsOf = ({ name = '', record = null, giftKey = null, giftN = null, godmotherText = null } = {}, joiner = null) => {
+export const traitsOf = ({ name = '', record = null, giftKey = null, giftN = null, godmotherText = null, img = null } = {}, joiner = null) => {
   const parts = nameParts(name, joiner)
   const had = record?.gift ?? null
   const n = Number.isInteger(giftN) ? giftN : (Number.isInteger(had?.n) ? had.n : null)
@@ -67,16 +72,18 @@ export const traitsOf = ({ name = '', record = null, giftKey = null, giftN = nul
     gift: [key, n != null && same ? `#${n}` : null].filter(Boolean),
     godmother: names([godmotherText == null ? record?.godmother : plainText(godmotherText)]),
     first: names([record?.first, parts.first]),
-    realm: names([record?.realm, parts.realm])
+    realm: names([record?.realm, parts.realm]),
+    portrait: isDefaultPicture(img) ? [] : [String(img)]
   }
 }
 
 /**
- * The four maps the rolls avoid (fields.mjs context's `taken`), from the traits of the others: each
- * value to who has it (a trait's `holder`, '' when it names none), the first Princess to have it kept.
+ * The maps the rolls avoid (fields.mjs context's `taken`, and the portraits the picker greys), from the
+ * traits of the others: each value to who has it (a trait's `holder`, '' when it names none), the first
+ * Princess to have it kept.
  */
 export const takenFrom = traits => {
-  const taken = { gift: new Map(), godmother: new Map(), first: new Map(), realm: new Map() }
+  const taken = { gift: new Map(), godmother: new Map(), first: new Map(), realm: new Map(), portrait: new Map() }
   for (const t of traits ?? []) {
     for (const k of Object.keys(taken)) {
       for (const v of t?.[k] ?? []) if (!taken[k].has(v)) taken[k].set(v, t.holder ?? '')
@@ -113,11 +120,18 @@ const holderOf = actor => {
 }
 
 /**
- * What the Party folder's other Princesses have (takenFrom), or null with no Party folder. `except`:
- * the Princess being rolled again, who never counts against herself.
+ * Whether the party's Princesses must differ: One-Shot Mode's rule (the user's ruling, 2026-12-10).
+ * Read here rather than through chargen/create.mjs oneShotOn, which imports this file.
+ */
+export const uniqueParty = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.oneShot))
+
+/**
+ * What the Party folder's other Princesses have (takenFrom), or null, nothing taken, with no Party
+ * folder or while One-Shot Mode is off (uniqueParty). `except`: the Princess being rolled again, who
+ * never counts against herself.
  */
 export const partyTaken = ({ except = null } = {}) => {
-  if (!partyFolder()) return null
+  if (!uniqueParty() || !partyFolder()) return null
   const joiner = realmJoiner(game.i18n.localize('PUMPKINCOACH.Chargen.NameForm'))
   return takenFrom(othersInParty(except).map(a => {
     const chargen = a.getFlag(FLAG_SCOPE, 'chargen') ?? {}
@@ -127,7 +141,8 @@ export const partyTaken = ({ except = null } = {}) => {
         record: chargen.record ?? null,
         giftKey: a.system?.giftChoice?.value || null,
         giftN: chargen.gift?.n ?? null,
-        godmotherText: a.system?.fairyGodmother ?? ''
+        godmotherText: a.system?.fairyGodmother ?? '',
+        img: a.img
       }, joiner),
       holder: holderOf(a)
     }

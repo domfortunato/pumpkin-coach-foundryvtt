@@ -34,16 +34,20 @@ export const setPortrait = async (actor, img) => {
   }
 }
 
-/** A random portrait's data for a new Princess (her picture and her token's), or {} with none to pick. */
-export const randomPortraitData = () => {
-  const img = randomPortrait(null)
+/**
+ * A random portrait's data for a new Princess (her picture and her token's), or {} with none to pick.
+ * `taken`: the pictures the party's other Princesses have (One-Shot Mode; chargen/party-taken.mjs), skipped
+ * while any other is left.
+ */
+export const randomPortraitData = (taken = null) => {
+  const img = randomPortrait(null, taken)
   return img ? { img, prototypeToken: { texture: { src: tokenFor(img) } } } : {}
 }
 
-/** Give a Princess made at random a portrait while hers is still the default; the picture set, or null. */
-export const portraitIfDefault = async actor => {
+/** Give a Princess made at random a portrait while hers is still the default (`taken` as randomPortraitData's); the picture set, or null. */
+export const portraitIfDefault = async (actor, taken = null) => {
   if (!actor || !isDefaultPicture(actor.img)) return null
-  const img = randomPortrait(null)
+  const img = randomPortrait(null, taken)
   if (img) await setPortrait(actor, img)
   return img ?? null
 }

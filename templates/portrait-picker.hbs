@@ -1,16 +1,18 @@
 {{!-- The portrait picker (scripts/portraits/picker.mjs), Air Bladder's art picker: the gallery that
       comes with the system (gallery.mjs), credited, then the Game Master's folder: its loose pictures, then a tile per subfolder that opens its pictures
       (Back returns), the GM's Refresh and a word on where pictures go, then a picture's address and,
-      for a user who may browse files, core's file picker. --}}
+      for a user who may browse files, core's file picker. A portrait another Princess of the party has
+      (One-Shot Mode) is framed greyed with a lock, who has it in its tooltip, and is not clicked
+      (picker.mjs cell; the user's pick of mock-ups, 2026-12-10). --}}
 <div class="pc-portrait-gallery">
   <div class="pc-portrait-pane">
     <p class="pc-portrait-head">{{{shippedBy}}} <span class="pc-portrait-licence">CC BY-NC-SA 4.0</span></p>
     <div class="pc-portrait-grid pc-portrait-shipped">
-      {{#each gallery}}<img class="pc-portrait-choice{{#if selected}} selected{{/if}}" src="{{src}}" data-src="{{src}}" title="{{label}}" alt="{{label}}" loading="lazy">{{/each}}
+      {{#each gallery}}{{#if taken}}<span class="pc-portrait-taken" data-tooltip-text="{{label}}: {{taken}}"><img class="pc-portrait-choice" src="{{src}}" data-src="{{src}}" alt="{{label}}: {{taken}}" loading="lazy"><span class="pc-portrait-taken-mark" aria-hidden="true"><i class="fa-solid fa-lock" inert></i></span></span>{{else}}<img class="pc-portrait-choice{{#if selected}} selected{{/if}}" src="{{src}}" data-src="{{src}}" title="{{label}}" alt="{{label}}" loading="lazy">{{/if}}{{/each}}
     </div>
     <p class="pc-portrait-head">{{localize "PUMPKINCOACH.Portrait.Yours"}}</p>
     <div class="pc-portrait-grid pc-portrait-loose">
-      {{#each loose}}<img class="pc-portrait-choice{{#if selected}} selected{{/if}}" src="{{src}}" data-src="{{src}}" title="{{label}}" alt="{{label}}">{{/each}}
+      {{#each loose}}{{#if taken}}<span class="pc-portrait-taken" data-tooltip-text="{{label}}: {{taken}}"><img class="pc-portrait-choice" src="{{src}}" data-src="{{src}}" alt="{{label}}: {{taken}}"><span class="pc-portrait-taken-mark" aria-hidden="true"><i class="fa-solid fa-lock" inert></i></span></span>{{else}}<img class="pc-portrait-choice{{#if selected}} selected{{/if}}" src="{{src}}" data-src="{{src}}" title="{{label}}" alt="{{label}}">{{/if}}{{/each}}
     </div>
     {{#if folders.length}}
     <div class="pc-portrait-folders">

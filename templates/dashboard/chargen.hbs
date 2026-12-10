@@ -32,5 +32,6 @@
     </div>
     <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.StartLevelHint"}}</p>
   </section>
-  <p class="pc-callout"><i class="fa-solid fa-users" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}</span></p>
+  {{!-- The party's rule, only while One-Shot Mode makes it (the user's ruling, 2026-12-10). --}}
+  {{#if chargen.oneShot}}<p class="pc-callout pc-chargen-unique"><i class="fa-solid fa-users" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}</span></p>{{/if}}
 </div>

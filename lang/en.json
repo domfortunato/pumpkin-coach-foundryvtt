@@ -21,9 +21,9 @@
       "Chargen": "Create a Princess",
       "ChargenHint": "The Create a Princess button at the top of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
       "PlayerChargen": "Players may create Princesses",
-      "PlayerChargenHint": "Players get their own Create a Princess button, and each Princess they make belongs to them. You need to be in the game while they make one. They can also use creation mode on their own Princess's sheet. Turning this on opens your players' Actors tab so they can find the button.",
+      "PlayerChargenHint": "Players see the \"Create a Princess\" button at the top of the Actors tab and can create their own Princesses when the GM is logged in. They can also use CharGen Mode on their own Princess's sheet to change its features. Turning this ON opens your players' Actors tab so they can find the button.",
       "OneShot": "One-Shot Mode",
-      "OneShotHint": "For a game played in one sitting. A player clicks Create a Princess, says yes once, and gets a fully rolled Princess at the starting level below, with her sheet open. Each player can make one. You can still create as many as you like.",
+      "OneShotHint": "For a game played in one sitting. A player clicks Create a Princess, says yes once, and gets a fully generated Princess at the starting level you set below. A player may only have one Princess at a time. GMs can create as many as they like. Players can still use CharGen Mode to change their Princess's features but cannot use a Godmother, Gift or portrait that another Princess already has.",
       "SheetTooltips": "Tooltips on the Princess sheet",
       "SheetTooltipsHint": "Rest on a heading or a control of Pumpkin Coach's sheet to read what it is for. Off takes those notes away; the labels on its icon buttons stay. Yours only.",
       "SheetPopout": "The Princess sheet in a window of its own",
@@ -49,7 +49,7 @@
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "StartLevel": "New Princesses start at level",
-      "StartLevelHint": "Levels above 1 are rolled as level-ups on her sheet's New level page once she's finished. The Core Rulebook suggests level 2 for a one-sitting game (page 45). Princesses you copy or import keep their own level.",
+      "StartLevelHint": "The Core Rulebook suggests level 2 for a one-sitting game (page 45). Princesses you copy or import keep their own level.",
       "VirtueDice": "Formula for Rolling Virtues",
       "VirtueDiceHint": "How each of a new Princess's three Virtues is rolled, by Create a Princess and on her sheet's Creation page. The Core Rulebook's 4d4 gives 4 to 16; 3d4+4 gives 7 to 16. Level-ups are not affected.",
       "VirtueDiceChoice": {
@@ -347,7 +347,8 @@
       },
       "Failed": "The portrait could not be changed.",
       "ShippedBy": "Portraits by {name}",
-      "Yours": "Your Game Master's own"
+      "Yours": "Your Game Master's own",
+      "Taken": "Another Princess in the Party folder has that portrait ({badge}). Pick another."
     },
     "Chargen": {
       "Title": "Create a Princess",
@@ -400,9 +401,9 @@
       "TakenGm": "Game Master",
       "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings.",
       "Blank": "A blank Princess",
-      "BlankHint": "Creates the Princess with nothing rolled, in creation mode: each step is rolled or picked on her sheet. Needs no tables.",
-      "ModeButton": "Creation mode: roll or pick each step of her creation on a page of its own",
-      "ModeIntro": "Character Creation Mode follows every step and option in the rulebook. You can pick a new portrait, name, place of origin, etc. You can even re-roll a virtue, or choose a different Gift and Fairy Godmother. Click \"Done Creating\" when you are finished.",
+      "BlankHint": "Creates the Princess with nothing rolled, in CharGen Mode: each step is rolled or picked on her sheet. Needs no tables.",
+      "ModeButton": "CharGen Mode: roll or pick each step of her creation on a page of its own",
+      "ModeIntro": "CharGen Mode follows every step and option in the rulebook. You can pick a new portrait, name, place of origin, etc. You can even re-roll a virtue, or choose a different Gift and Fairy Godmother. Click \"Done Creating\" when you are finished.",
       "ModeCardTitle": "{name}: rolled again",
       "Portrait": "Her portrait",
       "MorePortraits": "More…",
@@ -594,8 +595,8 @@
       "Mishaps": "Mishaps (doubles on the Gift Dice)",
       "GiftState": {
         "ChooseOne": "Choose her Gift above to see its abilities here.",
-        "ChooseInMode": "No Gift yet: turn on creation mode (the wand in the title bar) to choose one.",
-        "ChooseAsk": "No Gift yet: your Game Master can choose one in creation mode.",
+        "ChooseInMode": "No Gift yet: turn on CharGen Mode (the wand in the title bar) to choose one.",
+        "ChooseAsk": "No Gift yet: your Game Master can choose one in CharGen Mode.",
         "NoTables": "Your Game Master has not built this Gift's tables from the rulebook yet, so its text is not here.",
         "NoTablesGM": "This Gift's tables are not built from the rulebook yet, so its text is not here.",
         "NotBuilt": "Not built from the rulebook yet.",
@@ -740,7 +741,7 @@
       "slots": "What all her things and spells count together: the Weight column, added up.",
       "rollRest": "Rolls every step that has nothing yet, in the book's order, and whispers a card of the rolls.",
       "market": "The marketplace: buy her things with the coins in her purse.",
-      "leaveMode": "Leaves creation mode. Her record stays with her, so the wand in the title bar can turn the mode on again.",
+      "leaveMode": "Leaves CharGen Mode. Her record stays with her, so the wand in the title bar can turn the mode on again.",
       "virtueAbout": "What {virtue} is tested for, from your Game Master's tables.",
       "heartDice": "Her Heart Dice, d4s, one pool from three sources: her Base dice, the GM's Bonus Die and her Self-Care dice. A spent die is ticked; Self-Care dice are spent first, then the Bonus Die, then the Base dice.",
       "heartDiceNoCare": "Her Heart Dice, d4s, one pool from two sources: her Base dice and the GM's Bonus Die. A spent die is ticked; the Bonus Die is spent first, then the Base dice.",
@@ -857,7 +858,7 @@
         "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings. Turn it on there to use this page.",
         "On": "On",
         "OffLabel": "Off",
-        "Unique": "No two Princesses in the Party folder can share a Gift or a Fairy Godmother. New rolls also avoid first names and places of origin already in the folder. You can still type one in, and once they've all been used, a repeat is rolled."
+        "Unique": "No two Princesses in the Party folder can share a Gift, Fairy Godmother, or Portrait. New rolls also avoid first names and places of origin already in the folder. You can still type one in, and once they've all been used, a repeat is rolled."
       },
       "Tab": {
         "creation": "Creation",

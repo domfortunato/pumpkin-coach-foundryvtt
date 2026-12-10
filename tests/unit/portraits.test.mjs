@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { GALLERY, galleryPool, galleryPortraits, galleryToken } from '../../scripts/portraits/gallery.mjs'
-import { clientPathPrefix, folderLabel, foldersOf, isDefaultPicture, pickFrom, pictureName, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
+import { clientPathPrefix, folderLabel, foldersOf, heldPicture, isDefaultPicture, pickFrom, pictureName, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
 
 const enc = s => encodeURI(s)
 
@@ -52,6 +52,28 @@ test('a roll never gives the current picture back while there is another', () =>
   expect(pickFrom(['x'], 'x')).toBe('x')
   expect(pickFrom(['x', 'y'], 'x', () => 0)).toBe('y')
   expect(pickFrom(['x', 'y', 'z'], 'y', () => 0.99)).toBe('z')
+})
+
+test('in One-Shot Mode a roll skips portraits another party Princess has while any is left, then takes any', () => {
+  const held = new Map([['y', 'Nell'], ['z', '']])
+  expect(pickFrom(['x', 'y', 'z', 'w'], 'x', () => 0, held)).toBe('w')
+  expect(pickFrom(['x', 'y', 'z', 'w'], 'x', () => 0.99, held)).toBe('w')
+  expect(pickFrom(['y', 'z'], null, () => 0.99, held)).toBe('z')
+  expect(pickFrom(['x', 'y'], 'x', () => 0, held)).toBe('y')
+  expect(pickFrom(['x', 'y', 'w'], null, () => 0, new Set(['x']))).toBe('y')
+  expect(pickFrom(['x', 'y'], null, () => 0, new Map())).toBe('x')
+})
+
+test('who has a picture, however its address is typed', () => {
+  const held = new Map([['systems/kitchen/p/kettle.webp', 'Nell'], ['/q/ladle.webp', '']])
+  expect(heldPicture(held, 'systems/kitchen/p/kettle.webp')).toBe('Nell')
+  expect(heldPicture(held, ' /systems/kitchen/p/kettle.webp ')).toBe('Nell')
+  expect(heldPicture(held, 'https://table.example/systems/kitchen/p/kettle.webp', 'https://table.example')).toBe('Nell')
+  expect(heldPicture(held, 'https://elsewhere.example/systems/kitchen/p/kettle.webp', 'https://table.example')).toBe(null)
+  expect(heldPicture(held, 'q/ladle.webp')).toBe('')
+  expect(heldPicture(held, 'systems/kitchen/p/spoon.webp')).toBe(null)
+  expect(heldPicture(null, 'systems/kitchen/p/kettle.webp')).toBe(null)
+  expect(heldPicture(held, '')).toBe(null)
 })
 
 describe('the gallery that comes with the system', () => {

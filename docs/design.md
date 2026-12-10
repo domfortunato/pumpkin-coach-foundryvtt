@@ -1104,7 +1104,9 @@ change and the content policy, which every note here assumes ("see Content polic
   pick, 2026-12-04, of three live trials: 112px beside the strip, 128px above it, the head shown on
   Creation): the head is hidden on the Creation page, so a 112px copy of her portrait, in the head's
   frame and with its die and list corner buttons, stands left of the strip; the strip keeps its
-  height. Its die has no `pc-portrait-roll` class, which names the head's alone.
+  height. Its die has no `pc-portrait-roll` class, which names the head's alone. **In One-Shot Mode a
+  portrait another Princess of the party has is taken** (the user's ask, 2026-12-10; A unique party):
+  greyed and marked in the picker and the strip, refused when typed or browsed to, skipped by the die.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page leaves them out (the user's ruling, 2026-12-08).
@@ -2176,7 +2178,8 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-Shot
   Mode** (`one-shot`, The generator, below) and **Princesses start at level** (`start-level`, a
   1-to-4 select). The labels and hints are the settings' own (`Settings.PlayerChargen` and the rest), so
-  the words live in one place. Then a callout on the party's uniqueness, which needs no switch. With
+  the words live in one place. Then a callout on the party's uniqueness, which needs no switch, drawn
+  only while One-Shot Mode is on, the rule being that mode's (the user's ask, 2026-12-10). With
   the `chargen` feature off, the controls are drawn off and a callout says why; a GM whose role may not
   write world settings sees them off too. The three settings are registered as before (`config: false`)
   but in no settings group (`DASHBOARD_SETTINGS` in `settings.mjs`, which dev:settings counts as placed),
@@ -2196,6 +2199,11 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   natural language and not tell the gm things they already know"): plain sentences saying what each
   control does for the table and only what the GM needs (that they must be in the game while a player
   makes one; that the Actors tab opens for the players), not how it is done ("made by your Foundry").
+  **Then the user wrote them** (2026-12-10, every text on the page edited and sent back): their words
+  are the hints now, with three slips mended (the button's name quoted, "to" read as "top", "CharGen
+  Mode" capitalized as the mode's name) and "Origin" left out of the One-Shot hint and the callout, as
+  a place of origin picked by hand stays free. The level's hint lost its sentence on how levels above
+  1 are rolled, as they asked.
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -2574,15 +2582,37 @@ godmothers, which 03abd90 allowed without a word: the user picked **no repeated 
 stay open and list everything**, what is taken greyed with **"Taken: {player}"**, the players who own her,
 else "Game Master". **Moving a Princess into the folder is left to the GM**, and Princesses who repeat
 already keep their Gifts.
+**Revised again 2026-12-10: only in One-Shot Mode, and portraits too.** The user asked "One-shot mode
+should prevent Princesses from using Duplicate portraits too", and, answering, ruled that **the whole rule
+is One-Shot Mode's**: with the mode off, Princesses may share anything, Gifts and godmothers included, and
+the CharGen page says nothing of it. `partyTaken` answers null, nothing taken, while the `one-shot`
+setting is off (`uniqueParty`, read there because `create.mjs` imports the file), so rolls, refusals,
+badges and a full party all follow from that one switch, and the setting's `onChange` redraws open sheets
+and the generator. **Portraits bind the GM too**, as Gifts do (the user's pick). A place of origin picked
+by hand stays free (the user's answer), so the page's words name a Gift, a godmother and a portrait.
 - *What is taken* (`partyTaken`, its pure part `traitsOf`/`takenFrom` tested in Node): over the Party
-  folder's other Princesses (a Princess never counts against herself, `except`), four maps, each value
+  folder's other Princesses (a Princess never counts against herself, `except`), five maps, each value
   as `normName` keeps a name (no case, spaces tidied) to who has it (`holderOf`: her players by the
   Party page's rule, `playerUsersOf` in party-folder.mjs, else `Chargen.TakenGm`), for the badge. Her Gift and godmother, which a pick is refused for,
   are her sheet's (`giftChoice`, `fairyGodmother` read as plain words), with the number her creation kept
   while it is still that Gift, so one changed by hand frees the old one. Her first name and realm, which
   only steer rolls, are read from her record and besides from her name by the name form ("{name} of
   {realm}", the title its first word), so a Princess made or renamed by hand counts too: reading one
-  value too many there only steers a roll from it.
+  value too many there only steers a roll from it. Her portrait is her `img`, as written (core's default
+  picture never counts).
+- *Portraits* (`portraits/picker.mjs`, `paths.mjs` `pickFrom`/`heldPicture`): the die on the portrait,
+  a Princess made at random (`randomPortraitData`, read in the `MAKING` queue, so two made at once never
+  share one) and Randomly Generate (`portraitIfDefault` after Roll the rest) skip the pictures the
+  party's other Princesses have while any other is left; with every one held, any is taken, so portraits never fill the party.
+  The picker and the Creation page's strip draw a taken one greyed, not to be clicked, with **a lock in a
+  round mark at its top right and who has it in the tooltip** (the user's pick of three mock-ups,
+  2026-12-10, B; the holder's name on a band across the picture and the word Taken in the Gift picker's
+  pill were the others; `.pc-portrait-taken-mark`). The strip's is an `aria-disabled` button with no
+  action, so its tooltip still shows; a
+  picture typed or browsed to that another has is refused with `Portrait.Taken`, naming who, and the
+  picker stays open; a strip drawn before another took one refuses it on the click. Her own current
+  picture is never taken from her, so a Princess moved in with a repeat keeps it. A typed address is
+  compared as a path on this server too (`heldPicture` reads away the origin and leading slashes).
 - *Rolls steer clear* (`creationServices({ taken })` puts the sets on `ctx.taken`): a drawn row that
   `avoid` refuses is drawn again, as one `skip` refuses (a Gift switched off), up to `SKIP_TRIES`, then a
   row neither refuses is taken at random. **A Gift or a godmother is never repeated** (`hard`, since
@@ -2595,7 +2625,8 @@ already keep their Gifts.
   adjective, rolled first, is not rolled again when every place is taken with it: the realm then
   repeats, by the repeat rule.
 - *Where*: the generator (GM and player alike), the GM's client for another user, Randomly Generate
-  after core's Create Actor (through Roll the rest), and creation mode's rolls and Roll the rest. Only a
+  after core's Create Actor (through Roll the rest), CharGen Mode's rolls and Roll the rest, and the
+  portrait's picker, strip and die wherever the sheet shows them. Only a
   Princess bound for the party is steered: the generator's and core's go into it (`fileNewPrincess`);
   creation mode steers while she is in it (`takenFor`), so a Princess outside it rolls freely.
 - *Picks refused*: the generator's Gift select and its picker, creation mode's Gift picker
@@ -2631,8 +2662,9 @@ already keep their Gifts.
 One-Shot Mode; the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
 where a player's Create a Princess "just immediately randomly generates everything and opens the sheet",
 skipping the name, pronouns and Gift; `oneShotOn`, `oneShotFor`, `createOneShot` in `create.mjs`). The
-`one-shot` world setting, on the CharGen page, off by default. The user's answers the same day: **players
-keep creation mode** (bound by A unique party's picks); **one Princess per player**, in the Party folder
+`one-shot` world setting, on the CharGen page, off by default. **A unique party is this mode's rule**
+(the user's ruling, 2026-12-10; above). The user's answers the same day: **players
+keep creation mode**, CharGen Mode since (bound by A unique party's picks); **one Princess per player**, in the Party folder
 (the GM can make more: One-Shot Mode binds players only); and **ask first**, a confirm before the roll (Air
 Bladder's lesson: a create in one click made characters by accident). A player's Create a Princess
 (`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
@@ -2778,7 +2810,11 @@ The title bar has three buttons of the module's (`_getFrameButtons`): the creati
 its own (`_canDetach()`, synced on render, detach and attach); core's Detach entry leaves the
 title bar menu, its Attach stays.
 
-**Creation mode** (`chargen-mode.mjs`): the wand is shown to those who may use it (the GM; a
+**CharGen Mode** (`chargen-mode.mjs`; named creation mode, and Character Creation Mode in its
+introduction, until the user picked CharGen Mode, 2026-12-10, wherever the sheet's mode is named to
+players: its intro, the wand's tip, the blank Princess's hint, the Gift's hints and the guide; the code
+keeps `mode`, `inMode` and the Creation page's name, and older entries here still say creation mode):
+the wand is shown to those who may use it (the GM; a
 player who owns the Princess when `player-chargen` is on; always behind the `chargen` switch) and
 lit while the mode is on. The mode is the actor's `flags.pumpkin-coach.chargen.mode`, so every
 user who may use it sees the same state. On, the sheet gains a Creation page, first among the
