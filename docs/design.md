@@ -2442,10 +2442,16 @@ what was typed and picked when it is drawn again, as opening it again while open
 built since (Foundry review #8). A Gift another Princess of the party has is in the select greyed, "(Taken:
 …)" after its name, and the list icon is off only while the Gifts table is not built (the user's ask,
 2026-12-10: with every Gift held it had gone off, and the window looked broken). With the party full
-(A unique party, below) the window shows only the warning (`Chargen.PartyFullGift`/`PartyFullGodmother`),
-no fields and no buttons (the user, 2026-12-10: nothing there could make a Princess; it had shown the
-whole form with both Create buttons off), and the warning says what makes room: moving one or more
-Princesses out of the Party folder (their words). The two buttons stand apart (`gap`: they had touched
+(A unique party, below) the window has no fields and no Create buttons (the user, 2026-12-10: nothing
+there could make a Princess; it had shown the whole form with both Create buttons off). It is titled
+**"Party is full!"** with a crown for its icon and 520px wide, not 480. It shows a crown badge in the
+Candy theme's purple, why in the heading face at 23px (`Chargen.FullGift`/`FullGodmother`), what
+makes room in bold (`Chargen.FullRoom`: moving one or more Princesses out of the Party folder, their
+words), and one wide Close. This was the user's pick D of four mock-ups, after a single line of warning
+text, which they wanted "bigger and more noticeable". The notices keep the two sentences as one
+(`PartyFullGift`/`PartyFullGodmother`). Core sets a window's title and icon only on its first draw, so
+`_configureRenderOptions` sets them, and the width, on every draw from the party it reads then. The
+one reused window, reopened once there is room, is Create a Princess again. The two buttons stand apart (`gap`: they had touched
 since A blank Princess was added beside Roll and create).
 
 **The Virtues' formula and the re-roll** (the user's asks, 2026-12-08): two Character Creation

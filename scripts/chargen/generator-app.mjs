@@ -6,7 +6,8 @@
  * One another Princess of the party has is on both, greyed with who has it, and cannot be chosen
  * (party-taken.mjs; the user's answers, 2026-12-09: the new Princess goes into the Party folder; their
  * ask, 2026-12-10: the picker stays open). With every Gift or every godmother held there, the party is
- * full: the window shows only that warning (the user, 2026-12-10) and makes no Princess. In One-shot Princesses a player gets no window:
+ * full: the window is titled "Party is full!" and shows only why, what to do and Close (the user's pick
+ * of four mock-ups, 2026-12-10), and makes no Princess. In One-shot Princesses a player gets no window:
  * Create a Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
@@ -16,7 +17,7 @@ import { worldServices } from '../rulebook/world-rows.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { giftIsOff } from './gift-switch.mjs'
 import { giftHolder } from './fields.mjs'
-import { fullKey, partyFull, partyTaken } from './party-taken.mjs'
+import { partyFull, partyTaken } from './party-taken.mjs'
 import { promptGift } from '../sheet/gift-picker.mjs'
 import { takenBadge } from '../sheet/taken-badge.mjs'
 
@@ -24,6 +25,9 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const L = k => game.i18n.localize(k)
 
 export const GENERATOR_ID = 'pumpkin-coach-generator'
+
+/** A full party's frame: its title, the crown and a wider window for the larger text (docs/design.md, the generator). */
+const FULL = { title: 'PUMPKINCOACH.Chargen.FullTitle', icon: 'fa-solid fa-crown', width: 520 }
 
 export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -55,13 +59,37 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return GeneratorApp.#instance.render({ force: true })
   }
 
+  /** The party's holders and whether it is full, read once per render for the frame and the form alike. */
+  #taken = null
+  #full = null
+
+  get title () {
+    return this.#full ? L(FULL.title) : super.title
+  }
+
+  /**
+   * The frame follows the party on every draw: core sets the title and icon from the options only on
+   * the first, and a window reopened after a Princess left the Party folder must say Create a Princess
+   * again. The width changes only when fullness does, so a redraw keeps any other size.
+   */
+  _configureRenderOptions (options) {
+    const was = Boolean(this.#full)
+    this.#taken = partyTaken()
+    this.#full = partyFull(this.#taken)
+    super._configureRenderOptions(options)
+    options.window = { ...options.window, title: this.title, icon: this.#full ? FULL.icon : this.options.window.icon }
+    if (options.isFirstRender || was !== Boolean(this.#full)) {
+      options.position = { ...options.position, width: this.#full ? FULL.width : this.options.position.width }
+    }
+  }
+
   async _prepareContext () {
     // What was typed and picked, kept when the window is drawn again (opened again while open, to see
     // tables built since): a redraw would otherwise clear it (Foundry review #8).
     const kept = this.rendered ? new foundry.applications.ux.FormDataExtended(this.element).object : {}
     // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
-    const taken = partyTaken()
-    const full = partyFull(taken)
+    const taken = this.#taken
+    const full = this.#full
     const giftRowsHere = worldServices().rows(TABLES.gift) ?? []
     const giftOptions = giftRowsHere
       .map(r => ({ row: r, gift: { key: giftKeyFor(r.name), n: r.range[0] } }))
@@ -82,7 +110,8 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
       giftOptions,
       // The picker is off only while the Gifts table is not built: a Gift held is shown there greyed.
       noGifts: !giftRowsHere.length,
-      full: full ? fullKey(full) : '',
+      // A full party's reason, the notice's first sentence (its second, what to do, is FullRoom).
+      full: full ? (full === 'godmother' ? 'PUMPKINCOACH.Chargen.FullGodmother' : 'PUMPKINCOACH.Chargen.FullGift') : '',
       missing: missing.length ? game.i18n.getListFormatter({ type: 'conjunction' }).format(missing) : '',
       noTables: missing.length === ALL_TABLES.length,
       isGM: game.user.isGM

@@ -2,8 +2,14 @@
 <div class="pc-body">
   {{#if full}}
   {{!-- Every Gift or every godmother is held in the Party folder (chargen/party-taken.mjs partyFull): only
-        the warning, since nothing here could make a Princess (the user, 2026-12-10). --}}
-  <p class="pc-warning pc-chargen-full">{{localize full}}</p>
+        why, what to do and Close, since nothing here could make a Princess; the window is titled "Party
+        is full!" (the user's pick of four mock-ups, 2026-12-10: the plain warning was too easy to miss). --}}
+  <div class="pc-chargen-full">
+    <div class="pc-full-badge pc-theme-candy"><i class="fa-solid fa-crown" inert></i></div>
+    <p class="pc-full-why">{{localize full}}</p>
+    <p class="pc-full-room">{{localize "PUMPKINCOACH.Chargen.FullRoom"}}</p>
+    <footer class="pc-foot"><button type="button" data-action="close"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Chargen.FullClose"}}</button></footer>
+  </div>
   {{else}}
   <p class="hint">{{localize "PUMPKINCOACH.Chargen.Intro"}}</p>
   {{#if noTables}}

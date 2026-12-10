@@ -374,16 +374,27 @@ try {
     }
     el?.querySelector('button[data-action="cancel"]')?.click()
     await asked
-    // The generator shows only the warning: no field, no picker, no button to make one.
+    // The generator is titled "Party is full!" with the crown and shows only why, what to do and
+    // Close: no field, no picker, no button to make one. Close closes it.
     await api.openGenerator()
-    const gen = foundry.applications.instances.get('pumpkin-coach-generator')?.element
+    const app = foundry.applications.instances.get('pumpkin-coach-generator')
+    const gen = app?.element
+    const L = k => game.i18n.localize(k)
+    const text = s => gen?.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim()
+    const buttons = [...(gen?.querySelectorAll('.window-content button') ?? [])]
     out.generator = {
-      notice: gen?.querySelector('.pc-chargen-full')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Chargen.PartyFullGift'),
+      title: text('.window-title') === L('PUMPKINCOACH.Chargen.FullTitle'),
+      crown: Boolean(gen?.querySelector('.window-icon.fa-crown') && gen?.querySelector('.pc-full-badge .fa-crown')),
+      why: text('.pc-full-why') === L('PUMPKINCOACH.Chargen.FullGift'),
+      room: text('.pc-full-room') === L('PUMPKINCOACH.Chargen.FullRoom'),
       only: gen?.querySelector('.pc-body')?.children.length === 1,
       fields: (gen?.querySelectorAll('input, select').length ?? 1) === 0,
-      buttons: (gen?.querySelectorAll('.window-content button').length ?? 1) === 0
+      close: buttons.length === 1 && buttons[0].dataset.action === 'close',
+      wide: (gen?.offsetWidth ?? 0) >= 500
     }
-    await foundry.applications.instances.get('pumpkin-coach-generator')?.close()
+    buttons[0]?.click()
+    out.generator.closes = Boolean(await globalThis.__pcUntil(() => (!app?.rendered) || null, 5000))
+    if (app?.rendered) await app.close()
     return out
   }, { tag: PROBE_TAG, pantry: picks?.id, alderId: theirs[0]?.id, alderName: players[0].name, folder: setup.folder })
   const giftWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGift')
@@ -391,7 +402,7 @@ try {
     "with every Gift held in the Party folder, neither the GM's Create a Princess nor core's Create Actor makes one, and the GM is told why", { full: gifted.full, ...giftFull, warned: Boolean(giftWarned) })
   p.check(giftFull.picker.rows > 0 && giftFull.picker.greyed === giftFull.picker.rows && giftFull.picker.player && giftFull.picker.gm,
     "the Gift picker still opens, every Gift greyed, a player's badged with the player's name and the GM's with the Game Master", giftFull.picker)
-  p.check(Object.values(giftFull.generator).every(Boolean), 'the generator shows only the full-party warning: no field, no picker, no button', giftFull.generator)
+  p.check(Object.values(giftFull.generator).every(Boolean), 'the generator is titled Party is full! with the crown, shows only why, what to do and one Close that closes it, and is wider', giftFull.generator)
   // A player's request: refused by the GM's client.
   const playerAsked = await ask(alder, { kind: 'rolled' })
   p.check(playerAsked?.refused === 'partyFullGift', "a player's request is refused by the GM's client as a full party", playerAsked)
@@ -431,14 +442,35 @@ try {
     const list = { rows: entries.length, greyed: entries.filter(r => r.disabled).length, badged: entries.every(r => r.closest('label')?.querySelector('.pc-pick-badge')), random: dialog?.querySelector('input[value="random"]')?.checked === true }
     dialog?.querySelector('button[data-action="cancel"]')?.click()
     await asked
-    return { created, list }
+    // The generator gives the godmothers as the reason.
+    await api.openGenerator()
+    const app = foundry.applications.instances.get('pumpkin-coach-generator')
+    const why = app?.element?.querySelector('.pc-full-why')?.textContent.replace(/\s+/g, ' ').trim() === game.i18n.localize('PUMPKINCOACH.Chargen.FullGodmother')
+    await app?.close()
+    return { created, list, why }
   }, { tag: PROBE_TAG, pantry: picks?.id })
   const godWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGodmother')
-  p.check(godded.full === 'godmother' && !godFull.created && Boolean(godWarned), 'with a Gift freed but every godmother held, the party is still full, and the GM is told why', { full: godded.full, created: godFull.created, warned: Boolean(godWarned) })
+  p.check(godded.full === 'godmother' && !godFull.created && Boolean(godWarned) && godFull.why, 'with a Gift freed but every godmother held, the party is still full, and the GM is told why, the generator too', { full: godded.full, created: godFull.created, warned: Boolean(godWarned), generator: godFull.why })
   p.check(godFull.list.rows > 0 && godFull.list.greyed === godFull.list.rows && godFull.list.badged && godFull.list.random, 'the godmother list still opens, every row greyed and badged, Random ticked', godFull.list)
 
-  // One godmother freed too: the next Princess gets exactly the Gift and the godmother freed.
+  // One godmother freed too: the same generator window, opened again, is Create a Princess once more.
   await deleteWithCards(page, godded.ids[0])
+  const reopened = await page.evaluate(async () => {
+    await game.pumpkinCoach.openGenerator()
+    const app = foundry.applications.instances.get('pumpkin-coach-generator')
+    const gen = app?.element
+    const out = {
+      title: gen?.querySelector('.window-title')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Chargen.Title'),
+      icon: Boolean(gen?.querySelector('.window-icon.fa-wand-magic-sparkles')),
+      form: Boolean(gen?.querySelector('input[name="name"]') && gen?.querySelector('button[type="submit"]')),
+      notice: !gen?.querySelector('.pc-chargen-full'),
+      width: (gen?.offsetWidth ?? 999) < 500
+    }
+    await app?.close()
+    return out
+  })
+  p.check(Object.values(reopened).every(Boolean), 'with room again, the generator reopens as Create a Princess with its wand, its form and its own width', reopened)
+  // The next Princess gets exactly the Gift and the godmother freed.
   const last = await page.evaluate(async (tag) => {
     const a = await game.pumpkinCoach.createPrincess({ name: `${tag} Last one`, sheet: false })
     const r = a?.getFlag('pumpkin-coach', 'chargen')?.record

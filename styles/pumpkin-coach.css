@@ -57,6 +57,17 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-chargen .form-fields input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
 .pc-chargen .pc-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
 .pc-chargen .pc-foot button { width: auto; }
+/* A full party's window, titled "Party is full!" (the user's pick of four mock-ups, 2026-12-10, after a
+   line of warning text was too easy to miss): a crown badge in the Candy theme's purple, why in the
+   heading face, what to do in bold, and one wide Close. The text takes core's scheme colours. */
+.pc-chargen .pc-chargen-full { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 10px 6px; text-align: center; }
+.pc-chargen .pc-full-badge { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--pc-accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--pc-accent) 35%, transparent); }
+.pc-chargen .pc-full-badge i { font-size: 40px; color: #fff; }
+.pc-chargen .pc-chargen-full p { margin: 0; }
+.pc-chargen .pc-full-why { font-family: "PC Display", "Palatino Linotype", serif; font-size: 23px; line-height: 1.3; }
+.pc-chargen .pc-full-room { font-size: var(--font-size-16); font-weight: bold; }
+.pc-chargen .pc-chargen-full .pc-foot { align-self: stretch; justify-content: center; margin-top: 6px; }
+.pc-chargen .pc-chargen-full .pc-foot button { width: 100%; height: 36px; font-size: var(--font-size-15); }
 
 /* ---- The creation card in the chat (templates/chargen-card.hbs) ---- */
 .pc-card .pc-card-title h3 { margin: 0 0 4px; font-size: var(--font-size-14); }
