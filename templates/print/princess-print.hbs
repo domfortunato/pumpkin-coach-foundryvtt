@@ -49,11 +49,11 @@
   .portrait img { width: 100%; height: 100%; object-fit: cover; }
   .who { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
   /* The name on one line, or two when it does not fit (print.mjs fitName; the user, 2026-12-10), its
-     breaks set by the page and kept by `pre`; marked if still cut. Two lines and the level line fit the
-     head's height. The level line is fitted to its width (fitLine), from 12.5pt (the user, 2026-12-07)
-     down to 9.5pt, then marked if still cut. */
-  h1 { font-size: 22pt; line-height: 34px; max-height: 68px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-  h1.two { line-height: 30px; max-height: 60px; }
+     breaks set by the page and kept by `pre`; marked if still cut. The padding is the heading face's
+     depth below its last line (taller than the line), so no descender is cut and a whole name is not
+     marked. Two lines and the level line fit the head's height. The level line is fitted to its width
+     (fitLine), from 12.5pt (the user, 2026-12-07) down to 9.5pt, then marked if still cut. */
+  h1 { font-size: 22pt; line-height: 30px; max-height: 66px; padding-bottom: 6px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
   .line { font-size: 12.5pt; height: 20px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .virtues { display: flex; gap: 8px; flex: none; }
   .virtue { width: 64px; text-align: center; }
@@ -122,9 +122,10 @@
   /* Page 2: a head of a line or two, the Mishaps as long as they need, then her curses and the notes
      at one to three of what is left, the foot. */
   .sheet.page2 { grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 3fr) 18px; }
-  /* Page 2's running head: one line, or two for a long name, her Gift below (print.mjs fitName; the user, 2026-12-10). */
-  .head2 { font-family: "PC Heading", Georgia, serif; font-size: 12pt; line-height: 24px; max-height: 36px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-  .head2.two { line-height: 18px; }
+  /* Page 2's running head: one line, or two for a long name, her Gift below (print.mjs fitName; the
+     user, 2026-12-10); two lines padded for the face's depth, as the name is. */
+  .head2 { font-family: "PC Heading", Georgia, serif; font-size: 12pt; line-height: 24px; max-height: 40px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  .head2.two { line-height: 18px; padding-bottom: 4px; }
   /* The Mishaps keep their content's height as the row's least: Mishaps too long for the page run past
      its box, which a check sees, rather than under the curses. */
   .mishaps { min-width: 0; }

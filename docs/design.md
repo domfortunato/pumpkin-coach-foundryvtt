@@ -1456,10 +1456,11 @@ change and the content policy, which every note here assumes ("see Content polic
   when her title and name alone are too wide for a line, the whole balanced over two; only when
   neither fits is the size stepped down, to 14 pt (`nameFit`, `NAME_FIT`), so a larger name wins over
   the break at the joiner; at 14 pt the words fill two lines and the ellipsis and the clipped mark
-  are the last resort. Two lines of 30 px and the level line fit the head's fixed 92 px, so the page
-  count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking at its
+  are the last resort. Two lines of 30 px, 6 px below them for the heading face's depth (it is taller
+  than its line: without the room its descenders were cut, and Chrome counted the overflow, so every
+  name was marked cut), and the level line fit the head's fixed 92 px, so the page count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking at its
   " · " (left off the line it ends or starts), its row `auto` so the sections below give up at most
-  12 px. **The faces load before any fit**: `document.fonts.ready` could resolve before the heading
+  16 px. **The faces load before any fit**: `document.fonts.ready` could resolve before the heading
   face was even asked for, so the fit had measured the fallback serif and the wider real face ran
   past the box (the user's print); the page now asks `document.fonts.load` for both faces, within
   the settle race, and marks `data-faces` for a check. The level line is larger,
