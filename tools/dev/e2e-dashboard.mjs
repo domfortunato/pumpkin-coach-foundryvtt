@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /* global CONFIG, CONST, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
-// on four pages on the rail (CharGen is dashboard/chargen-page.mjs's, Damage sheet/damage.mjs's; dev:oneshot checks CharGen). Party: the Princesses of the Party folder (a folder the probe makes), one
+// on four pages on the rail (CharGen is dashboard/chargen-page.mjs's, Damage sheet/damage.mjs's; dev:oneshot checks CharGen), its
+// title naming the open page. A page is grown to show whole as it is shown: CharGen (headers with their switches and select after
+// them) fits; made too short it fades and the arrow shows and scrolls it; a size given with the resize handle is kept on a turn
+// back; the Rollers tab, longer than the window, fades its own scroller with the arrow over it. Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor; the page ends
@@ -18,7 +21,7 @@
 // the rail (an open one turns to Party); its ticks follow the Princesses made, renamed and deleted, and
 // a combat shown in the tracker opens its list on an In combat fold, kept live, whose rows tick with
 // their twins and are hit once; the dashboard switch off closes it and takes its button. Popped out (core's detach), Give back spent
-// dice asks in the dashboard's own browser window. The Self-Care award reaches every Princess: the
+// dice asks in the dashboard's own browser window, and a page turn titles that window. The Self-Care award reaches every Princess: the
 // others' counts and marks are put back when the probe ends. Counts and keys only: no row of a table is printed.
 import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
 
@@ -365,6 +368,110 @@ try {
   await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 4 || null, null, { timeout: 5000 })
   p.check(queuedOff.before.page === 'party' && queuedOff.after.page === 'party' && !queuedOff.error && sameSize(queuedOff.after, queuedOff.before),
     'a queued turn to the Damage page landing after Damage and Wounds went off goes nowhere, with no error', queuedOff)
+
+  // The title names the open page, and each page is grown to show whole as it is shown, the arrow saying
+  // when it cannot (the user's asks, 2026-12-10; docs/design.md, The Game Master's dashboard). The CharGen
+  // page, its sections each a header with its switch or select after it, fits the probe's screen; made too
+  // short it fades and the arrow shows, and the arrow scrolls it; turned away and back it is whole again.
+  // A size given with the resize handle is kept on a turn back. The Rollers tab, longer than the Tables
+  // page, fades its own scroller and puts the arrow over it.
+  const PAGE_NAMES = { party: 'Party', chargen: 'CharGen', tables: 'Tables', damage: 'Damage' }
+  const dashNow = () => page.evaluate(async ({ app, names }) => {
+    const d = (await import(app)).currentDashboard()
+    const id = d?.tabGroups.page
+    const tab = d?.element.querySelector(`:scope > .window-content > .pc-tab[data-tab="${id}"]`)
+    const box = tab?.querySelector('.pc-party-scroll, .pc-tables-body') ?? tab
+    const cue = d?.element.querySelector(':scope > .pc-more')
+    const cueRect = cue && !cue.hidden ? cue.getBoundingClientRect() : null
+    return {
+      page: id ?? null,
+      title: d?.window.title.textContent ?? null,
+      want: id ? game.i18n.format('PUMPKINCOACH.Dashboard.TitleOf', { page: game.i18n.localize(`PUMPKINCOACH.Dashboard.Page.${names[id]}`) }) : null,
+      height: d?.position.height ?? null,
+      hidden: box ? Math.round(box.scrollHeight - box.clientHeight) : null,
+      scrollTop: box?.scrollTop ?? null,
+      faded: Boolean(box?.classList.contains('pc-more-below')),
+      pageFaded: box !== tab && Boolean(tab?.classList.contains('pc-more-below')),
+      arrow: Boolean(cueRect),
+      arrowOverBox: Boolean(cueRect) && cueRect.bottom <= box.getBoundingClientRect().bottom + 1
+    }
+  }, { app, names: PAGE_NAMES })
+  const turnTo = (id) => page.evaluate(async ({ app, id }) => (await import(app)).currentDashboard()?.changeTab(id, 'page'), { app, id })
+  const settled = (want) => until(page, async ({ app, want }) => {
+    const d = (await import(app)).currentDashboard()
+    const id = d?.tabGroups.page
+    const tab = d?.element.querySelector(`:scope > .window-content > .pc-tab[data-tab="${id}"]`)
+    const cue = d?.element.querySelector(':scope > .pc-more')
+    return (id === want.page && tab?.classList.contains('active') && (want.arrow === undefined || Boolean(cue && !cue.hidden) === want.arrow)) || null
+  }, { app, want }, { timeout: 5000 }).catch(() => null)
+  await turnTo('party')
+  await settled({ page: 'party' })
+  const partyTitle = await dashNow()
+  await turnTo('chargen')
+  await settled({ page: 'chargen', arrow: false })
+  const cgWhole = await dashNow()
+  const cgLook = await page.evaluate(() => {
+    const el = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page')
+    const heads = [...(el?.querySelectorAll('.pc-chargen-section > .pc-chargen-head') ?? [])]
+    return {
+      heads: heads.length,
+      titles: heads.filter(h => h.firstElementChild?.matches('h3.pc-chargen-title') && getComputedStyle(h.firstElementChild).fontFamily.includes('PC Display')).length,
+      switches: heads.filter(h => h.querySelector(':scope > button.pc-switch[role="switch"][aria-checked][aria-labelledby]')).length,
+      select: heads.filter(h => h.querySelector(':scope > select[name="startLevel"]')).length,
+      named: [...(el?.querySelectorAll('.pc-switch') ?? [])].every(b => document.getElementById(b.getAttribute('aria-labelledby'))?.textContent.trim()),
+      words: [...(el?.querySelectorAll('.pc-switch .pc-switch-word') ?? [])].map(w => w.textContent.trim()),
+      noTopLine: !el?.querySelector(':scope > .pc-hint')
+    }
+  })
+  p.check(partyTitle.title === partyTitle.want && cgWhole.title === cgWhole.want && cgWhole.title.endsWith(': CharGen'),
+    "the dashboard's title names the open page, Party then CharGen", { party: partyTitle.title, chargen: cgWhole.title })
+  p.check(cgLook.heads === 3 && cgLook.titles === 3 && cgLook.switches === 2 && cgLook.select === 1 && cgLook.named && cgLook.words.length === 2 && cgLook.noTopLine,
+    'the CharGen page has three sections, each a header in the heading face with its control after it: two named switches with their state beside them, and the level select; no line above them', cgLook)
+  p.check(cgWhole.hidden <= 1 && !cgWhole.arrow && cgWhole.height > 560, 'turned to, the CharGen page is grown past its opening size to show whole, with no arrow', cgWhole)
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.setPosition({ height: 360 }), app)
+  await settled({ page: 'chargen', arrow: true })
+  const cgShort = await dashNow()
+  await page.evaluate(() => document.querySelector('#pumpkin-coach-dashboard > .pc-more')?.click())
+  const scrolled = await until(page, () => (document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page')?.scrollTop ?? 0) > 0 || null, null, { timeout: 5000 }).catch(() => null)
+  p.check(cgShort.hidden > 24 && cgShort.faded && cgShort.arrow && Boolean(scrolled), 'made too short, the CharGen page fades at its foot and the arrow shows; clicked, it scrolls the page', { ...cgShort, scrolled: Boolean(scrolled) })
+  await turnTo('tables')
+  await settled({ page: 'tables' })
+  await turnTo('chargen')
+  await settled({ page: 'chargen', arrow: false })
+  const cgAgain = await dashNow()
+  p.check(cgAgain.hidden <= 1 && !cgAgain.arrow, 'turned away and back, the CharGen page is grown to show whole again', cgAgain)
+  // The resize handle, dragged up: that size is the page's for the session, and a turn back keeps it.
+  const handle = await page.locator('#pumpkin-coach-dashboard > .window-resize-handle').boundingBox()
+  if (handle) {
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 80, { steps: 4 })
+    await page.mouse.move(x, y - 160, { steps: 4 })
+    await page.mouse.up()
+  }
+  await settled({ page: 'chargen', arrow: true })
+  const byHand = await dashNow()
+  await turnTo('party')
+  await settled({ page: 'party' })
+  await turnTo('chargen')
+  await settled({ page: 'chargen' })
+  const handKept = await dashNow()
+  p.check(Boolean(handle) && byHand.height < cgAgain.height - 100 && Math.abs(handKept.height - byHand.height) <= 1 && handKept.arrow,
+    'a size given with the resize handle is kept when the page is turned to again, the arrow saying there is more', { handle: Boolean(handle), fitted: cgAgain.height, byHand: byHand.height, back: handKept.height, arrow: handKept.arrow })
+  // The Rollers tab: the Tables page's scroller fades and wears the arrow over it, not the page.
+  await turnTo('tables')
+  await settled({ page: 'tables' })
+  const tablesTitle = await dashNow()
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('book', 'tables'), app)
+  await settled({ page: 'tables', arrow: true })
+  const rollerTab = await dashNow()
+  await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('yours', 'tables'), app)
+  p.check(tablesTitle.title === tablesTitle.want && rollerTab.hidden > 24 && rollerTab.faded && !rollerTab.pageFaded && rollerTab.arrow && rollerTab.arrowOverBox,
+    "on the Tables page the title says Tables; its Rollers tab, longer than the window, fades the tables' own scroller, not the page, with the arrow over it", { title: tablesTitle.title, ...rollerTab })
+  await turnTo('party')
+  await settled({ page: 'party' })
 
   // The Damage page's ticks follow the world's Princesses while it is open: one made is added, one
   // renamed is renamed, one deleted goes, and what the GM typed and ticked stays as it was.
@@ -1331,6 +1438,16 @@ try {
   p.check(givenOk, "popped out, Give back spent dice asks once, in the dashboard's own window, and gives back the spent Level, Bonus and Gift dice but not the Self-Care ones", givenBack)
   if (popup && !givenOk) await p.shot(popup, 'popped-out')
   p.check(poppedOut?.theme === 'dragon' && Boolean(givenBack.asked?.green), 'popped out, the dashboard still wears its theme, Green, and so does its question there', { theme: poppedOut?.theme ?? null, asked: givenBack.asked ?? null })
+  // Popped out, a page turn titles that browser window as well as the title bar (core titled it as it left).
+  if (popup && poppedOut) {
+    const poppedTitle = await page.evaluate(async (app) => {
+      const d = (await import(app)).currentDashboard()
+      d?.changeTab('chargen', 'page')
+      const want = game.i18n.format('PUMPKINCOACH.Dashboard.TitleOf', { page: game.i18n.localize('PUMPKINCOACH.Dashboard.Page.CharGen') })
+      return { bar: d?.window.title.textContent ?? null, doc: d?.element.ownerDocument.title ?? null, want }
+    }, app)
+    p.check(poppedTitle.bar === poppedTitle.want && poppedTitle.doc === poppedTitle.want, 'popped out, a page turn titles both its title bar and its browser window', poppedTitle)
+  }
   // Closed where it is: its browser window goes with it.
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.close({ animate: false }), app)
 } catch (err) {

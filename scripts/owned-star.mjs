@@ -1,8 +1,8 @@
 /* global CONST, HTMLElement, Hooks, foundry, game, ui */
 /**
  * A star on the Princesses a user owns, in the Actors sidebar (the user's picks of six mock-ups,
- * 2026-12-10, after One-shot's warning named a Princess nobody knew a player owned). A player sees a
- * star after the name of each Princess the player is given Owner on by name, the rule One-shot Princesses
+ * 2026-12-10, after One-Shot Mode's warning named a Princess nobody knew a player owned). A player sees a
+ * star after the name of each Princess the player is given Owner on by name, the rule One-Shot Mode
  * counts by (chargen/party-taken.mjs partyPrincessesOf). The Game Master, who owns them all, sees it on
  * every Princess a player owns so, with the players' names beside it. The default level never counts.
  * Drawn at each render of the directory: core redraws it when an actor's ownership changes. Her sheet's

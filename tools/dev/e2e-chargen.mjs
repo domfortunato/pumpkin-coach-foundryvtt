@@ -27,7 +27,7 @@
 // name keeps it, so one made in another language is unnamed here until a name is typed. Counts, keys
 // and ranges only. It runs with no Party folder in the world, where no Princess is compared with another
 // (chargen/party-taken.mjs): it makes more Princesses than the books have Gifts. dev:oneshot checks the
-// party's uniqueness and One-shot Princesses.
+// party's uniqueness and One-Shot Mode.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -938,11 +938,11 @@ try {
   p.check(canCreate === false, "core lets the probe's player create no actor, as by its default", canCreate)
   const flip = (pressed) => until(page, (was) => {
     const b = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page #pc-chargen-players')
-    if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
+    if (!b || b.disabled || b.getAttribute('aria-checked') !== was) return null
     b.click()
     return true
   }, pressed, { timeout: 10000 })
-  const reads = (on) => until(page, (on) => (game.settings.get('pumpkin-coach', 'player-chargen') === on && document.querySelector('#pumpkin-coach-dashboard #pc-chargen-players')?.getAttribute('aria-pressed') === String(on)) || null, on, { timeout: 10000 })
+  const reads = (on) => until(page, (on) => (game.settings.get('pumpkin-coach', 'player-chargen') === on && document.querySelector('#pumpkin-coach-dashboard #pc-chargen-players')?.getAttribute('aria-checked') === String(on)) || null, on, { timeout: 10000 })
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
   const turnedOn = await flip('false') && await reads(true)
   p.check(Boolean(turnedOn), "the CharGen page's switch, Off, turns players' creation on and then reads On", turnedOn)

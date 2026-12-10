@@ -4,7 +4,7 @@
  * Dashboard and Party sheet, no calendar): one window, its pages on the sheets' thumb rail.
  *
  * - **Party** (party.mjs): the party's table, in marching order, with the bulk buttons.
- * - **CharGen** (chargen-page.mjs): whether players create Princesses, One-shot Princesses and the level
+ * - **CharGen** (chargen-page.mjs): whether players create Princesses, One-Shot Mode and the level
  *   new Princesses start at (the user's ask, 2026-12-09).
  * - **Tables** (rows.mjs, tables.mjs): the world's roll tables on four tabs (the books' character
  *   creation tables, the Gifts' tables, the GM's Market tables, the GM's other tables), each a
@@ -15,8 +15,10 @@
  *   dialogs it opens (sheet/theme.mjs dashboardTheme).
  *
  * Game Master only: one button at the top of the left column opens it (Air Bladder's), and
- * `openDashboard` refuses anyone else. Each page keeps its own size; the window pops out with the
- * title bar's button, as the sheet does.
+ * `openDashboard` refuses anyone else. Its title names the open page, and each page opens grown to show
+ * whole, up to the screen's height, the arrow saying when there is more (the user's asks, 2026-12-10);
+ * a size the GM gives a page by hand is kept for the session. The window pops out with the title bar's
+ * button, as the sheet does.
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
 import { MARKET_PREFIX, marketLabel } from '../market/stock.mjs'
@@ -36,6 +38,7 @@ import { dashboardTheme } from '../sheet/theme.mjs'
 import { THEMES } from '../system-fields.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 import { placeParty } from './party-tools.mjs'
+import { hiddenHeight, scrollerOf, watchMore } from '../sheet/more-below.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -54,9 +57,18 @@ const TABLE_LEADS = {
   yours: () => F('PUMPKINCOACH.Dashboard.YoursHow', { sidebar: L('SIDEBAR.TabTables'), create: L('SIDEBAR.ACTIONS.CREATE.RollTable'), prefix: MARKET_PREFIX })
 }
 
-/** Each page's opening size; what the GM resizes one to is kept for the session. */
+/**
+ * Each page's opening size, grown to show the whole page (`fitPage`). The size the GM gives a page with
+ * the resize handle is kept for the session instead, and that page is grown no more.
+ */
 export const PAGE_SIZE = { party: { width: 1240, height: 480 }, chargen: { width: 560, height: 560 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 720 } }
 const pageSizes = {}
+
+/** The box that scrolls inside the Party and Tables pages; the CharGen and Damage pages scroll themselves. */
+const PAGE_SCROLLER = '.pc-party-scroll, .pc-tables-body'
+
+/** A few px more than the page hides, so rounding leaves no scroll behind. */
+const FIT_SLACK = 2
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
 const RAIL_ROOM = 64
@@ -126,6 +138,46 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   /** The Party page's behaviour: its ticks, drags, drops and notes. */
   party = new PartyPage(this)
+
+  /** The "more below" arrow's watch on the open page (sheet/more-below.mjs). */
+  #more = null
+
+  /** "Game Master's Dashboard: <page>", the open page's name (the user's ask, 2026-12-10). */
+  get title () {
+    const id = this.tabGroups?.page ?? Dashboard.TABS.page.initial
+    const tab = Dashboard.TABS.page.tabs.find(t => t.id === id)
+    return tab ? F('PUMPKINCOACH.Dashboard.TitleOf', { page: L(tab.label) }) : super.title
+  }
+
+  /**
+   * The title bar follows a page turn, which draws nothing (core titles a window from its render options
+   * on the first render only), and so does a popped-out window's own title, which core set as it left.
+   */
+  #retitle () {
+    const title = this.title
+    if (this.window?.title) this.window.title.textContent = title
+    if (isPrimaryDetached(this)) this.element.ownerDocument.title = title
+  }
+
+  /**
+   * Grow the window until the open page shows whole (the user's ask, 2026-12-10: "sized so that it
+   * open fully expanded and everything is readable"), as it opens and each time a page is shown: its
+   * height plus what the page's scroller hides. Core keeps a window on the screen, moving it up and
+   * stopping it at the screen's height, where the arrow says there is more (`watchMore`). Never shrunk;
+   * not while minimized or popped out (`fitDetached` sizes that window), nor a page the GM sized by hand
+   * this session. `center` keeps a window just opened centred, as core placed it.
+   */
+  fitPage ({ center = false } = {}) {
+    const page = this.tabGroups.page
+    if (!this.rendered || this.minimized || isPrimaryDetached(this) || !page || pageSizes[page]) return
+    const tab = this.element.querySelector(`:scope > .window-content > .pc-tab[data-tab="${page}"]`)
+    const more = hiddenHeight(scrollerOf(tab, PAGE_SCROLLER))
+    if (!more) return
+    const grow = more + FIT_SLACK
+    const position = { height: this.position.height + grow }
+    if (center && Number.isFinite(this.position.top)) position.top = this.position.top - grow / 2
+    this.setPosition(position)
+  }
 
   async _prepareContext (options) {
     const context = await super._prepareContext(options)
@@ -228,7 +280,8 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   }
 
   /**
-   * Turning a page hands the window that page's size; popped out, every page fills the window. A turn
+   * Turning a page hands the window that page's size, grown to show it whole (`fitPage`), and the title
+   * its name; popped out, every page fills the window. A turn
    * asked while the window draws waits until its draws end (`render`), the last one asked in each
    * group winning: core queues such a turn behind its render semaphore only from 14.370, and earlier
    * builds made it at once, so a part drawn from the context read before it could come back marked
@@ -245,17 +298,34 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if (tab === 'damage' && !damageOn()) return
     const from = this.tabGroups.page
     if (from === tab && !options.force) return
-    const size = { width: this.position.width, height: this.position.height }
     super.changeTab(tab, group, { ...options, updatePosition: false })
     if (this.tabGroups.page !== tab) return
-    if (isPrimaryDetached(this)) return fitDetached(this)
-    if (from && !this.minimized) pageSizes[from] = size
-    this.setPosition(sizeOfPage(tab))
+    this.#retitle()
+    if (isPrimaryDetached(this)) fitDetached(this)
+    else {
+      this.setPosition(sizeOfPage(tab))
+      this.fitPage()
+    }
+    this.#more?.update()
   }
 
   async _onFirstRender (context, options) {
     await super._onFirstRender(context, options)
     this.party.bindFrame(this.element)
+    // A size the GM gives a page with core's resize handle is kept for the session (`fitPage`).
+    const handle = this.element.querySelector(':scope > .window-resize-handle')
+    handle?.addEventListener('pointerdown', () => {
+      const page = this.tabGroups.page
+      const { width, height } = this.position
+      const settle = () => {
+        handle.removeEventListener('pointerup', settle)
+        handle.removeEventListener('lostpointercapture', settle)
+        const now = this.position
+        if (page && this.tabGroups.page === page && (now.width !== width || now.height !== height)) pageSizes[page] = { width: now.width, height: now.height }
+      }
+      handle.addEventListener('pointerup', settle)
+      handle.addEventListener('lostpointercapture', settle)
+    })
   }
 
   async _onRender (context, options) {
@@ -283,6 +353,10 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       // Its Attacker and Attack (sheet/attacker-picker.mjs).
       bindAttackerPicker(page, damageTargetsNow())
     }
+    // The arrow when the open page shows only in part (sheet/more-below.mjs): over the foot, watching the
+    // box that scrolls inside the Party and Tables pages. Watched again on each render, which draws new pages.
+    this.#more?.disconnect()
+    this.#more = watchMore(this, { page: ':scope > .pc-tab', foot: ':scope > .pc-dashboard-foot', scroller: PAGE_SCROLLER })
     // The foot's Theme: the GM's pick worn at once, then kept (the setting's change applies it again, a no-op here).
     if ((options.parts ?? []).includes('foot')) {
       el.querySelector('.pc-dashboard-foot select[name="dashboardTheme"]')?.addEventListener('change', event => {
@@ -350,6 +424,12 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   _preClose (options) {
     unlightDamageList(this.element?.querySelector('.pc-damage .pc-damage-targets'))
     return super._preClose(options)
+  }
+
+  _onClose (options) {
+    super._onClose(options)
+    this.#more?.disconnect()
+    this.#more = null
   }
 
   /** A button off while its work runs, so a double click does it once; focus put back after. */
@@ -453,7 +533,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     await this.#whileDisabled(target, () => togglePlayerChargen())
   }
 
-  /** The CharGen page's One-shot Princesses (chargen-page.mjs). */
+  /** The CharGen page's One-Shot Mode (chargen-page.mjs). */
   static async #onOneShot (_event, target) {
     await this.#whileDisabled(target, () => toggleOneShot())
   }
@@ -482,8 +562,6 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
 
   _onDetach (from, to) {
     super._onDetach(from, to)
-    const page = this.tabGroups.page
-    if (page && !this.minimized) pageSizes[page] = { width: this.position.width, height: this.position.height }
     this.#syncPopOut()
     this.applyTheme()
     placeRailSoon(this)
@@ -494,6 +572,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     this.#syncPopOut()
     this.applyTheme()
     this.setPosition(sizeOfPage(this.tabGroups.page ?? 'party'))
+    this.fitPage()
     placeRailSoon(this)
   }
 
@@ -518,8 +597,10 @@ let dashboard = null
 export const dashboardEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.dashboard))
 
 /**
- * Open the dashboard, the one window reused, on the page asked for, else the page it was left on.
- * Open already, it comes forward and redraws. Game Master only.
+ * Open the dashboard, the one window reused, on the page asked for, else the page it was left on,
+ * grown to show the page whole (`fitPage`; core places the window only once its first render's
+ * `_onRender` has run, so it is grown here). Open already, it comes forward, redraws and grows if the
+ * page has grown meanwhile. Game Master only.
  * @param {{page?: 'party'|'chargen'|'tables'}} [options]
  */
 export const openDashboard = async ({ page } = {}) => {
@@ -536,13 +617,16 @@ export const openDashboard = async ({ page } = {}) => {
     // what the GM typed and ticked there stays (syncDamageTargets; Foundry review #7).
     await dashboard.render({ force: true, parts: Object.keys(Dashboard.PARTS).filter(part => part !== 'damage') })
     dashboard.syncDamageTargets()
-    if (want) dashboard.changeTab(want, 'page')
+    if (want && want !== dashboard.tabGroups.page) dashboard.changeTab(want, 'page')
+    else dashboard.fitPage()
     return dashboard
   }
   if (want) dashboard.tabGroups.page = want
   // Opened anew, its Tables page starts on Your tables: a tab picked is kept only while it stays open.
   dashboard.tabGroups.tables = Dashboard.TABS.tables.initial
-  return dashboard.render({ force: true, position: sizeOfPage(dashboard.tabGroups.page ?? 'party') })
+  await dashboard.render({ force: true, position: sizeOfPage(dashboard.tabGroups.page ?? 'party') })
+  dashboard.fitPage({ center: true })
+  return dashboard
 }
 
 /** The open dashboard, for the probes; null when none. */

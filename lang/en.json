@@ -21,9 +21,9 @@
       "Chargen": "Create a Princess",
       "ChargenHint": "The Create a Princess button at the top of the Actors sidebar, which rolls a new Princess from the tables built from your rulebook.",
       "PlayerChargen": "Players may create Princesses",
-      "PlayerChargenHint": "Shows Create a Princess to players too. Each player then rolls and owns their own Princess, made by your Foundry, so a Game Master must be logged in. It also lets a player turn on creation mode on the sheet of a Princess they own. Turning it on opens the Actors tab of every player logged in, with the Party folder unfolded.",
-      "OneShot": "One-shot Princesses",
-      "OneShotHint": "For a game played in a single session. A player's Create a Princess asks once, then rolls everything at random, her name and Gift included, and opens her sheet: no window, nothing to type or pick. Each player makes one Princess in the Party folder, at the starting level below. Game Masters create as ever, and players keep creation mode on their own Princess's sheet.",
+      "PlayerChargenHint": "Players get their own Create a Princess button, and each Princess they make belongs to them. You need to be in the game while they make one. They can also use creation mode on their own Princess's sheet. Turning this on opens your players' Actors tab so they can find the button.",
+      "OneShot": "One-Shot Mode",
+      "OneShotHint": "For a game played in one sitting. A player clicks Create a Princess, says yes once, and gets a fully rolled Princess at the starting level below, with her sheet open. Each player can make one. You can still create as many as you like.",
       "SheetTooltips": "Tooltips on the Princess sheet",
       "SheetTooltipsHint": "Rest on a heading or a control of Pumpkin Coach's sheet to read what it is for. Off takes those notes away; the labels on its icon buttons stay. Yours only.",
       "SheetPopout": "The Princess sheet in a window of its own",
@@ -49,7 +49,7 @@
       "ChangeLog": "The change log",
       "ChangeLogHint": "A change someone makes to a Princess (her Heart Points, Virtues, Armor, level, ticked boxes, and the things she carries) is told in a chat card whispered to everyone who may see her. Pumpkin Coach's own cards (creation, the market, giving) are not told twice.",
       "StartLevel": "New Princesses start at level",
-      "StartLevelHint": "Above 1, a new Princess is made at level 1 with each level above it waiting on her sheet's New level page, where it is rolled as a level-up once her creation is done. The Core Rulebook (page 45) suggests level 2 for a game played in a single session. A Princess a player makes always starts here; one a Game Master copies or imports at a level above 1 keeps her level.",
+      "StartLevelHint": "Levels above 1 are rolled as level-ups on her sheet's New level page once she's finished. The Core Rulebook suggests level 2 for a one-sitting game (page 45). Princesses you copy or import keep their own level.",
       "VirtueDice": "Formula for Rolling Virtues",
       "VirtueDiceHint": "How each of a new Princess's three Virtues is rolled, by Create a Princess and on her sheet's Creation page. The Core Rulebook's 4d4 gives 4 to 16; 3d4+4 gives 7 to 16. Level-ups are not affected.",
       "VirtueDiceChoice": {
@@ -62,7 +62,7 @@
         "creation": {
           "Title": "Character Creation",
           "Button": "Configure Character Creation",
-          "Hint": "Create a Princess, the portrait folder, and how Virtues are rolled. Whether players may create, One-shot Princesses and the starting level are on the dashboard's CharGen page."
+          "Hint": "Create a Princess, the portrait folder, and how Virtues are rolled. Whether players may create, One-Shot Mode and the starting level are on the dashboard's CharGen page."
         },
         "rulebooks": {
           "Title": "Rulebooks",
@@ -383,9 +383,9 @@
       "Busy": "The Game Master's Foundry is still making the last Princess you asked for. Ask again once she appears.",
       "OneShotTitle": "Roll your Princess",
       "OneShotAsk": "Roll your Princess now? Her name, her Gift and everything else are rolled at random, and her sheet opens once she is made. Each player makes one Princess for this game.",
-      "OneShotHave": "You already have a Princess in the Party folder. With One-shot Princesses, each player makes one.",
-      "OneShotHaveName": "You already have a Princess in the Party folder: {name}. With One-shot Princesses, each player makes one.",
-      "OneShotNoBlank": "With One-shot Princesses, a player's Princess is rolled whole: use Create a Princess.",
+      "OneShotHave": "You already have a Princess in the Party folder. In One-Shot Mode, each player makes one.",
+      "OneShotHaveName": "You already have a Princess in the Party folder: {name}. In One-Shot Mode, each player makes one.",
+      "OneShotNoBlank": "In One-Shot Mode, a player's Princess is rolled whole: use Create a Princess.",
       "GiftTaken": "Another Princess in the Party folder has that Gift, so another was rolled.",
       "GiftTakenPick": "Another Princess in the Party folder has that Gift. Pick another.",
       "GodmotherTaken": "Another Princess in the Party folder has that Fairy Godmother. Pick another.",
@@ -837,6 +837,7 @@
     },
     "Dashboard": {
       "Title": "Game Master's Dashboard",
+      "TitleOf": "Game Master's Dashboard: {page}",
       "Rulebook": {
         "Head": "Rulebook: what players see",
         "Hint": "Players read the pages with an open eye in the Rulebook compendium. Click a page to show it to them or hide it. The core book's adventure and its whole book go together.",
@@ -853,11 +854,10 @@
         "Damage": "Damage"
       },
       "CharGen": {
-        "Hint": "How Princesses are made in this world. Each control takes effect at once.",
-        "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings. Turn it on there to change these.",
+        "Off": "Create a Princess is turned off in Pumpkin Coach's Character Creation settings. Turn it on there to use this page.",
         "On": "On",
         "OffLabel": "Off",
-        "Unique": "Every Princess in the Party folder has her own Gift, first name, Fairy Godmother and place of origin: a new Princess's rolls steer clear of the others', and nobody can pick a Gift or a Fairy Godmother another Princess in the folder has. A first name or place of origin picked by hand is allowed, and when every choice is taken, a repeat is rolled."
+        "Unique": "No two Princesses in the Party folder can share a Gift or a Fairy Godmother. New rolls also avoid first names and places of origin already in the folder. You can still type one in, and once they've all been used, a repeat is rolled."
       },
       "Tab": {
         "creation": "Creation",

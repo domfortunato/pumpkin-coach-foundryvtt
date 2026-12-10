@@ -3,7 +3,7 @@
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
 // world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
 // every world setting with a name is in exactly one group, but the three set on the dashboard's CharGen page
-// (players' creation, One-shot Princesses, the starting level), which are in none; no system row is
+// (players' creation, One-Shot Mode, the starting level), which are in none; no system row is
 // loose on core's list but each user's own three (client scope); the buttons stand in their order with
 // the import beside the Rulebooks and the guide last, each naming what it opens, and core's search finds
 // a setting behind its button (and, as a control, not without the hidden index). Each window draws its
@@ -50,7 +50,7 @@ try {
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
   p.check(!r.ungrouped.length, "every world setting with a name is in a group or on the dashboard's CharGen page (the records, which have none, in no group)", r.ungrouped)
   p.check(r.dashboard.length === 3 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
-    "players' creation, One-shot Princesses and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
+    "players' creation, One-Shot Mode and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
@@ -300,7 +300,7 @@ try {
     }
     return out
   })
-  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-shot Princesses or the starting level", reset.noPlayers)
+  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Mode or the starting level", reset.noPlayers)
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
   p.check(reset.shopOff && reset.shopOn, 'Players may shop greys while the marketplace is unticked, and comes back', { off: reset.shopOff, on: reset.shopOn })

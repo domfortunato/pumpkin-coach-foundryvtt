@@ -4,8 +4,8 @@
 
 **New**
 
-- A CharGen page on the Game Master's dashboard: whether players may create Princesses, One-shot Princesses and the level new Princesses start at, each taking effect at once.
-- One-shot Princesses: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
+- A CharGen page on the Game Master's dashboard: switches for whether players may create Princesses and for One-Shot Mode, and the level new Princesses start at, each taking effect at once.
+- One-Shot Mode: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess, and a player who already has one is told her name.
 - Every Princess in the Party folder has her own Gift, first name, Fairy Godmother and place of origin. New Princesses' rolls steer clear of the others', and nobody can pick a Gift or a Fairy Godmother another Princess in the folder has.
 - No Gift or Fairy Godmother is ever repeated in the Party folder. When every one is held, no new Princess can be made for it, and the warning says how to make room. The Create a Princess window then turns into a large "Party is full!" notice with a Close button.
 - A star in the Actors tab marks the Princesses a player owns: each player sees it on their own, and the Game Master sees it on every player's Princess, with the player's name beside it. A Princess sheet's title bar starts with her player's name instead of "Princess".
@@ -14,6 +14,7 @@
 **Changes**
 
 - "Players may create Princesses" and the starting level moved from the settings and the Party page to the dashboard's CharGen page.
+- The Game Master's dashboard is titled with the page it is on, and each page opens tall enough to show all of it, up to the height of your screen. When it can't, the bouncing down arrow shows there is more. A size you give a page yourself is kept until Foundry is reloaded.
 - Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.
 - A long token name puts the word that joins a Princess's name to her realm at the start of the second line, so no line ends with it.
 

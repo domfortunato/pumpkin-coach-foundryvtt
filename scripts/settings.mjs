@@ -147,7 +147,7 @@ export const registerSettings = () => {
       openActorsForPlayer(on)
     }
   })
-  // One-shot Princesses (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page.
+  // One-Shot Mode (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page.
   toggle(SETTINGS.oneShot, 'PUMPKINCOACH.Settings.OneShot', 'PUMPKINCOACH.Settings.OneShotHint', {
     initial: false,
     restricted: true,

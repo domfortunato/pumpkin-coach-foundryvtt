@@ -157,13 +157,13 @@ export const inParty = actor => {
   return Boolean(folder && actor?.folder?.id === folder.id)
 }
 
-/** The Princesses in the Party folder a user owns by name (never by the default level): One-shot Princesses' one each. */
+/** The Princesses in the Party folder a user owns by name (never by the default level): One-Shot Mode's one each. */
 export const partyPrincessesOf = user => (user
   ? othersInParty(null).filter(a => (a.ownership?.[user.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
   : [])
 
 /**
- * One-shot's warning that this player has a Princess in the Party folder already, naming her (the
+ * One-Shot Mode's warning that this player has a Princess in the Party folder already, naming her (the
  * user's ask, 2026-12-10: a player was told so and nobody could see which). Core escapes the name.
  * With no name to give (the GM's client saw her before this one did), the warning names none.
  */

@@ -7,7 +7,7 @@
  * (party-taken.mjs; the user's answers, 2026-12-09: the new Princess goes into the Party folder; their
  * ask, 2026-12-10: the picker stays open). With every Gift or every godmother held there, the party is
  * full: the window is titled "Party is full!" and shows only why, what to do and Close (the user's pick
- * of four mock-ups, 2026-12-10), and makes no Princess. In One-shot Princesses a player gets no window:
+ * of four mock-ups, 2026-12-10), and makes no Princess. In One-Shot Mode a player gets no window:
  * Create a Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
@@ -48,7 +48,7 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * The one generator window, kept and reused as the dashboard is (Foundry review #9: core lists a
    * window only once its first render ends, so two quick opens made two), brought to the front; null
    * for a user who may not create. Opened anew, its form starts afresh (_prepareContext keeps it only
-   * across a redraw). A player in One-shot Princesses gets no window (createOneShot).
+   * across a redraw). A player in One-Shot Mode gets no window (createOneShot).
    */
   static #instance = null
 

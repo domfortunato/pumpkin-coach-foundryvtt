@@ -198,7 +198,7 @@ test('the Gifts and godmothers one may still have, and when the party is full', 
   expect(fullOf({ gifts: [], godmothers: null, taken: all })).toBe(null)
 })
 
-test("One-shot Princesses' refusals show their own words", () => {
+test("One-Shot Mode's refusals show their own words", () => {
   expect(refusalKey('oneShot')).toBe(REFUSALS.oneShot)
   expect(refusalKey('oneShotHave')).toBe('PUMPKINCOACH.Chargen.OneShotHave')
   expect(REFUSALS.oneShot).toBe('PUMPKINCOACH.Chargen.OneShotNoBlank')

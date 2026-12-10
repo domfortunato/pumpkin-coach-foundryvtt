@@ -1404,8 +1404,9 @@
 
 /* "More below" (more-below.mjs; the maintainer's ask, 2026-12-02): while the open page can scroll
    further, its foot fades out and a round down-arrow in the theme's colour sits over it, bouncing
-   gently (still, for a reader who asks for less motion); a click scrolls down. */
-.pc-sheet .pc-tab.pc-more-below, .pc-doc.pc-more-below {
+   gently (still, for a reader who asks for less motion); a click scrolls down. On the dashboard's Party
+   and Tables pages it is the box scrolling inside the page that fades (more-below.mjs `scroller`). */
+.pc-sheet .pc-tab.pc-more-below, .pc-sheet .pc-tab .pc-more-below, .pc-doc.pc-more-below {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
   mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15));
 }
@@ -1465,10 +1466,34 @@
 .pc-dashboard .pc-damage #pc-damage-roll { align-self: flex-start; }
 /* The choices for a test first show only with it (dashboard-app.mjs showDamageMode): a form group's flex would show them. */
 .pc-dashboard .pc-damage [hidden] { display: none; }
-/* The CharGen page (dashboard/chargen-page.mjs): the Damage page's column; its switches and select as wide as their words. */
-.pc-dashboard .pc-chargen-page.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
-.pc-dashboard .pc-chargen-page .form-fields > button,
-.pc-dashboard .pc-chargen-page .form-fields > select { flex: 0 0 auto; width: auto; }
+/* The CharGen page (dashboard/chargen-page.mjs; the user's pick of mock-ups, 2026-12-10): sections ruled
+   apart, each a header in the heading face a step above the sheet's 20px labels with its switch or select
+   right after it, and its description under it in the soft ink at a reading size. */
+.pc-dashboard .pc-chargen-page.active { display: flex; flex-direction: column; gap: 0; padding: 4px 16px 12px; overflow-y: auto; }
+.pc-dashboard .pc-chargen-page > .pc-callout:first-child { margin-top: 8px; }
+.pc-dashboard .pc-chargen-section { padding: 12px 0; }
+.pc-dashboard .pc-chargen-section + .pc-chargen-section { border-top: 1px solid var(--pc-rule); }
+.pc-dashboard .pc-chargen-section:last-of-type { margin-bottom: 8px; }
+.pc-dashboard .pc-chargen-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.pc-dashboard .pc-chargen-title { flex: 0 1 auto; margin: 0; padding: 0; border: none; font-family: var(--pc-display); font-size: 23px; font-weight: 400; line-height: 28px; color: var(--pc-ink); }
+.pc-dashboard .pc-chargen-title label { font: inherit; color: inherit; }
+.pc-dashboard .pc-chargen-head > select { flex: 0 0 auto; width: auto; }
+.pc-dashboard .pc-chargen-text { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--pc-ink-soft); }
+/* A switch with its state's word beside it (the CharGen page's; role="switch", aria-checked): a track in
+   the field wash with a soft-ink knob when off, in the accent with a white knob slid across when on. The
+   button is the track and the word together, so a press on either flips it. */
+.pc-sheet button.pc-switch { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; width: auto; height: auto; min-height: 0; margin: 0; padding: 2px; border: none; border-radius: 15px; background: none; box-shadow: none; color: var(--pc-ink); font-family: var(--pc-body); font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; }
+.pc-sheet button.pc-switch:hover, .pc-sheet button.pc-switch:focus-visible { background: none; box-shadow: none; outline: none; }
+.pc-sheet .pc-switch-track { position: relative; flex: 0 0 auto; box-sizing: border-box; width: 48px; height: 26px; border: 2px solid color-mix(in srgb, var(--pc-ink-soft) 55%, transparent); border-radius: 13px; background: var(--pc-field); transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.pc-sheet .pc-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: color-mix(in srgb, var(--pc-ink-soft) 75%, transparent); transition: transform 0.15s ease; }
+.pc-sheet .pc-switch[aria-checked="true"] .pc-switch-track { border-color: var(--pc-edge); background: var(--pc-accent); }
+.pc-sheet .pc-switch[aria-checked="true"] .pc-switch-track::after { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); transform: translateX(22px); }
+.pc-sheet .pc-switch:not(:disabled):hover .pc-switch-track, .pc-sheet .pc-switch:focus-visible .pc-switch-track { box-shadow: 0 0 6px var(--pc-accent); }
+.pc-sheet .pc-switch-word { min-width: 2em; text-align: left; }
+.pc-sheet button.pc-switch:disabled { cursor: default; opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .pc-sheet .pc-switch-track, .pc-sheet .pc-switch-track::after { transition: none; }
+}
 /* A defend card (sheet/defend.mjs): a row for each target on the field wash, ruled on its left in the
    outcome's colour once tested, its name, its state, what it took, and its Test button at its foot; the
    GM's Roll the SAVEs and Apply damage below, side by side. */

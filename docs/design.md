@@ -576,6 +576,13 @@ change and the content policy, which every note here assumes ("see Content polic
   100px notes editor scrolled. The part root now scrolls, and the notes or description fill the room
   left but grow with their text (core's toggled editor sets its content absolutely in a fixed box:
   it is made static), so the wheel scrolls the whole sheet wherever it is.
+  **The Game Master's dashboard has it too** (the user's ask, 2026-12-10: "If it can't open that way
+  for some reason, it should have the animated down arrow"), over its foot (`.pc-dashboard-foot`),
+  connected in `_onRender` and let go in `_onClose`. Its Party and Tables pages scroll a box inside
+  the page (`.pc-party-scroll`, `.pc-tables-body`), which `watchMore`'s `scroller` option names: that
+  box is what is read, faded and scrolled, and the arrow sits over its own foot, measured on screen
+  (the Party page's reminder line stands under its table, and a fade on the page would have dimmed
+  the line instead). A page that scrolls itself, as every sheet's does, places the arrow as before.
 - **The extra die (each row's fifth box) is hers only when granted** (the maintainer's ruling,
   2026-12-02, after a Princess's extra Gift Die looked already hers: it was drawn solid at every
   level). The core book grants an extra Heart Die by one Gift's Innate Ability and an extra Gift Die
@@ -1181,8 +1188,25 @@ change and the content policy, which every note here assumes ("see Content polic
   labelled button prepended to core's `#ui-left-column-2` (`placeDashboardButton`, id-guarded, on
   `renderSceneNavigation` and `ready`; the `dashboard` world setting is its switch), its pages (Party,
   CharGen, Tables and, with Damage and Wounds on, Damage) on the sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
-  each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`, a resize kept
-  for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
+  each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`); it pops out
+  like the sheet. Two tab groups, so `_prepareContext` prepares both. **Its title names the open
+  page**, "Game Master's Dashboard: CharGen" (the user's ask, 2026-12-10; `Dashboard.TitleOf`):
+  `get title()` reads the `page` group, and a page turn, which draws nothing, sets the title bar
+  itself (core titles a window from its render options on the first render only) and, popped out,
+  that browser window's title, which core set as it left. **Each page opens whole** (the user's ask,
+  2026-12-10: "Make sure that this window is sized so that it open fully expanded and everything is
+  readable"; asked whether every time or only the first time in a session, they picked every time): as the window
+  opens, as a page is shown, as it comes back from a browser window of its own and as its button
+  brings it forward, `fitPage` adds what the page's scroller hides to the window's height (two px more
+  for rounding). Core's `setPosition` keeps a window on the screen, moving it up and stopping it at the
+  screen's height, where the arrow takes over (A page with more below says so, above). It never
+  shrinks a page below its `PAGE_SIZE`, and a window just opened stays centred, as core placed it; it
+  is grown in `openDashboard`, after the render, since core places a window only once its first
+  render's `_onRender` has run. **A size the GM gives a page by hand is kept** for the session and
+  that page is grown no more: a drag of core's resize handle (`.window-resize-handle`) that changes
+  the size, read on its `pointerup` or lost capture, is the only thing written to `pageSizes`; a page
+  turn no longer keeps the size it leaves, nor does popping out, so a page left at its fitted size is
+  fitted again next time.
   **Its theme is the GM's own** (the user's question, where the dashboard's theme is changed, and pick
   of a live trial, 2026-12-06: a foot under every page): the sheet's Theme select (`pc-select-field
   pc-theme-field`, the sheet's five themes and their names) in the `foot` part, under every page on a
@@ -1695,10 +1719,10 @@ change and the content policy, which every note here assumes ("see Content polic
   since it is no part of core's template and a button whose setting turned off must go; each
   directory's own, so a popped-out one has its row
 - `scripts/owned-star.mjs`: **a star on the Princesses a player owns**, after the name in the Actors
-  sidebar. It was the user's ask, 2026-12-10, after One-shot's warning named a Princess nobody knew a
+  sidebar. It was the user's ask, 2026-12-10, after One-Shot Mode's warning named a Princess nobody knew a
   player owned by name. They picked A and G3 of six mock-ups:
-  - A player sees the star on each Princess they are given Owner on by name: the rule One-shot
-    Princesses counts by (`partyPrincessesOf`), so the two never disagree. The star shows in every
+  - A player sees the star on each Princess they are given Owner on by name: the rule One-Shot
+    Mode counts by (`partyPrincessesOf`), so the two never disagree. The star shows in every
     folder.
   - The Game Master, who owns them all, sees it on every Princess a player owns so, with the players'
     names beside it, cut short past 40% of the row.
@@ -2149,14 +2173,29 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   creation stuff" named CharGen, with "Players may create Princesses" moved from the Party page;
   `dashboard/chargen-page.mjs`, `templates/dashboard/chargen.hbs`). A page after Party on the rail
   (`fa-wand-magic-sparkles`), three controls each writing its world setting at once, as the Party
-  page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-shot
-  Princesses** (`one-shot`, The generator, below) and **Princesses start at level** (`start-level`, a
+  page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-Shot
+  Mode** (`one-shot`, The generator, below) and **Princesses start at level** (`start-level`, a
   1-to-4 select). The labels and hints are the settings' own (`Settings.PlayerChargen` and the rest), so
   the words live in one place. Then a callout on the party's uniqueness, which needs no switch. With
   the `chargen` feature off, the controls are drawn off and a callout says why; a GM whose role may not
   write world settings sees them off too. The three settings are registered as before (`config: false`)
   but in no settings group (`DASHBOARD_SETTINGS` in `settings.mjs`, which dev:settings counts as placed),
   and each one's `onChange` redraws the page (`refreshChargenPage`), so another GM's change shows.
+  **Its look, the user's picks of mock-ups (2026-12-10)**, asked as "Can these on/off buttons just be
+  toggles after the section title?" and "the section header need to read as headers and should be bold
+  or slightly larger": each control is a section ruled from the next, its header an `h3` in the
+  heading face at 23px (a step above the sheet's 20px labels; bold body type was offered and passed
+  over) with its control on the same line after it, and the description under it in the soft ink at
+  14.5px. The two on/off controls are a switch with its state's word beside it (`pc-switch`, a
+  `role="switch"` button with `aria-checked`, named by its header through `aria-labelledby`; the track
+  and the word are one button, so a press on either flips it). A plain switch and Font Awesome's
+  toggle glyph were offered too; no toggle exists in core, Air Bladder or Base Knavery to port. The
+  level is its select. The line that stood above them ("How Princesses are made in this world…") is
+  gone, the title naming the page (a short "changes take effect at once" was offered and passed over).
+  **Its words were rewritten** at the user's ask the same day ("rewrite these descriptions using
+  natural language and not tell the gm things they already know"): plain sentences saying what each
+  control does for the table and only what the GM needs (that they must be in the game while a player
+  makes one; that the Actors tab opens for the players), not how it is done ("made by your Foundry").
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -2572,7 +2611,7 @@ already keep their Gifts.
 - *A full party* (`partyFull`, its pure part `openGifts`/`openGodmothers`/`fullOf`): no Gift both on and
   untaken, or no godmother untaken, while the tables are built. Then no new Princess is made for the
   party: the GM's `createPrincess` and `createBlankPrincess`, the GM's client for another user (`makeAsked`,
-  in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-shot's Create before its confirm (when
+  in the queue, refusals `partyFullGift`/`partyFullGodmother`), One-Shot Mode's Create before its confirm (when
   the player's client can read the tables; else the GM's client answers after it), the generator (above),
   and core's Create Actor with no folder chosen, refused at `preCreateActor` (`fileNewPrincess`). A copy
   or a compendium import is made but not filed in the folder: moving one in is the GM's call. A blank
@@ -2588,12 +2627,13 @@ already keep their Gifts.
   not queued against each other; the queue is a tab's, so the active GM with two tabs open has two (the
   claim elects one tab per ask, which is not always the same).
 
-**One-shot Princesses** (the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
+**One-Shot Mode** (named One-shot Princesses until the user asked, 2026-12-10, for it to be renamed
+One-Shot Mode; the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
 where a player's Create a Princess "just immediately randomly generates everything and opens the sheet",
 skipping the name, pronouns and Gift; `oneShotOn`, `oneShotFor`, `createOneShot` in `create.mjs`). The
 `one-shot` world setting, on the CharGen page, off by default. The user's answers the same day: **players
 keep creation mode** (bound by A unique party's picks); **one Princess per player**, in the Party folder
-(the GM can make more: One-shot binds players only); and **ask first**, a confirm before the roll (Air
+(the GM can make more: One-Shot Mode binds players only); and **ask first**, a confirm before the roll (Air
 Bladder's lesson: a create in one click made characters by accident). A player's Create a Princess
 (`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
 warned, naming her (`Chargen.OneShotHaveName`, `party-taken.mjs warnOneShotHave`; the user's ask,

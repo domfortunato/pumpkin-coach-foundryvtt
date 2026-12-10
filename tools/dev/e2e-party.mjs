@@ -177,7 +177,7 @@ try {
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
   const flip = (pressed) => until(page, (was) => {
     const b = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page #pc-chargen-players')
-    if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
+    if (!b || b.disabled || b.getAttribute('aria-checked') !== was) return null
     b.click()
     return true
   }, pressed, { timeout: 10000 })

@@ -1,34 +1,36 @@
 {{!-- The dashboard's CharGen page (scripts/dashboard/chargen-page.mjs; the user's ask, 2026-12-09): whether
-      players create Princesses, One-shot Princesses and the level new Princesses start at, each written
+      players create Princesses, One-Shot Mode and the level new Princesses start at, each written
       to its world setting at once; then a line on the party's uniqueness. One root element, the page's tab.
-      With the Character creation feature off, the controls are off and the callout says why. --}}
+      Each is a section whose header carries its control on the same line, the description under it (the
+      user's pick of mock-ups, 2026-12-10): the two on/off ones a switch with On or Off beside it, its name
+      the header's (aria-labelledby), the level a select. With the Character creation feature off, the
+      controls are off and the callout says why. --}}
 <div class="pc-tab pc-chargen-page tab {{pageTabs.chargen.cssClass}}" data-group="page" data-tab="chargen">
-  <p class="pc-hint">{{localize "PUMPKINCOACH.Dashboard.CharGen.Hint"}}</p>
   {{#unless chargen.feature}}
   <p class="pc-callout"><i class="fa-solid fa-circle-info" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Off"}}</span></p>
   {{/unless}}
-  <div class="form-group">
-    <label for="pc-chargen-players">{{localize "PUMPKINCOACH.Settings.PlayerChargen"}}</label>
-    <div class="form-fields">
-      <button type="button" id="pc-chargen-players" class="pc-button{{#if chargen.players}} pc-on{{/if}}" data-action="playerChargen" aria-pressed="{{#if chargen.players}}true{{else}}false{{/if}}"{{#unless chargen.can}} disabled{{/unless}}><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{#if chargen.players}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</button>
+  <section class="pc-chargen-section">
+    <div class="pc-chargen-head">
+      <h3 class="pc-chargen-title" id="pc-chargen-players-title">{{localize "PUMPKINCOACH.Settings.PlayerChargen"}}</h3>
+      <button type="button" id="pc-chargen-players" class="pc-switch" role="switch" aria-checked="{{#if chargen.players}}true{{else}}false{{/if}}" aria-labelledby="pc-chargen-players-title" data-action="playerChargen"{{#unless chargen.can}} disabled{{/unless}}><span class="pc-switch-track" inert></span><span class="pc-switch-word" inert>{{#if chargen.players}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</span></button>
     </div>
-    <p class="hint">{{localize "PUMPKINCOACH.Settings.PlayerChargenHint"}}</p>
-  </div>
-  <div class="form-group">
-    <label for="pc-chargen-one-shot">{{localize "PUMPKINCOACH.Settings.OneShot"}}</label>
-    <div class="form-fields">
-      <button type="button" id="pc-chargen-one-shot" class="pc-button{{#if chargen.oneShot}} pc-on{{/if}}" data-action="oneShot" aria-pressed="{{#if chargen.oneShot}}true{{else}}false{{/if}}"{{#unless chargen.can}} disabled{{/unless}}><i class="fa-solid fa-dice" inert></i> {{#if chargen.oneShot}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</button>
+    <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.PlayerChargenHint"}}</p>
+  </section>
+  <section class="pc-chargen-section">
+    <div class="pc-chargen-head">
+      <h3 class="pc-chargen-title" id="pc-chargen-one-shot-title">{{localize "PUMPKINCOACH.Settings.OneShot"}}</h3>
+      <button type="button" id="pc-chargen-one-shot" class="pc-switch" role="switch" aria-checked="{{#if chargen.oneShot}}true{{else}}false{{/if}}" aria-labelledby="pc-chargen-one-shot-title" data-action="oneShot"{{#unless chargen.can}} disabled{{/unless}}><span class="pc-switch-track" inert></span><span class="pc-switch-word" inert>{{#if chargen.oneShot}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</span></button>
     </div>
-    <p class="hint">{{localize "PUMPKINCOACH.Settings.OneShotHint"}}</p>
-  </div>
-  <div class="form-group">
-    <label for="pc-chargen-start-level">{{localize "PUMPKINCOACH.Settings.StartLevel"}}</label>
-    <div class="form-fields">
+    <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.OneShotHint"}}</p>
+  </section>
+  <section class="pc-chargen-section">
+    <div class="pc-chargen-head">
+      <h3 class="pc-chargen-title"><label for="pc-chargen-start-level">{{localize "PUMPKINCOACH.Settings.StartLevel"}}</label></h3>
       <select id="pc-chargen-start-level" name="startLevel"{{#unless chargen.can}} disabled{{/unless}}>
         {{#each chargen.levels}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
       </select>
     </div>
-    <p class="hint">{{localize "PUMPKINCOACH.Settings.StartLevelHint"}}</p>
-  </div>
+    <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.StartLevelHint"}}</p>
+  </section>
   <p class="pc-callout"><i class="fa-solid fa-users" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}</span></p>
 </div>
