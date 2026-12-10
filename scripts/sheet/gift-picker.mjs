@@ -6,7 +6,8 @@
  * comes from (chargen/gift-pick.mjs), each its name and the first sentence of its introduction; on the
  * right a panel that follows the row checked, arrow keys too, with that Gift's introduction alone (the
  * user's answer the same day). The GM sees an eye on each row to switch the Gift off and on
- * (chargen/gift-switch.mjs); a player never sees a Gift switched off.
+ * (chargen/gift-switch.mjs); a player never sees a Gift switched off. A Gift another Princess of the
+ * party has is on no one's list (`taken`; chargen/party-taken.mjs; the user's answers, 2026-12-09).
  *
  * As Air Bladder's: the radio group opens with a row checked, the Gift she has or else Random (a group
  * with none checked draws every circle invisible in core's styles); the buttons answer at once and a
@@ -46,10 +47,11 @@ const openFor = new Map()
  * Random, or false when dismissed (or when the Gifts table is not built, with a warning). One picker
  * at a time for a Princess: asked again while hers is open, it is brought to the front and this ask
  * resolves to false.
- * @param {{current?: number|null, from?: object, actor?: object}} [options]  `current` the Gifts-table
- *   number of the Gift she has; `from` the application asking; `actor` whose theme the window wears
+ * @param {{current?: number|null, from?: object, actor?: object, taken?: Set<string>|null}} [options]
+ *   `current` the Gifts-table number of the Gift she has; `from` the application asking; `actor` whose
+ *   theme the window wears; `taken` the Gifts the party's other Princesses have, left out
  */
-export const promptGift = async ({ current = null, from = null, actor = null } = {}) => {
+export const promptGift = async ({ current = null, from = null, actor = null, taken = null } = {}) => {
   const mine = actor?.uuid ?? null
   const already = mine ? openFor.get(mine) : null
   if (already) {
@@ -62,7 +64,7 @@ export const promptGift = async ({ current = null, from = null, actor = null } =
     return false
   }
   const eyes = maySwitchGifts()
-  const groups = giftPickGroups(rows, { off: switchedOff(), showOff: eyes })
+  const groups = giftPickGroups(rows, { off: switchedOff(), showOff: eyes, taken })
   const all = groups.flatMap(g => g.gifts)
   const intros = Object.fromEntries(all.map(g => [String(g.n), g.intro]))
   const hasCurrent = current != null && all.some(g => g.n === current && !g.off)

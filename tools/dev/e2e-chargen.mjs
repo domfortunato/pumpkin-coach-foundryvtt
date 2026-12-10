@@ -17,7 +17,7 @@
 // with core's dice sound; a step with no such roll carries none. The Gift picker lists Random and every
 // Gift with its tagline, its panel following the row checked; Choose, Cancel and Random do what they say,
 // in creation mode and in the generator; the GM's eye switches a Gift off, and rolls and the generator
-// then leave it out, the last one never off. The Party page's switch lets players create: a player core
+// then leave it out, the last one never off. The CharGen page's switch lets players create: a player core
 // lets create no actor has their Princess made by the GM's client, and switched off, is refused. The
 // Character Creation settings for the Virtues: at 3d4+4 the generator's Virtues fall between 7 and 16,
 // each step rolled on it and the Creation page's Roll naming it; with the re-roll off, three Virtues
@@ -25,7 +25,9 @@
 // and her card counts it, and the generator on dice forced low rolls hers again too, her card counting
 // it, and she has a Virtue above 10, her card's dice still hers. A Princess made under core's default
 // name keeps it, so one made in another language is unnamed here until a name is typed. Counts, keys
-// and ranges only.
+// and ranges only. It runs with no Party folder in the world, where no Princess is compared with another
+// (chargen/party-taken.mjs): it makes more Princesses than the books have Gifts. dev:oneshot checks the
+// party's uniqueness and One-shot Princesses.
 import { FOUNDRY_URL, PROBE_TAG, VIEWPORT, deleteWithCards, forceSetting, pageHelpers, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until, waitReady, watchPage, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
@@ -107,6 +109,21 @@ async function raiseIn (p, page, tab, from, name, options = {}) {
 try {
   const page = await p.gmPage()
   p.cleanup(() => sweep(page))
+
+  // The world's Party folder set aside while this runs (renamed, its mark turned off; both put back), so
+  // nothing here is steered from another Princess's Gift, name, godmother or realm. Its new name carries
+  // no PROBE_TAG, so no sweep deletes it should the put-back fail.
+  const parked = await page.evaluate(async () => {
+    const names = [game.i18n.localize('PUMPKINCOACH.Dashboard.Party.FolderName'), 'Party'].map(n => n.toLowerCase())
+    const folders = game.folders.filter(f => f.type === 'Actor' && (f.getFlag('pumpkin-coach', 'party') || names.includes(f.name.trim().toLowerCase())))
+    const was = folders.map(f => ({ id: f.id, name: f.name, flag: f.getFlag('pumpkin-coach', 'party') ?? null }))
+    if (was.length) await foundry.documents.Folder.updateDocuments(was.map(f => ({ _id: f.id, name: `${f.name} (set aside by dev:chargen)`, 'flags.pumpkin-coach.party': false })))
+    return was
+  })
+  p.cleanup(() => page.evaluate(async (was) => {
+    const back = was.filter(f => game.folders.get(f.id)).map(f => ({ _id: f.id, name: f.name, ...(f.flag ? { 'flags.pumpkin-coach.party': f.flag } : {}) }))
+    if (back.length) await foundry.documents.Folder.updateDocuments(back)
+  }, parked))
 
   // The window, from the Actors sidebar.
   await sidebarTab(page, 'actors')
@@ -902,8 +919,8 @@ try {
   if (elsewhere) await tab.evaluate(() => document.querySelectorAll('.application.pc-dialog [data-action="close"]').forEach(b => b.click()))
   if (!tabbed.every(Boolean)) await p.shot(tab, 'second-tab')
 
-  // Players create Princesses (the user's ask, 2026-12-08). The switch on the dashboard's Party page sets
-  // player-chargen. A player whose role core lets create no actor (a Player, by core's default) has their
+  // Players create Princesses (the user's ask, 2026-12-08). The switch on the dashboard's CharGen page sets
+  // player-chargen (moved there from the Party page, the user's ask, 2026-12-09). A player whose role core lets create no actor (a Player, by core's default) has their
   // Princess made by the active GM's client and owned by them alone: a rolled one with her card, a blank
   // one in creation mode. Switched off, their button goes, and a request sent anyway is refused.
   await forceSetting(p, page, 'player-chargen', false)
@@ -911,15 +928,15 @@ try {
   const canCreate = await page.evaluate((id) => game.users.get(id)?.can('ACTOR_CREATE') ?? null, chargenPlayer.id)
   p.check(canCreate === false, "core lets the probe's player create no actor, as by its default", canCreate)
   const flip = (pressed) => until(page, (was) => {
-    const b = document.querySelector('#pc-party-chargen')
+    const b = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page #pc-chargen-players')
     if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
     b.click()
     return true
   }, pressed, { timeout: 10000 })
-  const reads = (on) => until(page, (on) => (game.settings.get('pumpkin-coach', 'player-chargen') === on && document.querySelector('#pc-party-chargen')?.getAttribute('aria-pressed') === String(on)) || null, on, { timeout: 10000 })
-  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
+  const reads = (on) => until(page, (on) => (game.settings.get('pumpkin-coach', 'player-chargen') === on && document.querySelector('#pumpkin-coach-dashboard #pc-chargen-players')?.getAttribute('aria-pressed') === String(on)) || null, on, { timeout: 10000 })
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
   const turnedOn = await flip('false') && await reads(true)
-  p.check(Boolean(turnedOn), "the Party page's switch, Off, turns players' creation on and then reads On", turnedOn)
+  p.check(Boolean(turnedOn), "the CharGen page's switch, Off, turns players' creation on and then reads On", turnedOn)
   const pl = await p.pageAs(chargenPlayer.name)
   await sidebarTab(pl, 'actors')
   // At the top of the tab: the system's row stands before core's own header (main.mjs directoryActions).
@@ -963,7 +980,7 @@ try {
     await globalThis.__pcSleep(1000)
     return { answer, made: game.actors.some(a => a.name.includes(`${tag} Scone`)) }
   }, { relay: systemScript('give/relay.mjs'), tag: PROBE_TAG })
-  p.check(Boolean(turnedOff) && Boolean(gone), "switched off on the Party page, the player's Create a Princess goes", { turnedOff, gone })
+  p.check(Boolean(turnedOff) && Boolean(gone), "switched off on the CharGen page, the player's Create a Princess goes", { turnedOff, gone })
   p.check(forged?.answer?.refused === 'notAllowed' && !forged.made, "a request the player's client sends anyway while it is off is refused, and nothing is made", forged)
 } catch (err) {
   await p.threw(err)

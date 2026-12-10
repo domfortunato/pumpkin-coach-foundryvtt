@@ -1,5 +1,5 @@
 /**
- * A player's Princess asked of the active GM's client (create.mjs askGm, serveCreate; Air Bladder's and
+ * A Princess asked of the active GM's client (create.mjs askGm, serveCreate; Air Bladder's and
  * Base Knavery's way, the user's pick, 2026-12-08). The request crosses a privilege boundary: whatever
  * the player's client sends is rebuilt here, known fields only, strings cut short, the kind one of two
  * and a Gift a whole number. Who asked is never read from it. Pure.
@@ -15,6 +15,10 @@ export const REFUSALS = {
   noTables: 'PUMPKINCOACH.Chargen.NoTables',
   /** The last Princess this player asked for is still being made (create.mjs serveCreate; Foundry review #10). */
   busy: 'PUMPKINCOACH.Chargen.Busy',
+  /** One-shot Princesses: a player's Princess is rolled whole, never blank (create.mjs makeAsked). */
+  oneShot: 'PUMPKINCOACH.Chargen.OneShotNoBlank',
+  /** One-shot Princesses: the player has a Princess in the Party folder already. */
+  oneShotHave: 'PUMPKINCOACH.Chargen.OneShotHave',
   failed: 'PUMPKINCOACH.Chargen.Failed'
 }
 

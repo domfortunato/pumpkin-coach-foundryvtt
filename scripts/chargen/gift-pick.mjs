@@ -62,11 +62,13 @@ export const toggledOff = (off, gift, gifts) => {
  * The picker's groups: the GM's Gifts (`rows`, giftRows: [{ n, name, intro, key }]) under their books
  * in GIFT_BOOKS' order, each group's Gifts by number, each with its tagline and whether it is off. A
  * Gift switched off is left out unless `showOff` (the GM, who sees it greyed, to turn it on again);
- * an empty book has no group.
+ * a Gift another Princess of the party has (`taken`, its ids as the switched-off ones are kept:
+ * chargen/party-taken.mjs) is left out for everyone; an empty book has no group.
  * @returns {{book: string, gifts: {n:number, key:string|null, name:string, intro:string, tagline:string, off:boolean}[]}[]}
  */
-export const giftPickGroups = (rows, { off = new Set(), showOff = false } = {}) => {
+export const giftPickGroups = (rows, { off = new Set(), showOff = false, taken = null } = {}) => {
   const gifts = (rows ?? [])
+    .filter(r => !isGiftOff(taken, r))
     .map(r => ({ n: r.n, key: r.key ?? null, name: r.name ?? '', intro: r.intro ?? '', tagline: tagline(r.intro), off: isGiftOff(off, r) }))
     .filter(g => showOff || !g.off)
     .sort((a, b) => a.n - b.n)

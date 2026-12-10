@@ -226,7 +226,7 @@ Hooks.once('ready', () => {
     openMarket: actor => MarketApp.open(actor),
     /** Giving (give/offer.mjs): await api.offerItem(item) asks whom to give it to and posts the offer. */
     offerItem,
-    /** The Game Master's dashboard (dashboard/): api.openDashboard({ page: 'party' | 'tables' }) */
+    /** The Game Master's dashboard (dashboard/): api.openDashboard({ page: 'party' | 'chargen' | 'tables' }) */
     openDashboard: options => dashboardEnabled() ? openDashboard(options) : null
   }
   console.log(`${mod.title} | ${mod.version} ready`)

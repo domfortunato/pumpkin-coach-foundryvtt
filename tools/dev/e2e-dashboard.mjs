@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global CONFIG, CONST, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
 // dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
-// on three pages on the rail (the third, Damage, is sheet/damage.mjs's). Party: the Princesses of the Party folder (a folder the probe makes), one
+// on four pages on the rail (CharGen is dashboard/chargen-page.mjs's, Damage sheet/damage.mjs's; dev:oneshot checks CharGen). Party: the Princesses of the Party folder (a folder the probe makes), one
 // row each, with Heart Points, the carrying limit of double her Resolve, light and meals; ticks enable
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor; the page ends
@@ -79,7 +79,7 @@ try {
       width: document.getElementById('pumpkin-coach-dashboard').offsetWidth
     }
   }, ids, { timeout: 15000 })
-  p.check(party?.rail === 3, 'the dashboard hangs a rail of three pages: Party, Tables and Damage', party?.rail)
+  p.check(party?.rail === 4, 'the dashboard hangs a rail of four pages: Party, CharGen, Tables and Damage', party?.rail)
   p.check(party && party.rows.join() === ids.join(), 'the Party page lists the Party folder in marching order', party?.rows)
   p.check(party?.hp && party.carryMax && party.meals, 'a row shows her Heart Points, what she carries of double her Resolve, and her meals', party)
   p.check(party?.bulkOff && party.width >= 900, 'the bulk buttons are off until a row is ticked, and the Party page is wide', party)
@@ -315,18 +315,18 @@ try {
   // loses the page; turned on again, the page is back on the rail.
   await forceSetting(p, page, 'damage', true)
   const railPages = () => page.evaluate(() => [...document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]')].map(b => b.dataset.tab))
-  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 4 || null, null, { timeout: 5000 })
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.changeTab('damage', 'page'), app)
   // A turn asked during a redraw is made only when the redraw ends: the page must be showing first.
   const damageOpen = await until(page, async (app) => (await import(app)).currentDashboard()?.tabGroups.page === 'damage' || null, app, { timeout: 5000 })
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
   await page.waitForTimeout(scaled(500))
-  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 2 || null, null, { timeout: 3000 })
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 3000 })
   const damageOff = { page: await page.evaluate(async (app) => (await import(app)).currentDashboard()?.tabGroups.page ?? null, app), rail: await railPages() }
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
-  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 4 || null, null, { timeout: 5000 })
   const damageOn = await railPages()
-  p.check(damageOpen && damageOff.page === 'party' && damageOff.rail.length === 2 && !damageOff.rail.includes('damage') && damageOn.length === 3,
+  p.check(damageOpen && damageOff.page === 'party' && damageOff.rail.length === 3 && !damageOff.rail.includes('damage') && damageOn.length === 4,
     'Damage and Wounds turned off with its page open turns the dashboard to Party and takes the page off the rail; on, it is back', { damageOpen, damageOff, damageOn })
 
   // A turn asked during a redraw is queued by the dashboard (core queues it too from 14.370, earlier
@@ -350,7 +350,7 @@ try {
     queuedOn.landed.page === 'damage' && queuedOn.landed.width !== queuedOn.before.width,
   'a page turn asked during a redraw keeps the page and size until it lands, then takes the page and its size', queuedOn)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', false))
-  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 2 || null, null, { timeout: 3000 })
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 3000 })
   const queuedOff = await page.evaluate(async (app) => {
     const dashboard = (await import(app)).currentDashboard()
     const now = () => ({ page: dashboard.tabGroups.page, width: dashboard.position.width, height: dashboard.position.height })
@@ -362,7 +362,7 @@ try {
     return { before, after: now(), error }
   }, app)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'damage', true))
-  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 3 || null, null, { timeout: 5000 })
+  await until(page, () => document.querySelectorAll('.pc-dashboard .pc-tab-rail button[data-group="page"]').length === 4 || null, null, { timeout: 5000 })
   p.check(queuedOff.before.page === 'party' && queuedOff.after.page === 'party' && !queuedOff.error && sameSize(queuedOff.after, queuedOff.before),
     'a queued turn to the Damage page landing after Damage and Wounds went off goes nowhere, with no error', queuedOff)
 

@@ -1465,6 +1465,10 @@
 .pc-dashboard .pc-damage #pc-damage-roll { align-self: flex-start; }
 /* The choices for a test first show only with it (dashboard-app.mjs showDamageMode): a form group's flex would show them. */
 .pc-dashboard .pc-damage [hidden] { display: none; }
+/* The CharGen page (dashboard/chargen-page.mjs): the Damage page's column; its switches and select as wide as their words. */
+.pc-dashboard .pc-chargen-page.active { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; overflow-y: auto; }
+.pc-dashboard .pc-chargen-page .form-fields > button,
+.pc-dashboard .pc-chargen-page .form-fields > select { flex: 0 0 auto; width: auto; }
 /* A defend card (sheet/defend.mjs): a row for each target on the field wash, ruled on its left in the
    outcome's colour once tested, its name, its state, what it took, and its Test button at its foot; the
    GM's Roll the SAVEs and Apply damage below, side by side. */

@@ -99,31 +99,50 @@ const wanted = value => {
 /** How many times a roll is made again when it lands on a row the GM switched off (ctx.take's `skip`). */
 export const SKIP_TRIES = 20
 
+/** A name as party uniqueness compares it (chargen/party-taken.mjs): no case, its spaces tidied. */
+export const normName = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** Whether a name is one another Princess of the party has: `set` holds them as normName keeps them. */
+export const takenName = (set, name) => Boolean(set?.size && name != null && set.has(normName(name)))
+
+/**
+ * Whether a Gift ({ key, n }) is one another Princess of the party has: `set` holds each by its system
+ * key and by "#n", its number in the Gifts table, as the switched-off ones are kept (gift-pick.mjs).
+ */
+export const takenGift = (set, { key = null, n = null } = {}) => Boolean(set?.size && ((key && set.has(key)) || (n != null && set.has(`#${n}`))))
+
 /**
  * The procedure's context over the services (roll, draw, rows, random, and the optional giftOff, a
  * Gift the GM switched off: chargen/gift-switch.mjs; virtueDice, the Virtues' formula, the book's
- * by default; virtueReroll, whether three low Virtues are rolled again; see princess.mjs): the
+ * by default; virtueReroll, whether three low Virtues are rolled again; taken, what the party's other
+ * Princesses have, which the rolls avoid: chargen/party-taken.mjs; see princess.mjs): the
  * record being filled, the steps taken (for the card), the notes of what was skipped, and the
  * helpers the fields roll with. By default the notes are the record's own. `rerolls` counts the
  * times the Virtues were rolled again, so a caller writes all three when they were.
  */
-export const context = ({ roll, draw, rows, random, giftOff = () => false, virtueDice = DICE.virtue, virtueReroll = false }, record, { steps = [], notes = record.notes } = {}) => {
-  const ctx = { record, steps, notes, draw, rows, random, giftOff, virtueDice, virtueReroll, rerolls: 0 }
+export const context = ({ roll, draw, rows, random, giftOff = () => false, virtueDice = DICE.virtue, virtueReroll = false, taken = null }, record, { steps = [], notes = record.notes } = {}) => {
+  const ctx = { record, steps, notes, draw, rows, random, giftOff, virtueDice, virtueReroll, taken, rerolls: 0 }
   ctx.note = (key, table) => notes.push({ key, table })
   /**
    * Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is
-   * not there. A drawn row that `skip` refuses (a Gift the GM switched off, gift-switch.mjs) is rolled
-   * again, as Air Bladder's pool leaves out a background switched off; past SKIP_TRIES, a row it lets
-   * through is taken at random, and the step shows no roll. A row taken by `value` is never refused.
+   * not there. A drawn row that `skip` refuses (a Gift the GM switched off, gift-switch.mjs) or `avoid`
+   * refuses (what another Princess of the party has, party-taken.mjs) is rolled again, as Air Bladder's
+   * pool leaves out a background switched off; past SKIP_TRIES, a row neither refuses is taken at
+   * random, and the step shows no roll. When every row is one `avoid` refuses, a repeat is let through
+   * (the party has every one), but never a row `skip` refuses. A row taken by `value` is never refused.
    */
-  ctx.take = async (key, table, value, { skip } = {}) => {
+  ctx.take = async (key, table, value, { skip, avoid } = {}) => {
     const given = wanted(value)
     let row = await draw(table, { value: given })
     let rolled = given == null
-    if (row && rolled && skip) {
-      for (let i = 0; i < SKIP_TRIES && skip(row); i++) row = (await draw(table, {})) ?? row
-      if (skip(row)) {
-        const open = ((await rows(table)) ?? []).filter(r => !skip(r))
+    const refuse = skip || avoid ? r => Boolean(skip?.(r) || avoid?.(r)) : null
+    if (row && rolled && refuse) {
+      for (let i = 0; i < SKIP_TRIES && refuse(row); i++) row = (await draw(table, {})) ?? row
+      if (refuse(row)) {
+        const all = (await rows(table)) ?? []
+        let open = all.filter(r => !refuse(r))
+        // Every row taken by the party: the roll stands as a repeat, unless it is one switched off.
+        if (!open.length) open = skip?.(row) ? all.filter(r => !skip(r)) : []
         if (open.length) {
           row = (await draw(table, { value: open[random(open.length)].range[0] })) ?? row
           rolled = false
@@ -137,11 +156,19 @@ export const context = ({ roll, draw, rows, random, giftOff = () => false, virtu
     steps.push({ key, table, roll: rolled ? row.total : null, text: row.name })
     return row
   }
-  /** A row that offers two choices: the one at `offer`, else one at random; the step shows both. */
-  ctx.choose = (row, offer) => {
+  /**
+   * A row that offers two choices: the one at `offer`, else one at random among those `avoid` lets
+   * through (an offer the party has: party-taken.mjs), or among both when it lets none; the step shows both.
+   */
+  ctx.choose = (row, offer, avoid = null) => {
     const offers = offersOf(row.name)
     if (offers.length < 2) return row.name
-    const chosen = offers[Number.isInteger(offer) && offers[offer] != null ? offer : random(offers.length)]
+    let chosen = Number.isInteger(offer) && offers[offer] != null ? offers[offer] : null
+    if (chosen == null) {
+      const open = avoid ? offers.filter(o => !avoid(o)) : offers
+      const from = open.length ? open : offers
+      chosen = from[random(from.length)]
+    }
     steps.at(-1).chosen = chosen
     return chosen
   }
@@ -183,12 +210,15 @@ export const nameOf = (record, strings) => {
 }
 const realm = record => { record.realm = record.adjective && record.place ? `${record.adjective} ${record.place}` : null }
 
-/** A field that is one roll on one table, its row's name the value. */
-const tableField = (key, table, { pick = true, set, get, patch, offers = false } = {}) => ({
+/**
+ * A field that is one roll on one table, its row's name the value. `avoid(ctx)` gives the rows its
+ * roll steers clear of (ctx.take's `avoid`), or nothing.
+ */
+const tableField = (key, table, { pick = true, set, get, patch, offers = false, avoid } = {}) => ({
   tables: [table],
   pick,
   roll: async (ctx, { value, offer } = {}) => {
-    const row = await ctx.take(key, table, value)
+    const row = await ctx.take(key, table, value, { avoid: avoid?.(ctx) ?? undefined })
     set(ctx.record, row ? (offers ? ctx.choose(row, offer) : row.name) : null, row)
   },
   patch,
@@ -196,11 +226,24 @@ const tableField = (key, table, { pick = true, set, get, patch, offers = false }
   clear: r => set(r, null, null),
   text: r => String(get(r) ?? '')
 })
+/**
+ * Her realm, an adjective and a place, steers clear of a realm another Princess of the party has (the
+ * user's ask, 2026-12-09: the whole realm, so "Pale Tarn" is not "Umber Tarn"): each half avoids the rows
+ * that would make one with the other half she has. With neither half yet, nothing is avoided; when every
+ * row would, a repeat is let through (ctx.take).
+ */
+const realmAvoid = (ctx, key) => {
+  const set = ctx.taken?.realm
+  const other = key === 'adjective' ? ctx.record.place : ctx.record.adjective
+  if (!set?.size || !other) return null
+  return r => takenName(set, key === 'adjective' ? `${r.name} ${other}` : `${other} ${r.name}`)
+}
 const namePart = (key, table, { offers = false } = {}) => tableField(key, table, {
   offers,
   set: (r, v) => { r[key] = v; realm(r) },
   get: r => r[key],
-  patch: (r, s) => ({ name: nameOf(r, s) })
+  patch: (r, s) => ({ name: nameOf(r, s) }),
+  ...(key === 'adjective' || key === 'place' ? { avoid: ctx => realmAvoid(ctx, key) } : {})
 })
 /**
  * The Virtues rolled again while none is above the line (rules.mjs VIRTUE_REROLL; the virtue-reroll
@@ -244,7 +287,9 @@ const personalityField = k => tableField(k, TABLES[k], {
 })
 
 export const FIELDS = {
-  // 1. A name: one roll on each of three columns, read together, unless one was typed.
+  // 1. A name: one roll on each of three columns, read together, unless one was typed. A rolled first
+  // name steers clear of one another Princess of the party has (party-taken.mjs): the row's other offer
+  // is taken, and a row whose offers are all taken is rolled again.
   first: {
     ...namePart('first', TABLES.first, { offers: true }),
     roll: async (ctx, { typed, value, offer } = {}) => {
@@ -253,8 +298,10 @@ export const FIELDS = {
         ctx.record.first = name
         return
       }
-      const row = await ctx.take('first', TABLES.first, value)
-      ctx.record.first = row ? ctx.choose(row, offer) : null
+      const set = ctx.taken?.first
+      const taken = set?.size ? o => takenName(set, o) : null
+      const row = await ctx.take('first', TABLES.first, value, taken ? { avoid: r => offersOf(r.name).every(taken) } : {})
+      ctx.record.first = row ? ctx.choose(row, offer, taken) : null
     }
   },
   adjective: namePart('adjective', TABLES.adjective),
@@ -263,10 +310,13 @@ export const FIELDS = {
   // 2. The Fairy Godmother, and the Gift with its own items and talents. The Gift's talents are
   // recorded for the card and the sheet, not written into the Princess's other talents: the book
   // keeps them beside the Gift, and the sheet shows them from the Gift's own table.
+  // Each steers clear of what another Princess of the party has (party-taken.mjs; the user's ask,
+  // 2026-12-09); a Gift the GM switched off is never taken, even when the party has every other.
   godmother: tableField('godmother', TABLES.godmother, {
     set: (r, v) => { r.godmother = v },
     get: r => r.godmother,
-    patch: r => ({ system: { fairyGodmother: para(r.godmother) } })
+    patch: r => ({ system: { fairyGodmother: para(r.godmother) } }),
+    avoid: ctx => (ctx.taken?.godmother?.size ? r => takenName(ctx.taken.godmother, r.name) : null)
   }),
   gift: {
     tables: [TABLES.gift],
@@ -274,7 +324,11 @@ export const FIELDS = {
     itemSource: 'gift',
     roll: async (ctx, { value } = {}) => {
       const { record } = ctx
-      const row = await ctx.take('gift', TABLES.gift, value, { skip: r => ctx.giftOff({ key: giftKeyFor(r.name), n: r.range?.[0] ?? null }) })
+      const gift = r => ({ key: giftKeyFor(r.name), n: r.range?.[0] ?? null })
+      const row = await ctx.take('gift', TABLES.gift, value, {
+        skip: r => ctx.giftOff(gift(r)),
+        avoid: ctx.taken?.gift?.size ? r => takenGift(ctx.taken.gift, gift(r)) : undefined
+      })
       record.gift = null
       dropItems(record, 'gift')
       if (!row) return

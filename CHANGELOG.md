@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- A CharGen page on the Game Master's dashboard: whether players may create Princesses, One-shot Princesses and the level new Princesses start at, each taking effect at once.
+- One-shot Princesses: for a game played in a single session, a player's Create a Princess asks once, then rolls everything at random and opens her sheet. Each player makes one Princess.
+- Every Princess in the Party folder has her own Gift, first name, Fairy Godmother and place of origin. New Princesses' rolls steer clear of the others', and nobody can pick a Gift or a Fairy Godmother another Princess in the folder has. When every choice is taken, a repeat is rolled.
+
+**Changes**
+
+- "Players may create Princesses" and the starting level moved from the settings and the Party page to the dashboard's CharGen page.
+- Every player's Princess is now made by the Game Master's Foundry, one at a time, so a Game Master must be logged in for a player to create one.
+
 ## 1.2.0 (2026-12-09)
 
 **Changes**

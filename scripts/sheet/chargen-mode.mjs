@@ -6,19 +6,25 @@
  * flag is the source of truth while the mode is on: a step is rolled into it, its patch is written
  * on the actor, and the items of the step's source are replaced (docs/design.md, Design decisions).
  * Outside the mode nothing here touches the actor.
+ *
+ * While she is in the Party folder, her rolls steer clear of what its other Princesses have, and a
+ * Gift or a fairy godmother one of them has is neither offered nor taken by hand, for the GM too (the
+ * user's answers, 2026-12-09; party-taken.mjs). A first name or a realm picked by hand is free. Her steps
+ * are rolled in the one queue new Princesses are made in on this client (create.mjs MAKING).
  */
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
-import { chargenEnabled, playersMayCreate, reportSteps, strings } from '../chargen/create.mjs'
+import { MAKING, chargenEnabled, playersMayCreate, reportSteps, strings } from '../chargen/create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
-import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom } from '../chargen/fields.mjs'
+import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, recordFrom, takenGift, takenName } from '../chargen/fields.mjs'
+import { inParty, partyTaken } from '../chargen/party-taken.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
 import { promptGift } from './gift-picker.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
 import { creationServices, virtueDice } from '../chargen/gift-switch.mjs'
-import { VIRTUES } from '../chargen/rules.mjs'
+import { VIRTUES, giftKeyFor } from '../chargen/rules.mjs'
 import { portraitIfDefault } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -29,6 +35,30 @@ export const canUseMode = actor => chargenEnabled() && Boolean(actor?.isOwner) &
 
 /** Whether the Princess is in creation mode. */
 export const inMode = actor => Boolean(actor?.getFlag(FLAG_SCOPE, 'chargen')?.mode)
+
+/**
+ * What the party's other Princesses have, which her rolls and picks steer clear of; null while she is
+ * not in the Party folder, where nothing is compared (party-taken.mjs).
+ */
+export const takenFor = actor => (inParty(actor) ? partyTaken({ except: actor.id }) : null)
+
+/** The table row at a number, as a pick names it. */
+const rowAt = (key, value) => {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return null
+  return (worldServices().rows(FIELDS[key].tables[0]) ?? []).find(r => r.range[0] <= n && n <= r.range[1]) ?? null
+}
+
+/** Whether a Gift or a godmother picked by its number (`value`) is one another Princess of the party has. */
+const pickedTaken = (key, value, taken) => {
+  if (!taken || value == null || (key !== 'gift' && key !== 'godmother')) return false
+  const row = rowAt(key, value)
+  if (!row) return false
+  return key === 'gift' ? takenGift(taken.gift, { key: giftKeyFor(row.name), n: row.range[0] }) : takenName(taken.godmother, row.name)
+}
+
+/** The warnings for a pick another Princess of the party has. */
+const TAKEN_WARNING = { gift: 'PUMPKINCOACH.Chargen.GiftTakenPick', godmother: 'PUMPKINCOACH.Chargen.GodmotherTaken' }
 
 /** Turn the mode on or off. The record stays with her either way. */
 export const setMode = (actor, on) => actor.setFlag(FLAG_SCOPE, 'chargen.mode', Boolean(on))
@@ -107,26 +137,32 @@ const withRerolled = (ctx, keys) => (ctx.rerolls ? [...new Set([...keys, ...VIRT
  *
  * One step at a time per Princess (serial.mjs), here, in rollRest and in changeGift: a step reads her
  * record, rolls, then writes items and record in turn, so two at once (a double click, Roll the rest
- * beside a re-roll) would both read the same record and both add items.
+ * beside a re-roll) would both read the same record and both add items. A Gift or a godmother at
+ * `value` that another Princess of the party has is refused, read again just before the write.
  * @returns {Promise<object[]|null>} the steps taken, or null when not allowed
  */
 export const applyField = (actor, key, options = {}) => serial(actor?.uuid, () => applyFieldNow(actor, key, options))
 
-const applyFieldNow = async (actor, key, options) => {
+const applyFieldNow = (actor, key, options) => serial(MAKING, async () => {
   const field = FIELDS[key]
   if (!field || !canUseMode(actor)) return null
+  const taken = takenFor(actor)
+  if (!options.clear && pickedTaken(key, options.value, taken)) {
+    ui.notifications.warn(TAKEN_WARNING[key], { localize: true })
+    return null
+  }
   const record = recordOf(actor)
   const notes = []
-  const ctx = context(creationServices(), record, { notes })
+  const ctx = context(creationServices({ taken }), record, { notes })
   if (options.clear) field.clear(record)
   else await field.roll(ctx, options)
   await commit(actor, record, withRerolled(ctx, [key]))
   await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
-}
+})
 
 /** Roll every step the record has nothing for yet, in the book's order. */
-export const rollRest = actor => serial(actor?.uuid, async () => {
+export const rollRest = actor => serial(actor?.uuid, () => serial(MAKING, async () => {
   if (!canUseMode(actor)) return null
   const record = recordOf(actor)
   const keys = ORDER.filter(k => !FIELDS[k].has(record))
@@ -135,16 +171,19 @@ export const rollRest = actor => serial(actor?.uuid, async () => {
     return []
   }
   const notes = []
-  const ctx = context(creationServices(), record, { notes })
+  const ctx = context(creationServices({ taken: takenFor(actor) }), record, { notes })
   for (const key of keys) await FIELDS[key].roll(ctx, {})
   await commit(actor, record, withRerolled(ctx, keys))
   // Rolled at random, she gets a portrait too while hers is still the default (the maintainer's ask, 2026-12-04).
   await portraitIfDefault(actor).catch(err => console.warn('Pumpkin Coach | no portrait could be set', err))
   await reportSteps(actor, notes, ctx.steps, { mode: true })
   return ctx.steps
-})
+}))
 
-/** Pick a row of a field's table by hand, or leave it to the dice. */
+/**
+ * Pick a row of a field's table by hand, or leave it to the dice. The godmothers other Princesses of
+ * the party have are left out of the list (takenFor).
+ */
 export const pickField = async (actor, key, { from } = {}) => {
   const field = FIELDS[key]
   if (!field?.pick || !canUseMode(actor)) return null
@@ -155,7 +194,9 @@ export const pickField = async (actor, key, { from } = {}) => {
     ui.notifications.warn('PUMPKINCOACH.Chargen.Pick.NoTable', { format: { table } })
     return null
   }
-  const choice = await pickRow({ title: F('PUMPKINCOACH.Chargen.Pick.Title', { step: stepLabel(key) }), entries: pickEntries(rows), from })
+  const taken = key === 'godmother' ? takenFor(actor)?.godmother : null
+  const open = taken?.size ? rows.filter(r => !takenName(taken, r.name)) : rows
+  const choice = await pickRow({ title: F('PUMPKINCOACH.Chargen.Pick.Title', { step: stepLabel(key) }), entries: pickEntries(open), from })
   if (!choice) return null
   return applyField(actor, key, choice === RANDOM ? {} : parseChoice(choice) ?? {})
 }
@@ -166,12 +207,13 @@ export const pickField = async (actor, key, { from } = {}) => {
  * the Gift chosen is taken with its items and talents, Random rolls the step, and the Gift she has
  * already changes nothing (as Air Bladder's changeBackground). Null when dismissed or not allowed.
  * One picker at a time for her (promptGift brings an open one to the front). The picker is not modal,
- * so the Gift she has is read again in her queue once it is answered (Foundry review #9).
+ * so the Gift she has is read again in her queue once it is answered (Foundry review #9). The Gifts
+ * other Princesses of the party have are left out of it (takenFor).
  */
 export const pickGift = async (actor, { from } = {}) => {
   if (!canUseMode(actor)) return null
   const current = recordOf(actor).gift?.n ?? null
-  const choice = await promptGift({ current, from, actor })
+  const choice = await promptGift({ current, from, actor, taken: takenFor(actor)?.gift })
   if (!choice) return null
   if (choice.random) return applyField(actor, 'gift')
   return serial(actor?.uuid, () => choice.n === (recordOf(actor).gift?.n ?? null) ? [] : applyFieldNow(actor, 'gift', { value: choice.n }))

@@ -26,6 +26,7 @@
     "dev:attack": "node tools/dev/e2e-attack.mjs",
     "dev:settings": "node tools/dev/e2e-settings.mjs",
     "dev:party": "node tools/dev/e2e-party.mjs",
+    "dev:oneshot": "node tools/dev/e2e-oneshot.mjs",
     "dev:tokens": "node tools/dev/e2e-tokens.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"

@@ -2,7 +2,8 @@
 /* global Event, Hooks, document, foundry, game, getComputedStyle */
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
 // world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
-// every world setting with a name is in exactly one group, each group a registered key; no system row is
+// every world setting with a name is in exactly one group, but the three set on the dashboard's CharGen page
+// (players' creation, One-shot Princesses, the starting level), which are in none; no system row is
 // loose on core's list but each user's own three (client scope); the buttons stand in their order with
 // the import beside the Rulebooks and the guide last, each naming what it opens, and core's search finds
 // a setting behind its button (and, as a control, not without the hidden index). Each window draws its
@@ -22,10 +23,11 @@ try {
 
   /* ---- The registry against SETTING_GROUPS ---- */
   const r = await page.evaluate(async (url) => {
-    const { SETTING_GROUPS } = await import(url)
+    const { DASHBOARD_SETTINGS, SETTING_GROUPS } = await import(url)
     const NS = 'pumpkin-coach'
     const mine = [...game.settings.settings.values()].filter(s => s.namespace === NS)
     const grouped = SETTING_GROUPS.flatMap(g => g.keys)
+    const placed = [...grouped, ...DASHBOARD_SETTINGS]
     const perPerson = ['sheet-tooltips', 'sheet-popout', 'sheet-rail']
     return {
       groups: SETTING_GROUPS.map(g => ({ id: g.id, keys: g.keys })),
@@ -33,7 +35,9 @@ try {
       duplicates: grouped.filter((k, i) => grouped.indexOf(k) !== i),
       phantoms: grouped.filter(k => !game.settings.settings.has(`${NS}.${k}`)),
       // A setting the Game Master configures: the world's, with a name. The records have none.
-      ungrouped: mine.filter(s => s.scope === 'world' && s.name && !grouped.includes(s.key)).map(s => s.key),
+      ungrouped: mine.filter(s => s.scope === 'world' && s.name && !placed.includes(s.key)).map(s => s.key),
+      // The CharGen page's (dashboard/chargen-page.mjs): registered, named, world-scoped, kept out of every group.
+      dashboard: DASHBOARD_SETTINGS.map(k => ({ key: k, grouped: grouped.includes(k), named: Boolean(game.settings.settings.get(`${NS}.${k}`)?.name), scope: game.settings.settings.get(`${NS}.${k}`)?.scope ?? null, config: game.settings.settings.get(`${NS}.${k}`)?.config ?? null })),
       unnamedGrouped: grouped.filter(k => !game.settings.settings.get(`${NS}.${k}`)?.name),
       flatVisible: mine.filter(s => s.config && !perPerson.includes(s.key)).map(s => s.key),
       perPerson: perPerson.map(k => ({ key: k, scope: game.settings.settings.get(`${NS}.${k}`)?.scope, config: game.settings.settings.get(`${NS}.${k}`)?.config })),
@@ -44,7 +48,9 @@ try {
   p.check(r.groups.length === 5 && r.groups[0].id === 'character-creation', 'five groups, Character Creation first', r.groups.map(g => g.id))
   p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
-  p.check(!r.ungrouped.length, 'every world setting with a name is in a group (the records, which have none, in no group)', r.ungrouped)
+  p.check(!r.ungrouped.length, "every world setting with a name is in a group or on the dashboard's CharGen page (the records, which have none, in no group)", r.ungrouped)
+  p.check(r.dashboard.length === 3 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
+    "players' creation, One-shot Princesses and the starting level are world settings in no submenu, set on the CharGen page", r.dashboard)
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
@@ -182,7 +188,6 @@ try {
   /* ---- Saving through the real form ---- */
   await forceSetting(p, page, 'virtue-reroll', false)
   await forceSetting(p, page, 'virtue-dice', 'book')
-  await forceSetting(p, page, 'player-chargen', true)
   await forceSetting(p, page, 'chargen', true)
   const save = await page.evaluate(async () => {
     const NS = 'pumpkin-coach'
@@ -203,12 +208,12 @@ try {
     try {
       const app = await open()
       const reroll = app.element.querySelector(`[name="${NS}.virtue-reroll"]`)
-      const players = app.element.querySelector(`[name="${NS}.player-chargen"]`)
+      const create = app.element.querySelector(`[name="${NS}.chargen"]`)
       const dice = app.element.querySelector(`[name="${NS}.virtue-dice"]`)
-      out.shown = { reroll: reroll.checked, players: players.checked, dice: dice.value }
+      out.shown = { reroll: reroll.checked, create: create.checked, dice: dice.value }
       // One switched off ahead of one switched on in the form's order, and the formula changed.
-      players.checked = false
-      players.dispatchEvent(new Event('change', { bubbles: true }))
+      create.checked = false
+      create.dispatchEvent(new Event('change', { bubbles: true }))
       reroll.checked = true
       reroll.dispatchEvent(new Event('change', { bubbles: true }))
       dice.value = 'plus4'
@@ -220,18 +225,18 @@ try {
       out.secondClick = {
         same: second === app,
         one: document.querySelectorAll(`#${id}`).length === 1,
-        kept: form('player-chargen')?.checked === false && form('virtue-reroll')?.checked === true && form('virtue-dice')?.value === 'plus4'
+        kept: form('chargen')?.checked === false && form('virtue-reroll')?.checked === true && form('virtue-dice')?.value === 'plus4'
       }
       app.element.requestSubmit()
       // Save writes the three, then closes the window: wait for both.
-      await globalThis.__pcUntil(() => !app.rendered && game.settings.get(NS, 'virtue-reroll') === true && game.settings.get(NS, 'player-chargen') === false && game.settings.get(NS, 'virtue-dice') === 'plus4', 8000)
+      await globalThis.__pcUntil(() => !app.rendered && game.settings.get(NS, 'virtue-reroll') === true && game.settings.get(NS, 'chargen') === false && game.settings.get(NS, 'virtue-dice') === 'plus4', 8000)
       out.closed = !app.rendered
-      out.after = { reroll: game.settings.get(NS, 'virtue-reroll'), players: game.settings.get(NS, 'player-chargen'), dice: game.settings.get(NS, 'virtue-dice') }
+      out.after = { reroll: game.settings.get(NS, 'virtue-reroll'), create: game.settings.get(NS, 'chargen'), dice: game.settings.get(NS, 'virtue-dice') }
       out.writes = [...writes]
       const again = await open()
       out.reopened = {
         reroll: again.element.querySelector(`[name="${NS}.virtue-reroll"]`).checked,
-        players: again.element.querySelector(`[name="${NS}.player-chargen"]`).checked,
+        create: again.element.querySelector(`[name="${NS}.chargen"]`).checked,
         dice: again.element.querySelector(`[name="${NS}.virtue-dice"]`).value
       }
       await again.close()
@@ -240,15 +245,15 @@ try {
     }
     return out
   })
-  p.check(save.shown?.reroll === false && save.shown?.players === true && save.shown?.dice === 'book', 'the Character Creation window shows the stored values', save.shown)
+  p.check(save.shown?.reroll === false && save.shown?.create === true && save.shown?.dice === 'book', 'the Character Creation window shows the stored values', save.shown)
   p.check(save.secondClick?.same && save.secondClick?.one && save.secondClick?.kept, 'a second click on its button brings the same window forward, the rows changed in it kept', save.secondClick)
-  p.check(save.closed && save.after?.reroll === true && save.after?.players === false && save.after?.dice === 'plus4', 'Save through the real form writes the settings and closes the window', save.after)
+  p.check(save.closed && save.after?.reroll === true && save.after?.create === false && save.after?.dice === 'plus4', 'Save through the real form writes the settings and closes the window', save.after)
   const firstOn = save.writes?.indexOf('virtue-reroll=true')
-  const firstOff = save.writes?.indexOf('player-chargen=false')
+  const firstOff = save.writes?.indexOf('chargen=false')
   p.check(firstOn >= 0 && firstOff >= 0 && firstOn < firstOff, 'the value switched on is written before the one switched off', save.writes)
-  p.check(save.reopened?.reroll === true && save.reopened?.players === false && save.reopened?.dice === 'plus4', 'the window opened again shows what was saved', save.reopened)
+  p.check(save.reopened?.reroll === true && save.reopened?.create === false && save.reopened?.dice === 'plus4', 'the window opened again shows what was saved', save.reopened)
 
-  /* ---- Reset Defaults, and a sub-option greyed while its master is off ---- */
+  /* ---- Reset Defaults, and the marketplace's sub-option greyed while its master is off ---- */
   const reset = await page.evaluate(async () => {
     const NS = 'pumpkin-coach'
     // Opened as core's button opens it (the launcher), then the window once it is drawn with its rows.
@@ -262,20 +267,14 @@ try {
     }
     const out = {}
     const stored = { reroll: game.settings.get(NS, 'virtue-reroll'), dice: game.settings.get(NS, 'virtue-dice'), chargen: game.settings.get(NS, 'chargen') }
-    const defaults = { reroll: game.settings.settings.get(`${NS}.virtue-reroll`).default, dice: game.settings.settings.get(`${NS}.virtue-dice`).default, players: game.settings.settings.get(`${NS}.player-chargen`).default }
+    const defaults = { reroll: game.settings.settings.get(`${NS}.virtue-reroll`).default, dice: game.settings.settings.get(`${NS}.virtue-dice`).default, create: game.settings.settings.get(`${NS}.chargen`).default }
     const app = await openMenu('character-creation')
     try {
       const el = name => app.element.querySelector(`[name="${NS}.${name}"]`)
-      const greyed = () => ({ disabled: el('player-chargen').disabled, grey: el('player-chargen').closest('.form-group').classList.contains('pc-setting-disabled') })
-      out.masterOn = greyed()
-      el('chargen').checked = false
-      el('chargen').dispatchEvent(new Event('change', { bubbles: true }))
-      out.masterOff = greyed()
-      el('chargen').checked = true
-      el('chargen').dispatchEvent(new Event('change', { bubbles: true }))
-      out.masterBack = greyed()
+      // Players' creation was this window's sub-option until it moved to the CharGen page: no row of it here.
+      out.noPlayers = !el('player-chargen') && !el('start-level') && !el('one-shot')
       app.element.querySelector('button[data-action="resetDefaults"]').click()
-      const formNow = () => ({ reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, players: el('player-chargen').checked })
+      const formNow = () => ({ reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, create: el('chargen').checked })
       await globalThis.__pcUntil(() => JSON.stringify(formNow()) === JSON.stringify(defaults), 3000)
       out.afterReset = formNow()
       out.defaults = defaults
@@ -301,9 +300,7 @@ try {
     }
     return out
   })
-  p.check(!reset.masterOn?.disabled && !reset.masterOn?.grey, 'with Create a Princess ticked, Players may create Princesses is live', reset.masterOn)
-  p.check(reset.masterOff?.disabled && reset.masterOff?.grey, 'unticked in the form, before any Save, its sub-option is greyed and disabled', reset.masterOff)
-  p.check(!reset.masterBack?.disabled && !reset.masterBack?.grey, 'ticked again, the sub-option is live again', reset.masterBack)
+  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-shot Princesses or the starting level", reset.noPlayers)
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
   p.check(reset.shopOff && reset.shopOn, 'Players may shop greys while the marketplace is unticked, and comes back', { off: reset.shopOff, on: reset.shopOn })

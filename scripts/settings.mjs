@@ -22,7 +22,7 @@ import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { registerPortraitSettings } from './portraits/folder.mjs'
-import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshDamagePage, refreshDashboardTheme, refreshParty } from './dashboard/dashboard-app.mjs'
+import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshChargenPage, refreshDamagePage, refreshDashboardTheme, refreshParty } from './dashboard/dashboard-app.mjs'
 import { levelChoices } from './chargen/level-fields.mjs'
 import { THEMES } from './system-fields.mjs'
 import { VIRTUE_DICE } from './chargen/rules.mjs'
@@ -42,8 +42,7 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.creation.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.creation.Hint',
     icon: 'fa-solid fa-wand-magic-sparkles',
-    keys: [SETTINGS.chargen, SETTINGS.playerChargen, SETTINGS.startLevel, SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
-    subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen] }
+    keys: [SETTINGS.chargen, SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll]
   },
   {
     id: 'rulebooks',
@@ -79,6 +78,13 @@ export const SETTING_GROUPS = [
     keys: [SETTINGS.dashboard, SETTINGS.changeLog]
   }
 ]
+
+/**
+ * The world settings the Game Master sets on the dashboard's CharGen page (dashboard/chargen-page.mjs;
+ * the user's ask, 2026-12-09: in the dashboard, not hidden in the settings), so in no group; dev:settings
+ * counts them as placed.
+ */
+export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel]
 
 // Core's settings search finds a setting behind its submenu's button (settings-menus.mjs indexSettingMenus).
 Hooks.on('renderSettingsConfig', (_app, element) => indexSettingMenus(element, SYSTEM_ID, SETTING_GROUPS))
@@ -129,17 +135,23 @@ const record = (key, type, initial, onChange) => {
 }
 
 export const registerSettings = () => {
-  // The generator (chargen/create.mjs): its switch, and whether players may use it.
-  // Both read by the dashboard's Party page too, whose switch sets player-chargen (dashboard/party.mjs).
-  toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: () => { redrawFeature(); refreshParty() } })
+  // The generator (chargen/create.mjs): its switch, and whether players may use it, the latter set on
+  // the dashboard's CharGen page (dashboard/chargen-page.mjs), which draws again as either changes.
+  toggle(SETTINGS.chargen, 'PUMPKINCOACH.Settings.Chargen', 'PUMPKINCOACH.Settings.ChargenHint', { onChange: () => { redrawFeature(); refreshChargenPage() } })
   // Turned on, each player's Foundry opens its Actors tab with the Party folder unfolded (dashboard/party-tools.mjs).
   toggle(SETTINGS.playerChargen, 'PUMPKINCOACH.Settings.PlayerChargen', 'PUMPKINCOACH.Settings.PlayerChargenHint', {
     initial: false,
     onChange: on => {
       redrawFeature()
-      refreshParty()
+      refreshChargenPage()
       openActorsForPlayer(on)
     }
+  })
+  // One-shot Princesses (chargen/create.mjs oneShotFor; the user's ask, 2026-12-09), on the CharGen page.
+  toggle(SETTINGS.oneShot, 'PUMPKINCOACH.Settings.OneShot', 'PUMPKINCOACH.Settings.OneShotHint', {
+    initial: false,
+    restricted: true,
+    onChange: () => refreshChargenPage()
   })
   // The GM's own books (rulebook/reader.mjs): a path and a page offset each. Only paths are stored.
   for (const source of Object.values(SOURCES)) {
@@ -196,6 +208,7 @@ export const registerSettings = () => {
   registerPortraitSettings()
   // The level new Princesses start at (the user's ask, 2026-12-06; core page 45): above 1, the
   // levels above it are pending, worked through as level-ups once her creation is done (data/models.mjs).
+  // Set on the dashboard's CharGen page (the user's ask, 2026-12-09).
   game.settings.register(SYSTEM_ID, SETTINGS.startLevel, {
     name: 'PUMPKINCOACH.Settings.StartLevel',
     hint: 'PUMPKINCOACH.Settings.StartLevelHint',
@@ -204,7 +217,8 @@ export const registerSettings = () => {
     restricted: true,
     type: Number,
     choices: levelChoices(1),
-    default: 1
+    default: 1,
+    onChange: () => refreshChargenPage()
   })
   // The formula new Princesses' Virtues are rolled with (the user's ask, 2026-12-08): a dropdown over a
   // fixed list (chargen/rules.mjs VIRTUE_DICE), the book's 4d4 the default. Read as each Princess is

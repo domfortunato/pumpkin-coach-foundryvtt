@@ -34,7 +34,7 @@ try {
     'its types are character, npc, pile (Item Piles), randomMonster (never stored), item, feature and spell, each with a data model', { types: r.types, models: r.models })
   const API = ['createBlankPrincess', 'createPrincess', 'openGenerator', 'openImport', 'openMarket', 'offerItem', 'PrincessSheet', 'printPrincess', 'readRulebookTables', 'worldTableByKey']
   p.check(API.every(k => r.api.includes(k)), 'the API is published on ready', API.filter(k => !r.api.includes(k)))
-  const SETTINGS = ['rulebook-pdf', 'dragon-pdf', 'bog-pdf', 'chargen', 'player-chargen', 'sheet-tooltips', 'sheet-popout', 'sheet-rail', 'market', 'player-market', 'give', 'change-log']
+  const SETTINGS = ['rulebook-pdf', 'dragon-pdf', 'bog-pdf', 'chargen', 'player-chargen', 'one-shot', 'start-level', 'sheet-tooltips', 'sheet-popout', 'sheet-rail', 'market', 'player-market', 'give', 'change-log']
   p.check(SETTINGS.every(k => r.settings.includes(k)), 'one setting per feature, and a path per book, are registered', SETTINGS.filter(k => !r.settings.includes(k)))
   p.check(Object.values(r.sheets).every(Boolean), 'the Princess, character and item sheets are registered, each the default of its type', r.sheets)
   p.check(r.queries >= 4, "the offer's user queries are registered", r.queries)

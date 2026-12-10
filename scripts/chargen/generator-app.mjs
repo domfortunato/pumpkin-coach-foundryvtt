@@ -2,14 +2,19 @@
 /**
  * The Create a Princess window: a title, a name (or none, to roll one), pronouns, the Gift (rolled,
  * or one of the Gifts table's rows, chosen in its select or in the Gift picker beside it), and whether
- * to open the sheet; then Roll and create. A Gift the GM switched off is on neither (gift-switch.mjs).
+ * to open the sheet; then Roll and create. A Gift the GM switched off is on neither (gift-switch.mjs),
+ * nor one another Princess of the party has (party-taken.mjs; the user's answers, 2026-12-09: the new
+ * Princess goes into the Party folder). In One-shot Princesses a player gets no window: Create a
+ * Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
-import { canGenerate, createBlankPrincess, createPrincess, missingTables } from './create.mjs'
+import { canGenerate, createBlankPrincess, createOneShot, createPrincess, missingTables, oneShotFor } from './create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { giftIsOff } from './gift-switch.mjs'
+import { takenGift } from './fields.mjs'
+import { partyTaken } from './party-taken.mjs'
 import { promptGift } from '../sheet/gift-picker.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -36,12 +41,13 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * The one generator window, kept and reused as the dashboard is (Foundry review #9: core lists a
    * window only once its first render ends, so two quick opens made two), brought to the front; null
    * for a user who may not create. Opened anew, its form starts afresh (_prepareContext keeps it only
-   * across a redraw).
+   * across a redraw). A player in One-shot Princesses gets no window (createOneShot).
    */
   static #instance = null
 
   static open () {
     if (!canGenerate()) return null
+    if (oneShotFor()) return createOneShot()
     GeneratorApp.#instance ??= new GeneratorApp()
     return GeneratorApp.#instance.render({ force: true })
   }
@@ -51,8 +57,12 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // tables built since): a redraw would otherwise clear it (Foundry review #8).
     const kept = this.rendered ? new foundry.applications.ux.FormDataExtended(this.element).object : {}
     // The Gifts table's rows in the table's own order (not gift-view.mjs giftRows, which sorts by range).
+    const taken = partyTaken()?.gift
     const giftOptions = (worldServices().rows(TABLES.gift) ?? [])
-      .filter(r => !giftIsOff({ key: giftKeyFor(r.name), n: r.range[0] }))
+      .filter(r => {
+        const gift = { key: giftKeyFor(r.name), n: r.range[0] }
+        return !giftIsOff(gift) && !takenGift(taken, gift)
+      })
       .map(r => ({ value: r.range[0], label: `${r.range[0]}. ${r.name}`, selected: String(r.range[0]) === String(kept.gift ?? '') }))
     const missing = missingTables()
     return {
@@ -76,11 +86,12 @@ export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * The Gift picker: the Gift chosen goes into the select, Random sets it back to rolling. The select
    * is found again once the picker closes: an eye pressed there redraws this window, and the one read
    * before is gone (Foundry review #9). A Gift no longer offered (switched off meanwhile) is not set.
+   * The party's Gifts are left out of the picker as out of the select.
    */
   static async #onPickGift () {
     const before = this.element.querySelector('select[name="gift"]')
     if (!before) return
-    const choice = await promptGift({ current: before.value ? Number(before.value) : null, from: this })
+    const choice = await promptGift({ current: before.value ? Number(before.value) : null, from: this, taken: partyTaken()?.gift })
     if (!choice || !this.rendered) return
     const select = this.element.querySelector('select[name="gift"]')
     const value = choice.random ? '' : String(choice.n)

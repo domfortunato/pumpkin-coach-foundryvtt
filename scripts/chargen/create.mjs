@@ -5,20 +5,23 @@
  * items (fields.mjs), a chat card of every roll whispered to the GM and the owners, and the sheet
  * opened. Everything is written through the Document API, never through a sheet (docs/design.md,
  * Design decisions). A blank Princess is the same actor with nothing rolled, opened in the sheet's
- * creation mode. A player whose role core lets create no actor has their Princess made by the active
- * GM's client (askGm, serveCreate).
+ * creation mode. Every player's Princess, and a Game Master's in a tab of a GM who is not the active
+ * one, is made by the active GM's client (askGm, serveCreate), one at a time for the whole world
+ * (MAKING), so each is rolled against the party as the one before left it (party-taken.mjs).
  */
 import { orderItems } from './order.mjs'
 import { SYSTEM_ID, SETTINGS } from '../constants.mjs'
 import { realRows } from '../rulebook/world-rows.mjs'
-import { actorData, blankRecord, itemData, thrownRolls } from './fields.mjs'
+import { actorData, blankRecord, itemData, takenGift, thrownRolls } from './fields.mjs'
 import { rollPrincess } from './princess.mjs'
 import { creationServices, giftIsOff } from './gift-switch.mjs'
+import { ownsPartyPrincess, partyTaken } from './party-taken.mjs'
 import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { refusalKey, requestOf } from './request.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { queued, serial } from '../serial.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
+import { dialogClasses } from '../sheet/theme.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -29,16 +32,31 @@ const version = () => game.system?.version ?? null
 export const chargenEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.chargen))
 /** Whether the GM lets players create, and use the sheet's creation mode on their own Princesses. */
 export const playersMayCreate = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.playerChargen))
+/** One-shot Princesses, the GM's switch on the dashboard's CharGen page (the user's ask, 2026-12-09). */
+export const oneShotOn = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.oneShot))
+/** Whether One-shot Princesses binds this user: a player, while it is on. A Game Master creates as ever. */
+export const oneShotFor = (user = game.user) => oneShotOn() && !user?.isGM
 /**
- * Who may create: the GM always; a player when the GM allows it. A player whose role core lets create
- * actors makes their Princess on their own client; any other has hers made by the active GM's client
- * (askGm; Air Bladder's and Base Knavery's way, the user's pick, 2026-12-08), so no role needs core's
- * Create New Actors for it.
+ * Who may create: the GM always; a player when the GM allows it. A player's Princess is made by the
+ * active GM's client (askGm; Air Bladder's and Base Knavery's way, the user's pick, 2026-12-08), so no
+ * role needs core's Create New Actors for it.
  */
 export const canGenerate = () => chargenEnabled() && (game.user.isGM || playersMayCreate())
 
-/** Whether this user's Princess is made by the active GM's client: a player core lets create no actor. */
-const viaGm = () => !game.user.isGM && !game.user.can('ACTOR_CREATE')
+/**
+ * Whether this user's Princess is made by the active GM's client: every player, and a Game Master who
+ * is not the active one, so every Princess is rolled in the one queue there (MAKING; the user's ask,
+ * 2026-12-09: two players creating at once never get the same Gift, name, godmother or realm). A player
+ * whose role could create actors made hers on their own client until then, out of anyone's queue.
+ */
+const viaGm = () => !game.user.isGM || !game.users.activeGM?.isSelf
+
+/**
+ * The key of the one queue every Princess is rolled and written in on this client (serial.mjs): the
+ * next starts only once the one before is written and filed in the Party folder, so its rolls see her
+ * (party-taken.mjs). The sheet's creation mode rolls in it too (sheet/chargen-mode.mjs).
+ */
+export const MAKING = 'create-princess'
 
 /** The language file's texts the record's patches need (fields.mjs), so that file stays pure. */
 export const strings = () => ({
@@ -113,11 +131,19 @@ const ownOwner = () => (game.user.isGM ? null : game.user.id)
  * Roll a Princess and write her: the actor and her things in one write, then her card. The work of
  * createPrincess and of the GM's client making a player's (serveCreate). Throws when she cannot be
  * written. `warn: false` leaves the skipped steps' warning to the asking player's client; `operation`
- * goes with her card's creation (serveCreate's SERVED).
- * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[]}>}
+ * goes with her card's creation (serveCreate's SERVED). She goes into the Party folder (fileNewPrincess),
+ * so her rolls steer clear of what its other Princesses have, and a Gift asked for that one of them has
+ * is rolled for instead (party-taken.mjs; the user's ask, 2026-12-09). Run in the MAKING queue.
+ * @returns {Promise<{actor: Actor, card: ChatMessage|null, notes: object[], giftTaken: boolean}>}
  */
 const makePrincess = async (options, owner, { warn = true, operation = {} } = {}) => {
-  const { record, steps } = await rollPrincess(creationServices(), options)
+  const taken = partyTaken()
+  const giftTaken = Boolean(options.gift && giftTakenAt(taken, options.gift))
+  if (giftTaken) {
+    if (warn) ui.notifications.warn('PUMPKINCOACH.Chargen.GiftTaken', { localize: true })
+    options = { ...options, gift: undefined }
+  }
+  const { record, steps } = await rollPrincess(creationServices({ taken }), options)
   const data = { ...actorData(record, strings(), { version: version() }), ...ownershipFor(owner) }
   // The actor and her items in one write: a failure leaves no Princess without her things.
   // Her things in Air Bladder's order: weapons, then armor and shields, then the rest as rolled (order.mjs).
@@ -126,7 +152,7 @@ const makePrincess = async (options, owner, { warn = true, operation = {} } = {}
   const actor = await CONFIG.Actor.documentClass.create({ ...foundry.utils.mergeObject(randomPortraitData(), data, { inplace: false }), items })
   // She is made: a card the server refuses is said in the console, not as a failure to create her.
   const card = await reportSteps(actor, record.notes, steps, { warn, operation })
-  return { actor, card, notes: record.notes }
+  return { actor, card, notes: record.notes, giftTaken }
 }
 
 /**
@@ -172,7 +198,7 @@ export const createPrincess = async (options = {}) => {
   if (noTables()) return null
   let made
   try {
-    made = await makePrincess({ ...options, honorific }, ownOwner())
+    made = await serial(MAKING, () => makePrincess({ ...options, honorific }, ownOwner()))
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
@@ -188,6 +214,30 @@ export const createPrincess = async (options = {}) => {
 }
 
 /**
+ * One-shot Princesses, a player's Create a Princess (generator-app.mjs open; the user's ask, 2026-12-09):
+ * one Princess each in the Party folder, asked once (Air Bladder's lesson: a create in one click made
+ * characters by accident), then rolled whole on the GM's client, nothing typed or picked, at the GM's
+ * starting level, and her sheet opened. The GM's client holds a player to the same (makeAsked).
+ * @returns {Promise<Actor|null>}
+ */
+export const createOneShot = async () => {
+  if (!allowed()) return null
+  if (ownsPartyPrincess(game.user)) {
+    ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotHave', { localize: true })
+    return null
+  }
+  // Only a plain yes rolls: a closed window answers null (rejectClose false).
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: L('PUMPKINCOACH.Chargen.OneShotTitle'), icon: 'fa-solid fa-wand-magic-sparkles' },
+    classes: dialogClasses(null),
+    content: `<p>${foundry.utils.escapeHTML(L('PUMPKINCOACH.Chargen.OneShotAsk'))}</p>`,
+    rejectClose: false
+  })
+  if (yes !== true) return null
+  return createPrincess({})
+}
+
+/**
  * Create a Princess with nothing rolled, in the sheet's creation mode, where each step is rolled
  * or picked by hand (sheet/chargen-mode.mjs). Needs no tables.
  * @param {object} [options]  name, honorific, pronouns, sheet, as for createPrincess
@@ -195,6 +245,11 @@ export const createPrincess = async (options = {}) => {
  */
 export const createBlankPrincess = async (options = {}) => {
   if (!allowed()) return null
+  // One-shot Princesses: a player's Princess is rolled whole (createOneShot); the GM's client refuses a blank one too.
+  if (oneShotFor()) {
+    ui.notifications.warn('PUMPKINCOACH.Chargen.OneShotNoBlank', { localize: true })
+    return null
+  }
   const honorific = options.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
   if (viaGm()) return askGm('blank', { ...options, honorific })
   let actor = null
@@ -209,8 +264,11 @@ export const createBlankPrincess = async (options = {}) => {
   return actor
 }
 
-/** How long a player waits for the GM's client: the rolls, her things, her card and her starting levels. */
-const GM_WAIT = 60000
+/**
+ * How long a player waits for the GM's client: the Princesses asked for before hers (MAKING), then her
+ * rolls, her things, her card and her starting levels.
+ */
+const GM_WAIT = 120000
 
 /** How long a player waits for the Princess made for them to reach their client after the answer. */
 const ARRIVAL_WAIT = 5000
@@ -227,8 +285,8 @@ const arrived = id => new Promise(resolve => {
 })
 
 /**
- * A player's Princess made by the active GM's client (serveCreate), then shown on the player's client
- * as one made there is: the skipped steps' warning, her dice's moment and her sheet. Null, with a notice, when
+ * A Princess made by the active GM's client (serveCreate), then shown on this client as one made here
+ * is: the skipped steps' warning, her dice's moment and her sheet. Null, with a notice, when
  * this user may not ask, no GM is here, the GM's client does not answer, or it refuses.
  */
 const askGm = async (kind, options) => {
@@ -260,7 +318,10 @@ const askGm = async (kind, options) => {
     ui.notifications.error('PUMPKINCOACH.Chargen.NoAnswer', { localize: true })
     return null
   }
-  if (kind === 'rolled') warnSkipped(Array.isArray(answer.notes) ? answer.notes : [])
+  if (kind === 'rolled') {
+    if (answer.giftTaken === true) ui.notifications.warn('PUMPKINCOACH.Chargen.GiftTaken', { localize: true })
+    warnSkipped(Array.isArray(answer.notes) ? answer.notes : [])
+  }
   if (options.sheet !== false) {
     if (kind === 'rolled') await diceGlimpse(typeof answer.card === 'string' ? answer.card : null)
     actor.sheet?.render({ force: true })
@@ -268,27 +329,41 @@ const askGm = async (kind, options) => {
   return actor
 }
 
+/** The Gifts table's row of this number, as its Gift (a key and the row's first number), or null. */
+const giftAt = n => {
+  const row = realRows(TABLES.gift).find(r => r.range[0] <= n && n <= r.range[1])
+  return row ? { key: giftKeyFor(row.name), n: row.range[0] } : null
+}
+
 /** Whether the Gifts table's row of this number is one the GM switched off, or no row at all. */
 const giftUnoffered = n => {
-  const row = realRows(TABLES.gift).find(r => r.range[0] <= n && n <= r.range[1])
-  return !row || giftIsOff({ key: giftKeyFor(row.name), n: row.range[0] })
+  const gift = giftAt(n)
+  return !gift || giftIsOff(gift)
+}
+
+/** Whether the Gifts table's row of this number is one another Princess of the party has (party-taken.mjs). */
+const giftTakenAt = (taken, n) => {
+  const gift = giftAt(n)
+  return Boolean(gift && takenGift(taken?.gift, gift))
 }
 
 /**
- * A player's Princess, made on the active GM's client (askGm asks; registered in main.mjs). Who
- * asked is the server's word (the query's `user`), never the payload's, and the payload is rebuilt
- * (request.mjs requestOf): she is made only while creation and players' creation are on, owned by the
- * player who asked alone, and a Gift the GM switched off is rolled for instead, as the player's
- * picker never offers one. Answers `{ id, card, notes }`, or `{ refused }` naming a REFUSALS key.
+ * A Princess asked for by another user, made on the active GM's client (askGm asks; registered in
+ * main.mjs): a player's, or a Game Master's from a tab that is not the active GM's. Who asked is the
+ * server's word (the query's `user`), never the payload's, and the payload is rebuilt (request.mjs
+ * requestOf): she is made only while creation is on, and for a player only while players' creation is
+ * on, owned by the player who asked alone (a GM's own by none). A Gift the GM switched off is rolled for
+ * instead, as the picker never offers one, and so is one another Princess of the party has
+ * (makePrincess). Answers `{ id, card, notes, giftTaken }`, or `{ refused }` naming a REFUSALS key.
  *
- * One at a time for each player (Foundry review #10: each ask made a Princess at once, as many as were
- * sent): a player whose last ask is still being made is refused as `busy` (one who gave up waiting and
- * asked again is told she is on her way), while other players' asks go on beside it.
+ * One at a time for each user (Foundry review #10: each ask made a Princess at once, as many as were
+ * sent): one whose last ask is still being made is refused as `busy` (one who gave up waiting and asked
+ * again is told she is on her way). Their rolls then wait their turn in the one queue (MAKING).
  */
 export const serveCreate = async (data, { user } = {}) => {
-  if (!game.user.isGM || !user || user.isGM) return { refused: 'failed' }
+  if (!game.user.isGM || !user) return { refused: 'failed' }
   if (!chargenEnabled()) return { refused: 'off' }
-  if (!playersMayCreate()) return { refused: 'notAllowed' }
+  if (!user.isGM && !playersMayCreate()) return { refused: 'notAllowed' }
   const key = `create-princess:${user.id}`
   if (queued(key)) return { refused: 'busy' }
   return serial(key, () => makeAsked(data, user))
@@ -304,21 +379,36 @@ export const serveCreate = async (data, { user } = {}) => {
  */
 const SERVED = () => ({ pcUndo: true })
 
-/** serveCreate's work, once the asker is let through: the request rebuilt, then she is made. */
+/**
+ * serveCreate's work, once the asker is let through: the request rebuilt, then she is made. One-shot
+ * Princesses (oneShotFor) holds a player to one in the Party folder, rolled whole: a typed name,
+ * pronouns or Gift is left out, and a blank one is refused (the user's ask, 2026-12-09). Whether the
+ * player has one already is read in the queue, after the Princesses asked for before.
+ */
 const makeAsked = async (data, user) => {
   const request = requestOf(data)
-  const options = {
-    name: request.name || undefined,
-    honorific: request.honorific ?? L('PUMPKINCOACH.Chargen.Honorific'),
-    pronouns: request.pronouns || undefined,
-    ...(request.gift && !giftUnoffered(request.gift) ? { gift: request.gift } : {})
-  }
+  const oneShot = oneShotFor(user)
+  if (oneShot && request.kind === 'blank') return { refused: 'oneShot' }
+  const owner = user.isGM ? null : user.id
+  const honorific = request.honorific ?? L('PUMPKINCOACH.Chargen.Honorific')
+  const options = oneShot
+    ? { honorific }
+    : {
+        name: request.name || undefined,
+        honorific,
+        pronouns: request.pronouns || undefined,
+        ...(request.gift && !giftUnoffered(request.gift) ? { gift: request.gift } : {})
+      }
   try {
-    if (request.kind === 'blank') return { id: (await makeBlank(options, user.id)).id }
+    if (request.kind === 'blank') return { id: (await makeBlank(options, owner)).id }
     if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
-    const made = await makePrincess(options, user.id, { warn: false, operation: SERVED() })
+    const made = await serial(MAKING, () => (oneShot && ownsPartyPrincess(user)
+      ? null
+      : makePrincess(options, owner, { warn: false, operation: SERVED() })))
+    if (!made) return { refused: 'oneShotHave' }
+    // Her levels wait for no one else: they change nothing the next Princess's rolls compare.
     await startLevels(made.actor, SERVED())
-    return { id: made.actor.id, card: made.card?.id ?? null, notes: made.notes.map(n => ({ key: n.key, table: n.table ?? null })) }
+    return { id: made.actor.id, card: made.card?.id ?? null, notes: made.notes.map(n => ({ key: n.key, table: n.table ?? null })), giftTaken: made.giftTaken }
   } catch (err) {
     console.error(`Pumpkin Coach | the Princess ${user.name} asked for could not be made`, err)
     return { refused: 'failed' }

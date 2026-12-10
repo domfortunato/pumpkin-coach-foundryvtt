@@ -55,6 +55,7 @@ export const virtueReroll = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.
  * The creation procedure's services (fields.mjs context): the world's tables and dice, the Gifts
  * switched off, and the Character Creation settings for the Virtues. Every way of making a Princess
  * comes through here: the generator, a player's Princess made by the GM's client, creation mode's
- * Roll and Roll the rest, and Randomly Generate after core's Create Actor.
+ * Roll and Roll the rest, and Randomly Generate after core's Create Actor. `taken`: what the party's
+ * other Princesses have, which the rolls steer clear of (party-taken.mjs partyTaken), or null.
  */
-export const creationServices = () => ({ ...worldServices(), giftOff: giftIsOff, virtueDice: virtueDice(), virtueReroll: virtueReroll() })
+export const creationServices = ({ taken = null } = {}) => ({ ...worldServices(), giftOff: giftIsOff, virtueDice: virtueDice(), virtueReroll: virtueReroll(), taken })

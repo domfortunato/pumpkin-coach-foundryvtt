@@ -58,28 +58,27 @@ try {
     }
   }, setup.scene)
   await until(page, (sid) => (canvas.ready && canvas.scene?.id === sid) || null, setup.scene, { timeout: 15000 })
-  // The generator on and players' creation off, so the Party page shows its switch beside Place.
+  // The generator on and players' creation off. Its switch is on the CharGen page now (the user's ask,
+  // 2026-12-09), so the Party page's row holds Place alone of the two.
   await forceSetting(p, page, 'chargen', true)
   await forceSetting(p, page, 'player-chargen', false)
   await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'party' }))
   p.cleanup(() => page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-dashboard')?.close()))
   const row = await until(page, () => {
     const place = document.querySelector('#pumpkin-coach-dashboard #pc-party-place')
-    const chargen = document.querySelector('#pumpkin-coach-dashboard #pc-party-chargen')
-    if (!place || !chargen) return null
-    const top = b => Math.round(b.getBoundingClientRect().top)
+    if (!place) return null
     return {
       label: place.textContent.trim(),
-      oneRow: place.parentElement === chargen.parentElement && place.parentElement.matches('.pc-party-session'),
-      sameLine: top(place) === top(chargen),
+      oneRow: place.parentElement.matches('.pc-party-session'),
+      switchHere: Boolean(place.closest('.pc-party')?.querySelector('[data-action="playerChargen"]')),
       lines: place.closest('.pc-party')?.querySelectorAll('.pc-party-session .pc-hint').length ?? -1,
-      tips: [place.dataset.tooltipText, chargen.dataset.tooltipText],
-      want: [game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PlaceTip'), game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PlayerChargenTipOff')]
+      tips: [place.dataset.tooltipText],
+      want: [game.i18n.localize('PUMPKINCOACH.Dashboard.Party.PlaceTip')]
     }
   }, null, { timeout: 15000 })
   p.check(row?.label === 'Place the party on this scene', 'the Party page has the Place button', row?.label)
-  p.check(row?.oneRow && row.sameLine && row.lines === 0, 'Place and the players switch stand on one line, with no line of words under them', row)
-  p.check(row && row.tips[0] === row.want[0] && row.tips[1] === row.want[1], 'what each does is its tooltip', row?.tips)
+  p.check(row?.oneRow && !row.switchHere && row.lines === 0, "Place stands in the Party page's row, with no line of words under it, and the players switch is no longer there", row)
+  p.check(row && row.tips[0] === row.want[0], 'what Place does is its tooltip', row?.tips)
   // Hovered, core's tooltip shows those words, upright.
   await page.locator('#pc-party-place').hover()
   const shown = await until(page, (want) => {
@@ -163,7 +162,7 @@ try {
   })
   p.check(loose?.gridless && loose.tokens === 3 && loose.overlapping === 0, 'on a gridless scene, the token placed again overlaps none of those there', loose)
 
-  /* ---- Players may create Princesses, turned on: each player's Actors tab, the Party folder unfolded ---- */
+  /* ---- Players may create Princesses, turned on from the CharGen page: each player's Actors tab, the Party folder unfolded ---- */
   const player = await probeUser(p, page, 'Party Player')
   // The player owns the first Princess, so the Party folder is in their Actors tab.
   await page.evaluate(({ id, user }) => game.actors.get(id).update({ [`ownership.${user}`]: 3 }), { id: ids[0], user: player.id })
@@ -175,8 +174,9 @@ try {
   await pl.evaluate(parked)
   await page.evaluate(() => ui.sidebar.changeTab('chat', 'primary'))
   const before = await until(pl, () => (ui.sidebar.tabGroups.primary === 'chat' && !ui.sidebar.expanded) ? true : null, null, { timeout: 10000 })
+  await page.evaluate(() => game.pumpkinCoach.openDashboard({ page: 'chargen' }))
   const flip = (pressed) => until(page, (was) => {
-    const b = document.querySelector('#pumpkin-coach-dashboard #pc-party-chargen')
+    const b = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page #pc-chargen-players')
     if (!b || b.disabled || b.getAttribute('aria-pressed') !== was) return null
     b.click()
     return true

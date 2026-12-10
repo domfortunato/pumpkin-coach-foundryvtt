@@ -1,13 +1,16 @@
 /* global CONFIG, CSS, Hooks, canvas, document, foundry, game, ui */
 /**
  * The Game Master's dashboard (the user's ask, 2026-12-01: modelled on Air Bladder's Warden's
- * Dashboard and Party sheet, no calendar): one window, two pages on the sheets' thumb rail.
+ * Dashboard and Party sheet, no calendar): one window, its pages on the sheets' thumb rail.
  *
  * - **Party** (party.mjs): the party's table, in marching order, with the bulk buttons.
+ * - **CharGen** (chargen-page.mjs): whether players create Princesses, One-shot Princesses and the level
+ *   new Princesses start at (the user's ask, 2026-12-09).
  * - **Tables** (rows.mjs, tables.mjs): the world's roll tables on four tabs (the books' character
  *   creation tables, the Gifts' tables, the GM's Market tables, the GM's other tables), each a
  *   roll button, an eye that shows it to the players, and a link that opens it; one visibility
  *   choice for the rolls.
+ * - **Damage** (sheet/damage.mjs), while Damage and Wounds is on.
  * - **The foot**, under every page: the Theme select, the GM's own theme for the window and the
  *   dialogs it opens (sheet/theme.mjs dashboardTheme).
  *
@@ -20,6 +23,7 @@ import { MARKET_PREFIX, marketLabel } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
 import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './party.mjs'
+import { chargenPageContext, setStartLevel, toggleOneShot, togglePlayerChargen } from './chargen-page.mjs'
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
@@ -51,7 +55,7 @@ const TABLE_LEADS = {
 }
 
 /** Each page's opening size; what the GM resizes one to is kept for the session. */
-export const PAGE_SIZE = { party: { width: 1240, height: 480 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 720 } }
+export const PAGE_SIZE = { party: { width: 1240, height: 480 }, chargen: { width: 560, height: 560 }, tables: { width: 640, height: 680 }, damage: { width: 520, height: 720 } }
 const pageSizes = {}
 
 /** The room the rail takes beside the frame, kept free when a page is wider than the screen. */
@@ -85,6 +89,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       fileParty: Dashboard.#onFileParty,
       selfCare: Dashboard.#onSelfCare,
       playerChargen: Dashboard.#onPlayerChargen,
+      oneShot: Dashboard.#onOneShot,
       placeParty: Dashboard.#onPlaceParty,
       postCurse: Dashboard.#onPostCurse,
       rollDamage: Dashboard.#onRollDamage
@@ -94,6 +99,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
   static PARTS = {
     rail: { template: `${SYSTEM_PATH}/templates/sheet/tab-rail.hbs` },
     party: { template: `${SYSTEM_PATH}/templates/dashboard/party.hbs`, scrollable: ['.pc-party-scroll'] },
+    chargen: { template: `${SYSTEM_PATH}/templates/dashboard/chargen.hbs`, scrollable: [''] },
     tables: { template: `${SYSTEM_PATH}/templates/dashboard/tables.hbs`, scrollable: ['.pc-tables-body'] },
     damage: { template: `${SYSTEM_PATH}/templates/dashboard/damage.hbs`, scrollable: [''] },
     // Under every page: the GM's own theme for the dashboard (the user's pick of a live trial, 2026-12-06).
@@ -106,6 +112,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       initial: 'party',
       tabs: [
         { id: 'party', icon: 'fa-solid fa-users', label: 'PUMPKINCOACH.Dashboard.Page.Party' },
+        { id: 'chargen', icon: 'fa-solid fa-wand-magic-sparkles', label: 'PUMPKINCOACH.Dashboard.Page.CharGen' },
         { id: 'tables', icon: 'fa-solid fa-table-list', label: 'PUMPKINCOACH.Dashboard.Page.Tables' },
         { id: 'damage', icon: 'fa-solid fa-burst', label: 'PUMPKINCOACH.Dashboard.Page.Damage' }
       ]
@@ -194,6 +201,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       this.party.pruneTicks()
       Object.assign(context, partyContext(this.party.picks, this.party.ailment))
     }
+    if (partId === 'chargen') Object.assign(context, chargenPageContext())
     return context
   }
 
@@ -257,6 +265,14 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     if ((options.parts ?? []).includes('party')) {
       const party = el.querySelector(':scope > .window-content > .pc-party')
       if (party) this.party.bind(party)
+    }
+    // The CharGen page's starting level, kept as it is picked (chargen-page.mjs), the select off meanwhile.
+    if ((options.parts ?? []).includes('chargen')) {
+      el.querySelector(':scope > .window-content > .pc-chargen-page select[name="startLevel"]')?.addEventListener('change', event => {
+        const select = event.currentTarget
+        this.#whileDisabled(select, () => setStartLevel(select.value))
+          .catch(err => console.warn('Pumpkin Coach | the starting level could not be kept', err))
+      })
     }
     // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens"; its When.
     if ((options.parts ?? []).includes('damage')) {
@@ -432,8 +448,14 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     await this.#whileDisabled(target, () => this.party.toggleSelfCare())
   }
 
+  /** The CharGen page's "Players may create Princesses" (chargen-page.mjs); the setting's change draws the page again. */
   static async #onPlayerChargen (_event, target) {
-    await this.#whileDisabled(target, () => this.party.togglePlayerChargen())
+    await this.#whileDisabled(target, () => togglePlayerChargen())
+  }
+
+  /** The CharGen page's One-shot Princesses (chargen-page.mjs). */
+  static async #onOneShot (_event, target) {
+    await this.#whileDisabled(target, () => toggleOneShot())
   }
 
   /** A token for everyone in the Party folder on the scene this GM is viewing (party-tools.mjs). */
@@ -498,7 +520,7 @@ export const dashboardEnabled = () => Boolean(game.settings.get(SYSTEM_ID, SETTI
 /**
  * Open the dashboard, the one window reused, on the page asked for, else the page it was left on.
  * Open already, it comes forward and redraws. Game Master only.
- * @param {{page?: 'party'|'tables'}} [options]
+ * @param {{page?: 'party'|'chargen'|'tables'}} [options]
  */
 export const openDashboard = async ({ page } = {}) => {
   if (!game.user.isGM) {
@@ -508,7 +530,7 @@ export const openDashboard = async ({ page } = {}) => {
   dashboard ??= new Dashboard()
   // Left on the Damage page while Damage and Wounds is off, it opens on Party: the rail has no tab for it.
   const stale = dashboard.tabGroups.page === 'damage' && !damageOn()
-  const want = ['party', 'tables'].includes(page) ? page : (stale ? 'party' : null)
+  const want = ['party', 'chargen', 'tables'].includes(page) ? page : (stale ? 'party' : null)
   if (dashboard.rendered) {
     // Brought forward and drawn again, all but the Damage page, which is patched in place instead so
     // what the GM typed and ticked there stays (syncDamageTargets; Foundry review #7).
@@ -531,6 +553,9 @@ export const refreshParty = () => { if (dashboard?.rendered) dashboard.party.que
 
 /** The GM's dashboard theme changed (settings.mjs): an open dashboard wears it, nothing drawn again. */
 export const refreshDashboardTheme = () => { if (dashboard?.rendered) dashboard.applyTheme() }
+
+/** Redraw the CharGen page soon and once: one of its settings changed, here or in another GM's tab (settings.mjs). */
+export const refreshChargenPage = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['chargen'] }) }, 150)
 
 /** Redraw the Tables page soon and once. */
 export const refreshTables = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['tables'] }) }, 150)

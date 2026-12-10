@@ -854,7 +854,8 @@ change and the content policy, which every note here assumes ("see Content polic
   her Innate Abilities stay her own Gift's. The dashboard's Party page shows a pending level as a
   badge in the level cell. **The Game Master's starting level** (the user's ask, 2026-12-06: set the
   level a new Princess starts at, and lock levels from players): the restricted world setting
-  `start-level`, "New Princesses start at level", 1 to 4, 1 by default, beside `abundant-gifts`. The
+  `start-level`, "New Princesses start at level", 1 to 4, 1 by default, set on the dashboard's CharGen
+  page (in the Character Creation settings until the user's ask of 2026-12-09). The
   book's note under its levelling table suggests starting a single-session game at level 2, so a
   higher start is the book's own advancement: she is made at level 1 and each level above it is
   gained as a level-up, its d4, d20s and ability rolled on the New level page. `CharacterData._preCreate`
@@ -953,7 +954,9 @@ change and the content policy, which every note here assumes ("see Content polic
   makes it (the system's flagged folder) unless the world has one, and marks the world
   (`party-folder-made`, an internal world record), so a Party folder the GM deletes is not made again
   (the dashboard still offers to). In `preCreateActor`, a Princess with no folder chosen, not bound
-  for a compendium, is put in it: core's Create Actor, the generator and a blank Princess alike.
+  for a compendium, is put in it: core's Create Actor, the generator and a blank Princess alike. Its
+  Princesses are kept unlike one another in Gift, first name, godmother and realm (A unique party, in
+  The generator).
 - **Create Actor's Random Monster** (the maintainer's ask, 2026-12-03; `monsters/monster-maker.mjs`
   pure, `monsters/random-monster.mjs`). A monster is another character who is no Princess (the
   maintainer's ruling), so the type `randomMonster` (model `NpcData`, label "Random Monster", allowed
@@ -1167,13 +1170,14 @@ change and the content policy, which every note here assumes ("see Content polic
 - **One creation step at a time per Princess** (Foundry review #2, 2026-12-01; `scripts/serial.mjs`):
   `applyField`, `rollRest` and `changeGift` queue by the actor's uuid, since each reads the record,
   rolls and writes items and record in turn; two at once (a double click) duplicated items. The
-  generator's Create and Blank ignore a second submit while the first runs.
+  generator's Create and Blank ignore a second submit while the first runs. Inside that queue, a step
+  waits in the one queue new Princesses are made in on that client (`MAKING`, A unique party below).
 - **The Game Master's dashboard** (user, 2026-12-01: "model it after the warden dashboard and party
   sheet in Air Bladder", no calendar; `scripts/dashboard/`). Air Bladder's Warden's Dashboard ported:
   one window (`dashboard-app.mjs`), GM only (`openDashboard` refuses anyone else), opened by one
   labelled button prepended to core's `#ui-left-column-2` (`placeDashboardButton`, id-guarded, on
-  `renderSceneNavigation` and `ready`; the `dashboard` world setting is its switch), two pages on the
-  sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
+  `renderSceneNavigation` and `ready`; the `dashboard` world setting is its switch), its pages (Party,
+  CharGen, Tables and, with Damage and Wounds on, Damage) on the sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
   each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`, a resize kept
   for the session); it pops out like the sheet. Two tab groups, so `_prepareContext` prepares both.
   **Its theme is the GM's own** (the user's question, where the dashboard's theme is changed, and pick
@@ -2092,11 +2096,23 @@ option (a count of 1 to 5 set once a session at the GM's New session), which is 
   call. The award's setting redraws every open Princess sheet (`redrawSheets` in `settings.mjs`), so
   the count's lock follows a turn on or off at once.
 - **Players create Princesses: On / Off** (the user's ask, 2026-12-08: a switch on the dashboard):
-  the `player-chargen` setting, still in the settings menu too, switched by a toggle on the Party page
-  (`togglePlayerChargen`), shown to a GM who may write settings while the `chargen` setting is on.
-  Both settings redraw the Party page and every client's Actors sidebar, so a player's Create a
-  Princess comes and goes at once. The switch is all it takes: a player whose role core lets create
-  no actor has their Princess made by the active GM's client (The generator, below).
+  the `player-chargen` setting, on the dashboard's CharGen page since 2026-12-09 (below; it was a
+  toggle on the Party page and a row of the settings menu). Both it and `chargen` redraw the CharGen
+  page and every client's Actors sidebar, so a player's Create a Princess comes and goes at once. The
+  switch is all it takes: every player's Princess is made by the active GM's client (The generator, below).
+- **The dashboard's CharGen page** (the user's asks, 2026-12-09: "one shot princesses" in the dashboard,
+  "it should not be hidden in setting", the starting level moved there too, on a page "for character
+  creation stuff" named CharGen, with "Players may create Princesses" moved from the Party page;
+  `dashboard/chargen-page.mjs`, `templates/dashboard/chargen.hbs`). A page after Party on the rail
+  (`fa-wand-magic-sparkles`), three controls each writing its world setting at once, as the Party
+  page's toggles do (`#whileDisabled`): **Players may create Princesses** (`player-chargen`), **One-shot
+  Princesses** (`one-shot`, The generator, below) and **Princesses start at level** (`start-level`, a
+  1-to-4 select). The labels and hints are the settings' own (`Settings.PlayerChargen` and the rest), so
+  the words live in one place. Then a callout on the party's uniqueness, which needs no switch. With
+  the `chargen` feature off, the controls are drawn off and a callout says why; a GM whose role may not
+  write world settings sees them off too. The three settings are registered as before (`config: false`)
+  but in no settings group (`DASHBOARD_SETTINGS` in `settings.mjs`, which dev:settings counts as placed),
+  and each one's `onChange` redraws the page (`refreshChargenPage`), so another GM's change shows.
 - **The head, layout A'** (the maintainer's pick of live trials, for room for ten dice: four Level,
   the Bonus, five Self-Care): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in three groups, each under a small
@@ -2394,7 +2410,7 @@ it keeps its uses and gets no attack; with its uses turned off it is a weapon ag
 ## The generator (2026-11-29)
 
 **Create a Princess**, at the top of the Actors sidebar for the GM (and for players when the
-`player-chargen` setting is on, which the dashboard's Party page switches too; the `chargen` setting
+`player-chargen` setting is on, switched on the dashboard's CharGen page; the `chargen` setting
 is the feature's switch). A small window (`generator-app.mjs`) takes a title (default "Princess"), a name
 (blank rolls one), pronouns, the Gift (rolled, or a row of the world's Gifts table, chosen in its
 select or in the Gift picker its list icon opens) and whether to open the sheet;
@@ -2418,31 +2434,98 @@ creation mode then writes all three fields (`withRerolled`). The card keeps the 
 dice thrown as before, and one line of the count (a `rerolled` step); the rolls thrown away are not
 listed. Level-ups are not affected.
 
-**A player's Princess is made by the GM's client** when core lets the player's role create no actor
-(the user's pick, 2026-12-08; Air Bladder's and Base Knavery's way). Until then a player needed core's
-Create New Actors as well as the setting, and a world with the setting on and that permission off
-showed players nothing. The other way offered, the switch giving and taking core's permission for
-Players and Trusted Players, was not taken: while on, players could make any actor from core's
-Create Actor. A player whose role core lets create actors still makes their own on their client, with
-no GM needed; any other asks the active GM's client over a user query (`pumpkin-coach.createPrincess`,
+**A player's Princess is made by the GM's client** (the user's pick, 2026-12-08; Air Bladder's and Base
+Knavery's way). Until then a player needed core's Create New Actors as well as the setting, and a world
+with the setting on and that permission off showed players nothing. The other way offered, the switch
+giving and taking core's permission for Players and Trusted Players, was not taken: while on, players
+could make any actor from core's Create Actor. **Since 2026-12-09 every player's is**, and a Game
+Master's in a tab of a GM who is not the active one (`viaGm`): a player whose role core lets create
+actors had made hers on their own client, where no queue could keep her unlike a Princess made at the
+same moment (A unique party, below). The cost: no player creates a Princess with no GM logged in.
+The asker's client asks the active GM's client over a user query (`pumpkin-coach.createPrincess`,
 `serveCreate`, give/relay.mjs's claim first). Who asked is the server's word, never the payload's,
 and the payload is rebuilt (`chargen/request.mjs requestOf`): known fields only, strings cut short,
-the kind blank or rolled, a Gift a whole number. The GM's client makes her only while `chargen` and
-`player-chargen` are on, owned by that player alone among the players (default None; core's server
+the kind blank or rolled, a Gift a whole number. The GM's client makes her only while `chargen` is on,
+and for a player only while `player-chargen` is, owned by that player alone among the players (a GM's
+by no player) (default None; core's server
 adds the creating GM as Owner too, as for anything a GM makes, which gives a GM nothing it lacks), and rolls for a Gift the GM has
 switched off instead of taking it, as the player's picker never offers one. A rolled Princess gets
 her card and her starting levels there, and the answer carries her id, her card's and the skipped
 steps; the player's client then warns of those steps, gives her dice their moment and opens her
 sheet. A refusal answers one of `REFUSALS`, and the player is shown that key alone. With no GM logged
-in the player is told one must be (`NoGm`). An answer that has not come within a minute is said
-(`NoAnswer`), with a word that she may still have been made. The cost of this way: with no GM
-logged in, a player creates a Princess only if the GM gives their role core's permission.
+in the player is told one must be (`NoGm`). An answer that has not come within two minutes is said
+(`NoAnswer`), with a word that she may still have been made: two since 2026-12-09, as asks now wait
+their turn behind the Princesses asked for before (`GM_WAIT`).
 A player whose role lacks core's Query Users is told so before any ask (`Chargen.NoQuery`, naming the
 permission, as giving and Drop do): core's `User#query` throws at once without it, which had read as no
-answer. The GM's client makes one Princess at a time per player (`serial`, keyed `create-princess:` and the
-player's id); an ask while that player's last one is still being made is refused as `busy` (`Chargen.Busy`),
+answer. The GM's client makes one Princess at a time per asker (`serial`, keyed `create-princess:` and the
+user's id); an ask while that user's last one is still being made is refused as `busy` (`Chargen.Busy`),
 so a player who gave up waiting and asked again is told she is on her way, and a flood of asks makes one. Its
 writes for the player (her card, her starting levels' update and cards) carry `pcUndo` (Foundry review #10).
+
+**A unique party** (the user's ask, 2026-12-09: every Princess in the Party folder has a unique Gift, a
+unique random name, a unique fairy godmother and a unique place of origin, and two players creating close
+together never collide; `chargen/party-taken.mjs`, `fields.mjs` `ctx.take`'s `avoid`). The user's answers
+the same day: it covers **every Princess in the Party folder, and only those** (one made elsewhere is
+neither checked nor counted, and one moved out stops counting); the place of origin is **the whole
+realm** (one adjective with another place is another realm); **only a Gift and a godmother picked by
+hand are refused**, a first name or realm picked by hand is free; and **the GM's picks follow the same
+rule**. Neither sibling had this to port; their patterns are the ones used: roll again while taken (Air
+Bladder's switched-off backgrounds, already the Gift switch's `skip`) and filter the list before the pick.
+- *What is taken* (`partyTaken`, its pure part `traitsOf`/`takenFrom` tested in Node): over the Party
+  folder's other Princesses (a Princess never counts against herself, `except`), four sets kept as
+  `normName` keeps a name (no case, spaces tidied). Her Gift and godmother, which a pick is refused for,
+  are her sheet's (`giftChoice`, `fairyGodmother` read as plain words), with the number her creation kept
+  while it is still that Gift, so one changed by hand frees the old one. Her first name and realm, which
+  only steer rolls, are read from her record and besides from her name by the name form ("{name} of
+  {realm}", the title its first word), so a Princess made or renamed by hand counts too: reading one
+  value too many there only steers a roll from it.
+- *Rolls steer clear* (`creationServices({ taken })` puts the sets on `ctx.taken`): a drawn row that
+  `avoid` refuses is drawn again, as one `skip` refuses (a Gift switched off), up to `SKIP_TRIES`, then a
+  row neither refuses is taken at random. **When every row is taken, a repeat is let through** (more
+  Princesses than godmothers or Gifts; creation never fails), but never a Gift switched off. The Gift
+  and godmother avoid their party's rows; a first name takes the row's other offer when one is taken and
+  draws again on a row whose offers are both taken (`ctx.choose`'s `avoid`); the realm's place, and its
+  adjective rolled again beside a place she has, avoid rows that would make a realm the party has. The
+  adjective, rolled first, is not rolled again when every place is taken with it: the realm then
+  repeats, by the repeat rule.
+- *Where*: the generator (GM and player alike), the GM's client for another user, Randomly Generate
+  after core's Create Actor (through Roll the rest), and creation mode's rolls and Roll the rest. Only a
+  Princess bound for the party is steered: the generator's and core's go into it (`fileNewPrincess`);
+  creation mode steers while she is in it (`takenFor`), so a Princess outside it rolls freely.
+- *Picks refused*: the generator's Gift select and its picker, creation mode's Gift picker
+  (`giftPickGroups`' `taken`, for the GM's switched-off view too) and the godmother's pick list leave
+  the party's rows out; creation mode refuses a taken Gift or godmother at `value` when it writes
+  (`pickedTaken`, read just before, `Chargen.GiftTakenPick`/`GodmotherTaken`), so the API and a list left
+  open meanwhile are held too; a Gift asked of the generator or the GM's client that the party has is
+  rolled for instead, with `Chargen.GiftTaken` (the GM's client sends `giftTaken` for the asker's to say).
+  A godmother typed into the Story page's prose is no pick, and free.
+- *One at a time* (`MAKING`, `serial.mjs`): on the active GM's client every Princess is rolled and written
+  in one queue, a player's after the per-asker `busy` check, the GM's own `createPrincess` in the same
+  queue, so the next starts only once the one before is written and filed and is read as taken. Her
+  starting levels are rolled after, outside it: they change nothing the next one compares. Creation
+  mode's steps wait in it too, on whichever client runs them. **Limits**: creation mode runs on the
+  owner's client and sees the party that client sees (every Princess is Observer to all since 1.1.0, so
+  in practice all of it), and two people picking in creation mode on two clients at the same moment are
+  not queued against each other; the queue is a tab's, so the active GM with two tabs open has two (the
+  claim elects one tab per ask, which is not always the same).
+
+**One-shot Princesses** (the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
+where a player's Create a Princess "just immediately randomly generates everything and opens the sheet",
+skipping the name, pronouns and Gift; `oneShotOn`, `oneShotFor`, `createOneShot` in `create.mjs`). The
+`one-shot` world setting, on the CharGen page, off by default. The user's answers the same day: **players
+keep creation mode** (bound by A unique party's picks); **one Princess per player**, in the Party folder
+(the GM can make more: One-shot binds players only); and **ask first**, a confirm before the roll (Air
+Bladder's lesson: a create in one click made characters by accident). A player's Create a Princess
+(`GeneratorApp.open`) then opens no window: a player who owns a Princess in the Party folder by name is
+warned (`Chargen.OneShotHave`) and asked nothing; any other is asked (`Chargen.OneShotTitle`/`OneShotAsk`;
+only a strict `true` rolls, DialogV2's null-callback trap), then `createPrincess({})` rolls her whole on
+the GM's client at the starting level and opens her sheet. **The GM's client holds a player to it** too
+(`makeAsked`), so a request sent by hand gets the same: the typed name, pronouns and Gift are left out, a
+blank one is refused (`oneShot`), and one from a player who already has a Princess in the Party folder is
+refused (`oneShotHave`), read in the `MAKING` queue after the Princesses asked for before. The player's
+own `createBlankPrincess` refuses first (`Chargen.OneShotNoBlank`). Not covered: a player whose role core
+lets create actors can still make one with core's Create Actor, outside the system's paths.
 
 **The Gift picker** (the user's ask, 2026-12-08: see each Gift's description while choosing it;
 `sheet/gift-picker.mjs`, its rules pure in `chargen/gift-pick.mjs`): **Air Bladder's background
