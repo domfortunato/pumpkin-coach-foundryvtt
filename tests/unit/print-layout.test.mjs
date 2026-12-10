@@ -158,57 +158,75 @@ test('a long name steps down to fit its width, never below the smallest size', (
 
 /** A face half a pixel wide per letter and point (a stand-in for the print page's measuring span). */
 const halfPx = (text, pt) => text.length * pt * 0.5
+/** Page 1's fit with its second line as large as its first, to read the breaks alone. */
+const EVEN = { ...NAME_FIT, second: 1, lead: ' of ' }
 
 test("a name too long for one line takes two at its full size, the name form's joining words starting the second", () => {
   const name = 'Princess Teacup of Umber Tarn'
-  expect(nameFit(name, halfPx, 400, { ...NAME_FIT, lead: ' of ' })).toEqual({ size: 22, text: name, lines: 1, fits: true })
+  expect(nameFit(name, halfPx, 400, EVEN)).toEqual({ size: 22, second: null, text: name, lines: 1, fits: true })
   // 319 px on one line: two lines, still 22pt, her title and name above "of" and her realm.
-  expect(nameFit(name, halfPx, 200, { ...NAME_FIT, lead: ' of ' })).toEqual({ size: 22, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
+  expect(nameFit(name, halfPx, 200, EVEN)).toEqual({ size: 22, second: 22, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
   // No realm: balanced over two lines.
-  expect(nameFit('Princess Teacup Marmalade Crumpet', halfPx, 220, { ...NAME_FIT, lead: ' of ' }).text).toBe('Princess Teacup\nMarmalade Crumpet')
+  expect(nameFit('Princess Teacup Marmalade Crumpet', halfPx, 220, EVEN).text).toBe('Princess Teacup\nMarmalade Crumpet')
 })
 
 test('her title and name too long for a line of their own: the whole balanced over two lines before any step down', () => {
-  // After "of", her first line would need 396px of 300: balanced whole, still 22pt.
-  expect(nameFit('Princess Teacup Marmalade Crumpet of Umber Tarn', halfPx, 300, { ...NAME_FIT, lead: ' of ' }))
-    .toEqual({ size: 22, text: 'Princess Teacup Marmalade\nCrumpet of Umber Tarn', lines: 2, fits: true })
-  // No two lines fit at 22pt either way: stepped down to the largest size where two do, never three.
-  expect(nameFit('Princess Teacup of Umber Tarn', halfPx, 120, { ...NAME_FIT, lead: ' of ' }))
-    .toEqual({ size: 16, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
+  // Before "of", her first line would need 363px of 300: balanced whole, still 22pt.
+  expect(nameFit('Princess Teacup Marmalade Crumpet of Umber Tarn', halfPx, 300, EVEN))
+    .toEqual({ size: 22, second: 22, text: 'Princess Teacup Marmalade\nCrumpet of Umber Tarn', lines: 2, fits: true })
+  // No two lines fit at 22pt either way: stepped down to the largest size where two do.
+  expect(nameFit('Princess Teacup of Umber Tarn', halfPx, 120, EVEN))
+    .toEqual({ size: 16, second: 16, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
+})
+
+test("page 1's second line is three quarters of the first's size, and is measured at it", () => {
+  expect(NAME_FIT).toEqual({ max: 22, min: 14, step: 0.5, second: 0.75 })
+  const fit = { ...NAME_FIT, lead: ' of ' }
+  // Her realm at 16.5pt: 13 letters take 107px where 22pt would take 143.
+  expect(nameFit('Princess Teacup of Umber Tarn', halfPx, 170, fit)).toEqual({ size: 22, second: 16.5, text: 'Princess Teacup\nof Umber Tarn', lines: 2, fits: true })
+  // A realm too wide at 22pt fits at the smaller size, so the name keeps its size.
+  expect(nameFit('Princess Teacup of the Lower Pantry Shelves', halfPx, 230, { ...fit, second: 1 }).size).toBeLessThan(22)
+  expect(nameFit('Princess Teacup of the Lower Pantry Shelves', halfPx, 230, fit)).toEqual({ size: 22, second: 16.5, text: 'Princess Teacup\nof the Lower Pantry Shelves', lines: 2, fits: true })
+  // Stepped down, the second line follows at the same share.
+  const small = nameFit('Princess Teacup of Umber Tarn', halfPx, 120, fit)
+  expect(small.second).toBe(small.size * 0.75)
+  expect(small.text).toBe('Princess Teacup\nof Umber Tarn')
 })
 
 test("the name form's joining words never end a line, at any width, on either page", () => {
   const names = ['Princess Teacup of Umber Tarn', 'Princess Teacup Marmalade Crumpet of Umber Tarn', 'Princess Scone of Jam of the Lower Pantry Shelves']
   for (const name of names) {
     for (let width = 30; width <= 420; width += 10) {
-      for (const [text, fit] of [[name, { ...NAME_FIT, lead: ' of ' }], [`${name} · Gold Cup`, { ...HEAD2_FIT, joiner: ' · ', lead: ' of ' }]]) {
+      const fits = [[name, { ...NAME_FIT, lead: ' of ' }], [name, EVEN], [`${name} · Gold Cup`, { ...HEAD2_FIT, joiner: ' · ', lead: ' of ' }]]
+      for (const [text, fit] of fits) {
         const out = nameFit(text, halfPx, width, fit)
         const rows = out.text.split('\n')
         expect(rows.some(r => /(^| )of$/.test(r)), `${text} at ${width}px: ${JSON.stringify(rows)}`).toBe(false)
+        expect(rows.length).toBeLessThanOrEqual(2)
         expect(rows.join(' ')).toBe(text)
       }
     }
   }
   // Words of more than one: each space inside them is bound too.
-  expect(nameFit('Princess Teacup de la Umber Tarn', halfPx, 200, { ...NAME_FIT, lead: ' de la ' }).text).toBe('Princess Teacup\nde la Umber Tarn')
+  expect(nameFit('Princess Teacup de la Umber Tarn', halfPx, 200, { ...EVEN, lead: ' de la ' }).text).toBe('Princess Teacup\nde la Umber Tarn')
 })
 
-test('a name that fits nowhere stops at the smallest size, filled into two lines at most, for its ellipsis to cut', () => {
-  const out = nameFit('Princess Teacup of Umber Tarn', halfPx, 50, { ...NAME_FIT, lead: ' of ' })
-  expect(out.size).toBe(NAME_FIT.min)
-  expect(out.fits).toBe(false)
-  expect(out).toMatchObject({ lines: 2, text: 'Princess\nTeacup of Umber Tarn' })
+test('a name that fits nowhere stops at the smallest size, the first line filled as full as it fits, for its ellipsis to cut', () => {
+  const out = nameFit('Princess Teacup of Umber Tarn', halfPx, 50, EVEN)
+  expect(out).toEqual({ size: 14, second: 14, text: 'Princess\nTeacup of Umber Tarn', lines: 2, fits: false })
   // The first line is filled as full as it fits, not left at a balanced break's narrower first line.
-  const long = nameFit('Princess Teacup Marmalade Crumpet Scone Jam Butter Tart', halfPx, 200, NAME_FIT)
-  expect(long).toEqual({ size: 14, text: 'Princess Teacup Marmalade\nCrumpet Scone Jam Butter Tart', lines: 2, fits: false })
+  const long = nameFit('Princess Teacup Marmalade Crumpet Scone Jam Butter Tart', halfPx, 200, { ...NAME_FIT, second: 1 })
+  expect(long).toEqual({ size: 14, second: 14, text: 'Princess Teacup Marmalade\nCrumpet Scone Jam Butter Tart', lines: 2, fits: false })
+  // One word wider than the box: one line, for its ellipsis.
+  expect(nameFit('Featherstonehaughington', halfPx, 50, EVEN)).toMatchObject({ lines: 1, fits: false, size: 14 })
 })
 
 test("page 2's running head puts her Gift on a second line when the whole does not fit", () => {
   expect(HEAD2_FIT).toEqual({ max: 12, min: 9, step: 0.5 })
   const head = 'Princess Teacup of Umber Tarn · Gold Cup'
-  expect(nameFit(head, halfPx, 300, { ...HEAD2_FIT, joiner: ' · ' }).lines).toBe(1)
+  expect(nameFit(head, halfPx, 300, { ...HEAD2_FIT, joiner: ' · ', lead: ' of ' }).lines).toBe(1)
   // The joiner stays on the first line here; the page leaves a joiner that is no word off its end (print.mjs fitName).
-  expect(nameFit(head, halfPx, 200, { ...HEAD2_FIT, joiner: ' · ' })).toEqual({ size: 12, text: 'Princess Teacup of Umber Tarn ·\nGold Cup', lines: 2, fits: true })
+  expect(nameFit(head, halfPx, 200, { ...HEAD2_FIT, joiner: ' · ', lead: ' of ' })).toEqual({ size: 12, second: 12, text: 'Princess Teacup of Umber Tarn ·\nGold Cup', lines: 2, fits: true })
 })
 
 test('the level line starts at 12.5pt and steps down to fit, to 9.5pt at the least', () => {

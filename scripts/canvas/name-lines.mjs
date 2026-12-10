@@ -48,6 +48,18 @@ export const bindJoiner = (text, joiner) => {
   return words ? String(text).split(` ${words.split(GLUE).join(' ')} `).join(` ${words}${GLUE}`) : String(text)
 }
 
+/**
+ * Where a joiner breaks a bound name (bindJoiner), counted in its words: before a joiner's words, after
+ * one that is no word (", ", " · "); 0 when it has none, or only at its start or end.
+ */
+export const joinerBreak = (bound, joiner) => {
+  const words = leadingWords(joiner)
+  const at = words ? bound.indexOf(` ${words}${GLUE}`) : (joiner ? bound.indexOf(joiner) : -1)
+  const end = words ? at : at + String(joiner ?? '').length
+  if (at <= 0 || end >= bound.length) return 0
+  return bound.slice(0, end).trim().split(' ').length
+}
+
 /** A bound name as it is read and drawn: its bound spaces plain again. */
 export const unbound = text => String(text).split(GLUE).join(' ')
 

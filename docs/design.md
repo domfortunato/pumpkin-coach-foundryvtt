@@ -1454,15 +1454,21 @@ change and the content policy, which every note here assumes ("see Content polic
   has one column no wider than itself** (`grid-template-columns: minmax(0, 1fr)`): the implicit
   column grew to a long name's width and the paper cut off the page's right side. **A long name takes
   two lines** (the user, 2026-12-10: a Princess's name was cut short by its ellipsis; page 2's head too,
-  their answer): one line at 22 pt when it fits; else two, broken before the name form's joining
-  words (`realmJoiner`, " of "), so her title and name stand over "of" and her realm (the user's
-  second print, the same day: "of" had ended the first line; the tokens then followed, `nameLines`),
-  or, when her title and name alone are too wide for a line, the whole balanced over two; the joining
-  words are bound to the word after them throughout (`bindJoiner`), so no line ends in "of"; only when neither fits is the size stepped down, to 14 pt
-  (`nameFit`, `NAME_FIT`), so a larger name wins over the preferred break; at 14 pt the words fill two lines and the ellipsis and the clipped mark
-  are the last resort. Two lines of 30 px, 6 px below them for the heading face's depth (it is taller
-  than its line: without the room its descenders were cut, and Chrome counted the overflow, so every
-  name was marked cut), and the level line fit the head's fixed 92 px, so the page count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking first at its
+  their answer): one line at 22 pt when it fits; else two, **the second at three quarters of the
+  first's size** (16.5 pt; the user's pick, the same day, of four sizes rendered on the real head:
+  her realm reads as a line under her name, and a long realm fits without shrinking her name), broken
+  before the name form's joining words (`realmJoiner`, " of "), so her title and name stand over "of"
+  and her realm (the user's second print, the same day: "of" had ended the first line; the tokens then
+  followed, `nameLines`), or, when her title and name alone are too wide for a line, at the break
+  whose wider line is narrowest; the joining words are bound to the word after them throughout
+  (`bindJoiner`), so no line ends in "of"; only when neither fits is the size stepped down, to 14 pt,
+  the second line keeping its share (`nameFit`, `NAME_FIT`), so a larger name wins over the preferred
+  break; at 14 pt the first line is filled as full as it fits and the ellipsis and the clipped mark
+  are the last resort. Each line is a block of its own size (`.ln`), marked when cut. A first line of
+  30 px and a second of 1.1 its size, each with 6 px below it for the heading face's depth (it is
+  taller than its line: without the room its descenders were cut, the "g" of a first line too in the
+  trials, and Chrome counted the overflow, so every name was marked cut; the lines' margins take the
+  room back), and the level line fit the head's fixed 92 px, so the page count never changes. Page 2's head does the same from 12 pt to 9 pt (`HEAD2_FIT`), breaking first at its
   " · " (left off the line it ends or starts), then before "of", its row `auto` so the sections below give up at most
   16 px. **The faces load before any fit**: `document.fonts.ready` could resolve before the heading
   face was even asked for, so the fit had measured the fallback serif and the wider real face ran

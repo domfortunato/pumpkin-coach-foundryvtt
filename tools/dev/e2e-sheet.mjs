@@ -1646,9 +1646,10 @@ try {
   // 12.5pt and not cut; the Virtue names are 8.5pt or more, bold, each within its column. Then her name
   // three times (the rolled one carries a realm from the GM's tables, of any length): a short one prints
   // on one line at 22pt, measured in the heading face, whole; one with a realm too long for one line, on
-  // two at 22pt, the name form's joining words starting the second, whole, the head's height kept (the
-  // user, 2026-12-10: a long name was cut; then "of" always on the second line); one of about sixty-five
-  // letters, on two between 14 and 22pt, whole, no line ending in "of", the head kept, page 2's running
+  // two, 22pt and the second at three quarters of it, the name form's joining words starting the second,
+  // whole, the head's height kept (the user, 2026-12-10: a long name was cut; then "of" always on the
+  // second line, and the second line smaller); one of about sixty-five letters, on two between 14 and
+  // 22pt, the second at three quarters, whole, no line ending in "of", the head kept, page 2's running
   // head on two lines at most and whole, the pages no wider, the level line whole.
   const printId = await rolledPrincess(p, page, 'printed')
   if (!printId) throw new Error('the generator made no Princess to print')
@@ -1706,8 +1707,9 @@ try {
         wide: !sheets.length || sheets.some(s => s.scrollWidth > s.clientWidth + 1),
         column: sheets.length === 2 && sheets.every(s => parseFloat(cs(s).gridTemplateColumns) <= s.clientWidth + 1),
         namePt: h1 ? pt(h1) : null,
-        nameRows: h1 ? h1.textContent.split('\n') : [],
-        nameClipped: !h1 || h1.classList.contains('clipped'),
+        nameRows: h1 ? (h1.querySelector('.ln') ? [...h1.querySelectorAll('.ln')].map(el => el.textContent) : h1.textContent.split('\n')) : [],
+        namePt2: h1?.querySelectorAll('.ln')[1] ? pt(h1.querySelectorAll('.ln')[1]) : null,
+        nameClipped: !h1 || [h1, ...h1.querySelectorAll('.ln')].some(el => el.classList.contains('clipped')),
         headFits: Boolean(head && line) && line.getBoundingClientRect().bottom <= head.getBoundingClientRect().bottom + 1,
         head2Rows: head2 ? head2.textContent.split('\n').length : 0,
         head2Clipped: !head2 || head2.classList.contains('clipped'),
@@ -1766,18 +1768,18 @@ try {
     'a short name prints on one line at 22pt, whole, fitted in the heading face', { faces: shortPaper.faces, nameRows: shortPaper.nameRows, namePt: shortPaper.namePt, nameClipped: shortPaper.nameClipped, headFits: shortPaper.headFits })
   await rename(`${PROBE_TAG} Teacup of the Copper Kettle`)
   const realmPaper = await printRead()
-  p.check(realmPaper.faces && realmPaper.nameRows.length === 2 && realmPaper.namePt === 22 && realmPaper.nameRows[1].startsWith('of ') && !realmPaper.nameClipped && realmPaper.headFits,
-    'a name with a realm too long for one line prints on two at 22pt, "of" starting the second, whole, within the head',
-    { faces: realmPaper.faces, nameRows: realmPaper.nameRows, namePt: realmPaper.namePt, nameClipped: realmPaper.nameClipped, headFits: realmPaper.headFits })
+  p.check(realmPaper.faces && realmPaper.nameRows.length === 2 && realmPaper.namePt === 22 && realmPaper.namePt2 === 16.5 && realmPaper.nameRows[1].startsWith('of ') && !realmPaper.nameClipped && realmPaper.headFits,
+    'a name with a realm too long for one line prints on two, 22pt and 16.5pt, "of" starting the second, whole, within the head',
+    { faces: realmPaper.faces, nameRows: realmPaper.nameRows, namePt: realmPaper.namePt, namePt2: realmPaper.namePt2, nameClipped: realmPaper.nameClipped, headFits: realmPaper.headFits })
   await rename(`Princess ${PROBE_TAG} Marmalade-Crumpet of the Lower Pantry Shelves`)
   const longPaper = await printRead()
   await rename(printSetUp.name)
   p.check(longPaper.opened && !longPaper.wide && longPaper.column && longPaper.namePt >= 14 && longPaper.namePt <= 22 && longPaper.levelPt >= 9.5 && !longPaper.levelCut,
     'with a name of about sixty-five letters the print pages are no wider than their paper, the name fitted between 14 and 22pt, the level line whole',
     { wide: longPaper.wide, column: longPaper.column, namePt: longPaper.namePt, levelPt: longPaper.levelPt, levelCut: longPaper.levelCut })
-  p.check(longPaper.nameRows.length === 2 && !longPaper.nameRows.some(r => /(^| )of$/.test(r)) && !longPaper.nameClipped && longPaper.headFits && longPaper.head2Rows <= 2 && !longPaper.head2Clipped,
+  p.check(longPaper.nameRows.length === 2 && Math.abs(longPaper.namePt2 - longPaper.namePt * 0.75) < 0.05 && !longPaper.nameRows.some(r => /(^| )of$/.test(r)) && !longPaper.nameClipped && longPaper.headFits && longPaper.head2Rows <= 2 && !longPaper.head2Clipped,
     "a name of about sixty-five letters prints whole on two lines within the head, no line ending in \"of\", and page 2's running head whole on two lines at most",
-    { nameRows: longPaper.nameRows, namePt: longPaper.namePt, nameClipped: longPaper.nameClipped, headFits: longPaper.headFits, head2Rows: longPaper.head2Rows, head2Clipped: longPaper.head2Clipped })
+    { nameRows: longPaper.nameRows, namePt: longPaper.namePt, namePt2: longPaper.namePt2, nameClipped: longPaper.nameClipped, headFits: longPaper.headFits, head2Rows: longPaper.head2Rows, head2Clipped: longPaper.head2Clipped })
 
   // A Princess with no Gift (a blank one, nothing rolled): her Talents section holds only her other
   // talents, and page 2's Mishaps have no rows, only the no-Gift note.

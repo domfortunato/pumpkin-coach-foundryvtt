@@ -117,7 +117,9 @@ const measurer = el => {
  * Fit a name to its box on two lines at most (print-layout.mjs nameFit; the user, 2026-12-10): one line
  * when it fits, else two, broken after `joiner` or before `lead` (the name form's joining words, which
  * start a line and never end one), stepped down only when a line is still too wide. A joiner that is
- * no word (page 2's " · ") is left off the end, or the start, of a line it breaks.
+ * no word (page 2's " · ") is left off the end, or the start, of a line it breaks. A second line
+ * smaller than the first (page 1's name, `NAME_FIT.second`) makes each line a block (`.ln`) of its own
+ * size; otherwise the lines are one text with its line break.
  */
 const fitName = (el, fit, { joiner = null, lead = null } = {}) => {
   if (!el) return null
@@ -130,8 +132,21 @@ const fitName = (el, fit, { joiner = null, lead = null } = {}) => {
       const end = l.endsWith(mark) ? l.slice(0, -mark.length).trimEnd() : l
       return end.startsWith(mark) ? end.slice(mark.length).trimStart() : end
     }
+    const rows = out.text.split('\n').map(l => (bare && out.lines > 1 ? trim(l) : l))
     el.style.fontSize = `${out.size}pt`
-    el.textContent = bare && out.lines > 1 ? out.text.split('\n').map(trim).join('\n') : out.text
+    if (rows.length > 1 && out.second !== out.size) {
+      // A second line of its own size: each line a block, marked if cut as the name is.
+      el.replaceChildren(...rows.map((row, i) => {
+        const line = el.ownerDocument.createElement('span')
+        line.className = 'ln'
+        line.dataset.elastic = ''
+        line.textContent = row
+        if (i) line.style.fontSize = `${out.second}pt`
+        return line
+      }))
+    } else {
+      el.textContent = rows.join('\n')
+    }
     el.classList.toggle('two', out.lines > 1)
     return out
   } finally {

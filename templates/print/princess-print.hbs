@@ -48,12 +48,16 @@
   .portrait { width: 92px; height: 92px; flex: none; border: 1px solid #000; border-radius: 50%; overflow: hidden; }
   .portrait img { width: 100%; height: 100%; object-fit: cover; }
   .who { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
-  /* The name on one line, or two when it does not fit (print.mjs fitName; the user, 2026-12-10), its
-     breaks set by the page and kept by `pre`; marked if still cut. The padding is the heading face's
-     depth below its last line (taller than the line), so no descender is cut and a whole name is not
-     marked. Two lines and the level line fit the head's height. The level line is fitted to its width
-     (fitLine), from 12.5pt (the user, 2026-12-07) down to 9.5pt, then marked if still cut. */
+  /* The name on one line, or two when it does not fit (print.mjs fitName; the user, 2026-12-10), the
+     second at three quarters of the first's size (their pick), each line a block (`.ln`); marked if
+     still cut. The padding is the heading face's depth below a line (taller than the line), so no
+     descender is cut and a whole name is not marked: below the name, and below each line, taken back
+     by its margin so the lines keep their spacing. Two lines and the level line fit the head's height.
+     The level line is fitted to its width (fitLine), from 12.5pt (the user, 2026-12-07) down to 9.5pt,
+     then marked if still cut. */
   h1 { font-size: 22pt; line-height: 30px; max-height: 66px; padding-bottom: 6px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  h1 .ln { display: block; overflow: hidden; text-overflow: ellipsis; padding-bottom: 6px; margin-bottom: -6px; }
+  h1 .ln + .ln { line-height: 1.1; }
   .line { font-size: 12.5pt; height: 20px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .virtues { display: flex; gap: 8px; flex: none; }
   .virtue { width: 64px; text-align: center; }

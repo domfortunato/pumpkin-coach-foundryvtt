@@ -18,7 +18,7 @@
 
 **Fixes**
 
-- A long Princess name on the printed sheet spans two lines instead of being cut off, and so does the name and Gift at the top of its second page.
+- A long Princess name on the printed sheet spans two lines instead of being cut off, her realm on the second in a smaller size, and the name and Gift at the top of its second page wrap too.
 
 ## 1.2.0 (2026-12-09)
 
