@@ -816,7 +816,8 @@ try {
   p.check(giftChips.gift >= 1 && giftChips.chipped === giftChips.gift && giftChips.stray === 0, 'the things from her Gift wear a Gift chip, and nothing else does', giftChips)
   // A thing with a description (her weapon has its text) glows as its row is hovered, and its name
   // opens the description on the line under the row; it stays open across a render. A thing with
-  // no description has no such name.
+  // no description has no such name, unless its Armor is above 0: an armor or a shield always has a
+  // fold, for its Armor line (docs/design.md, The Armor line), so a bare shield in her kit has one.
   const described = await page.evaluate((id) => {
     const a = game.actors.get(id)
     const rows = [...document.querySelectorAll('.pc-sheet .pc-tab-purse .pc-item')]
@@ -826,7 +827,10 @@ try {
     return {
       item: weapon?.dataset.itemId ?? null,
       hidden: box?.hidden ?? null,
-      wrong: rows.filter(r => r.classList.contains('pc-has-desc') !== Boolean(plain(a.items.get(r.dataset.itemId)?.system.description))).length,
+      wrong: rows.filter(r => {
+        const item = a.items.get(r.dataset.itemId)
+        return r.classList.contains('pc-has-desc') !== (Boolean(plain(item?.system.description)) || Number(item?.system.armor) > 0)
+      }).length,
       bare: rows.filter(r => !r.classList.contains('pc-has-desc') && r.querySelector('.pc-desc-toggle')).length
     }
   }, id)
