@@ -241,7 +241,7 @@ Hooks.once('ready', () => {
 Hooks.on('renderChatMessageHTML', (message, html) => {
   // A roll card in this reader's language (sheet/roll-cards.mjs), before it is themed.
   bindRollCard(message, html)
-  // A failed Virtue test's Add Heart Die, after the card is drawn again (sheet/heart-help-card.mjs).
+  // A failed Virtue test's or attack's Use Heart Die to help!, after the card is drawn again (sheet/heart-help-card.mjs).
   bindHeartHelp(message, html)
   // A damage card's Apply for the Game Master, a healing card's Heal (sheet/damage.mjs).
   bindDamageCard(message, html)

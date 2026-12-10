@@ -343,6 +343,16 @@ try {
   // Both press; both are asked; both say yes at once.
   await Promise.all(pages.map(pl => pl.evaluate((b) => document.querySelector(b).click(), button)))
   const asked = await Promise.all(pages.map(pl => until(pl, (y) => document.querySelector(y) || null, confirmYes, { timeout: 10000 }).catch(() => null)))
+  // The confirm's title and words (the user's, 2026-12-10).
+  const askWords = await pages[0].evaluate((y) => {
+    const app = document.querySelector(y)?.closest('.application')
+    return {
+      title: app?.querySelector('.window-title')?.textContent.trim() ?? '',
+      text: app?.querySelector('.window-content p')?.textContent.trim() ?? '',
+      want: game.i18n.localize('PUMPKINCOACH.Chargen.OneShotAsk')
+    }
+  }, confirmYes)
+  p.check(askWords.title === 'Create your Princess' && askWords.text === askWords.want && askWords.text.startsWith('Create your Princess now?'), "One-Shot Mode's confirm is titled Create your Princess and asks in the user's words", askWords)
   await Promise.all(pages.map(pl => pl.evaluate((y) => document.querySelector(y)?.click(), confirmYes)))
   // Each player's Princess, found on the GM's client: owned by that player by name, in the Party folder, her level 2 done.
   const theirs = await Promise.all(players.map(u => until(page, ({ user, folder }) => {

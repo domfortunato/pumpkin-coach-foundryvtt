@@ -1,6 +1,6 @@
 // Heart Dice help on a failed Virtue test: the roll lowered, who may help, and what the card's writer accepts. Invented names.
 import { describe, expect, test } from 'vitest'
-import { helpTotal, helpedOutcome, helperCandidates, judgeHelp } from '../../scripts/sheet/heart-help.mjs'
+import { helpTotal, helpableTest, helpedAttack, helpedOutcome, helperCandidates, judgeHelp } from '../../scripts/sheet/heart-help.mjs'
 
 describe('the roll with its helps', () => {
   test('a help that brings it to the Virtue makes it a success, and no more help is taken', () => {
@@ -97,5 +97,31 @@ describe("what the card's writer accepts", () => {
     expect(judgeHelp(card({ virtue: 'save' }), help(), facts()).refusal).toBe('notTest')
     expect(judgeHelp(card({ total: undefined }), help(), facts()).refusal).toBe('notTest')
     expect(judgeHelp({ name: 'd20', data: {} }, help(), facts()).refusal).toBe('notTest')
+  })
+})
+
+describe('an attack takes help as a Virtue test does', () => {
+  const attack = (extra = {}) => ({ name: 'attack', data: { virtue: 'resolve', value: 10, natural: null, total: 13, actorId: 'roller', helps: [], success: false, damage: null, damageFormula: null, weaponFormula: '1d6', ...extra } })
+  const help = { kind: 'heartHelp', of: 'test1', actorId: 'mine' }
+  const facts = { testId: 'test1', helpAuthorIsUser: true, userIsGM: false, userOwnsHelper: true, helperExists: true, face: 3 }
+
+  test('an attack that kept its total is a test a help may be added to; an older one, or another card, is not', () => {
+    expect(helpableTest(attack())).toMatchObject({ total: 13 })
+    expect(helpableTest(attack({ total: undefined }))).toBeNull()
+    expect(helpableTest({ name: 'item-roll', data: { total: 3, actorId: 'roller' } })).toBeNull()
+    expect(judgeHelp(attack(), help, facts)).toEqual({ ok: true, face: 3 })
+    expect(judgeHelp(attack({ natural: 20, total: 20 }), help, facts).refusal).toBe('settled')
+  })
+
+  test('a help that brings the miss to the Virtue makes it a hit, with the damage rolled for it', () => {
+    const data = attack().data
+    expect(helpedAttack(data, [{ actorId: 'mine', face: 3 }], { total: 4, formula: '1d6' })).toMatchObject({ success: true, damage: 4, damageFormula: '1d6' })
+    expect(helpedAttack(data, [{ actorId: 'mine', face: 2 }], { total: 4, formula: '1d6' })).toMatchObject({ success: false, damage: null, damageFormula: null })
+  })
+
+  test('a help taken off again makes it a miss once more, with no damage', () => {
+    const hit = { ...attack().data, success: true, damage: 4, damageFormula: '1d6', helps: [{ actorId: 'mine', face: 3, messageId: 'h1' }] }
+    expect(helpedAttack(hit, [])).toMatchObject({ success: false, damage: null, damageFormula: null, helps: [] })
+    expect(helpedAttack(hit, hit.helps)).toMatchObject({ success: true, damage: 4 })
   })
 })

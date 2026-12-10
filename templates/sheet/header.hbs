@@ -11,7 +11,7 @@
       only the Self-Care count (the user's ruling, 2026-12-09). While the world plays without
       Self-Care Dice (the self-care setting) the Heart Dice's tip says nothing of Self-Care (Foundry
       review #8). --}}
-{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die">
+{{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die"{{#if checked}} data-pc-tip="dieSpent"{{else}} data-pc-tip="dieAvailable"{{/if}}>
   <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}} aria-label="{{label}}">
   <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
 </label>{{/inline}}

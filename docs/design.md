@@ -495,8 +495,8 @@ change and the content policy, which every note here assumes ("see Content polic
   a list icon that opens the picker (see "The Gift picker"), in place of a select, then her
   Gift's name and introduction, the Gift Dice right under them, then **the Innate Abilities as
   cards side by side** (`.pc-innate-cards`, two columns, each name at 28px), so a player sees what the dice are for,
-  then the Special Abilities (each "Level N" and name at 28px, as the cards'), then **the Mishaps in a closed fold** (`details[data-sync]`, its
-  heading the summary), then the talents and items as two cards side by side too (`.pc-gift-kit`;
+  then the Special Abilities (each "Level N" and name at 28px, as the cards'), then **the Mishaps, always open** (the user's ask, 2026-12-10; a closed fold from 2026-12-01 until then; `.pc-mishaps-head`, its
+  heading as large as the other heads), then the talents and items as two cards side by side too (`.pc-gift-kit`;
   the user's ask, 2026-12-01) and the other talents;
   the select never the page's width; each select as wide as its longest choice, so none is cut short;
   **the Heart Dice in the head, under Pronouns and Level** (below); the Virtues page **in the
@@ -600,8 +600,21 @@ change and the content policy, which every note here assumes ("see Content polic
 - **Heart Dice help on a failed Virtue test** (the maintainer's ask, 2026-12-04; core page 29;
   `sheet/heart-help.mjs` pure, `sheet/heart-help-card.mjs` the card): a Princess's Virtue test keeps
   `total`, `actorId` and `helps: []` in its card flag (a SAVE and a card from before get no help).
-  While the test still fails, and was no natural 20, the card gains **Add Heart Die** (added by JS
-  after `bindRollCard` redraws the card) for a user with a Princess to help with. **The maintainer's
+  While the test still fails, and was no natural 20, the card gains **Use Heart Die to help!** (the
+  user's words, 2026-12-10; added by JS after `bindRollCard` redraws the card) for **every user who may
+  help it, whatever Heart Dice anyone has left** (the user's bug, 2026-12-10: it had been drawn only for
+  a user with a Princess holding a die, and with Self-Care Dice off those dice leave the pool, so the
+  button vanished with the setting; `candidatesFor(..., { anyDice: true })`; the dice left are counted
+  at the click, `NoneLeft`). **An attack takes help too** (the user's ask, 2026-12-10: every failed
+  Virtue test, an attack's included): its card keeps `total`, `natural`, `actorId`, `helps: []` and the
+  weapon's die (`weaponFormula`) from the roll (`helpableTest` reads either card); a miss that was no
+  natural 20 takes help the same way, and a help that makes it a hit has the writer roll the damage
+  from that die (with its thing's roll data) as the card's second roll and set the `roll` flag's
+  `success`, which is what the card and the GM's Apply read (`helpedAttack`; a help never makes a
+  critical); the GM's Undo of that help makes it a miss again and takes the damage roll off. **Every
+  click asks first** (the user's ask, 2026-12-10, the GM too): "Check with GM first!" as the
+  window's callout, the Princess who spends the die (named, or picked when there are several), then
+  Roll it! or Cancel; nothing is rolled or spent until Roll it! (`askHelper`). **The maintainer's
   rulings:** the book's way, only on a failed test; a player spends a Heart Die of a Princess **they
   own, other than the roller**; **each player adds at most one die to a roll, and none to a roll of a
   Princess they own** (2026-12-04, by the book's printed page 29: each person gives one die a roll;
@@ -609,7 +622,7 @@ change and the content policy, which every note here assumes ("see Content polic
   keeps its `userId`, `helperCandidates` and `judgeHelp` read it); **the GM helps once with each
   Princess but the roller** (the maintainer's ask, 2026-12-04: the GM stands in for the players of the
   Princesses they run; it had been one person, held to one die, so a GM running every Princess could
-  help only once) and owns no roll as a player does; each Princess helps a roll once; a player with several picks one (a dialog); the GM may pick any Princess; **no button on
+  help only once) and owns no roll as a player does; each Princess helps a roll once; a player with several picks one (in the asking window); the GM may pick any Princess; **no button on
   a natural 20**, which stays failed. The
   click rolls her `1d4` as a small `heart-help` card of its own (spoken by the helper, flag
   `roll.kind: 'heartHelp'`, `of` the test), spends the die when dice are kept track of (`pcSilent`),
@@ -624,8 +637,8 @@ change and the content policy, which every note here assumes ("see Content polic
   before the die is rolled, so a help nobody can write costs no die. A help the writer still refuses
   once its die is rolled (the test settled by a help just before, or helped already) gives the die
   back and its card is deleted (Foundry review #9); a writer that does not answer is no refusal. The
-  button is drawn with the card; if nobody is left to help when it is pressed, it says so
-  (`NoneLeft`) and opens no picker. The writer trusts only the query
+  button is drawn with the card; if nobody has a Heart Die left to help with when it is pressed, it
+  says so (`NoneLeft`) and asks nothing. The writer trusts only the query
   context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
   one card's helps one at a time (`serial`, one queue for every card: the writer keeps which card it
   posted in place of which, so a help asked for an older card of the test is judged and written on
@@ -2788,7 +2801,7 @@ three Virtues in rings with a banner each that runs the test, Heart Points, Armo
 Ailments (each with its tip from the GM's Ailments table) and Trauma on one line. Story: six `<prose-mirror>` editors under the headings the
 fields are named for (see the upstream quirk above). Gifts: the Gift's chooser (in creation mode only), the Gift's name and introduction, the Gift Dice and
 their roll, the Innate Abilities as cards, Special Abilities (one per level, those above the
-Princess's level folded away), the Mishaps table in a closed fold, its talents and items, and the
+Princess's level folded away), the Mishaps table (always open), its talents and items, and the
 other-talents editor. Purse:
 the items (picture posts the card, name, slots = quantity × weight,
 quantity, the die rolls, edit, delete; rows draggable; the slots carried summed, against her RESOLVE

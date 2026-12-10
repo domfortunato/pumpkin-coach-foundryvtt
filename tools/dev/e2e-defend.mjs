@@ -246,11 +246,12 @@ try {
   const helped = testA
     ? await withDice(page, 0.27, async () => {
       await click(page, testA, '[data-pc-heart-help]')
-      const select = page.locator('.application.pc-dialog select[name="helper"]').first()
-      if (await select.waitFor({ state: 'visible', timeout: scaled(4000) }).then(() => true, () => false)) {
-        await select.selectOption(c)
-        await page.locator('.application.pc-dialog button[data-action="ok"]').first().click()
-      }
+      // Every click asks first (the user's ask, 2026-12-10): the Princess picked when there are several, then Roll it!.
+      const ask = page.locator('.application.pc-heart-help-dialog').first()
+      await ask.waitFor({ state: 'visible', timeout: scaled(8000) })
+      const select = ask.locator('select[name="helper"]')
+      if (await select.count()) await select.selectOption(c)
+      await ask.locator('button[data-action="roll"]').click()
       return cardWhen(page, one, s => s.rows[a]?.state === 'passed', 15000)
     })
     : null

@@ -16,7 +16,7 @@
 import { FLAG_SCOPE } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
-import { helpedOutcome } from '../sheet/heart-help.mjs'
+import { helpedAttack, helpedOutcome } from '../sheet/heart-help.mjs'
 import { rollCard } from '../sheet/roll-cards.mjs'
 import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, touchedBy, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
 
@@ -276,7 +276,10 @@ const listOf = names => {
   }
 }
 
-/** A help's line taken off the test card it was written onto (heart-help-card.mjs applyHelp). */
+/**
+ * A help's line taken off the test or attack card it was written onto (heart-help-card.mjs applyHelp).
+ * An attack it had made a hit is a miss again: its damage roll, the card's second, goes with it.
+ */
 const unhelp = async helpId => {
   const found = helpLine(helpId)
   if (!found) return
@@ -284,8 +287,14 @@ const unhelp = async helpId => {
   const card = test.getFlag(FLAG_SCOPE, 'card')
   const helps = card.data.helps.filter(h => h?.messageId !== helpId)
   const outcome = helpedOutcome({ ...card.data, helps })
-  const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
-  await test.update({ flavor, [`flags.${FLAG_SCOPE}.card`]: flag, [`flags.${FLAG_SCOPE}.roll.success`]: outcome.success, [`flags.${FLAG_SCOPE}.roll.lowered`]: outcome.lowered }, { pcUndo: true })
+  const attack = card.name === 'attack'
+  const { flavor, flag } = await rollCard(card.name, attack ? helpedAttack(card.data, helps) : { ...card.data, helps })
+  const update = { flavor, [`flags.${FLAG_SCOPE}.card`]: flag, [`flags.${FLAG_SCOPE}.roll.success`]: outcome.success, [`flags.${FLAG_SCOPE}.roll.lowered`]: outcome.lowered }
+  if (attack && card.data.success && !outcome.success) {
+    update.rolls = (test._source.rolls ?? []).slice(0, 1)
+    update[`flags.${FLAG_SCOPE}.roll.damage`] = null
+  }
+  await test.update(update, { pcUndo: true })
 }
 
 /**

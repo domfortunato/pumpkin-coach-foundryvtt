@@ -335,6 +335,57 @@ try {
   p.check(ailing?.virtue === 'resolve' && ailing.submit === 'disadvantage' && ailing.glow && graceNow?.submit === 'normal' && !graceNow.glow,
     'Weary makes disadvantage the default on RESOLVE, glowing; GRACE picked, plain is the default again', { ailing, graceNow })
 
+  // A friend's Heart Die on a miss (the user's ask, 2026-12-10): an 18 against her RESOLVE 16 misses; the
+  // GM helps with B (a 3), which makes it a hit, and the card's writer (her player's client) rolls the
+  // rolling pin's d6 for it (a 5): the card posted again reads Hit with that damage, and the GM's Apply shows.
+  await sheet.locator('nav.pc-dice-rail button[data-action="attack"]').click()
+  await dialog.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await pick(`input[name="weapon"][value="${made.pin}"]`)
+  await pick('input[name="virtue"][value="resolve"]')
+  const missId = await roll(0.12)
+  const missOn = (pg, id) => until(pg, (id) => {
+    const el = document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-attack`)
+    return el ? { miss: Boolean(el.querySelector('.pc-chat-result.pc-failure')), button: Boolean(el.querySelector('[data-pc-heart-help]')), words: el.querySelector('[data-pc-heart-help]')?.textContent.trim() ?? '' } : null
+  }, id, { timeout: 10000 }).catch(() => null)
+  const missGM = missId ? await missOn(page, missId) : null
+  const missOwn = missId ? await missOn(pp, missId) : null
+  p.check(missGM?.miss && missGM.button && missGM.words === 'Use Heart Die to help!' && missOwn?.miss && !missOwn.button,
+    'a miss (an 18 against RESOLVE 16) offers the GM Use Heart Die to help!, and offers her own player none', { missGM, missOwn })
+  const helpedId = missGM?.button
+    ? await withDice(pp, 0.27, () => withDice(page, 0.27, async () => {
+      const mark = await markMessages(page)
+      await page.locator(`.chat-log [data-message-id="${missId}"] [data-pc-heart-help]`).first().click()
+      const ask = page.locator('.application.pc-heart-help-dialog').first()
+      await ask.waitFor({ state: 'visible', timeout: scaled(8000) })
+      const select = ask.locator('select[name="helper"]')
+      if (await select.count()) await select.selectOption(b)
+      await ask.locator('button[data-action="roll"]').click()
+      return until(page, ({ missId, mark }) => {
+        if (game.messages.get(missId)) return null
+        const m = game.messages.contents.findLast(x => !mark.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'attack')
+        return m && document.querySelector(`.chat-log [data-message-id="${m.id}"] .pc-chat-attack`) ? m.id : null
+      }, { missId, mark }, { timeout: 15000 }).catch(() => null)
+    }))
+    : null
+  const helpedHit = helpedId
+    ? await until(page, (id) => {
+      const m = game.messages.get(id)
+      const el = document.querySelector(`.chat-log [data-message-id="${id}"]`)
+      if (!m || !el?.querySelector('.pc-damage-apply')) return null
+      return {
+        hit: Boolean(el.querySelector('.pc-chat-attack .pc-chat-result.pc-success')),
+        lines: el.querySelectorAll('.pc-heart-help-line').length,
+        damageLine: Boolean(el.querySelector('.pc-chat-damage')),
+        rolls: m.rolls.map(r => r.total),
+        success: m.getFlag('pumpkin-coach', 'roll')?.success ?? null,
+        damage: m.getFlag('pumpkin-coach', 'card')?.data?.damage ?? null,
+        button: Boolean(el.querySelector('[data-pc-heart-help]'))
+      }
+    }, helpedId, { timeout: 10000 }).catch(() => null)
+    : null
+  p.check(helpedHit?.hit && helpedHit.lines === 1 && helpedHit.damageLine && helpedHit.rolls.length === 2 && helpedHit.rolls[1] === 5 && helpedHit.damage === 5 && helpedHit.success === true && !helpedHit.button,
+    "B's Heart Die (a 3) makes the miss a hit: the card posted again reads Hit with the rolling pin's 5 as its second roll, shows the GM's Apply, and takes no more help", { helpedId, helpedHit })
+
   // A Gift ability's and a spell's card whose words mention damage get the GM's Apply (area-damage.mjs).
   await forceSetting(p, page, 'track-dice', false)
   const rollsJs = systemScript('sheet/rolls.mjs')

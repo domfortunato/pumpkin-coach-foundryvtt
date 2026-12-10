@@ -17,7 +17,7 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { canUseMode, recordOf, rollRest, setMode } from '../sheet/chargen-mode.mjs'
 import { rollStartLevels } from '../sheet/level-up.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
-import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
+import { DIALOG_WIDTH, dialogClasses, dialogLead } from '../sheet/theme.mjs'
 import { fromThisTab } from '../tab-mark.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -51,6 +51,7 @@ export const howToMake = async actor => {
   const choice = await foundry.applications.api.DialogV2.wait({
     window: { title: L('PUMPKINCOACH.Chargen.HowTitle'), icon: 'fa-solid fa-crown' },
     classes: dialogClasses(actor),
+    position: { width: DIALOG_WIDTH },
     content: dialogLead(L('PUMPKINCOACH.Chargen.HowAsk'), 'fa-solid fa-wand-magic-sparkles'),
     rejectClose: false,
     ...dialogBesideOf(sheet),

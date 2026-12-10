@@ -247,6 +247,20 @@ const critHint = (virtue, natural, { L }) => {
 }
 
 /**
+ * Friends' Heart Dice on a test or attack card (heart-help-card.mjs): what was rolled, each die taken
+ * off, and the roll now; null with no help.
+ */
+const helpView = (data, outcome, { F }) => {
+  const helps = Array.isArray(data.helps) ? data.helps : []
+  if (!helps.length) return null
+  return {
+    rolled: F('PUMPKINCOACH.HeartHelp.Rolled', { total: data.total }),
+    lines: helps.map(h => F('PUMPKINCOACH.HeartHelp.Line', { name: h.name ?? '', face: Number(h.face) || 0 })),
+    now: F('PUMPKINCOACH.HeartHelp.Now', { total: outcome.lowered })
+  }
+}
+
+/**
  * The defend card (sheet/defend.mjs) as it shows: its head, then a row for each target, `id` the tick's
  * value the card's buttons find the row by. `virtue` is the Virtue's name in this reader's language.
  */
@@ -308,24 +322,13 @@ const viewOf = (name, data, i18n) => {
     case 'virtue-test': {
       const view = { virtue, value: data.value, success: data.success, crit: critView(data.natural, i18n), critHint: critHint(data.virtue, data.natural, i18n), ...modeView }
       if (data.total == null) return view
-      // Friends' Heart Dice (heart-help-card.mjs): what was rolled, each die taken off, and the roll now.
       const helps = Array.isArray(data.helps) ? data.helps : []
       const outcome = helpedOutcome({ total: data.total, value: data.value, natural: data.natural, helps })
       // A failed test says how many points short it is, as it now stands (the maintainer's ask,
       // 2026-12-04): the roll less any help, over the Virtue. Not on a natural 20, which no points mend.
       const shortBy = outcome.success || Number(data.natural) === 20 ? 0 : outcome.lowered - (Number(data.value) || 0)
       const short = shortBy > 0 ? P('PUMPKINCOACH.Sheet.Roll.ToSucceed', shortBy) : null
-      if (!helps.length) return { ...view, success: outcome.success, short }
-      return {
-        ...view,
-        success: outcome.success,
-        short,
-        help: {
-          rolled: F('PUMPKINCOACH.HeartHelp.Rolled', { total: data.total }),
-          lines: helps.map(h => F('PUMPKINCOACH.HeartHelp.Line', { name: h.name ?? '', face: Number(h.face) || 0 })),
-          now: F('PUMPKINCOACH.HeartHelp.Now', { total: outcome.lowered })
-        }
-      }
+      return { ...view, success: outcome.success, short, help: helpView(data, outcome, i18n) }
     }
     // An initiative test (combat/combat.mjs): her WITS, or an ally's SAVE, against the d20; the side it
     // puts her on; two Actions on a natural 1; the Ailment that made it disadvantage. With `curse` her
@@ -364,7 +367,9 @@ const viewOf = (name, data, i18n) => {
       const names = i18n.names ?? (a => a.join(', '))
       // The damage line only with a damage rolled (drawn from the message's roll: attackAsRolled).
       const showDamage = Boolean(data.success) && data.damage !== null && data.damage !== undefined
-      return { title: attackTitle(data, i18n), weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, showDamage, ...modeView }
+      // Friends' Heart Dice on a miss (heart-help-card.mjs; since 2026-12-10): the lines as a test's.
+      const help = data.total == null ? null : helpView(data, helpedOutcome({ total: data.total, value: data.value, natural: data.natural, helps: data.helps }), i18n)
+      return { title: attackTitle(data, i18n), weapon: weaponWords(data, i18n), against: targets.length ? F('PUMPKINCOACH.Attack.Against', { names: names(targets) }) : '', virtue, value: data.value, success: data.success, critical: data.critical, crit: critView(natural, i18n), damage: data.damage, damageFormula: data.damageFormula, showDamage, help, ...modeView }
     }
     case 'heart-dice': return { n: data.n, diceTitle: P('PUMPKINCOACH.Sheet.Roll.HeartDiceN', data.n), lines: spentLines(data, i18n, 'PUMPKINCOACH.Sheet.Roll.HeartSpent') }
     case 'gift-dice': {

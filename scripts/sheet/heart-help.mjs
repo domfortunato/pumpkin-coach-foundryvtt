@@ -8,8 +8,40 @@
  * stands in for the players of the Princesses they run, so a GM may help once with each Princess but
  * the roller (the maintainer's ask, 2026-12-04: a GM had been one person, held to one die), and owns no
  * roll as a player does. Each Princess still helps a roll once; a
- * natural 20 stays failed, so it takes no help. The card and the click are heart-help-card.mjs.
+ * natural 20 stays failed, so it takes no help. An attack is a Virtue test too (the user's ask,
+ * 2026-12-10: every failed Virtue test's card takes help, an attack's included, whatever the Self-Care
+ * setting): a miss that was no natural 20 takes help the same way, and a help that makes it a hit has
+ * its damage rolled then. The card and the click are heart-help-card.mjs.
  */
+
+/** The cards a help may be added to: a Princess's Virtue test, and her attack (rolls.mjs weaponAttack). */
+export const HELP_CARDS = new Set(['virtue-test', 'attack'])
+
+/**
+ * A card's facts when it is a test a help may be added to: a Virtue test or an attack that keeps its
+ * total and its Princess (a test since 2026-12-04, an attack since 2026-12-10), never a SAVE; else null.
+ * @param {{name?: string, data?: object}|null} card  the card's flag
+ */
+export const helpableTest = card => {
+  const data = card?.data
+  return HELP_CARDS.has(card?.name) && data && data.virtue !== 'save' && data.total != null && data.actorId ? data : null
+}
+
+/**
+ * An attack card's facts with its helps: a hit once they lower the d20 to the Virtue, with the damage
+ * the writer rolled for it (`damage`: its total and formula); a miss again, with no damage, when the
+ * helps no longer make it one (a help taken off by the GM's Undo). A hit the d20 gave alone is never
+ * helped, so it is kept as it is.
+ * @param {object} data  the attack card's facts
+ * @param {object[]} helps
+ * @param {{total: number, formula: string}|null} [damage]
+ */
+export const helpedAttack = (data, helps, damage = null) => {
+  const outcome = helpedOutcome({ ...data, helps })
+  if (!outcome.success) return { ...data, helps, success: false, damage: null, damageFormula: null }
+  if (!damage) return { ...data, helps, success: true }
+  return { ...data, helps, success: true, damage: Number(damage.total), damageFormula: String(damage.formula ?? '') }
+}
 
 /** The faces taken off a roll by its helps. */
 export const helpTotal = helps => (Array.isArray(helps) ? helps : []).reduce((n, h) => n + (Number(h?.face) || 0), 0)
@@ -53,8 +85,8 @@ export const helperCandidates = (princesses, { rollerId, helps = [], isGM = fals
  * @param {{testId: string, helpAuthorIsUser: boolean, userIsGM: boolean, userOwnsHelper: boolean, helperExists: boolean, face: number, userId?: string, userOwnsRoller?: boolean}} facts
  */
 export const judgeHelp = (card, help, facts) => {
-  const data = card?.data
-  if (card?.name !== 'virtue-test' || !data || data.virtue === 'save' || data.total == null || !data.actorId) return { refusal: 'notTest' }
+  const data = helpableTest(card)
+  if (!data) return { refusal: 'notTest' }
   if (!facts.helpAuthorIsUser || help?.kind !== 'heartHelp' || help.of !== facts.testId) return { refusal: 'notYours' }
   if (!facts.helperExists || !(facts.userIsGM || facts.userOwnsHelper)) return { refusal: 'notYours' }
   if (help.actorId === data.actorId || (!facts.userIsGM && facts.userOwnsRoller)) return { refusal: 'own' }

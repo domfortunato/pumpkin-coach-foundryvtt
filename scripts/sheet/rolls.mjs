@@ -16,7 +16,7 @@ import { giftMishaps, giftSaps, giftView, mishapFor } from './gift-view.mjs'
 import { rollFollowUps } from './mishap-rules.mjs'
 import { bakeGoodie, goodieName, goodiesFor, pickGoodie } from './goodies.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { dialogClasses, dialogLead } from './theme.mjs'
+import { DIALOG_WIDTH, dialogClasses, dialogLead } from './theme.mjs'
 import { postRollCard, postedCard, rollCard, speakerOf, withBadges } from './roll-cards.mjs'
 import { ailmentHint, damageOn, traumaHint } from './damage.mjs'
 import { usesOf } from './uses-rules.mjs'
@@ -34,11 +34,14 @@ const D20_ICON = 'fa-solid fa-dice-d20'
 /**
  * Asks how the d20 is rolled; the mode's key, or null when the dialog is dismissed. `preset` is the
  * way Enter takes: disadvantage while an Ailment weighs on the Virtue (damage.mjs ailmentHint), when
- * `ailing` says so, and its button glows (attack.mjs modeButtons).
+ * `ailing` says so, and its button glows (attack.mjs modeButtons). As wide as the Attack window
+ * (DIALOG_WIDTH): with no width, DialogV2.wait grows the window to the callout's one long line
+ * (the user's report, 2026-12-10).
  */
 export const askD20 = ({ title, content, from, preset = 'normal', ailing = false } = {}) => foundry.applications.api.DialogV2.wait({
   ...dialogWindow(title, from),
   classes: dialogClasses(from?.actor),
+  position: { width: DIALOG_WIDTH },
   content,
   rejectClose: false,
   buttons: modeButtons(null, preset, { ailing })
@@ -352,7 +355,10 @@ const attackWeapon = (actor, { weaponId, what = '', formula = '' }) => {
  * with its `virtue`). The Virtue is tested; a hit rolls the damage once, for every target (the books
  * give an area one amount for all), two dice on a critical 1; a 20 always misses. One card carries
  * both rolls and the targets, made as core's Roll#toMessage makes a message, so the user's message mode
- * applies; the GM's Apply on a hit hits the targets it names (damage.mjs applyDamageCard).
+ * applies; the GM's Apply on a hit hits the targets it names (damage.mjs applyDamageCard). The card keeps
+ * what a friend's Heart Die needs (heart-help-card.mjs; the user's ask, 2026-12-10): the d20 kept, its
+ * natural 1 or 20, the Princess, the helps, and the weapon's die, so a miss a help makes a hit has its
+ * damage rolled then.
  */
 export const weaponAttack = async (actor, item = null, { from, virtue } = {}) => {
   const choice = await askAttack(actor, { weaponId: item?.id, virtue, from })
@@ -366,6 +372,7 @@ export const weaponAttack = async (actor, item = null, { from, virtue } = {}) =>
   const value = Number(actor.system.virtues?.[v]?.value) || 0
   const attack = await new Roll(D20[choice.mode] ?? D20.normal).evaluate()
   const { success, critical, fumble } = attackOutcome(attack.total, value)
+  const { natural } = d20Outcome(attack.total, value)
   const damageFormula = success ? (critical ? critFormula(weapon.formula) : weapon.formula) : null
   const damage = damageFormula ? await new Roll(damageFormula, weapon.item?.getRollData() ?? {}).evaluate() : null
   // Read before the message is made from the rolls (ChatMessage takes the list it is given).
@@ -383,6 +390,11 @@ export const weaponAttack = async (actor, item = null, { from, virtue } = {}) =>
     damage: total,
     damageFormula,
     mode: choice.mode,
+    total: attack.total,
+    natural,
+    actorId: actor.id,
+    helps: [],
+    weaponFormula: weapon.formula,
     ...(targets.length ? { targets } : {})
   }))
   const Message = foundry.utils.getDocumentClass('ChatMessage')

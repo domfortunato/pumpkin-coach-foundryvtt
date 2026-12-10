@@ -658,9 +658,12 @@ try {
           (c.length < 2 || (Math.abs(c[0].top - c[1].top) <= 1 && c[1].left >= c[0].right - 1))
       })(),
       mishapsNext: t?.querySelector(':scope > .pc-special')?.nextElementSibling?.classList.contains('pc-mishaps-block') ?? false,
-      mishapsFolded: (() => {
-        const d = t?.querySelector(':scope > .pc-mishaps-block > details.pc-mishaps-fold')
-        return Boolean(d) && !d.open && d.querySelectorAll('.pc-mishap').length >= 1 && getComputedStyle(d.querySelector(':scope > summary')).fontSize === '24px'
+      mishapsOpen: (() => {
+        const b = t?.querySelector(':scope > .pc-mishaps-block')
+        const head = b?.querySelector(':scope > .pc-mishaps-head')
+        const rows = [...(b?.querySelectorAll('.pc-mishap') ?? [])]
+        return Boolean(head) && !b.querySelector('details, summary') && getComputedStyle(head).fontSize === '24px' &&
+          rows.length >= 1 && rows.every(r => r.getBoundingClientRect().height > 0)
       })(),
       gifts: dice?.querySelectorAll('.pc-gift-die .pc-die-face i.fa-dice-d6').length ?? 0,
       emblem: dice?.querySelectorAll('.pc-dice-row > i.pc-dice-emblem.fa-gift:first-child').length ?? 0,
@@ -676,7 +679,7 @@ try {
   p.check(gifts.cardsNext && gifts.cardsSide && gifts.cardNames.every(f => f === '28px'), 'the Innate Abilities come right under the Gift Dice, as cards side by side, their names at 28px', gifts)
   p.check(gifts.kitCards, "her Gift's talents and items follow the Mishaps as cards side by side", gifts.kitCards)
   p.check(gifts.specialNames.length >= 1 && gifts.specialNames.every(f => f === '28px'), "the Special Abilities' names are 28px, as the cards' are", gifts.specialNames)
-  p.check(gifts.specialNext && gifts.mishapsNext && gifts.mishapsFolded, 'the Special Abilities follow the Innate cards, and the Mishaps follow them in a closed fold', gifts)
+  p.check(gifts.specialNext && gifts.mishapsNext && gifts.mishapsOpen, 'the Special Abilities follow the Innate cards, and the Mishaps follow them, always open, with no fold', gifts)
   p.check(gifts.heads.length >= 3 && gifts.heads.every(f => f === '24px'), "the Gifts page's section heads are 24px", gifts.heads)
   const otherHeads = await page.evaluate(() => {
     const el = document.querySelector('.pc-sheet')
@@ -1070,6 +1073,13 @@ try {
     return ['default', 'candy', 'dragon', 'market', 'goth'].includes(v) ? v : 'default'
   }, id)
   const themedDialog = await page.evaluate((want) => Boolean(document.querySelector(`.application.pc-dialog.pc-themed.pc-theme-${want}.${want === 'goth' ? 'theme-dark' : 'theme-light'} button[data-action="normal"]`)), want)
+  // As wide as the Attack window, its three ways on one row (the user's report, 2026-12-10: it ran the screen's width).
+  const testWidth = await page.evaluate(() => {
+    const app = document.querySelector('.application.pc-dialog button[data-action="normal"]')?.closest('.application')
+    const tops = [...(app?.querySelectorAll('footer button') ?? [])].map(b => Math.round(b.getBoundingClientRect().top))
+    return { width: Math.round(app?.getBoundingClientRect().width ?? 0), buttons: tops.length, oneRow: tops.length === 3 && new Set(tops).size === 1 }
+  })
+  p.check(testWidth.width > 0 && testWidth.width <= 420 && testWidth.oneRow, "the Virtue test's window is no wider than the Attack window, its three ways on one row", testWidth)
   await normal.click()
   const vcard = await until(page, (before) => game.messages.contents.some(m => !before.includes(m.id) && `${m.flavor}${m.content}`.includes('pc-chat-virtue')), fresh.mark, { timeout: 10000 })
   p.check(Boolean(vcard), 'a Virtue test clicked on the sheet posts its card')

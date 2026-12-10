@@ -20,7 +20,7 @@ import { listOf, plural } from '../i18n.mjs'
 import { ailmentHint } from '../sheet/damage.mjs'
 import { AILMENT_OF } from '../sheet/damage-rules.mjs'
 import { CURSE_ICON, actsFirstCurse, unnamedCurse } from '../sheet/cursed.mjs'
-import { dialogClasses, dialogLead } from '../sheet/theme.mjs'
+import { DIALOG_WIDTH, dialogClasses, dialogLead } from '../sheet/theme.mjs'
 import { initiativeAsks, owedInitiative } from './initiative-rules.mjs'
 
 const L = key => game.i18n.localize(key)
@@ -134,6 +134,7 @@ const ask = async (combat, ids) => {
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: L('PUMPKINCOACH.Initiative.AskTitle'), icon: ICON },
     classes: dialogClasses(combatants[0].actor, 'pc-initiative-ask'),
+    position: { width: DIALOG_WIDTH },
     content: dialogLead(plural('PUMPKINCOACH.Initiative.Ask', combatants.length, { names }), ICON) + lines,
     rejectClose: false,
     buttons: [

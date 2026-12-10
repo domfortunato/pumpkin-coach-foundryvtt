@@ -23,7 +23,7 @@ import { healed } from './dice-track.mjs'
 import { dialogBesideOf } from './host-window.mjs'
 import { hpQueue } from './number-steps.mjs'
 import { postCardMessage, postRollCard, rollCard, whisperCard } from './roll-cards.mjs'
-import { dialogClasses, dialogLead } from './theme.mjs'
+import { DIALOG_WIDTH, dialogClasses, dialogLead } from './theme.mjs'
 import { withOwnUndo, withUndo } from '../chat/undo.mjs'
 import { queryUser, registerQueries } from '../give/relay.mjs'
 import { WEARY_FLAG } from '../encumbrance.mjs'
@@ -645,6 +645,7 @@ export const firstAid = async (actor, { from } = {}) => {
     window: { title: F('PUMPKINCOACH.FirstAid.Title', { name: actor.name }) },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor),
+    position: { width: DIALOG_WIDTH },
     content: dialogLead(L('PUMPKINCOACH.FirstAid.Ask'), 'fa-solid fa-kit-medical') +
       (helpers.length ? `<div class="form-group"><label>${esc(L('PUMPKINCOACH.FirstAid.Who'))}</label><div class="form-fields"><select name="helper">${options}</select></div></div>` : `<p class="pc-hint">${esc(L('PUMPKINCOACH.FirstAid.NoHelper'))}</p>`) +
       `<div class="form-group"><label class="checkbox"><input type="checkbox" name="kit"> ${esc(L('PUMPKINCOACH.FirstAid.Kit'))}</label></div>`,

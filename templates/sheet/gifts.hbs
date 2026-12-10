@@ -4,7 +4,7 @@
       the Gift, and a list icon that opens the picker (sheet/gift-picker.mjs); her Gift's name and introduction;
       the Gift Dice right under them, made prominent (a gift before the title, Font Awesome's d6s, a
       spent one hollow, and their roll); the Innate Abilities as cards side by side, so the player sees
-      what the dice are for; the Special Abilities; the Mishaps in a closed fold; her talents and items
+      what the dice are for; the Special Abilities; the Mishaps, always open; her talents and items
       as cards too; then the rest of her Gift as the GM's tables have it
       (scripts/sheet/gift-view.mjs) and the other-talents editor, as ruled blocks. Nothing here comes
       from the system itself. With no Gift chosen, one line says how to choose one. --}}
@@ -40,7 +40,7 @@
       <div class="pc-boxes pc-face-boxes">
         {{#each giftDice}}
         {{#if isExtra}}<span class="pc-extra-die">{{/if}}
-        <label class="pc-box pc-face-die pc-gift-die">
+        <label class="pc-box pc-face-die pc-gift-die"{{#if checked}} data-pc-tip="dieSpent"{{else}} data-pc-tip="dieAvailable"{{/if}}>
           <input type="checkbox" name="system.giftDice.{{key}}" {{checked checked}}>
           <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d6 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d6 pc-die-shape pc-face-spent"></i></span>
           <span class="pc-box-label">{{label}}</span>
@@ -98,10 +98,9 @@
     </details>
     {{/if}}
   </div>
-  {{!-- The Mishaps in a fold, closed until opened; core keeps its open state over a render. --}}
+  {{!-- The Mishaps, always open (the user's ask, 2026-12-10: it had been a fold, closed until opened). --}}
   <div class="pc-block pc-mishaps-block">
-    <details class="pc-mishaps-fold" data-sync="mishaps">
-    <summary class="pc-label" data-pc-tip="mishaps">{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</summary>
+    <div class="pc-label pc-mishaps-head" data-pc-tip="mishaps">{{localize "PUMPKINCOACH.Sheet.Mishaps"}}</div>
     {{#if gift.mishaps.length}}
     <div class="pc-mishaps">
       {{#each gift.mishaps}}
@@ -109,7 +108,6 @@
       {{/each}}
     </div>
     {{else}}<p class="pc-hint">{{localize "PUMPKINCOACH.Sheet.GiftState.NotBuilt"}}</p>{{/if}}
-    </details>
   </div>
   {{!-- Her Gift's talents and items as cards side by side, as the Innate Abilities are (the user's ask, 2026-12-01). --}}
   <div class="pc-block pc-gift-kit">

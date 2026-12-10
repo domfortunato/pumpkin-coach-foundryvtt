@@ -177,14 +177,17 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
       max: MAX_GIVEN_GIFT,
       dice: keys.map((key, i) => {
         const extra = key === extraKey
+        const checked = Boolean(source.giftDice?.[key])
+        // What a click does, from the box's state (the user's words, 2026-12-10), then where an extra die is from.
+        const click = L(checked ? 'PUMPKINCOACH.Tip.dieSpent' : 'PUMPKINCOACH.Tip.dieAvailable')
         return {
           key,
           extra,
           label: extra ? L('PUMPKINCOACH.Sheet.Extra') : ROMAN[i],
-          checked: Boolean(source.giftDice?.[key]),
+          checked,
           locked: extra && fromItem,
           take: extra && granted && grants,
-          tip: extra ? L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven') : ''
+          tip: extra ? `${click} ${L(fromItem ? 'PUMPKINCOACH.Npc.ExtraFromItem' : 'PUMPKINCOACH.Npc.ExtraGiven')}` : click
         }
       }),
       give: grants && !hasExtra(this.actor.system, 'gift'),

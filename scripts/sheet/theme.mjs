@@ -39,6 +39,12 @@ export const themedDialogClasses = (theme, ...extra) => ['pumpkin-coach', 'pc-di
 export const dialogClasses = (actor, ...extra) => themedDialogClasses(themeOf(actor), ...extra)
 
 /**
+ * The width of a system dialog that opens on a callout (dialogLead), the Attack window's: DialogV2.wait
+ * sets none, and the window would grow to the callout's one long line (the user's report, 2026-12-10).
+ */
+export const DIALOG_WIDTH = 400
+
+/**
  * A system dialog's opening message as a callout (the user's pick of a live trial, 2026-12-06: the
  * message at the top of a page or a dialog drawn to the eye, like the Innate Abilities' cards): the
  * glyph its action wears on the sheet, then the words, escaped. styles/princess-sheet.css `.pc-callout`.

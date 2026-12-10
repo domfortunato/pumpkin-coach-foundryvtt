@@ -54,7 +54,14 @@ describe('cardView', () => {
       now: '«Now»{"total":9}'
     })
     expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 1 }] }, i18n)).toMatchObject({ success: false, help: { now: '«Now»{"total":13}' } })
-    expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [] }, i18n).help).toBeUndefined()
+    expect(cardView('virtue-test', { virtue: 'heart', value: 10, success: false, total: 14, actorId: 'a', helps: [] }, i18n).help).toBeNull()
+  })
+
+  test("an attack card shows friends' Heart Dice as a test's does; an attack from before they were kept shows none", () => {
+    const attack = { weapon: 'Rolling Pin', virtue: 'resolve', value: 10, total: 13, natural: null, actorId: 'a', success: true, damage: 4, damageFormula: '1d6', helps: [{ actorId: 'b', name: 'Princess Tansy', face: 3 }] }
+    expect(cardView('attack', attack, i18n).help).toEqual({ rolled: '«Rolled»{"total":13}', lines: ['«Line»{"name":"Princess Tansy","face":3}'], now: '«Now»{"total":10}' })
+    expect(cardView('attack', { ...attack, helps: [] }, i18n).help).toBeNull()
+    expect(cardView('attack', { weapon: 'Rolling Pin', virtue: 'resolve', value: 10, success: false }, i18n).help).toBeNull()
   })
 
   test('a failed test says how many points it is short, as it now stands; a success, a natural 20 or an old card none', () => {

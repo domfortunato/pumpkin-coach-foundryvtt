@@ -722,10 +722,10 @@
 .pc-sheet .pc-locked-fold > summary { cursor: pointer; }
 .pc-sheet .pc-locked-fold[open] > summary { margin-bottom: 2px; }
 .pc-sheet .pc-mishaps { display: flex; flex-direction: column; }
-/* The Mishaps fold (the user's ask, 2026-12-01): its heading is the summary, as large and glowing as
-   the page's other heads, closed until opened; the curses fold's heading below glows the same. */
-.pc-sheet .pc-mishaps-fold > summary, .pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: var(--pc-glow); }
-.pc-sheet .pc-mishaps-fold[open] > summary { margin-bottom: 4px; }
+/* The Mishaps' heading, as large and glowing as the page's other heads, the table always open under it
+   (the user's ask, 2026-12-10; a fold since 2026-12-01). The curses fold's heading below glows the same. */
+.pc-sheet .pc-mishaps-head { margin-bottom: 4px; font-size: 24px; line-height: 28px; text-shadow: var(--pc-glow); }
+.pc-sheet .pc-curses-fold > summary { cursor: pointer; font-size: 24px; line-height: 28px; text-shadow: var(--pc-glow); }
 .pc-sheet .pc-mishap { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 15px; line-height: 1.4; }
 .pc-sheet .pc-mishap ~ .pc-mishap { border-top: 1px solid var(--pc-rule); }
 .pc-sheet .pc-mishap-n { flex: 0 0 3em; font-family: var(--pc-body); font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; }

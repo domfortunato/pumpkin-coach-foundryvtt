@@ -92,7 +92,16 @@ try {
     const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
     if (!box?.readOnly) return null
     const spent = document.querySelector('.pc-sheet .pc-heart-care input[name="system.heartDice.care3"]')
-    return { open: selfCareOpen(), lockTip: box.closest('label')?.dataset.pcTip, spentFree: Boolean(spent && !spent.disabled && spent.checked), spentTip: spent?.closest('label')?.dataset.pcTip ?? null }
+    const free = document.querySelector('.pc-sheet .pc-heart-die input:not(:checked)')
+    return {
+      open: selfCareOpen(),
+      lockTip: box.closest('label')?.dataset.pcTip,
+      spentFree: Boolean(spent && !spent.disabled && spent.checked),
+      spentTip: spent?.closest('label')?.dataset.pcTip ?? null,
+      spentText: spent?.closest('label')?.dataset.tooltipText ?? null,
+      freeTip: free?.closest('label')?.dataset.pcTip ?? null,
+      freeText: free?.closest('label')?.dataset.tooltipText ?? null
+    }
   }, systemScript('sheet/rolls.mjs'), { timeout: 8000 })
   // The GM's count typed anyway (the box made writable by hand, as a crafted form would) is dropped and drawn back.
   await page.evaluate(() => {
@@ -105,8 +114,12 @@ try {
     const box = document.querySelector('.pc-sheet input[name="system.selfCare"]')
     return box?.readOnly && box.value === '3' && game.actors.get(id).system.selfCare === 3 ? { count: 3 } : null
   }, id, { timeout: 8000 })
-  p.check(Boolean(locked) && !locked.open && locked.lockTip === 'heartCareLocked' && locked.spentFree && !locked.spentTip && Boolean(kept),
+  p.check(Boolean(locked) && !locked.open && locked.lockTip === 'heartCareLocked' && locked.spentFree && Boolean(kept),
     'Self-Care Dice locked hold the GM too: the count read-only and a count typed anyway dropped, while a spent Self-Care die stays free to untick', { locked, kept })
+  // Each die says what a click does, by its state (the user's words, 2026-12-10).
+  p.check(locked?.spentTip === 'dieSpent' && locked.spentText === 'Spent: Untick to mark this die as available. Ask your GM first.' &&
+    locked.freeTip === 'dieAvailable' && locked.freeText === 'Available: Tick to mark this die as spent.',
+  'a spent Heart Die says Spent: untick it, ask your GM first; an available one says Available: tick it', locked)
   // The Self-Care Dice setting off (the user's ask, 2026-12-07): no Self-Care group on her sheet, the GM's
   // included, and none in her pool; her count is kept, and on again they come back.
   await forceSetting(p, page, 'self-care', false)
@@ -1029,16 +1042,30 @@ try {
       offersC: offered.includes(ids.c)
     }
   }, { testId, ids, helpJs: systemScript('sheet/heart-help-card.mjs') })
-  // A click on the card's button, the Princess picked in the dialog, the d4 forced to 3: the id of the
-  // test card posted again with the help on it, once the old one is gone and the new one drawn.
+  // The asking window a click on the card's button opens (the user's words, 2026-12-10): its title, its
+  // callout, who spends the die (a line, or a pick), and its two buttons; null while none is open.
+  const askWindow = '.application.pc-heart-help-dialog'
+  const readAsk = (pg) => pg.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    return {
+      title: el.querySelector('.window-title')?.textContent.trim() ?? '',
+      callout: el.querySelector('.window-content .pc-callout')?.textContent.trim() ?? '',
+      pick: Boolean(el.querySelector('select[name="helper"]')),
+      who: el.querySelector('.pc-heart-help-who')?.textContent.trim() ?? '',
+      buttons: [...el.querySelectorAll('footer button')].map(b => b.textContent.trim())
+    }
+  }, askWindow)
+  const asks = []
+  // A click on the card's button, the Princess picked in the asking window, Roll it!, the d4 forced to 3:
+  // the id of the test card posted again with the help on it, once the old one is gone and the new one drawn.
   const helpWith = (pg, testId, helperId) => withDice(pg, 0.27, async () => {
     await pg.locator(`.chat-log [data-message-id="${testId}"] [data-pc-heart-help]`).first().click()
-    const select = pg.locator('.application.pc-dialog select[name="helper"]').first()
-    const asked = await select.waitFor({ state: 'visible', timeout: scaled(4000) }).then(() => true, () => false)
-    if (asked) {
-      await select.selectOption(helperId)
-      await pg.locator('.application.pc-dialog button[data-action="ok"]').first().click()
-    }
+    await pg.locator(askWindow).first().waitFor({ state: 'visible', timeout: scaled(8000) })
+    asks.push(await readAsk(pg))
+    const select = pg.locator(`${askWindow} select[name="helper"]`).first()
+    if (await select.count()) await select.selectOption(helperId)
+    await pg.locator(`${askWindow} button[data-action="roll"]`).first().click()
     return until(pg, ({ testId, helperId }) => {
       if (game.messages.get(testId)) return null
       const m = game.messages.contents.findLast(x => x.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test' && x.getFlag('pumpkin-coach', 'card').data?.helps?.some(h => h.actorId === helperId))
@@ -1048,7 +1075,32 @@ try {
   const ids = { a: helpA, b: helpB, c: helpC }
   const failed = await testOn(0.27)
   const fresh0 = failed ? await cardState(page, failed, ids) : null
-  p.check(fresh0?.button && !fresh0.offersA && fresh0.offersB && fresh0.helps === 0 && fresh0.short === 5, "a failed Virtue test's card offers Add Heart Die, never with the roller herself, and says it is 5 points short", fresh0)
+  p.check(fresh0?.button && !fresh0.offersA && fresh0.offersB && fresh0.helps === 0 && fresh0.short === 5, "a failed Virtue test's card offers Use Heart Die to help!, never with the roller herself, and says it is 5 points short", fresh0)
+  const buttonWords = failed ? await page.evaluate((id) => document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`)?.textContent.trim() ?? null, failed) : null
+  p.check(buttonWords === 'Use Heart Die to help!', 'the button reads Use Heart Die to help!', { buttonWords })
+  // Cancel in the asking window: nothing is rolled or spent, and the card is the same.
+  const cancelled = failed
+    ? await (async () => {
+      const before = await markMessages(page)
+      const ticked = await page.evaluate((ids) => ids.map(i => Object.values(game.actors.get(i).system.heartDice).filter(Boolean).length), [helpB, helpC])
+      await page.locator(`.chat-log [data-message-id="${failed}"] [data-pc-heart-help]`).first().click()
+      await page.locator(askWindow).first().waitFor({ state: 'visible', timeout: scaled(8000) })
+      const ask = await readAsk(page)
+      await page.locator(`${askWindow} button[data-action="cancel"]`).first().click()
+      await until(page, (sel) => (document.querySelector(sel) ? null : true), askWindow, { timeout: 5000 }).catch(() => null)
+      await page.waitForTimeout(500)
+      return page.evaluate(({ before, failed, ids, ticked, ask }) => ({
+        ask,
+        newCards: game.messages.contents.filter(m => !before.includes(m.id)).length,
+        same: Boolean(game.messages.get(failed)),
+        ticked: ids.map(i => Object.values(game.actors.get(i).system.heartDice).filter(Boolean).length),
+        tickedBefore: ticked
+      }), { before, failed, ids: [helpB, helpC], ticked, ask })
+    })()
+    : null
+  p.check(cancelled?.ask?.title === 'Use Heart Die to help!' && cancelled.ask.callout === 'Check with GM first!' && cancelled.ask.buttons.join('|') === 'Roll it!|Cancel',
+    'the click asks first, the GM too: Use Heart Die to help! titled, Check with GM first!, then Roll it! or Cancel', cancelled?.ask ?? null)
+  p.check(cancelled?.newCards === 0 && cancelled.same && cancelled.ticked.join() === cancelled.tickedBefore.join(), 'Cancel rolls nothing, spends no die, and leaves the card as it was', cancelled)
   // The player who will own C owns her before B's help posts the card again: each client draws the
   // card's button as it renders the card, so a Princess given later shows none on a card already there.
   await page.evaluate(({ c, user }) => game.actors.get(c).update({ [`ownership.${user}`]: 3 }), { c: helpC, user: viewer.id })
@@ -1070,6 +1122,10 @@ try {
   const byC = seenC ? await helpWith(other, byB, helpC) : null
   const afterC = byC ? await cardState(page, byC, ids) : null
   p.check(byC && afterC?.helps === 2 && afterC.lines === 2 && afterC.success && !afterC.short && !afterC.button, "another player's Heart Die (C's) brings it to her WITS: the card posted again is a success, no points short, and the button goes", { seenC, afterC })
+  // The player was asked too: one Princess of theirs may help (C), so the window names her and picks nothing.
+  const playerAsk = asks[1] ?? null
+  p.check(playerAsk?.callout === 'Check with GM first!' && !playerAsk.pick && playerAsk.who.length > 0 && playerAsk.buttons.join('|') === 'Roll it!|Cancel',
+    "a player's click asks the same, naming the one Princess who spends the die", { asks })
   const twenty = await testOn(0.001)
   const success = await testOn(0.999)
   const noHelp = { twenty: twenty ? (await cardState(page, twenty, ids)).button : null, success: success ? (await cardState(page, success, ids)).button : null }
@@ -1086,6 +1142,32 @@ try {
   const byD = seen ? await helpWith(other, relayed, helpD) : null
   const onGM = byD ? await cardState(page, byD, ids) : null
   p.check(seen && byD && onGM?.helps === 1 && onGM.now, "a player's Heart Die on a test the GM rolled is put on a new card by the GM's client, the old one deleted", { seen, byD, onGM })
+  // Self-Care Dice off (the user's bug, 2026-12-10): the button is drawn whatever dice are left, so the
+  // setting never hides it. The player's C and D have only Self-Care dice left, which the setting takes
+  // out of the pool: the card still offers the button, and a click says nobody has a die to help with.
+  const noCare = await page.evaluate(async ({ c, d }) => {
+    const spendAll = id => {
+      const a = game.actors.get(id)
+      return a.update({ 'system.heartDice': Object.fromEntries(Object.keys(a._source.system.heartDice ?? {}).map(k => [k, !k.startsWith('care')])), 'system.selfCare': 2 }, { pcSilent: true })
+    }
+    await spendAll(c)
+    await spendAll(d)
+    await game.settings.set('pumpkin-coach', 'self-care', false)
+    return game.settings.get('pumpkin-coach', 'self-care')
+  }, { c: helpC, d: helpD })
+  const careless = noCare === false ? await testOn(0.27) : null
+  const carelessSeen = careless ? await until(other, (id) => document.querySelector(`.chat-log [data-message-id="${id}"] .pc-chat-virtue`) ? true : null, careless, { timeout: 10000 }) : null
+  const carelessButton = carelessSeen ? await other.evaluate((id) => Boolean(document.querySelector(`.chat-log [data-message-id="${id}"] [data-pc-heart-help]`)), careless) : null
+  let carelessNote = null
+  if (carelessButton) {
+    await other.evaluate(() => { globalThis.__pcHelpNotes = []; const warn = ui.notifications.warn.bind(ui.notifications); ui.notifications.warn = (m, o) => { globalThis.__pcHelpNotes.push(o?.localize ? game.i18n.localize(m) : m); return warn(m, o) } })
+    await other.locator(`.chat-log [data-message-id="${careless}"] [data-pc-heart-help]`).first().click()
+    carelessNote = await until(other, () => (globalThis.__pcHelpNotes?.length ? { notes: globalThis.__pcHelpNotes, asked: Boolean(document.querySelector('.application.pc-heart-help-dialog')) } : null), null, { timeout: 8000 }).catch(() => null)
+  }
+  const wantNone = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.HeartHelp.NoneLeft'))
+  p.check(noCare === false && carelessButton === true && carelessNote?.notes?.includes(wantNone) && !carelessNote.asked,
+    'with Self-Care Dice off, a failed test still offers Use Heart Die to help! to a player whose Princesses hold only Self-Care dice; the click says none has a die left and asks nothing', { noCare, carelessButton, carelessNote })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', true))
 } catch (err) {
   await p.threw(err)
 }

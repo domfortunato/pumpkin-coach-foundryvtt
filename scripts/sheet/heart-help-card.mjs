@@ -1,11 +1,15 @@
 /* global CONFIG, Roll, document, foundry, game, ui */
 /**
- * Heart Dice help on a failed Virtue test's card (heart-help.mjs holds the rules; the maintainer's
- * rulings, 2026-12-04). The card gains "Add Heart Die" for a user who owns a Princess other than the
- * roller with a Heart Die left (a GM, any Princess), while the test still fails and was no natural 20.
- * A click picks the Princess (asked when there is more than one), rolls her d4 as a small card of its
- * own (so the die is seen), spends the die when dice are kept track of, and writes the help onto the
- * test card. Only the card's author or a GM may change a message, so another user's client asks the
+ * Heart Dice help on a failed Virtue test's card, an attack's too (heart-help.mjs holds the rules; the
+ * maintainer's rulings, 2026-12-04, and the user's ask, 2026-12-10). The card gains "Use Heart Die to
+ * help!" for every user who may help it: one who owns a Princess other than the roller (a GM, any
+ * Princess), while the test still fails and was no natural 20. It is drawn whatever Heart Dice anyone
+ * has left, so no setting (Self-Care Dice off takes those dice out of the pool) hides it; the dice
+ * left are counted at the click. A click asks first, of everyone, the GM too: "Check with GM first!",
+ * the Princess who spends the die (picked there when there is more than one), Roll it! or Cancel. Then
+ * it rolls her d4 as a small card of its own (so the die is seen), spends the die when dice are kept
+ * track of, and writes the help onto the test card; an attack the help makes a hit has its damage
+ * rolled by the writer. Only the card's author or a GM may change a message, so another user's client asks the
  * author's (or, the author away, the active GM's) over the relay (give/relay.mjs), a GM's too, so one
  * client writes every help on a card; that client trusts only who the server says asked, and reads the
  * face off the help card's own roll. Who writes, and whether this user may ask them, is checked before
@@ -15,24 +19,24 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { QUERIES, queryUser, registerQueries } from '../give/relay.mjs'
 import { serial } from '../serial.mjs'
 import { diceUpdate, heartKeys, spendPatch, unspentOf } from './dice-track.mjs'
-import { helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
-import { dialogClasses } from './theme.mjs'
+import { helpableTest, helpedAttack, helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
+import { DIALOG_WIDTH, dialogClasses, dialogLead } from './theme.mjs'
 import { diceGlimpse, postRollCard, rollCard } from './roll-cards.mjs'
 import { trackDice } from './rolls.mjs'
 import { withUndo } from '../chat/undo.mjs'
 
 const L = k => game.i18n.localize(k)
+const F = (k, data) => game.i18n.format(k, data)
 const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 
-/** The test card's facts, when the message is a Princess's Virtue test that keeps them (since 2026-12-04). */
-const testOf = message => {
-  const card = message?.getFlag?.(FLAG_SCOPE, 'card')
-  const data = card?.name === 'virtue-test' ? card.data : null
-  return data && data.virtue !== 'save' && data.total != null && data.actorId ? data : null
-}
+/** The test card's facts, when the message is a Princess's Virtue test or attack that keeps them (heart-help.mjs helpableTest). */
+const testOf = message => helpableTest(message?.getFlag?.(FLAG_SCOPE, 'card'))
 
-/** The Princesses this user may help this test with. */
-export const candidatesFor = (data, user = game.user) => helperCandidates(
+/**
+ * The Princesses this user may help this test with: each with a Heart Die left while dice are kept
+ * track of, unless `anyDice` (the button is drawn for whoever may help, whatever dice are left).
+ */
+export const candidatesFor = (data, user = game.user, { anyDice = false } = {}) => helperCandidates(
   game.actors.filter(a => a.type === 'character'),
   {
     rollerId: data.actorId,
@@ -41,16 +45,16 @@ export const candidatesFor = (data, user = game.user) => helperCandidates(
     userId: user.id,
     ownsRoller: Boolean(game.actors.get(data.actorId)?.testUserPermission(user, 'OWNER')),
     owns: a => a.testUserPermission(user, 'OWNER'),
-    unspent: a => trackDice() ? unspentOf(a.system.heartDice, heartKeys(a)) : null
+    unspent: a => !anyDice && trackDice() ? unspentOf(a.system.heartDice, heartKeys(a)) : null
   }
 )
 
-/** The button on a test card that still takes help, for a user with a Princess to help with. */
+/** The button on a test or attack card that still takes help, for a user with a Princess who may help. */
 export const bindHeartHelp = (message, html) => {
   const data = testOf(message)
-  const box = html?.querySelector?.('.pc-chat.pc-chat-virtue')
+  const box = html?.querySelector?.('.pc-chat.pc-chat-virtue, .pc-chat.pc-chat-attack')
   if (!data || !box || box.querySelector('[data-pc-heart-help]')) return
-  if (!helpedOutcome(data).canHelp || !candidatesFor(data).length) return
+  if (!helpedOutcome(data).canHelp || !candidatesFor(data, game.user, { anyDice: true }).length) return
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'pc-heart-help'
@@ -68,18 +72,29 @@ export const bindHeartHelp = (message, html) => {
   box.append(button)
 }
 
-/** Which Princess helps: the one, or the user's pick of several; null when dismissed. */
-const pickHelper = async (candidates, roller) => {
-  if (candidates.length === 1) return candidates[0]
+/**
+ * The help asked first, on every click and of everyone, the GM too (the user's ask, 2026-12-10):
+ * "Check with GM first!", the Princess who spends the die (named when she is the one, picked when there
+ * are several), then Roll it! or Cancel. The Princess, or null when cancelled or closed: nothing is
+ * rolled or spent. Cancel answers false, never null, which DialogV2 would turn into its action's name.
+ */
+const askHelper = async (candidates, roller) => {
   const options = candidates.map((a, i) => `<option value="${esc(a.id)}"${i === 0 ? ' selected' : ''}>${esc(a.name)}</option>`).join('')
-  const result = await foundry.applications.api.DialogV2.input({
-    window: { title: L('PUMPKINCOACH.HeartHelp.PickTitle'), icon: 'fa-solid fa-heart' },
-    classes: dialogClasses(roller),
-    content: `<div class="form-group"><label>${esc(L('PUMPKINCOACH.HeartHelp.Pick'))}</label><div class="form-fields"><select name="helper" autofocus>${options}</select></div></div>`,
+  const who = candidates.length === 1
+    ? `<p class="pc-heart-help-who">${esc(F('PUMPKINCOACH.HeartHelp.OneHelper', { name: candidates[0].name }))}</p>`
+    : `<div class="form-group"><label>${esc(L('PUMPKINCOACH.HeartHelp.Pick'))}</label><div class="form-fields"><select name="helper" autofocus>${options}</select></div></div>`
+  const id = await foundry.applications.api.DialogV2.wait({
+    window: { title: L('PUMPKINCOACH.HeartHelp.Button'), icon: 'fa-solid fa-heart' },
+    classes: dialogClasses(roller, 'pc-heart-help-dialog'),
+    position: { width: DIALOG_WIDTH },
+    content: dialogLead(L('PUMPKINCOACH.HeartHelp.CheckGM'), 'fa-solid fa-triangle-exclamation') + who,
     rejectClose: false,
-    ok: { label: 'PUMPKINCOACH.HeartHelp.Button', icon: 'fa-solid fa-heart' }
+    buttons: [
+      { action: 'roll', label: 'PUMPKINCOACH.HeartHelp.RollIt', icon: 'fa-solid fa-heart', default: true, callback: (_event, button) => String(button.form?.elements?.helper?.value ?? candidates[0].id) },
+      { action: 'cancel', label: 'PUMPKINCOACH.HeartHelp.Cancel', icon: 'fa-solid fa-xmark', callback: () => false }
+    ]
   })
-  return result ? candidates.find(a => a.id === result.helper) ?? null : null
+  return typeof id === 'string' ? candidates.find(a => a.id === id) ?? null : null
 }
 
 /** The click: pick, roll her d4 as its own card, spend it, and write the help onto the test card. */
@@ -94,7 +109,7 @@ export const addHeartDie = async message => {
     ui.notifications.warn('PUMPKINCOACH.HeartHelp.NoneLeft', { localize: true })
     return null
   }
-  const helper = await pickHelper(candidates, roller)
+  const helper = await askHelper(candidates, roller)
   if (!helper) return null
   const latest = testOf(game.messages.get(message.id))
   if (!latest || !helpedOutcome(latest).canHelp || !candidatesFor(latest).some(a => a.id === helper.id)) return null
@@ -149,6 +164,25 @@ const giveBack = async (helper, help, spent) => {
   if (game.messages.has(help.id)) await help.delete()
 }
 
+/**
+ * The damage of an attack a help has made a hit, rolled by the writer: the weapon's die kept on the card
+ * (rolls.mjs weaponAttack), with its thing's roll data while the thing is still there; null when the
+ * card keeps no die (an attack from before 2026-12-10) or the die cannot be rolled. A help never makes
+ * a critical hit: a natural 1 hits on its own.
+ */
+const helpDamage = async (message, data) => {
+  const formula = String(data?.weaponFormula ?? '')
+  if (!formula) return null
+  const uuid = message.getFlag(FLAG_SCOPE, 'roll')?.item
+  const item = uuid ? foundry.utils.fromUuidSync(uuid) : null
+  try {
+    return await new Roll(formula, item?.getRollData?.() ?? {}).evaluate()
+  } catch (err) {
+    console.error('Pumpkin Coach | the damage of a helped attack could not be rolled', err)
+    return null
+  }
+}
+
 /** Whether this client may put a test card up again and take the old one down. */
 const mayReplace = message => message.canUserModify(game.user, 'update') && message.canUserModify(game.user, 'delete')
 
@@ -198,7 +232,9 @@ const newestOf = id => {
  * stands is the newest line in the chat. The new card goes up first, so a failure leaves the old.
  * A help asked for a card this client has since posted again is judged on the newest one (Foundry
  * review #9: it was refused with its die spent). So one queue holds every card's helps: a help asked
- * for the old card and one asked for its new card are the same test's.
+ * for the old card and one asked for its new card are the same test's. An attack the help makes a
+ * hit gets its damage roll here, as its second roll, which is where the card and the GM's Apply read
+ * it (roll-cards.mjs attackAsRolled, damage.mjs damageOfCard).
  */
 const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => {
   const message = newestOf(messageId ?? '')
@@ -221,12 +257,15 @@ const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => 
   if (verdict.refusal) return verdict
   const helps = [...(card.data.helps ?? []), { actorId: helper.id, userId: user.id, name: helper.name, face: verdict.face, messageId: help.id }]
   const outcome = helpedOutcome({ ...card.data, helps })
-  const { flavor, flag } = await rollCard('virtue-test', { ...card.data, helps })
+  const attack = card.name === 'attack'
+  const damage = attack && outcome.success && !card.data.success ? await helpDamage(message, card.data) : null
+  const facts = attack ? helpedAttack(card.data, helps, damage) : { ...card.data, helps }
+  const { flavor, flag } = await rollCard(card.name, facts)
   const source = message.toObject()
   // Dice So Nice throws the dice of any roll message made unless told to skip it (its own flag): the
   // d20 was thrown when the test was rolled, and is not thrown again on every client (Foundry review #8).
   const flags = foundry.utils.mergeObject(source.flags ?? {}, {
-    [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered } },
+    [FLAG_SCOPE]: { card: flag, roll: { success: outcome.success, lowered: outcome.lowered, ...(damage ? { damage: damage.total } : {}) } },
     'dice-so-nice': { skip: true }
   }, { inplace: false })
   // The same author, speaker, roll and visibility; no sound, since nothing new was rolled. The sound
@@ -236,6 +275,7 @@ const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => 
   // keeps the test's own record, copied with it.
   const data = foundry.utils.deepClone(source)
   for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
+  if (damage) data.rolls = [...(data.rolls ?? []).slice(0, 1), JSON.stringify(damage.toJSON())]
   const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound: null, flavor, flags }, { pcUndo: true })
   if (!posted) return { refusal: 'notYours' }
   reposted.set(message.id, posted.id)

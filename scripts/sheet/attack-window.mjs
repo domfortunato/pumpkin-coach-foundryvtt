@@ -25,7 +25,7 @@ import { damageTargetGroups, targetValueOfToken } from './damage-rules.mjs'
 import { bindDamageList, targetNames, tokenFacts, unlightDamageList } from './damage-targets.mjs'
 import { ailmentHint, damageOn } from './damage.mjs'
 import { dialogBesideOf } from './host-window.mjs'
-import { dialogClasses } from './theme.mjs'
+import { DIALOG_WIDTH, dialogClasses } from './theme.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -174,7 +174,7 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
     window: { title: F('PUMPKINCOACH.Attack.Title', { name: actor.name }), icon: 'fa-solid fa-burst' },
     ...dialogBesideOf(from),
     classes: dialogClasses(actor, 'pc-attack-dialog'),
-    position: { width: 400 },
+    position: { width: DIALOG_WIDTH },
     content,
     rejectClose: false,
     render: (_event, dialog) => {
