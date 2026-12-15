@@ -352,7 +352,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Her Pluck (pluck.mjs; the user's ask, 2026-12-10), while the world plays with Pluck Points: its
       // steps, each off at its end (− at 0; + at 5, or at her ceiling while the GM has them locked).
       pluck: this.#pluckView(source, limited),
-      // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no armor
+      // The extra die of each row: hers by her Gift (locked), by Robes & Hats while she wears no other armor
       // (locked: the prepared system's, CharacterData), or by a grant (the toggle on the box).
       extra: extraRows(source, actor.system),
       // Spent dice kept track of (the track-dice setting): Rest and Picnic on the Virtues page.

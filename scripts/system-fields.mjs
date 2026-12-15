@@ -80,13 +80,15 @@ export const worn = i => !EQUIP_TOGGLE || Boolean(i?.system?.equipped)
 
 /**
  * Whether her things give her the extra Gift Die: a worn thing marked as giving one (Robes & Hats,
- * core page 55) while she wears no body armor, which takes the gift away; a shield is no armor worn.
+ * core page 55) while she wears no body armor but that thing itself: its own Armor never takes its own
+ * Gift Die away (the maintainer's ruling, 2026-12-15, of a crown of Armor 1), any other body armor does,
+ * a second such thing with Armor too. A shield is no armor worn. One die, however many things give it.
  * Pure: `items` are item data or Item documents.
  */
 export const giftDieFromItems = items => {
   const on = (items ?? []).filter(i => i?.type === ITEM_TYPES.gear && worn(i))
-  if (!on.some(i => i.system?.giftDie)) return false
-  return !on.some(isBodyArmor)
+  const armor = on.filter(isBodyArmor)
+  return on.some(g => g.system?.giftDie && armor.every(a => a === g))
 }
 export const TRAUMA = ['box1', 'box2', 'box3']
 

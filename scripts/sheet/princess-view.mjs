@@ -8,7 +8,7 @@ import { extraFromGift, hasExtra } from '../system-fields.mjs'
 
 /**
  * The extra die of each row (docs/design.md, The extra die): hers by her Gift (locked), by Robes &
- * Hats while she wears no armor (locked: `system`, the prepared data, CharacterData), or by a grant
+ * Hats while she wears no other armor (locked: `system`, the prepared data, CharacterData), or by a grant
  * (the toggle on the box). `source` is her stored data. Not drawn until granted: a "+" after the row
  * grants it (`give`). The Heart Dice's extra is her Gift's alone.
  */

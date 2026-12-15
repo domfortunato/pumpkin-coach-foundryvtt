@@ -70,7 +70,7 @@ change and the content policy, which every note here assumes ("see Content polic
     so a caster built before them, still the book's, gets them at the next Build; one the GM edited
     (a spell dropped on it counts) is kept, and gets them only if the GM deletes it and builds again.
   - **Robes & Hats count on them**, her rule: a thing that gives a Gift Die, carried while they wear
-    no body armor (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
+    no body armor but that thing (a shield is none), gives the extra box. `NpcData.prepareDerivedData` works it out
     as `extraDice.fromItem`, derived only, the place `hasExtra` reads hers, so one rule serves both.
     An NPC's Armor number is no body armor: only things with Armor count, as for her.
   - **The GM's grant of the extra die** (the maintainer's ruling, 2026-12-04, asked whether the GM
@@ -181,7 +181,7 @@ change and the content policy, which every note here assumes ("see Content polic
   let a spare armor in her bag stack, against the ruling that light and heavy are never worn
   together and she wields one shield. A Gift's own Armor applies
   while she carries no body armor (a shield counts toward it, as before); Robes & Hats give their
-  Gift Die while she carries no body armor (a shield does not stop it). The change log never sees an
+  Gift Die while she carries no body armor but theirs (a shield does not stop it; below). The change log never sees an
   equip change, since nothing can make one. NPCs are untouched (a plain Armor number). **All items
   are always equipped** (the maintainer's ruling later the same day, asked how a thing given or
   bought should land: "I am trying to make this simple"): no path sets or clears the tick for
@@ -813,7 +813,11 @@ change and the content policy, which every note here assumes ("see Content polic
   it with time spent meditating or the thing recharging. The tick a roll makes is `pcSilent` (the
   card says so); a tick by hand is logged.
   **Robes & Hats** are a thing ticked "Gives a Gift Die": worn (carried, while the equip toggle is
-  off) while she wears no body armor (a shield is none), it gives her the extra Gift Die (`giftDieFromItems`, worked out in
+  off) while she wears no body armor (a shield is none), it gives her the extra Gift Die. **A thing's own Armor never
+  takes its own Gift Die away** (the maintainer's ruling, 2026-12-15, asked of a crown of Armor 1 that gives one: it had
+  counted as the body armor that cancels it): any other body armor still does, a second such thing with Armor of its
+  own too, and the thing's Armor still counts as her body armor for her Armor. One die however many things give it
+  (`giftDieFromItems`, worked out in
   `CharacterData.prepareDerivedData` as `extraDice.fromItem`, so `hasExtra` must be given the prepared
   system, never `_source`; the extra box shows a lock with its own tip). **Pages are a list inside the
   thing** (`GearData.spells`, the maintainer's ruling, 2026-12-02), not Air Bladder's embedded spell

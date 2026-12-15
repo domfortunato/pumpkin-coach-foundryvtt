@@ -225,7 +225,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
 
   /**
    * Her Armor: her best body armor and best shield, of what she wears, or the value typed over it (system-fields.mjs
-   * armorFrom); the extra Gift Die her Robes & Hats give while she wears no armor (giftDieFromItems);
+   * armorFrom); the extra Gift Die her Robes & Hats give while she wears no armor but theirs (giftDieFromItems);
    * and her load against her RESOLVE (encumbrance.mjs), `load`, derived only.
    */
   prepareDerivedData () {
@@ -263,7 +263,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
   }
 
   /**
-   * The extra Gift Die their Robes & Hats give while they wear no body armor, her rule
+   * The extra Gift Die their Robes & Hats give while they wear no body armor but theirs, her rule
    * (giftDieFromItems): `extraDice.fromItem`, derived only, added beside the GM's stored grant as
    * CharacterData adds hers, so hasExtra reads both in one place.
    */
@@ -314,7 +314,7 @@ export class GearData extends foundry.abstract.TypeDataModel {
       // Magic (core pages 54-59). A grimoire casts its pages with her own Gift Dice; a thing with
       // Gift Dice of its own (a relic, an enchanted weapon) casts with those, ticked in `relicDice`
       // (the first system's field) and given back by its recharge, not by a Rest; Robes & Hats give
-      // her an extra Gift Die while she wears no armor. Pages are a list in the thing, not items of
+      // her an extra Gift Die while she wears no armor but their own. Pages are a list in the thing, not items of
       // their own: a thing in the Items sidebar cannot hold items, and a list travels whole.
       grimoire: bool(),
       giftDie: bool(),

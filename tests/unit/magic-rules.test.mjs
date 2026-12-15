@@ -178,6 +178,17 @@ describe('a thing that gives a Gift Die', () => {
     expect(giftDieFromItems([robe, { type: 'item', name: 'Padded Oven Mitt', system: { equipped: false, armor: 1 } }])).toBe(false)
   })
 
+  test("a thing's own Armor never takes its own Gift Die away; another's does", () => {
+    const crown = { type: 'item', name: 'Colander Crown', system: { giftDie: true, armor: 1 } }
+    const mitt = { type: 'item', name: 'Padded Oven Mitt', system: { armor: 1 } }
+    expect(giftDieFromItems([crown])).toBe(true)
+    expect(giftDieFromItems([crown, { type: 'item', name: 'Baking Tray Shield', system: { armor: 1 } }])).toBe(true)
+    expect(giftDieFromItems([crown, mitt])).toBe(false)
+    expect(giftDieFromItems([robe, crown])).toBe(true)
+    // Two with Armor of their own: each is the other's armor.
+    expect(giftDieFromItems([crown, { ...crown, name: 'Teapot Helm' }])).toBe(false)
+  })
+
   test('a shield is no armor worn', () => {
     expect(giftDieFromItems([robe, { type: 'item', name: 'Baking Tray Shield', system: { equipped: true, armor: 1 } }])).toBe(true)
   })

@@ -885,13 +885,21 @@ try {
       const shield = await until(() => rowOf(lid) && extraBox()) && giftKeys(a).join() === 'gift1,extraGift'
       const pan = await make(`Pan armor ${tag}`, { armor: 1 })
       const armored = await until(() => rowOf(pan) && !extraBox() && plus()) && giftKeys(a).join() === 'gift1' && a.system.extraDice?.fromItem === false
-      return { given, shield, armored }
+      // A thing's own Armor never takes its own Gift Die away (the maintainer's ruling, 2026-12-15): a crown of
+      // Armor 1 that gives one gives the extra die with the apron and the pan gone; a pan again takes it away.
+      await a.deleteEmbeddedDocuments('Item', [apron.id, pan.id])
+      const crown = await make(`Crown ${tag}`, { giftDie: true, armor: 1 })
+      const ownArmor = await until(() => rowOf(crown) && !rowOf(pan) && extraBox()?.closest('label')?.querySelector('.fa-lock')) && giftKeys(a).join() === 'gift1,extraGift' && a.system.extraDice?.fromItem === true
+      const pot = await make(`Pot armor ${tag}`, { armor: 1 })
+      const otherArmor = await until(() => rowOf(pot) && !extraBox() && plus()) && a.system.extraDice?.fromItem === false
+      return { given, shield, armored, ownArmor, otherArmor }
     } finally {
       const left = made.map(i => i.id).filter(x => a.items.has(x))
       if (left.length) await a.deleteEmbeddedDocuments('Item', left)
     }
   }, { id: cook.id, tag: PROBE_TAG, diceTrack: systemScript('sheet/dice-track.mjs') })
   p.check(apron.given && apron.shield && apron.armored, "an apron that gives a Gift Die gives them the extra die, with a lock and no toggle for the GM, while they wear no body armor: a shield keeps it, armor takes it away and the GM's plus returns", apron)
+  p.check(apron.ownArmor && apron.otherArmor, 'a crown of Armor 1 that gives a Gift Die gives it, its own Armor not taking it away; other armor still does', apron)
 
   // The GM's grant of the extra die (the maintainer's ruling, 2026-12-04: a GM-only "+" on their row, for
   // a fifth die by the GM's word; docs/design.md, Magic for anyone who is no Princess). The "+" after their
