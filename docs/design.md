@@ -3728,11 +3728,15 @@ installer can fetch them from the manifest URL in `system.json` (`.github/workfl
 builds both from the tag with `git archive`). Nothing of the book goes into a
 release (see Content policy). The zip carries what Foundry loads and the README, CHANGELOG and
 LICENSE: `.gitattributes` marks the working notes, tests and tooling `export-ignore`, so a
-`git archive` leaves them out; a workflow that zips by hand must leave out the same. The workflow
+`git archive` leaves them out; a workflow that zips by hand must leave out the same. Each of those
+patterns is anchored to the top (`/tools/`): an unanchored folder name matches that folder at any
+depth, and `tools/` took the game-icons gallery's `tools` category out of the archive (found
+2026-12-15, before any release carried the gallery). The workflow
 then refuses the tag when the zip holds a PDF, `reference/`, `tests/`, `tools/`, `node_modules/`,
 `.github/`, `CLAUDE.md`, `package*.json` or the vitest config, or `docs/`, `__pycache__/` or a `.pyc` (review #4), or lacks `system.json`, `LICENSE.txt`,
 the game-icons credits, the fonts' licences
-or the artist's licence. Each refusal is an explicit `exit 1` inside an `if`: bash `-e` ignores a
+or the artist's licence, or any tracked file of the shipped folders (`art`, `assets`, `fonts`,
+`lang`, `scripts`, `styles`, `templates`) but the `-row` portrait copies. Each refusal is an explicit `exit 1` inside an `if`: bash `-e` ignores a
 failing command negated with `!`, so a bare `! grep` let the step pass (review #3). It also refuses
 while the README still says the system is unreleased: reword "Status" and "Install" before the
 first tag; and (review #5) unless the README says "Version X.Y.Z is the latest release" and the

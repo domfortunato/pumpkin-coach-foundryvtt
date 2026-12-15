@@ -3,18 +3,20 @@
 *.webp binary
 *.jpg binary
 
-# Kept out of a release archive (git archive): working notes, tests and tooling.
-CLAUDE.md export-ignore
-tests/ export-ignore
-tools/ export-ignore
-package.json export-ignore
-package-lock.json export-ignore
-vitest.config.mjs export-ignore
-.gitattributes export-ignore
-.gitignore export-ignore
+# Kept out of a release archive (git archive): working notes, tests and tooling. Each is anchored
+# to the top with a leading slash: an unanchored folder name matches a folder of that name at any
+# depth, and `tools/` took the game-icons gallery's tools category out of the archive.
+/CLAUDE.md export-ignore
+/tests/ export-ignore
+/tools/ export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/vitest.config.mjs export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
 *.woff2 binary
 *.ttf binary
-.github/ export-ignore
-docs/ export-ignore
+/.github/ export-ignore
+/docs/ export-ignore
 # The foundryvtt.com page's copies of the README portraits (art/lydia-comer/CREDITS.md).
 art/lydia-comer/readme/*-row.webp export-ignore

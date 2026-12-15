@@ -78,6 +78,13 @@ jobs:
           for f in system.json LICENSE.txt art/lydia-comer/license.txt art/lydia-comer/CREDITS.md art/game-icons/LICENSE.txt art/game-icons/CREDITS.md fonts/body-OFL.txt fonts/display-OFL.txt fonts/CREDITS.md; do
             grep -qx "$f" files.txt || { echo "system.zip lacks $f"; exit 1; }
           done
+          # Every tracked file of the shipped folders is in it, but the foundryvtt.com page's
+          # portrait copies: a `.gitattributes` pattern that also matches a folder deeper down would
+          # leave that folder out (an unanchored `tools/` did, with the gallery's tools icons).
+          missing=$(git ls-files art assets fonts lang scripts styles templates | grep -v -E '^art/lydia-comer/readme/[^/]*-row\.webp$' | grep -v -x -F -f files.txt || true)
+          if [ -n "$missing" ]; then
+            echo "$missing"; echo "system.zip lacks the tracked files above"; exit 1
+          fi
       - name: The README no longer says there is no release
         run: |
           if grep -n -i -E 'not released yet|nothing has had a release' README.md; then
