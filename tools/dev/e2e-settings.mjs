@@ -54,8 +54,8 @@ try {
   p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
   p.check(!r.ungrouped.length, 'every world setting with a name is in a group or on the dashboard (the records, which have none, in no group)', r.ungrouped)
-  p.check(r.dashboard.length === 4 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
-    "players' creation, One-Shot Character Mode, the starting level and Players may shop are world settings in no submenu, set on the dashboard", r.dashboard)
+  p.check(r.dashboard.length === 5 && r.dashboard.every(d => !d.grouped && d.named && d.scope === 'world' && d.config === false),
+    "players' creation, One-Shot Character Mode, the starting level, the Fairy Godmother and Players may shop are world settings in no submenu, set on the dashboard", r.dashboard)
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)

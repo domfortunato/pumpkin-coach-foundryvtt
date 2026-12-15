@@ -172,11 +172,11 @@ try {
   const dead = await until(page, () => {
     const el = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page')
     const controls = [...(el?.querySelectorAll('button, select') ?? [])]
-    return (controls.length === 3 && controls.every(c => c.disabled) && el.querySelector('.pc-callout .fa-circle-info')) ? true : null
+    return (controls.length === 4 && controls.every(c => c.disabled) && el.querySelector('.pc-callout .fa-circle-info')) ? true : null
   }, null, { timeout: 10000 }).catch(() => null)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'chargen', true))
   const alive = await until(page, () => [...(document.querySelectorAll('#pumpkin-coach-dashboard .pc-chargen-page button, #pumpkin-coach-dashboard .pc-chargen-page select'))].every(c => !c.disabled) || null, null, { timeout: 10000 }).catch(() => null)
-  p.check(Boolean(dead && alive), 'with Create a Princess off, the three controls are off and the page says why; on again, they are live', { dead: Boolean(dead), alive: Boolean(alive) })
+  p.check(Boolean(dead && alive), 'with Create a Princess off, the four controls are off and the page says why; on again, they are live', { dead: Boolean(dead), alive: Boolean(alive) })
 
   /* ---- The GM's picks: the party's Gifts and godmothers are left out and refused ---- */
   const picks = await page.evaluate(async ({ tag, url, partyIds, folder }) => {
