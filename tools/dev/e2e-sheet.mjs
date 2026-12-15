@@ -1115,6 +1115,41 @@ try {
   await page.evaluate((id) => game.pumpkinCoach.chargen.setMode(game.actors.get(id), false), id)
   await until(page, (id) => !document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-roll`), id, { timeout: 8000 })
   await page.evaluate((was) => game.settings.set('pumpkin-coach', 'portrait-list', was), listWas)
+  // Anyone who is not a Princess has her portrait picker (the user's ask, 2026-12-15): a click on their picture
+  // opens it, with Lydia Comer's gallery and the icons, not core's file picker; a gallery portrait picked becomes
+  // their portrait, and its round token their token's picture.
+  const pickerNpc = await page.evaluate(async (tag) => (await foundry.documents.Actor.create({ name: `${tag} ladle npc`, type: 'npc' }))?.id ?? null, PROBE_TAG)
+  p.cleanup(() => page.evaluate((id) => game.actors.get(id)?.delete(), pickerNpc))
+  await page.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), pickerNpc)
+  const npcPicture = page.locator(`.pc-npc-sheet[id*="${pickerNpc}"] .pc-doc-img[data-action="editPortrait"]`).first()
+  await npcPicture.waitFor({ state: 'visible', timeout: scaled(8000) })
+  await npcPicture.click()
+  const npcPicker = await until(page, () => {
+    const d = document.querySelector('.pc-portrait-dialog')
+    if (!d) return null
+    return {
+      gallery: d.querySelectorAll('.pc-portrait-shipped .pc-portrait-choice').length,
+      icons: d.querySelectorAll('.pc-portrait-icons .pc-portrait-folder').length,
+      filePicker: [...foundry.applications.instances.values()].some(a => a instanceof foundry.applications.apps.FilePicker)
+    }
+  }, null, { timeout: 8000 })
+  p.check(npcPicker?.gallery >= 30 && npcPicker.icons > 0 && !npcPicker.filePicker,
+    "a non-Princess character's picture opens the portrait picker, with Lydia Comer's gallery and the icons, not core's file picker", npcPicker)
+  await page.locator('.pc-portrait-dialog .pc-portrait-shipped .pc-portrait-choice').nth(2).click()
+  const npcPicked = await until(page, (id) => {
+    const a = game.actors.get(id)
+    return a.img.includes('/art/lydia-comer/portraits/') && a.prototypeToken.texture.src === a.img.replace('/portraits/', '/tokens/')
+      ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() }
+      : null
+  }, pickerNpc, { timeout: 8000 })
+  p.check(Boolean(npcPicked), 'a gallery portrait picked for them becomes their portrait, and its round token their token\'s picture', npcPicked)
+  // Show to all, under both pictures, for the Game Master (portraits/show.mjs); the other users' side is dev:give's.
+  const showLinks = await page.evaluate(({ id, npc }) => ({
+    princess: Boolean(document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-col [data-action="showPortrait"]`)),
+    npc: Boolean(document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-doc-head [data-action="showPortrait"]`))
+  }), { id, npc: pickerNpc })
+  p.check(showLinks.princess && showLinks.npc, "the Game Master has Show to all under a Princess's portrait and under a non-Princess's picture", showLinks)
+  await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), pickerNpc)
   // Theme (in the foot) and Gift (on the Gifts page, in creation mode) are as wide as their longest
   // choice, never cut short: each measured where it shows.
   const measure = (name) => page.evaluate((name) => {

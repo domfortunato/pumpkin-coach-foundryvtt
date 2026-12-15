@@ -87,7 +87,8 @@ structure that would break on Foundry 15; the module repository is discontinued.
   their icons came back, and the other two stay out of the word lists. The portrait picker's gallery
   (the maintainer's ask, 2026-12-14) adds Base Knavery's selection, 2011 icons in 39 category folders
   restyled the same way by `tools/dev/import-game-icons.mjs` and listed in `manifest.json`, offered
-  for a Princess's portrait only, while the GM's setting is on; two more such words were allowed then
+  for a character's portrait (a Princess's, and since 2026-12-15 anyone else's), while the GM's
+  setting is on; two more such words were allowed then
   for its file names (an armor piece and one of the two creatures; a hash lets its word through
   anywhere in the repository), and stay out of the word lists too. A first cut used such silhouettes for the Purse's kinds and was rejected
   (`docs/design.md`); the icons are the characters' portraits, the pile's picture and the picker's
@@ -96,7 +97,8 @@ structure that would break on Foundry 15; the module repository is discontinued.
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
   `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above
   the GM's own folder with her name and the licence; a gallery portrait sets its paired token, and
-  the die rolls within the gallery. Non-commercial and share-alike: it is not under the MIT licence.
+  the die rolls within the gallery; a Princess made at random gets one of these alone, never the GM's
+  folder's (the user's ask, 2026-12-15). Non-commercial and share-alike: it is not under the MIT licence.
 - **The statement** (the maintainer's words, 2026-12-01), explicit in the README, `LICENSE.txt` and
   the welcome: no art or game text from Perils & Princesses is distributed with the system, other
   than the publisher's compatibility logo; Game Masters must provide their own purchased PDFs; the

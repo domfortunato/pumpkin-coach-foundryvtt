@@ -4,7 +4,11 @@
  * gallery, the Game Master's own folder (folder.mjs; the user's pick, 2026-12-01). A dialog beside
  * the sheet: the loose pictures, a tile per subfolder opening its pictures, the GM's Refresh, a
  * picture's address, and core's file picker for a user who may browse files. A click picks and
- * closes. And the die on the portrait: a picture from the same subfolder, at random.
+ * closes. And the die on the portrait: a picture from the same subfolder of the GM's, at random, else one of
+ * the system's gallery, which alone gives a Princess made at random hers (the user's ask, 2026-12-15).
+ *
+ * It is every character's: a Princess's, and since 2026-12-15 (the user's ask) anyone else's on the plain
+ * sheet (npc-sheet.mjs), who has no die and no party to share pictures with.
  *
  * At its foot, the game-icons gallery (icons.mjs; the maintainer's pick of mock-ups, 2026-12-14): a tile per category
  * that opens its icons, as the folder's subfolders do, while the Game Master's setting is on.
@@ -14,11 +18,11 @@
  * to, and skipped by the die. Her own current portrait stays hers. `taken` is that Map, or null.
  */
 import { SYSTEM_PATH } from '../constants.mjs'
-import { ART_URL, galleryPool, galleryPortraits } from './gallery.mjs'
+import { ART_URL, diePool, galleryPortraits } from './gallery.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { mayScan, portraitFolder, portraitPaths, refreshPortraits } from './folder.mjs'
 import { ICONS_URL, iconCategories } from './icons.mjs'
-import { clientPathPrefix, foldersOf, heldPicture, pickFrom, pictureName, poolFor, withCurrent } from './paths.mjs'
+import { clientPathPrefix, foldersOf, heldPicture, pickFrom, pictureName, withCurrent } from './paths.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { takenBadge } from '../sheet/taken-badge.mjs'
 
@@ -205,10 +209,8 @@ export const portraitStrip = (current, taken = null) => {
 export const portraitHolder = (taken, src, current) => holderOf(taken, src, current)
 
 /**
- * The die on the portrait: another of the system's gallery, or of the current picture's subfolder of
- * the GM's folder (else the folder), none another Princess of the party has while any other is left.
+ * The die on the portrait, and a Princess made at random (`current` null): another of the current picture's
+ * subfolder while it is one of the GM's folder, else one of the system's gallery (gallery.mjs diePool), none
+ * another Princess of the party has while any other is left.
  */
-export const randomPortrait = (current, taken = null) => {
-  const own = portraitPaths()
-  return pickFrom(galleryPool(current, SYSTEM_PATH, own.length > 0) ?? poolFor(current, own), current, Math.random, taken)
-}
+export const randomPortrait = (current, taken = null) => pickFrom(diePool(current, SYSTEM_PATH, portraitPaths()), current, Math.random, taken)

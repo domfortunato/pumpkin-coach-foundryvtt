@@ -59,6 +59,7 @@ import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitHolder, portraitStrip, randomPortrait, warnPortraitTaken } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
+import { mayShowPortrait, showPortrait } from '../portraits/show.mjs'
 import { plural } from '../i18n.mjs'
 import { themeOf } from './theme.mjs'
 import { extraRows, giftTitle, loadNote, talentsLine } from './princess-view.mjs'
@@ -145,6 +146,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editPortrait: editable(PrincessSheet.#onEditPortrait),
       rollPortrait: editable(PrincessSheet.#onRollPortrait),
       stripPortrait: editable(PrincessSheet.#onStripPortrait),
+      // Show to all under the portrait (portraits/show.mjs): a Game Master's, or her owner's, whatever the sheet's lock.
+      showPortrait: PrincessSheet.#onShowPortrait,
       print: PrincessSheet.#onPrint,
       toggleChargen: PrincessSheet.#onToggleChargen,
       chargenRoll: PrincessSheet.#onChargenRoll,
@@ -306,6 +309,8 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // The Creation page's strip of portraits (the maintainer's ask, 2026-12-04): the gallery, then
       // the GM's folder's loose pictures; the current one ringed, and in One-Shot Character Mode those another party Princess has greyed.
       portraitStrip: creating && this.isEditable ? portraitStrip(actor.img, this.#takenPortraits()) : null,
+      // Show to all under her portrait: the Game Master, or her owner (portraits/show.mjs).
+      canShowPortrait: mayShowPortrait(actor),
       levelup: leveling ? levelView(actor) : null,
       // Only a Game Master sets her level: 1 to 4, and the level she stands at when it is above that.
       levelOptions: levelChoices(level),
@@ -902,6 +907,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     event.stopPropagation()
     const src = randomPortrait(this.actor.img, this.#takenPortraits())
     if (src) await this.#setPortrait(src)
+  }
+
+  /** Show to all: her portrait on every other user's screen (portraits/show.mjs). */
+  static #onShowPortrait (event) {
+    event.preventDefault()
+    return showPortrait(this.actor)
   }
 
   /** Set the portrait and the token's picture together (portraits/set-portrait.mjs, Air Bladder's _setPortrait). */

@@ -22,6 +22,9 @@ import { takesPages } from './magic-rules.mjs'
 import { magicRow, ownerDiceMarks } from './item-rows.mjs'
 import { ROMAN, diceCount } from './print-layout.mjs'
 import { curseRoll, curseShare, editable, itemCast, itemCreateOf, itemDelete, itemEdit, itemInto, itemPost, itemRecharge, itemRoll, openImport, rollD20, rowItem } from './sheet-actions.mjs'
+import { pickPortrait } from '../portraits/picker.mjs'
+import { setPortrait } from '../portraits/set-portrait.mjs'
+import { mayShowPortrait, showPortrait } from '../portraits/show.mjs'
 
 const { ActorSheetV2 } = foundry.applications.sheets
 const L = k => game.i18n.localize(k)
@@ -53,6 +56,8 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
       curseRoll: editable(curseRoll),
       curseShare: editable(curseShare),
       extraToggle: editable(NpcSheet.#onExtraToggle),
+      editPortrait: editable(NpcSheet.#onEditPortrait),
+      showPortrait: NpcSheet.#onShowPortrait,
       openImport
     }
   }
@@ -140,6 +145,8 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
       source,
       editable: this.isEditable,
       limited: !actor.testUserPermission(game.user, 'OBSERVER'),
+      // Show to all under their picture: a Game Master, or their owner (portraits/show.mjs).
+      canShowPortrait: mayShowPortrait(actor),
       ailments: AILMENTS.map(key => ({ key, label: L(`PUMPKINCOACH.Sheet.Ailment.${key}`), checked: Boolean(source.ailments[key]) })),
       curses: cursesView(actor, { editable: this.isEditable, npc: true }),
       magic: this.#magicView(source, keys),
@@ -225,6 +232,22 @@ export class NpcSheet extends PlainSheetMixin(ActorSheetV2) {
 
   static #onRollSave () {
     return saveTest(this.actor, { from: this })
+  }
+
+  /** Show to all: their portrait on every other user's screen (portraits/show.mjs). */
+  static #onShowPortrait (event) {
+    event.preventDefault()
+    return showPortrait(this.actor)
+  }
+
+  /**
+   * The picture opens the Princess's portrait picker (the user's ask, 2026-12-15; portraits/picker.mjs): Lydia
+   * Comer's gallery, the GM's folder, the game-icons, an address and Browse. A pick sets their token's picture
+   * too, as hers does (set-portrait.mjs). No party shares their pictures, so nothing is taken.
+   */
+  static #onEditPortrait (event) {
+    event.preventDefault()
+    return pickPortrait({ current: this.actor.img, from: this, onPick: src => setPortrait(this.actor, src) })
   }
 
   /**

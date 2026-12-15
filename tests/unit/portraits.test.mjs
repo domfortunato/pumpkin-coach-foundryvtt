@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { GALLERY, galleryPool, galleryPortraits, galleryToken } from '../../scripts/portraits/gallery.mjs'
+import { GALLERY, diePool, galleryPortraits, galleryToken } from '../../scripts/portraits/gallery.mjs'
 import { clientPathPrefix, folderLabel, foldersOf, heldPicture, isDefaultPicture, pickFrom, pictureName, poolFor, stripScroll, withCurrent } from '../../scripts/portraits/paths.mjs'
 
 const enc = s => encodeURI(s)
@@ -92,11 +92,23 @@ describe('the gallery that comes with the system', () => {
     expect(galleryToken('worlds/soup/ladle.webp', base)).toBeNull()
   })
 
-  test('the die rolls the gallery from a gallery portrait or with no folder of the GM, else leaves it to the folder', () => {
+  test("the die rolls a GM's picture's own subfolder, and the gallery from anything else: a Princess made at random too", () => {
     const all = galleryPortraits(base)
-    expect(galleryPool(all[3], base, true)).toEqual(all)
-    expect(galleryPool('worlds/soup/ladle.webp', base, false)).toEqual(all)
-    expect(galleryPool('worlds/soup/ladle.webp', base, true)).toBeNull()
+    const own = ['kitchen/spoons/ladle.webp', 'kitchen/spoons/whisk.webp', 'kitchen/pots/kettle.webp']
+    expect(diePool('kitchen/spoons/ladle.webp', base, own)).toEqual(['kitchen/spoons/ladle.webp', 'kitchen/spoons/whisk.webp'])
+    // Made at random (no picture yet), the default picture, a gallery portrait, an icon or an address: the
+    // gallery, even with pictures in the GM's folder.
+    for (const current of [null, 'icons/svg/mystery-man.svg', all[3], 'systems/pumpkin-coach/art/game-icons/food/pear.svg', 'https://example.com/spoon.png']) {
+      expect(diePool(current, base, own)).toEqual(all)
+    }
+    expect(diePool(null, base, [])).toEqual(all)
+    expect(diePool('kitchen/pots/kettle.webp', base, undefined)).toEqual(all)
+  })
+
+  test('a Princess made at random skips the pictures the party has while any other is left', () => {
+    const all = galleryPortraits(base)
+    const taken = new Set(all.slice(1))
+    expect(pickFrom(diePool(null, base, ['kitchen/spoons/ladle.webp']), null, () => 0.99, taken)).toBe(all[0])
   })
 })
 

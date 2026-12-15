@@ -1,8 +1,9 @@
 /* global game */
 /**
- * Setting a Princess's portrait, shared by the sheet, its Creation page and the generator (Air
- * Bladder's _setPortrait, moved out of the sheet 2026-12-04). And a portrait for a Princess made at
- * random (the maintainer's ask, 2026-12-04): the system's gallery, or the GM's folder, picks one.
+ * Setting a character's portrait, shared by the Princess sheet, its Creation page, the generator and the
+ * plain sheet of anyone else (Air Bladder's _setPortrait, moved out of the sheet 2026-12-04). And a portrait
+ * for a Princess made at random (the maintainer's ask, 2026-12-04): one of the system's gallery, never the
+ * GM's folder (the user's ask, 2026-12-15).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
 import { galleryToken } from './gallery.mjs'

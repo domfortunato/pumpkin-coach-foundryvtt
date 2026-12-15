@@ -210,6 +210,35 @@
 .pc-sheet .pc-portrait-buttons { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
 .pc-sheet .pc-portrait-btn { --button-size: 26px; width: 26px; height: 26px; min-height: 26px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 13px; box-shadow: none; opacity: 0.85; cursor: pointer; }
 .pc-sheet .pc-portrait-btn:hover, .pc-sheet .pc-portrait-btn:focus-visible { opacity: 1; background: #000; color: #fff; outline: none; }
+/* Show to all under the portrait (portraits/show.mjs; Base Knavery's link, pick A of mock-ups, 2026-12-15):
+   small and muted words with an eye, centred under the picture, glowing under the pointer. A button, reset to text
+   (the plain sheets' rule for every button in a themed window would frame it). */
+.pc-sheet .pc-portrait-show, .pc-themed.application > .window-content .pc-portrait-show {
+  --button-size: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pc-ink-soft);
+  font-family: var(--pc-body);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-sheet .pc-portrait-show i, .pc-themed.application > .window-content .pc-portrait-show i { margin: 0; font-size: 11px; }
+.pc-sheet .pc-portrait-show:hover, .pc-sheet .pc-portrait-show:focus-visible,
+.pc-themed.application > .window-content .pc-portrait-show:hover, .pc-themed.application > .window-content .pc-portrait-show:focus-visible { background: none; box-shadow: none; outline: none; color: var(--pc-ink); text-shadow: var(--pc-glow); }
 /* Her Gift under the portrait, glowing in the theme's colour, brighter under the pointer; it opens the
    Gifts page (the user's ask, 2026-12-01): the word Gift small above it, the name at 22px over two
    lines when it needs them (28px until layout A' narrowed the portrait, 2026-12-04). */
@@ -1333,6 +1362,9 @@
 .pc-doc .pc-doc-head { display: flex; align-items: center; gap: 10px; }
 .pc-doc .pc-doc-img { flex: 0 0 64px; width: 64px; height: 64px; border: 2px solid var(--pc-accent); border-radius: 8px; object-fit: cover; background: var(--pc-soft); }
 .pc-doc .pc-doc-img[data-action] { cursor: pointer; }
+/* The plain sheet's picture with Show to all under it, a little smaller than on her sheet (pick A). */
+.pc-doc .pc-doc-portrait { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 3px; }
+.pc-themed.application > .window-content .pc-doc-portrait .pc-portrait-show { font-size: 11px; }
 .pc-doc input.pc-doc-name { flex: 1 1 auto; height: 44px; border: none; border-bottom: 2px solid var(--pc-accent); border-radius: 0; background: transparent; color: var(--pc-ink); font-family: var(--pc-display); font-size: 30px; font-weight: 600; }
 .pc-doc .pc-doc-d20 { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font-size: 24px; }
 .pc-doc .pc-doc-d20 i { margin: 0; }

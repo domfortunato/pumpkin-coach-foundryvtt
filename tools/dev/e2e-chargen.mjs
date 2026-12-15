@@ -685,6 +685,11 @@ try {
     return { opened: true, set: Boolean(set) }
   })
   p.check(genPick?.opened && genPick.set, "the generator's list icon opens the Gift picker, and the Gift chosen is set in its select", genPick)
+  // A Princess made at random gets one of Lydia Comer's portraits only (the user's ask, 2026-12-15): the GM's
+  // folder is given pictures for her rolls (its cached list, put back after), which she must never get.
+  const gmFolder = await page.evaluate(() => game.settings.get('pumpkin-coach', 'portrait-folder'))
+  const gmPictures = ['spoons/ladle.webp', 'spoons/whisk.webp', 'pots/kettle.webp'].map(n => `${gmFolder}/${n}`)
+  const listWas = await forceSetting(p, page, 'portrait-list', gmPictures)
   // Core's Create Actor, type Princess, named as core names her: she is asked how to be made, and Randomly
   // Generate rolls every step, her name included (a default name is no name).
   const coreMade = await page.evaluate(async () => {
@@ -707,6 +712,24 @@ try {
     return a && a.img && !a.img.startsWith('icons/svg/') && a.prototypeToken.texture.src && !a.prototypeToken.texture.src.startsWith('icons/svg/') ? { img: a.img.split('/').pop(), token: a.prototypeToken.texture.src.split('/').pop() } : null
   }, coreMade?.id, { timeout: 10000 })
   p.check(Boolean(corePortrait), 'Randomly Generate picks her a portrait and its token', corePortrait)
+  const lydia = await page.evaluate((id) => game.actors.get(id)?.img ?? '', coreMade?.id)
+  p.check(lydia.startsWith('systems/pumpkin-coach/art/lydia-comer/portraits/'), "with pictures in the GM's folder, Randomly Generate still gives her one of Lydia Comer's portraits", lydia)
+  // The die shares the rule: from no picture, the default or one of Lydia's, her gallery; from one of the GM's,
+  // that picture's own subfolder.
+  const die = await page.evaluate(async ({ picker, own }) => {
+    const { randomPortrait } = await import(picker)
+    const draws = from => Array.from({ length: 40 }, () => randomPortrait(from))
+    const gallery = src => src?.startsWith('systems/pumpkin-coach/art/lydia-comer/portraits/')
+    return {
+      none: draws(null).every(gallery),
+      blank: draws('icons/svg/mystery-man.svg').every(gallery),
+      lydia: draws('systems/pumpkin-coach/art/lydia-comer/portraits/Femme05.webp').every(gallery),
+      own: [...new Set(draws(own[0]))]
+    }
+  }, { picker: systemScript('portraits/picker.mjs'), own: gmPictures })
+  p.check(die.none && die.blank && die.lydia && JSON.stringify(die.own) === JSON.stringify([gmPictures[1]]),
+    "the die rolls Lydia Comer's portraits from no picture, the default or one of hers, and from one of the GM's another of its own subfolder", die)
+  await page.evaluate((was) => game.settings.set('pumpkin-coach', 'portrait-list', was), listWas)
   // The Creation page's strip shows her picture: one from outside it (the system's pile picture, as one
   // picked from a subfolder or by Browse would be) comes first, selected; one far along the strip is
   // scrolled into view.

@@ -5,8 +5,9 @@
 // other player's Accept, clicked on the card, moves it (one more on the receiver, as given; one fewer
 // on the giver; the card settled). A second offer is declined and a third taken back, both leaving the
 // giver's things as they were. A card the receiver crafts for the giver's item, which its author does
-// not own, gets no Accept, even for the GM. Item names are never printed.
-import { systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
+// not own, gets no Accept, even for the GM. Item names are never printed. Then Show to all between the
+// three clients (portraits/show.mjs).
+import { PROBE_TAG, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
 
 const p = probe('dev:give', { watchdogMs: 360000 })
 try {
@@ -106,6 +107,66 @@ try {
     p.check(gmAccept === 0 && takerAccept === 0, 'a card crafted for an item its author does not own gets no Accept, even for the GM', { gm: gmAccept, taker: takerAccept })
   } else {
     p.check(false, 'a crafted card could be posted to test the refusal')
+  }
+
+  // Show to all (portraits/show.mjs; Base Knavery's, the user's ask, 2026-12-15): a player shows her own Princess's
+  // portrait; it opens on the other player's screen and the Game Master's, named for those who can see her sheet,
+  // and once however often it is shown. A player has no link on a Princess not theirs, and a show they forge is
+  // refused. The Game Master's show of a character the players cannot see opens without its name.
+  const showJs = systemScript('portraits/show.mjs')
+  const shown = (pg, src) => pg.evaluate((src) => [...foundry.applications.instances.values()]
+    .filter(a => a instanceof foundry.applications.apps.ImagePopout && a.options.src === src && a.state >= 0).map(a => a.title), src)
+  const giverImg = await gm.evaluate((id) => game.actors.get(id).img, giverId)
+  const giverName = await gm.evaluate((id) => game.actors.get(id).name, giverId)
+  await giver.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), giverId)
+  await giver.locator(`.pc-sheet[id*="${giverId}"] nav [data-tab="virtues"]`).first().click()
+  const showLink = giver.locator(`.pc-sheet[id*="${giverId}"] .pc-portrait-col [data-action="showPortrait"]`).first()
+  await showLink.waitFor({ state: 'visible', timeout: scaled(10000) })
+  await showLink.click()
+  const onTaker = await until(taker, (src) => {
+    const a = [...foundry.applications.instances.values()].find(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered)
+    return a ? { title: a.title } : null
+  }, giverImg, { timeout: 15000 })
+  const onGm = await until(gm, (src) => [...foundry.applications.instances.values()].some(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered) || null, giverImg, { timeout: 15000 })
+  const onGiver = await shown(giver, giverImg)
+  p.check(onTaker?.title === giverName && Boolean(onGm) && onGiver.length === 0,
+    "a player's Show to all opens her Princess's portrait, named, on the other player's screen and the Game Master's, not on her own", { taker: onTaker, gm: Boolean(onGm), giver: onGiver.length })
+  await showLink.click()
+  await taker.waitForTimeout(scaled(2000))
+  const again = await shown(taker, giverImg)
+  p.check(again.length === 1, 'shown again, it opens no second window', { windows: again.length })
+  await giver.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), giverId)
+  // The other player sees her sheet (Limited) with no link.
+  await taker.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), giverId)
+  const takerLink = await until(taker, (id) => {
+    const sheet = document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-col`)
+    return sheet ? { link: Boolean(sheet.querySelector('[data-action="showPortrait"]')) } : null
+  }, giverId, { timeout: 10000 })
+  p.check(takerLink && !takerLink.link, 'a player has no Show to all on a Princess not theirs', takerLink)
+  await taker.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), giverId)
+  // A character the players cannot see: a show the taker forges for it is refused by the Game Master's client;
+  // the Game Master's own show opens it on the taker's screen without its name.
+  const hidden = await gm.evaluate(async ({ tag, avoid }) => {
+    const img = ['Knight05', 'Knight06', 'NB02'].map(s => `systems/pumpkin-coach/art/lydia-comer/portraits/${s}.webp`).find(s => s !== avoid)
+    const a = await foundry.documents.Actor.create({ name: `${tag} pantry guard`, type: 'npc', img, ownership: { default: 0 } })
+    return { id: a.id, uuid: a.uuid, img }
+  }, { tag: PROBE_TAG, avoid: giverImg })
+  p.cleanup(() => gm.evaluate((id) => game.actors.get(id)?.delete(), hidden.id))
+  const forged = await taker.evaluate(async ({ uuid, img }) => {
+    const gmUser = game.users.find(u => u.isGM && u.active)
+    try { return await gmUser.query('pumpkin-coach.showPortrait', { uuid, img, name: 'forged' }, { timeout: 10000 }) } catch (err) { return `threw: ${err.message}` }
+  }, hidden)
+  await gm.waitForTimeout(scaled(1000))
+  const forgedOnGm = await shown(gm, hidden.img)
+  p.check(forged === false && forgedOnGm.length === 0, "a player's forged show of a character not theirs is refused", { answer: forged, gm: forgedOnGm.length })
+  await gm.evaluate(async ({ showJs, id }) => (await import(showJs)).showPortrait(game.actors.get(id)), { showJs, id: hidden.id })
+  const nameless = await until(taker, (src) => {
+    const a = [...foundry.applications.instances.values()].find(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered)
+    return a ? { title: a.title } : null
+  }, hidden.img, { timeout: 15000 })
+  p.check(nameless?.title === '', "the Game Master's show of a character the player cannot see opens without its name", nameless)
+  for (const pg of [gm, giver, taker]) {
+    await pg.evaluate(() => Promise.all([...foundry.applications.instances.values()].filter(a => a instanceof foundry.applications.apps.ImagePopout).map(a => a.close({ animate: false }))))
   }
 } catch (err) {
   await p.threw(err)

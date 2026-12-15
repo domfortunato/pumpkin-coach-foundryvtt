@@ -3,6 +3,8 @@
  * CREDITS.md), the portrait picker's default gallery. Each drawing is a square portrait and the
  * round token cut from it, paired by file name, so picking a portrait sets its token. Pure.
  */
+import { poolFor } from './paths.mjs'
+
 export const GALLERY_DIR = 'art/lydia-comer'
 /** The artist's own page, for the credit beside her drawings. */
 export const ART_URL = 'https://linktr.ee/lydiadidmyink'
@@ -28,10 +30,9 @@ export const galleryToken = (src, base) => {
 }
 
 /**
- * The pool the die on the portrait rolls from: the gallery while the current picture is one of its
- * own or the GM's folder is empty; else null, and the GM's folder decides (paths.mjs poolFor).
+ * The pool the die on the portrait rolls from (the user's asks, 2026-12-15): while the current picture is
+ * one of the GM's folder `own`, that picture's own subfolder (paths.mjs poolFor); else the gallery: so a
+ * Princess made at random (no picture yet) always gets one of these drawings, as does one with the default
+ * picture, a gallery portrait, an icon or an address.
  */
-export const galleryPool = (current, base, hasOwn) => {
-  const all = galleryPortraits(base)
-  return all.includes(current) || !hasOwn ? all : null
-}
+export const diePool = (current, base, own) => (current && own?.includes(current) ? poolFor(current, own) : galleryPortraits(base))

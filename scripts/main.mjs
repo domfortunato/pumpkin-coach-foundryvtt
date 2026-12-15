@@ -11,6 +11,7 @@ import { noticeStaleRich, worldTable, worldTableByKey } from './rulebook/world-t
 import { worldCharacters } from './rulebook/world-actors.mjs'
 import { worldItems } from './rulebook/world-items.mjs'
 import { registerShowPageQuery, showRulebookPage, upgradeRulebookShown, worldRulebook } from './rulebook/world-journal.mjs'
+import { registerPortraitShow } from './portraits/show.mjs'
 import { registerRulebookSheet } from './rulebook/rulebook-sheet.mjs'
 import { applyField, changeGift, pickField, recordOf, rollRest, setMode } from './sheet/chargen-mode.mjs'
 import { PrincessSheet } from './sheet/princess-sheet.mjs'
@@ -170,6 +171,8 @@ Hooks.once('init', () => {
   // The Game Master's dashboard (dashboard/): the query that shows a table on a player's screen.
   registerShowQuery()
   registerShowPageQuery()
+  // Show to all: the query that opens a character's portrait on another user's screen (portraits/show.mjs).
+  registerPortraitShow()
   registerDashboard()
   // The welcome's status marks follow the core book's path and the built tables (welcome/welcome-app.mjs).
   registerWelcome()

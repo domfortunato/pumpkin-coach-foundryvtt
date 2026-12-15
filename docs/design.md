@@ -1125,13 +1125,18 @@ change and the content policy, which every note here assumes ("see Content polic
   not browse files still sees the pictures; the picker, a dialog beside the sheet with the loose
   pictures, a tile per subfolder, a picture's address and core's file picker for a user allowed
   to browse; the portrait's click and Air Bladder's list button open it, and its die (shown only in
-  creation mode, below) rolls one from the current picture's own subfolder. A pick sets the
+  creation mode, below) rolls one from the current picture's own subfolder of the GM's folder, and
+  one of Lydia Comer's gallery from any other picture (the user's answer, 2026-12-15). A pick sets the
   prototype token's picture too, and her placed tokens still wearing the old one (Air Bladder's
   `_setPortrait`; the GM's pictures are their own tokens). Not ported: Air Bladder's reserved
   category folders. **Portraits in creation** (the maintainer's ask, 2026-12-04;
   `portraits/set-portrait.mjs`, shared by the sheet, its Creation page and the generator): a Princess
   made at random (the generator, `createPrincess`, and Randomly Generate, `rollRest`) gets a portrait
-  from the die's pool while hers is still Foundry's default; the Creation page starts with a strip of
+  while hers is still Foundry's default, **from Lydia Comer's gallery alone** (the user's ask,
+  2026-12-15: "randomly generated princesss should only draw random portraits from the lydia comer
+  folder"; it had been the die's pool, which was the GM's folder once that held any picture). The die
+  and the generator share one rule (`diePool`, gallery.mjs): the current picture's subfolder while it is
+  one of the GM's, else the gallery, and a Princess made at random has no picture yet. The Creation page starts with a strip of
   thumbnails, the gallery then the GM's folder's loose pictures (`portraitStrip`), a click setting
   it, and More… opening the picker; **the die on the portrait shows only in creation mode**. **The
   strip shows her picture** (the maintainer's ask, 2026-12-04: one picked from a subfolder, by
@@ -1169,10 +1174,10 @@ change and the content policy, which every note here assumes ("see Content polic
     Back, naming the category, returns. The drill is the GM's subfolders' (`wireDrill`, picker.mjs),
     and an icon is a picture like any other: her token wears it too, and in One-Shot Character
     Mode one another Princess has is taken. The categories' names are in the language file
-    (`Portrait.IconFolder`), Base Knavery's words. Only the Princess sheet's picker offers them
-    (the NPC, item and pile sheets keep core's file picker), and **the die never rolls an icon**
-    (its pool is the gallery or the GM's folder; Base Knavery's die skips its icons too), nor does
-    the Creation page's strip offer them.
+    (`Portrait.IconFolder`), Base Knavery's words. The picker offers them to a Princess and, since
+    2026-12-15, to anyone else on the plain sheet (below; the item and pile sheets keep core's file
+    picker), and **the die never rolls an icon** (its pool is the gallery or the GM's folder; Base
+    Knavery's die skips its icons too), nor does the Creation page's strip offer them.
   - **A switch** (pick yes): `portrait-icons`, a world setting in the Character Creation window
     beside the portrait folder, on by default (Base Knavery's gallery switches); off, no one sees
     the section.
@@ -1182,6 +1187,35 @@ change and the content policy, which every note here assumes ("see Content polic
     in a Goth window gives it the tile: the picker, a portrait on the sheet, a card. The files stay
     as they are, so a token on the map is unchanged. Drawing them light (G3) was passed over: it
     changes their colour, which the ask kept.
+- **Anyone who is not a Princess has her portrait picker** (the user's ask, 2026-12-15: "the same
+  portrait picker that princesses use - with the addition of game-icons.net"). The plain sheet's
+  picture (`npc-sheet.mjs`, `editPortrait`) opens `pickPortrait`, the whole of it: Lydia Comer's
+  gallery, the GM's folder, the game-icons, an address and Browse. A pick goes through `setPortrait`,
+  so the prototype token follows (a gallery portrait's round token, any other picture as itself), and
+  a token's own sheet changes that token alone. The click alone opens it (the user's pick: no list
+  button in its corner, as the 64px picture has no room), and it has no die. Nothing is taken: the
+  One-Shot party's pictures bind Princesses only. The item and pile sheets keep core's file picker:
+  they are no characters.
+- **Show to all** (the user's ask, 2026-12-15: Base Knavery's, "check the base-knavery project for
+  details"; its words since 2026-12-12, an eye and "Show to all" under every sheet's portrait;
+  `portraits/show.mjs`, ported whole from its `art.js` `showPortrait`). Under a Princess's portrait and
+  under anyone else's picture, for the Game Master on any sheet and an owner on theirs (the user's
+  answer: as Base Knavery), never while the picture is core's blank one (`mayShowPortrait`). **Its
+  place** (picks A and A of mock-ups on the real sheets, over B under her Gift and C a framed
+  button, and over an eye alone or a button under the 64px picture): Base Knavery's small muted
+  words with an eye, centred right under her portrait, above her Gift, and under the plain sheet's
+  picture a size smaller (`.pc-doc-portrait`); a button reset to text, glowing under the pointer,
+  live on a locked sheet (`data-always-live`). A click
+  opens the portrait on every other user's screen in core's `ImagePopout` and tells the one who clicked
+  it was shown. Each client checks the asker: a player's show counts only for a character they own, and
+  shows that character's own picture, never a path from the message; a Game Master's falls back to the
+  path sent when the character is not found there. The name is the window's title only for one who
+  may see the sheet (Limited), and a picture shown again brings its window forward, no second one.
+  **Over a user query, not Base Knavery's socket, on purpose**: the system has no socket, its other
+  shows (a table, a Rulebook page) are user queries, the server says who asked, and core's own
+  `shareImage` relay drops a plain Player's (Base Knavery's reason for its own channel). Players hold
+  core's Query Users by default; one whose role lacks it is told so (`Portrait.NoQuery`), as giving is.
+  It keeps `system.json` as it was.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page leaves them out (the user's ruling, 2026-12-08).
@@ -2958,7 +2992,7 @@ The module writes the field the template names; if upstream fixes the labels the
 ## The Princess sheet (2026-11-30)
 
 `PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2)`, 700×860, resizable, `submitOnChange`.
-The head, shown with the Virtues page, holds the portrait (core's `editImage`), name, level and
+The head, shown with the Virtues page, holds the portrait (the portrait picker), name, level and
 pronouns, then her appearance; the foot of every page the theme (`princessTheme`: default, candy, dragon, market, as a
 `data-theme` on the sheet with one accent variable each, labelled Pink, Purple, Green and Gold, the
 user's words, 2026-12-02: no adjectives; Market gold was dropped the same day and brought back,

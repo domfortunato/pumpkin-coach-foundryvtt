@@ -28,6 +28,8 @@
       </span>
       {{/if}}
     </div>
+    {{!-- Show to all (portraits/show.mjs; Base Knavery's, pick A of mock-ups): the Game Master's, or her owner's. --}}
+    {{#if canShowPortrait}}<button type="button" class="pc-portrait-show" data-action="showPortrait" data-always-live data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.ShowAllTip'}}"><i class="fa-solid fa-eye" inert></i> {{localize "PUMPKINCOACH.Portrait.ShowAll"}}</button>{{/if}}
     {{#unless limited}}
     <button type="button" class="pc-gift-chip" data-action="openGifts" data-always-live data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.GiftChipTip'}}"><span class="pc-colhead pc-gift-chip-label">{{localize "PUMPKINCOACH.Sheet.Gift"}}</span><span class="pc-gift-chip-name">{{#if giftTitle}}{{giftTitle}}{{else}}{{localize "PUMPKINCOACH.Sheet.NoGift"}}{{/if}}</span></button>
     {{/unless}}

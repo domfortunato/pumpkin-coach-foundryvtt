@@ -6,8 +6,12 @@
 
 - A Fairy Godmother choice on the dashboard's CharGen page: the book's roll or pick, or one of your table's Fairy Godmothers for every new Princess. Every Princess in the party may then share her, in One-Shot Character Mode too, and her step on a Princess's Creation page shows a lock instead of its roll and pick. Princesses already made keep theirs.
 - 2011 game-icons.net icons in the portrait picker, at its foot, in 39 categories: a tile opens each one. They are drawn in the sheet's ink like the characters' icons, and on a tile of parchment in the Goth theme. The Game Master can turn them off in the Character Creation settings. The die on the portrait never rolls one.
+- Everyone who is not a Princess has the Princess portrait picker too: a click on their picture opens it, with Lydia Comer's portraits, your own folder and the game-icons. A pick changes their token's picture too.
+- Show to all under every character's portrait: it opens the portrait on everyone else's screen. The Game Master has it on every sheet, a player on their own Princess. Anyone who cannot see that sheet gets the picture without the name.
 
 **Changes**
+
+- A Princess made at random gets one of Lydia Comer's portraits, never a picture from your own portrait folder. The die on the portrait rolls hers too, unless her portrait is one of yours: then it rolls another from the same folder.
 
 - A thing that gives a Gift Die and has Armor of its own (a crown of Armor 1, say) now gives the Gift Die: its own Armor no longer takes it away. Any other armor she wears still does.
 
