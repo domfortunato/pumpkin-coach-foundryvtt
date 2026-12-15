@@ -1003,6 +1003,82 @@ try {
   await page.locator('.pc-portrait-dialog button[data-action="close"]').first().click()
   const pickerGone = await until(page, () => !document.querySelector('.pc-portrait-dialog'), null, { timeout: 8000 })
   p.check(Boolean(picker) && picker.url && picker.browse && picker.refresh && picker.empty && Boolean(pickerGone), "the portrait opens the picker: the GM's folder, a picture's address, Browse and Refresh; Close shuts it", picker)
+  // The game-icons gallery at the picker's foot (the maintainer's ask, 2026-12-14): a tile per category of its
+  // manifest, after the GM's folder, credited; a tile opens its icons and Back, naming it, returns; an icon picked
+  // is her portrait and her token's picture, and it loads. With the GM's setting off there is no section. On Goth
+  // an icon sits on a parchment tile; on the light themes nothing is behind it.
+  await forceSetting(p, page, 'portrait-icons', true)
+  const imgWas = await page.evaluate((id) => { const a = game.actors.get(id); return { img: a.img, token: a.prototypeToken.texture.src } }, id)
+  p.cleanup(() => page.evaluate(({ id, was }) => game.actors.get(id)?.update({ img: was.img, 'prototypeToken.texture.src': was.token }), { id, was: imgWas }))
+  const iconSet = await page.evaluate(() => foundry.utils.fetchJsonWithTimeout(foundry.utils.getRoute('systems/pumpkin-coach/art/game-icons/manifest.json')))
+  const iconCat = iconSet.categories[0]
+  const openIconPicker = async () => {
+    await sheet.locator('.pc-portrait-img[data-action="editPortrait"]').first().click()
+    return until(page, () => document.querySelector('.pc-portrait-dialog .pc-portrait-pane') ? true : null, null, { timeout: 8000 })
+  }
+  await openIconPicker()
+  const iconGallery = await page.evaluate(() => {
+    const d = document.querySelector('.pc-portrait-dialog')
+    const s = d.querySelector('.pc-portrait-icons')
+    if (!s) return { section: false }
+    return {
+      section: true,
+      tiles: [...s.querySelectorAll('.pc-portrait-folder')].map(b => b.dataset.key),
+      afterFolder: Boolean(d.querySelector('.pc-portrait-pane').compareDocumentPosition(s) & globalThis.Node.DOCUMENT_POSITION_FOLLOWING),
+      beforeAddress: Boolean(s.nextElementSibling?.classList.contains('pc-portrait-url')),
+      link: s.querySelector('.pc-portrait-head a')?.href ?? '',
+      licence: s.querySelector('.pc-portrait-licence')?.textContent.trim() ?? ''
+    }
+  })
+  p.check(iconGallery.section && JSON.stringify(iconGallery.tiles) === JSON.stringify(iconSet.categories.map(c => c.key)) && iconGallery.afterFolder && iconGallery.beforeAddress &&
+    iconGallery.link.startsWith('https://game-icons.net') && iconGallery.licence === 'CC BY 3.0',
+  "the picker's foot holds the icons: a tile per category, after the GM's folder and before a picture's address, credited to game-icons.net under CC BY 3.0", { ...iconGallery, tiles: iconGallery.tiles?.length })
+  await page.locator(`.pc-portrait-dialog .pc-portrait-icons .pc-portrait-folder[data-key="${iconCat.key}"]`).click()
+  const iconOpen = await until(page, (label) => {
+    const s = document.querySelector('.pc-portrait-dialog .pc-portrait-icons')
+    const drill = s?.querySelector('.pc-portrait-drill')
+    if (!drill || drill.hidden) return null
+    return { tilesHidden: s.querySelector('.pc-portrait-folders').hidden, icons: drill.querySelectorAll('.pc-portrait-grid .pc-portrait-choice').length, crumb: drill.querySelector('.pc-portrait-crumb')?.textContent.includes(game.i18n.localize(label)) }
+  }, `PUMPKINCOACH.Portrait.IconFolder.${iconCat.key}`, { timeout: 8000 })
+  await page.locator('.pc-portrait-dialog .pc-portrait-icons .pc-portrait-back').click()
+  const iconBack = await until(page, () => {
+    const s = document.querySelector('.pc-portrait-dialog .pc-portrait-icons')
+    return s && !s.querySelector('.pc-portrait-folders').hidden && s.querySelector('.pc-portrait-drill').hidden ? true : null
+  }, null, { timeout: 8000 })
+  p.check(Boolean(iconOpen) && iconOpen.tilesHidden && iconOpen.icons === iconCat.names.length && iconOpen.crumb && Boolean(iconBack),
+    "a category's tile opens its icons in the tiles' place, Back names the category and returns to the tiles", { iconOpen, iconBack })
+  await page.locator(`.pc-portrait-dialog .pc-portrait-icons .pc-portrait-folder[data-key="${iconCat.key}"]`).click()
+  const iconSrc = `systems/pumpkin-coach/art/game-icons/${iconCat.key}/${iconCat.names[1]}`
+  await page.locator(`.pc-portrait-dialog .pc-portrait-icons .pc-portrait-choice[data-src="${iconSrc}"]`).click()
+  const iconPicked = await until(page, ({ id, iconSrc }) => {
+    const a = game.actors.get(id)
+    const img = document.querySelector(`.pc-sheet[id*="${id}"] .pc-portrait-img`)
+    if (a.img !== iconSrc || document.querySelector('.pc-portrait-dialog') || !img?.complete || !img.src.endsWith(iconSrc)) return null
+    return { img: a.img, token: a.prototypeToken.texture.src, loaded: img.naturalWidth > 0 }
+  }, { id, iconSrc }, { timeout: 8000 })
+  p.check(Boolean(iconPicked) && iconPicked.token === iconSrc && iconPicked.loaded, "an icon picked closes the picker and is her portrait and her token's picture, and it loads", iconPicked)
+  const iconGround = await page.evaluate((src) => {
+    const on = theme => {
+      const box = document.createElement('div')
+      box.className = `pc-themed pc-theme-${theme}`
+      const img = document.createElement('img')
+      img.src = src
+      box.append(img)
+      document.body.append(box)
+      const bg = getComputedStyle(img).backgroundImage
+      box.remove()
+      return bg
+    }
+    return { goth: on('goth'), light: on('default') }
+  }, iconSrc)
+  p.check(iconGround.goth.includes('parchment') && iconGround.light === 'none', 'on Goth an icon sits on a parchment tile, and on a light theme on nothing', iconGround)
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'portrait-icons', false))
+  await openIconPicker()
+  const noIcons = await page.evaluate(() => !document.querySelector('.pc-portrait-dialog .pc-portrait-icons'))
+  await page.locator('.pc-portrait-dialog button[data-action="close"]').first().click()
+  await until(page, () => !document.querySelector('.pc-portrait-dialog'), null, { timeout: 8000 })
+  await page.evaluate(() => game.settings.set('pumpkin-coach', 'portrait-icons', true))
+  p.check(noIcons, "with the Game Master's setting off, the picker has no icons", { noIcons })
   // With pictures in the folder's list, the die shows; a roll sets another of them as the portrait
   // and the token's picture. The list is the probe's for the moment and goes back as it was.
   const listWas = await page.evaluate(() => game.settings.get('pumpkin-coach', 'portrait-list'))

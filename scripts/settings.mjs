@@ -22,6 +22,7 @@ import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { launcher } from './menu-launcher.mjs'
 import { registerPortraitSettings } from './portraits/folder.mjs'
+import { registerIconSetting } from './portraits/icons.mjs'
 import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshChargenPage, refreshDamagePage, refreshDashboardTheme, refreshParty } from './dashboard/dashboard-app.mjs'
 import { levelChoices } from './chargen/level-fields.mjs'
 import { THEMES } from './system-fields.mjs'
@@ -51,7 +52,7 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.creation.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.creation.Hint',
     icon: 'fa-solid fa-wand-magic-sparkles',
-    keys: () => [SETTINGS.chargen, ...whileNoDashboard([SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother]), SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
+    keys: () => [SETTINGS.chargen, ...whileNoDashboard([SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother]), SETTINGS.portraitFolder, SETTINGS.portraitIcons, SETTINGS.virtueDice, SETTINGS.virtueReroll],
     subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother] }
   },
   {
@@ -225,6 +226,8 @@ export const registerSettings = () => {
   })
   // The GM's portrait folder for the sheet's portrait picker (portraits/; Air Bladder's, ported).
   registerPortraitSettings()
+  // Whether the picker shows the game-icons gallery (portraits/icons.mjs; Base Knavery's gallery switch, 2026-12-14).
+  registerIconSetting()
   // The level new Princesses start at (the user's ask, 2026-12-06; core page 45): above 1, the
   // levels above it are pending, worked through as level-ups once her creation is done (data/models.mjs).
   // Set on the dashboard's CharGen page (the user's ask, 2026-12-09).

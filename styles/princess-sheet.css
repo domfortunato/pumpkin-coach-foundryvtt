@@ -90,6 +90,11 @@
 /* What the light themes draw in the accent on the paper (the foot's pumpkin, the dice of a dice count)
    is drawn in Goth's silver edge: its gray accent was too dim on the black. */
 .pc-sheet[data-theme="goth"] .pc-foot-pumpkin, .pc-theme-goth .pc-pick-die { color: var(--pc-edge); }
+/* The game-icons (art/game-icons/, its gallery and the characters' icons) are drawn in the light themes' ink, which
+   hardly shows on Goth's black: there each sits on a tile of the light themes' parchment, in the picker, as a
+   portrait and on a card (the user's pick of mock-ups, 2026-12-14). The files stay as they are, so a token is too. */
+.pc-sheet[data-theme="goth"] img[src*="pumpkin-coach/art/game-icons/"], .pc-theme-goth img[src*="pumpkin-coach/art/game-icons/"] { background: #f1e8d4 url("../../../ui/parchment.jpg") repeat; }
+.pc-theme-goth .pc-portrait-folder img[src*="pumpkin-coach/art/game-icons/"] { padding: 2px; }
 
 /* The frame: Air Bladder's structure at the original width. Panels of paper on the themed window:
    the head (with the Virtues page), the open page, which scrolls itself (so core keeps its place over

@@ -68,6 +68,7 @@ export const SETTINGS = {
   /** The GM's portrait folder and the cached list of its pictures (portraits/folder.mjs). */
   portraitFolder: 'portrait-folder',
   portraitList: 'portrait-list',
+  portraitIcons: 'portrait-icons',
   /** The Game Master's dashboard (dashboard/): its switch, and the party's marching order (actor ids, leader first). */
   dashboard: 'dashboard',
   marchingOrder: 'party-marching-order',

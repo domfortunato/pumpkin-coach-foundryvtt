@@ -21,7 +21,7 @@ Coach: no rules text, no tables, no pictures, no PDF. The one exception is the p
 PDFs of the books to make the system work: it reads them in the Game Master's own browser and
 writes what it reads only into the Game Master's own world. The only art included is Lydia
 Comer's (section B) and the game-icons.net icons the books' characters and the Item Pile are
-given (section E).
+given and the portrait picker offers (section E).
 
 Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider
 Creative LLC. Perils & Princesses is copyright Outrider Creative LLC.
@@ -110,11 +110,13 @@ E. The icons - CC BY 3.0, game-icons.net
 
     art/game-icons/
 
-Icons made by Lorc, Delapouite, Caro Asercion, Skoll and Cathelineau, from game-icons.net
-(https://game-icons.net), under the Creative Commons Attribution 3.0 licence
-(https://creativecommons.org/licenses/by/3.0/). Each file's artist and source, and what was done
-to the files (the black ground taken out, the figure recoloured): art/game-icons/CREDITS.md. The
-project's own licence file: art/game-icons/LICENSE.txt.
+Icons made by Aussiesim, Carl Olsen, Caro Asercion, Cathelineau, DarkZaitzev, Delapouite, Faithtoken, GeneralAce135, HeavenlyDog, Irongamer, Lorc, Lucas, Pierre Leducq, Rihlsul, Sbed, SeregaCthtuf, Skoll, Sparker, Starseeker and Willdabeast, and one that
+game-icons.net credits to various artists, from game-icons.net (https://game-icons.net), under
+the Creative Commons Attribution 3.0 licence (https://creativecommons.org/licenses/by/3.0/): the
+characters' and the Item Pile's icons, and the portrait picker's gallery in the category folders.
+Each file's artist and source, and what was done to the files (the black ground taken out, the
+figure recoloured): art/game-icons/CREDITS.md. The project's own licence file:
+art/game-icons/LICENSE.txt.
 
 
 The screenshots

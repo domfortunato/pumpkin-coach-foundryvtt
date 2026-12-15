@@ -363,14 +363,14 @@ try {
     }
     return out
   }, { rowsUrl: systemScript('rulebook/world-rows.mjs'), rulesUrl: systemScript('chargen/rules.mjs') })
-  p.check(JSON.stringify(off.creation) === JSON.stringify(['chargen', 'player-chargen', 'one-shot', 'start-level', 'one-godmother', 'portrait-folder', 'virtue-dice', 'virtue-reroll']),
+  p.check(JSON.stringify(off.creation) === JSON.stringify(['chargen', 'player-chargen', 'one-shot', 'start-level', 'one-godmother', 'portrait-folder', 'portrait-icons', 'virtue-dice', 'virtue-reroll']),
     "with the dashboard off, the Character Creation window draws players' creation, One-Shot Character Mode, the starting level and the Fairy Godmother under Create a Princess", off.creation)
   p.check(off.creationGreyed && off.creationLive, 'those four grey while Create a Princess is unticked, and come back as it is ticked', { greyed: off.creationGreyed, live: off.creationLive })
   p.check(off.godmother.first === '0' && off.godmother.rows > 1 && off.godmother.count === off.godmother.rows + 1,
     "the Fairy Godmother's row offers the book's way first, then each row of the world's table", off.godmother)
   p.check(JSON.stringify(off.items) === JSON.stringify(['market', 'player-market', 'give', 'piles']) && off.shopGreyed,
     'and the Items and Sharing window draws Players may shop under the marketplace, greyed while the marketplace is off', { rows: off.items, greyed: off.shopGreyed })
-  p.check(JSON.stringify(off.backOn) === JSON.stringify(['chargen', 'portrait-folder', 'virtue-dice', 'virtue-reroll']), 'with the dashboard on again, the rows go back to the dashboard', off.backOn)
+  p.check(JSON.stringify(off.backOn) === JSON.stringify(['chargen', 'portrait-folder', 'portrait-icons', 'virtue-dice', 'virtue-reroll']), 'with the dashboard on again, the rows go back to the dashboard', off.backOn)
   // Make sure a Character Creation window the probe opened is gone before the settings are put back.
   await page.evaluate(() => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith('pc-settings-')) app.close() })
 } catch (err) {

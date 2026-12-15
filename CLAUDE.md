@@ -84,8 +84,14 @@ structure that would break on Foundry 15; the module repository is discontinued.
   transparent ground. They are matched by plain words (`icons.json`). **Words on the maintainer's
   private-names list may not appear** unless allowed: four creature words are host names there; two
   of them were allowed by the maintainer (2026-12-02, by hash in `tools/dev/private-check.allow`) so
-  their icons came back, and the other two stay out of the word lists. A first cut used such silhouettes for the Purse's kinds and
-  was rejected (`docs/design.md`); these are only the characters' portraits and the pile's picture.
+  their icons came back, and the other two stay out of the word lists. The portrait picker's gallery
+  (the maintainer's ask, 2026-12-14) adds Base Knavery's selection, 2011 icons in 39 category folders
+  restyled the same way by `tools/dev/import-game-icons.mjs` and listed in `manifest.json`, offered
+  for a Princess's portrait only, while the GM's setting is on; two more such words were allowed then
+  for its file names (an armor piece and one of the two creatures; a hash lets its word through
+  anywhere in the repository), and stay out of the word lists too. A first cut used such silhouettes for the Purse's kinds and was rejected
+  (`docs/design.md`); the icons are the characters' portraits, the pile's picture and the picker's
+  gallery, never drawn for the Purse.
 - **The only art is Lydia Comer's** (the maintainer's ruling, 2026-12-01; the icons above now beside it): thirty-six characters, each
   a portrait and its round token (`art/lydia-comer/`, CC BY-NC-SA 4.0, with her licence file and a
   `CREDITS.md`), the portrait picker's default gallery (`scripts/portraits/gallery.mjs`), shown above

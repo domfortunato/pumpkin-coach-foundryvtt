@@ -1,6 +1,8 @@
 {{!-- The portrait picker (scripts/portraits/picker.mjs), Air Bladder's art picker: the gallery that
       comes with the system (gallery.mjs), credited, then the Game Master's folder: its loose pictures, then a tile per subfolder that opens its pictures
-      (Back returns), the GM's Refresh and a word on where pictures go, then a picture's address and,
+      (Back returns), the GM's Refresh and a word on where pictures go, then the game-icons gallery while the GM's
+      setting is on (icons.mjs): a tile per category that opens its icons in the same way, Back naming the category
+      it leaves (the user's pick of mock-ups, 2026-12-14), then a picture's address and,
       for a user who may browse files, core's file picker. A portrait another Princess of the party has
       (One-Shot Character Mode) is framed greyed with a lock, who has it in its tooltip, and is not clicked
       (picker.mjs cell; the user's pick of mock-ups, 2026-12-10). --}}
@@ -28,6 +30,20 @@
     {{#unless count}}<p class="pc-portrait-empty">{{#if canScan}}{{localize "PUMPKINCOACH.Portrait.EmptyGM" folder=folder}}{{else}}{{localize "PUMPKINCOACH.Portrait.EmptyPlayer"}}{{/if}}</p>{{/unless}}
     {{#if canScan}}<button type="button" class="pc-portrait-refresh"><i class="fa-solid fa-rotate" inert></i> {{localize "PUMPKINCOACH.Portrait.Refresh"}}</button>{{/if}}
   </div>
+  {{#if icons.length}}
+  <div class="pc-portrait-icons">
+    <p class="pc-portrait-head">{{{iconsBy}}} <span class="pc-portrait-licence">CC BY 3.0</span></p>
+    <div class="pc-portrait-folders">
+      {{#each icons}}
+      <button type="button" class="pc-portrait-folder" data-key="{{key}}" title="{{label}}"><img src="{{face}}" alt=""><span>{{label}}</span></button>
+      {{/each}}
+    </div>
+    <div class="pc-portrait-drill" hidden>
+      <button type="button" class="pc-portrait-back"><i class="fa-solid fa-chevron-left" inert></i> {{localize "PUMPKINCOACH.Portrait.Back"}} <span class="pc-portrait-crumb"></span></button>
+      <div class="pc-portrait-grid"></div>
+    </div>
+  </div>
+  {{/if}}
   <div class="pc-portrait-url">
     <input type="text" class="pc-portrait-url-input" placeholder="{{localize 'PUMPKINCOACH.Portrait.Url'}}" aria-label="{{localize 'PUMPKINCOACH.Portrait.Url'}}">
     <button type="button" class="pc-portrait-url-set">{{localize "PUMPKINCOACH.Portrait.UrlSet"}}</button>

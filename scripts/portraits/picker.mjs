@@ -6,6 +6,9 @@
  * picture's address, and core's file picker for a user who may browse files. A click picks and
  * closes. And the die on the portrait: a picture from the same subfolder, at random.
  *
+ * At its foot, the game-icons gallery (icons.mjs; the maintainer's pick of mock-ups, 2026-12-14): a tile per category
+ * that opens its icons, as the folder's subfolders do, while the Game Master's setting is on.
+ *
  * In One-Shot Character Mode a portrait another Princess of the party has is taken (the user's ask, 2026-12-10;
  * chargen/party-taken.mjs): greyed with who has it and not to be clicked, refused when typed or browsed
  * to, and skipped by the die. Her own current portrait stays hers. `taken` is that Map, or null.
@@ -14,6 +17,7 @@ import { SYSTEM_PATH } from '../constants.mjs'
 import { ART_URL, galleryPool, galleryPortraits } from './gallery.mjs'
 import { openFrom } from '../sheet/host-window.mjs'
 import { mayScan, portraitFolder, portraitPaths, refreshPortraits } from './folder.mjs'
+import { ICONS_URL, iconCategories } from './icons.mjs'
 import { clientPathPrefix, foldersOf, heldPicture, pickFrom, pictureName, poolFor, withCurrent } from './paths.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { takenBadge } from '../sheet/taken-badge.mjs'
@@ -95,7 +99,9 @@ export const warnPortraitTaken = holder => ui.notifications.warn(game.i18n.forma
  * `taken`: the pictures the party's other Princesses have (One-Shot Character Mode), or null.
  */
 export const pickPortrait = async ({ current, onPick, from, taken = null }) => {
-  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, pickerData(portraitPaths(), current, taken))
+  const icons = await iconCategories()
+  const iconsBy = game.i18n.format('PUMPKINCOACH.Portrait.IconsBy', { link: `<a href="${foundry.utils.escapeHTML(ICONS_URL)}" target="_blank" rel="noopener">game-icons.net</a>` })
+  const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, { ...pickerData(portraitPaths(), current, taken), icons, iconsBy })
   const dialog = new foundry.applications.api.DialogV2({
     window: { title: L('PUMPKINCOACH.Portrait.Title'), icon: 'fa-solid fa-image' },
     classes: dialogClasses(from?.actor, 'pc-portrait-dialog'),
@@ -123,27 +129,37 @@ export const pickPortrait = async ({ current, onPick, from, taken = null }) => {
     if (!img.closest('.pc-portrait-taken')) img.addEventListener('click', () => commit(img.dataset.src))
   })
 
+  // Tiles that open their pictures in their place, and Back that returns: the folder's subfolders and the icons'
+  // categories. `open(key)` is a tile's { srcs, label }, or null.
+  const wireDrill = (scope, open) => {
+    const tiles = scope.querySelector('.pc-portrait-folders')
+    const drill = scope.querySelector('.pc-portrait-drill')
+    if (!tiles || !drill) return
+    const grid = drill.querySelector('.pc-portrait-grid')
+    const crumb = drill.querySelector('.pc-portrait-crumb')
+    tiles.querySelectorAll('.pc-portrait-folder').forEach(btn => btn.addEventListener('click', () => {
+      const tile = open(btn.dataset.key)
+      if (!tile) return
+      grid.replaceChildren(...tile.srcs.map(src => cell(src, current, taken)))
+      wireChoices(grid)
+      if (crumb) crumb.textContent = `· ${tile.label}`
+      tiles.hidden = true
+      drill.hidden = false
+    }))
+    drill.querySelector('.pc-portrait-back')?.addEventListener('click', () => {
+      drill.hidden = true
+      tiles.hidden = false
+    })
+  }
+
   const wirePane = pane => {
     wireChoices(pane)
-    const tiles = pane.querySelector('.pc-portrait-folders')
-    const drill = pane.querySelector('.pc-portrait-drill')
-    if (tiles && drill) {
-      const grid = drill.querySelector('.pc-portrait-grid')
-      const prefix = clientPathPrefix(portraitFolder())
-      const { folders } = foldersOf(portraitPaths(), portraitFolder())
-      tiles.querySelectorAll('.pc-portrait-folder').forEach(btn => btn.addEventListener('click', () => {
-        const folder = folders.find(f => f.key === btn.dataset.key)
-        if (!folder) return
-        grid.replaceChildren(...folder.names.map(n => cell(`${prefix}${folder.key}/${n}`, current, taken)))
-        wireChoices(grid)
-        tiles.hidden = true
-        drill.hidden = false
-      }))
-      drill.querySelector('.pc-portrait-back')?.addEventListener('click', () => {
-        drill.hidden = true
-        tiles.hidden = false
-      })
-    }
+    const prefix = clientPathPrefix(portraitFolder())
+    const { folders } = foldersOf(portraitPaths(), portraitFolder())
+    wireDrill(pane, key => {
+      const folder = folders.find(f => f.key === key)
+      return folder ? { srcs: folder.names.map(n => `${prefix}${folder.key}/${n}`), label: folder.label } : null
+    })
     // The GM's Refresh scans again and redraws the pane: a scan can bring new folders, not just pictures.
     const refresh = pane.querySelector('.pc-portrait-refresh')
     refresh?.addEventListener('click', async () => {
@@ -156,6 +172,8 @@ export const pickPortrait = async ({ current, onPick, from, taken = null }) => {
     })
   }
   wirePane(root.querySelector('.pc-portrait-pane'))
+  const iconPane = root.querySelector('.pc-portrait-icons')
+  if (iconPane) wireDrill(iconPane, key => icons.find(c => c.key === key) ?? null)
 
   const url = root.querySelector('.pc-portrait-url-input')
   const applyUrl = () => { const v = url?.value.trim(); if (v) commit(v) }

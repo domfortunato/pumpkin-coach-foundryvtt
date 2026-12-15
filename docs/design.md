@@ -1141,6 +1141,43 @@ change and the content policy, which every note here assumes ("see Content polic
   height. Its die has no `pc-portrait-roll` class, which names the head's alone. **In One-Shot Character Mode a
   portrait another Princess of the party has is taken** (the user's ask, 2026-12-10; A unique party):
   greyed and marked in the picker and the strip, refused when typed or browsed to, skipped by the die.
+- **The game-icons gallery** (the maintainer's ask, 2026-12-14: all of Base Knavery's game-icons,
+  restyled as the ones here; the picks of a mock-up page, the same day): Base Knavery's selection,
+  2011 game-icons.net icons in 39 category folders under `art/game-icons/`, beside the characters'
+  icons, which stay where they are (`icons.json`, the import and the pile point at them).
+  - **Restyled, not redrawn.** `tools/dev/import-game-icons.mjs <its art/game-icons folder>` checks
+    that each source file is exactly the black square and one white figure (it refuses any other),
+    and writes the figure's path as it is, in the ink `#332828`, with no ground and an explicit
+    width and height of 512: the form of the characters' icons. It writes `manifest.json`
+    (`{categories: [{key, names}]}`, Base Knavery's shape) and the gallery's part of `CREDITS.md`
+    (file, artist, the icon's page on game-icons.net), kept apart from the hand-written part, so a
+    re-run gives the same files. Base Knavery's column of icon titles is left out: as names in
+    title case they match entry names the books set. The one icon Base Knavery credits to the site
+    alone is credited as game-icons.net credits it, to various artists, with its own page. A path
+    whose numbers run together like a private network's address gets a space where a reader
+    splits them anyway (the same drawing), so the private check needs no exception for it. Two
+    words of the private-names list are file names here (an armor piece and a creature),
+    allowed by hash with the maintainer's say-so.
+  - **In the portrait picker, at its foot** (pick B of three: between the gallery and the GM's own,
+    after the GM's own, or Base Knavery's tabs): after Lydia Comer's gallery and the GM's folder,
+    before a picture's address, headed like the gallery with its source and licence. A tile per
+    category, faced with its first icon (Base Knavery's), opens its icons in the tiles' place;
+    Back, naming the category, returns. The drill is the GM's subfolders' (`wireDrill`, picker.mjs),
+    and an icon is a picture like any other: her token wears it too, and in One-Shot Character
+    Mode one another Princess has is taken. The categories' names are in the language file
+    (`Portrait.IconFolder`), Base Knavery's words. Only the Princess sheet's picker offers them
+    (the NPC, item and pile sheets keep core's file picker), and **the die never rolls an icon**
+    (its pool is the gallery or the GM's folder; Base Knavery's die skips its icons too), nor does
+    the Creation page's strip offer them.
+  - **A switch** (pick yes): `portrait-icons`, a world setting in the Character Creation window
+    beside the portrait folder, on by default (Base Knavery's gallery switches); off, no one sees
+    the section.
+  - **On Goth, each icon sits on a tile of the light themes' parchment** (pick G2 of three: as
+    they are, a tile, drawn light): the icons are in the light themes' ink, which hardly shows on
+    Goth's black paper. A rule on any `img` whose address is under `pumpkin-coach/art/game-icons/`
+    in a Goth window gives it the tile: the picker, a portrait on the sheet, a card. The files stay
+    as they are, so a token on the map is unchanged. Drawing them light (G3) was passed over: it
+    changes their colour, which the ask kept.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page leaves them out (the user's ruling, 2026-12-08).
@@ -1919,7 +1956,8 @@ change and the content policy, which every note here assumes ("see Content polic
   prefix, its pictures split into loose ones and subfolders, a picture's name, the die's pool and
   choice;
   `folder.mjs`: the settings, the folder made and scanned by the active GM, the cached list;
-  `picker.mjs` and `templates/portrait-picker.hbs`: the dialog and the die.
+  `picker.mjs` and `templates/portrait-picker.hbs`: the dialog and the die; `icons.mjs`: the game-icons
+  gallery's setting and manifest (art/game-icons/manifest.json, written by `tools/dev/import-game-icons.mjs`).
 - `scripts/give/`: giving. `relay.mjs`: the user queries (the claim and the election of one tab,
   `queryUser`, `registerQueries`); `offer-state.mjs` (pure): the states, the buttons a viewer
   gets, the giver's judgement of an answer and of "done", the targets' order, the gift's data, the

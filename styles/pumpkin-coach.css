@@ -240,6 +240,7 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-portrait-dialog .pc-portrait-folder span { flex: 1 1 auto; min-width: 0; font-size: 12px; overflow-wrap: break-word; }
 .pc-portrait-dialog .pc-portrait-drill { display: flex; flex-direction: column; }
 .pc-portrait-dialog .pc-portrait-back { align-self: flex-start; width: auto; margin-bottom: 4px; }
+.pc-portrait-dialog .pc-portrait-crumb { opacity: 0.75; }
 .pc-portrait-dialog .pc-portrait-empty { margin: 0; padding: 16px 8px; text-align: center; font-size: 12px; font-style: italic; opacity: 0.75; }
 .pc-portrait-dialog .pc-portrait-url { display: flex; gap: 6px; align-items: center; }
 .pc-portrait-dialog .pc-portrait-url-input { flex: 1 1 auto; min-width: 0; }
