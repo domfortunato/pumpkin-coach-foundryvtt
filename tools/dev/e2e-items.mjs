@@ -127,6 +127,19 @@ try {
   }), { npc: made.npc, id: thing?.id })
   p.check(looks.npcEditor && looks.itemEditor, 'the notes and description editors are the toggled kind, for every viewer', looks)
   p.check(looks.draggable, "the character's rows can be dragged", looks)
+  // A ticked box's tick is centred in the item sheet's 20px box (the user's report, 2026-12-15: it sat in the
+  // corner). Ticked on screen only, with no change event, so nothing is saved.
+  const tick = await page.evaluate((id) => {
+    const box = document.querySelector(`.pc-item-sheet[id*="${id}"] input[name="system.giftDie"]`)
+    if (!box) return null
+    const was = box.checked
+    box.checked = true
+    const after = globalThis.getComputedStyle(box, '::after')
+    const out = { inner: box.clientWidth, left: after.left, transform: after.transform, width: after.width }
+    box.checked = was
+    return out
+  }, thing?.id)
+  p.check(Boolean(tick) && tick.left === `${tick.inner / 2}px` && tick.transform !== 'none' && tick.width === '6px', "the item sheet's ticked box has its tick centred", tick)
 
   // Their curses (curses.mjs): the same closed fold, under the Ailments; a tick writes the row and puts
   // the Cursed chip in the head. Counts only.

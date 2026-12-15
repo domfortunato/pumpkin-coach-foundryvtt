@@ -1345,6 +1345,9 @@
 .pc-doc .pc-doc-roll legend, .pc-doc .pc-doc-magic legend, .pc-doc .pc-doc-label { font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 24px; color: var(--pc-ink); }
 .pc-doc .pc-doc-rollbtn { flex: 0 0 auto; width: auto; height: 28px; padding: 0 10px; }
 .pc-doc .pc-doc-field input[type="checkbox"] { width: 20px; height: 20px; }
+/* Its tick, centred and a step bigger: the sheet's own is placed for an 18px box with a 2px border, and sat in this
+   one's corner (the user's report and pick, 2026-12-15). */
+.pc-doc .pc-doc-field input[type="checkbox"]:checked::after { left: 50%; top: 45%; width: 6px; height: 11px; transform: translate(-50%, -50%) rotate(45deg); }
 .pc-doc .pc-doc-ticks { display: flex; gap: 6px; }
 .pc-doc .pc-doc-wide input[type="text"] { width: 320px; }
 .pc-doc .pc-doc-pages { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; min-height: 48px; padding: 4px; border: 1px dashed var(--pc-rule); border-radius: 6px; }

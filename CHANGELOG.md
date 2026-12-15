@@ -7,6 +7,10 @@
 - A Fairy Godmother choice on the dashboard's CharGen page: the book's roll or pick, or one of your table's Fairy Godmothers for every new Princess. Every Princess in the party may then share her, in One-Shot Character Mode too, and her step on a Princess's Creation page shows a lock instead of its roll and pick. Princesses already made keep theirs.
 - 2011 game-icons.net icons in the portrait picker, at its foot, in 39 categories: a tile opens each one. They are drawn in the sheet's ink like the characters' icons, and on a tile of parchment in the Goth theme. The Game Master can turn them off in the Character Creation settings. The die on the portrait never rolls one.
 
+**Fixes**
+
+- The item sheet's ticked boxes (Grimoire, Gives a Gift Die) centre their tick in the box, no longer in its corner.
+
 ## 1.3.0 (2026-12-10)
 
 **New**
