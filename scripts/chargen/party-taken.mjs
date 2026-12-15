@@ -26,7 +26,7 @@ import { realmJoiner } from '../canvas/name-lines.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { normName, takenGift, takenName } from './fields.mjs'
 import { TABLES, giftKeyFor } from './rules.mjs'
-import { switchedOff } from './gift-switch.mjs'
+import { chosenGodmother, switchedOff } from './gift-switch.mjs'
 import { isGiftOff } from './gift-pick.mjs'
 import { isDefaultPicture } from '../portraits/paths.mjs'
 
@@ -128,12 +128,14 @@ export const uniqueParty = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.o
 /**
  * What the Party folder's other Princesses have (takenFrom), or null, nothing taken, with no Party
  * folder or while One-Shot Character Mode is off (uniqueParty). `except`: the Princess being rolled again, who
- * never counts against herself.
+ * never counts against herself. While the GM has chosen one Fairy Godmother for every new Princess
+ * (gift-switch.mjs chosenGodmother; the user's ask, 2026-12-14), no godmother is held: the party shares
+ * her, so none is avoided, refused or greyed, and the party never fills up over godmothers.
  */
 export const partyTaken = ({ except = null } = {}) => {
   if (!uniqueParty() || !partyFolder()) return null
   const joiner = realmJoiner(game.i18n.localize('PUMPKINCOACH.Chargen.NameForm'))
-  return takenFrom(othersInParty(except).map(a => {
+  const taken = takenFrom(othersInParty(except).map(a => {
     const chargen = a.getFlag(FLAG_SCOPE, 'chargen') ?? {}
     return {
       ...traitsOf({
@@ -147,6 +149,8 @@ export const partyTaken = ({ except = null } = {}) => {
       holder: holderOf(a)
     }
   }))
+  if (chosenGodmother()) taken.godmother = new Map()
+  return taken
 }
 
 /**

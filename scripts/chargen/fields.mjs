@@ -131,14 +131,15 @@ export const takenGift = (map, gift) => giftHolder(map, gift ?? {}) !== null
 /**
  * The procedure's context over the services (roll, draw, rows, random, and the optional giftOff, a
  * Gift the GM switched off: chargen/gift-switch.mjs; virtueDice, the Virtues' formula, the book's
- * by default; virtueReroll, whether three low Virtues are rolled again; taken, what the party's other
- * Princesses have, which the rolls avoid: chargen/party-taken.mjs; see princess.mjs): the
+ * by default; virtueReroll, whether three low Virtues are rolled again; godmother, the number of the
+ * Fairy Godmother the GM chose for every new Princess, or null: gift-switch.mjs chosenGodmother; taken,
+ * what the party's other Princesses have, which the rolls avoid: chargen/party-taken.mjs; see princess.mjs): the
  * record being filled, the steps taken (for the card), the notes of what was skipped, and the
  * helpers the fields roll with. By default the notes are the record's own. `rerolls` counts the
  * times the Virtues were rolled again, so a caller writes all three when they were.
  */
-export const context = ({ roll, draw, rows, random, giftOff = () => false, virtueDice = DICE.virtue, virtueReroll = false, taken = null }, record, { steps = [], notes = record.notes } = {}) => {
-  const ctx = { record, steps, notes, draw, rows, random, giftOff, virtueDice, virtueReroll, taken, rerolls: 0 }
+export const context = ({ roll, draw, rows, random, giftOff = () => false, godmother = null, virtueDice = DICE.virtue, virtueReroll = false, taken = null }, record, { steps = [], notes = record.notes } = {}) => {
+  const ctx = { record, steps, notes, draw, rows, random, giftOff, godmother, virtueDice, virtueReroll, taken, rerolls: 0 }
   ctx.note = (key, table) => notes.push({ key, table })
   /**
    * Draw a row (or take the one at `value`) and record the step; null, with a note, when the table is
@@ -309,6 +310,18 @@ const personalityField = k => tableField(k, TABLES[k], {
   patch: r => ({ system: { [PERSONALITY[k]]: para(r.personality[k]) } })
 })
 
+/** The Fairy Godmother: a table field whose roll takes the GM's chosen row, when there is one (ctx.godmother). */
+const godmotherField = () => {
+  const field = tableField('godmother', TABLES.godmother, {
+    set: (r, v) => { r.godmother = v },
+    get: r => r.godmother,
+    patch: r => ({ system: { fairyGodmother: para(r.godmother) } }),
+    avoid: ctx => (ctx.taken?.godmother?.size ? r => takenName(ctx.taken.godmother, r.name) : null),
+    hard: true
+  })
+  return { ...field, roll: (ctx, options = {}) => field.roll(ctx, ctx.godmother ? { ...options, value: ctx.godmother } : options) }
+}
+
 export const FIELDS = {
   // 1. A name: one roll on each of three columns, read together, unless one was typed. A rolled first
   // name steers clear of one another Princess of the party has (party-taken.mjs): the row's other offer
@@ -335,14 +348,10 @@ export const FIELDS = {
   // keeps them beside the Gift, and the sheet shows them from the Gift's own table.
   // Each steers clear of what another Princess of the party has (party-taken.mjs; the user's ask,
   // 2026-12-09), and never repeats one: with every one taken, she gets none (the user's pick,
-  // 2026-12-10). A Gift the GM switched off is never taken.
-  godmother: tableField('godmother', TABLES.godmother, {
-    set: (r, v) => { r.godmother = v },
-    get: r => r.godmother,
-    patch: r => ({ system: { fairyGodmother: para(r.godmother) } }),
-    avoid: ctx => (ctx.taken?.godmother?.size ? r => takenName(ctx.taken.godmother, r.name) : null),
-    hard: true
-  }),
+  // 2026-12-10). A Gift the GM switched off is never taken. With a Fairy Godmother the GM chose for
+  // every new Princess (ctx.godmother; the user's ask, 2026-12-14), hers is taken whatever was rolled or
+  // asked for, and the party shares her (party-taken.mjs partyTaken holds no godmother against her).
+  godmother: godmotherField(),
   gift: {
     tables: [TABLES.gift],
     pick: true,

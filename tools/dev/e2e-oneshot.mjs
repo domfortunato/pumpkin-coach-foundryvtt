@@ -517,6 +517,7 @@ try {
   // Birch's typed Princess moved out too, so Birch has none in the party; then every Gift still open is
   // given to a Princess made straight into the Party folder (a folder chosen: no refusal for her).
   url.taken = systemScript('chargen/party-taken.mjs')
+  url.dash = systemScript('dashboard/dashboard-app.mjs')
   await page.evaluate((id) => game.actors.get(id)?.update({ folder: null }), typed?.id)
   const gifted = await page.evaluate(async ({ tag, url, folder }) => {
     const { realRows } = await import(url.rows)
@@ -645,6 +646,69 @@ try {
   const godWarned = await heard(page, 'PUMPKINCOACH.Chargen.PartyFullGodmother')
   p.check(godded.full === 'godmother' && !godFull.created && Boolean(godWarned) && godFull.why, 'with a Gift freed but every godmother held, the party is still full, and the GM is told why, the generator too', { full: godded.full, created: godFull.created, warned: Boolean(godWarned), generator: godFull.why })
   p.check(godFull.list.rows > 0 && godFull.list.greyed === godFull.list.rows && godFull.list.badged && godFull.list.random, 'the godmother list still opens, every row greyed and badged, Random ticked', godFull.list)
+
+  // One Fairy Godmother chosen for every new Princess (the one-godmother setting; the user's ask and pick of
+  // mock-ups, 2026-12-14), while every godmother is held: the party shares her, so it is no longer full over
+  // godmothers; the next Princess gets her, and her Creation page has a lock for Roll and Pick, Pick taking
+  // her with no list. The CharGen page's select shows her, its lines leave the Godmother out, and choosing
+  // the book's way there writes the setting back. The Princess made is deleted at once: she took the Gift
+  // that was freed, which the checks below hand out again.
+  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'one-godmother', 0)))
+  const chose = await page.evaluate(async ({ tag, url }) => {
+    const { worldServices } = await import(url.rows)
+    const { TABLES } = await import(url.rules)
+    const { partyFull } = await import(url.taken)
+    const norm = s => String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+    const rows = worldServices().rows(TABLES.godmother) ?? []
+    const row = rows[1] ?? rows[0]
+    if (!row) return null
+    await game.settings.set('pumpkin-coach', 'one-godmother', row.range[0])
+    const full = partyFull()
+    const a = await game.pumpkinCoach.createPrincess({ name: `${tag} Godmother for all`, sheet: false })
+    const got = Boolean(a) && norm(a.getFlag('pumpkin-coach', 'chargen')?.record?.godmother) === norm(row.name) && norm(a.system.fairyGodmother) === norm(row.name)
+    if (!a) return { n: row.range[0], full, id: null, got }
+    // Her Creation page: a lock where Roll and Pick stood, its tooltip set; the other steps keep their Pick.
+    await game.pumpkinCoach.chargen.setMode(a, true)
+    await a.sheet.render({ force: true })
+    const step = await globalThis.__pcUntil(() => document.querySelector(`.pc-sheet[id*="${a.id}"] .pc-step[data-field="godmother"]`), 8000)
+    const lock = {
+      lock: Boolean(step?.querySelector('.pc-step-lock[data-tooltip-text]')),
+      noRoll: !step?.querySelector('[data-action="chargenRoll"]'),
+      noPick: !step?.querySelector('[data-action="chargenPick"]'),
+      others: Boolean(document.querySelector(`.pc-sheet[id*="${a.id}"] .pc-step[data-field="first"] [data-action="chargenPick"]`))
+    }
+    // Pick asked for anyway (the API): no list opens, and she keeps the chosen one.
+    await game.pumpkinCoach.chargen.pickField(a, 'godmother')
+    await globalThis.__pcSleep(300)
+    const picked = { noList: !document.querySelector('.application.pc-pick-dialog'), kept: norm(game.actors.get(a.id)?.system.fairyGodmother) === norm(row.name) }
+    await a.sheet.close()
+    // The CharGen page: her row picked, the party's line and the One-Shot words without the Godmother.
+    await game.pumpkinCoach.openDashboard({ page: 'chargen' })
+    const select = await globalThis.__pcUntil(() => document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page select[name="godmother"]'), 8000)
+    const pageEl = document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page')
+    const text = el => el?.textContent.replace(/\s+/g, ' ').trim()
+    const dash = {
+      value: select?.value === String(row.range[0]),
+      options: select?.options.length === rows.length + 1 && select?.options[0]?.value === '0',
+      unique: text(pageEl?.querySelector('.pc-chargen-unique span')) === game.i18n.localize('PUMPKINCOACH.Dashboard.CharGen.UniqueShared'),
+      oneShot: [...(pageEl?.querySelectorAll('.pc-chargen-text') ?? [])].some(t => text(t) === game.i18n.localize('PUMPKINCOACH.Settings.OneShotHintShared'))
+    }
+    // The book's way chosen there: the setting is 0 again, and the page's lines name the Godmother again.
+    select.value = '0'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    dash.written = Boolean(await globalThis.__pcUntil(() => game.settings.get('pumpkin-coach', 'one-godmother') === 0 || null, 5000))
+    dash.back = Boolean(await globalThis.__pcUntil(() => text(document.querySelector('#pumpkin-coach-dashboard .pc-chargen-page .pc-chargen-unique span')) === game.i18n.localize('PUMPKINCOACH.Dashboard.CharGen.Unique') || null, 5000))
+    await (await import(url.dash)).currentDashboard()?.close()
+    return { n: row.range[0], full, id: a.id, got, lock, picked, dash }
+  }, { tag: PROBE_TAG, url })
+  if (chose?.id) await deleteWithCards(page, chose.id)
+  // She gone, her Gift is free again and every godmother is still held: full over godmothers.
+  const fullAgain = await page.evaluate(async (taken) => (await import(taken)).partyFull(), url.taken)
+  p.check(Boolean(chose) && chose.full === null && chose.got, 'with a Fairy Godmother chosen for all, a party holding every godmother is not full, and the next Princess gets her', chose && { full: chose.full, got: chose.got })
+  p.check(Boolean(chose?.lock) && Object.values(chose.lock).every(Boolean) && Object.values(chose.picked).every(Boolean),
+    'her Creation page shows a lock for Roll and Pick on the Fairy Godmother step, and Pick by the API opens no list and keeps her', chose && { lock: chose.lock, picked: chose.picked })
+  p.check(Boolean(chose?.dash) && Object.values(chose.dash).every(Boolean) && fullAgain === 'godmother',
+    "the CharGen page's select shows her among the book's way and every row, its lines leave the Godmother out, and choosing the book's way writes it back, the party full over godmothers again", { dash: chose?.dash, fullAgain })
 
   // One godmother freed too: the same generator window, opened again, is Create a Princess once more.
   await deleteWithCards(page, godded.ids[0])

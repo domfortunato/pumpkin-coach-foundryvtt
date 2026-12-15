@@ -25,7 +25,7 @@ import { MARKET_PREFIX, marketLabel } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
 import { PartyPage, ensurePartyFolder, fileNewPrincess, partyContext } from './party.mjs'
-import { chargenPageContext, setStartLevel, toggleOneShot, togglePlayerChargen } from './chargen-page.mjs'
+import { chargenPageContext, setGodmother, setStartLevel, toggleOneShot, togglePlayerChargen } from './chargen-page.mjs'
 import { TABLE_TABS, tableGroups } from './rows.mjs'
 import { sectionLabel } from '../rulebook/world-tables.mjs'
 import { rollTable, showTable } from './tables.mjs'
@@ -337,12 +337,19 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
       const party = el.querySelector(':scope > .window-content > .pc-party')
       if (party) this.party.bind(party)
     }
-    // The CharGen page's starting level, kept as it is picked (chargen-page.mjs), the select off meanwhile.
+    // The CharGen page's starting level and Fairy Godmother, each kept as it is picked (chargen-page.mjs),
+    // its select off meanwhile.
     if ((options.parts ?? []).includes('chargen')) {
-      el.querySelector(':scope > .window-content > .pc-chargen-page select[name="startLevel"]')?.addEventListener('change', event => {
+      const page = el.querySelector(':scope > .window-content > .pc-chargen-page')
+      page?.querySelector('select[name="startLevel"]')?.addEventListener('change', event => {
         const select = event.currentTarget
         this.#whileDisabled(select, () => setStartLevel(select.value))
           .catch(err => console.warn('Pumpkin Coach | the starting level could not be kept', err))
+      })
+      page?.querySelector('select[name="godmother"]')?.addEventListener('change', event => {
+        const select = event.currentTarget
+        this.#whileDisabled(select, () => setGodmother(select.value))
+          .catch(err => console.warn('Pumpkin Coach | the Fairy Godmother could not be kept', err))
       })
     }
     // The Damage page's list: its counts, the hover on a token's row, "Tick selected tokens"; its When.

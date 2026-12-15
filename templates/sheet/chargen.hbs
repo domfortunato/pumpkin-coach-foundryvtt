@@ -46,7 +46,8 @@
       <span class="pc-step-label">{{label}}</span>
       <span class="pc-step-value">{{#if has}}{{value}}{{else}}<span class="pc-hint">{{localize "PUMPKINCOACH.Chargen.NotYet"}}</span>{{/if}}</span>
       <span class="pc-controls">
-        <button type="button" id="{{@root.rootId}}-chargen-{{key}}-roll" class="pc-icon" data-action="chargenRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>
+        {{!-- The Fairy Godmother the GM chose for every new Princess, once she has her (chargen-mode.mjs chargenView): a lock for Roll and Pick. --}}
+        {{#if locked}}<span id="{{@root.rootId}}-chargen-{{key}}-lock" class="pc-icon pc-step-lock" role="img" aria-label="{{localize 'PUMPKINCOACH.Chargen.GodmotherChosen'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.GodmotherChosen'}}"><i class="fa-solid fa-lock" inert></i></span>{{else}}<button type="button" id="{{@root.rootId}}-chargen-{{key}}-roll" class="pc-icon" data-action="chargenRoll" data-field="{{key}}" aria-label="{{rollLabel}}" data-tooltip-text="{{rollLabel}}"><i class="fa-solid {{rollIcon}}" inert></i></button>{{/if}}
         {{#if pick}}<button type="button" id="{{@root.rootId}}-chargen-{{key}}-pick" class="pc-icon" data-action="chargenPick" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.PickStep'}}"><i class="fa-solid fa-list-check" inert></i></button>{{/if}}
         {{#if has}}<button type="button" id="{{@root.rootId}}-chargen-{{key}}-clear" class="pc-icon" data-action="chargenClear" data-field="{{key}}" aria-label="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.ClearStep'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
       </span>

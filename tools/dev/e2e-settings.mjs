@@ -278,7 +278,7 @@ try {
     try {
       const el = name => app.element.querySelector(`[name="${NS}.${name}"]`)
       // Players' creation was this window's sub-option until it moved to the CharGen page: no row of it here.
-      out.noPlayers = !el('player-chargen') && !el('start-level') && !el('one-shot')
+      out.noPlayers = !el('player-chargen') && !el('start-level') && !el('one-shot') && !el('one-godmother')
       app.element.querySelector('button[data-action="resetDefaults"]').click()
       const formNow = () => ({ reroll: el('virtue-reroll').checked, dice: el('virtue-dice').value, create: el('chargen').checked })
       await globalThis.__pcUntil(() => JSON.stringify(formNow()) === JSON.stringify(defaults), 3000)
@@ -301,18 +301,18 @@ try {
     }
     return out
   })
-  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Character Mode or the starting level", reset.noPlayers)
+  p.check(reset.noPlayers, "the Character Creation window has no row for players' creation, One-Shot Character Mode, the starting level or the Fairy Godmother", reset.noPlayers)
   p.check(JSON.stringify(reset.afterReset) === JSON.stringify(reset.defaults), 'Reset Defaults puts every row of the form back to its default', { form: reset.afterReset, defaults: reset.defaults })
   p.check(reset.untouched, 'Reset Defaults writes nothing until Save', reset.untouched)
   p.check(reset.marketRow && reset.noShopRow, 'the Items and Sharing window has the marketplace and no row for Players may shop, which is on the Party page', { market: reset.marketRow, noShop: reset.noShopRow })
 
   /* ---- The dashboard switched off: its settings come back as rows of their windows ---- */
   // With the dashboard off nothing else shows them (Foundry review #12): Character Creation draws the
-  // CharGen page's three under Create a Princess, Items and Sharing draws Players may shop under the
+  // CharGen page's four under Create a Princess, Items and Sharing draws Players may shop under the
   // marketplace, each greyed while its master is off; switched on again, the rows go.
   await forceSetting(p, page, 'market', false)
   await page.evaluate(() => game.settings.set('pumpkin-coach', 'dashboard', false))
-  const off = await page.evaluate(async () => {
+  const off = await page.evaluate(async ({ rowsUrl, rulesUrl }) => {
     const NS = 'pumpkin-coach'
     const openMenu = async (id) => {
       const Launcher = game.settings.menus.get(`${NS}.${id}`).type
@@ -331,8 +331,13 @@ try {
     const creation = await openMenu('character-creation')
     try {
       out.creation = rowsOf(creation)
+      // The Fairy Godmother's row lists the book's way first, then every row of the world's table.
+      const { realRows } = await import(rowsUrl)
+      const { TABLES } = await import(rulesUrl)
+      const options = [...(creation.element.querySelector(`select[name="${NS}.one-godmother"]`)?.options ?? [])].map(o => o.value)
+      out.godmother = { first: options[0] ?? null, count: options.length, rows: realRows(TABLES.godmother).length }
       const create = creation.element.querySelector(`[name="${NS}.chargen"]`)
-      const sub = ['player-chargen', 'one-shot', 'start-level']
+      const sub = ['player-chargen', 'one-shot', 'start-level', 'one-godmother']
       create.checked = false
       create.dispatchEvent(new Event('change', { bubbles: true }))
       out.creationGreyed = sub.every(k => greyed(creation, k))
@@ -357,10 +362,12 @@ try {
       await back?.close()
     }
     return out
-  })
-  p.check(JSON.stringify(off.creation) === JSON.stringify(['chargen', 'player-chargen', 'one-shot', 'start-level', 'portrait-folder', 'virtue-dice', 'virtue-reroll']),
-    "with the dashboard off, the Character Creation window draws players' creation, One-Shot Character Mode and the starting level under Create a Princess", off.creation)
-  p.check(off.creationGreyed && off.creationLive, 'those three grey while Create a Princess is unticked, and come back as it is ticked', { greyed: off.creationGreyed, live: off.creationLive })
+  }, { rowsUrl: systemScript('rulebook/world-rows.mjs'), rulesUrl: systemScript('chargen/rules.mjs') })
+  p.check(JSON.stringify(off.creation) === JSON.stringify(['chargen', 'player-chargen', 'one-shot', 'start-level', 'one-godmother', 'portrait-folder', 'virtue-dice', 'virtue-reroll']),
+    "with the dashboard off, the Character Creation window draws players' creation, One-Shot Character Mode, the starting level and the Fairy Godmother under Create a Princess", off.creation)
+  p.check(off.creationGreyed && off.creationLive, 'those four grey while Create a Princess is unticked, and come back as it is ticked', { greyed: off.creationGreyed, live: off.creationLive })
+  p.check(off.godmother.first === '0' && off.godmother.rows > 1 && off.godmother.count === off.godmother.rows + 1,
+    "the Fairy Godmother's row offers the book's way first, then each row of the world's table", off.godmother)
   p.check(JSON.stringify(off.items) === JSON.stringify(['market', 'player-market', 'give', 'piles']) && off.shopGreyed,
     'and the Items and Sharing window draws Players may shop under the marketplace, greyed while the marketplace is off', { rows: off.items, greyed: off.shopGreyed })
   p.check(JSON.stringify(off.backOn) === JSON.stringify(['chargen', 'portrait-folder', 'virtue-dice', 'virtue-reroll']), 'with the dashboard on again, the rows go back to the dashboard', off.backOn)

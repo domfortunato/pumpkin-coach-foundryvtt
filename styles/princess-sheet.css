@@ -1154,6 +1154,8 @@
 /* A wrapped value's lines are spaced at 1.35, not a list row's 28px, and the row grows to hold them. */
 .pc-sheet .pc-tab-levelup .pc-steps .pc-item { line-height: 1.35; padding: 4px 0; }
 .pc-sheet .pc-step-empty { border-bottom-style: dashed; }
+/* The Fairy Godmother the GM chose for every new Princess: a lock where Roll stood, no button (the user's pick, 2026-12-14). */
+.pc-sheet .pc-step-lock, .pc-sheet .pc-step-lock:hover { display: inline-block; color: var(--pc-ink-soft); cursor: default; }
 .pc-sheet .pc-step-empty .pc-step-value { font-style: italic; }
 /* Nothing on the Creation and New level pages is in italics (the user's ask, 2026-12-06): their counts,
    their empty steps' "Not yet" and any hint there stand upright; hints elsewhere keep theirs. */
@@ -1510,6 +1512,8 @@
 .pc-dashboard .pc-chargen-title { flex: 0 1 auto; margin: 0; padding: 0; border: none; font-family: var(--pc-display); font-size: 23px; font-weight: 400; line-height: 28px; color: var(--pc-ink); }
 .pc-dashboard .pc-chargen-title label { font: inherit; color: inherit; }
 .pc-dashboard .pc-chargen-head > select { flex: 0 0 auto; width: auto; }
+/* The Fairy Godmother's select takes a line of its own under its title, the whole width: her words are long (the user's pick, 2026-12-14). */
+.pc-dashboard .pc-chargen-head > select.pc-chargen-godmother { flex: 1 1 100%; width: 100%; max-width: 100%; }
 .pc-dashboard .pc-chargen-text { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--pc-ink-soft); }
 /* A switch with its state's word beside it (the CharGen page's; role="switch", aria-checked): a track in
    the field wash with a soft-ink knob when off, in the accent with a white knob slid across when on. The

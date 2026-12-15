@@ -10,7 +10,7 @@ import { SETTINGS, SYSTEM_ID, mayWriteWorld } from '../constants.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { isGiftOff, toggledOff } from './gift-pick.mjs'
-import { RETIRED_VIRTUE_DICE, virtueFormula } from './rules.mjs'
+import { RETIRED_VIRTUE_DICE, TABLES, virtueFormula } from './rules.mjs'
 
 /** The ids of the Gifts switched off. */
 export const switchedOff = () => new Set(game.settings.get(SYSTEM_ID, SETTINGS.disabledGifts) ?? [])
@@ -63,10 +63,32 @@ export const upgradeVirtueDice = async () => {
 export const virtueReroll = () => Boolean(game.settings.get(SYSTEM_ID, SETTINGS.virtueReroll))
 
 /**
+ * The Fairy Godmother every new Princess gets (the one-godmother setting, set on the dashboard's CharGen
+ * page; the user's ask, 2026-12-14): the row of the world's Fairy Godmothers table at the number the GM
+ * chose, or null. Null too for a number the table has no row for (not built, or built again from another
+ * book), so creation is the book's roll or pick again rather than a step that finds nothing.
+ */
+export const chosenGodmother = () => {
+  const n = Number(game.settings.get(SYSTEM_ID, SETTINGS.oneGodmother)) || 0
+  if (!n) return null
+  return (worldServices().rows(TABLES.godmother) ?? []).find(r => r.range[0] <= n && n <= r.range[1]) ?? null
+}
+
+/**
+ * What the GM chooses her from, by number (the setting's choices, and the CharGen page's select): 0 for
+ * the book's roll or pick, then each row of the world's Fairy Godmothers table, its first number and its
+ * words. Asked each time it is drawn, so a table built since is listed.
+ */
+export const godmotherChoices = () => ({
+  0: game.i18n.localize('PUMPKINCOACH.Settings.GodmotherAny'),
+  ...Object.fromEntries((worldServices().rows(TABLES.godmother) ?? []).map(r => [r.range[0], game.i18n.format('PUMPKINCOACH.Settings.GodmotherRow', { n: r.range[0], name: r.name })]))
+})
+
+/**
  * The creation procedure's services (fields.mjs context): the world's tables and dice, the Gifts
- * switched off, and the Character Creation settings for the Virtues. Every way of making a Princess
+ * switched off, the Fairy Godmother the GM chose, and the Character Creation settings for the Virtues. Every way of making a Princess
  * comes through here: the generator, a player's Princess made by the GM's client, creation mode's
  * Roll and Roll the rest, and Randomly Generate after core's Create Actor. `taken`: what the party's
  * other Princesses have, which the rolls steer clear of (party-taken.mjs partyTaken), or null.
  */
-export const creationServices = ({ taken = null } = {}) => ({ ...worldServices(), giftOff: giftIsOff, virtueDice: virtueDice(), virtueReroll: virtueReroll(), taken })
+export const creationServices = ({ taken = null } = {}) => ({ ...worldServices(), giftOff: giftIsOff, godmother: chosenGodmother()?.range[0] ?? null, virtueDice: virtueDice(), virtueReroll: virtueReroll(), taken })

@@ -135,6 +135,24 @@ test('a godmother another Princess has is rolled again; with every one taken, no
   expect(all.ctx.notes).toEqual([{ key: 'godmotherTaken', table: TABLES.godmother }])
 })
 
+test('a Fairy Godmother the GM chose for all is taken whatever is rolled or asked for, held by the party or not', async () => {
+  // ctx.godmother: her number (gift-switch.mjs chosenGodmother; the user's ask, 2026-12-14). The party
+  // holding her refuses nothing, and a row asked for by number gives her all the same; no roll shows.
+  for (const options of [{}, { value: 1 }]) {
+    const record = blankRecord({ honorific: 'Princess' })
+    const ctx = context({ ...chargenFakes(chargenWorld()), godmother: 2, taken: taken({ godmother: ['a patient tortoise.'] }) }, record)
+    await FIELDS.godmother.roll(ctx, options)
+    expect(record.godmother).toBe('A patient TORTOISE.')
+    expect(ctx.steps).toEqual([{ key: 'godmother', table: TABLES.godmother, roll: null, text: 'A patient TORTOISE.' }])
+    expect(ctx.notes).toEqual([])
+  }
+  // None chosen: the book's roll, as before.
+  const free = blankRecord({ honorific: 'Princess' })
+  const ctx = context({ ...chargenFakes(chargenWorld()), godmother: null }, free)
+  await FIELDS.godmother.roll(ctx, { value: 1 })
+  expect(free.godmother).toBe('A tall LAMPLIGHTER who hums.')
+})
+
 test('first names and realms still let a repeat through when every one is taken: only Gifts and godmothers are hard', async () => {
   const first = await roll('first', taken({ first: ['alba', 'bran', 'cress'] }))
   expect(first.record.first).toBeTruthy()
@@ -245,5 +263,37 @@ test("the party is unique only in One-Shot Character Mode: with it off, nothing 
   } finally {
     globalThis.game = was.game
     globalThis.CONST = was.CONST
+  }
+})
+
+test('with a Fairy Godmother chosen for all, the party holds no godmother; one the table lacks holds as before', () => {
+  const was = { game: globalThis.game, CONST: globalThis.CONST, document: globalThis.document }
+  let chosen = 3
+  const princess = (id, name) => ({ id, name, img: '', type: 'character', ownership: {}, system: { giftChoice: { value: 'goldcup' }, fairyGodmother: '<p>A goose</p>' }, getFlag: () => null })
+  const party = { type: 'Actor', name: 'Party', getFlag: () => true, contents: [princess('a', 'Princess Teacup'), princess('b', 'Princess Toffee')] }
+  const godmothers = { name: TABLES.godmother, flags: {}, _stats: {}, results: [{ name: 'A goose', description: '', range: [1, 2] }, { name: 'A swan', description: '', range: [3, 3] }] }
+  try {
+    globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } }
+    // The rows' descriptions are read as plain text through an element (world-rows.mjs plainText).
+    globalThis.document = { createElement: () => ({ get innerHTML () { return this.text }, set innerHTML (v) { this.text = v.replace(/<[^>]*>/g, '') }, get textContent () { return this.text } }) }
+    globalThis.game = {
+      settings: { get: (scope, key) => (scope !== 'pumpkin-coach' ? undefined : key === 'one-shot' ? true : key === 'one-godmother' ? chosen : undefined) },
+      folders: [party],
+      tables: [godmothers],
+      users: [],
+      i18n: { localize: k => (k === 'PUMPKINCOACH.Chargen.NameForm' ? '{name} of {realm}' : k), getListFormatter: () => ({ format: l => l.join(', ') }) }
+    }
+    const sets = partyTaken({ except: 'b' })
+    expect(sets.godmother.size).toBe(0)
+    expect(sets.gift.get('goldcup')).toBe('PUMPKINCOACH.Chargen.TakenGm')
+    // A number no row of the table has: creation is the book's again, and the party's godmothers count.
+    chosen = 7
+    expect(partyTaken({ except: 'b' }).godmother.has('a goose')).toBe(true)
+    chosen = 0
+    expect(partyTaken({ except: 'b' }).godmother.has('a goose')).toBe(true)
+  } finally {
+    globalThis.game = was.game
+    globalThis.CONST = was.CONST
+    globalThis.document = was.document
   }
 })

@@ -2235,6 +2235,12 @@ replaced it with Pluck Points, which have nothing to do with the Heart Dice (Plu
   Mode" capitalized as the mode's name) and "Origin" left out of the One-Shot hint and the callout, as
   a place of origin picked by hand stays free. The level's hint lost its sentence on how levels above
   1 are rolled, as they asked.
+  **A fourth section, the Fairy Godmother** (the user's ask, 2026-12-14: "the Game Master needs an option
+  to allow only one specific Fairy Godmother for newly created characters"; A Fairy Godmother for all,
+  below): a select under the level's, its title over it and the select the whole width on a line of its
+  own, as her words are long (the user's pick of three mock-ups, A; the same in the settings menu, and a
+  switch with the select under it, were the others). Its options are the book's way first ("Rolled or
+  picked, as the book says") and each row of the world's Fairy Godmothers table, "{n}. {words}".
 - **The head, layout A'** (the maintainer's pick of live trials, made for room for ten dice when
   Self-Care dice were among them): the portrait 140px (from 180), the Gift's name 22px over two lines,
   and the Heart Dice panel as the title and Roll over the dice in groups, each under a small label with
@@ -2694,6 +2700,30 @@ setting is off (`uniqueParty`, read there because `create.mjs` imports the file)
 badges and a full party all follow from that one switch, and the setting's `onChange` redraws open sheets
 and the generator. **Portraits bind the GM too**, as Gifts do (the user's pick). A place of origin picked
 by hand stays free (the user's answer), so the page's words name a Gift, a godmother and a portrait.
+**A Fairy Godmother for all** (the user's ask, 2026-12-14; `chargen/gift-switch.mjs` `chosenGodmother`, the
+`one-godmother` world setting, set on the CharGen page above): the GM may choose one row of the world's
+Fairy Godmothers table, and every new Princess gets her. The book allows it: its godmother table lets
+a player roll or choose, and this is the choosing done once for the whole party. Stored as her number in the
+table, 0 (the default) for the book's roll or pick; a number the table has no row for (not built, or
+built again from another book) reads as 0, so creation never stalls on a step that finds nothing. What
+follows from it:
+- *Every way of making a Princess* takes her: `creationServices` puts her number on the context
+  (`ctx.godmother`), and the godmother field's roll takes that row whatever was rolled or asked for by
+  number, the GM's asks too, so the generator, a player's Princess, One-Shot Character Mode, Roll and Roll
+  the rest all give her, and the step shows no roll. A Princess already made keeps hers; her Story page's
+  text is hers to change, as before.
+- *The party shares her*, One-Shot Character Mode included: `partyTaken` holds no godmother while one is
+  chosen, so none is avoided, refused or greyed, and a party never fills up over godmothers (without
+  that, a chosen godmother in that mode would have allowed one Princess). Gifts and portraits stay unique.
+  The CharGen page's callout and its One-Shot words then leave the godmother out (`UniqueShared`,
+  `OneShotHintShared`); the settings menu's One-Shot hint, shown only with the dashboard off, keeps the
+  general words.
+- *The Creation page* (the user's pick of three mock-ups, 2026-12-14: a lock, over the list with the
+  others greyed and a list of her alone): her step offers no Pick, and once she has the chosen one a
+  lock stands where Roll was, its tooltip "Chosen by the Game Master" (`.pc-step-lock`, a span, no
+  action); a Princess whose step is empty or holds another (the setting changed while she was being
+  made) keeps Roll, which takes the chosen one ("Take the Fairy Godmother the Game Master chose").
+  `pickField` asked for her anyway takes her with no list.
 - *What is taken* (`partyTaken`, its pure part `traitsOf`/`takenFrom` tested in Node): over the Party
   folder's other Princesses (a Princess never counts against herself, `except`), five maps, each value
   as `normName` keeps a name (no case, spaces tidied) to who has it (`holderOf`: her players by the

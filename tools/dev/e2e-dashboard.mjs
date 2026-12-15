@@ -445,6 +445,7 @@ try {
       titles: heads.filter(h => h.firstElementChild?.matches('h3.pc-chargen-title') && getComputedStyle(h.firstElementChild).fontFamily.includes('PC Display')).length,
       switches: heads.filter(h => h.querySelector(':scope > button.pc-switch[role="switch"][aria-checked][aria-labelledby]')).length,
       select: heads.filter(h => h.querySelector(':scope > select[name="startLevel"]')).length,
+      godmother: heads.filter(h => h.querySelector(':scope > select[name="godmother"]')).length,
       named: [...(el?.querySelectorAll('.pc-switch') ?? [])].every(b => document.getElementById(b.getAttribute('aria-labelledby'))?.textContent.trim()),
       words: [...(el?.querySelectorAll('.pc-switch .pc-switch-word') ?? [])].map(w => w.textContent.trim()),
       noTopLine: !el?.querySelector(':scope > .pc-hint')
@@ -452,8 +453,8 @@ try {
   })
   p.check(partyTitle.title === partyTitle.want && cgWhole.title === cgWhole.want && cgWhole.title.endsWith(': CharGen'),
     "the dashboard's title names the open page, Party then CharGen", { party: partyTitle.title, chargen: cgWhole.title })
-  p.check(cgLook.heads === 3 && cgLook.titles === 3 && cgLook.switches === 2 && cgLook.select === 1 && cgLook.named && cgLook.words.length === 2 && cgLook.noTopLine,
-    'the CharGen page has three sections, each a header in the heading face with its control after it: two named switches with their state beside them, and the level select; no line above them', cgLook)
+  p.check(cgLook.heads === 4 && cgLook.titles === 4 && cgLook.switches === 2 && cgLook.select === 1 && cgLook.godmother === 1 && cgLook.named && cgLook.words.length === 2 && cgLook.noTopLine,
+    'the CharGen page has four sections, each a header in the heading face with its control after it: two named switches with their state beside them, the level select and the Fairy Godmother select; no line above them', cgLook)
   p.check(cgWhole.hidden <= 1 && !cgWhole.arrow && cgWhole.height > 560, 'turned to, the CharGen page is grown past its opening size to show whole, with no arrow', cgWhole)
   await page.evaluate(async (app) => (await import(app)).currentDashboard()?.setPosition({ height: 360 }), app)
   await settled({ page: 'chargen', arrow: true })

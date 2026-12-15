@@ -18,7 +18,7 @@ import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
 import { MAKING, chargenEnabled, playersMayCreate, reportSteps, strings } from '../chargen/create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
-import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, nameHolder, recordFrom, takenGift, takenName } from '../chargen/fields.mjs'
+import { FIELDS, ORDER, actorPatch, context, itemData, itemsOf, merge, nameHolder, normName, recordFrom, takenGift, takenName } from '../chargen/fields.mjs'
 import { inParty, partyTaken } from '../chargen/party-taken.mjs'
 import { giftRows } from './gift-view.mjs'
 import { pickRow } from './pick-dialog.mjs'
@@ -26,7 +26,7 @@ import { promptGift } from './gift-picker.mjs'
 import { takenBadge } from './taken-badge.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
-import { creationServices, virtueDice } from '../chargen/gift-switch.mjs'
+import { chosenGodmother, creationServices, virtueDice } from '../chargen/gift-switch.mjs'
 import { VIRTUES, giftKeyFor } from '../chargen/rules.mjs'
 import { portraitIfDefault } from '../portraits/set-portrait.mjs'
 
@@ -188,11 +188,14 @@ export const rollRest = actor => serial(actor?.uuid, () => serial(MAKING, async 
 /**
  * Pick a row of a field's table by hand, or leave it to the dice. A godmother another Princess of the
  * party has is listed greyed, with who has it, and cannot be chosen (takenFor; the user's ask, 2026-12-10).
+ * With a Fairy Godmother the GM chose for every new Princess there is no list: the step takes hers
+ * (gift-switch.mjs chosenGodmother; the Creation page offers no pick then).
  */
 export const pickField = async (actor, key, { from } = {}) => {
   const field = FIELDS[key]
   if (!field?.pick || !canUseMode(actor)) return null
   if (key === 'gift') return pickGift(actor, { from })
+  if (key === 'godmother' && chosenGodmother()) return applyField(actor, key)
   const table = field.tables[0]
   const rows = worldServices().rows(table)
   if (!rows) {
@@ -244,24 +247,34 @@ export const changeGift = (actor, key) => serial(actor?.uuid, async () => {
   return []
 })
 
-/** The Creation page: every step in the book's order, with what it gave her and what can be done to it. */
+/**
+ * The Creation page: every step in the book's order, with what it gave her and what can be done to it.
+ * With a Fairy Godmother the GM chose for every new Princess (chosenGodmother; the user's pick of
+ * mock-ups, 2026-12-14), her step offers no pick: once she has her, a lock stands for Roll and Pick, its
+ * tooltip saying who chose; while she has none or another, Roll takes her.
+ */
 export const chargenView = actor => {
   const record = recordOf(actor)
   // A Virtue's button names the formula the world rolls Virtues with (the virtue-dice setting).
   const virtues = virtueDice()
+  const chosen = chosenGodmother()
   const rows = ORDER.map(key => {
     const field = FIELDS[key]
     const has = field.has(record)
     const formula = field.virtue ? virtues : field.dice
-    const rollLabel = formula
-      ? F('PUMPKINCOACH.Chargen.RollDice', { formula })
-      : field.list ? L('PUMPKINCOACH.Chargen.DealKit') : L('PUMPKINCOACH.Chargen.RollStep')
+    const fixed = key === 'godmother' && Boolean(chosen)
+    const rollLabel = fixed
+      ? L('PUMPKINCOACH.Chargen.GodmotherTake')
+      : formula
+        ? F('PUMPKINCOACH.Chargen.RollDice', { formula })
+        : field.list ? L('PUMPKINCOACH.Chargen.DealKit') : L('PUMPKINCOACH.Chargen.RollStep')
     return {
       key,
       label: stepLabel(key),
       value: has ? field.text(record, strings()) : '',
       has,
-      pick: Boolean(field.pick),
+      pick: Boolean(field.pick) && !fixed,
+      locked: fixed && has && normName(record.godmother) === normName(chosen.name),
       rollLabel,
       rollIcon: field.dice ? 'fa-dice' : field.list ? 'fa-box-open' : 'fa-dice-d20'
     }

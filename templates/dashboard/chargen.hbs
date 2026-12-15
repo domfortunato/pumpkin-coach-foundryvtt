@@ -1,6 +1,8 @@
 {{!-- The dashboard's CharGen page (scripts/dashboard/chargen-page.mjs; the user's ask, 2026-12-09): whether
-      players create Princesses, One-Shot Character Mode and the level new Princesses start at, each written
-      to its world setting at once; then a line on the party's uniqueness. One root element, the page's tab.
+      players create Princesses, One-Shot Character Mode, the level new Princesses start at and the Fairy
+      Godmother they get (the user's pick of mock-ups, 2026-12-14: a select under its title, the whole
+      width), each written to its world setting at once; then a line on the party's uniqueness, which
+      leaves out the Godmother while one is chosen for all. One root element, the page's tab.
       Each is a section whose header carries its control on the same line, the description under it (the
       user's pick of mock-ups, 2026-12-10): the two on/off ones a switch with On or Off beside it, its name
       the header's (aria-labelledby), the level a select. With the Character creation feature off, the
@@ -21,7 +23,7 @@
       <h3 class="pc-chargen-title" id="pc-chargen-one-shot-title">{{localize "PUMPKINCOACH.Settings.OneShot"}}</h3>
       <button type="button" id="pc-chargen-one-shot" class="pc-switch" role="switch" aria-checked="{{#if chargen.oneShot}}true{{else}}false{{/if}}" aria-labelledby="pc-chargen-one-shot-title" data-action="oneShot"{{#unless chargen.can}} disabled{{/unless}}><span class="pc-switch-track" inert></span><span class="pc-switch-word" inert>{{#if chargen.oneShot}}{{localize "PUMPKINCOACH.Dashboard.CharGen.On"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.OffLabel"}}{{/if}}</span></button>
     </div>
-    <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.OneShotHint"}}</p>
+    <p class="pc-chargen-text">{{#if chargen.shared}}{{localize "PUMPKINCOACH.Settings.OneShotHintShared"}}{{else}}{{localize "PUMPKINCOACH.Settings.OneShotHint"}}{{/if}}</p>
   </section>
   <section class="pc-chargen-section">
     <div class="pc-chargen-head">
@@ -32,6 +34,15 @@
     </div>
     <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.StartLevelHint"}}</p>
   </section>
+  <section class="pc-chargen-section">
+    <div class="pc-chargen-head">
+      <h3 class="pc-chargen-title"><label for="pc-chargen-godmother">{{localize "PUMPKINCOACH.Settings.Godmother"}}</label></h3>
+      <select id="pc-chargen-godmother" class="pc-chargen-godmother" name="godmother"{{#unless chargen.can}} disabled{{/unless}}>
+        {{#each chargen.godmothers}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+    <p class="pc-chargen-text">{{localize "PUMPKINCOACH.Settings.GodmotherHint"}}</p>
+  </section>
   {{!-- The party's rule, only while One-Shot Character Mode makes it (the user's ruling, 2026-12-10). --}}
-  {{#if chargen.oneShot}}<p class="pc-callout pc-chargen-unique"><i class="fa-solid fa-users" inert></i><span>{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}</span></p>{{/if}}
+  {{#if chargen.oneShot}}<p class="pc-callout pc-chargen-unique"><i class="fa-solid fa-users" inert></i><span>{{#if chargen.shared}}{{localize "PUMPKINCOACH.Dashboard.CharGen.UniqueShared"}}{{else}}{{localize "PUMPKINCOACH.Dashboard.CharGen.Unique"}}{{/if}}</span></p>{{/if}}
 </div>

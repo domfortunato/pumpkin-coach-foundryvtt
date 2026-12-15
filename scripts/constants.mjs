@@ -43,6 +43,8 @@ export const SETTINGS = {
   virtueDice: 'virtue-dice',
   /** Whether a Princess's three Virtues are rolled again until one is 10 or more (chargen/fields.mjs rerollLowVirtues); off by default. */
   virtueReroll: 'virtue-reroll',
+  /** The Fairy Godmother every new Princess gets, by her number in the world's table; 0 for the book's roll or pick (chargen/gift-switch.mjs chosenGodmother). */
+  oneGodmother: 'one-godmother',
   /** The book's optional rule Abundant Gifts: a level-up may take another Gift's next ability (sheet/level-up.mjs). */
   abundantGifts: 'abundant-gifts',
   /** The Gifts the GM has switched off in the Gift picker (chargen/gift-switch.mjs): their keys, or "#n" by number. */

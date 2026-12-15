@@ -26,6 +26,7 @@ import { closeDashboard, dashboardEnabled, placeDashboardButton, refreshChargenP
 import { levelChoices } from './chargen/level-fields.mjs'
 import { THEMES } from './system-fields.mjs'
 import { VIRTUE_DICE } from './chargen/rules.mjs'
+import { godmotherChoices } from './chargen/gift-switch.mjs'
 import { indexSettingMenus, registerSettingMenus } from './settings-menus.mjs'
 import { openActorsForPlayer } from './dashboard/party-tools.mjs'
 
@@ -50,8 +51,8 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.creation.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.creation.Hint',
     icon: 'fa-solid fa-wand-magic-sparkles',
-    keys: () => [SETTINGS.chargen, ...whileNoDashboard([SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel]), SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
-    subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel] }
+    keys: () => [SETTINGS.chargen, ...whileNoDashboard([SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother]), SETTINGS.portraitFolder, SETTINGS.virtueDice, SETTINGS.virtueReroll],
+    subOptions: { master: SETTINGS.chargen, keys: [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother] }
   },
   {
     id: 'rulebooks',
@@ -90,12 +91,13 @@ export const SETTING_GROUPS = [
 
 /**
  * The world settings the Game Master sets on the dashboard, so in no group while it is on; dev:settings
- * counts them as placed: the CharGen page's three (dashboard/chargen-page.mjs; the user's ask,
- * 2026-12-09: in the dashboard, not hidden in the settings), and the Party page's Players may shop
+ * counts them as placed: the CharGen page's four (dashboard/chargen-page.mjs; the user's ask,
+ * 2026-12-09: in the dashboard, not hidden in the settings; the Fairy Godmother, the user's pick of
+ * mock-ups, 2026-12-14), and the Party page's Players may shop
  * (dashboard/party.mjs togglePlayerMarket; the user's ask, 2026-12-10, on the Party page only). With
  * the dashboard off they are rows of their groups (whileNoDashboard).
  */
-export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.playerMarket]
+export const DASHBOARD_SETTINGS = [SETTINGS.playerChargen, SETTINGS.oneShot, SETTINGS.startLevel, SETTINGS.oneGodmother, SETTINGS.playerMarket]
 
 // Core's settings search finds a setting behind its submenu's button (settings-menus.mjs indexSettingMenus).
 Hooks.on('renderSettingsConfig', (_app, element) => indexSettingMenus(element, SYSTEM_ID, SETTING_GROUPS))
@@ -236,6 +238,27 @@ export const registerSettings = () => {
     choices: levelChoices(1),
     default: 1,
     onChange: () => refreshChargenPage()
+  })
+  // The Fairy Godmother every new Princess gets (the user's ask, 2026-12-14; chargen/gift-switch.mjs
+  // chosenGodmother): her number in the world's Fairy Godmothers table, 0 for the book's roll or pick, the
+  // default. Set on the dashboard's CharGen page (the user's pick of mock-ups); its choices are the table's
+  // rows, asked for each time they are drawn. The page, open sheets' Creation pages and the generator
+  // draw again, and so does the Party page, which says when the party is full.
+  game.settings.register(SYSTEM_ID, SETTINGS.oneGodmother, {
+    name: 'PUMPKINCOACH.Settings.Godmother',
+    hint: 'PUMPKINCOACH.Settings.GodmotherHint',
+    scope: 'world',
+    config: false,
+    restricted: true,
+    type: Number,
+    choices: godmotherChoices,
+    default: 0,
+    onChange: () => {
+      refreshChargenPage()
+      refreshParty()
+      redrawSheets()
+      foundry.applications.instances.get(GENERATOR_ID)?.render()
+    }
   })
   // The formula new Princesses' Virtues are rolled with (the user's ask, 2026-12-08): a dropdown over a
   // fixed list (chargen/rules.mjs VIRTUE_DICE), the book's 4d4 the default. Read as each Princess is
