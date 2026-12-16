@@ -13,7 +13,11 @@
 // language's way and as text (a name with markup is not drawn): her for a write to her things too, both
 // Princesses a damage card hit, nobody when her only write was written over, and above the changed-since
 // line when there is one. An Undo of first aid that puts her back at 0 owes no Wounded roll and posts no
-// prompt. Counts, keys, values and the probe's own names only.
+// prompt. Spend Pluck (chat/pluck-undo.mjs): a player's clover on any d20 roll's card, hers or a monster's
+// SAVE, not the GM's; spent, the card goes with what it changed (a monster's Heart Points from her attack's
+// applied damage, a combatant's initiative), her Pluck goes down 1 and a card says so; at 0 it is refused;
+// no clover on a Heart Dice card nor with Pluck Points off; with two Princesses and none assigned, the one
+// picked pays. Counts, keys, values and the probe's own names only.
 import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, watchWithin } from './lib.mjs'
 
 const p = probe('dev:undo', { watchdogMs: 300000 })
@@ -485,6 +489,153 @@ try {
       'an Undo of first aid puts her back at 0 Heart Points with no Wounded roll owed and no new prompt', after)
   } else p.check(false, "a healing kit's first aid at 0, with its Undo", { aided })
   await gm.evaluate((id) => { const a = game.actors.get(id); return a.update({ 'system.hp.value': a.system.hp.max, 'flags.pumpkin-coach.wound.pending': false }, { pcSilent: true }) }, id)
+
+  /* ---- Spend Pluck to take a d20 roll back (chat/pluck-undo.mjs; the user's house rule, 2026-12-15) ---- */
+  // Pluck Points on and unlocked, so the Pluck set is her ceiling too; she is the player's assigned character.
+  await forceSetting(p, gm, 'self-care', true)
+  await forceSetting(p, gm, 'self-care-award', true)
+  const setPluck = (actorId, n) => gm.evaluate(({ actorId, n }) => game.actors.get(actorId).update({ 'system.pluck.value': n }, { pcSilent: true }), { actorId, n })
+  const pluckOf = (actorId) => gm.evaluate((actorId) => game.actors.get(actorId).system.pluck?.value ?? null, actorId)
+  await setPluck(id, 1)
+  const wasCharacter = await gm.evaluate(({ owner, id }) => { const u = game.users.get(owner); const was = u.character?.id ?? null; return u.update({ character: id }).then(() => was) }, { owner: owner.id, id })
+  p.cleanup(() => gm.evaluate(({ owner, was }) => game.users.get(owner)?.update({ character: was }), { owner: owner.id, was: wasCharacter }))
+  const pluckMark = await markMessages(gm)
+  /** A new card of a name, posted since `mark`, once the player's log has drawn it: its id. */
+  const newCard = (name, mark) => until(player, ({ name, mark }) => {
+    const m = game.messages.contents.findLast(x => !mark.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === name)
+    return m && document.querySelector(`.chat-log [data-message-id="${m.id}"]`) ? m.id : null
+  }, { name, mark }, { timeout: 10000 })
+  /** Whether a page's chat log shows the clover on a card. */
+  const clover = (page, mid) => page.evaluate((mid) => Boolean(document.querySelector(`.chat-log [data-message-id="${mid}"] button.pc-pluck`)), mid)
+  /** The player's Virtue test, rolled from her sheet's dialog (Normal): its card's id. */
+  const playerTest = async () => {
+    const mark = await markMessages(gm)
+    await player.evaluate(({ id, rolls }) => { import(rolls).then(m => m.virtueTest(game.actors.get(id), 'wits')) }, { id, rolls: systemScript('sheet/rolls.mjs') })
+    await player.locator('.application.pc-dialog button[data-action="normal"]').first().click()
+    return newCard('virtue-test', mark)
+  }
+  /** The player clicks the clover and answers Yes (choosing `payer` first when the confirm offers a choice). */
+  const spend = async (mid, { payer = null } = {}) => {
+    await player.locator(`.chat-log [data-message-id="${mid}"] button.pc-pluck`).first().click()
+    const yes = player.locator('.application.pc-pluck-dialog button[data-action="yes"]').first()
+    await yes.waitFor({ state: 'visible', timeout: scaled(10000) })
+    if (payer) await player.locator('.application.pc-pluck-dialog select[name="payer"]').first().selectOption(payer)
+    await yes.click()
+  }
+  /** The card a spend leaves: "<her name> spent Pluck…", posted since `mark`, with no Undo record. */
+  const spentCard = (mark, name) => until(gm, ({ mark, name }) => {
+    const want = game.i18n.format('PUMPKINCOACH.Pluck.Spent', { name })
+    const m = game.messages.contents.find(x => !mark.includes(x.id) && x.getFlag('pumpkin-coach', 'card')?.name === 'pluck-spent')
+    return m ? { text: m.content.includes(want) || document.querySelector(`.chat-log [data-message-id="${m.id}"]`)?.textContent.includes(want), record: Boolean(m.getFlag('pumpkin-coach', 'undo')) } : null
+  }, { mark, name }, { timeout: 10000 })
+
+  const test1 = await playerTest()
+  if (test1) {
+    p.check(await clover(player, test1) && !(await clover(gm, test1)), "a d20 roll's card shows the clover to her player, not to the Game Master", { player: await clover(player, test1), gm: await clover(gm, test1) })
+    const mark = await markMessages(gm)
+    await spend(test1)
+    const gone = await until(gm, (mid) => !game.messages.has(mid) || null, test1, { timeout: 10000 })
+    const left = await spentCard(mark, herName)
+    p.check(Boolean(gone) && (await pluckOf(id)) === 0 && left?.text === true && left.record === false,
+      'spent, the card is gone, her Pluck is 0, and one card says she spent Pluck to pretend that never happened, with no Undo of its own', { gone: Boolean(gone), pluck: await pluckOf(id), left })
+  } else p.check(false, "the player's Virtue test card, for the clover", { test1 })
+
+  // At 0, the click says she has none, and nothing changes.
+  const test2 = await playerTest()
+  if (test2) {
+    await player.evaluate(() => ui.notifications.clear())
+    await player.locator(`.chat-log [data-message-id="${test2}"] button.pc-pluck`).first().click()
+    const told = await until(player, (name) => {
+      const want = game.i18n.format('PUMPKINCOACH.Pluck.None', { name })
+      return [...document.querySelectorAll('#notifications .notification')].some(n => n.textContent.includes(want)) || null
+    }, herName, { timeout: 5000 })
+    await settle()
+    p.check(Boolean(told) && (await gm.evaluate((mid) => game.messages.has(mid), test2)) && (await pluckOf(id)) === 0, 'with no Pluck left the click says so, and the card stays', { told: Boolean(told) })
+  }
+
+  // A monster's SAVE the Game Master rolls: the player may take it back too; it keeps no record, so it is only deleted.
+  const npcId = await gm.evaluate(async (tag) => (await CONFIG.Actor.documentClass.create({ name: `${tag} pluck goose`, type: 'npc', system: { save: { value: 10 }, hp: { value: 6, max: 6 } } })).id, PROBE_TAG)
+  p.cleanup(() => gm.evaluate((nid) => game.actors.get(nid)?.delete(), npcId))
+  await setPluck(id, 1)
+  const saveMark = await markMessages(gm)
+  await gm.evaluate(async ({ nid, rolls }) => (await import(rolls)).saveTest(game.actors.get(nid), { mode: 'normal' }), { nid: npcId, rolls: systemScript('sheet/rolls.mjs') })
+  const save = await newCard('virtue-test', saveMark)
+  if (save) {
+    p.check(await clover(player, save), "the Game Master's SAVE for a monster shows the player the clover", save)
+    await spend(save)
+    const gone = await until(gm, (mid) => !game.messages.has(mid) || null, save, { timeout: 10000 })
+    p.check(Boolean(gone) && (await pluckOf(id)) === 0, "spent on a monster's SAVE, its card is gone and her Pluck is spent", { gone: Boolean(gone) })
+  } else p.check(false, "a monster's SAVE card", { save })
+
+  // Her attack, its damage applied to the monster by the Game Master: spent, the monster's Heart Points are back, and both cards are gone.
+  await setPluck(id, 1)
+  const attackId = await player.evaluate(async ({ id, rc, undoUrl }) => {
+    const { rollCard, withBadges } = await import(rc)
+    const { withUndoFor } = await import(undoUrl)
+    const a = game.actors.get(id)
+    const attack = await new Roll('1d20').evaluate()
+    const damage = await new Roll('2').evaluate()
+    const { flavor, flag } = await rollCard('attack', withBadges(a, 'attack', { weapon: 'probe ladle', virtue: 'resolve', value: 20, success: true, critical: false, fumble: false, damage: 2, natural: null, actorId: a.id, helps: [] }))
+    const Message = CONFIG.ChatMessage.documentClass
+    const msg = new Message({ speaker: Message.getSpeaker({ actor: a }), flavor, rolls: [attack, damage], flags: { 'pumpkin-coach': { card: flag, roll: { kind: 'attack', virtue: 'resolve', success: true, critical: false, fumble: false, damage: 2 } } } })
+    return (await withUndoFor(a, () => Message.create(msg)))?.id ?? null
+  }, { id, rc: systemScript('sheet/roll-cards.mjs'), undoUrl: systemScript('chat/undo.mjs') })
+  if (attackId) {
+    const hpBefore = await gm.evaluate((nid) => game.actors.get(nid).system.hp.value, npcId)
+    const hitMark = await markMessages(gm)
+    await gm.evaluate(async ({ mid, nid, damage }) => (await import(damage)).applyDamageCard(game.messages.get(mid), { ids: [nid], physical: false }), { mid: attackId, nid: npcId, damage: systemScript('sheet/damage.mjs') })
+    const hit = await until(gm, ({ mark, nid }) => game.messages.contents.find(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken' && m.speaker?.actor === nid)?.id ?? null, { mark: hitMark, nid: npcId }, { timeout: 10000 })
+    const hurt = await gm.evaluate((nid) => game.actors.get(nid).system.hp.value, npcId)
+    await newCard('attack', pluckMark)
+    await spend(attackId)
+    const back = await until(gm, ({ mid, hit, nid, hp }) => (!game.messages.has(mid) && !game.messages.has(hit) && game.actors.get(nid).system.hp.value === hp) || null, { mid: attackId, hit, nid: npcId, hp: hpBefore }, { timeout: 10000 })
+    p.check(Boolean(hit) && hurt < hpBefore && Boolean(back) && (await pluckOf(id)) === 0, "spent on her attack, the monster's Heart Points come back, and the attack and its damage card are gone", { hit: Boolean(hit), hurt, hpBefore, back: Boolean(back) })
+  } else p.check(false, 'her attack card', { attackId })
+
+  // Her initiative, rolled in a combat: spent, her combatant's initiative is cleared, to be rolled again.
+  await setPluck(id, 1)
+  const combat = await gm.evaluate(async (id) => {
+    const c = await CONFIG.Combat.documentClass.create({ scene: null })
+    const [cb] = await c.createEmbeddedDocuments('Combatant', [{ actorId: id }])
+    return { id: c.id, combatant: cb.id }
+  }, id)
+  p.cleanup(() => gm.evaluate((cid) => game.combats.get(cid)?.delete(), combat.id))
+  const initMark = await markMessages(gm)
+  await player.evaluate(({ cid, cb }) => game.combats.get(cid).rollInitiative([cb]), { cid: combat.id, cb: combat.combatant })
+  const init = await newCard('initiative', initMark)
+  if (init) {
+    const rolled = await gm.evaluate(({ cid, cb }) => game.combats.get(cid).combatants.get(cb).initiative, { cid: combat.id, cb: combat.combatant })
+    await spend(init)
+    const cleared = await until(gm, ({ cid, cb, mid }) => (!game.messages.has(mid) && game.combats.get(cid).combatants.get(cb).initiative === null) || null, { cid: combat.id, cb: combat.combatant, mid: init }, { timeout: 10000 })
+    p.check(rolled !== null && Boolean(cleared), "spent on her initiative, its card is gone and her combatant's initiative is cleared", { rolled, cleared: Boolean(cleared) })
+  } else p.check(false, 'her initiative card', { init })
+
+  // No clover on a roll that is no d20 test (a pool of d6s: her Heart Dice may all be spent by now, and
+  // then nothing is rolled), nor on any card with Pluck Points off.
+  await setPluck(id, 1)
+  const poolMark = await markMessages(gm)
+  await player.evaluate(({ id, rolls }) => { import(rolls).then(m => m.rollPool(game.actors.get(id), 'd6', { count: 1 })) }, { id, rolls: systemScript('sheet/rolls.mjs') })
+  await player.locator('.application.pc-picker-dialog button[data-action="ok"]').first().click({ timeout: scaled(10000) })
+  const pool = await newCard('pool', poolMark)
+  p.check(Boolean(pool) && !(await clover(player, pool)), 'a pool card shows no clover', pool)
+
+  // Owning two Princesses with none assigned, the player picks which pays.
+  const id3 = await rolledPrincess(p, gm, 'pluck spare', { owner: owner.id })
+  if (id3) {
+    await gm.evaluate((owner) => game.users.get(owner).update({ character: null }), owner.id)
+    await setPluck(id, 1)
+    await setPluck(id3, 2)
+    const test3 = await playerTest()
+    if (test3) {
+      await spend(test3, { payer: id3 })
+      await until(gm, (mid) => !game.messages.has(mid) || null, test3, { timeout: 10000 })
+      p.check((await pluckOf(id3)) === 1 && (await pluckOf(id)) === 1, 'with two Princesses and none assigned, the one the player picks pays', { picked: await pluckOf(id3), other: await pluckOf(id) })
+    }
+  }
+
+  await gm.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
+  const test4 = await playerTest()
+  p.check(Boolean(test4) && !(await clover(player, test4)), 'with Pluck Points off, no card shows the clover', { test4 })
 } catch (err) {
   await p.threw(err)
 }

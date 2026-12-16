@@ -106,7 +106,8 @@ export class PumpkinCombat extends foundry.documents.Combat {
         speaker: speakerFor(combatant),
         flavor,
         // Core's mark of an initiative roll, which Dice So Nice's initiative mask reads (registerCombatOrderGuard).
-        flags: { core: { initiativeRoll: true }, [FLAG_SCOPE]: { card: flag } }
+        // The combatant is named, so spent Pluck can clear its number (chat/pluck-undo.mjs).
+        flags: { core: { initiativeRoll: true }, [FLAG_SCOPE]: { card: flag, combatant: combatant.uuid } }
       }, messageOptions), { messageMode: mode, create: false })
       if (messages.some(m => m.rolls?.length)) chatData.sound = null // one dice sound for the set
       messages.push(chatData)

@@ -43,9 +43,9 @@ export const stepArmor = (actor, step) => armorQueue(actor, () => {
  * Princess and read inside the job, as the Armor steps are; the Princess model holds it to 0 to 5,
  * or to her ceiling while locked, so a step past it writes nothing new.
  */
-export const stepPluck = (actor, step) => serial(`pluck:${actor.uuid}`, () => {
+export const stepPluck = (actor, step, options = {}) => serial(`pluck:${actor.uuid}`, () => {
   const { value } = pluckOf(actor.system)
-  return actor.update({ 'system.pluck.value': value + step })
+  return actor.update({ 'system.pluck.value': value + step }, options)
 })
 
 /** The circular arrow on the shield: back to what she wears, in the steps' and the box's queue for her (review of 2026-12-04). */

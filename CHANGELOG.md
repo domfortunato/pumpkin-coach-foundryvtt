@@ -8,6 +8,8 @@
 - 2011 game-icons.net icons in the portrait picker, at its foot, in 39 categories: a tile opens each one. They are drawn in the sheet's ink like the characters' icons, and on a tile of parchment in the Goth theme. The Game Master can turn them off in the Character Creation settings. The die on the portrait never rolls one.
 - Everyone who is not a Princess has the Princess portrait picker too: a click on their picture opens it, with Lydia Comer's portraits, your own folder and the game-icons. A pick changes their token's picture too.
 - Show to all under every character's portrait: it opens the portrait on everyone else's screen. The Game Master has it on every sheet, a player on their own Princess. Anyone who cannot see that sheet gets the picture without the name.
+- Spend Pluck: while Pluck Points is on, a player can spend 1 of their Princess's Pluck with the clover at the foot of any d20 roll's card (a Virtue test or a SAVE, an attack, first aid, a plain d20 or rolled initiative, anyone's, a monster's too) to pretend it never happened. After a yes the card is taken away, with the damage applied from it, any Heart help given to it and a combatant's rolled initiative, and a card says "<her name> spent Pluck to pretend that never happened." Whoever rolled it rolls again. It needs a Game Master on.
+- A Homebrew section in the settings, for rules of your table's own: Pluck Points has moved there from Rules and Play, still off at first.
 - The Fairy Godmother on the dashboard's Party page: a wand column after the Gift, her words its tooltip.
 
 **Changes**

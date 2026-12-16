@@ -236,19 +236,20 @@ const factsFor = author => {
 
 /**
  * The record judged for its card's author (undo-rules.mjs judgeRecord); refused whole, with a notice
- * to the GM, when any of it fails. The verdict, or null.
+ * to the GM, when any of it fails. The verdict, or null. `quiet` leaves the notice out: spent Pluck
+ * (pluck-undo.mjs) judges on the GM's client for a player, who is told instead.
  */
-const judge = (message, record) => {
+export const judge = (message, record, { quiet = false } = {}) => {
   const author = message.author
   const verdict = author ? judgeRecord(record, factsFor(author)) : { ok: false, reason: 'a card with no author' }
   if (verdict.ok) return verdict
   console.warn(`Pumpkin Coach | an undo was refused: ${verdict.reason}`, message.id)
-  ui.notifications.warn('PUMPKINCOACH.Undo.Refused', { localize: true })
+  if (!quiet) ui.notifications.warn('PUMPKINCOACH.Undo.Refused', { localize: true })
   return null
 }
 
 /** The value now at each recorded path of an update op's document (that op's paths only), for the conflict check. */
-const nowOf = op => {
+export const nowOf = op => {
   const { doc } = resolve(op.uuid)
   if (!doc) return null
   return Object.fromEntries((op.changes ?? []).map(({ path }) => [path, foundry.utils.getProperty(doc._source, path) ?? null]))
@@ -307,7 +308,7 @@ const unhelp = async helpId => {
  * already is left). `kinds` is the judge's: a document that has become another kind since is not touched.
  * @returns {Promise<number>}  how many steps failed
  */
-const applyUndo = async (record, skip, message, kinds) => {
+export const applyUndo = async (record, skip, message, kinds) => {
   let failed = 0
   const judged = uuid => {
     const found = resolve(uuid)

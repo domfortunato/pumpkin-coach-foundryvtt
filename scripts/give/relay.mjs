@@ -19,7 +19,9 @@ export const QUERIES = {
   /** A thing dropped into the Dropped Item Pile by the active GM's client (piles/pile.mjs). */
   pileDrop: 'pumpkin-coach.pileDrop',
   /** A player's Princess made by the active GM's client (chargen/create.mjs serveCreate). */
-  createPrincess: 'pumpkin-coach.createPrincess'
+  createPrincess: 'pumpkin-coach.createPrincess',
+  /** A player's Pluck spent to take a d20 roll back, by the active GM's client (chat/pluck-undo.mjs). */
+  pluckUndo: 'pumpkin-coach.pluckUndo'
 }
 
 /** This tab's identity for the election. */

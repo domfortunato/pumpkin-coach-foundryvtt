@@ -51,6 +51,7 @@ import { themeChatCard } from './sheet/theme.mjs'
 import { dashboardEnabled, openDashboard, registerDashboard } from './dashboard/dashboard-app.mjs'
 import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
 import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
+import { bindPluck, servePluckUndo } from './chat/pluck-undo.mjs'
 import { registerSettings } from './settings.mjs'
 import { registerCombat, registerCombatOrderGuard } from './combat/combat.mjs'
 import { registerInitiativePrompt } from './combat/initiative-prompt.mjs'
@@ -150,7 +151,7 @@ Hooks.once('init', () => {
   registerOfferQueries()
   // Item Piles and Drop (piles/pile.mjs): the drop the active GM's client does; and a player's Princess
   // the active GM's client makes for a player core lets create no actor (chargen/create.mjs).
-  registerQueries({ [QUERIES.pileDrop]: handlePileDrop, [QUERIES.createPrincess]: serveCreate })
+  registerQueries({ [QUERIES.pileDrop]: handlePileDrop, [QUERIES.createPrincess]: serveCreate, [QUERIES.pluckUndo]: servePluckUndo })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
   registerHeartHelpQuery()
   // Another GM's Apply on a defend card, run by the active GM's client, the card's one writer (sheet/defend.mjs).
@@ -268,6 +269,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   bindDrawCard(message, html)
   // A level raise's button to her sheet (sheet/level-up.mjs).
   bindRaiseButton(html)
+  // A player's clover on a d20 roll's card, to spend Pluck and take it back (chat/pluck-undo.mjs).
+  bindPluck(message, html)
   // The Game Master's Undo on a card that keeps a record, last (chat/undo.mjs).
   bindUndo(message, html)
 })

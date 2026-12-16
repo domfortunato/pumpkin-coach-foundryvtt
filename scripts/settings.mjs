@@ -3,7 +3,7 @@
  * The system's settings and its settings menus, registered at init (main.mjs): the world's switches,
  * one per feature (docs/design.md, One on/off setting per feature), the GM's books, each user's own
  * preferences for the sheet, and the records the system keeps for itself. A switch's onChange draws
- * again what reads it. The world's settings sit behind five submenus (SETTING_GROUPS below,
+ * again what reads it. The world's settings sit behind six submenus (SETTING_GROUPS below,
  * settings-menus.mjs; docs/design.md, Settings in submenus), so each is registered `config: false`;
  * each user's own preferences stay on core's list, where a player, who may open no submenu, finds them.
  */
@@ -69,7 +69,16 @@ export const SETTING_GROUPS = [
     button: 'PUMPKINCOACH.Settings.Groups.rules.Button',
     hint: 'PUMPKINCOACH.Settings.Groups.rules.Hint',
     icon: 'fa-solid fa-dice',
-    keys: [SETTINGS.trackDice, SETTINGS.pluck, SETTINGS.encumbrance, SETTINGS.damage, SETTINGS.initiativePrompt, SETTINGS.abundantGifts]
+    keys: [SETTINGS.trackDice, SETTINGS.encumbrance, SETTINGS.damage, SETTINGS.initiativePrompt, SETTINGS.abundantGifts]
+  },
+  // The table's own rules, not the books' (the user's ask, 2026-12-15): Pluck Points alone, off at first.
+  {
+    id: 'homebrew',
+    title: 'PUMPKINCOACH.Settings.Groups.homebrew.Title',
+    button: 'PUMPKINCOACH.Settings.Groups.homebrew.Button',
+    hint: 'PUMPKINCOACH.Settings.Groups.homebrew.Hint',
+    icon: 'fa-solid fa-cauldron',
+    keys: [SETTINGS.pluck]
   },
   {
     id: 'items-sharing',

@@ -21,7 +21,7 @@ import { worldServices } from '../rulebook/world-rows.mjs'
 import { VIRTUE_REROLL } from '../chargen/rules.mjs'
 
 /** The roll cards, each a template in templates/chat/. */
-export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative', 'defend']
+export const ROLL_CARDS = ['virtue-test', 'd20', 'pool', 'heart-dice', 'gift-dice', 'attack', 'item-roll', 'rest', 'picnic', 'self-care', 'spell', 'level-up', 'curse', 'curse-shared', 'heart-help', 'damage', 'damage-taken', 'wounded', 'wound-prompt', 'first-aid', 'healed', 'mishap-mark', 'initiative', 'defend', 'pluck-spent']
 
 /**
  * The cards that wear the roller's badges, her Ailments and curses at the roll (the user's asks,
@@ -523,6 +523,8 @@ const viewOf = (name, data, i18n) => {
     case 'level-up': return levelUpView(data, i18n)
     // Pluck Points unlocked or locked (dashboard/party.mjs togglePluck). The id is the Self-Care Dice
     // card's it replaced, so such a card in the log reads in Pluck's words.
+    // Pluck spent to take a d20 roll back (chat/pluck-undo.mjs): her name, in the user's words.
+    case 'pluck-spent': return { title: L('PUMPKINCOACH.Pluck.SpentTitle'), text: F('PUMPKINCOACH.Pluck.Spent', { name: String(data.name ?? '') }) }
     case 'self-care': return data.on
       ? { title: L('PUMPKINCOACH.Pluck.CardOnTitle'), text: L('PUMPKINCOACH.Pluck.CardOnText') }
       : { title: L('PUMPKINCOACH.Pluck.CardOffTitle'), text: L('PUMPKINCOACH.Pluck.CardOffText') }

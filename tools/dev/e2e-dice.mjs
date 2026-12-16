@@ -135,7 +135,8 @@ try {
   }, { id, want }, { timeout: 8000 })
   await pluckAt({ value: 0, max: 0 })
   const fresh = await pluckRead()
-  const pluckTipWant = 'Ask GM about spending Pluck'
+  // The user's words, and since 2026-12-15 the clover's spend after them (Spend Pluck on a d20 card).
+  const pluckTipWant = await page.evaluate(() => game.i18n.localize('PUMPKINCOACH.Tip.pluck'))
   p.check(fresh?.value === '0' && fresh.down === true && fresh.up === false && !fresh.lock && fresh.tip === pluckTipWant && fresh.label === 'Pluck' && fresh.afterLevel,
     'Pluck sits after her Level on its line, labelled Pluck, its tip the user\'s words; at 0, unlocked, − is off and + on', fresh)
   const pluckStep = sign => sheet.locator(`.pc-pluck .pc-pluck-step[data-step="${sign}"]`).first().click()

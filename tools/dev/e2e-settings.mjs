@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global Event, Hooks, document, foundry, game, getComputedStyle */
 // dev:settings: the system's settings in Configure Settings, Air Bladder's dev:settings ported. The
-// world's settings sit behind five submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
+// world's settings sit behind six submenus (scripts/settings-menus.mjs, settings.mjs SETTING_GROUPS):
 // every world setting with a name is in exactly one group, but the four set on the dashboard (players'
 // creation, One-Shot Character Mode and the starting level on the CharGen page, Players may shop on the
 // Party page), which are in none; no system row is
@@ -50,7 +50,7 @@ try {
       restricted: SETTING_GROUPS.every(g => game.settings.menus.get(`${NS}.${g.id}`)?.restricted === true)
     }
   }, { url: settingsUrl, menusUrl })
-  p.check(r.groups.length === 5 && r.groups[0].id === 'character-creation', 'five groups, Character Creation first', r.groups.map(g => g.id))
+  p.check(r.groups.length === 6 && r.groups[0].id === 'character-creation', 'six groups, Character Creation first', r.groups.map(g => g.id))
   p.check(!r.phantoms.length, `all ${r.grouped.length} grouped keys are registered settings`, r.phantoms)
   p.check(!r.duplicates.length, 'no key sits in two groups', r.duplicates)
   p.check(!r.ungrouped.length, 'every world setting with a name is in a group or on the dashboard (the records, which have none, in no group)', r.ungrouped)
@@ -59,8 +59,8 @@ try {
   p.check(!r.unnamedGrouped.length, 'every grouped setting has a name for its row', r.unnamedGrouped)
   p.check(!r.flatVisible.length, "no world setting is a loose row on core's list", r.flatVisible)
   p.check(r.perPerson.every(x => x.scope === 'client' && x.config === true), "each user's own three stay on core's list, client-scoped", r.perPerson)
-  const menuOrder = ['character-creation', 'rulebooks', 'import', 'rules-play', 'items-sharing', 'gm-tools', 'guide']
-  p.check(JSON.stringify(r.menus) === JSON.stringify(menuOrder), 'the menus stand in order: the import beside the Rulebooks, the guide last', r.menus)
+  const menuOrder = ['character-creation', 'rulebooks', 'import', 'rules-play', 'homebrew', 'items-sharing', 'gm-tools', 'guide']
+  p.check(JSON.stringify(r.menus) === JSON.stringify(menuOrder), 'the menus stand in order: the import beside the Rulebooks, Homebrew after Rules and Play, the guide last', r.menus)
   p.check(r.restricted, 'every submenu is restricted to those who may change the world\'s settings')
 
   /* ---- The settings window: a button per group, searchable by what is behind it ---- */
@@ -115,10 +115,10 @@ try {
       await app.close()
     }
   }, settingsUrl)
-  p.check(JSON.stringify(ui.buttonKeys) === JSON.stringify(menuOrder) && ui.hasSearch, "core's settings window shows the seven buttons in order, and its search box", ui.buttonKeys)
+  p.check(JSON.stringify(ui.buttonKeys) === JSON.stringify(menuOrder) && ui.hasSearch, "core's settings window shows the eight buttons in order, and its search box", ui.buttonKeys)
   p.check(JSON.stringify(ui.looseRows) === JSON.stringify(['sheet-tooltips', 'sheet-popout', 'sheet-rail']), "the only system rows beside them are each user's own three", ui.looseRows)
   p.check(JSON.stringify(ui.buttonText) === JSON.stringify(ui.expectedText) && ui.expectedText.every(t => t && !t.startsWith('PUMPKINCOACH.')), 'each button names what it opens', ui.buttonText)
-  p.check(ui.indexed?.length === 5 && ui.indexed.every(Boolean), "each submenu's row carries a hidden index of its settings", ui.indexed)
+  p.check(ui.indexed?.length === 6 && ui.indexed.every(Boolean), "each submenu's row carries a hidden index of its settings", ui.indexed)
   p.check(ui.noMatch && Object.values(ui.noMatch).every(Boolean), 'a search that matches nothing hides every button', ui.noMatch)
   p.check(ui.oneGroup?.['character-creation'] === false && Object.entries(ui.oneGroup ?? {}).every(([id, h]) => id === 'character-creation' || h), `a setting's label finds only its button ("${ui.label}" → Character Creation)`, ui.oneGroup)
   p.check(ui.cleared && Object.values(ui.cleared).every(h => !h), 'clearing the search brings the buttons back', ui.cleared)
@@ -167,6 +167,8 @@ try {
       rec.pickers = [...root.querySelectorAll('file-picker')].map(fp => ({ name: fp.getAttribute('name')?.slice(NS.length + 1), type: fp.getAttribute('type'), value: fp.value, stored: game.settings.get(NS, fp.getAttribute('name')?.slice(NS.length + 1)) }))
       const select = root.querySelector(`select[name="${NS}.virtue-dice"]`)
       if (select) rec.virtueDice = { options: [...select.options].map(o => [o.value, o.textContent.trim()]), value: select.value, stored: game.settings.get(NS, 'virtue-dice') }
+      const pluck = root.querySelector(`input[name="${NS}.self-care"]`)
+      if (pluck) rec.pluck = { shown: pluck.checked, stored: game.settings.get(NS, 'self-care'), initial: game.settings.settings.get(`${NS}.self-care`)?.default }
       await app.close()
       out.push(rec)
     }
@@ -188,6 +190,11 @@ try {
   const creation = apps.groups.find(g => g.id === 'character-creation')
   const folder = creation?.pickers?.find(fp => fp.name === 'portrait-folder')
   p.check(folder?.type === 'folder' && folder.value === folder.stored, 'the Character Creation window has a folder picker for the portrait folder, showing its stored folder', folder)
+  // Homebrew (the user's ask, 2026-12-15): the table's own rules, Pluck Points alone, off at first.
+  const homebrew = apps.groups.find(g => g.id === 'homebrew')
+  const rules = apps.groups.find(g => g.id === 'rules-play')
+  p.check(JSON.stringify(homebrew?.keys) === JSON.stringify(['self-care']) && !rules?.keys?.includes('self-care'), 'Homebrew holds Pluck Points alone, and Rules and Play no longer does', { homebrew: homebrew?.keys, rules: rules?.keys })
+  p.check(homebrew?.pluck?.initial === false && homebrew.pluck.shown === homebrew.pluck.stored, "Homebrew's Pluck Points is off at first, and its box shows what is stored", homebrew?.pluck)
   const vd = creation?.virtueDice
   p.check(JSON.stringify(vd?.options) === JSON.stringify([['book', "4d4 (the book's)"], ['plus3', '3d4+3']]) && vd.value === vd.stored, "the Virtues formula offers the book's 4d4 and 3d4+3, showing the stored one", vd)
 

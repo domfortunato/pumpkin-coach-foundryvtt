@@ -1799,12 +1799,14 @@ change and the content policy, which every note here assumes ("see Content polic
   `settings-menus.js` is ported whole as `settings-menus.mjs`: one `registerMenu` button per group of
   `SETTING_GROUPS` (settings.mjs), each opening a small ApplicationV2 whose rows are core's own
   `formGroup` rows (label, control, hint beneath). Core has no grouping inside its list, and a menu is
-  its own way, as its Dice Configuration is. Five groups, their names and places proposed with the plan
+  its own way, as its Dice Configuration is. Six groups, their names and places proposed with the plan
   and approved: **Character Creation** (Create a Princess, the portrait folder, the Virtues' formula, the
   re-roll; Players may create Princesses and the starting level moved to the dashboard's CharGen page,
   2026-12-09, with One-Shot Character Mode), **Rulebooks** (the three PDFs and
-  their offsets), **Rules and Play** (spent dice, Pluck Points, encumbrance, Damage and Wounds, the
-  initiative prompt, Abundant Gifts), **Items and Sharing** (the marketplace, giving, piles; Players
+  their offsets), **Rules and Play** (spent dice, encumbrance, Damage and Wounds, the
+  initiative prompt, Abundant Gifts), **Homebrew** (Pluck Points alone, the user's ask, 2026-12-15: rules
+  of the table's own, not the books'; after Rules and Play, its icon the cauldron, the user's pick of three
+  on a mock-up; Pluck's stored key and its default, off, unchanged), **Items and Sharing** (the marketplace, giving, piles; Players
   may shop moved to the dashboard's Party page, 2026-12-10) and **Game Master's Tools** (the dashboard, the change log). The import's button stands beside
   Rulebooks, the guide's last. Every grouped setting is `config: false` and otherwise unchanged (scope,
   default, onChange, stored value), so no world needs a migration. With the port come: values switched
@@ -2361,7 +2363,8 @@ Game Master still unlocks and locks them; the value is labelled simply "Pluck", 
 Heart Dice to the sheet, but has a + and − button like Armor's that players can use to adjust, "even
 when locked. But when the locked it cannot go over the amount it was set to when it was unlocked by the
 GM"; it has no mechanical use in the system, being handled at the table by hand; and its hover tip is
-simply "Ask GM about spending Pluck". Their picks, asked: unlocking sets every Princess's Pluck back to
+simply "Ask GM about spending Pluck". Since 2026-12-15 a player may spend it on a d20 roll's card
+(Spend Pluck on a d20 card, below), and the tip says so. Their picks, asked: unlocking sets every Princess's Pluck back to
 0, as Self-Care's unlock did; and the ceiling holds the GM too. Their added ask: on the dashboard's
 Party page, the Self-Care count gives way to Pluck as current/max.
 
@@ -2393,7 +2396,7 @@ Party page, the Self-Care count gives way to Pluck as current/max.
   or not; `pcSilent`, the card tells it). A **Pluck column** after the Heart Dice's shows her Pluck of
   her ceiling, "2/3", as the table's other ratios are, under a clover with a tip saying what the two
   numbers are.
-- **The setting** "Pluck Points" (Rules and Play), off at first as Self-Care's was. Off, no sheet shows
+- **The setting** "Pluck Points" (Homebrew since 2026-12-15, Rules and Play before), off at first as Self-Care's was. Off, no sheet shows
   Pluck and the Party page has neither the lock nor the column; her numbers are kept.
 - **Names**: the code says `pluck` (`pluckOn`, `pluckOpen`, `SETTINGS.pluck`, `SETTINGS.pluckLock`), but
   the two settings keep their stored keys (`self-care`, `self-care-award`) and the lock's card its id
@@ -2402,6 +2405,53 @@ Party page, the Self-Care count gives way to Pluck as current/max.
 - **The change log** tells her Pluck (`pluck.value`) as a number; the ceiling, which follows it, is not
   told apart. The print page has a Pluck box after Armor, blank to be written in as her Heart Points
   are, while the setting is on.
+
+### Spend Pluck on a d20 card (2026-12-15)
+
+The user's ask: while Pluck Points is on, a player may spend 1 Pluck to take back a card, and a new card
+says "<her name> spent Pluck to pretend that never happened." The books have no Pluck rule (read for it
+the same day), so this is the table's own. Their answers, asked: only a d20 roll; anyone's, the Game
+Master's SAVE for a monster included; players only; the card is taken away and nothing is rolled again by
+the system (whoever rolled it rolls again by hand); paid by the player's assigned Princess; the damage
+applied from it comes back too; confirm first; the user's words for the card, as given; the sheet's Pluck
+tip names the clover.
+
+- **Which cards** (`pluckCard`, `chat/pluck-rules.mjs`): a card holding a roll whose name in its flag is
+  `virtue-test` (a Virtue test, any character's SAVE, a defend), `d20`, `attack` (a Princess's or a
+  monster's), `first-aid`, or `initiative` when it names its combatant (the rolled one: the curse card
+  that rolls nothing has no roll, and an initiative card posted before this change has no `combatant`
+  flag, so it shows no clover). Not a pool, the Heart or Gift Dice, a Heart help's d4, an item's die, a
+  spell, damage, or any table's roll.
+- **Who sees the clover**: a player, never a Game Master, while the setting is on, who can read the card
+  (`isContentVisible`) and has a Princess to pay with. It stands at the card's foot where the GM's Undo
+  does, `fa-clover` alone at the Undo's size (the user's pick of a mock-up, A, over the words "Spend
+  Pluck" beside it), its tip "Spend 1 Pluck to pretend that never happened".
+- **Who pays** (`pluckPayer`): her assigned Princess when she owns her; else the one Princess the player
+  owns; owning several and none assigned, the player picks one in the confirm.
+- **The confirm** (themed, Yes the filled default, `DialogV2.wait` since core's confirm defaults to No):
+  "Spend 1 of <her name>'s Pluck (n left) to pretend that never happened?", with a line for each thing
+  that comes back with it: damage applied from it, a Heart help given to it, a combatant's initiative.
+  At 0 Pluck the click only says she has none; with no Game Master on, or no Query Users permission, the
+  player is told before anything is asked (`mayQueryGM`, as a Drop).
+- **It runs on the active Game Master's client** (the relay query `pumpkin-coach.pluckUndo`,
+  `servePluckUndo`), since a player may not delete others' cards. The GM's client checks everything
+  again from the server's word for who asked: the asker is a player who can read the card, the card is a
+  d20 card, the paying Princess is theirs by the payer rule, Pluck is on and she has at least 1. Then,
+  one at a time per card (`serial`):
+  1. The later cards that changed it go back first, newest first (`linkedCards`): the cards whose Undo
+     record holds an update to this card (the `DAMAGE_APPLIED` mark an Apply, an area or a defend sets
+     inside its own recording) and the Heart help cards it names (`data.helps[].messageId`). Each record
+     is applied (`applyUndo`), its cards deleted; a card with no record is deleted.
+  2. The card's own record, if it has one (a Princess's card; a monster's keeps none), is applied and the
+     card deleted; with none, the card is deleted. A value changed since by something else is left, as
+     the GM's Undo leaves it, and the player is told how many.
+  3. An initiative card also clears its combatant's initiative and two-actions mark, so the tracker
+     offers the roll again (`combatant` uuid flag, `combat.mjs`).
+  4. Then her Pluck goes down by 1 in her Pluck queue (`stepPluck`, `pcSilent`), and the new card is
+     posted as her, in her theme, whispered as the card was, keeping no Undo record (`pluck-spent`).
+  A step that fails stops it: no Pluck is spent, and the player is told.
+- **A defend test deleted** resets its row on the defend card already (`onDefendTestGone`), so a defend
+  taken back needs nothing more.
 
 ### The Armor line (2026-12-10)
 
@@ -2465,6 +2515,9 @@ log keeps display lines, and silent writes are not logged), so the system record
   (Damage and Wounds, 2026-12-06) keeps one, on their card: undone, their Heart Points come back.
 - **No trace (asked)**: the action's cards are deleted, nothing is posted, and only the GM who
   clicked is told, by a notification.
+- **A second way back** (2026-12-15): a player's Spend Pluck takes a d20 roll's card back through the
+  same records and the same `applyUndo`, on the active GM's client, and it does leave a card, saying so
+  (Spend Pluck on a d20 card). `judge` takes `quiet` there, so the GM is not shown the player's refusals.
 - **The recorder** (`chat/undo.mjs` `withUndo`): the action runs with a recording open. While it
   is, this client's `preUpdateActor`, `preUpdateItem` and `preUpdateChatMessage` hooks keep each
   changed path's value before and after; `createItem` (this user's) keeps what was made,

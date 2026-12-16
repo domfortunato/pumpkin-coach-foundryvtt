@@ -77,7 +77,12 @@
         "rules": {
           "Title": "Rules and Play",
           "Button": "Configure Rules and Play",
-          "Hint": "Spent dice, Pluck Points, encumbrance, damage and wounds, the initiative prompt, and abilities from other Gifts."
+          "Hint": "Spent dice, encumbrance, damage and wounds, the initiative prompt, and abilities from other Gifts."
+        },
+        "homebrew": {
+          "Title": "Homebrew",
+          "Button": "Configure Homebrew",
+          "Hint": "Rules of your table's own, not the books': Pluck Points."
         },
         "items": {
           "Title": "Items and Sharing",
@@ -93,7 +98,7 @@
       "AbundantGifts": "Abilities from other Gifts",
       "AbundantGiftsHint": "The Core Rulebook's optional rule on page 45: when a Princess levels up, she may take the next ability of another Gift instead of her own, starting at its first. Her Innate Abilities stay her own Gift's.",
       "Pluck": "Pluck Points",
-      "PluckHint": "On, each Princess has Pluck, 0 to 5, on her sheet, which the Game Master unlocks and locks on the dashboard's Party page. The system only counts it: what spending it does is up to your table. Off, no sheet shows Pluck, and the Party page has neither its lock nor its column.",
+      "PluckHint": "On, each Princess has Pluck, 0 to 5, on her sheet, which the Game Master unlocks and locks on the dashboard's Party page. A player may spend 1 with the clover on any d20 roll's card to pretend that roll never happened: the card is taken away, and it is rolled again. Off, no sheet shows Pluck, and the Party page has neither its lock nor its column.",
       "PortraitFolder": "Portrait folder",
       "PortraitFolderHint": "A folder of your own portraits, at the root of your user data (never inside the system, which an update replaces). The sheet's portrait picker shows its pictures beside the gallery that comes with Pumpkin Coach, a tile for each subfolder, and the die on the portrait rolls one. It is created if it is not there, and scanned when you log in or press Refresh in the picker.",
       "PortraitIcons": "Icons in the portrait picker",
@@ -812,7 +817,7 @@
       "heartDice": "Her Heart Dice are d4s. She has two kinds: Base and Bonus. A ticked die is spent. When she uses them, the Bonus Die goes first, then Base.",
       "heartLevel": "She gets one Base die for each level. A Rest brings back the spent ones.",
       "heartBonus": "An extra die awarded to her by the GM. Once it is spent, a Rest won't bring it back automatically.",
-      "pluck": "Ask GM about spending Pluck",
+      "pluck": "Ask GM about spending Pluck, or spend 1 with the clover on any d20 roll's card to pretend it never happened.",
       "bonusGive": "Give her the Bonus Heart Die. Once it is spent, a Rest won't bring it back.",
       "bonusTake": "Take the Bonus Heart Die away.",
       "rollHeartDice": "Roll some of her Heart Dice (d4s). You choose how many, from the ones she hasn't spent.",
@@ -1470,7 +1475,33 @@
       "CardOnTitle": "Pluck Points unlocked",
       "CardOnText": "Set your Princess's Pluck on her sheet, 0 to 5.",
       "CardOffTitle": "Pluck Points locked",
-      "CardOffText": "Each Princess's Pluck can go down and back up, but no higher than it was set, until the GM unlocks it again."
+      "CardOffText": "Each Princess's Pluck can go down and back up, but no higher than it was set, until the GM unlocks it again.",
+      "SpendTip": "Spend 1 Pluck to pretend that never happened",
+      "Title": "Spend Pluck",
+      "Ask": "Spend 1 of {name}'s Pluck ({n} left) to pretend that never happened?",
+      "AskPick": "Spend 1 Pluck to pretend that never happened? Whose?",
+      "Pick": "Princess",
+      "PickOption": "{name} ({n} Pluck)",
+      "Again": "The card is taken away, and whoever rolled it rolls again.",
+      "AlsoDamage": "The damage dealt with it comes back too.",
+      "AlsoHelp": "The Heart Dice given to help it go back too.",
+      "AlsoInitiative": "Its initiative is cleared, to be rolled again.",
+      "None": "{name} has no Pluck left.",
+      "NoGM": "Spending Pluck needs a Game Master logged in.",
+      "NoQuery": "Spending Pluck needs the {permission} permission: ask your Game Master.",
+      "DoneLeft": { "one": "Taken back. One value had changed since; it is left as it is now.", "other": "Taken back. {n} values had changed since; those are left as they are now." },
+      "Refusal": {
+        "off": "Pluck Points are off in this world.",
+        "gone": "That card is gone: it was taken away or deleted meanwhile.",
+        "notD20": "Only a d20 roll can be taken back with Pluck.",
+        "notYours": "{name} can't spend Pluck for you.",
+        "none": "{name} has no Pluck left.",
+        "partial": "Part of that roll could not be taken back (the Game Master's console says what). No Pluck was spent.",
+        "refused": "That roll could not be taken back. No Pluck was spent.",
+        "noAnswer": "The Game Master's client did not answer. No Pluck was spent."
+      },
+      "SpentTitle": "Pluck",
+      "Spent": "{name} spent Pluck to pretend that never happened."
     },
     "Monster": {
       "Lair": "Lair: {text}.",
