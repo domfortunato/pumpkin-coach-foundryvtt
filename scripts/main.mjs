@@ -54,6 +54,7 @@ import { bindDrawCard, registerShowQuery } from './dashboard/tables.mjs'
 import { bindUndo, registerUndoHooks } from './chat/undo.mjs'
 import { bindPluck, servePluckUndo } from './chat/pluck-undo.mjs'
 import { registerSettings } from './settings.mjs'
+import { clearOldTurns } from './turn.mjs'
 import { registerCombat, registerCombatOrderGuard } from './combat/combat.mjs'
 import { registerInitiativePrompt } from './combat/initiative-prompt.mjs'
 import { registerTokenClass } from './canvas/token.mjs'
@@ -187,6 +188,8 @@ Hooks.once('ready', () => {
   registerCombatOrderGuard()
   // A Princess added to a combat asks her player, or the active GM, to roll initiative (combat/initiative-prompt.mjs).
   registerInitiativePrompt()
+  // A turn a closed tab of this user left standing (turn.mjs).
+  clearOldTurns().catch(err => console.warn('Pumpkin Coach | an old turn could not be cleared', err))
   // The active GM gives the armor of Princesses made before 2026-12-02 its Armor, once (data/armor-upgrade.mjs).
   upgradeArmor()
     .then(() => upgradeShields())

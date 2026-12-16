@@ -31,6 +31,7 @@
 - Giving: a thing used, sold or lost while someone was accepting it no longer reaches them too. The offer lapses and nothing is made twice.
 - Dropping a thing on the map finds the Princess or pile under the pointer when another token lies over it.
 - A damage card made with One roll for each, undone and applied again, gives each target their own roll again, and its button says whose is whose.
+- With one Game Master logged in on two browser tabs, two presses in the same instant no longer both count: an Apply, a Heal and a Mishap's button are each done once.
 - The Undo of an Apply on a defend card gives every target back, even after another has tested since. A defend card keeps a copied token's number when the Game Master looks at another scene.
 - The print page counts the slots of a Princess whose Purse holds a spell book with pages.
 - A Princess the Game Master duplicates or imports keeps her level, level 1 too, whatever level new Princesses start at. One who comes with an Adventure is left where the Adventure puts her, with no question how to make her.

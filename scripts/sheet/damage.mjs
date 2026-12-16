@@ -16,6 +16,7 @@ import { FLAG_SCOPE, SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { rollOnTable, worldServices } from '../rulebook/world-rows.mjs'
 import { BOOK_TABLES } from '../rulebook/catalogue.mjs'
 import { serial } from '../serial.mjs'
+import { CARDS, inTurn } from '../turn.mjs'
 import { AILMENTS, TRAUMA } from '../system-fields.mjs'
 import { D20, d20Outcome, modeButtons } from './attack.mjs'
 import { AILMENT_OF, WOUNDED_TABLE, afterDamage, ailmentFor, canFirstAid, cardDamage, damageTaken, nextTrauma, woundEffects, woundList, woundToRemove } from './damage-rules.mjs'
@@ -439,7 +440,7 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
 }
 
 /**
- * A damage card's Apply, run by the active GM's client, the card's one writer, in the card's queue (Foundry
+ * A damage card's Apply, run by the active GM's client, the card's one writer, in its turn (turn.mjs; Foundry
  * review #10: each GM's client checked the stamp, hit everyone and stamped last, so two GMs pressing
  * together hit everyone twice). The card is read again there: applied already (another GM's press, or one
  * before the picker closed; Foundry review #8), it is not applied twice; deleted, there is nothing to
@@ -450,7 +451,7 @@ export const applyDamageCard = async (message, { ids = [], physical = true, igno
  * the relay: what landed (`applied`), and `spent` when the card was applied already.
  * @returns {Promise<{applied: object[], spent?: true}>}
  */
-const applyCardHere = ({ messageId, ids = [], names = {}, physical = true, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
+const applyCardHere = ({ messageId, ids = [], names = {}, physical = true, ignoreArmor = false } = {}) => inTurn(CARDS, () => withOwnUndo(async () => {
   const live = game.messages.get(String(messageId ?? ''))
   if (!live) return { applied: [] }
   if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) return { applied: [], spent: true }
@@ -622,14 +623,14 @@ export const applyHealCard = async message => {
 }
 
 /**
- * A healing card's Heal, run by its one writer (healWriterOf), in the card's queue (Foundry review #10: the
+ * A healing card's Heal, run by its one writer (healWriterOf), in the card's turn (turn.mjs; Foundry review #10: the
  * stamp was checked first and written last on whichever client pressed, so the author and a GM pressing
  * together healed her twice). The card is read again there. `user`, who pressed, as the server says, must
  * be its author or a GM, and this client one that may heal from it (mayHeal). The healing and the stamp are
  * one Undo of their own (chat/undo.mjs withOwnUndo).
  * @returns {Promise<{healed: number, hp: number}|null>}
  */
-const healHere = (messageId, user) => serial(`heal:${messageId}`, () => withOwnUndo(async () => {
+const healHere = (messageId, user) => inTurn(`heal:${messageId}`, () => withOwnUndo(async () => {
   const live = game.messages.get(String(messageId ?? ''))
   const heal = healOfCard(live)
   if (!heal || !(user?.isGM || user?.id === live.author?.id) || !mayHeal(live, heal) || live.getFlag(FLAG_SCOPE, HEAL_APPLIED)) return null

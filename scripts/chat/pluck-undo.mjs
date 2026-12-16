@@ -18,7 +18,7 @@ import { FLAG_SCOPE } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { mayQueryGM } from '../piles/pile.mjs'
-import { serial } from '../serial.mjs'
+import { CARDS, inTurn } from '../turn.mjs'
 import { TWO_ACTIONS, initiativeResult } from '../combat/initiative-rules.mjs'
 import { DAMAGE_APPLIED, authorOwns } from '../sheet/damage.mjs'
 import { takeBackHit, testDealt } from '../sheet/defend.mjs'
@@ -233,15 +233,16 @@ const takeAllBack = async message => {
  * The asker, as the server says, must be a player who owns the Princess that pays, by the payer rule, and
  * can read the card; the card must be a d20 roll's; she must have Pluck. Then all of it goes back
  * (takeAllBack); only when all of it did is the Pluck spent and the card left that says so, whispered as the
- * card taken was, to the player who paid too. One spend at a time, whatever the card: two cards of one
- * Princess with 1 Pluck left, asked together, each found her with it (Foundry review #13). Once something
+ * card taken was, to the player who paid too. One spend at a time, whatever the card, and never beside an
+ * Apply, over every tab of this Game Master (turn.mjs): two cards of one Princess with 1 Pluck left, asked
+ * together, each found her with it (Foundry review #13). Once something
  * may have gone back, a failure is told as one, never as no answer; a "spent" card that cannot be posted
  * takes nothing from what was done.
  */
 export const servePluckUndo = async ({ messageId, actorId } = {}, { user } = {}) => {
   if (!game.user.isGM || !user || user.isGM) return { refusal: 'notYours' }
   if (!pluckOn()) return { refusal: 'off' }
-  return serial('pluck-undo', async () => {
+  return inTurn(CARDS, async () => {
     const message = game.messages.get(String(messageId ?? ''))
     if (!message) return { refusal: 'gone' }
     if (!seenBy({ author: message.author?.id ?? null, whisper: message.whisper ?? [], blind: Boolean(message.blind) }, user.id)) return { refusal: 'gone' }

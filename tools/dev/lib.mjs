@@ -536,3 +536,42 @@ export async function sidebarTab (page, tab) {
   await until(page, () => ui.sidebar.expanded, null, { timeout: 5000 })
   await page.waitForTimeout(scaled(500))
 }
+
+/**
+ * A second page joined as the very Gamemaster the probe's page is: two tabs of one user, the second in
+ * a browser context of its own (a session of its own), watched for errors with the probe's pages and
+ * closed when the probe ends. Core's /join (a `userId` dropdown from 14.369) disables the option of a
+ * user already in the world, so it is enabled again first, as Base Knavery's join helper does; 14.367
+ * and 14.368 take the name typed.
+ */
+export async function sameGmPage (p, page) {
+  const me = await page.evaluate(() => ({ id: game.user.id, name: game.user.name }))
+  const context = await page.context().browser().newContext({ viewport: VIEWPORT })
+  p.cleanup(() => context.close())
+  const tab = await context.newPage()
+  watchPage(tab, p.errors, p.warnings)
+  await pageHelpers(tab)
+  await tab.goto(`${FOUNDRY_URL}/join`, { waitUntil: 'networkidle', timeout: scaled(60000) })
+  await tab.waitForSelector('select[name="userid" i] option[value]:not([value=""]), input[name="username"]', { state: 'attached', timeout: scaled(30000) })
+  const picked = await tab.evaluate(({ id, name }) => {
+    const select = document.querySelector('select[name="userid" i]')
+    if (select) {
+      const opt = [...select.options].find(o => o.value === id)
+      if (!opt) return false
+      opt.disabled = false
+      select.value = id
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return select.value === id
+    }
+    const field = document.querySelector('input[name="username"]')
+    if (!field) return false
+    field.value = name
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }, me)
+  if (!picked) throw new Error('join: the second tab found no option for the Gamemaster of the first')
+  await tab.locator('button[type="submit"][name="join"], form#join-game button[type="submit"]').first().click({ timeout: scaled(15000) })
+  await waitReady(tab, 'after the second tab joined')
+  return tab
+}

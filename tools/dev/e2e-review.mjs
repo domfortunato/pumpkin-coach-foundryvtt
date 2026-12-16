@@ -7,9 +7,10 @@
 // seen by who paid; the switch takes the clover away; a defend test already applied gives back its own hit and no
 // other's, and is refused once the Apply's card is gone; a newer initiative stays. The GM's Undo of an Apply over a
 // defend card with a later test on it; One roll for each applied again. Windows, focus, copies, an Adventure, the shop,
-// giving, tokens one over another, the Rulebook and the world's tables. Nothing of the world's own is written but
+// giving, tokens one over another, the Rulebook and the world's tables. Last, one Game Master in two tabs
+// (scripts/turn.mjs): two spends, two presses of an Apply, and a tab that closed with its turn taken. Nothing of the world's own is written but
 // settings, the Rulebook pack's ownership and one page's heading, each put back.
-import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
+import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, sameGmPage, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
 const p = probe('dev:review', { watchdogMs: 560000 })
 const js = {
@@ -596,6 +597,72 @@ try {
       }
     }, { dash: systemScript('dashboard/dashboard-app.mjs'), userId: owner.id, id })
     p.check(out.before && out.after, 'a player renamed is renamed on the Party page at once', out)
+  })
+
+  // One Game Master in two tabs, each doing its part at the same instant. Last: the second tab disturbs no check above.
+  await step('two tabs', async () => {
+    const tab = await sameGmPage(p, gm)
+    const urls = { pluck: js.pluck, damage: js.damage, defend: js.defend }
+    /** `run` in both tabs at one instant, told which tab it is (`n`). */
+    const atOnce = (run, args) => {
+      const at = Date.now() + scaled(1500)
+      return Promise.all([gm, tab].map(async (page, n) => {
+        await page.evaluate((at) => new Promise(resolve => setTimeout(resolve, Math.max(0, at - Date.now()))), at)
+        return page.evaluate(run, { ...args, urls, n })
+      }))
+    }
+    const lines = () => Promise.all([gm, tab].map(page => page.evaluate(() => Object.keys(game.user.flags['pumpkin-coach']?.turns ?? {}).length)))
+    const takenCards = (mark) => gm.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken').length, mark)
+
+    const spends = []
+    for (let i = 0; i < 4; i++) {
+      await setPluck(1)
+      const cards = [await post('d20'), await post('d20')]
+      await until(tab, (cards) => cards.every(c => game.messages.has(c)) || null, cards, { timeout: 8000 })
+      const said = await atOnce(async ({ urls, cards, n, id, owner }) => (await import(urls.pluck)).servePluckUndo({ messageId: cards[n], actorId: id }, { user: game.users.get(owner) }), { cards, id, owner: owner.id })
+      spends.push({ said: said.map(s => s.ok ? 'ok' : s.refusal).sort().join(), left: [await has(cards[0]), await has(cards[1])].filter(Boolean).length, pluck: await pluck() })
+    }
+    p.check(spends.every(s => s.said === 'none,ok' && s.left === 1 && s.pluck === 0), 'two spends of one Pluck served by two tabs of the Game Master at once take back one card, and the other is told none is left', spends)
+
+    const deals = []
+    for (let i = 0; i < 3; i++) {
+      const mark = await markMessages(gm)
+      await gm.evaluate(async ({ url, tag }) => { await (await import(url)).rollDashboardDamage({ source: `${tag} skillet`, formula: '1d4 + 1' }) }, { url: js.damage, tag: PROBE_TAG })
+      const card = await newCard(gm, 'damage', mark)
+      await until(tab, (c) => game.messages.has(c) || null, card, { timeout: 8000 })
+      const total = await gm.evaluate((c) => game.messages.get(c).rolls[0].total, card)
+      const before = await hp(npcs[0])
+      const landed = await atOnce(async ({ urls, card, npc }) => (await (await import(urls.damage)).applyDamageCard(game.messages.get(card), { ids: [npc] })).length, { card, npc: npcs[0] })
+      await wait()
+      deals.push({ total, took: before - await hp(npcs[0]), landed: landed.reduce((a, b) => a + b, 0), cards: await takenCards(mark) })
+    }
+    p.check(deals.every(d => d.took === d.total && d.landed === 1 && d.cards === 1), 'Apply damage pressed in two tabs at once deals the damage once', deals)
+
+    const defends = []
+    for (let i = 0; i < 3; i++) {
+      const card = await ask([npcs[1]])
+      await testRow(gm, card, npcs[1])
+      await until(tab, (c) => game.messages.get(c)?.getFlag('pumpkin-coach', 'card')?.data?.results?.[0] || null, card, { timeout: 8000 })
+      const mark = await markMessages(gm)
+      const before = await hp(npcs[1])
+      const landed = await atOnce(async ({ urls, card }) => (await (await import(urls.defend)).applyDefend(game.messages.get(card))).length, { card })
+      await wait()
+      defends.push({ dealt: (await rowOf(card, npcs[1]))?.hit?.taken ?? null, took: before - await hp(npcs[1]), landed: landed.reduce((a, b) => a + b, 0), cards: await takenCards(mark) })
+    }
+    p.check(defends.every(d => d.took > 0 && d.took === d.dealt && d.landed === 1 && d.cards === 1), "a defend card's Apply pressed in two tabs at once deals each row once", defends)
+    p.check((await lines()).join() === '0,0', 'no turn is left standing once all is done', await lines())
+
+    // A tab that closed with its turn taken: its line never changes, so the next one waits it out and goes on.
+    await tab.evaluate(() => game.user.update({ 'flags.pumpkin-coach.turns.probeClosedTab00': { key: 'cards', at: game.time.serverTime } }))
+    const before = await hp(npcs[0])
+    const out = await gm.evaluate(async ({ url, npc, tag }) => {
+      const from = Date.now()
+      await (await import(url)).rollDashboardDamage({ source: `${tag} skillet`, formula: '1d4 + 1', ids: [npc] })
+      return { ms: Date.now() - from }
+    }, { url: js.damage, npc: npcs[0], tag: PROBE_TAG })
+    out.took = before - await hp(npcs[0])
+    out.lines = await lines()
+    p.check(out.took > 0 && out.ms > 10000 && out.ms < 25000 && out.lines.join() === '0,0', 'a turn left by a tab that closed holds the next Apply up for a few seconds, not for good, and is cleared', out)
   })
 } catch (err) {
   await p.threw(err)

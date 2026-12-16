@@ -2485,8 +2485,8 @@ tip names the clover.
 - **It runs on the active Game Master's client** (the relay query `pumpkin-coach.pluckUndo`,
   `servePluckUndo`), since a player may not delete others' cards. The GM's client checks everything
   again from the server's word for who asked: the asker is a player who can read the card, the card is a
-  d20 card, the paying Princess is theirs by the payer rule, Pluck is on and she has at least 1. Then,
-  one spend at a time, whatever the card (Foundry review #13: two cards confirmed together with 1 Pluck
+  d20 card, the paying Princess is theirs by the payer rule, Pluck is on and she has at least 1. It does so
+  in its turn, one spend at a time, whatever the card (Foundry review #13: two cards confirmed together with 1 Pluck
   left each found her with it, and both went):
   1. A defend test already applied gives its hit back first (`takeBackHit`, below). The later cards that changed it go back first, newest first (`linkedCards`): the cards whose Undo
      record holds an update to this card (the `DAMAGE_APPLIED` mark an Apply, an area or a defend sets
@@ -2520,8 +2520,8 @@ tip names the clover.
   spend is refused before anything is touched, and the notice says why.
 - **The clover follows the switch at once**: turning Pluck Points on or off draws the cards again on every
   client.
-- **Not closed**: the spend is one at a time in one GM's browser tab. Two tabs of one GM elect one for
-  each request, so two requests answered by two tabs in the same instant could still cross.
+- **One spend at a time over every tab of the GM**, and never beside an Apply (One turn over a user's
+  tabs): two requests each elect a tab, and two tabs serving one each took back two cards for one Pluck.
 
 ### The Armor line (2026-12-10)
 
@@ -3388,8 +3388,6 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     apart from the rows**, by the row's number (`results`, `hits`; `defendRows` reads them, and an older
     card's from its rows; Foundry review #13): kept in the rows' one list they were a single value to the
     Undo, so a later test on another row read as "changed since" and left an undone Apply's row spent.
-    **Not closed**: two Applies answered in the same instant by two browser tabs of one active GM, each
-    with a queue of its own; Foundry has no compare-and-set to part them.
   - **Apply (the GM, once the tests are in;** the maintainer's pick over each failure landing by
     itself, so a friend's help can land first) deals with every row tested and not yet dealt with. The
     damage is rolled then, as the book orders it: one roll, kept on the card for a later Apply, or one
@@ -3400,8 +3398,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     waiting**, so Apply can be pressed again once they test; each row is hit once. **Every Apply runs
     on the active GM's client**, which reads the tests too: another GM's press is handed to it over a
     user query (`pumpkin-coach.defendApply`), so an Apply and a test, or two Applies, take turns in one
-    queue (Foundry review #9). Claiming rows in a first write was not sound: Foundry has no
-    compare-and-set, and two presses together could both claim. A GM whose query goes unanswered is
+    queue (Foundry review #9), and two Applies over that GM's tabs (One turn over a user's tabs). Claiming
+    rows in a first write was not sound: an update is taken whatever it replaces, so two presses together
+    could both claim. A GM whose query goes unanswered is
     told the Apply may still be under way (`Defend.NoAnswer`). A waiting row whose target is gone (a
     token cleared from the map) is marked gone by the Apply, which shows for such a row; Roll the
     SAVEs shows only while a waiting target is still here. The formula is validated before it is
@@ -3613,9 +3612,31 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   and the Apply's tip names the amount, read from the roll (Foundry review #10).
 - **One writer for each card's button** (`onWriter`): Apply, an area card's Apply and Heal go to one
   client over the relay (the active GM; for Heal the card's author when active, else the active GM,
-  so an author's own Heal still works). Each runs in a queue for its card that reads the stamp again
+  so an author's own Heal still works). Each runs in a turn (the next entry) that reads the stamp again
   first, and stamps in `finally`, so two GMs pressing at once apply it once, and a throw part way does
   not leave the targets already hit open to a second hit (Foundry review #10).
+- **One turn over a user's tabs** (`turn.mjs`, its rules pure in `turn-rules.mjs`; 2026-12-15). The one
+  writer is one user, and a user with the world open in two tabs has two queues: a press in each, or two
+  requests that each elected a tab, crossed (seen on the probe farm: two cards taken back for one Pluck,
+  six times of six). This was recorded as past closing, on the word that Foundry has no compare-and-set.
+  The maintainer asked whether that was so, and it was not: the server makes the writes to one kind of
+  document one after another, and tells every tab of them in that order, its answer to the writer among
+  them. So each job **takes a number**: it writes a line of its own in its user's flags (`turns.<id>`),
+  waits for the lines that were there when its write was answered, works, and takes its line away.
+  - **In the user's own flags**: any role may write them, so a player's Heal has its turn too; nobody sees
+    them, and core redraws nothing for them. Two other places were passed over: a folder, which shows in a
+    sidebar tab, and a document made under one fixed id, which the server refuses to make twice (the piles
+    claim a drop so) but whose refusal is an error in the console, and whose id, used again, let a late
+    clearing of a closed tab's marker take away the next one's.
+  - **A tab that closed with its turn taken**: a line is refreshed every 3 seconds while it stands, and one
+    unchanged for 12, by the waiting tab's own clock, is cleared by whoever waits behind it. One that
+    nobody waits behind is cleared when a tab of its user is next ready. A tab frozen for 12 seconds at work
+    would be taken for closed.
+  - **Whose turns**: every Apply (a damage card's, an area's, a defend's) and Spend Pluck share one, since
+    they write the same cards and Heart Points; a Heal and each Mishap follow-up has its card's own. The
+    turn is taken first and any queue or recording inside it, so nothing waits for a turn while it holds
+    what the turn's job waits for.
+  - **Not covered**: two different Game Masters, when the active one changes while a job runs.
 - **A defend card keeps its dice card's id** (`card.data.diceCard`): a later Apply adds its hits to
   that card's stamp rather than posting a new dice card, and a stamp is written only when it names
   someone; a spent card's applied-to line is drawn only when it does (Foundry review #10).

@@ -12,12 +12,12 @@
  * ticked (defend.mjs askDefend with the amount already rolled); without it, each takes the amount at
  * once (damage.mjs applyDamage), in one Undo. Either way the card is stamped once, which refuses a
  * second Apply; the GM's Undo takes the stamp off with the rest. The active GM's client does it, whoever
- * pressed, so two Applies take turns in one queue (Foundry review #10).
+ * pressed, so two Applies take turns (turn.mjs; Foundry review #10).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { withOwnUndo } from '../chat/undo.mjs'
 import { registerQueries } from '../give/relay.mjs'
-import { serial } from '../serial.mjs'
+import { CARDS, inTurn } from '../turn.mjs'
 import { DEFEND_VIRTUES, areaDamage, saveVirtueOf } from './damage-rules.mjs'
 import { DAMAGE_APPLIED, applyDamage, control, damageOn, howFields, listedNames, onWriter, stamp } from './damage.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetOf, damageTargetsNow, targetNames, tickedTargets, unlightDamageList } from './damage-targets.mjs'
@@ -159,7 +159,7 @@ export const applyAreaCard = async message => {
 }
 
 /**
- * An area Apply, run by the active GM's client in the card's queue, as a damage card's is (damage.mjs
+ * An area Apply, run by the active GM's client in its turn (turn.mjs), as a damage card's is (damage.mjs
  * applyCardHere; Foundry review #10: two GMs pressing together each hit everyone, or each asked for a
  * test). The window waits on the GM while others play on, so the card is read again here: applied
  * meanwhile, it is not applied twice. `how` is the pressing GM's answer to the window, and `names` each
@@ -168,7 +168,7 @@ export const applyAreaCard = async message => {
  * for the relay: the defend card's id (`asked`), what landed (`applied`), or `spent`.
  * @returns {Promise<{asked?: string|null, applied?: object[], spent?: true}>}
  */
-const applyAreaHere = ({ messageId, ids = [], names = {}, amount = 0, test = false, half = false, virtue, physical = false, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
+const applyAreaHere = ({ messageId, ids = [], names = {}, amount = 0, test = false, half = false, virtue, physical = false, ignoreArmor = false } = {}) => inTurn(CARDS, () => withOwnUndo(async () => {
   const live = game.messages.get(String(messageId ?? ''))
   const area = areaOfCard(live)
   if (!area) return {}

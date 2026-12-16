@@ -15,6 +15,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { serial } from '../serial.mjs'
+import { CARDS, inTurn } from '../turn.mjs'
 import { applyUndo, judge, nowOf, withOwnUndo } from '../chat/undo.mjs'
 import { UNDO_FLAG, conflictsOf, splitRecord } from '../chat/undo-rules.mjs'
 import { queryUser, registerQueries } from '../give/relay.mjs'
@@ -273,7 +274,8 @@ const keptDice = id => {
 }
 
 /**
- * An Apply, run here, in the card's queue. The damage is rolled now, once and kept for a later Apply, or
+ * An Apply, run here, in the turn every Apply takes over this Game Master's tabs (turn.mjs) and the card's
+ * queue, which its tests share. The damage is rolled now, once and kept for a later Apply, or
  * once for each row a hit reaches (its dice on one damage card, stamped with who took what, so it has no
  * Apply of its own); then each row's hit, as defendHit says, through applyDamage (Armor, the Wounded
  * prompt, Trauma, her card). One Undo for it all, the card's rows with it, of its own: never joined to
@@ -289,7 +291,7 @@ const keptDice = id => {
  * landed (`applied`), or `none` (nobody to deal with) or `bad` (a formula Foundry cannot roll).
  * @returns {Promise<{applied?: object[], none?: true, bad?: true}>}
  */
-const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(async rec => {
+const applyHere = messageId => inTurn(CARDS, () => serial(`defend:${messageId}`, () => withOwnUndo(async rec => {
   const live = game.messages.get(messageId)
   const data = dataOf(live)
   if (!data) return { applied: [] }
@@ -366,7 +368,7 @@ const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(a
     }
   }
   return { applied }
-}))
+})))
 
 /**
  * The defend card's row a test card stands on and was dealt with by, `{ card, i, row, rows, old }`, or null.

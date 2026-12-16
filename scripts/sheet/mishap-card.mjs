@@ -24,7 +24,7 @@ import { SPELLS_TABLE } from './magic-rules.mjs'
 import { diceGlimpse, postCardMessage, postRollCard } from './roll-cards.mjs'
 import { outsideRecording, withOwnUndo } from '../chat/undo.mjs'
 import { registerQueries } from '../give/relay.mjs'
-import { serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 
 const L = k => game.i18n.localize(k)
 const F = (k, d) => game.i18n.format(k, d)
@@ -193,13 +193,14 @@ export const runFollowUp = async (message, index) => {
 }
 
 /**
- * A follow-up run by the card's one writer, in the follow-up's own queue, the card read again there.
+ * A follow-up run by the card's one writer, in a turn of its own over that user's tabs (turn.mjs), the card
+ * read again there.
  * `user`, who pressed, as the server says, must be the card's author or a GM, and this client one that may
  * press it (mayFollow). One Undo for the follow-up and its cards, of its own: another follow-up meanwhile
  * waits for it (chat/undo.mjs withOwnUndo). Undone, its mark goes and its button comes back.
  * @returns {Promise<{done: true}|null>}
  */
-const followHere = (messageId, index, user) => serial(`follow:${messageId}:${index}`, () => withOwnUndo(async () => {
+const followHere = (messageId, index, user) => inTurn(`follow:${messageId}:${index}`, () => withOwnUndo(async () => {
   const live = game.messages.get(String(messageId ?? ''))
   const i = Number(index)
   const f = Number.isInteger(i) && i >= 0 ? live?.getFlag(FLAG_SCOPE, FOLLOW)?.[i] : null
