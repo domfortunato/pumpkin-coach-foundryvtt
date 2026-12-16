@@ -333,7 +333,8 @@
       "Guide": "Read the guide",
       "Import": "Tables from your rulebook",
       "Close": "Got it",
-      "Again": "The pumpkin at the foot of a Princess's sheet brings this window back.",
+      "Again": "Welcome & credits, at the top of the Settings tab, brings this window back, as does the pumpkin at the foot of a Princess's sheet.",
+      "Sidebar": "Welcome & credits",
       "ShowOnStart": "Show each time a Game Master loads the world"
     },
     "Guide": {
@@ -903,7 +904,9 @@
       "NoPage": "No rulebook page for this yet. Build in the import window makes the Rulebook compendium from the books whose PDF is set.",
       "Done": "Rulebook compendium pages: {created} made, {replaced} rebuilt, {kept} kept as you left them.",
       "Kept": "Rulebook pages you changed, kept as they are: {names}.",
-      "Failed": "The Rulebook compendium could not be built. The tables are built; the console says what failed."
+      "Failed": "The Rulebook compendium could not be built. The tables are built; the console says what failed.",
+      "NotBuilt": "Not built yet. Build in the import window makes the Rulebook compendium from the books whose PDF is set.",
+      "NotShared": "The Game Master has not built the Rulebook in this world, or has not let players read it."
     },
     "Dashboard": {
       "Title": "Game Master's Dashboard",

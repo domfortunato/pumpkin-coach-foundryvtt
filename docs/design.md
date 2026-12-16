@@ -1667,7 +1667,7 @@ change and the content policy, which every note here assumes ("see Content polic
   Bladder's way, the maintainer's ask, 2026-12-01; it replaced once per version). Only a GM who may
   write settings gets the box and the window by itself; the probes ask `welcomeDue()` and close it.
   Anyone opens it from the sheet's
-  pumpkin. Since 2026-12-01 (the user's asks) it is headed by the publisher's full-colour
+  pumpkin, or from the Settings tab (below). Since 2026-12-01 (the user's asks) it is headed by the publisher's full-colour
   Compatible logo, large (the window is always `theme-light`, the file being the one for light
   grounds), with the module's notice (`Sheet.Notice`, the foot's) under it; then a box saying the
   books must be the Game Master's own purchased copies, each with a buy link (the publisher's itch.io
@@ -1696,6 +1696,21 @@ change and the content policy, which every note here assumes ("see Content polic
   (`templates/guide.hbs`) that explains the module and links to the shop; it carries nothing of
   the book, and no compendium pack is involved (the Rulebook compendium is made in each world by its
   Build, from that world's own PDFs).
+- **The Settings tab's buttons** (the user's ask and picks, 2026-12-15; `welcome/settings-tab.mjs`):
+  under core's game details in Foundry's Settings sidebar, a section headed by the system's title holds
+  **Welcome & credits** (with the pumpkin from the sheet's foot), **Open the guide** and **Rulebook**,
+  for anyone. It is Base Knavery's section ported whole (its place, its divider, core's own buttons
+  and a 4px gap), but for its dashboard button: the crown atop the toolbar is the dashboard's only door
+  (the user's ruling the same day). Rulebook opens the Rulebook compendium. While the user may not read
+  it, it is greyed as Base Knavery's is, the reason its tooltip: not built yet (the GM's words say how
+  to build it), or a player the pack's ownership keeps out. A disabled button still shows core's
+  tooltip in today's browsers. The test is core's `testUserPermission(user, 'OBSERVER')`, which puts a
+  GM above the pack's ownership; the pack's `visible` does not. The section is drawn on
+  `renderSettings`, and drawn again on `renderCompendiumDirectory`: core draws the Compendium tab
+  again on every client when a pack is made, deleted or has its ownership changed, so the Rulebook
+  button follows its pack without the Settings tab being drawn. Picked from a mock-up page of the real
+  tab: under the game details (A), not above them at the very top (B); and the welcome, the guide and
+  the Rulebook (C), not the welcome alone (A) or with the guide (B).
 - **The marketplace sells at the book's price tiers, and the GM's prices win** (user, 2026-11-30;
   `scripts/market/`). The book prices gear in six tiers (an amount each, with a line of what sells
   at it), not per item; the user's text-only edition of the book showed them, and they are on a
@@ -2034,7 +2049,8 @@ change and the content policy, which every note here assumes ("see Content polic
   `changelog.mjs` (the hooks, the card, its rebuild for each reader).
 - `scripts/welcome/`: `welcome-app.mjs` (the welcome, `openIfDue` on ready, `welcomeDue`, the shop links;
   `templates/welcome.hbs`) and `guide-app.mjs` (the guide, a settings menu entry for anyone;
-  `templates/guide.hbs`, its prose in English, with a contents list that scrolls the window).
+  `templates/guide.hbs`, its prose in English, with a contents list that scrolls the window), and
+  `settings-tab.mjs` (the system's section in Foundry's Settings tab).
 - `lang/en.json`, `styles/pumpkin-coach.css`, `templates/`
 - `tools/dev/book-check.py`, `private-check.py` and `install-hooks.sh`: the book-text check, the
   private-infrastructure check (first paragraph) and the git hooks that run both.

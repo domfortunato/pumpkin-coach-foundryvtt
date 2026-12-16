@@ -44,6 +44,7 @@ import { registerRandomMonster } from './monsters/random-monster.mjs'
 import { mayShop } from './market/market.mjs'
 import { GuideApp } from './welcome/guide-app.mjs'
 import { WelcomeApp, registerWelcome, welcomeDue } from './welcome/welcome-app.mjs'
+import { registerSettingsTools } from './welcome/settings-tab.mjs'
 import { upgradeArmor, upgradeShields } from './data/armor-upgrade.mjs'
 import { attackFromMacro, onHotbarDrop } from './sheet/attack-macro.mjs'
 import { scanOnReady } from './portraits/folder.mjs'
@@ -177,6 +178,8 @@ Hooks.once('init', () => {
   registerDashboard()
   // The welcome's status marks follow the core book's path and the built tables (welcome/welcome-app.mjs).
   registerWelcome()
+  // The welcome, the guide and the Rulebook from Foundry's Settings tab, for anyone (welcome/settings-tab.mjs).
+  registerSettingsTools()
 })
 
 Hooks.once('ready', () => {

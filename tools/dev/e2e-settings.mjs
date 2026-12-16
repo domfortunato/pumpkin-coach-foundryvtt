@@ -16,7 +16,8 @@
 // writes nothing; a sub-option greys while its master is unticked. With the dashboard switched off, its
 // four settings are rows of their windows, greyed while their master is off (Foundry review #12). Every
 // setting the probe changes is put back. Every wait before a read is an until on what it reads (Foundry review #10).
-import { forceSetting, probe, systemScript } from './lib.mjs'
+// And the system's section in Foundry's Settings tab, for the Game Master and a player (welcome/settings-tab.mjs).
+import { forceSetting, probe, probeUser, sidebarTab, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:settings', { watchdogMs: 300000 })
 try {
@@ -380,6 +381,88 @@ try {
   p.check(JSON.stringify(off.backOn) === JSON.stringify(['chargen', 'portrait-folder', 'portrait-icons', 'virtue-dice', 'virtue-reroll']), 'with the dashboard on again, the rows go back to the dashboard', off.backOn)
   // Make sure a Character Creation window the probe opened is gone before the settings are put back.
   await page.evaluate(() => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith('pc-settings-')) app.close() })
+
+  /* ---- The system's section in the Settings tab (welcome/settings-tab.mjs; the user's picks, 2026-12-15) ---- */
+  // Under core's game details: the system's title, then the welcome, the guide and the Rulebook, each opening its
+  // window; drawn again, still one section. A player has the same; their Rulebook button goes off, its reason its
+  // tooltip, while players may not read the pack, and comes back when they may, without the tab drawn again.
+  const RULEBOOK = 'world.pumpkin-coach-rulebook'
+  const TOOL = tool => `#settings .pumpkin-coach-sidebar-tools [data-pc-tool="${tool}"]`
+  const readTools = (pg) => until(pg, () => {
+    const section = document.querySelector('#settings .pumpkin-coach-sidebar-tools')
+    if (!section) return null
+    return {
+      afterInfo: section.previousElementSibling?.matches('section.info') ?? false,
+      heading: section.querySelector(':scope > h4.divider')?.textContent === game.system.title,
+      buttons: [...section.querySelectorAll('button')].map(b => ({ tool: b.dataset.pcTool, icon: b.querySelector('i')?.className, label: b.textContent.trim(), disabled: b.disabled }))
+    }
+  }, null, { timeout: 15000 })
+  const wantTools = await page.evaluate(() => [
+    { tool: 'welcome', icon: 'fa-solid fa-pumpkin', label: game.i18n.localize('PUMPKINCOACH.Welcome.Sidebar') },
+    { tool: 'guide', icon: 'fa-solid fa-book-open-reader', label: game.i18n.localize('PUMPKINCOACH.Guide.MenuLabel') },
+    { tool: 'rulebook', icon: 'fa-solid fa-book-open', label: game.i18n.localize('PUMPKINCOACH.Rulebook.Pack') }
+  ])
+  const sameTools = got => got?.buttons.length === wantTools.length &&
+    wantTools.every((w, i) => got.buttons[i].tool === w.tool && got.buttons[i].icon === w.icon && got.buttons[i].label === w.label)
+  await sidebarTab(page, 'settings')
+  const gmTools = await readTools(page)
+  p.check(gmTools?.afterInfo && gmTools.heading && sameTools(gmTools), "the Settings tab has the system's section under core's game details: its title, then the welcome, the guide and the Rulebook", gmTools)
+  p.check(gmTools?.buttons.every(b => !b.disabled), 'with the Rulebook built, every button is live for the Game Master', gmTools?.buttons)
+  // Each opens its window, closed before the next click so none covers the sidebar.
+  const shut = () => page.evaluate(async (pack) => {
+    for (const id of ['pumpkin-coach-welcome', 'pumpkin-coach-guide']) await foundry.applications.instances.get(id)?.close({ animate: false })
+    for (const app of game.packs.get(pack)?.apps ?? []) if (app.rendered) await app.close({ animate: false })
+  }, RULEBOOK)
+  const opened = {}
+  for (const [tool, isOpen] of [
+    ['welcome', () => foundry.applications.instances.get('pumpkin-coach-welcome')?.rendered || null],
+    ['guide', () => foundry.applications.instances.get('pumpkin-coach-guide')?.rendered || null],
+    ['rulebook', () => (game.packs.get('world.pumpkin-coach-rulebook')?.apps ?? []).some(a => a.rendered) || null]
+  ]) {
+    await shut()
+    await page.locator(TOOL(tool)).click()
+    opened[tool] = Boolean(await until(page, isOpen, null, { timeout: 10000 }))
+  }
+  await shut()
+  p.check(Object.values(opened).every(Boolean), 'its buttons open the welcome, the guide and the Rulebook compendium', opened)
+  const redrawn = await page.evaluate(async () => {
+    await ui.settings.render({ force: true })
+    await ui.compendium.render({ force: true })
+    return document.querySelectorAll('#settings .pumpkin-coach-sidebar-tools').length
+  })
+  p.check(redrawn === 1, 'drawn again, and after the Compendium tab is, the Settings tab still holds one section', redrawn)
+  const gmBlock = await page.evaluate(async (url) => (await import(url)).rulebookBlock(null, game.user), systemScript('welcome/settings-tab.mjs'))
+  p.check(gmBlock === 'PUMPKINCOACH.Rulebook.NotBuilt', "with no Rulebook built, the Game Master's button is off, its tooltip saying how to build it", gmBlock)
+  const viewer = await probeUser(p, page, 'settings-player')
+  const playerPage = await p.pageAs(viewer.name)
+  try {
+    await sidebarTab(playerPage, 'settings')
+    const playerTools = await readTools(playerPage)
+    p.check(sameTools(playerTools) && playerTools.buttons.every(b => !b.disabled), 'a player has the same section, every button live while players may read the Rulebook', playerTools)
+    const prior = await page.evaluate((pack) => foundry.utils.deepClone(game.packs.get(pack).ownership), RULEBOOK)
+    p.cleanup(() => page.evaluate(({ pack, prior }) => game.packs.get(pack)?.configure({ ownership: prior }), { pack: RULEBOOK, prior }))
+    await page.evaluate((pack) => { const rb = game.packs.get(pack); return rb.configure({ ownership: { ...rb.ownership, PLAYER: 'NONE' } }) }, RULEBOOK)
+    const off = await until(playerPage, () => {
+      const b = document.querySelector('#settings .pumpkin-coach-sidebar-tools [data-pc-tool="rulebook"]')
+      return b?.disabled ? { tip: b.dataset.tooltipText, want: game.i18n.localize('PUMPKINCOACH.Rulebook.NotShared') } : null
+    }, null, { timeout: 15000 })
+    p.check(off && off.tip === off.want, "kept from the Rulebook, the player's button goes off without the tab drawn again, its tooltip saying why", off)
+    await playerPage.locator(TOOL('rulebook')).hover()
+    const offTip = await until(playerPage, () => {
+      const tip = game.tooltip?.tooltip
+      return tip?.classList.contains('active') && tip.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Rulebook.NotShared') ? true : null
+    }, null, { timeout: 10000 })
+    await playerPage.mouse.move(0, 0)
+    p.check(offTip, 'hovered, the greyed button shows that reason', offTip)
+    await page.evaluate(({ pack, prior }) => game.packs.get(pack).configure({ ownership: prior }), { pack: RULEBOOK, prior })
+    const on = await until(playerPage, () => {
+      const b = document.querySelector('#settings .pumpkin-coach-sidebar-tools [data-pc-tool="rulebook"]')
+      return b && !b.disabled ? true : null
+    }, null, { timeout: 15000 })
+    p.check(on, 'let back in, the button is live again', on)
+  } finally {
+    await playerPage.context().close().catch(() => {})
+  }
 } catch (err) {
   await p.threw(err)
 }

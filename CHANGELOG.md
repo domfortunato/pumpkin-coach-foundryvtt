@@ -11,6 +11,7 @@
 - Spend Pluck: while Pluck Points is on, a player can spend 1 of their Princess's Pluck with the clover at the foot of any d20 roll's card (a Virtue test or a SAVE, an attack, first aid, a plain d20 or rolled initiative, anyone's, a monster's too) to pretend it never happened. After a yes the card is taken away, with the damage applied from it, any Heart help given to it and a combatant's rolled initiative, and a card says "<her name> spent Pluck to pretend that never happened." Whoever rolled it rolls again. It needs a Game Master on.
 - A Homebrew section in the settings, for rules of your table's own: Pluck Points has moved there from Rules and Play, still off at first.
 - The Fairy Godmother on the dashboard's Party page: a wand column after the Gift, her words its tooltip.
+- A Pumpkin Coach section in Foundry's Settings tab, under its game details, for everyone: Welcome & credits, Open the guide and Rulebook. The Rulebook button is greyed, its tooltip saying why, until the Rulebook is built, or while players may not read it.
 
 **Changes**
 
@@ -25,6 +26,7 @@
 **Fixes**
 
 - The item sheet's ticked boxes (Grimoire, Gives a Gift Die) centre their tick in the box, no longer in its corner.
+- The guide no longer says players cannot open the Rulebook compendium (they read the pages you let them), and counts the six settings buttons.
 
 ## 1.3.0 (2026-12-10)
 
