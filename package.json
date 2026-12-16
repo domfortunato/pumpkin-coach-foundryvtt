@@ -28,6 +28,7 @@
     "dev:party": "node tools/dev/e2e-party.mjs",
     "dev:oneshot": "node tools/dev/e2e-oneshot.mjs",
     "dev:tokens": "node tools/dev/e2e-tokens.mjs",
+    "dev:review": "node tools/dev/e2e-review.mjs",
     "dev:settle": "node tools/dev/settle-world.mjs",
     "check:private": "python tools/dev/private-check.py --all"
   },

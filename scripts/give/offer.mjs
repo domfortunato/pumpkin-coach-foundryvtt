@@ -255,7 +255,8 @@ const onAccept = async message => {
     const settledForMe = offerOf(message)?.state === 'settled' && offerOf(message)?.acceptorId === game.user.id
     if (!done?.ok && !settledForMe) {
       if (delivered) await undoDelivery(delivered)
-      ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
+      if (done?.refusal === 'lapsed') refuse('lapsed', offer)
+      else ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
     }
   } catch (err) {
     console.error('Pumpkin Coach | the giver did not answer', err)
@@ -331,15 +332,18 @@ const undoDelivery = async ({ item, stacked }) => {
   })
 }
 
-/** The giver's one of it goes: one fewer, or the item when it was the last. */
+/**
+ * The giver's one of it goes: one fewer, or the item when it was the last. Whether one went: none does when
+ * she used, sold or lost it while the offer was being taken, or when another package stops the write.
+ * @returns {Promise<boolean>}
+ */
 const removeGiverHalf = async (giver, itemId) => {
-  if (!giver) return
+  if (!giver) return false
   return quantityQueue(giver, async () => {
     const item = giver.items.get(itemId)
-    if (!item) return
-    const left = (Number(item.system.quantity) || 0) - 1
-    if (left > 0) await item.update({ 'system.quantity': left }, SILENT())
-    else await item.delete(SILENT())
+    const had = Number(item?.system.quantity) || 0
+    if (!item || had < 1) return false
+    return Boolean(had > 1 ? await item.update({ 'system.quantity': had - 1 }, SILENT()) : await item.delete(SILENT()))
   })
 }
 
@@ -367,7 +371,18 @@ const runLocal = async message => {
       await setOffer(message, reopened(offer))
       return ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
     }
-    await removeGiverHalf(giver, offer.itemId)
+    let gone = false
+    try {
+      gone = await removeGiverHalf(giver, offer.itemId)
+    } catch (err) {
+      console.error('Pumpkin Coach | the giver\'s one could not be taken', err)
+    }
+    if (!gone) {
+      // Nothing left the giver, so nothing stays with the receiver: one thing never becomes two (Foundry review #13).
+      await undoDelivery(delivered)
+      await setOffer(message, lapsed(offer))
+      return refuse('lapsed', offer)
+    }
     await setOffer(message, settled(offer))
   } finally {
     inFlight.delete(message.id)
@@ -425,7 +440,11 @@ const reopenIfStuck = async (messageId, acceptorId) => {
   await setOffer(message, reopened(offer))
 }
 
-/** The receiver says the item is created (or could not be): the giver's one goes, or the offer stands again. */
+/**
+ * The receiver says the item is created (or could not be): the giver's one goes, or the offer stands again.
+ * With none left to go, the offer has lapsed, and the receiver's client takes its one away again (Foundry
+ * review #13: the offer settled, and one thing had become two).
+ */
 const done = async ({ messageId, ok, createdId }, { user }) => {
   const message = game.messages.get(messageId ?? '')
   if (!message?.isAuthor || !user) return { refusal: 'notYours' }
@@ -437,7 +456,10 @@ const done = async ({ messageId, ok, createdId }, { user }) => {
     await setOffer(message, reopened(offer))
     return { ok: false }
   }
-  await removeGiverHalf(docOf(offer.giverUuid), offer.itemId)
+  if (!(await removeGiverHalf(docOf(offer.giverUuid), offer.itemId))) {
+    await setOffer(message, lapsed(offer))
+    return { refusal: 'lapsed' }
+  }
   await setOffer(message, settled(offer))
   return { ok: true }
 }
@@ -453,14 +475,28 @@ export const registerOfferQueries = () => registerQueries({
 /*  Drops on the canvas                          */
 /* -------------------------------------------- */
 
+/**
+ * Whose token a thing dropped on the canvas is for: of the tokens seen under the point, the one on top that
+ * may take it (an actor of `types`), never the thing's own actor. A token on top that takes nothing, a
+ * monster's or the dropped thing's own Princess's, hides none under it (Foundry review #13: only the
+ * bottom one was looked at). Core keeps the layer's tokens in drawing order, the last on top.
+ * @param {string[]} types  the actor types that may take a thing here
+ * @returns {Actor|null}
+ */
+export const takerAt = (canvas, { x, y }, item, types) => (canvas.tokens?.placeables ?? [])
+  .filter(t => t.visible && t.bounds?.contains(x, y)).reverse()
+  .map(t => t.actor).find(a => a && types.includes(a.type) && a.uuid !== item.actor.uuid) ?? null
+
+/** The actor types that take a thing dropped on their token, by the features that are on: a Princess, and an Item Pile. */
+export const takerTypes = () => [...(giveEnabled() ? ['character'] : []), ...(game.settings.get(SYSTEM_ID, SETTINGS.piles) !== false ? ['pile'] : [])]
+
 /** An item dropped on a token: moved to a Princess the user owns, offered to one they do not. */
 export const onCanvasDrop = (canvas, data) => {
   if (!giveEnabled() || data?.type !== 'Item' || !data.uuid) return true
   const item = docOf(data.uuid)
   if (!item?.actor || !canGive(item)) return true
-  const token = canvas.tokens?.placeables.find(t => t.visible && t.bounds?.contains(data.x, data.y))
-  const target = token?.actor
-  if (!target || target.uuid === item.actor.uuid || target.type !== 'character') return true
+  const target = takerAt(canvas, data, item, takerTypes())
+  if (target?.type !== 'character') return true
   if (target.isOwner) moveItem(item, target)
   else offerFromDrop(target, item)
   return false

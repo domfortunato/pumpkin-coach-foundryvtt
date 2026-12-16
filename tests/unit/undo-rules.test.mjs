@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absentTop, conflictsOf, inverseOf, judgeRecord, pathAllowed, remakeData, same, touchedBy, withoutOwnCards } from '../../scripts/chat/undo-rules.mjs'
+import { absentTop, conflictsOf, inverseOf, judgeRecord, pathAllowed, remakeData, same, splitRecord, touchedBy, withoutOwnCards } from '../../scripts/chat/undo-rules.mjs'
 
 const A = 'Actor.abc'
 const I = 'Actor.abc.Item.pan'
@@ -326,5 +326,37 @@ describe('touchedBy', () => {
     expect(touchedBy({ ops: [] }, kinds)).toEqual([])
     expect(touchedBy({ ops: [up(P1, 'system.hp.value')] }, undefined)).toEqual([])
     expect(touchedBy(null, kinds)).toEqual([])
+  })
+})
+
+describe('splitRecord', () => {
+  const card = 'ChatMessage.defend'
+  const record = {
+    by: 'gm',
+    messages: ['dice', 'm1', 'm2'],
+    ops: [
+      { type: 'update', uuid: A, changes: [{ path: 'system.hp.value', before: 5, after: 3 }] },
+      { type: 'update', uuid: 'Actor.abcd', changes: [{ path: 'system.hp.value', before: 4, after: 1 }] },
+      { type: 'update', uuid: I, changes: [{ path: 'system.weight', before: 1, after: 2 }] },
+      { type: 'create', uuid: 'Actor.abcd.Item.pot' },
+      { type: 'delete', parent: A, data: { _id: 'jug' } },
+      { type: 'update', uuid: card, changes: [{ path: 'hits.0', before: null, after: { taken: 2 } }, { path: 'hits.1', before: null, after: { taken: 3 } }, { path: 'rolled', before: null, after: 3 }] }
+    ]
+  }
+
+  it("cuts out what was done to one actor, their things and the card's one path, and leaves the rest", () => {
+    const { mine, rest } = splitRecord(record, { uuid: A, card: { uuid: card, path: 'hits.0' }, messages: ['m1'] })
+    expect(mine.ops.map(op => op.uuid ?? op.parent)).toEqual([A, I, A, card])
+    expect(mine.ops.at(-1).changes.map(c => c.path)).toEqual(['hits.0'])
+    expect(mine.messages).toEqual(['m1'])
+    // An id that only begins the same is another's.
+    expect(rest.ops.map(op => op.uuid)).toEqual(['Actor.abcd', 'Actor.abcd.Item.pot', card])
+    expect(rest.ops.at(-1).changes.map(c => c.path)).toEqual(['hits.1', 'rolled'])
+    expect(rest.messages).toEqual(['dice', 'm2'])
+    expect([mine.by, rest.by]).toEqual(['gm', 'gm'])
+  })
+
+  it('cuts nothing out of nothing', () => {
+    expect(splitRecord(null, { uuid: A, card: { uuid: card, path: 'hits.0' } })).toEqual({ mine: { ops: [], messages: [], by: null }, rest: { ops: [], messages: [], by: null } })
   })
 })

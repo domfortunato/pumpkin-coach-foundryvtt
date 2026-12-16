@@ -10,21 +10,24 @@
  *
  * The work is the GM's: a player may not delete others' cards nor put back what they changed. It goes over
  * the relay (give/relay.mjs) to one tab of the active GM, which judges every record as the GM's Undo does
- * (against each card's author) and spends the Pluck only when all of it went back.
+ * (against each card's author) and spends the Pluck only when all of it went back. A card is its author's
+ * word, whoever that is, so what it names (its helps, its combatant) is believed only as far as the world
+ * bears it out (Foundry review #13).
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { plural } from '../i18n.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { mayQueryGM } from '../piles/pile.mjs'
 import { serial } from '../serial.mjs'
-import { TWO_ACTIONS } from '../combat/initiative-rules.mjs'
-import { DAMAGE_APPLIED } from '../sheet/damage.mjs'
+import { TWO_ACTIONS, initiativeResult } from '../combat/initiative-rules.mjs'
+import { DAMAGE_APPLIED, authorOwns } from '../sheet/damage.mjs'
+import { takeBackHit, testDealt } from '../sheet/defend.mjs'
 import { stepPluck } from '../sheet/number-steps.mjs'
 import { pluckOf, pluckOn } from '../sheet/pluck.mjs'
 import { postedCard } from '../sheet/roll-cards.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { applyUndo, judge, nowOf } from './undo.mjs'
-import { linkedCards, pluckCard, pluckPayer, seenBy } from './pluck-rules.mjs'
+import { linkedCards, ownHelps, pluckCard, pluckPayer, seenBy, spentTo } from './pluck-rules.mjs'
 import { UNDO_FLAG, conflictsOf } from './undo-rules.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -34,7 +37,7 @@ const esc = s => foundry.utils.escapeHTML(String(s ?? ''))
 /** The card a message holds, read for the rule (pluck-rules.mjs pluckCard). */
 const factsOf = message => ({
   name: message?.getFlag(FLAG_SCOPE, 'card')?.name,
-  rolls: message?.rolls?.length ?? 0,
+  d20: message?.rolls?.[0]?.dice?.[0]?.faces === 20,
   combatant: message?.getFlag(FLAG_SCOPE, 'combatant') ?? null
 })
 
@@ -44,10 +47,25 @@ const ownedBy = user => game.actors.filter(a => a.type === 'character' && !a.pac
 /** Who pays for a user, by the rule (pluck-rules.mjs pluckPayer), or null. */
 const payerOf = user => pluckPayer({ assigned: user.character?.id ?? null, owned: ownedBy(user).map(a => a.id) })
 
-/** The Heart Dice' helps written onto a test card (heart-help-card.mjs): each help card's id. */
-const helpsOf = message => {
-  const helps = message.getFlag(FLAG_SCOPE, 'card')?.data?.helps
-  return Array.isArray(helps) ? helps.map(h => h?.messageId).filter(Boolean) : []
+/** The Heart Dice' helps written onto a test card (heart-help-card.mjs) that are its own (pluck-rules.mjs ownHelps): each help card's id. */
+const helpsOf = message => ownHelps(message.id, game.messages.map(m => {
+  const helps = m.getFlag(FLAG_SCOPE, 'card')?.data?.helps
+  return { id: m.id, helps: Array.isArray(helps) ? helps : [], help: m.getFlag(FLAG_SCOPE, 'roll')?.kind === 'heartHelp', author: m.author?.id ?? null }
+}))
+
+/**
+ * The combatant an initiative card rolled for, or null: the one it names, when its author may roll for them
+ * (damage.mjs authorOwns), so a card naming another's clears nobody's number (Foundry review #13).
+ */
+const combatantOf = message => {
+  const ref = message.getFlag(FLAG_SCOPE, 'combatant')
+  if (typeof ref !== 'string' || factsOf(message).name !== 'initiative') return null
+  try {
+    const doc = foundry.utils.fromUuidSync(ref, { strict: false })
+    return doc?.documentName === 'Combatant' && authorOwns(message, doc.actor) ? doc : null
+  } catch {
+    return null
+  }
 }
 
 /* -------------------------------------------- */
@@ -82,9 +100,9 @@ export const bindPluck = (message, html) => {
 /** What else the confirm says comes back with the card, read from what this player can see of it. */
 const alsoBack = message => {
   const lines = []
-  if (message.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) lines.push(L('PUMPKINCOACH.Pluck.AlsoDamage'))
+  if (message.getFlag(FLAG_SCOPE, DAMAGE_APPLIED) || testDealt(message)) lines.push(L('PUMPKINCOACH.Pluck.AlsoDamage'))
   if (helpsOf(message).length) lines.push(L('PUMPKINCOACH.Pluck.AlsoHelp'))
-  if (factsOf(message).name === 'initiative') lines.push(L('PUMPKINCOACH.Pluck.AlsoInitiative'))
+  if (combatantOf(message)) lines.push(L('PUMPKINCOACH.Pluck.AlsoInitiative'))
   return lines
 }
 
@@ -108,8 +126,8 @@ const askSpend = async (message, payer) => {
     classes: dialogClasses(first, 'pc-pluck-dialog'),
     content: `<p>${esc(ask)}</p>${pick}<p>${esc(L('PUMPKINCOACH.Pluck.Again'))}</p>${also}`,
     buttons: [
-      { action: 'yes', label: 'Yes', icon: 'fa-solid fa-clover', default: true, callback: (_event, button) => ({ id: button.form?.elements?.payer?.value || first.id }) },
-      { action: 'no', label: 'No', icon: 'fa-solid fa-xmark', type: 'button', callback: () => false }
+      { action: 'yes', label: 'COMMON.Yes', icon: 'fa-solid fa-clover', default: true, callback: (_event, button) => ({ id: button.form?.elements?.payer?.value || first.id }) },
+      { action: 'no', label: 'COMMON.No', icon: 'fa-solid fa-xmark', type: 'button', callback: () => false }
     ],
     rejectClose: false
   })
@@ -118,7 +136,7 @@ const askSpend = async (message, payer) => {
 }
 
 /** The refusals the GM's client may answer with, each a notice for the player. */
-const REFUSALS = new Set(['off', 'gone', 'notD20', 'notYours', 'none', 'partial', 'refused'])
+const REFUSALS = new Set(['off', 'gone', 'notD20', 'notYours', 'none', 'applied', 'partial', 'refused'])
 
 /** The player's click: who pays, the confirm, then the active GM's client does it. */
 export const spendPluck = async message => {
@@ -173,50 +191,83 @@ const takeAway = async message => {
 }
 
 /**
+ * A rolled initiative cleared, so the tracker offers the roll again: only the number this very card gave. A
+ * newer one (rolled again, or typed by the GM) is left, and counted as one left (Foundry review #13).
+ * @returns {Promise<number>}
+ */
+const clearInitiative = async (combatant, data) => {
+  if (!combatant?.parent?.combatants.has(combatant.id) || combatant.initiative === null) return 0
+  if (combatant.initiative !== initiativeResult({ success: data?.success, natural: data?.natural }).initiative) return 1
+  await combatant.update({ initiative: null, [`flags.${FLAG_SCOPE}.${TWO_ACTIONS}`]: false }, { pcUndo: true })
+  return 0
+}
+
+/**
+ * All a d20 card did, taken back, then the card: a defend's test its hit first (defend.mjs takeBackHit), the
+ * cards that changed it, newest first, the card itself, then a combatant's initiative. How many values were
+ * left because they changed since, or a refusal's name.
+ * @returns {Promise<number|'applied'|'partial'>}
+ */
+const takeAllBack = async message => {
+  // Read before the card goes: they are named on it.
+  const combatant = combatantOf(message)
+  const data = message.getFlag(FLAG_SCOPE, 'card')?.data
+  let left = await takeBackHit(message)
+  if (left === 'applied') return left
+  if (left === null) return 'partial'
+  const linked = linkedCards(
+    { id: message.id, uuid: message.uuid, helps: helpsOf(message) },
+    game.messages.map(m => ({ id: m.id, timestamp: m.timestamp, record: m.getFlag(FLAG_SCOPE, UNDO_FLAG) ?? null }))
+  )
+  for (const id of [...linked, message.id]) {
+    const card = game.messages.get(id)
+    const n = card ? await takeAway(card) : 0
+    if (n === null) return 'partial'
+    left += n
+  }
+  return left + await clearInitiative(combatant, data)
+}
+
+/**
  * The asker's Pluck spent and the roll taken back, on the elected tab of the active GM (relay.mjs serves it).
  * The asker, as the server says, must be a player who owns the Princess that pays, by the payer rule, and
- * can read the card; the card must be a d20 roll's; she must have Pluck. Then the cards that changed it go
- * back, newest first, then the card itself, then a combatant's initiative; only when all of it went back is
- * the Pluck spent and the card left that says so. One spend per card at a time.
+ * can read the card; the card must be a d20 roll's; she must have Pluck. Then all of it goes back
+ * (takeAllBack); only when all of it did is the Pluck spent and the card left that says so, whispered as the
+ * card taken was, to the player who paid too. One spend at a time, whatever the card: two cards of one
+ * Princess with 1 Pluck left, asked together, each found her with it (Foundry review #13). Once something
+ * may have gone back, a failure is told as one, never as no answer; a "spent" card that cannot be posted
+ * takes nothing from what was done.
  */
 export const servePluckUndo = async ({ messageId, actorId } = {}, { user } = {}) => {
   if (!game.user.isGM || !user || user.isGM) return { refusal: 'notYours' }
   if (!pluckOn()) return { refusal: 'off' }
-  return serial(`pluck-undo:${String(messageId ?? '')}`, async () => {
+  return serial('pluck-undo', async () => {
     const message = game.messages.get(String(messageId ?? ''))
     if (!message) return { refusal: 'gone' }
     if (!seenBy({ author: message.author?.id ?? null, whisper: message.whisper ?? [], blind: Boolean(message.blind) }, user.id)) return { refusal: 'gone' }
-    const facts = factsOf(message)
-    if (!pluckCard(facts)) return { refusal: 'notD20' }
+    if (!pluckCard(factsOf(message))) return { refusal: 'notD20' }
     const actor = game.actors.get(String(actorId ?? ''))
     const payer = payerOf(user)
     if (!actor || !payer || !(payer.id === actor.id || payer.pick.includes(actor.id))) return { refusal: 'notYours' }
     if (pluckOf(actor.system).value < 1) return { refusal: 'none' }
-    // The combatant is read before the card goes: it is named on the card.
-    const combatant = facts.name === 'initiative' ? foundry.utils.fromUuidSync(String(facts.combatant), { strict: false }) : null
-    let left = 0
-    const linked = linkedCards(
-      { id: message.id, uuid: message.uuid, helps: helpsOf(message) },
-      game.messages.map(m => ({ id: m.id, timestamp: m.timestamp, record: m.getFlag(FLAG_SCOPE, UNDO_FLAG) ?? null }))
-    )
-    for (const id of linked) {
-      const card = game.messages.get(id)
-      if (!card) continue
-      const n = await takeAway(card)
-      if (n === null) return { refusal: 'partial' }
-      left += n
+    const whisper = spentTo(message.whisper, user.id)
+    let left
+    try {
+      left = await takeAllBack(message)
+      if (typeof left === 'string') return { refusal: left }
+      await stepPluck(actor, -1, { pcSilent: true, pcUndo: true })
+    } catch (err) {
+      console.error('Pumpkin Coach | the roll could not be taken back for Pluck', err)
+      return { refusal: 'partial' }
     }
-    const n = await takeAway(game.messages.get(message.id) ?? message)
-    if (n === null) return { refusal: 'partial' }
-    left += n
-    if (combatant?.documentName === 'Combatant' && combatant.initiative !== null) {
-      await combatant.update({ initiative: null, [`flags.${FLAG_SCOPE}.${TWO_ACTIONS}`]: false }, { pcUndo: true })
+    try {
+      const { html, flag } = await postedCard('pluck-spent', { name: actor.name })
+      const Message = CONFIG.ChatMessage.documentClass
+      const speaker = Message.getSpeaker({ actor })
+      await Message.create({ author: game.user.id, speaker, content: html, whisper, flags: { [FLAG_SCOPE]: { card: flag } } }, { pcUndo: true })
+    } catch (err) {
+      console.error('Pumpkin Coach | the card that says Pluck was spent could not be posted', err)
     }
-    await stepPluck(actor, -1, { pcSilent: true, pcUndo: true })
-    const { html, flag } = await postedCard('pluck-spent', { name: actor.name })
-    const Message = CONFIG.ChatMessage.documentClass
-    const speaker = Message.getSpeaker({ actor })
-    await Message.create({ author: game.user.id, speaker, content: html, whisper: message.whisper ?? [], flags: { [FLAG_SCOPE]: { card: flag } } }, { pcUndo: true })
     return { ok: true, left }
   })
 }

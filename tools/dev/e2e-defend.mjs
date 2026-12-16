@@ -90,7 +90,9 @@ try {
         crit: Boolean(li.querySelector('.pc-crit-chip'))
       }
     }
-    const data = m?.getFlag('pumpkin-coach', 'card')?.data ?? null
+    // Each row with its result and its hit, kept by its number beside the rows (damage-rules.mjs defendRows).
+    const kept = m?.getFlag('pumpkin-coach', 'card')?.data ?? null
+    const data = kept && { ...kept, targets: kept.targets?.map((t, i) => ({ ...t, result: kept.results?.[i] ?? t.result ?? null, hit: kept.hits?.[i] ?? t.hit ?? null })) }
     return {
       drawn: Boolean(el),
       rows,
@@ -404,6 +406,9 @@ try {
     card.data = {
       ...card.data,
       formula: '6',
+      // The card copied was dealt with: this one's rows stand as `targets` has them.
+      results: {},
+      hits: {},
       rolled: 6,
       fixed: true,
       each: false,
@@ -427,7 +432,8 @@ try {
       // Nothing is to come: the GM's client is given a moment to do anything it would.
       await globalThis.__pcSleep(1500)
       const fresh = game.messages.filter(m => !mark.includes(m.id) && ['damage', 'damage-taken', 'virtue-test'].includes(m.getFlag('pumpkin-coach', 'card')?.name))
-      const rows = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets ?? []
+      const kept = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data
+      const rows = (kept?.targets ?? []).map((t, i) => ({ ...t, hit: kept.hits?.[i] ?? t.hit }))
       return { applied: applied?.length ?? -1, cards: fresh.length, hit: rows.filter(t => t.hit).length }
     }, { js: defendJs, id: forgedId, mark: beforeForged })
     : null
@@ -536,7 +542,7 @@ try {
     await page.evaluate(async ({ js, id }) => (await import(js)).rollSaves(game.messages.get(id)), { js: defendJs, id: seven })
     return cardWhen(page, seven, s => s.rows[w]?.state === 'failed')
   })
-  await until(ag, (id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.[0]?.result ? true : null, seven, { timeout: 8000 })
+  await until(ag, (id) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.results?.[0] ? true : null, seven, { timeout: 8000 })
   const hits = (mark) => page.evaluate(({ mark, w, gmId }) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken').map(m => ({ w: m.speaker?.actor === w, gm: m.author?.id === gmId })), { mark, w, gmId })
   const hpG1 = await hp([w])
   const before8 = await mark()

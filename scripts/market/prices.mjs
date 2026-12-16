@@ -15,9 +15,14 @@ export const PRICES_TABLE = 'Gear Prices'
 /** A price is whole silver pieces, never below nothing. */
 export const wholePrice = n => Math.max(0, Math.ceil(Number(n) || 0))
 
-/** An item's name as the key its price is kept by: lower case, letters and digits, dashes between. */
+/**
+ * An item's name as the key its price is kept by: lower case, letters and digits, dashes between. Letters of
+ * any alphabet (Foundry review #13: names in another than Latin all gave the empty key, so one price set was
+ * every such thing's), the accents of Latin ones taken off, other scripts' marks kept, since they are part
+ * of the letter.
+ */
 export const slugOf = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/^-+|-+$/g, '')
 
 /**
  * The system's reading of the tiers, by what the item is: a weapon by its damage die (a d4 or less

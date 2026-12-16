@@ -7,7 +7,8 @@
  * another tab of the same user receives the same options), and only for a new Princess with
  * no creation record of her own (the generator's and a blank Princess carry one, the probes are made
  * by another path, and one whose dialog was closed carries `chargen.left`) who is no copy (core's
- * Duplicate and an import from a compendium stamp their source), while the creation feature is on and
+ * Duplicate and an import from a compendium stamp their source, and an Adventure's import keeps her id:
+ * Foundry review #13), while the creation feature is on and
  * the user may use it. Randomly Generate is the default: she is brand new, so nothing is lost; closing
  * the dialog leaves her blank and marked (the maintainer's ask, 2026-12-04). The dialog waits for her
  * sheet, which core draws only after the creation, so that it opens in front of it, and in the sheet's
@@ -24,7 +25,7 @@ const L = k => game.i18n.localize(k)
 
 /** Whether this creation is one to ask about. */
 export const asksHowToMake = (actor, options, userId) => fromThisTab(options, userId) &&
-  actor?.type === 'character' && !actor.pack && !options?.pcSilent &&
+  actor?.type === 'character' && !actor.pack && !options?.pcSilent && !options?.keepId &&
   !actor._stats?.duplicateSource && !actor._stats?.compendiumSource &&
   !actor.getFlag(FLAG_SCOPE, 'chargen') && canUseMode(actor)
 

@@ -6,7 +6,7 @@
  * and damage roll. The cards are the system's own templates and classes (docs/design.md, Design decisions).
  */
 import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
-import { rollFormula } from '../system-fields.mjs'
+import { armorLine, rollFormula } from '../system-fields.mjs'
 import { D20, IMPROVISED, UNARMED, UNARMED_FORMULA, attackOutcome, critFormula, d20Outcome, improvisedFormula, modeButtons } from './attack.mjs'
 import { askAttack, targetFold } from './attack-window.mjs'
 import { doubles } from './gift-lookup.mjs'
@@ -433,11 +433,16 @@ export const rollItem = async item => {
 
 /**
  * The chat: a card's roll button rolls its item's die, for one who owns the item, since the roll
- * speaks as her. Others see no button where the item is at hand to ask; a click checks again.
+ * speaks as her. Others see no button where the item is at hand to ask; a click checks again. The card's own
+ * words, the button's and the Armor line's, are in this reader's language.
  * Bound to every rendered message (main.mjs).
  */
 export const bindChatCard = (_message, html) => {
   const root = html instanceof HTMLElement ? html : null
+  for (const line of root?.querySelectorAll('.pc-armor-line[data-pc-armor]') ?? []) {
+    const words = armorLine(line.dataset.pcArmor, F)
+    if (words) line.textContent = words
+  }
   for (const button of root?.querySelectorAll('button[data-pc-roll]') ?? []) {
     const known = foundry.utils.fromUuidSync(button.dataset.pcRoll, { strict: false })
     if (known && known.isOwner === false) {

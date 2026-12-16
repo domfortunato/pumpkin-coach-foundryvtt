@@ -12,13 +12,14 @@ import { WelcomeApp } from './welcome-app.mjs'
 export const SETTINGS_TOOLS = 'pumpkin-coach-sidebar-tools'
 
 /**
- * Why the Rulebook button is off for `user`, a lang key, or null while they may read the pack. A GM always
- * may once it is built (core's permission test, unlike the pack's `visible`, puts a GM above its
- * ownership); a player may while that ownership gives them an Observer's view.
+ * Why the Rulebook button is off for `user`, a lang key, or null while they may read the pack: one built
+ * gives each user the view its ownership does, a Game Master's included (an Assistant's is Owner, and a full
+ * Game Master is above it). A Game Master with no view of one built has had it taken away in the pack's own
+ * ownership, so the words are the same as a player's; with none built, a Game Master is told how to build it.
  */
 export const rulebookBlock = (pack, user) => {
   if (pack?.testUserPermission(user, 'OBSERVER')) return null
-  return user.isGM ? 'PUMPKINCOACH.Rulebook.NotBuilt' : 'PUMPKINCOACH.Rulebook.NotShared'
+  return user.isGM && !pack ? 'PUMPKINCOACH.Rulebook.NotBuilt' : 'PUMPKINCOACH.Rulebook.NotShared'
 }
 
 /** The section in `html`, the Settings tab, drawn afresh (an earlier one taken away first). */
@@ -60,5 +61,9 @@ export const registerSettingsTools = () => {
   // Core draws the Compendium tab again whenever a pack is made or deleted, or its ownership changes
   // (CompendiumCollection's create and delete handlers, _onConfigure), on every client: the Rulebook
   // button follows its pack without the Settings tab being drawn again.
-  Hooks.on('renderCompendiumDirectory', () => placeSettingsTools(ui.settings?.element))
+  // The tab popped out is a window of its own, drawn apart from the sidebar's (Foundry review #13).
+  Hooks.on('renderCompendiumDirectory', () => {
+    placeSettingsTools(ui.settings?.element)
+    placeSettingsTools(ui.settings?.popout?.element)
+  })
 }

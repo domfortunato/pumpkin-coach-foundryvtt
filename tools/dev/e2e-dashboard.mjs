@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
+/* global CONFIG, CONST, Hooks, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
 // dev:dashboard: the Game Master's dashboard. Its button, a crown square atop the left toolbar, names it in its tooltip (a
 // player has none); it opens
 // on four pages on the rail (CharGen is dashboard/chargen-page.mjs's, Damage sheet/damage.mjs's; dev:oneshot checks CharGen), its
@@ -259,7 +259,8 @@ try {
       out[key] = {
         bar: bar === accent && (!want || accent === rgb(el, want)),
         title: getComputedStyle(el.querySelector(':scope > .window-header .window-title')).fontFamily.startsWith('"PC Display"'),
-        same: el.__pcSweep === undefined ? (el.__pcSweep = true) : el.__pcSweep === true
+        // Not drawn again since the sweep began: a redraw keeps the window's element, so core's render hook is counted.
+        same: !(globalThis.__pcSweepDrawn ?? []).includes(el.id)
       }
     }
     const welcome = document.querySelector(sel.welcome)
@@ -279,10 +280,15 @@ try {
   const pinkLook = await sweepLook(null)
   p.check(sweepOpen.table && pinkLook?.ok,
     "the dashboard, the welcome, Create a Princess, the guide, the import, a settings submenu, a shown table and a confirm wear the GM's theme's title bar, their titles in the heading face, the welcome light inside, the confirm's default filled", pinkLook)
+  await page.evaluate(() => {
+    globalThis.__pcSweepDrawn = []
+    globalThis.__pcSweepHook = Hooks.on('renderApplicationV2', app => globalThis.__pcSweepDrawn.push(app.element?.id))
+  })
   await forceSetting(p, page, 'dashboard-theme', 'candy')
   const candyLook = await sweepLook('#9d8fcc')
   p.check(candyLook?.ok === true, "the GM's theme changed to Candy, every one of them (the confirm aside) and the toolbar button turn purple, none drawn again", candyLook)
   await page.evaluate(async () => {
+    Hooks.off('renderApplicationV2', globalThis.__pcSweepHook)
     for (const app of [...foundry.applications.instances.values()]) {
       if (app.element?.matches('.pc-welcome, .pc-guide, .pc-import, .pc-chargen, .pc-settings-menu, .pc-shown-window, .pc-sweep-confirm')) await app.close()
     }

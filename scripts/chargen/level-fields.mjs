@@ -64,14 +64,15 @@ export const levelChange = ({ from, to, isGM, pending = [], done = [] }) => {
  * The level a new Princess is made at, under the Game Master's starting level (`start`, the world
  * setting; the user's ask, 2026-12-06). A player's always takes the start, whatever level her data
  * names (`sent`, undefined for none): the one gap in the level's lock, which levelChange keeps for
- * every later change. A Game Master's takes it unless her data names a level above 1, so a copy or an
- * import keeps her level and her pending levels. Above 1 she is level 1 raised to the start, by
+ * every later change. A Game Master's takes it unless her data names a level above 1; one who is a copy or
+ * an import (`copy`) keeps the level and the pending levels she has, level 1 too, as the setting says
+ * (Foundry review #13: a level 1 Princess copied came back raised). Above 1 she is level 1 raised to the start, by
  * levelChange, so the levels gained are pending as a Game Master's raise leaves them (`done`, levels
  * a copy has worked through already, are not opened again).
  * @returns {{value:number, pending:number[]}}
  */
-export const startLevelData = ({ start, sent, isGM, pending = [], done = [] }) => {
-  if (isGM && whole(sent) > 1) return { value: whole(sent), pending: sorted(pending ?? []) }
+export const startLevelData = ({ start, sent, isGM, copy = false, pending = [], done = [] }) => {
+  if (isGM && (copy || whole(sent) > 1)) return { value: Math.max(1, whole(sent)), pending: sorted(pending ?? []) }
   const { value, pending: opened } = levelChange({ from: 1, to: Math.min(MAX_LEVEL, Math.max(1, whole(start))), isGM: true, done })
   return { value, pending: opened }
 }

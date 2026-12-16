@@ -431,8 +431,16 @@ try {
     return document.querySelectorAll('#settings .pumpkin-coach-sidebar-tools').length
   })
   p.check(redrawn === 1, 'drawn again, and after the Compendium tab is, the Settings tab still holds one section', redrawn)
-  const gmBlock = await page.evaluate(async (url) => (await import(url)).rulebookBlock(null, game.user), systemScript('welcome/settings-tab.mjs'))
-  p.check(gmBlock === 'PUMPKINCOACH.Rulebook.NotBuilt', "with no Rulebook built, the Game Master's button is off, its tooltip saying how to build it", gmBlock)
+  // The rule alone, asked of a pack that is not there and of one nobody may read: no world here is without its Rulebook.
+  const blocks = await page.evaluate(async (url) => {
+    const { rulebookBlock } = await import(url)
+    const shut = { testUserPermission: () => false }
+    const asPlayer = { isGM: false }
+    return { none: rulebookBlock(null, game.user), shut: rulebookBlock(shut, game.user), playerNone: rulebookBlock(null, asPlayer), playerShut: rulebookBlock(shut, asPlayer) }
+  }, systemScript('welcome/settings-tab.mjs'))
+  const NOT_SHARED = 'PUMPKINCOACH.Rulebook.NotShared'
+  p.check(blocks.none === 'PUMPKINCOACH.Rulebook.NotBuilt' && blocks.shut === NOT_SHARED && blocks.playerNone === NOT_SHARED && blocks.playerShut === NOT_SHARED,
+    "the rule for the Rulebook button's reason: not built, for a Game Master with none; not shared, for anyone kept from one, and for a player with none", blocks)
   const viewer = await probeUser(p, page, 'settings-player')
   const playerPage = await p.pageAs(viewer.name)
   try {

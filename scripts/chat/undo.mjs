@@ -36,13 +36,14 @@ const BOOKKEEPING = /^(_id|_stats|sort|ownership)(\.|$)/
  * The changed paths of an update, each with its value before (from the source) and after. Core's
  * operators are leaves here: a deletion writes nothing (after null), a replacement its inner value.
  * A path with no value before is recorded at its highest part that had none (a new flag's whole
- * object, not its leaves) and marked `absent`, so undoing deletes it whole again.
+ * object, not its leaves) and marked `absent`, so undoing deletes it whole again; one under a null is
+ * recorded at the null, so undoing puts the null back rather than an emptied object.
  */
 const pathsOf = (doc, changed) => {
   const { DataFieldOperator } = foundry.data.operators
   const flat = foundry.utils.flattenObject(changed ?? {})
   const nested = foundry.utils.expandObject(flat)
-  const has = path => foundry.utils.getProperty(doc._source, path) !== undefined
+  const has = path => (foundry.utils.getProperty(doc._source, path) ?? null) !== null
   const changes = []
   const seen = new Set()
   for (const leaf of Object.keys(flat)) {
@@ -306,6 +307,7 @@ const unhelp = async helpId => {
  * run. The cards go only when none failed, since they hold the only record: a second Undo finishes
  * the rest (a value set back already now reads as changed since, a thing deleted or made again
  * already is left). `kinds` is the judge's: a document that has become another kind since is not touched.
+ * With no `message`, a part of a record (undo-rules.mjs splitRecord), only the cards it names go.
  * @returns {Promise<number>}  how many steps failed
  */
 export const applyUndo = async (record, skip, message, kinds) => {
@@ -338,7 +340,7 @@ export const applyUndo = async (record, skip, message, kinds) => {
     }
   }
   if (failed) return failed
-  const gone = [...new Set([...(record.messages ?? []), message.id])].filter(id => game.messages.has(id))
+  const gone = [...new Set([...(record.messages ?? []), message?.id])].filter(id => game.messages.has(id))
   try {
     if (gone.length) await CONFIG.ChatMessage.documentClass.deleteDocuments(gone, { pcUndo: true })
   } catch (err) {

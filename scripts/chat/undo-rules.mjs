@@ -262,6 +262,32 @@ export const absentTop = (path, has) => {
   return null
 }
 
+/**
+ * A record cut in two (spent Pluck takes one hit back out of an Apply that dealt with several; defend.mjs
+ * takeBackHit): `mine`, what it did to one actor (`uuid`) and to their things, the one path of the card the
+ * hit is written at (`card`), and the `messages` given; `rest`, all else, which stays the Apply's own Undo.
+ * @param {object} record
+ * @param {{uuid: string, card: {uuid: string, path: string}, messages?: string[]}} what
+ * @returns {{mine: object, rest: object}}
+ */
+export const splitRecord = (record, { uuid, card, messages = [] }) => {
+  const of = id => typeof id === 'string' && (id === uuid || id.startsWith(`${uuid}.`))
+  const taken = new Set(messages)
+  const mine = { ops: [], messages: [], by: record?.by ?? null }
+  const rest = { ops: [], messages: [], by: record?.by ?? null }
+  for (const op of record?.ops ?? []) {
+    if (op.type === 'update' && op.uuid === card.uuid) {
+      const changes = op.changes ?? []
+      const hit = changes.filter(c => c.path === card.path)
+      const other = changes.filter(c => c.path !== card.path)
+      if (hit.length) mine.ops.push({ ...op, changes: hit })
+      if (other.length) rest.ops.push({ ...op, changes: other })
+    } else (of(op.type === 'delete' ? op.parent : op.uuid) ? mine : rest).ops.push(op)
+  }
+  for (const id of record?.messages ?? []) (taken.has(id) ? mine : rest).messages.push(id)
+  return { mine, rest }
+}
+
 /** A record's ops without the writes to its own cards: posting and flagging them is not the action. */
 export const withoutOwnCards = (ops, messageIds) =>
   ops.filter(op => !(op.type === 'update' && messageIds.some(id => op.uuid.endsWith(`ChatMessage.${id}`))))

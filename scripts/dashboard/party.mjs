@@ -71,10 +71,11 @@ export const ensurePartyFolder = async () => {
  * the party is unique (One-Shot Character Mode, uniqueParty): moving one in is the GM's call. Core's
  * Duplicate keeps the folder, so a copy of a Party Princess is taken out of it (review #12: she
  * repeated her Gift and godmother there); an import dropped on the folder is the GM's own move, and
- * stays.
+ * stays. One made under an id of its own (`keepId`: an Adventure's import) is put back, not new: she stays
+ * where the Adventure has her, and no full party refuses her (Foundry review #13).
  */
-export const fileNewPrincess = (actor, data) => {
-  if (actor?.type !== 'character' || actor.pack) return
+export const fileNewPrincess = (actor, data, options) => {
+  if (actor?.type !== 'character' || actor.pack || options?.keepId) return
   const folder = partyFolder()
   if (!folder) return
   const into = data?.folder

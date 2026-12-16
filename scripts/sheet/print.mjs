@@ -270,7 +270,7 @@ export const printContext = async actor => {
       : null,
     purseColumns: splitColumns(purse.rows, PURSE_COLUMN_ROWS),
     purseMore: purse.more ? F('PUMPKINCOACH.Print.More', { n: purse.more }) : '',
-    slots: F('PUMPKINCOACH.Sheet.Purse.Slots', { n: items.reduce((n, i) => n + i.slots, 0) }),
+    slots: F('PUMPKINCOACH.Sheet.Purse.Slots', { n: items.reduce((n, i) => n + (Number(i.slots) || 0), 0) }),
     features: feats.rows,
     featuresMore: feats.more ? F('PUMPKINCOACH.Print.More', { n: feats.more }) : '',
     footer: F('PUMPKINCOACH.Print.Footer', { system: mod?.title ?? 'Pumpkin Coach', version: mod?.version ?? '' })

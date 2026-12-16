@@ -58,6 +58,11 @@ describe('who changes her level, and what it leaves pending', () => {
     expect(startLevelData({ start: 1, sent: 6, isGM: true })).toEqual({ value: 6, pending: [] })
     // A Game Master's level 1 is no level named: she takes the start.
     expect(startLevelData({ start: 2, sent: 1, isGM: true })).toEqual({ value: 2, pending: [2] })
+    // A copy's or an import's is hers, level 1 too; a player's copy takes the start all the same.
+    expect(startLevelData({ start: 3, sent: 1, isGM: true, copy: true })).toEqual({ value: 1, pending: [] })
+    expect(startLevelData({ start: 3, isGM: true, copy: true })).toEqual({ value: 1, pending: [] })
+    expect(startLevelData({ start: 1, sent: 3, isGM: true, copy: true, pending: [3] })).toEqual({ value: 3, pending: [3] })
+    expect(startLevelData({ start: 2, sent: 1, isGM: false, copy: true })).toEqual({ value: 2, pending: [2] })
   })
 
   test('her sheet offers levels 1 to 4, and the level she stands at above that', () => {

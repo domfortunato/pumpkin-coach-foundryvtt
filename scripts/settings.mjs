@@ -312,6 +312,8 @@ export const registerSettings = () => {
     onChange: () => {
       redrawSheets()
       refreshParty()
+      // The clover on each d20 roll's card follows the switch (chat/pluck-undo.mjs bindPluck; Foundry review #13).
+      redrawDrawn(message => Boolean(message.getFlag(FLAG_SCOPE, 'card')))
     }
   })
   // Spent dice kept track of (the maintainer's ask, 2026-12-02): a Gift Dice roll ticks the dice that

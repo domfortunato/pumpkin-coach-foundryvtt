@@ -114,7 +114,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    * Her level as she is made, on the creating client (chargen/level-fields.mjs startLevelData;
    * docs/design.md, Levelling up): the Game Master's starting level (the `start-level` setting), the
    * levels above 1 pending; a player's always takes it, a Game Master's keeps a level above 1 that her
-   * data names (a copy, an import). No raise card: her creation card tells her. Her Pluck as a change
+   * data names, and any level of a copy or an import (core stamps their source; an Adventure keeps her id). No raise card: her creation card tells her. Her Pluck as a change
    * from none is held (#holdPluck): a player's, from 0, by the lock as any change is; a Game Master's
    * keeps what her data names, as her level does (Foundry review #12: a creation was not held at all).
    */
@@ -125,6 +125,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       start: game.settings.get(SYSTEM_ID, SETTINGS.startLevel),
       sent: foundry.utils.getProperty(data, 'system.level.value'),
       isGM: Boolean(user?.isGM),
+      copy: Boolean(options?.keepId || this.parent._stats?.duplicateSource || this.parent._stats?.compendiumSource),
       pending: state.pending,
       done: state.done
     })

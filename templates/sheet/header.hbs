@@ -9,7 +9,9 @@
       the Story page alone, keeps it (pc-head-always) without the Heart Dice. Under the portrait, her Gift,
       glowing in the theme's colour, opens the Gifts page (the user's ask, 2026-12-01). The dice are on
       the rail. Every die is a box to tick and untick. --}}
-{{#*inline "pluckStep"}}<button type="button" class="pc-pluck-step" data-action="pluckStep" data-step="{{step}}" aria-label="{{label}}"{{#unless on}} disabled{{/unless}}><i class="fa-solid fa-clover pc-step-clover" inert></i><i class="fa-solid {{sign}} pc-step-sign" inert></i></button>{{/inline}}
+{{!-- Each step has an id of the sheet's own (rootId), so core gives the keyboard's focus back to it after a step, as the Armor's.
+      One at its end is aria-disabled, not disabled: a disabled button cannot hold the focus, and the last step lost it. --}}
+{{#*inline "pluckStep"}}<button type="button" id="{{@root.rootId}}-pluck-{{way}}" class="pc-pluck-step" data-action="pluckStep" data-step="{{step}}" aria-label="{{label}}"{{#unless on}} aria-disabled="true"{{/unless}}><i class="fa-solid fa-clover pc-step-clover" inert></i><i class="fa-solid {{sign}} pc-step-sign" inert></i></button>{{/inline}}
 {{#*inline "heartDie"}}<label class="pc-box pc-face-die pc-heart-die"{{#if checked}} data-pc-tip="dieSpent"{{else}} data-pc-tip="dieAvailable"{{/if}}>
   <input type="checkbox" name="system.heartDice.{{key}}" {{checked checked}} aria-label="{{label}}">
   <span class="pc-die-face" aria-hidden="true"><i class="fa-solid fa-dice-d4 pc-die-shape pc-face-full"></i><i class="fa-regular fa-dice-d4 pc-die-shape pc-face-spent"></i></span>
@@ -61,9 +63,9 @@
       <div class="pc-pluck pc-pluck-line{{#if pluck.locked}} pc-locked{{/if}}" data-pc-tip="pluck">
         <span class="pc-label">{{localize "PUMPKINCOACH.Sheet.Pluck"}}</span>
         <span class="pc-pluck-steps">
-          {{#if editable}}{{> pluckStep step=-1 sign="fa-minus" on=pluck.down label=(localize "PUMPKINCOACH.Sheet.PluckDown")}}{{/if}}
+          {{#if editable}}{{> pluckStep way="down" step=-1 sign="fa-minus" on=pluck.down label=(localize "PUMPKINCOACH.Sheet.PluckDown")}}{{/if}}
           <span class="pc-pluck-value">{{pluck.value}}</span>
-          {{#if editable}}{{> pluckStep step=1 sign="fa-plus" on=pluck.up label=(localize "PUMPKINCOACH.Sheet.PluckUp")}}{{/if}}
+          {{#if editable}}{{> pluckStep way="up" step=1 sign="fa-plus" on=pluck.up label=(localize "PUMPKINCOACH.Sheet.PluckUp")}}{{/if}}
           {{#if pluck.locked}}<i class="fa-solid fa-lock pc-pluck-lock" role="img" aria-label="{{localize 'PUMPKINCOACH.Sheet.PluckLocked'}}"></i>{{/if}}
         </span>
       </div>

@@ -111,8 +111,8 @@ try {
     return el
       ? {
           value: el.querySelector('.pc-pluck-value')?.textContent.trim(),
-          down: el.querySelector('.pc-pluck-step[data-step="-1"]')?.disabled ?? null,
-          up: el.querySelector('.pc-pluck-step[data-step="1"]')?.disabled ?? null,
+          down: el.querySelector('.pc-pluck-step[data-step="-1"]')?.matches('[aria-disabled="true"]') ?? null,
+          up: el.querySelector('.pc-pluck-step[data-step="1"]')?.matches('[aria-disabled="true"]') ?? null,
           lock: Boolean(el.querySelector('.pc-pluck-lock')),
           tip: el.dataset.tooltipText ?? null,
           label: el.querySelector('.pc-label')?.textContent.trim(),
@@ -1026,8 +1026,8 @@ try {
           ? {
               value: pluck.querySelector('.pc-pluck-value')?.textContent.trim(),
               lock: Boolean(pluck.querySelector('.pc-pluck-lock')),
-              down: pluck.querySelector('.pc-pluck-step[data-step="-1"]')?.disabled ?? null,
-              up: pluck.querySelector('.pc-pluck-step[data-step="1"]')?.disabled ?? null
+              down: pluck.querySelector('.pc-pluck-step[data-step="-1"]')?.matches('[aria-disabled="true"]') ?? null,
+              up: pluck.querySelector('.pc-pluck-step[data-step="1"]')?.matches('[aria-disabled="true"]') ?? null
             }
           : null
       }

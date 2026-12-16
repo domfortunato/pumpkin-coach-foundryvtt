@@ -165,11 +165,28 @@ export const resultData = (kind, rows, links = {}) => rows.map(r => {
   }
 })
 
-/** The rows and formula a rebuild writes for a table read from the books (`links` as writeTables takes them). */
-const freshTable = (t, links = {}) => ({
-  results: resultData(t.kind, t.rows, links?.[keyFor(t)]),
-  formula: t.formula ?? `1d${Math.max(...t.rows.map(r => r.range[1]))}`
-})
+/**
+ * The rows of a world table that a read left unread (`unread`, their numbers: the book they are in is not set
+ * or could not be opened), but for any number the rows read now give (`rows`; one typed into the box). Pure.
+ * @param {{range: number[]}[]} stored  the table's own rows
+ * @returns {object[]}
+ */
+export const unreadRows = (stored, { unread = [], rows = [] } = {}) => {
+  const left = (unread ?? []).filter(n => !rows.some(r => r.range[0] <= n && n <= r.range[1]))
+  return (stored ?? []).filter(r => left.some(n => r.range[0] <= n && n <= r.range[1]))
+}
+
+/**
+ * The rows and formula a rebuild writes for a table read from the books (`links` as writeTables takes them):
+ * those read, and with them the rows of `table`, the world's own, that this read left unread (Foundry review
+ * #13: a Build with one book fewer set took that book's rows away).
+ */
+const freshTable = (t, links = {}, table = null) => {
+  const kept = unreadRows([...(table?.results ?? [])].map(r => r.toObject()), t)
+    .map(({ type, documentUuid, name, description, img, range, weight }) => ({ type, ...(documentUuid ? { documentUuid } : {}), name, description, ...(img ? { img } : {}), range, weight }))
+  const results = [...resultData(t.kind, t.rows, links?.[keyFor(t)]), ...kept].sort((a, b) => a.range[0] - b.range[0])
+  return { results, formula: t.formula ?? `1d${Math.max(...results.map(r => r.range[1]))}` }
+}
 
 /**
  * What a Build would do to the world table of a table read from the books, for the import window's
@@ -182,7 +199,7 @@ export const tableFate = (t, links = {}) => {
   const sealed = Boolean(table) && tableSealed(table)
   const status = buildStatus(table, () => sealed)
   if (status !== 'replace') return status
-  return sealed && t.rows?.length && sameRows(table, freshTable(t, links)) ? 'same' : 'change'
+  return sealed && t.rows?.length && sameRows(table, freshTable(t, links, table)) ? 'same' : 'change'
 }
 
 /** The world folder the books' tables go in, made on the first build; and its Gifts subfolder. */
@@ -229,7 +246,8 @@ const sectionFor = t => t.section ?? sectionOf(specByKey(keyFor(t)) ?? t)
 
 /**
  * Write tables into the world, honouring tableStatus: new ones created, unchanged book tables
- * replaced (their rows left as they are when they already match), everything else kept. A per-Gift
+ * replaced (their rows left as they are when they already match, and those of a book this read did not open
+ * kept: freshTable), everything else kept. A per-Gift
  * table (`gift` set) goes in the Gifts subfolder, any other in its section's folder (`sectionTitle`
  * names an adventure's). A table, built or kept, that still stands in the root folder while its
  * section has a subfolder moves there; one the GM moved elsewhere stays. `links` (by table key, then row number: an item's uuid) make linked rows
@@ -253,7 +271,7 @@ export const writeTables = async (tables, { links = {} } = {}) => {
       report.kept.push(t.name)
       continue
     }
-    const { results, formula } = freshTable(t, links)
+    const { results, formula } = freshTable(t, links, table)
     const ref = t.refs?.[0] ?? refsOf(t)[0] ?? null
     // `name`: the name offered, always (never a GM's rename), so the next Build tells a rename (rebuiltName).
     const flags = {

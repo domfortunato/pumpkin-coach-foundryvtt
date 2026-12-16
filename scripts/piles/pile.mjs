@@ -16,7 +16,7 @@ import { arrivalData as arrivalOf, stackOnto } from '../give/offer-state.mjs'
 import { serial } from '../serial.mjs'
 import { ensurePartyFolder, partyFolder } from '../dashboard/party.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
-import { canGive, offerFromDrop, quantityQueue } from '../give/offer.mjs'
+import { canGive, offerFromDrop, quantityQueue, takerAt, takerTypes } from '../give/offer.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { DROP_NOTE_FLAG, DROP_NOTE_MAX, PILE_FLAG, PILE_TYPES, claimIdOf, cleanDropNote, dropAllowed, isDroppedPileShape } from './pile-rules.mjs'
 
@@ -328,9 +328,8 @@ export const onCanvasDropPile = (canvas, data) => {
   if (!pilesEnabled() || data?.type !== 'Item' || !data.uuid) return true
   const item = foundry.utils.fromUuidSync(data.uuid, { strict: false })
   if (!item?.actor) return true
-  const token = canvas.tokens?.placeables.find(t => t.visible && t.bounds?.contains(data.x, data.y))
-  const pile = token?.actor
-  if (pile?.type !== 'pile' || pile.uuid === item.actor.uuid) return true
+  const pile = takerAt(canvas, data, item, takerTypes())
+  if (pile?.type !== 'pile') return true
   if (!item.actor.isOwner) {
     refuseNoSource()
     return false

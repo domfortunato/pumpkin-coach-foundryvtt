@@ -16,11 +16,12 @@ import { castSource, ownDiceOf, ownKeys, pagesOf } from './magic-rules.mjs'
 /**
  * A thing's Armor as the last paragraph of its description, where the description is shown (the Purse's
  * fold, its chat card): the `Sheet.ArmorLine` words with its number (system-fields.mjs armorLine); ''
- * for a thing that gives none.
+ * for a thing that gives none. The number is on the paragraph too, so a chat card's reader gets the words in
+ * their own language (rolls.mjs bindChatCard; Foundry review #13: they read the poster's).
  */
 export const armorParagraph = (armor, format) => {
   const line = armorLine(armor, format)
-  return line ? `<p class="pc-armor-line">${escapeHtml(line)}</p>` : ''
+  return line ? `<p class="pc-armor-line" data-pc-armor="${Math.trunc(Number(armor))}">${escapeHtml(line)}</p>` : ''
 }
 
 /** Each kind of thing's Font Awesome glyph on its row (the set and style of the row's other icons). */

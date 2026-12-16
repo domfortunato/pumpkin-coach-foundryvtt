@@ -168,13 +168,14 @@ const purchaseData = stock => {
 /**
  * The item lands in her purse: one more of the same thing she has, by giving's rule (give/offer-state.mjs
  * stackOnto: the same kind, name and picture; bought, given or her own, never a creation step's or
- * the coins; never a consumable, which has uses, not a quantity, nor a goodie), else a new one.
+ * the coins; never a consumable, which has uses, not a quantity, nor a goodie), else a new one. Whether it
+ * landed: a write another package stops answers with nothing, and throws nothing.
  */
 const addToPurse = async (actor, stock) => {
   const data = purchaseData(stock)
   const had = stackOnto(actor.items, data, { scope: FLAG_SCOPE })
-  if (had) return had.update({ 'system.quantity': (Number(had.system.quantity) || 0) + 1 }, SILENT())
-  return actor.createEmbeddedDocuments('Item', [data], SILENT())
+  if (had) return Boolean(await had.update({ 'system.quantity': (Number(had.system.quantity) || 0) + 1 }, SILENT()))
+  return (await actor.createEmbeddedDocuments('Item', [data], SILENT())).length > 0
 }
 
 /** A note to the GM and her owners, which each reader reads in their own language (sheet/roll-cards.mjs). */
@@ -210,7 +211,8 @@ export const buy = async (actor, item, { free = false } = {}) => {
     await coin.update({ 'system.quantity': had - cost }, SILENT())
   }
   try {
-    await addToPurse(actor, item)
+    // Stopped with no error (Foundry review #13: the coins went and nothing came), it failed all the same.
+    if (!(await addToPurse(actor, item))) throw new Error(`${item.name} was not added to ${actor.name}'s Purse`)
   } catch (err) {
     if (cost > 0) await coin.update({ 'system.quantity': had }, SILENT())
     throw err

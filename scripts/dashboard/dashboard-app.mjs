@@ -20,7 +20,7 @@
  * a size the GM gives a page by hand is kept for the session. The window pops out with the title bar's
  * button, as the sheet does.
  */
-import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS } from '../constants.mjs'
+import { FLAG_SCOPE, SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { MARKET_PREFIX, marketLabel } from '../market/stock.mjs'
 import { giftRows } from '../sheet/gift-view.mjs'
 import { RAILED, fitDetached, isPrimaryDetached, placeRail, placeRailSoon, preferredRailSide } from '../sheet/tab-rail.mjs'
@@ -240,6 +240,7 @@ export class Dashboard extends foundry.applications.api.HandlebarsApplicationMix
     }
     // The fold keeps the GM's open or shut across the part's redraws by core's data-sync (Foundry review #9).
     context.rulebook = [...books.values()]
+    context.rulebookFixed = !mayWriteWorld()
     return context
   }
 
@@ -745,10 +746,13 @@ export const placeDashboardButton = () => {
  * dashboard current. They fire on every client and cost a property read where no dashboard is open.
  */
 export const registerDashboard = () => {
+  // The Tables page lists the world's tables; the CharGen page's choices and the Party's Gifts, Fairy
+  // Godmothers and curses are named from their rows (Foundry review #13: those two kept the old names).
   const worldTable = doc => !doc?.pack
-  Hooks.on('createRollTable', doc => { if (worldTable(doc)) refreshTables() })
-  Hooks.on('deleteRollTable', doc => { if (worldTable(doc)) refreshTables() })
-  Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) refreshTables() })
+  const namesChanged = () => { refreshChargenPage(); refreshParty() }
+  for (const hook of ['createRollTable', 'deleteRollTable']) Hooks.on(hook, doc => { if (worldTable(doc)) { refreshTables(); namesChanged() } })
+  Hooks.on('updateRollTable', (doc, changes) => { if (worldTable(doc) && ('name' in (changes ?? {}) || 'flags' in (changes ?? {}))) { refreshTables(); namesChanged() } })
+  for (const hook of ['createTableResult', 'updateTableResult', 'deleteTableResult']) Hooks.on(hook, result => { if (worldTable(result)) namesChanged() })
   const princess = actor => actor?.type === 'character'
   // The Damage page's list follows a Princess made, renamed, moved or deleted, and another character's
   // sidebar actor made, renamed, moved or deleted (its tokens' fold, the Attacker select); not every change, since its own hits change
@@ -783,10 +787,12 @@ export const registerDashboard = () => {
   for (const hook of ['createCombat', 'updateCombat', 'deleteCombat', 'createCombatant', 'updateCombatant', 'deleteCombatant', 'renderCombatTracker']) Hooks.on(hook, () => refreshDamageTargets())
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
   for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') { refreshParty(); refreshDamageTargets() } })
-  Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })
+  // Who plays whom: a player assigned, renamed, given another role, added or deleted.
+  Hooks.on('updateUser', (_user, changes) => { if (['character', 'name', 'role'].some(k => k in (changes ?? {}))) refreshParty() })
+  for (const hook of ['createUser', 'deleteUser']) Hooks.on(hook, () => refreshParty())
   Hooks.on('renderSceneControls', placeDashboardButton)
   Hooks.once('ready', placeDashboardButton)
   // The Party folder by default, and a new Princess filed into it (party.mjs).
   Hooks.once('ready', () => ensurePartyFolder().catch(err => console.warn('Pumpkin Coach | the Party folder could not be made', err)))
-  Hooks.on('preCreateActor', (actor, data) => fileNewPrincess(actor, data))
+  Hooks.on('preCreateActor', (actor, data, options) => fileNewPrincess(actor, data, options))
 }

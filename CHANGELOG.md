@@ -28,6 +28,19 @@
 
 - The item sheet's ticked boxes (Grimoire, Gives a Gift Die) centre their tick in the box, no longer in its corner.
 - The guide no longer says players cannot open the Rulebook compendium (they read the pages you let them), and counts the six settings buttons.
+- Giving: a thing used, sold or lost while someone was accepting it no longer reaches them too. The offer lapses and nothing is made twice.
+- Dropping a thing on the map finds the Princess or pile under the pointer when another token lies over it.
+- A damage card made with One roll for each, undone and applied again, gives each target their own roll again, and its button says whose is whose.
+- The Undo of an Apply on a defend card gives every target back, even after another has tested since. A defend card keeps a copied token's number when the Game Master looks at another scene.
+- The print page counts the slots of a Princess whose Purse holds a spell book with pages.
+- A Princess the Game Master duplicates or imports keeps her level, level 1 too, whatever level new Princesses start at. One who comes with an Adventure is left where the Adventure puts her, with no question how to make her.
+- Building the tables with one of the books not set no longer takes that book's rows out of a table two books share. A Build also leaves where you moved a Rulebook page, and whether its name shows, as you set them.
+- A Game Master whose role may not change the world's settings finds the Rulebook's eyes on the Tables page drawn as plain words, with the reason in their tips, and a Build leaves the Rulebook alone rather than failing half way.
+- The marketplace keeps a price for each thing whose name is not in Latin letters; they had all shared one. Coins come back when another module stops a purchase.
+- In the Attack window, Tab through Improvised's dice no longer picks Improvised.
+- Everyone reads the Armor line on a thing's chat card in their own language.
+- The dashboard's Party and CharGen pages follow a renamed player and a changed table at once, and a choice about no one Princess wears the Game Master's theme.
+- The keyboard keeps its place on a Princess's sheet after a step of her Pluck, and on a Creation step that locks itself.
 
 ## 1.3.0 (2026-12-10)
 

@@ -131,7 +131,7 @@
       "NotSet": "Choose at least one book's PDF first.",
       "NotPdf": "That is not a PDF.",
       "NoUpload": "Your user may not upload files to this server (core permission: {permission}).",
-      "NoSettings": "Your role may not change the world's settings, so the books' PDFs and offsets are shown, not changed here. Tables can still be read and built.",
+      "NoSettings": "Your role may not change the world's settings, so the books' PDFs and offsets are shown, not changed here. Tables can still be read and built; the Rulebook compendium is left as it is.",
       "Uploading": "Uploading {name} to the server…",
       "Uploaded": "{name} is now on the server.",
       "Exposure": "A PDF on the server can be fetched by every user of this world: its path is a world setting every client receives. Put your books only on a server whose users you trust with them.",
@@ -312,7 +312,7 @@
       "CompatibleAlt": "Perils & Princesses Compatible",
       "Required": "Game Masters must provide their own purchased PDFs of the Perils & Princesses books to make this system work.",
       "RequiredText": "No art or game text from Perils & Princesses is distributed with Pumpkin Coach: no rules text, no tables, no pictures, other than the publisher's compatibility logo above, used under its third-party licence. It reads the PDFs that the Game Master bought, in the Game Master's browser, and writes what it reads only into this world. Without the Game Master's own copies it has nothing to roll on.",
-      "ArtCredit": "The only art included is by Lydia Comer, under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (CC BY-NC-SA 4.0), and the icons from game-icons.net, human-made, that the characters built from the books' stat blocks and the Item Pile wear, under the Creative Commons Attribution 3.0 licence (CC BY 3.0). No AI was used to make any of it.",
+      "ArtCredit": "The only art included is by Lydia Comer, under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (CC BY-NC-SA 4.0), and the icons from game-icons.net, human-made, that the characters built from the books' stat blocks and the Item Pile wear and the portrait picker offers, under the Creative Commons Attribution 3.0 licence (CC BY 3.0). No AI was used to make any of it.",
       "ArtLink": "Lydia Comer's work",
       "RequiredTag": "required",
       "OptionalTag": "optional",
@@ -916,7 +916,9 @@
         "Head": "Rulebook: what players see",
         "Hint": "Players read the pages with an open eye in the Rulebook compendium. Click a page to show it to them or hide it. The core book's adventure and its whole book go together.",
         "Show": "Hidden from players: click to let them read it",
-        "Hide": "Players can read it: click to hide it"
+        "Hide": "Players can read it: click to hide it",
+        "ShownFixed": "Players can read it. Your role may not change the world's settings, so you can't hide it.",
+        "HiddenFixed": "Hidden from players. Your role may not change the world's settings, so you can't show it."
       },
       "GMOnly": "Only the Game Master opens the dashboard.",
       "Failed": "The dashboard could not open. The console says why.",
@@ -1269,6 +1271,7 @@
       "Apply": "Apply damage",
       "ApplyTip": "Pick who takes {amount} damage: Princesses, or other characters' tokens on the scene you are viewing. It is applied once.",
       "ApplyToTip": "Applies {amount} damage to {names}, each less their own Armor. It is applied once.",
+      "ApplyEachTip": "Applies each roll to the one it was made for: {names}, each less their own Armor. It is applied once.",
       "Physical": "From a physical source (Armor counts)",
       "IgnoreArmor": "Ignores Armor (a natural 20 on her defence)",
       "NoTargets": "There is nobody to take it: no Princess in this world, and no other character's token on the scene you are viewing.",
@@ -1500,9 +1503,10 @@
         "notD20": "Only a d20 roll can be taken back with Pluck.",
         "notYours": "{name} can't spend Pluck for you.",
         "none": "{name} has no Pluck left.",
+        "applied": "That roll's damage can't be put back: the card that kept track of it is gone. No Pluck was spent.",
         "partial": "Part of that roll could not be taken back (the Game Master's console says what). No Pluck was spent.",
         "refused": "That roll could not be taken back. No Pluck was spent.",
-        "noAnswer": "The Game Master's client did not answer. No Pluck was spent."
+        "noAnswer": "The Game Master's client did not answer in time. It may still be taking the roll back: look at the chat before you try again."
       },
       "SpentTitle": "Pluck",
       "Spent": "{name} spent Pluck to pretend that never happened."

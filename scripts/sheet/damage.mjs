@@ -336,15 +336,25 @@ const askDamageTargets = async ({ amount, from } = {}) => {
 }
 
 /**
- * The targets an attack card names that are still here (a Princess's attack: the Attack window's ticks,
- * attack-window.mjs), each a tick's value (damageTargetOf), or []. Only an attack card's (Foundry review
- * #10): any card naming targets had its Apply skip the picker, a player's message made to look like one
- * included.
+ * The rolls of a damage card made with One roll for each, each `{ id, name, total }`, or null for any other
+ * card. A Game Master's alone, as a defend card is: the totals are what its Apply deals.
+ */
+const eachOf = message => {
+  const card = message?.getFlag?.(FLAG_SCOPE, 'card')
+  const each = card?.name === 'damage' && message.author?.isGM ? card.data?.each : null
+  return Array.isArray(each) && each.length ? each : null
+}
+
+/**
+ * The targets a card names that are still here, each a tick's value (damageTargetOf), or []: an attack
+ * card's (a Princess's attack: the Attack window's ticks, attack-window.mjs), and those who each had a roll
+ * of their own (eachOf). Only those cards' (Foundry review #10): any card naming targets had its Apply skip
+ * the picker, a player's message made to look like one included.
  */
 const cardTargets = message => {
   const card = message?.getFlag?.(FLAG_SCOPE, 'card')
-  const targets = card?.name === 'attack' ? card.data?.targets : null
-  return Array.isArray(targets) ? [...new Set(targets.map(t => String(t?.value ?? '')))].filter(v => v && damageTargetOf(v)) : []
+  const targets = eachOf(message)?.map(t => t?.id) ?? (card?.name === 'attack' && Array.isArray(card.data?.targets) ? card.data.targets.map(t => t?.value) : [])
+  return [...new Set(targets.map(v => String(v ?? '')))].filter(v => v && damageTargetOf(v))
 }
 
 /** The two boxes that say how a hit lands: from a physical source (Armor counts), and ignoring Armor. */
@@ -385,17 +395,18 @@ export const listedNames = ids => {
 
 /**
  * Apply a damage card to those given, once: the Game Master's alone. With none given, the targets an
- * attack card names (a Princess's attack), else the picker asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
+ * attack card names (a Princess's attack), or those who each had a roll of their own, else the picker asks. Each id is a tick's value (damage-targets.mjs damageTargetOf): a Princess or a linked
  * character by actor id, an unlinked token by its uuid. The card is stamped with who took what,
  * which is what shows it spent and what refuses a second apply; a token's entry keeps the name its
- * row gave it, a copy's number with it. `amounts`, each target's own roll by its id (the Damage page's
- * One roll for each), stands in for the card's one roll. The hits are made by the active GM's client,
- * the card's one writer (applyCardHere).
+ * row gave it, a copy's number with it. A card made with One roll for each (the Damage page's) is applied to
+ * those it names alone, each taking their own roll, landing as it was first asked (`how` on the card), so
+ * one applied again after an Undo deals the same (Foundry review #13: everyone took the first roll). The
+ * hits are made by the active GM's client, the card's one writer (applyCardHere).
  * @param {ChatMessage} message
- * @param {{ids?: string[], amounts?: Object<string, number>, physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
+ * @param {{ids?: string[], physical?: boolean, ignoreArmor?: boolean, from?: object}} [options]
  * @returns {Promise<object[]>}  what landed, one for each hit; [] when nothing was applied
  */
-export const applyDamageCard = async (message, { ids = [], amounts = null, physical = true, ignoreArmor = false, from } = {}) => {
+export const applyDamageCard = async (message, { ids = [], physical = true, ignoreArmor = false, from } = {}) => {
   // The write happens here, so the switch is read here too, not only where the Apply is drawn.
   if (!damageOn()) return []
   if (!game.user.isGM) {
@@ -412,11 +423,13 @@ export const applyDamageCard = async (message, { ids = [], amounts = null, physi
   try {
     // An attack card that names its targets (a Princess's attack, attack-window.mjs) hits them with no
     // picker, those still here; one naming nobody, or only the gone, and any other card, asks.
-    const named = ids.length ? [] : cardTargets(message)
-    let how = { ids: ids.length ? [...ids] : named, physical, ignoreArmor }
+    const each = eachOf(message)
+    const named = ids.length && !each ? [] : cardTargets(message)
+    let how = { ids: ids.length && !each ? [...ids] : named, physical, ignoreArmor, ...(each ? message.getFlag(FLAG_SCOPE, 'card').data.how : {}) }
+    if (each && !named.length) return []
     if (!how.ids.length) how = await askDamageTargets({ amount, from })
     if (!how) return []
-    const ask = { messageId: message.id, ids: how.ids, amounts, names: listedNames(how.ids), physical: Boolean(how.physical), ignoreArmor: Boolean(how.ignoreArmor) }
+    const ask = { messageId: message.id, ids: how.ids, names: listedNames(how.ids), physical: Boolean(how.physical), ignoreArmor: Boolean(how.ignoreArmor) }
     const answer = await onWriter(game.users.activeGM, DAMAGE_APPLY, ask, () => applyCardHere(ask))
     if (answer?.spent) ui.notifications.warn('PUMPKINCOACH.Damage.AlreadyApplied', { localize: true })
     return Array.isArray(answer?.applied) ? answer.applied : []
@@ -430,14 +443,14 @@ export const applyDamageCard = async (message, { ids = [], amounts = null, physi
  * review #10: each GM's client checked the stamp, hit everyone and stamped last, so two GMs pressing
  * together hit everyone twice). The card is read again there: applied already (another GM's press, or one
  * before the picker closed; Foundry review #8), it is not applied twice; deleted, there is nothing to
- * stamp. The amount is read off the card's roll here; `amounts` (each target's own roll) and `names` (each
- * as the pressing GM's list names it) are that GM's word. Every hit and the stamp are one Undo of their
+ * stamp. The amount is read off the card here, its roll or each target's own (eachOf: one it does not name is
+ * not hit); `names` (each as the pressing GM's list names it) are that GM's word. Every hit and the stamp are one Undo of their
  * own, never joined to anything else this client is doing (chat/undo.mjs withOwnUndo). A hit that fails
  * part way still stamps those hit before it, so a second Apply cannot hit them again. Plain data back, for
  * the relay: what landed (`applied`), and `spent` when the card was applied already.
  * @returns {Promise<{applied: object[], spent?: true}>}
  */
-const applyCardHere = ({ messageId, ids = [], amounts = null, names = {}, physical = true, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
+const applyCardHere = ({ messageId, ids = [], names = {}, physical = true, ignoreArmor = false } = {}) => serial(`damage:${messageId}`, () => withOwnUndo(async () => {
   const live = game.messages.get(String(messageId ?? ''))
   if (!live) return { applied: [] }
   if (live.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)) return { applied: [], spent: true }
@@ -449,14 +462,15 @@ const applyCardHere = ({ messageId, ids = [], amounts = null, names = {}, physic
   const source = String(card?.source || card?.name || card?.weapon || '')
   const sourceKey = String(card?.sourceKey ?? '')
   const listed = targetNames(damageTargetsNow())
+  const each = eachOf(live)
+  const own = each ? new Map(each.map(t => [String(t?.id ?? ''), Number(t?.total) || 0])) : null
   const applied = []
   try {
     for (const id of new Set((Array.isArray(ids) ? ids : []).map(String))) {
-      const target = damageTargetOf(id)
+      const target = own && !own.has(id) ? null : damageTargetOf(id)
       if (!target) continue
       const name = String(names?.[id] ?? '') || (listed.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? '')
-      const own = amounts?.[id]
-      const landed = await applyDamage(target.actor, { amount: Number.isFinite(own) ? own : amount, physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor), source, sourceKey, name })
+      const landed = await applyDamage(target.actor, { amount: own ? own.get(id) : amount, physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor), source, sourceKey, name })
       if (landed) applied.push({ id, taken: landed.taken, ...(target.token ? { name } : {}) })
     }
   } finally {
@@ -473,11 +487,12 @@ export const gmSpeaker = () => ({ scene: null, actor: null, token: null, alias: 
 
 /**
  * Post damage rolls as one damage card, made as core's Roll#toMessage makes a message (the user's
- * message mode, the dice sound): `rolls` its dice, `each` each roll's target and total when every
- * target has a roll of their own, `flags` beside the card's (a stamp already given).
+ * message mode, the dice sound): `rolls` its dice, `each` each roll's target (`id`, `name`) and total when
+ * every target has a roll of their own, and `how` they land (`physical`, `ignoreArmor`), `flags` beside the
+ * card's (a stamp already given).
  */
-export const postDamageRolls = async (rolls, { source = '', sourceKey = '', each = [], flags = {} } = {}) => {
-  const { flavor, flag } = await rollCard('damage', { ...fromData(source, sourceKey), ...(each.length ? { each } : {}) })
+export const postDamageRolls = async (rolls, { source = '', sourceKey = '', each = [], how = null, flags = {} } = {}) => {
+  const { flavor, flag } = await rollCard('damage', { ...fromData(source, sourceKey), ...(each.length ? { each, ...(how ? { how } : {}) } : {}) })
   const Message = CONFIG.ChatMessage.documentClass
   // A copy of the list: the message's data takes the rolls in, putting their data in the list it is given.
   const msg = new Message({ author: game.user.id, speaker: gmSpeaker(), flavor, sound: CONFIG.sounds.dice, rolls: [...rolls], content: String(rolls[0]?.total ?? ''), flags: { [FLAG_SCOPE]: { card: flag, roll: { kind: 'damage' }, ...flags } } })
@@ -519,9 +534,12 @@ export const rollDashboardDamage = async ({ source = '', formula = '', ids = [],
     // Each total read before the card is made from the rolls.
     const totals = rolls.map(r => r.total)
     const nameOf = ({ id, target }) => names.get(id) ?? (target.token ? target.actor.token?.name : target.actor.name) ?? ''
-    const message = await postDamageRolls(rolls, { source: from, each: targets.map((t, i) => ({ name: nameOf(t), total: totals[i] })) })
-    const amounts = Object.fromEntries(targets.map((t, i) => [t.id, totals[i]]))
-    if (message) await applyDamageCard(message, { ids: targets.map(t => t.id), amounts, physical, ignoreArmor })
+    const message = await postDamageRolls(rolls, {
+      source: from,
+      each: targets.map((t, i) => ({ id: t.id, name: nameOf(t), total: totals[i] })),
+      how: { physical: Boolean(physical), ignoreArmor: Boolean(ignoreArmor) }
+    })
+    if (message) await applyDamageCard(message)
     return message
   }
   const roll = await new Roll(dice).evaluate()
@@ -719,6 +737,9 @@ export const bindDamageCard = (message, html) => {
       const names = (spent.applied ?? []).map(a => F('PUMPKINCOACH.Damage.AppliedOne', { name: game.actors.get(a.id)?.name ?? a.name ?? '?', taken: a.taken }))
       if (names.length) box.append(stamp(F('PUMPKINCOACH.Damage.AppliedTo', { names: list.format(names) })))
     } else if (game.user.isGM) {
+      // One roll for each, with none of them still here (or a card from before it kept who they are): nobody to hit.
+      const each = eachOf(message)
+      if (each && !cardTargets(message).length) return
       const button = control('pc-damage-apply', 'fa-solid fa-burst', L('PUMPKINCOACH.Damage.Apply'))
       // An attack card naming its targets says who the Apply hits; any other, that it asks. Each is named
       // from the world by the value the Apply hits, never by the name the card carries beside it, which is
@@ -727,7 +748,11 @@ export const bindDamageCard = (message, html) => {
       const hits = cardTargets(message)
       const now = hits.length ? targetNames(damageTargetsNow()) : null
       const names = hits.map(v => worldTargetName(v, now)).filter(Boolean)
-      button.dataset.tooltipText = names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names), amount }) : F('PUMPKINCOACH.Damage.ApplyTip', { amount })
+      // One roll for each says each one's own roll beside their name.
+      const rolled = each ? hits.map(v => F('PUMPKINCOACH.Damage.AppliedOne', { name: worldTargetName(v, now) ?? '?', taken: Number(each.find(t => t?.id === v)?.total) || 0 })) : []
+      button.dataset.tooltipText = each
+        ? F('PUMPKINCOACH.Damage.ApplyEachTip', { names: list.format(rolled) })
+        : names.length ? F('PUMPKINCOACH.Damage.ApplyToTip', { names: list.format(names), amount }) : F('PUMPKINCOACH.Damage.ApplyTip', { amount })
       button.addEventListener('click', () => applyDamageCard(message))
       box.append(button)
     }

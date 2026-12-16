@@ -14,8 +14,8 @@ test("an armor's or a shield's description ends with the Armor it gives, and not
   expect(armorLine(-1, format)).toBe('')
   expect(armorLine(undefined, format)).toBe('')
   // As the description's last paragraph, its words escaped.
-  expect(armorParagraph(2, format)).toBe('<p class="pc-armor-line">PUMPKINCOACH.Sheet.ArmorLine=2</p>')
-  expect(armorParagraph(1, () => 'Kettle <lid>')).toBe('<p class="pc-armor-line">Kettle &lt;lid&gt;</p>')
+  expect(armorParagraph(2, format)).toBe('<p class="pc-armor-line" data-pc-armor="2">PUMPKINCOACH.Sheet.ArmorLine=2</p>')
+  expect(armorParagraph(1, () => 'Kettle <lid>')).toBe('<p class="pc-armor-line" data-pc-armor="1">Kettle &lt;lid&gt;</p>')
   expect(armorParagraph(0, format)).toBe('')
 })
 

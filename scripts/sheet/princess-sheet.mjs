@@ -791,8 +791,9 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     return stepArmor(this.actor, Number(target.dataset.step) || 0)
   }
 
-  /** Pluck's steps, one up or down within what the lock allows (number-steps.mjs stepPluck). */
+  /** Pluck's steps, one up or down within what the lock allows (number-steps.mjs stepPluck); one at its end does nothing. */
   static #onPluckStep (_event, target) {
+    if (target.ariaDisabled === 'true') return null
     return stepPluck(this.actor, Number(target.dataset.step) || 0)
   }
 

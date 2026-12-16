@@ -14,7 +14,7 @@ import { helpedOutcome } from './heart-help.mjs'
 import { listOf, numberList, plural } from '../i18n.mjs'
 import { whisperToOwners } from '../whisper.mjs'
 import { CURSE_ICON, cursesOn } from './cursed.mjs'
-import { AILMENT_OF } from './damage-rules.mjs'
+import { AILMENT_OF, defendRows } from './damage-rules.mjs'
 import { AILMENT_TABLE, ailmentBadges, ailmentTexts } from './ailment-view.mjs'
 import { damageTargetOf, damageTargetsNow, targetNames, worldTargetName } from './damage-targets.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
@@ -268,8 +268,7 @@ const defendView = (data, i18n, virtue) => {
   const { L, F } = i18n
   const source = fromWords(data.source, data.sourceKey, i18n)
   const save = L('PUMPKINCOACH.Npc.Save')
-  const targets = Array.isArray(data.targets) ? data.targets : []
-  const rows = targets.map(t => {
+  const rows = defendRows(data).map(t => {
     const r = t?.result
     const h = t?.hit
     const test = t?.princess ? virtue : save

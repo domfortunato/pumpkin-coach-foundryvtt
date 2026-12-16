@@ -510,11 +510,11 @@ try {
     const before = await hpOf(page, scene.ws[0].uuid)
     await withDice(page, 0.27, async () => {
       await page.locator(`.chat-log [data-message-id="${asked.defendId}"] .pc-defend-saves`).click()
-      await until(page, ({ id, t }) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.find(x => x.id === t)?.result || null, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
+      await until(page, ({ id, t }) => { const d = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data; return d?.results?.[d.targets.findIndex(x => x.id === t)] || null }, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
     })
     mark = await markMessages(page)
     await page.locator(`.chat-log [data-message-id="${asked.defendId}"] .pc-defend-apply`).click()
-    const row = await until(page, ({ id, t }) => game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data?.targets?.find(x => x.id === t)?.hit || null, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
+    const row = await until(page, ({ id, t }) => { const d = game.messages.get(id)?.getFlag('pumpkin-coach', 'card')?.data; return d?.hits?.[d.targets.findIndex(x => x.id === t)] || null }, { id: asked.defendId, t: scene.ws[0].uuid }, { timeout: 10000 })
     const dice = await page.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage').length, mark)
     const after = await hpOf(page, scene.ws[0].uuid)
     p.check(Boolean(row) && row.half && row.dealt === 2 && after === before - 2 && dice === 0,

@@ -64,8 +64,9 @@ export const PlainSheetMixin = Base => class extends HandlebarsApplicationMixin(
 
   async _onRender (context, options) {
     await super._onRender(context, options)
-    // A viewer who cannot edit still opens a row's item, read-only; core disabled every button.
-    if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"]')) b.disabled = false
+    // A viewer who cannot edit still opens a row's item, read-only, and the buttons that change nothing
+    // (Show to all) stay live, as the Princess sheet's do; core disabled every button.
+    if (!this.isEditable) for (const b of this.element.querySelectorAll('[data-action="itemEdit"], [data-always-live]')) b.disabled = false
     watchProse(this)
     // The more-below cue over its one page (more-below.mjs), as the Princess sheet's.
     this.#more?.disconnect()

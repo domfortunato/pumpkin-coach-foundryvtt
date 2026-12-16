@@ -529,6 +529,9 @@ try {
     return m ? { text: m.content.includes(want) || document.querySelector(`.chat-log [data-message-id="${m.id}"]`)?.textContent.includes(want), record: Boolean(m.getFlag('pumpkin-coach', 'undo')) } : null
   }, { mark, name }, { timeout: 10000 })
 
+  /** Wait until her Pluck is `n`: it is spent once the card is gone, so a read right after may come first. */
+  const pluckAt = (actorId, n) => until(gm, ({ actorId, n }) => game.actors.get(actorId)?.system.pluck?.value === n || null, { actorId, n }, { timeout: 10000 })
+
   const test1 = await playerTest()
   if (test1) {
     p.check(await clover(player, test1) && !(await clover(gm, test1)), "a d20 roll's card shows the clover to her player, not to the Game Master", { player: await clover(player, test1), gm: await clover(gm, test1) })
@@ -536,6 +539,7 @@ try {
     await spend(test1)
     const gone = await until(gm, (mid) => !game.messages.has(mid) || null, test1, { timeout: 10000 })
     const left = await spentCard(mark, herName)
+    await pluckAt(id, 0)
     p.check(Boolean(gone) && (await pluckOf(id)) === 0 && left?.text === true && left.record === false,
       'spent, the card is gone, her Pluck is 0, and one card says she spent Pluck to pretend that never happened, with no Undo of its own', { gone: Boolean(gone), pluck: await pluckOf(id), left })
   } else p.check(false, "the player's Virtue test card, for the clover", { test1 })
@@ -551,7 +555,7 @@ try {
     }, herName, { timeout: 5000 })
     await settle()
     p.check(Boolean(told) && (await gm.evaluate((mid) => game.messages.has(mid), test2)) && (await pluckOf(id)) === 0, 'with no Pluck left the click says so, and the card stays', { told: Boolean(told) })
-  }
+  } else p.check(false, "the player's second Virtue test card, for no Pluck left", { test2 })
 
   // A monster's SAVE the Game Master rolls: the player may take it back too; it keeps no record, so it is only deleted.
   const npcId = await gm.evaluate(async (tag) => (await CONFIG.Actor.documentClass.create({ name: `${tag} pluck goose`, type: 'npc', system: { save: { value: 10 }, hp: { value: 6, max: 6 } } })).id, PROBE_TAG)
@@ -564,6 +568,7 @@ try {
     p.check(await clover(player, save), "the Game Master's SAVE for a monster shows the player the clover", save)
     await spend(save)
     const gone = await until(gm, (mid) => !game.messages.has(mid) || null, save, { timeout: 10000 })
+    await pluckAt(id, 0)
     p.check(Boolean(gone) && (await pluckOf(id)) === 0, "spent on a monster's SAVE, its card is gone and her Pluck is spent", { gone: Boolean(gone) })
   } else p.check(false, "a monster's SAVE card", { save })
 
@@ -589,6 +594,7 @@ try {
     await newCard('attack', pluckMark)
     await spend(attackId)
     const back = await until(gm, ({ mid, hit, nid, hp }) => (!game.messages.has(mid) && !game.messages.has(hit) && game.actors.get(nid).system.hp.value === hp) || null, { mid: attackId, hit, nid: npcId, hp: hpBefore }, { timeout: 10000 })
+    await pluckAt(id, 0)
     p.check(Boolean(hit) && hurt < hpBefore && Boolean(back) && (await pluckOf(id)) === 0, "spent on her attack, the monster's Heart Points come back, and the attack and its damage card are gone", { hit: Boolean(hit), hurt, hpBefore, back: Boolean(back) })
   } else p.check(false, 'her attack card', { attackId })
 
@@ -629,9 +635,10 @@ try {
     if (test3) {
       await spend(test3, { payer: id3 })
       await until(gm, (mid) => !game.messages.has(mid) || null, test3, { timeout: 10000 })
+      await pluckAt(id3, 1)
       p.check((await pluckOf(id3)) === 1 && (await pluckOf(id)) === 1, 'with two Princesses and none assigned, the one the player picks pays', { picked: await pluckOf(id3), other: await pluckOf(id) })
-    }
-  }
+    } else p.check(false, "the player's test card, for a pick of who pays", { test3 })
+  } else p.check(false, 'a second Princess of the player, for a pick of who pays', { id3 })
 
   await gm.evaluate(() => game.settings.set('pumpkin-coach', 'self-care', false))
   const test4 = await playerTest()

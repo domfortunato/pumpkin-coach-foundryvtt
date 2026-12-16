@@ -631,8 +631,8 @@
 .pc-sheet .pc-pluck-step .pc-step-clover { font-size: 26px; color: var(--pc-paper-color); filter: drop-shadow(0 0 1px var(--pc-ink)); transition: filter 0.15s; }
 .pc-sheet .pc-pluck-step .pc-step-sign { position: relative; font-size: 10px; color: var(--pc-ink); }
 .pc-sheet .pc-pluck-step:hover { background: transparent; box-shadow: none; }
-.pc-sheet .pc-pluck-step:not(:disabled):hover .pc-step-clover { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-accent)); }
-.pc-sheet .pc-pluck-step:disabled { opacity: 0.35; cursor: default; }
+.pc-sheet .pc-pluck-step:not([aria-disabled="true"]):hover .pc-step-clover { filter: drop-shadow(0 0 1px var(--pc-ink)) drop-shadow(0 0 6px var(--pc-accent)); }
+.pc-sheet .pc-pluck-step[aria-disabled="true"] { opacity: 0.35; cursor: default; }
 .pc-sheet .pc-pluck-value { display: inline-flex; align-items: baseline; justify-content: center; min-width: 32px; height: 30px; box-sizing: border-box; padding: 0 6px; border: 2px solid var(--pc-accent); border-radius: 15px; background: var(--pc-paper-color); font: 700 20px/26px var(--pc-body); font-variant-numeric: tabular-nums; color: var(--pc-ink); }
 .pc-sheet .pc-pluck-lock { font-size: 12px; color: var(--pc-ink-soft); margin-left: 2px; }
 .pc-sheet .pc-button.pc-roll-dice { height: 40px; margin-left: auto; padding: 0 14px 0 10px; border-color: var(--pc-accent); background: var(--pc-accent); font-size: 16px; }
@@ -1389,6 +1389,8 @@
 .pc-dashboard .pc-rulebook-page { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; padding: 0 8px; opacity: 0.6; }
 .pc-dashboard .pc-rulebook-page.pc-shown { opacity: 1; }
 .pc-dashboard .pc-rulebook-page i { margin: 0; }
+/* For a Game Master who may not change them: the eye and the name as plain words, no button's box (the user's pick, 2026-12-15). */
+.pc-dashboard .pc-rulebook-page:disabled { background: none; border-color: transparent; box-shadow: none; color: inherit; }
 .pc-dashboard .pc-tables > nav.pc-tables-tabs { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; flex: 0 0 auto; margin: 0; border-bottom: 2px solid var(--pc-accent); }
 .pc-dashboard .pc-tables > nav.pc-tables-tabs > a.item { flex: 0 0 auto; padding: 4px 12px; border-radius: 6px 6px 0 0; color: var(--pc-ink); font-family: var(--pc-display); font-size: 20px; font-weight: 600; line-height: 26px; text-shadow: none; }
 .pc-dashboard .pc-tables-tabs .item.active { background: var(--pc-accent); }

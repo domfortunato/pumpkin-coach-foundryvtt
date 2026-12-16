@@ -37,8 +37,11 @@ export const schemeOf = theme => (DARK_THEMES.has(known(theme)) ? 'theme-dark' :
 /** The classes of a dialog in `theme`, with any of the dialog's own. */
 export const themedDialogClasses = (theme, ...extra) => ['pumpkin-coach', 'pc-dialog', ...extra, 'themed', schemeOf(theme), 'pc-themed', `pc-theme-${known(theme)}`]
 
-/** The classes of a dialog the sheet opens for `actor`, with any of the dialog's own. */
-export const dialogClasses = (actor, ...extra) => themedDialogClasses(themeOf(actor), ...extra)
+/**
+ * The classes of a dialog opened for `actor`, in their theme, with any of the dialog's own; one about nobody
+ * (the Apply's picker, a choice of Gift before she is made) is in the user's own theme.
+ */
+export const dialogClasses = (actor, ...extra) => themedDialogClasses(actor ? themeOf(actor) : dashboardTheme(), ...extra)
 
 /**
  * The width of a system dialog that opens on a callout (dialogLead), the Attack window's: DialogV2.wait

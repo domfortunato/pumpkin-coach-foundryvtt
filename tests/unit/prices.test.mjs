@@ -16,6 +16,11 @@ test('a name slugs the same however it is written', () => {
   expect(slugOf("Auntie's Ladle (1)")).toBe('auntie-s-ladle-1')
   expect(slugOf('Crème brûlée')).toBe('creme-brulee')
   expect(slugOf('')).toBe('')
+  // Another alphabet's names each have their own key.
+  expect(slugOf('Чайник (1)')).toBe('чаиник-1')
+  expect(slugOf('鍋')).toBe('鍋')
+  expect(slugOf('なべ')).not.toBe(slugOf('なへ'))
+  expect(slugOf('Тарелка')).not.toBe(slugOf('Ложка'))
 })
 
 test('the default price follows what the item is', () => {

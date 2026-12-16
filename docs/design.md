@@ -913,7 +913,11 @@ change and the content policy, which every note here assumes ("see Content polic
   stays in one place. Players could already not change a level (the select is the GM's, `_preUpdate`
   refuses anyone else's); creation was the lock's one gap, so **a player's new Princess always takes
   the starting level**, whatever level her data names, and a GM's takes it unless her data names a
-  level above 1 (a copy or an import keeps hers, with its pending and worked levels). No raise card
+  level above 1. A GM's copy or import keeps hers, level 1 too, with its pending and worked levels: core
+  stamps a Duplicate's and a compendium import's source, and an Adventure's import keeps her id
+  (`keepId`; Foundry review #13: a level 1 Princess copied came back raised). An Adventure's Princess is
+  put back, not new, so she is not filed in the Party folder, a full party does not refuse her, and the
+  window that asks how to make her does not open. No raise card
   at creation: her creation card tells her. **The New level page waits for Creation**: while she is
   in creation mode (the creation feature on) `canLevel` is false, because a step rolled again on the
   Creation page writes her Heart Points and Virtues over a level-up already rolled; the page opens by
@@ -1419,7 +1423,9 @@ change and the content policy, which every note here assumes ("see Content polic
   Bonus Die given back (asks; Heart Dice from two sources, below). The
   GM's note is the actor flag `gmNote` (200 at most), hidden from the sheet but not
   secret. The part redraws on actor, item, folder and user changes, debounced, and waits for a focused
-  note to blur. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
+  note to blur; since Foundry review #13 on roll table and row changes too, as the CharGen page does, since
+  Gifts, Fairy Godmothers and curses are named from them, and on a user renamed, given another role,
+  added or deleted. **Tables** (`rows.mjs tableGroups`, `tables.mjs`, `templates/dashboard/tables.hbs`):
   every world roll table on five tabs (the user's pick, the fifth added with the book's other
   tables, 2026-12-02): Creation (the books' character-creation tables, then those the sheet reads),
   Gifts (the shared tables, then each Gift's three under its name), **Rollers** (the book's other
@@ -1486,7 +1492,8 @@ change and the content policy, which every note here assumes ("see Content polic
   (`book-pages.mjs`): the core book's sections OBSERVER; its whole book and its adventure (an
   `adventure:` section, by catalogue key) NONE, the whole book holding the adventure's pages; every
   page of every other book NONE. A Build never touches an existing page's ownership (not in the
-  digest), so the GM's choice stands. The dashboard's Tables page has a **Rulebook** fold, each book's
+  digest), so the GM's choice stands, nor its place in the entry and whether its name shows at its top
+  (Foundry review #13): it writes the page's name, file, heading level and flags alone. The dashboard's Tables page has a **Rulebook** fold, each book's
   pages with an eye (`setPageShown`: unlock, write, lock); showing or hiding the core adventure does
   the same to the whole book (`pagesTiedTo`). The fold keeps its open state across a redraw by core's
   `data-sync` (it had been a flag an eye set and nothing cleared; Foundry review #9). A pack built before is opened once by the active GM
@@ -1563,9 +1570,14 @@ change and the content policy, which every note here assumes ("see Content polic
   one GM who writes the world's records, the active one or any when none is active): the portrait
   scan (its list is a world setting), the market's prices, the dashboard's marching order (rows drag
   only for such a GM; any GM may still drop an item on a row), the import window's book paths and
-  offsets (shown read-only, with a line saying why; tables can still be read and built) and the
-  welcome's memory of the version seen. An Assistant GM whose role may not write settings sees no
-  control that would be refused.
+  offsets (shown read-only, with a line saying why; tables can still be read and built), the
+  welcome's memory of the version seen, and the Rulebook compendium (Foundry review #13: core keeps a
+  pack's lock and ownership in a world setting, so such a GM's Build could make the pack and not lock it,
+  or throw at unlocking it). Its Build leaves the Rulebook as it is, the import's line says so, and the
+  Tables page's eyes are off, each tip saying what players see and why it is fixed, and drawn as plain
+  words with no button's box (the user's pick of a mock-up, B, over core's darker look for a button that is
+  off, A, and today's boxes, C). An Assistant GM whose
+  role may not write settings sees no control that would be refused.
 - **The settings menus open their windows through `open()`** (review #3; `menu-launcher.mjs`):
   core's settings window builds `new type()` for a menu, which for a window with a fixed id would
   replace an open import (its tables read, not built) with a blank one. The menus' type is a
@@ -1708,7 +1720,9 @@ change and the content policy, which every note here assumes ("see Content polic
   GM above the pack's ownership; the pack's `visible` does not. The section is drawn on
   `renderSettings`, and drawn again on `renderCompendiumDirectory`: core draws the Compendium tab
   again on every client when a pack is made, deleted or has its ownership changed, so the Rulebook
-  button follows its pack without the Settings tab being drawn. Picked from a mock-up page of the real
+  button follows its pack without the Settings tab being drawn, the tab popped out as a window too
+  (Foundry review #13). "Not built yet" is said only when there is no pack; a GM whom the pack's own
+  ownership keeps out is told what a player is. Picked from a mock-up page of the real
   tab: under the game details (A), not above them at the very top (B); and the welcome, the guide and
   the Rulebook (C), not the welcome alone (A) or with the guide (B).
 - **The marketplace sells at the book's price tiers, and the GM's prices win** (user, 2026-11-30;
@@ -1723,12 +1737,15 @@ change and the content policy, which every note here assumes ("see Content polic
   linking an Item sells that item at its cost). The module's reading of the tiers prices each
   item by what it is (a weapon by its damage die, armor by its class, the kit at the lowest tier);
   the GM's price for an item, set in the shop and kept by the item's name in the `market-prices`
-  world setting, wins wherever that item appears. The "Market:" prefix is a fixed English token,
+  world setting, wins wherever that item appears. The name's key keeps the letters of any alphabet
+  (`slugOf`; Foundry review #13: names not in Latin letters all gave one empty key, so one price set was
+  every such thing's). The "Market:" prefix is a fixed English token,
   not a language string: a GM's and a player's clients may run different languages, and both must
   find the same tables. A Princess pays in the coins her kit gave her:
   the kit's dice line is her coin item (flagged `coins` at creation; found by the kit's name for
   older Princesses), and buying takes from its quantity. The coins go first and come back if the
-  item cannot be added. The GM takes without paying, and so does a Princess in creation mode
+  item cannot be added, whether the write failed or another package stopped it without an error
+  (Foundry review #13). The GM takes without paying, and so does a Princess in creation mode
   (she is still packing); `player-market` lets players shop for their own Princesses, switched on the
   dashboard's Party page (The party at the table).
 - **Giving is an offer, settled between the two players' clients** (2026-11-30; `scripts/give/`).
@@ -1852,6 +1869,10 @@ change and the content policy, which every note here assumes ("see Content polic
   whatever name it has: a per-Gift table built then whose Gift name is later corrected keeps its old
   name once. The name is never put in the digest, which would turn every table already sealed into
   "keep".
+- **A book not read leaves its rows** (Foundry review #13): a table whose rows stand in two books, built
+  again with one of them not set or not opened, keeps that book's rows (`unreadRows`, by the numbers the
+  read left `unread`) and its die, and the things those rows made are not cleared away. Such a Build had
+  taken them out.
 - **An empty table skips its step and says so.** The generator never invents a result.
 - **The sources are the GM's books** (2026-11-30): the v1.2 Core Rulebook as its single-page
   "Digital Pages" PDF, and the supplements that hold the other Gifts (*The Princess and the Dragon*,
@@ -2107,12 +2128,16 @@ change and the content policy, which every note here assumes ("see Content polic
   and its eye, which shows a page to every player by its default ownership; a Party redraw that
   reads neither the Rulebook pack nor the tables; the Damage page's folds, the Party's first and
   open, and a throwaway character's two unlinked tokens on a throwaway scene: numbered, lit when
-  hovered, one ticked from the map, hit on that token alone and undone, one removed) and
+  hovered, one ticked from the map, hit on that token alone and undone, one removed),
   `undo` (the GM's Undo on a player's cards: a Gift Dice roll, a Rest, damage applied from a card, a
   value changed since left as it is; two writes in one action; a value written over, or the card
   deleted, while the GM is asked; a record the player rewrote refused whole, one reaching another
   character's Heart Points among them; a Mishap Ailment
-  follow-up's own card and its button back; the dialog naming the Princesses it changes, as text).
+  follow-up's own card and its button back; the dialog naming the Princesses it changes, as text) and
+  `review` (the faults Foundry review #13 observed, each looked for again in a scenario of its own: Spend
+  Pluck's forged cards, its one Pluck for one card and a defend's hit given back, One roll for each applied
+  again, windows, focus, copies, an Adventure, a stopped purchase, one thing on two offers, tokens one over
+  another, the Rulebook and the tables; a fault a later review observes goes here too).
   `lib.mjs` holds their helpers (Linemap's and Base Knavery's pattern: one line per check, a summary
   line, a watchdog, `PROBE_TAG` on everything made; `until()` and `watchWithin()` scale their own
   timeouts by the run's time scale, as `globalThis.__pcUntil` does for code inside `page.evaluate`,
@@ -2439,7 +2464,8 @@ the system (whoever rolled it rolls again by hand); paid by the player's assigne
 applied from it comes back too; confirm first; the user's words for the card, as given; the sheet's Pluck
 tip names the clover.
 
-- **Which cards** (`pluckCard`, `chat/pluck-rules.mjs`): a card holding a roll whose name in its flag is
+- **Which cards** (`pluckCard`, `chat/pluck-rules.mjs`): a card whose first die rolled is a d20 (the
+  card's name is its author's word; Foundry review #13) and whose name in its flag is
   `virtue-test` (a Virtue test, any character's SAVE, a defend), `d20`, `attack` (a Princess's or a
   monster's), `first-aid`, or `initiative` when it names its combatant (the rolled one: the curse card
   that rolls nothing has no roll, and an initiative card posted before this change has no `combatant`
@@ -2453,28 +2479,49 @@ tip names the clover.
   owns; owning several and none assigned, the player picks one in the confirm.
 - **The confirm** (themed, Yes the filled default, `DialogV2.wait` since core's confirm defaults to No):
   "Spend 1 of <her name>'s Pluck (n left) to pretend that never happened?", with a line for each thing
-  that comes back with it: damage applied from it, a Heart help given to it, a combatant's initiative.
-  At 0 Pluck the click only says she has none; with no Game Master on, or no Query Users permission, the
+  that comes back with it: damage applied from it (a defend's too), a Heart help given to it, a
+  combatant's initiative. At 0 Pluck the click only says she has none; with no Game Master on, or no Query Users permission, the
   player is told before anything is asked (`mayQueryGM`, as a Drop).
 - **It runs on the active Game Master's client** (the relay query `pumpkin-coach.pluckUndo`,
   `servePluckUndo`), since a player may not delete others' cards. The GM's client checks everything
   again from the server's word for who asked: the asker is a player who can read the card, the card is a
   d20 card, the paying Princess is theirs by the payer rule, Pluck is on and she has at least 1. Then,
-  one at a time per card (`serial`):
-  1. The later cards that changed it go back first, newest first (`linkedCards`): the cards whose Undo
+  one spend at a time, whatever the card (Foundry review #13: two cards confirmed together with 1 Pluck
+  left each found her with it, and both went):
+  1. A defend test already applied gives its hit back first (`takeBackHit`, below). The later cards that changed it go back first, newest first (`linkedCards`): the cards whose Undo
      record holds an update to this card (the `DAMAGE_APPLIED` mark an Apply, an area or a defend sets
-     inside its own recording) and the Heart help cards it names (`data.helps[].messageId`). Each record
-     is applied (`applyUndo`), its cards deleted; a card with no record is deleted.
+     inside its own recording) and the Heart help cards that are its own. Each record is applied
+     (`applyUndo`) and its cards deleted. A card with no record changed nothing, so it is never one.
   2. The card's own record, if it has one (a Princess's card; a monster's keeps none), is applied and the
      card deleted; with none, the card is deleted. A value changed since by something else is left, as
      the GM's Undo leaves it, and the player is told how many.
   3. An initiative card also clears its combatant's initiative and two-actions mark, so the tracker
-     offers the roll again (`combatant` uuid flag, `combat.mjs`).
+     offers the roll again (`combatant` uuid flag, `combat.mjs`): only the number this card gave. A newer
+     one, rolled again or typed by the GM, is left, and counted with the values left.
   4. Then her Pluck goes down by 1 in her Pluck queue (`stepPluck`, `pcSilent`), and the new card is
-     posted as her, in her theme, whispered as the card was, keeping no Undo record (`pluck-spent`).
-  A step that fails stops it: no Pluck is spent, and the player is told.
-- **A defend test deleted** resets its row on the defend card already (`onDefendTestGone`), so a defend
-  taken back needs nothing more.
+     posted as her, in her theme, keeping no Undo record (`pluck-spent`). It is whispered as the card
+     was, to the player who paid too (`spentTo`: a roll made to the Game Master alone left them no sign
+     of where their Pluck went). A card that cannot be posted takes nothing from what was done.
+  A step that fails stops it: no Pluck is spent, and the player is told that part could not be taken
+  back. An answer that does not come in time is not told as a refusal, since the GM's client may still be
+  at it: the notice says to look at the chat first.
+- **What a card names is believed only as far as the world bears it out** (Foundry review #13). A card's
+  flags are its author's word, and the GM's client acts on them with the GM's rights: a player's card
+  naming any message as its help had that message deleted, and one naming a monster's combatant had its
+  initiative cleared. A help is the card's own (`ownHelps`) when the message named is a help's card, by
+  the one the list says asked it, and no other card names it. A combatant counts when the card's author
+  may roll for them (`authorOwns`).
+- **A defend test already applied gives its own hit back** (`takeBackHit`, `sheet/defend.mjs`; Foundry
+  review #13: the Pluck went and the damage stayed). In the defend card's queue, out of the Apply's own
+  Undo record. When the Apply hit nobody else it is undone whole, its dice card with it, so the damage is
+  rolled again. When it hit others, the record is cut in two (`splitRecord`): this hit's part is put
+  back, and theirs stays on the dice card and in the GM's Undo. The test card's going then sends the row
+  back to waiting (`onDefendTestGone`). Once the Apply's card is deleted nothing holds the record, so the
+  spend is refused before anything is touched, and the notice says why.
+- **The clover follows the switch at once**: turning Pluck Points on or off draws the cards again on every
+  client.
+- **Not closed**: the spend is one at a time in one GM's browser tab. Two tabs of one GM elect one for
+  each request, so two requests answered by two tabs in the same instant could still cross.
 
 ### The Armor line (2026-12-10)
 
@@ -2546,7 +2593,8 @@ log keeps display lines, and silent writes are not logged), so the system record
   changed path's value before and after; `createItem` (this user's) keeps what was made,
   `preDeleteItem` the whole of what was deleted, and `createChatMessage` (this user's) the cards it
   posted. A path new to the document is kept at its highest new part (`absentTop`), so a new flag
-  goes whole when undone, not leaving an empty object that would still read as set. When the
+  goes whole when undone, not leaving an empty object that would still read as set. A path under a null is
+  kept at the null, which is put back (a defend row's hit; Foundry review #13). When the
   action ends, the record goes on the first card it posted (`flags.pumpkin-coach.undo`, written by
   the client that acted, a player's as much as a GM's); writes to its own cards are left out, as
   they are their making. The changes are kept as a list of `{ path, before, after }`, never an
@@ -3198,7 +3246,10 @@ button have none, so a repeated Enter cannot fire a different action. Since Foun
 buttons that write to her have them too: the Purse's Equip hand, the granted-die toggles (the + and − of a
 row are one toggle, never drawn together, so they share one id and the focus stays on the toggle), the
 Creation page's Roll the rest and each step's Roll, Pick and Clear, the Gifts page's Gift die (an id apart
-from the Creation page's Gift row), and the New level page's Roll and Clear.
+from the Creation page's Gift row), and the New level page's Roll and Clear. Since review #13 her Pluck's −
+and + have theirs, and one at its end is `aria-disabled`, not disabled, since a disabled button cannot
+hold the focus (the last step lost it); and the lock that stands in a Creation step's Roll while it may not be rolled has that
+Roll's id and can take the focus, so a step that locks itself does not drop the keyboard to the page's top.
 
 ### Damage and Wounds (2026-12-04)
 
@@ -3333,7 +3384,12 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     Master's card is a defend card (`message.author`; Foundry review #9): a player's message with forged
     flags draws nothing and is never applied. A test a GM takes away, by Undo or by hand, sends its row
     back to waiting unless the row was dealt with; a player deleting her own test gets no reroll. A test
-    read onto the card is recorded in no Undo then open (`pcUndo`).
+    read onto the card is recorded in no Undo then open (`pcUndo`). **Each row's result and hit are kept
+    apart from the rows**, by the row's number (`results`, `hits`; `defendRows` reads them, and an older
+    card's from its rows; Foundry review #13): kept in the rows' one list they were a single value to the
+    Undo, so a later test on another row read as "changed since" and left an undone Apply's row spent.
+    **Not closed**: two Applies answered in the same instant by two browser tabs of one active GM, each
+    with a queue of its own; Foundry has no compare-and-set to part them.
   - **Apply (the GM, once the tests are in;** the maintainer's pick over each failure landing by
     itself, so a friend's help can land first) deals with every row tested and not yet dealt with. The
     damage is rolled then, as the book orders it: one roll, kept on the card for a later Apply, or one
@@ -3352,7 +3408,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     rolled.
   - **Source stays free text**, which the attacker picker (next entry) fills.
   - **Apply at once with One roll for each:** every ticked target has a roll of their own, named on the
-    one damage card, and takes it (`applyDamageCard` with an amount for each); it needs someone ticked.
+    one damage card, and takes it; it needs someone ticked. The card keeps whose roll is whose (`each`) and
+    how it lands (`how`: physical, ignores Armor), so one applied again after its Undo asks nobody and
+    deals each the same roll, its button's tip naming each with theirs (Foundry review #13: the picker
+    asked, and everyone took the first roll). Only a GM's card is read so. A card made before this kept
+    nobody's roll, so it shows no Apply.
   - Unchanged: the folds, Tick selected tokens, Physical and Ignores Armor (which the card passes on),
     GM only, and nothing at all while Damage and Wounds is off.
 - **The attacker picker** (the user's yes, 2026-12-08, to the offer made with Ask for a test first; Air
@@ -3397,7 +3457,8 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   - **Weapon**: her things and features with a damage die that are no thing of uses (`attacksOf`), then
     **Improvised**, a d4 to start (the book has no rule; its everyday weapons are d4s; the user's
     ruling), its dice typed in a small field in its own row, where the other rows show their die; typing
-    there or clicking into it picks Improvised (the user's pick, 2026-12-10; it was a sub-form shown
+    there or clicking into it picks Improvised, but not passing through it with Tab, which took away the
+    weapon picked (Foundry review #13) (the user's pick, 2026-12-10; it was a sub-form shown
     once picked). **No What with** (the user's answer, 2026-12-10): a new card says just Improvised
     attack; an older card keeps the what-with it stored and is still drawn with it. And **Unarmed**, 1
     (the core book's Fighting page). Both test RESOLVE to start. A die that cannot be rolled falls back
@@ -3537,7 +3598,9 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   on her sheet's bar became the paper's light with a bright glow, since core's warm gold did not read
   on the accent. Core's own windows stay core's (Configure Settings, the sidebars, the journal the
   Rulebook opens in), and a popped-out window's browser bar is out of reach. In Goth the themed windows
-  go dark; the welcome alone stays light. All approved on a mock-up page first.
+  go dark; the welcome alone stays light. All approved on a mock-up page first. A dialog about nobody (a
+  pile's, a picker with no character) wears the user's theme too (`dialogClasses(null)`; Foundry review
+  #13: it was pink whatever the GM's pick).
 - **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
   a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)
@@ -3702,13 +3765,20 @@ hand-over locally (accepted → create one of the item on the target, one more o
 has (`stackOnto`, Stacking and creation's sources) → the giver's one fewer, or gone → settled; a failed creation reopens); anyone else
 asks the author's elected tab (`offerAccept`: judged, marked accepted with the asker as acceptor,
 one of the item returned), creates it, then reports (`offerDone` with the created id: the giver's
-client checks the item is on the target, takes its own away and settles, else reopens). Decline
+client checks the item is on the target, takes its own away and settles, else reopens). When the giver has
+none left to take (used, sold or lost while the offer was answered) the offer lapses and the receiver's is
+taken away again, on either path (`removeGiverHalf` says whether one went; Foundry review #13: one thing
+became two). Decline
 and Cancel write the state the same way, Decline through the author's tab when the decliner is
 not the author or the GM. An item gone from the giver when answered marks the offer lapsed. One
 offer is handled at a time per client (`inFlight`), and an accept the receiver has sent is not
 sent twice (`pending`). Two tabs of the giver elect one; the narrow window between two elected
-tabs answering two acceptors at once is not closed. Nothing exercised the drops on the canvas
-beyond the hook's own checks.
+tabs answering two acceptors at once is not closed.
+
+**A drop on the canvas** goes to the token on top, of those seen under the point, that may take the thing
+(`takerAt`, shared by giving and the piles): a Princess while giving is on, a pile while the piles are,
+never the thing's own Princess. A monster's token or her own lying over a friend's hides neither (Foundry
+review #13: only the bottom token was looked at).
 
 **An accepted offer always ends** (review #1, 2026-11-30). If the receiver's `offerDone` never
 comes (the author's tab closed, a query timed out, a handler failed), the author's elected tab

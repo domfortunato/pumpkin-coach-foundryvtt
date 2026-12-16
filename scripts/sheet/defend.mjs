@@ -15,10 +15,11 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { serial } from '../serial.mjs'
-import { withOwnUndo } from '../chat/undo.mjs'
+import { applyUndo, judge, nowOf, withOwnUndo } from '../chat/undo.mjs'
+import { UNDO_FLAG, conflictsOf, splitRecord } from '../chat/undo-rules.mjs'
 import { queryUser, registerQueries } from '../give/relay.mjs'
 import { helpedOutcome } from './heart-help.mjs'
-import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendState, forgetTest, keptResult } from './damage-rules.mjs'
+import { DEFEND_VIRTUES, ON_SUCCESS, defendHit, defendPending, defendRows, defendState, forgetTest, keptResult } from './damage-rules.mjs'
 import { DAMAGE_APPLIED, applyDamage, authorOwns, control, damageOn, gmSpeaker, postDamageRolls, stamp } from './damage.mjs'
 import { damageTargetOf, damageTargetsNow, targetNames } from './damage-targets.mjs'
 import { postedCard } from './roll-cards.mjs'
@@ -37,12 +38,18 @@ export const DEFEND_TAG = 'defend'
  * any flags and speaker, and a forged card would have had the GM's Apply hit whoever its rows named, by
  * results it wrote itself. The author is `message.author`, which the server sets (docs/design.md, Undo
  * on a card: Who is trusted), and every path reads the card through here: its drawing, Test, Roll the
- * SAVEs, a test read onto it, and Apply.
+ * SAVEs, a test read onto it, and Apply. Its `targets` are its rows as they stand, each with its result and
+ * its hit (damage-rules.mjs defendRows).
  */
 const dataOf = message => {
   const card = message?.getFlag?.(FLAG_SCOPE, 'card')
-  return card?.name === DEFEND_CARD && card.data && message.author?.isGM ? card.data : null
+  return card?.name === DEFEND_CARD && card.data && message.author?.isGM ? { ...card.data, targets: defendRows(card.data) } : null
 }
+
+/** Where the card's facts are kept, and each row's result and hit, by the row's number. */
+const DATA = `flags.${FLAG_SCOPE}.card.data`
+const resultPath = i => `${DATA}.results.${i}`
+const hitPath = i => `${DATA}.hits.${i}`
 
 /** Whether a row's target is still here to be tested or hit (damage-targets.mjs damageTargetOf). */
 const here = id => Boolean(damageTargetOf(id))
@@ -75,7 +82,7 @@ export const askDefend = async ({ source = '', formula = '', amount = null, ids 
   const targets = []
   for (const id of new Set(ids)) {
     const target = damageTargetOf(id)
-    if (target) targets.push({ id, name: String(given?.[id] ?? '') || nameOf(names, id, target), princess: target.actor.type === 'character', result: null, hit: null })
+    if (target) targets.push({ id, name: String(given?.[id] ?? '') || nameOf(names, id, target), princess: target.actor.type === 'character' })
   }
   if (!targets.length) {
     ui.notifications.warn('PUMPKINCOACH.Defend.NeedTargets', { localize: true })
@@ -92,7 +99,9 @@ export const askDefend = async ({ source = '', formula = '', amount = null, ids 
     ignoreArmor: Boolean(ignoreArmor),
     rolled: fixed,
     ...(fixed != null ? { fixed: true } : {}),
-    targets
+    targets,
+    results: {},
+    hits: {}
   }
   const { html, flag } = await postedCard(DEFEND_CARD, data)
   return CONFIG.ChatMessage.documentClass.create({ author: game.user.id, speaker: gmSpeaker(), content: html, flags: { [FLAG_SCOPE]: { card: flag } } })
@@ -161,8 +170,7 @@ const recordTest = (tag, message) => serial(`defend:${tag.card}`, async () => {
   const row = data.targets[i]
   const kept = keptResult(row.result, testFacts(message, row, data), { hit: Boolean(row.hit) })
   if (!kept) return null
-  const targets = data.targets.map((t, j) => j === i ? { ...t, result: kept } : t)
-  return live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets }, { pcUndo: true })
+  return live.update({ [resultPath(i)]: kept }, { pcUndo: true })
 })
 
 /**
@@ -187,9 +195,9 @@ export const onDefendTestGone = (message, userId) => {
   if (!tag?.card || !tag.target || !game.users.get(userId)?.isGM || !game.users.activeGM?.isSelf) return
   serial(`defend:${tag.card}`, async () => {
     const live = game.messages.get(tag.card)
-    const targets = forgetTest(dataOf(live)?.targets, tag.target, message.id)
+    const i = forgetTest(dataOf(live)?.targets, tag.target, message.id)
     // Not recorded, as a test read onto the card is not (recordTest).
-    return targets ? live.update({ [`flags.${FLAG_SCOPE}.card.data.targets`]: targets }, { pcUndo: true }) : null
+    return i < 0 ? null : live.update({ [resultPath(i)]: null }, { pcUndo: true })
   }).catch(err => console.warn('Pumpkin Coach | a deleted test could not be taken off its defend card', err))
 }
 
@@ -272,19 +280,26 @@ const keptDice = id => {
  * whatever else the active GM's client is doing when another GM's Apply is run for them (chat/undo.mjs
  * withOwnUndo; Foundry review #10). Its record goes on the first card it posts, as any GM's Apply's does.
  * The kept roll's card is named on the defend card (`diceCard`), and a later Apply's hits join its stamp
- * (Foundry review #10: only the Apply that rolled stamped it). The rows and the stamp are written however
- * the hits went, so a hit that fails part way leaves those before it dealt with. Waiting rows wait for a
+ * (Foundry review #10: only the Apply that rolled stamped it). Each row's hit is written under a path of its
+ * own, with the actor it landed on, the cards it posted and the dice card, so it can be taken back alone
+ * (takeBackHit). The hits and the stamp are written however
+ * they went, so one that fails part way leaves those before it dealt with. Waiting rows wait for a
  * later Apply; a waiting row whose target is gone (a token cleared from the map) is marked gone, since no
  * test can reach it, so the card can be done (Foundry review #9). Plain data back, for the relay: what
  * landed (`applied`), or `none` (nobody to deal with) or `bad` (a formula Foundry cannot roll).
  * @returns {Promise<{applied?: object[], none?: true, bad?: true}>}
  */
-const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(async () => {
+const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(async rec => {
   const live = game.messages.get(messageId)
   const data = dataOf(live)
   if (!data) return { applied: [] }
   const { now, dice, gone } = defendPending(data.targets, data.onSuccess, here)
   if (!now.length && !gone.length) return { none: true }
+  // A card posted before each row had a place for its hit is given one first, in no record, so the Undo
+  // of this Apply names each hit's own path, as a new card's does.
+  if (!live.getFlag(FLAG_SCOPE, 'card')?.data?.hits) {
+    await live.update({ [`${DATA}.hits`]: Object.fromEntries(data.targets.map((t, i) => [i, t.hit])) }, { pcUndo: true })
+  }
   let shared = data.rolled ?? null
   // Checked before it is rolled, as askDefend checked it: the card's words are read, never trusted to roll.
   if (dice.length && (data.each || shared == null) && !Roll.validate(String(data.formula ?? ''))) return { bad: true }
@@ -296,7 +311,7 @@ const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(a
       const roll = await new Roll(data.formula).evaluate()
       own.set(row.id, roll.total)
       rolls.push(roll)
-      each.push({ name: row.name, total: roll.total })
+      each.push({ id: row.id, name: row.name, total: roll.total })
     }
   } else if (dice.length && shared == null) {
     const roll = await new Roll(data.formula).evaluate()
@@ -310,28 +325,32 @@ const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(a
   const names = targetNames(damageTargetsNow())
   const applied = []
   const lost = new Set(gone.map(t => t.id))
-  const targets = data.targets.map(t => ({ ...t }))
+  const hits = {}
   try {
-    for (const row of targets) {
+    for (const [i, row] of data.targets.entries()) {
       if (row.hit) continue
       if (!row.result) {
-        if (lost.has(row.id)) row.hit = { gone: true, taken: 0 }
+        if (lost.has(row.id)) hits[hitPath(i)] = { gone: true, taken: 0 }
         continue
       }
       const plan = defendHit(row.result, { amount: data.each ? own.get(row.id) ?? 0 : shared ?? 0, onSuccess: data.onSuccess })
       if (plan.avoided) {
-        row.hit = { avoided: true, taken: 0 }
+        hits[hitPath(i)] = { avoided: true, taken: 0 }
         continue
       }
       const target = damageTargetOf(row.id)
       if (!target) {
-        row.hit = { gone: true, taken: 0 }
+        hits[hitPath(i)] = { gone: true, taken: 0 }
         continue
       }
-      const name = nameOf(names, row.id, target) || row.name
+      // A token's as its row has it: a copy's number, whichever scene this client views (Foundry review #13:
+      // away from its scene the list has no such token, and the number was lost).
+      const name = (target.token ? row.name : '') || nameOf(names, row.id, target)
+      const before = new Set(rec.messages)
       const landed = await applyDamage(target.actor, { amount: plan.amount, physical: data.physical, ignoreArmor: data.ignoreArmor || plan.ignoreArmor, source: data.source, name })
-      row.hit = { taken: landed?.taken ?? 0, dealt: plan.amount, half: plan.half }
-      applied.push({ id: row.id, taken: row.hit.taken, ...(target.token ? { name } : {}) })
+      const taken = landed?.taken ?? 0
+      hits[hitPath(i)] = { taken, dealt: plan.amount, half: plan.half, uuid: target.actor.uuid, cards: rec.messages.filter(id => !before.has(id)), dice: diceCard?.id ?? null }
+      applied.push({ id: row.id, taken, ...(target.token ? { name } : {}) })
     }
   } finally {
     if (diceCard && applied.length && game.messages.has(diceCard.id)) {
@@ -340,14 +359,88 @@ const applyHere = messageId => serial(`defend:${messageId}`, () => withOwnUndo(a
     }
     if (game.messages.has(messageId)) {
       await live.update({
-        [`flags.${FLAG_SCOPE}.card.data.targets`]: targets,
-        [`flags.${FLAG_SCOPE}.card.data.rolled`]: shared,
-        ...(posted && !data.each ? { [`flags.${FLAG_SCOPE}.card.data.diceCard`]: posted.id } : {})
+        ...hits,
+        [`${DATA}.rolled`]: shared,
+        ...(posted && !data.each ? { [`${DATA}.diceCard`]: posted.id } : {})
       })
     }
   }
   return { applied }
 }))
+
+/**
+ * The defend card's row a test card stands on and was dealt with by, `{ card, i, row, rows, old }`, or null.
+ * A friend's Heart Die given after the Apply posts the test again, and the row, dealt with, keeps the id of
+ * the card before (`old`): that card gone, the one with the help on it is the test.
+ */
+const dealtRow = test => {
+  const tag = test?.getFlag?.(FLAG_SCOPE, DEFEND_TAG)
+  const card = tag?.card ? game.messages.get(tag.card) : null
+  const rows = dataOf(card)?.targets ?? []
+  const i = rows.findIndex(t => t.id === tag?.target)
+  const row = rows[i]
+  if (!row?.hit || !row.result) return null
+  const old = row.result.testId !== test.id
+  if (old && (game.messages.has(row.result.testId) || !test.getFlag(FLAG_SCOPE, 'card')?.data?.helps?.length)) return null
+  return { card, i, row, rows, old }
+}
+
+/** Whether a hit did anything to anyone: not one avoided, nor one whose target was gone. */
+const landedHit = hit => Boolean(hit && !hit.avoided && !hit.gone)
+
+/** Whether a test card's hit has landed on its defend card, so spending Pluck on the test puts it back. */
+export const testDealt = test => landedHit(dealtRow(test)?.row.hit)
+
+/**
+ * A test's hit taken back off its defend card, for Pluck spent on the test (chat/pluck-undo.mjs; Foundry review
+ * #13: the Pluck went and the damage stayed). In the card's queue, on the active GM's client: what the hit did
+ * to its target is put back as the GM's Undo would, out of the Apply's own record, judged whole as ever. An
+ * Apply that hit nobody else is undone whole, its dice with it, so the damage is rolled again; with others hit
+ * too, only this hit goes, theirs stays on the dice card and in the Apply's Undo, and the roll kept for all
+ * stands. The row's test goes with the test card itself (onDefendTestGone), so it waits again.
+ * @returns {Promise<number|'applied'|null>}  how many values were left because they changed since; 'applied'
+ *   when nothing was touched because the Apply's record is gone (its card deleted, or an old card's one value
+ *   for every row); null when part of it failed
+ */
+export const takeBackHit = test => {
+  const id = test?.getFlag?.(FLAG_SCOPE, DEFEND_TAG)?.card
+  if (!id) return Promise.resolve(0)
+  return serial(`defend:${id}`, async () => {
+    const at = dealtRow(test)
+    if (!at) return 0
+    const { card, i, row, rows, old } = at
+    const path = hitPath(i)
+    // The row waits again when the test card goes (onDefendTestGone); one that names an older card, now.
+    const waits = old ? { [resultPath(i)]: null } : {}
+    if (!landedHit(row.hit)) {
+      await card.update({ [path]: null, ...waits }, { pcUndo: true })
+      return 0
+    }
+    const holder = game.messages.find(m => m.author?.isGM && (m.getFlag(FLAG_SCOPE, UNDO_FLAG)?.ops ?? [])
+      .some(op => op?.type === 'update' && op.uuid === card.uuid && (op.changes ?? []).some(c => c?.path === path)))
+    const record = holder?.getFlag(FLAG_SCOPE, UNDO_FLAG)
+    const verdict = record && row.hit.uuid ? judge(holder, record, { quiet: true }) : null
+    if (!verdict) return 'applied'
+    const back = async (part, message) => {
+      const skip = new Set(conflictsOf(part, nowOf).map(c => c.key))
+      return await applyUndo(part, skip, message, verdict.kinds) ? null : skip.size
+    }
+    if (old) await card.update(waits, { pcUndo: true })
+    if (rows.filter(t => landedHit(t.hit)).length === 1) return back(record, holder)
+    const { mine, rest } = splitRecord(record, { uuid: row.hit.uuid, card: { uuid: card.uuid, path }, messages: row.hit.cards ?? [] })
+    // The record's own card waits: when it is this hit's, the others' record moves to a card of theirs first.
+    const left = await back({ ...mine, messages: mine.messages.filter(m => m !== holder.id) }, null)
+    if (left === null) return null
+    const goes = mine.messages.includes(holder.id)
+    const heir = goes ? game.messages.get(rest.messages.find(m => game.messages.has(m)) ?? '') : holder
+    if (heir) await heir.update({ [`flags.${FLAG_SCOPE}.${UNDO_FLAG}`]: rest }, { pcUndo: true })
+    if (goes) await holder.delete({ pcUndo: true })
+    const dice = game.messages.get(row.hit.dice ?? '')
+    const applied = dice?.getFlag(FLAG_SCOPE, DAMAGE_APPLIED)?.applied
+    if (Array.isArray(applied)) await dice.update({ [`flags.${FLAG_SCOPE}.${DAMAGE_APPLIED}.applied`]: applied.filter(a => a?.id !== row.id) }, { pcUndo: true })
+    return left
+  })
+}
 
 /**
  * A defend card, drawn (the `renderChatMessageHTML` hook, after roll-cards.mjs draws it again from its

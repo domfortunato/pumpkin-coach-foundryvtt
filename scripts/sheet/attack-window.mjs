@@ -209,7 +209,8 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
         })
       }
       // Typing Improvised's dice, or clicking into them, picks it (a click on a field inside a label
-      // does not check the label's radio).
+      // does not check the label's radio). Focus alone does not: Tab passes through the field on its way
+      // to the rest of the window, and took the weapon picked with it (Foundry review #13).
       const pickImprovised = () => {
         const radio = root.querySelector(`input[name="weapon"][value="${IMPROVISED}"]`)
         if (radio && !radio.checked) {
@@ -217,7 +218,7 @@ export const askAttack = async (actor, { weaponId, virtue, from } = {}) => {
           radio.dispatchEvent(new Event('change', { bubbles: true }))
         }
       }
-      formula?.addEventListener('focus', pickImprovised)
+      formula?.addEventListener('pointerdown', pickImprovised)
       formula?.addEventListener('input', () => {
         pickImprovised()
         syncWeapon()

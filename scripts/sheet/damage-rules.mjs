@@ -301,6 +301,20 @@ export const defendHit = (result, { amount, onSuccess = 'none' } = {}) => {
   return { amount: whole(amount), half: false, avoided: false, ignoreArmor: Number(result?.natural) === 20 }
 }
 
+/**
+ * A defend card's rows as they stand: each target with its `result` and its `hit`, kept by the row's number in
+ * `results` and `hits`, each under a path of its own (Foundry review #13). They were kept in the rows' one
+ * list, a single value to the card's Undo, so a later test or Apply on another row left an undone Apply's row
+ * spent, and two clients writing two rows wrote over each other. A card posted before has them in its rows.
+ * @param {{targets?: object[], results?: object, hits?: object}} data  the card's facts
+ * @returns {object[]}
+ */
+export const defendRows = data => (Array.isArray(data?.targets) ? data.targets : []).map((t, i) => ({
+  ...t,
+  result: (data.results && i in data.results ? data.results[i] : t?.result) ?? null,
+  hit: (data.hits && i in data.hits ? data.hits[i] : t?.hit) ?? null
+}))
+
 /** The state of a row on a defend card: hit once dealt with, else passed or failed once tested, else waiting. */
 export const defendState = target => target?.hit ? 'hit' : target?.result ? (target.result.success ? 'passed' : 'failed') : 'waiting'
 
@@ -317,21 +331,20 @@ export const defendPending = (targets, onSuccess, here = () => true) => {
 }
 
 /**
- * A defend card's rows once a test card read onto one is deleted (Foundry review #9): that row waits
- * again, while it still holds that very test and has not been dealt with; null when nothing changes.
+ * The number of a defend card's row that waits again once a test card read onto it is deleted (Foundry review
+ * #9): the row, while it still holds that very test and has not been dealt with; -1 when nothing changes.
  * A friend's Heart Die posts the test again before it deletes the old card, and the new card is read
  * onto the row first, so the row no longer holds the old one by then.
  * @param {object[]} targets  the card's rows
  * @param {string} target  the row the deleted test was tagged for
  * @param {string} testId  the deleted test card's id
- * @returns {object[]|null}
+ * @returns {number}
  */
 export const forgetTest = (targets, target, testId) => {
   const rows = Array.isArray(targets) ? targets : []
   const i = rows.findIndex(t => t?.id === target)
   const row = rows[i]
-  if (!row || row.hit || !testId || row.result?.testId !== testId) return null
-  return rows.map((t, j) => j === i ? { ...t, result: null } : t)
+  return !row || row.hit || !testId || row.result?.testId !== testId ? -1 : i
 }
 
 /**

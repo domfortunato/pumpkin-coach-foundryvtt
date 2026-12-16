@@ -2,7 +2,7 @@
 // over an invented table. The literal pins the seal's format: a change to it would turn every table
 // already sealed into "keep".
 import { expect, test } from 'vitest'
-import { digest, sameRows, storedHtml } from '../../scripts/rulebook/world-tables.mjs'
+import { digest, sameRows, storedHtml, unreadRows } from '../../scripts/rulebook/world-tables.mjs'
 
 const row = (range, fields) => ({ _source: { range, type: 'text', ...fields } })
 const table = {
@@ -67,4 +67,13 @@ test('a description is compared as the server stores it: an escaped apostrophe o
   expect(sameRows(stored, { formula: '1d4', results: fresh })).toBe(true)
   // Words changed are still a change.
   expect(sameRows(stored, { formula: '1d4', results: [{ ...fresh[0], description: '<p>the cook&#x27;s worst pan</p>' }] })).toBe(false)
+})
+
+test("the rows a read left unread are the table's own, but for one a row read now covers", () => {
+  const stored = [{ range: [1, 2], name: 'Ladle' }, { range: [3, 3], name: 'Sieve' }, { range: [4, 4], name: 'Churn' }]
+  expect(unreadRows(stored, { unread: [3, 4], rows: [{ range: [1, 2] }] }).map(r => r.name)).toEqual(['Sieve', 'Churn'])
+  // Typed into the box all the same: the typed one is the row.
+  expect(unreadRows(stored, { unread: [3, 4], rows: [{ range: [1, 3] }] }).map(r => r.name)).toEqual(['Churn'])
+  expect(unreadRows(stored, { unread: [], rows: [] })).toEqual([])
+  expect(unreadRows(null, { unread: [3] })).toEqual([])
 })

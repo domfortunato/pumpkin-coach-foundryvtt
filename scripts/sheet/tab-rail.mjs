@@ -49,13 +49,8 @@ export const RAIL_SELECTOR = ':scope > .window-content > .pc-rails'
 /** The rails' wrapper on a sheet's frame, if it draws one. */
 const railOf = frame => frame?.querySelector(RAIL_SELECTOR) ?? null
 
-/** How far the rail reaches past the frame: its width and the frame's border, which it stands outside. */
-const railReach = (frame, rail) => {
-  const width = rail?.getBoundingClientRect().width ?? 0
-  if (!width) return 0
-  const border = parseFloat(frame.ownerDocument.defaultView.getComputedStyle(frame).borderLeftWidth) || 0
-  return width + border
-}
+/** How far the rail reaches past the frame's box, border and all: its width (the stylesheet sets it against the border's outer edge). */
+const railReach = rail => rail?.getBoundingClientRect().width ?? 0
 
 /**
  * Whether the rail should hang off the left edge: on the side asked for, unless it does not fit
@@ -94,7 +89,7 @@ export const placeRail = (app, position, retries = MEASURE_RETRIES) => {
   const view = frame.ownerDocument.defaultView
   let width = railWidths.get(frame)
   if (!width) {
-    width = railReach(frame, rail)
+    width = railReach(rail)
     if (!width) {
       if (retries > 0) view.requestAnimationFrame(() => placeRail(app, undefined, retries - 1))
       return
@@ -133,7 +128,7 @@ const sameBox = (a, b) => !!a && !!b && a.left === b.left && a.top === b.top &&
 export const fitDetached = app => {
   if (!app?.rendered || !isPrimaryDetached(app) || app.minimized) return
   const frame = app.element
-  const width = railWidths.get(frame) ?? railReach(frame, railOf(frame))
+  const width = railWidths.get(frame) ?? railReach(railOf(frame))
   if (!width) return
   const view = frame.ownerDocument.defaultView
   if (!fittedWindows.has(view)) {

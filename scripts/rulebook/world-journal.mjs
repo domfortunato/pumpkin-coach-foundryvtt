@@ -17,14 +17,16 @@
  * The promises are the tables': a page carries `flags.pumpkin-coach.rulebook` with its key
  * (`<source>:<section>`) and a digest of what the GM may change (name, file, heading level), and a
  * Build rewrites a page only while the digest still matches; a page the GM changed is kept, and a
- * section no longer read loses its page only while it is unchanged. An entry keeps its name.
+ * section no longer read loses its page only while it is unchanged. An entry keeps its name, and a page its
+ * place and whether its name shows at its top, both the GM's to change: they are set when it is made alone
+ * (Foundry review #13: each Build put them back).
  *
  * Showing a page at a given page (a table's own, not its section's first) goes over this system's
  * user query (`pumpkin-coach.showPage`, answered only when the server says a GM asked): it leaves
  * the start page for that page's sheet, then opens it as core's own show socket does
  * (`Journal._showEntry` with force: a temporary Observer for that page alone, nothing written).
  */
-import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, isWorldWriter } from '../constants.mjs'
+import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, isWorldWriter, mayWriteWorld } from '../constants.mjs'
 import { SOURCES, SOURCE_IDS } from './catalogue.mjs'
 import { WHOLE_BOOK, bookPages, defaultShown, pageFor, pagesTiedTo, pdfPageOf } from './book-pages.mjs'
 import { hashText, sealedBy, stable } from './digest.mjs'
@@ -64,13 +66,15 @@ const pageName = (section, titles = {}) => {
 /**
  * Build the Rulebook pack: one entry per book whose PDF is set, a page per section. `titles` are
  * the adventures' titles just read ({ 'adventure:<key>': title }); without one, an adventure's
- * page takes its folder's name (sectionLabel).
+ * page takes its folder's name (sectionLabel). Nothing for a user who may not change the world's settings:
+ * core keeps a pack's lock and ownership in one of them, so an Assistant without that permission could make
+ * the pack and not lock it, or not unlock the one there (Foundry review #13); the import window says so.
  * @returns {Promise<{books:number, created:number, replaced:number, kept:string[], removed:number}>}
  */
 export const writeRulebook = async ({ titles = {} } = {}) => {
   const report = { books: 0, created: 0, replaced: 0, kept: [], removed: 0 }
   const books = SOURCE_IDS.filter(hasSource)
-  if (!books.length || !game.user?.isGM) return report
+  if (!books.length || !mayWriteWorld()) return report
   const pack = rulebookPack() ?? await foundry.documents.collections.CompendiumCollection.createCompendium({
     type: 'JournalEntry', label: L('PUMPKINCOACH.Rulebook.Pack'), name: PACK_NAME, ownership: PACK_OWNERSHIP
   })
@@ -97,7 +101,7 @@ export const writeRulebook = async ({ titles = {} } = {}) => {
         const page = entry.pages.find(p => ours(p) === w.key)
         // A new page is shown to players or not by default; an existing one keeps what the GM gave it.
         if (!page) toCreate.push({ ...w.data, flags: w.flags, ownership: { default: LEVELS()[defaultShown(id, w.section)] } })
-        else if (pageSealed(page)) toUpdate.push({ _id: page.id, ...w.data, flags: { core: { sheetClass: SHEET_CLASS }, [FLAG_SCOPE]: replaceWhole(w.flags[FLAG_SCOPE]) } })
+        else if (pageSealed(page)) toUpdate.push({ _id: page.id, name: w.data.name, src, 'title.level': w.data.title.level, flags: { core: { sheetClass: SHEET_CLASS }, [FLAG_SCOPE]: replaceWhole(w.flags[FLAG_SCOPE]) } })
         else report.kept.push(page.name)
       }
       if (toCreate.length) await entry.createEmbeddedDocuments('JournalEntryPage', toCreate)
@@ -166,11 +170,12 @@ const unlocked = async (pack, fn) => {
 /**
  * Show a Rulebook page to players, or hide it (the dashboard's eye, a GM's act): its default
  * ownership OBSERVER or NONE, with the pages tied to it (book-pages.mjs pagesTiedTo: the core book's
- * whole book follows its adventure). Unlocks the pack for the write and locks it again.
+ * whole book follows its adventure). Unlocks the pack for the write and locks it again, which takes the
+ * permission to change the world's settings (mayWriteWorld), as a Build does; the eyes are off without it.
  */
 export const setPageShown = async (uuid, shown) => {
   const pack = rulebookPack()
-  if (!pack || !game.user?.isGM) return null
+  if (!pack || !mayWriteWorld()) return null
   const page = await foundry.utils.fromUuid(uuid)
   const entry = page?.parent
   if (!entry || entry.pack !== pack.collection) return null

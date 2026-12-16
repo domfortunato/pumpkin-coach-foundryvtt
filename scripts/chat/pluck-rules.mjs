@@ -12,13 +12,35 @@
 export const D20_CARDS = new Set(['virtue-test', 'd20', 'attack', 'first-aid', 'initiative'])
 
 /**
- * Whether a card is one Pluck may take back: a d20 card that holds its roll. First aid with a kit and an
- * initiative a curse settled roll nothing; an initiative card must also name its combatant, so its number can
- * be cleared (one posted before it did names none).
- * @param {{ name?: string, rolls?: number, combatant?: ?string }} card
+ * Whether a card is one Pluck may take back: a d20 card that holds its roll, `d20` whether a d20 is the first
+ * die it rolled (the card's name is its author's word: another roll's card renamed is refused). First aid with
+ * a kit and an initiative a curse settled roll nothing; an initiative card must also name its combatant, so its
+ * number can be cleared (one posted before it did names none).
+ * @param {{ name?: string, d20?: boolean, combatant?: ?string }} card
  */
-export const pluckCard = ({ name, rolls = 0, combatant = null } = {}) =>
-  D20_CARDS.has(name) && rolls > 0 && (name !== 'initiative' || Boolean(combatant))
+export const pluckCard = ({ name, d20 = false, combatant = null } = {}) =>
+  D20_CARDS.has(name) && d20 && (name !== 'initiative' || Boolean(combatant))
+
+/**
+ * The Heart helps a test card names that are truly its own (Foundry review #13: the list is the card's
+ * author's word, and one naming any message had the Game Master's client delete it): a message that is a help's
+ * card, by who the list says asked it, and that no other card names as its own.
+ * @param {string} id  the test card's id
+ * @param {{ id: string, helps?: { messageId?: string, userId?: string }[], help?: boolean, author?: ?string }[]} messages
+ *   every message: the helps its card names, whether it is a help's own card, and its author's id
+ * @returns {string[]}
+ */
+export const ownHelps = (id, messages) => {
+  const list = messages ?? []
+  const byId = new Map(list.map(m => [m.id, m]))
+  return (byId.get(id)?.helps ?? []).filter(h => {
+    const card = byId.get(h?.messageId)
+    return Boolean(card?.help) && card.author === h.userId && !list.some(m => m.id !== id && (m.helps ?? []).some(x => x?.messageId === h.messageId))
+  }).map(h => h.messageId)
+}
+
+/** Who the card a spend leaves is whispered to: those the card taken was, with the player who paid; nobody when it was public. */
+export const spentTo = (whisper, userId) => whisper?.length ? [...new Set([...whisper, userId])] : []
 
 /**
  * Which of a player's Princesses pays: the one assigned to them (User Configuration's character) when they
@@ -46,7 +68,8 @@ export const seenBy = ({ author = null, whisper = [], blind = false } = {}, user
 /**
  * The later cards that changed this one, put back before it, newest first: a card whose Undo record writes
  * to it (an applied hit's damage cards: their record sets its applied flag), and a Heart Die's help given to
- * it (each help names its card in the test card's helps). Pretending the roll never happened takes them too.
+ * it (`helps`, by ownHelps). Pretending the roll never happened takes them too. A card with no record changed
+ * nothing that could be put back, so it is never one (Foundry review #13).
  * @param {{ id: string, uuid: string, helps?: string[] }} card
  * @param {{ id: string, timestamp?: number, record?: ?{ ops?: object[] } }[]} messages
  * @returns {string[]}  the cards' ids
@@ -54,7 +77,7 @@ export const seenBy = ({ author = null, whisper = [], blind = false } = {}, user
 export const linkedCards = (card, messages) => {
   const helps = new Set(card?.helps ?? [])
   return (messages ?? [])
-    .filter(m => m.id !== card.id && (helps.has(m.id) || (m.record?.ops ?? []).some(op => op?.type === 'update' && op.uuid === card.uuid)))
+    .filter(m => m.id !== card.id && m.record && (helps.has(m.id) || (m.record.ops ?? []).some(op => op?.type === 'update' && op.uuid === card.uuid)))
     .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
     .map(m => m.id)
 }

@@ -7,7 +7,7 @@
     {{!-- The picture opens the portrait picker; Show to all under it (portraits/show.mjs; pick A of mock-ups). --}}
     <div class="pc-doc-portrait">
       <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editPortrait" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Portrait'}}"{{/if}}>
-      {{#if canShowPortrait}}<button type="button" class="pc-portrait-show" data-action="showPortrait" data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.ShowAllTip'}}"><i class="fa-solid fa-eye" inert></i> {{localize "PUMPKINCOACH.Portrait.ShowAll"}}</button>{{/if}}
+      {{#if canShowPortrait}}<button type="button" class="pc-portrait-show" data-action="showPortrait" data-always-live data-tooltip-text="{{localize 'PUMPKINCOACH.Portrait.ShowAllTip'}}"><i class="fa-solid fa-eye" inert></i> {{localize "PUMPKINCOACH.Portrait.ShowAll"}}</button>{{/if}}
     </div>
     <input type="text" name="name" class="pc-doc-name" value="{{actor.name}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}">
     {{#if curses.cursed}}<span class="pc-cursed-chip" data-tooltip-text="{{curses.chipTip}}" aria-label="{{curses.chipTip}}"><i class="{{curses.icon}}" inert></i> {{localize "PUMPKINCOACH.Sheet.Cursed"}}</span>{{/if}}

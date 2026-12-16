@@ -88,6 +88,7 @@ try {
   await forceSetting(p, page, 'one-shot', true)
   await forceSetting(p, page, 'start-level', 1)
   await forceSetting(p, page, 'disabled-gifts', [])
+  await forceSetting(p, page, 'one-godmother', 0)
   await hearNotices(page)
 
   // How many Gifts and godmothers the world's tables have: the party made below leaves three of each free.
@@ -693,7 +694,6 @@ try {
   // her with no list. The CharGen page's select shows her, its lines leave the Godmother out, and choosing
   // the book's way there writes the setting back. The Princess made is deleted at once: she took the Gift
   // that was freed, which the checks below hand out again.
-  p.cleanup(() => page.evaluate(() => game.settings.set('pumpkin-coach', 'one-godmother', 0)))
   const chose = await page.evaluate(async ({ tag, url }) => {
     const { worldServices } = await import(url.rows)
     const { TABLES } = await import(url.rules)
