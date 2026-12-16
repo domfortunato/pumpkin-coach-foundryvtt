@@ -624,6 +624,7 @@
       "Wounds": "Wounds",
       "Extra": "Extra",
       "Doubled": "{n}s",
+      "GiftOf": "{name}'s Gift:",
       "Story": {
         "godmother": "My Fairy Godmother is...",
         "curses": "My curses, injuries and trauma...",
@@ -952,6 +953,7 @@
       "NoTable": "That table is gone.",
       "ShowPage": "Show the players its page of the rulebook",
       "Party": {
+        "Godmother": "Fairy Godmother",
         "FolderName": "Party",
         "FolderTitle": "The Party folder",
         "NoFolder": "The party is every Princess in the Actors folder named Party. There is no such folder yet.",

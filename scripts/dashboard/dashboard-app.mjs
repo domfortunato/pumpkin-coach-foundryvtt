@@ -34,7 +34,7 @@ import { askDefend } from '../sheet/defend.mjs'
 import { bindAttackerPicker, patchAttackers } from '../sheet/attacker-picker.mjs'
 import { bindDamageList, countTicks, damageListHtml, damageTargetsNow, patchDamageList, tickedTargets, unlightDamageList } from '../sheet/damage-targets.mjs'
 import { postCurse } from '../sheet/curses.mjs'
-import { dashboardTheme } from '../sheet/theme.mjs'
+import { dashboardTheme, redressUserThemed } from '../sheet/theme.mjs'
 import { THEMES } from '../system-fields.mjs'
 import { setPageShown, showRulebookPage, worldRulebook } from '../rulebook/world-journal.mjs'
 import { placeParty } from './party-tools.mjs'
@@ -649,8 +649,16 @@ export const currentDashboard = () => dashboard?.rendered ? dashboard : null
 /** Redraw the Party page soon and once. */
 export const refreshParty = () => { if (dashboard?.rendered) dashboard.party.queueRender() }
 
-/** The GM's dashboard theme changed (settings.mjs): an open dashboard wears it, nothing drawn again. */
-export const refreshDashboardTheme = () => { if (dashboard?.rendered) dashboard.applyTheme() }
+/**
+ * The user's dashboard theme changed (settings.mjs): an open dashboard, the toolbar button and every open
+ * window in the user's own theme (sheet/theme.mjs UserThemed) wear it, nothing drawn again.
+ */
+export const refreshDashboardTheme = () => {
+  if (dashboard?.rendered) dashboard.applyTheme()
+  redressUserThemed()
+  const button = document.getElementById(DASHBOARD_BUTTON_ID)
+  if (button) dressDashboardButton(button)
+}
 
 /** Redraw the CharGen page soon and once: one of its settings changed, here or in another GM's tab (settings.mjs). */
 export const refreshChargenPage = foundry.utils.debounce(() => { if (dashboard?.rendered) dashboard.render({ parts: ['chargen'] }) }, 150)
@@ -691,42 +699,49 @@ export const closeDashboard = () => dashboard?.rendered ? dashboard.close() : nu
 
 export const DASHBOARD_BUTTON_ID = 'pumpkin-coach-dashboard-button'
 
+/** The button's colours: the GM's own dashboard theme (sheet/theme.mjs), on every change of it. */
+const dressDashboardButton = button => {
+  button.className = `pc-dashboard-button pc-themed pc-theme-${dashboardTheme()}`
+}
+
 /**
- * The one button that opens it: labelled, at the top of core's left column beside the scene
- * controls, above the scene navigation (Air Bladder's). For a Game Master, while the dashboard is on.
+ * The one button that opens it (docs/design.md, "The dashboard's button"): Base Knavery's, ported whole
+ * with the crown, a square at the top of core's left toolbar, in the column's own flow before the scene
+ * controls, so they move down for it rather than being covered. The controls draw only their own
+ * element again, so it stays. It has no label, so its name is its tooltip, to the right. For a Game
+ * Master, while the dashboard is on.
  */
 export const placeDashboardButton = () => {
   const existing = document.getElementById(DASHBOARD_BUTTON_ID)
   if (!game.user?.isGM || !dashboardEnabled()) {
-    existing?.closest('nav')?.remove()
+    existing?.remove()
     return
   }
-  const column = document.getElementById('ui-left-column-2')
+  const column = document.getElementById('ui-left-column-1')
   if (!column || existing) return
-  const nav = document.createElement('nav')
-  nav.className = 'flexcol pc-dashboard-nav'
   const button = document.createElement('button')
   button.type = 'button'
   button.id = DASHBOARD_BUTTON_ID
-  button.className = 'ui-control pc-dashboard-button'
+  dressDashboardButton(button)
+  const title = L('PUMPKINCOACH.Dashboard.Title')
+  button.setAttribute('aria-label', title)
+  button.dataset.tooltipText = title
+  button.dataset.tooltipDirection = 'RIGHT'
   const icon = document.createElement('i')
   icon.className = 'fa-solid fa-crown'
   icon.setAttribute('inert', '')
-  const label = document.createElement('span')
-  label.textContent = L('PUMPKINCOACH.Dashboard.Title')
-  button.append(icon, label)
+  button.append(icon)
   button.addEventListener('click', () => {
     openDashboard().catch(err => {
       console.error('Pumpkin Coach | the dashboard could not open', err)
       ui.notifications.error('PUMPKINCOACH.Dashboard.Failed', { localize: true })
     })
   })
-  nav.append(button)
-  column.prepend(nav)
+  column.prepend(button)
 }
 
 /**
- * The button on the scene navigation's render and at `ready`, and the hooks that keep an open
+ * The button on the scene controls' render and at `ready`, and the hooks that keep an open
  * dashboard current. They fire on every client and cost a property read where no dashboard is open.
  */
 export const registerDashboard = () => {
@@ -769,7 +784,7 @@ export const registerDashboard = () => {
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, item => { if (princess(item.parent)) refreshParty() })
   for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) Hooks.on(hook, folder => { if (folder?.type === 'Actor') { refreshParty(); refreshDamageTargets() } })
   Hooks.on('updateUser', (_user, changes) => { if ('character' in (changes ?? {})) refreshParty() })
-  Hooks.on('renderSceneNavigation', placeDashboardButton)
+  Hooks.on('renderSceneControls', placeDashboardButton)
   Hooks.once('ready', placeDashboardButton)
   // The Party folder by default, and a new Princess filed into it (party.mjs).
   Hooks.once('ready', () => ensurePartyFolder().catch(err => console.warn('Pumpkin Coach | the Party folder could not be made', err)))

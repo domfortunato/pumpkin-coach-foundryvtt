@@ -11,6 +11,7 @@
  */
 import { ART_URL } from '../portraits/gallery.mjs'
 import { SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { UserThemed } from '../sheet/theme.mjs'
 import { TABLES } from '../chargen/rules.mjs'
 import { SOURCES } from '../rulebook/catalogue.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
@@ -42,7 +43,7 @@ const version = () => game.system?.version ?? ''
  */
 export const welcomeDue = () => mayWriteWorld() && game.settings.get(SYSTEM_ID, SETTINGS.welcomeOnStart) === true
 
-export class WelcomeApp extends HandlebarsApplicationMixin(ApplicationV2) {
+export class WelcomeApp extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = {
     id: WELCOME_ID,
     // Always light: the full-colour logo is the publisher's file for light grounds.

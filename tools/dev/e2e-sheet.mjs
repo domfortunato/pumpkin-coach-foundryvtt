@@ -5,8 +5,9 @@
 // second rail beneath it, the head with the Virtues page only, a foot with the Theme and the pumpkin on
 // every page; the Heart Dice sit in the head under Pronouns as d4s with a heart ending the row, and roll d4s; each Virtue's name
 // carries the d20 that tests it, and its tip and examples come from the GM's Virtue Examples table; each Ailment's
-// tip from the GM's Ailments table, the Ailments and Trauma one line across. The Gift chooser heads the Gifts page,
-// not the page's width, the Gift Dice under it as dice with gifts.
+// tip from the GM's Ailments table, the Ailments and Trauma one line across. Her Fairy Godmother heads the Gifts page
+// (the Story page keeps the other five), the Gift chooser under it in creation mode, not the page's width, "<her name>'s
+// Gift:" over her Gift's name, the Gift Dice under it as dice with gifts.
 // Each page opens from the rail; the Gifts page shows the Gift from the GM's built tables (not the "not built" hint); a Virtue
 // test and the Gift Dice, clicked, post the system's own chat cards (a natural 1 or 20, forced, wears
 // its chip and hint); the tooltips go and come back
@@ -638,12 +639,20 @@ try {
     const t = document.querySelector('.pc-sheet .pc-tab-gifts')
     const head = t?.querySelector(':scope > .pc-gift-head')
     const dice = t?.querySelector(':scope > .pc-gift-dice')
+    const god = t?.querySelector(':scope > .pc-godmother')
+    const of = head?.querySelector(':scope > .pc-gift-of')
+    const title = head?.querySelector(':scope > .pc-gift-title')
     const cards = [...(t?.querySelectorAll(':scope > .pc-innate .pc-innate-cards > .pc-card') ?? [])].map(c => c.getBoundingClientRect())
+    const a = game.actors.get(id)
     return {
+      godFirst: Boolean(god) && t.firstElementChild === god && god.querySelector(':scope > .pc-label')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Story.godmother'),
+      godEditor: god?.querySelector('prose-mirror')?.getAttribute('name') === 'system.fairyGodmother',
+      giftOf: Boolean(of) && head.firstElementChild === of && of.textContent.trim() === game.i18n.format('PUMPKINCOACH.Sheet.GiftOf', { name: a.name }) &&
+        Boolean(title) && of.getBoundingClientRect().bottom <= title.getBoundingClientRect().top + 4 && getComputedStyle(of).fontSize === '13px' && !of.classList.contains('pc-label'),
       title: Boolean(t?.querySelector('.pc-gift-title')?.textContent.trim()),
       unbuilt: Boolean(t?.querySelector('.pc-gift-unbuilt')),
       noSelect: !t?.querySelector('.pc-gift-select'),
-      headFirst: Boolean(head) && t.firstElementChild === head,
+      headNext: Boolean(head) && god?.nextElementSibling === head,
       diceNext: Boolean(dice) && head?.nextElementSibling === dice,
       cardsNext: dice?.nextElementSibling?.classList.contains('pc-innate') ?? false,
       cardsSide: cards.length >= 2 && Math.abs(cards[0].top - cards[1].top) <= 1 && cards[1].left >= cards[0].right - 1,
@@ -673,7 +682,33 @@ try {
     }
   }, id)
   p.check(gifts.title && !gifts.unbuilt, "the Gifts page shows her Gift from the GM's tables", gifts)
-  p.check(gifts.noSelect && gifts.headFirst, "outside creation mode there is no Gift chooser, and her Gift's name heads the Gifts page", gifts)
+  p.check(gifts.noSelect && gifts.godFirst && gifts.godEditor && gifts.headNext, "outside creation mode there is no Gift chooser: her Fairy Godmother heads the Gifts page (the Story page's block, its editor), her Gift's name under it", gifts)
+  p.check(gifts.giftOf, '"<her name>\'s Gift:" stands over her Gift\'s name, small (13px), not a page head', gifts)
+  // The Story page keeps the other five, with no Fairy Godmother editor.
+  const storyBlocks = await page.evaluate((id) => {
+    const t = game.actors.get(id).sheet.element?.querySelector('.pc-tab-story')
+    const names = [...(t?.querySelectorAll('.pc-prose prose-mirror[name]') ?? [])].map(e => e.getAttribute('name'))
+    return { names, five: names.length === 5 && !names.includes('system.fairyGodmother') }
+  }, id)
+  p.check(storyBlocks.five, 'the Story page has the other five blocks, no Fairy Godmother', storyBlocks)
+  // Words typed in the Gifts page's Fairy Godmother editor are stored in her field (kitchen words; put back after).
+  const godWas = await page.evaluate((id) => game.actors.get(id)._source.system.fairyGodmother ?? '', id)
+  p.cleanup(() => page.evaluate(({ id, was }) => game.actors.get(id)?.update({ 'system.fairyGodmother': was }), { id, was: godWas }))
+  const godReady = await page.evaluate(async (id) => {
+    const ed = game.actors.get(id).sheet.element?.querySelector('.pc-tab-gifts .pc-godmother prose-mirror')
+    if (!ed) return false
+    ed.open = true
+    return Boolean(await globalThis.__pcUntil(() => ed.querySelector('.ProseMirror[contenteditable="true"]'), 8000))
+  }, id)
+  let godStored = null
+  if (godReady) {
+    await sheet.locator('.pc-tab-gifts .pc-godmother .ProseMirror').first().click({ timeout: scaled(10000) })
+    await page.keyboard.press('Control+End')
+    await page.keyboard.insertText(' ladle song')
+    await page.evaluate((id) => game.actors.get(id).sheet.element?.querySelector('.pc-tab-gifts .pc-godmother prose-mirror')?.save(), id)
+    godStored = await until(page, (id) => String(game.actors.get(id)._source.system.fairyGodmother ?? '').includes('ladle song') || null, id, { timeout: 8000 }).catch(() => null)
+  }
+  p.check(godReady && godStored, "words typed in the Gifts page's Fairy Godmother editor are stored in her field", { godReady, godStored })
   p.check(gifts.diceNext && gifts.boxes === gifts.want && gifts.gifts >= gifts.want && gifts.emblem === 1, 'the Gift Dice come right under it: a gift before the title, a d6 for each die she has', gifts)
   p.check(gifts.cardsNext && gifts.cardsSide && gifts.cardNames.every(f => f === '28px'), 'the Innate Abilities come right under the Gift Dice, as cards side by side, their names at 28px', gifts)
   p.check(gifts.kitCards, "her Gift's talents and items follow the Mishaps as cards side by side", gifts.kitCards)
@@ -1308,7 +1343,11 @@ try {
     return m ? { flagged: Boolean(m.getFlag('pumpkin-coach', 'card').data.ability), shown: Boolean(el?.querySelector('.pc-gift-ability')) } : null
   }, fresh.mark)
   p.check(otherCard && !otherCard.flagged && !otherCard.shown, 'the Gift Dice rolled for Other name no ability on their card', otherCard)
+  // The roll writes its spent die just after its card: wait for that write (none when no die was spent) before
+  // putting the dice back, or it lands over the reset and the next roll finds none left.
+  await until(page, (id) => Object.values(game.actors.get(id)._source.system.giftDice ?? {}).some(Boolean) || null, id, { timeout: 3000 })
   await page.evaluate((id) => { const a = game.actors.get(id); return a.update({ 'system.giftDice': Object.fromEntries(Object.keys(a._source.system.giftDice).map(k => [k, false])) }) }, id)
+  await until(page, (id) => Object.values(game.actors.get(id)._source.system.giftDice ?? {}).every(v => !v) || null, id, { timeout: 5000 })
   const abilityBefore = await markMessages(page)
   // The first dialog fades out after its roll: wait for it to go, or its hidden OK is the one found.
   await until(page, () => document.querySelector('dialog button[data-action="ok"], .application.pc-dialog button[data-action="ok"]') ? null : true, null, { timeout: 5000 })
@@ -1612,7 +1651,7 @@ try {
     const box = choice?.querySelector('input.pc-gift-name')
     if (!box) return null
     return {
-      first: t.firstElementChild === choice,
+      first: t.firstElementChild?.classList.contains('pc-godmother') && t.firstElementChild.nextElementSibling === choice,
       titleNext: choice.nextElementSibling?.classList.contains('pc-gift-head') ?? false,
       narrow: choice.querySelector('.pc-gift-choice').getBoundingClientRect().width < t.clientWidth * 0.75,
       box: box.readOnly && !box.name && box.dataset.action === 'giftPick',
@@ -1623,7 +1662,7 @@ try {
     }
   }, null, { timeout: 8000 })
   p.check(Boolean(giftSelect) && giftSelect.first && giftSelect.titleNext && giftSelect.narrow && giftSelect.box && giftSelect.whole && giftSelect.die && giftSelect.list && giftSelect.noSelect,
-    'in creation mode the Gift chooser heads the Gifts page: a name box shown whole, a die and a list icon, narrower than the page, no select', giftSelect)
+    'in creation mode the Gift chooser comes right under her Fairy Godmother, above her Gift: a name box shown whole, a die and a list icon, narrower than the page, no select', giftSelect)
   await page.locator('.pc-sheet button[data-action="toggleChargen"]').first().click()
   const done = await until(page, () => !document.querySelector('.pc-sheet .pc-tab-chargen'), null, { timeout: 8000 })
   p.check(creating && done, 'the wand adds the Creation page, and takes it away again', { creating, done })

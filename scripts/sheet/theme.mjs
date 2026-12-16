@@ -6,7 +6,9 @@
  * `pc-themed` and `pc-theme-<theme>` (styles/princess-sheet.css gives both the sheet's colours) and
  * core's light scheme, so core's own fields read on the sheet's paper, or its dark one in Goth, the
  * one dark theme (`schemeOf`). The Game Master's dashboard
- * wears its GM's own theme (`dashboard-theme`), and so do the dialogs it opens.
+ * wears its GM's own theme (`dashboard-theme`), and so do the dialogs it opens. Every other window the
+ * system opens wears a theme too (docs/design.md, "Every window in a theme"): one about a character, the
+ * character's; any other, the user's own (`UserThemed`).
  */
 import { SETTINGS, SYSTEM_ID } from '../constants.mjs'
 import { THEMES } from '../system-fields.mjs'
@@ -65,6 +67,50 @@ export const dressElement = (el, actor) => {
   if (!el.classList.contains('themed')) return
   el.classList.remove('theme-light', 'theme-dark')
   el.classList.add(schemeOf(themeOf(actor)))
+}
+
+/**
+ * Put `theme` on an open window, nothing drawn again: its theme class, and core's scheme on a window
+ * themed whole (`pc-themed` and `themed`). The welcome, themed in its title bar and frame alone, keeps
+ * its light scheme.
+ */
+export const dressInTheme = (el, theme) => {
+  if (!el) return
+  el.classList.remove(...THEME_CLASSES)
+  el.classList.add(`pc-theme-${known(theme)}`)
+  if (!el.classList.contains('pc-themed') || !el.classList.contains('themed')) return
+  el.classList.remove('theme-light', 'theme-dark')
+  el.classList.add(schemeOf(theme))
+}
+
+/** The classes of a window themed whole, as the dialogs are, with core's fields re-coloured (`pc-window`). */
+export const THEMED_WINDOW = ['themed', 'pc-themed', 'pc-window']
+
+/** The classes of a window themed whole in `theme`, not a dialog's, with any of its own. */
+export const themedWindowClasses = (theme, ...extra) => ['pumpkin-coach', ...extra, ...THEMED_WINDOW, schemeOf(theme), `pc-theme-${known(theme)}`]
+
+/** The mark of a window in the user's own theme, re-dressed when it changes (redressUserThemed). */
+const USER_THEMED = 'pc-user-theme'
+
+/**
+ * A window in the user's own theme (dashboardTheme: a Game Master's pick at the dashboard's foot, the
+ * first for anyone else), put on each time its frame is drawn, so a window kept and opened again wears
+ * the theme of now. An anonymous class, so the hook names stay the window's own.
+ */
+export const UserThemed = Base => class extends Base {
+  async _renderFrame (options) {
+    const frame = await super._renderFrame(options)
+    frame.classList.add(USER_THEMED)
+    dressInTheme(frame, dashboardTheme())
+    return frame
+  }
+}
+
+/** Every open window in the user's own theme wears `theme`: the setting changed (dashboard-app.mjs refreshDashboardTheme). */
+export const redressUserThemed = (theme = dashboardTheme()) => {
+  for (const app of foundry.applications.instances.values()) {
+    if (app.element?.classList.contains(USER_THEMED)) dressInTheme(app.element, theme)
+  }
 }
 
 /** A chat card of the system's wears its speaker's theme, read afresh on every render (main.mjs). */

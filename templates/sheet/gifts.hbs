@@ -7,8 +7,14 @@
       what the dice are for; the Special Abilities; the Mishaps, always open; her talents and items
       as cards too; then the rest of her Gift as the GM's tables have it
       (scripts/sheet/gift-view.mjs) and the other-talents editor, as ruled blocks. Nothing here comes
-      from the system itself. With no Gift chosen, one line says how to choose one. --}}
+      from the system itself. With no Gift chosen, one line says how to choose one. Her Fairy Godmother heads
+      the page, above everything, drawn as on the Story page (the user's ask and pick of a mock-up,
+      2026-12-15), and "<her name>'s Gift:" stands over her Gift's name. --}}
 <section class="tab pc-tab pc-tab-gifts {{tab.cssClass}}" data-group="primary" data-tab="gifts">
+  <div class="pc-block pc-prose pc-godmother">
+    <div class="pc-label">{{godmother.label}}</div>
+    <prose-mirror name="system.{{godmother.key}}" value="{{godmother.value}}" toggled data-document-uuid="{{actor.uuid}}">{{{godmother.enriched}}}</prose-mirror>
+  </div>
   {{#if creating}}
   <div class="pc-block pc-gift-select">
     <div class="pc-select-field pc-gift-choice" data-pc-tip="gift">
@@ -23,6 +29,7 @@
   {{/if}}
   {{#if gift}}
   <div class="pc-block pc-gift-head">
+    <div class="pc-gift-of">{{giftOf}}</div>
     <div class="pc-label pc-gift-title">{{giftTitle}}{{#if gift.intro}}{{#if @root.editable}}<button type="button" class="pc-icon pc-share pc-share-corner" data-action="abilityShare" data-ability="intro" aria-label="{{localize 'PUMPKINCOACH.Sheet.Share'}}" data-tooltip-text="{{localize 'PUMPKINCOACH.Sheet.Share'}}"><i class="fa-solid fa-comment" inert></i></button>{{/if}}{{/if}}</div>
     {{#if gift.intro}}<p class="pc-hint pc-gift-intro">{{gift.intro}}</p>{{/if}}
     {{#unless gift.built}}

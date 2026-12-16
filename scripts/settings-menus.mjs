@@ -26,6 +26,7 @@
  * a second window with the same id would replace the open one and the rows changed in it.
  */
 import { SYSTEM_PATH } from './constants.mjs'
+import { THEMED_WINDOW, UserThemed } from './sheet/theme.mjs'
 import { launcher } from './menu-launcher.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -84,7 +85,7 @@ export const settingField = setting => {
 /** Each group's one window, by its stamped class (SettingsGroupMenu.open). */
 const windows = new WeakMap()
 
-export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2) {
+export class SettingsGroupMenu extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   /** @type {SettingGroup} set by the subclass makeSettingsGroupMenu stamps */
   static GROUP = null
   /** @type {string} the namespace the group's keys live under */
@@ -92,7 +93,7 @@ export class SettingsGroupMenu extends HandlebarsApplicationMixin(ApplicationV2)
 
   static DEFAULT_OPTIONS = {
     tag: 'form',
-    classes: ['pc-settings-menu'],
+    classes: ['pumpkin-coach', 'pc-settings-menu', ...THEMED_WINDOW],
     window: { contentClasses: ['standard-form'], title: '', icon: 'fa-solid fa-gears' },
     position: { width: 600, height: 'auto' },
     form: { closeOnSubmit: true, handler: SettingsGroupMenu.#onSubmit },

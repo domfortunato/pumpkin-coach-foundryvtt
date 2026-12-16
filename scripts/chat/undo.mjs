@@ -18,6 +18,7 @@ import { plural } from '../i18n.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { helpedAttack, helpedOutcome } from '../sheet/heart-help.mjs'
 import { rollCard } from '../sheet/roll-cards.mjs'
+import { dashboardTheme, themedDialogClasses } from '../sheet/theme.mjs'
 import { absentTop, conflictsOf, inverseOf, judgeRecord, remakeData, touchedBy, UNDO_FLAG, withoutOwnCards } from './undo-rules.mjs'
 
 const L = k => game.i18n.localize(k)
@@ -366,6 +367,8 @@ const undoMessage = async message => {
   const left = conflicts.length ? `<p>${esc(plural('PUMPKINCOACH.Undo.Changed', conflicts.length))}</p>` : ''
   const yes = await foundry.applications.api.DialogV2.confirm({
     window: { title: L('PUMPKINCOACH.Undo.Title'), icon: 'fa-solid fa-rotate-left' },
+    // The Game Master's own act, in the GM's own theme (docs/design.md, "Every window in a theme").
+    classes: themedDialogClasses(dashboardTheme()),
     content: `<p>${esc(L('PUMPKINCOACH.Undo.Ask'))}</p>${named}${left}`,
     rejectClose: false
   })

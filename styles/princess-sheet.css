@@ -19,8 +19,10 @@
    only where it stands alone (the creation card in the chat): inside the sheet, a themed window or a
    chat card (the Gifts page's ability cards) it takes the theme it sits in. It had restarted them, so
    those cards wore the first theme's colours in every other, dark ink on Goth's black paper (the
-   user's report, 2026-12-08). `:where` keeps the selector as light as the others. */
-.pc-sheet, .pc-themed, .pc-chat, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) {
+   user's report, 2026-12-08). `:where` keeps the selector as light as the others. The welcome is a root
+   too, for its title bar and frame alone: its contents keep their own light look (docs/design.md, "Every
+   window in a theme"). */
+.pc-sheet, .pc-themed, .pc-chat, .pc-welcome, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) {
   /* On the parchment (--pc-paper, darker and warmer than the plain paper they were picked for), the
      ink is deepened to keep its contrast, 9.9:1 on the parchment's average (the soft ink 7.4:1), and
      each theme's accent a step deeper so frames, bars and panels still show (the user's ask, 2026-12-02:
@@ -64,7 +66,7 @@
 /* Gold, back and a step deeper than the first one (#cec58e), which read washed out on the parchment. */
 .pc-sheet[data-theme="market"], .pc-theme-market { --pc-accent: #c09a4a; }
 /* The border ink of a card, a window or the Princess sheet's more-below cue: the accent deepened toward the ink, so a pastel still shows on paper. */
-.pc-sheet, .pc-themed, .pc-chat, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
+.pc-sheet, .pc-themed, .pc-chat, .pc-welcome, :where(.pc-card:not(.pc-sheet *, .pc-themed *, .pc-chat *)) { --pc-edge: color-mix(in srgb, var(--pc-accent) 65%, var(--pc-ink)); }
 /* Goth, the one dark theme (the user's ask and pick of a live trial, 2026-12-08: the Silver of four):
    black paper (core's parchment under a dark veil, its grain still showing), light gray ink, gray
    frames with silver edges. It sets again every colour the light themes share, after the edge above so
@@ -379,10 +381,12 @@
 }
 .theme-dark .pc-sheet.pc-railed:not(.theme-light),
 .pc-sheet.pc-railed.theme-dark { --background: var(--color-cool-5); }
+/* The rails stand against the frame's outer edge: placed from its padding box, they clear its 2px themed
+   border (Every window in a theme), which they had covered (dev:sheet measures them outside the frame). */
 .pc-sheet.pc-railed > .window-content > .pc-rails {
   position: absolute;
   top: calc(var(--header-height, 36px) + 12px);
-  left: 100%;
+  left: calc(100% + 2px);
   display: flex;
   flex: none;
   flex-direction: column;
@@ -444,7 +448,7 @@
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die:hover { transform: translateY(-2px); background-color: var(--pc-soft); }
 /* The Attack under the dice (attack-window.mjs): Font Awesome's burst, the cards' Apply damage mark, in the failure red. */
 .pc-sheet.pc-railed > .window-content > .pc-rails > nav.pc-dice-rail button.pc-die-attack { color: var(--pc-failure); }
-.pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails { left: auto; right: 100%; align-items: flex-end; }
+.pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails { left: auto; right: calc(100% + 2px); align-items: flex-end; }
 .pc-sheet.pc-railed.pc-rail-left > .window-content > .pc-rails > nav {
   border-left: 2px solid var(--pc-accent);
   border-right: none;
@@ -748,6 +752,10 @@
 
 /* Gifts */
 .pc-sheet .pc-gift-title { font-size: 34px; line-height: 38px; white-space: normal; }
+/* "<her name>'s Gift:" over her Gift's name (gifts.hbs; the user's pick of a mock-up, 2026-12-15, A): small, in
+   the body face and the soft ink, so the Gift's name stays the head. Not a .pc-label, so the page's 24px heads
+   rule leaves it alone. */
+.pc-sheet .pc-gift-of { margin: 0 0 -2px; font-family: var(--pc-body); font-size: 13px; font-weight: 400; line-height: 16px; color: var(--pc-ink-soft); }
 .pc-sheet .pc-gift-unbuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pc-sheet .pc-ability { padding: 4px 0; }
 .pc-sheet .pc-ability ~ .pc-ability { border-top: 1px solid var(--pc-rule); }
@@ -1056,20 +1064,48 @@
 
 /* The dialogs the sheet opens, and the market window, in the Princess's theme (sheet/theme.mjs): the
    accent on the frame and title bar, the title in the display face, the sheet's paper and ink inside,
-   the buttons washed in the accent. Core's light scheme rides with them, for its own fields. */
+   the buttons washed in the accent. Core's light scheme rides with them, for its own fields. Every
+   other window the system opens wears that title bar and frame too (docs/design.md, "Every window in a
+   theme"; the user's ask, 2026-12-15): the Princess sheet in her theme, the dashboard and the welcome in
+   the user's own, their contents keeping their own look. */
 .pc-dialog .dialog-content p { margin: 0 0 8px; }
-.pc-themed.application { border: 2px solid var(--pc-accent); }
-.pc-themed.application > .window-header { background: var(--pc-accent); color: var(--pc-ink); border-bottom: 2px solid var(--pc-edge); }
-.pc-themed.application > .window-header .window-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; color: var(--pc-ink); }
-.pc-themed.application > .window-header button, .pc-themed.application > .window-header .header-control { color: var(--pc-ink); }
+.pc-themed.application, .pc-sheet.application, .pc-welcome.application { border: 2px solid var(--pc-accent); }
+.pc-themed.application > .window-header, .pc-sheet.application > .window-header, .pc-welcome.application > .window-header { background: var(--pc-accent); color: var(--pc-ink); border-bottom: 2px solid var(--pc-edge); }
+.pc-themed.application > .window-header .window-title, .pc-sheet.application > .window-header .window-title, .pc-welcome.application > .window-header .window-title { font-family: var(--pc-display); font-size: 20px; font-weight: 600; color: var(--pc-ink); }
+.pc-themed.application > .window-header button, .pc-themed.application > .window-header .header-control,
+.pc-sheet.application > .window-header button, .pc-sheet.application > .window-header .header-control,
+.pc-welcome.application > .window-header button, .pc-welcome.application > .window-header .header-control { color: var(--pc-ink); }
 .pc-themed.application > .window-content { background: var(--pc-paper); color: var(--pc-ink); font-family: var(--pc-body); font-size: 15px; }
 .pc-themed.application > .window-content button { border: 1px solid var(--pc-edge); background: var(--pc-soft); color: var(--pc-ink); }
 .pc-themed.application > .window-content button:hover, .pc-themed.application > .window-content button:focus-visible { background: var(--pc-accent); color: var(--pc-ink); box-shadow: 0 0 4px var(--pc-accent); }
-.pc-themed.application > .window-content .form-footer button[autofocus], .pc-themed.application > .window-content .form-footer button.default { border-width: 2px; font-weight: 700; }
-/* A d20 dialog's default way, filled with a wash of the accent so it is plain to see (the user's pick,
-   2026-12-10, look A; attack.mjs modeButtons `pc-d20-default`); an Ailment's default glows instead, below. */
-.pc-themed.application > .window-content .form-footer button.pc-d20-default { background: color-mix(in srgb, var(--pc-accent) 60%, var(--pc-field)); border: 2px solid var(--pc-edge); font-weight: 700; }
-.pc-themed.application > .window-content .form-footer button.pc-d20-default:hover { background: var(--pc-accent); }
+/* A dialog's default, filled with a wash of the accent so it is plain to see: first a d20 dialog's way
+   (the user's pick, 2026-12-10, look A; attack.mjs modeButtons `pc-d20-default`), then every dialog's
+   (the user's ask, 2026-12-15: "this is exactly how options in dialogue boxes should be made the
+   default"), and Create a Princess's Roll and create; an Ailment's default glows instead, below. A
+   disabled button is not filled. */
+.pc-themed.application > .window-content .form-footer button[autofocus]:not(:disabled, .pc-ailing-default),
+.pc-themed.application > .window-content .form-footer button.default:not(:disabled, .pc-ailing-default),
+.pc-themed.application > .window-content button.pc-d20-default:not(:disabled) { background: color-mix(in srgb, var(--pc-accent) 60%, var(--pc-field)); border: 2px solid var(--pc-edge); font-weight: 700; }
+.pc-themed.application > .window-content .form-footer button[autofocus]:not(:disabled, .pc-ailing-default):hover,
+.pc-themed.application > .window-content .form-footer button.default:not(:disabled, .pc-ailing-default):hover,
+.pc-themed.application > .window-content button.pc-d20-default:not(:disabled):hover { background: var(--pc-accent); }
+/* A window themed whole (sheet/theme.mjs THEMED_WINDOW: Create a Princess, the import, the guide, the
+   settings submenus, a shown table, a portrait shown to all): core's colours inside it take the theme's,
+   so its hints, rules and warnings follow; its headings in the display face, its fields on the field
+   wash, its labels in the ink. */
+.pc-window.application {
+  --color-text-primary: var(--pc-ink);
+  --color-text-secondary: var(--pc-ink-soft);
+  --color-border-light-1: var(--pc-rule);
+  --color-cool-5: var(--pc-soft);
+  --color-level-warning: var(--pc-warn);
+  --color-level-error: var(--pc-failure);
+}
+.pc-window.application > .window-content h2, .pc-window.application > .window-content h3 { font-family: var(--pc-display); font-weight: 600; color: var(--pc-ink); }
+.pc-window.application > .window-content input[type="text"], .pc-window.application > .window-content input[type="number"],
+.pc-window.application > .window-content select, .pc-window.application > .window-content textarea { background: var(--pc-field); color: var(--pc-ink); border: 1px solid var(--pc-rule); }
+.pc-window.application > .window-content input::placeholder { color: var(--pc-ink-soft); opacity: 0.75; font-style: italic; }
+.pc-window.application > .window-content .form-group > label { color: var(--pc-ink); }
 /* A button that waits for a choice (the Gift Dice' Roll, rolls.mjs askGiftDice) is greyed and does not light up. */
 .pc-themed.application > .window-content .form-footer button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pc-themed.application > .window-content .form-footer button:disabled:hover { background: var(--pc-soft); box-shadow: none; }
@@ -1196,9 +1232,10 @@
 .pc-sheet .pc-tab-chargen .pc-hint, .pc-sheet .pc-tab-levelup .pc-hint,
 .pc-sheet .pc-tab-chargen .pc-step-empty .pc-step-value, .pc-sheet .pc-tab-levelup .pc-step-empty .pc-step-value { font-style: normal; }
 
-/* The title bar's creation-mode wand, lit while the mode is on */
-.pc-sheet .window-header [data-action="toggleChargen"].pc-on { color: var(--color-warm-2, #d9a35a); }
-.pc-sheet .window-header [data-action="toggleChargen"].pc-on:hover { color: var(--color-warm-1, #f2c882); }
+/* The title bar's creation-mode wand, lit while the mode is on: the paper's light with a bright glow, which
+   reads on the theme's accent bar (core's warm gold did not; the user's approval of a mock-up, 2026-12-15). */
+.pc-sheet .window-header [data-action="toggleChargen"].pc-on { color: #fffaf0; text-shadow: 0 0 3px #fff, 0 0 8px #fff, 0 0 14px var(--pc-edge); }
+.pc-sheet .window-header [data-action="toggleChargen"].pc-on:hover { color: #fff; text-shadow: 0 0 4px #fff, 0 0 10px #fff, 0 0 18px var(--pc-edge); }
 
 /* An offer card (give/offer.mjs, templates/chat/offer.hbs) */
 .pc-chat.pc-offer .pc-offer-state { margin: 2px 0 0; font-size: var(--font-size-12, 12px); font-style: italic; }
@@ -1258,9 +1295,26 @@
    the sheet's paper and default colours): two pages on the sheet's rail, each a paper panel. */
 .pc-dashboard > .window-content > .pc-tab { overflow: hidden; gap: 8px; }
 .pc-dashboard .pc-tables-body > .tab:not(.active) { display: none; }
-.pc-dashboard-nav { pointer-events: all; }
-.pc-dashboard-button { display: flex; align-items: center; gap: 8px; width: max-content; padding: 0 12px; height: 36px; font-weight: 600; }
-.pc-dashboard-button i { margin: 0; }
+/* Its button, atop the left toolbar (dashboard-app.mjs placeDashboardButton): Base Knavery's square, in
+   the GM's dashboard theme, in the column's flow so the scene controls move down for it. */
+#ui-left-column-1 > .pc-dashboard-button {
+  flex: 0 0 auto;
+  width: calc(var(--control-size, 32px) * 1.6);
+  height: calc(var(--control-size, 32px) * 1.6);
+  margin: 0 0 8px;
+  padding: 0;
+  border: 1px solid var(--pc-edge);
+  border-radius: 8px;
+  background: var(--pc-accent);
+  color: var(--pc-ink);
+  font-size: calc(var(--control-size, 32px) * 0.75);
+  box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: all;
+  cursor: pointer;
+}
+#ui-left-column-1 > .pc-dashboard-button:hover,
+#ui-left-column-1 > .pc-dashboard-button:focus-visible { filter: brightness(1.15); outline: none; }
+#ui-left-column-1 > .pc-dashboard-button i { margin: 0; pointer-events: none; }
 /* The foot under every page (the user's pick of a live trial, 2026-12-06): the GM's own Theme, the sheet's
    select, on a paper strip ruled off in the accent (dashboard-app.mjs applyTheme). */
 .pc-dashboard .pc-dashboard-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; background: var(--pc-paper); border-top: 1px solid var(--pc-accent); }
@@ -1307,6 +1361,9 @@
 .pc-dashboard .pc-party-name a { display: flex; align-items: center; gap: 6px; font-family: var(--pc-body); font-size: 15px; font-weight: 700; line-height: 1.2; white-space: normal; cursor: pointer; }
 .pc-dashboard .pc-party-name img { flex: 0 0 28px; width: 28px; height: 28px; object-fit: cover; border: 1px solid var(--pc-accent); border-radius: 4px; }
 .pc-dashboard .pc-party-wrap { min-width: 70px; }
+/* Her Fairy Godmother, a wand after the Gift whose tip holds her words (party.hbs; the user's pick, 2026-12-15). */
+.pc-dashboard .pc-party-godmother { width: 28px; }
+.pc-dashboard td.pc-party-godmother i { color: var(--pc-mark-ink); cursor: help; }
 .pc-dashboard .pc-party-notes { min-width: 180px; }
 .pc-dashboard .pc-party-notes input { width: 100%; height: 26px; font-size: 14px; }
 .pc-dashboard .pc-party-ailment { display: inline-block; margin: 1px 4px 1px 0; padding: 0 6px; border: 1px solid var(--pc-failure); border-radius: 8px; color: var(--pc-failure); font-size: 12px; font-weight: 700; line-height: 18px; }

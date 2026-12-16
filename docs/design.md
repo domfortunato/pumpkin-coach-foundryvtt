@@ -389,7 +389,8 @@ change and the content policy, which every note here assumes ("see Content polic
   pages. Each page is an icon whose name is its tooltip and accessible label (the user's pick: icons
   only), on **40px squares with 22px icons** and the dice art at 34px (the user asked for bigger
   icons, 2026-12-01); the pages run **Virtues, Gifts, Purse, Story, Special** (the user's order,
-  2026-12-01; the system's sheet puts Story first). The Story page is the book with a heart
+  2026-12-01; the system's sheet puts Story first). The Story page draws five of the six story fields,
+  the Fairy Godmother heading the Gifts page since 2026-12-15. The Story page is the book with a heart
   (`fa-book-heart`; the user asked for a better book than `fa-book-open`, 2026-12-01). The Purse is the shopping bag
   (`fa-bag-shopping`): a sack of coins tried in its place was rejected the same day as a money
   bag, not a purse. Each user's `sheet-rail` client setting picks
@@ -489,11 +490,17 @@ change and the content policy, which every note here assumes ("see Content polic
   publisher's Compatible logo, which did not read at that size and now heads the welcome (the
   user's asks, 2026-12-01), a button that opens the
   module's welcome for anyone (`openWelcome`, `data-always-live`; the user's ask, 2026-12-01); **the Gifts page** (the user's
-  asks, 2026-12-01): the Gift's chooser at its top **in creation mode only** (the Gift is chosen
+  asks, 2026-12-01): **her Fairy Godmother heads it** (the user's ask, 2026-12-15: moved from the Story
+  page, drawn as there, a ruled block with its toggled editor, the user's pick of a mock-up, A, over a card
+  like the Innate cards), above everything, in creation mode too; `STORY` keeps all six fields, so the
+  print page and the data are unchanged, and a Limited viewer, who sees the Story page alone, no longer
+  sees her (the user: fine). Then the Gift's chooser **in creation mode only** (the Gift is chosen
   while she is made; outside the mode one line says how: the wand, or ask the GM): since 2026-12-08
   Air Bladder's background box, a name box that opens the Gift picker, a die that rolls the Gift and
   a list icon that opens the picker (see "The Gift picker"), in place of a select, then her
-  Gift's name and introduction, the Gift Dice right under them, then **the Innate Abilities as
+  Gift's name, **"<her name>'s Gift:" small above it** (the user's ask, 2026-12-15, and pick of a mock-up,
+  A of three: 13px in the body face and the soft ink, not a `.pc-label`, so the page's 24px heads rule
+  leaves it; `Sheet.GiftOf`), and her Gift's introduction, the Gift Dice right under them, then **the Innate Abilities as
   cards side by side** (`.pc-innate-cards`, two columns, each name at 28px), so a player sees what the dice are for,
   then the Special Abilities (each "Level N" and name at 28px, as the cards'), then **the Mishaps, always open** (the user's ask, 2026-12-10; a closed fold from 2026-12-01 until then; `.pc-mishaps-head`, its
   heading as large as the other heads), then the talents and items as two cards side by side too (`.pc-gift-kit`;
@@ -1068,8 +1075,9 @@ change and the content policy, which every note here assumes ("see Content polic
   wear the theme's, as a themed window's do; and the amber warning text was 3.3:1 on the parchment
   (now #7d5512, 4.6:1). A second sweep found the creation card's dice line and notes on core's
   colours too (dark gray on Goth); they take the theme's soft ink and warning tone. The market's warning text and the dashboard's
-  level badge take `--pc-warn`; the import's kept status and the generator's warning wear core's
-  scheme, #7d5512 on its light one and core's amber on its dark one (Foundry review #9). The sheet
+  level badge take `--pc-warn`; the import's kept status and the generator's warning wore core's
+  scheme, #7d5512 on its light one and core's amber on its dark one (Foundry review #9), until both
+  windows were themed whole (Every window in a theme, below), where they take `--pc-warn`. The sheet
   probe opens her Virtue test's dialog while Goth is picked and reads it as drawn (`theme-dark`,
   `pc-theme-goth`, light ink on a dark ground), then the card it posts (Foundry review #9: it had
   read what `dialogClasses()` returns). In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
@@ -1295,9 +1303,15 @@ change and the content policy, which every note here assumes ("see Content polic
   waits in the one queue new Princesses are made in on that client (`MAKING`, A unique party below).
 - **The Game Master's dashboard** (user, 2026-12-01: "model it after the warden dashboard and party
   sheet in Air Bladder", no calendar; `scripts/dashboard/`). Air Bladder's Warden's Dashboard ported:
-  one window (`dashboard-app.mjs`), GM only (`openDashboard` refuses anyone else), opened by one
-  labelled button prepended to core's `#ui-left-column-2` (`placeDashboardButton`, id-guarded, on
-  `renderSceneNavigation` and `ready`; the `dashboard` world setting is its switch), its pages (Party,
+  one window (`dashboard-app.mjs`), GM only (`openDashboard` refuses anyone else), opened by **the
+  dashboard's button**: Base Knavery's, ported whole with the crown for its clipboard (the user's ask,
+  2026-12-15), a square of 1.6 times core's control size with 8px corners and a shadow, prepended to
+  core's `#ui-left-column-1`, in the column's flow before the scene controls, so they move down for it
+  rather than being covered (`placeDashboardButton`, id-guarded, on `renderSceneControls` and `ready`; the
+  `dashboard` world setting is its switch, and off it is removed). It has no label, so its name, "Game
+  Master's Dashboard", is its tooltip, shown to its right, and its label (the user's ask the same day).
+  It wears the GM's dashboard theme, re-dressed when it changes (`refreshDashboardTheme`). It is the only
+  door: a labelled button atop `#ui-left-column-2`, Air Bladder's place, until then. Its pages (Party,
   CharGen, Tables and, with Damage and Wounds on, Damage) on the sheet's rail (`templates/sheet/tab-rail.hbs`, the window wearing `pc-sheet` for the rail and paper),
   each page a part and a tab of the `page` group, each with its own size (`PAGE_SIZE`); it pops out
   like the sheet. Two tab groups, so `_prepareContext` prepares both. **Its title names the open
@@ -1351,6 +1365,11 @@ change and the content policy, which every note here assumes ("see Content polic
   most). **A Gift's cell has the Gift's introduction as its tip** (the user's ask, 2026-12-08;
   `giftTip`), the words the Gift picker's panel shows, from the GM's Gifts table: a Gift not built from
   the books has none. Air Bladder's party sheet has no tip on its background column, so this is new.
+  **Her Fairy Godmother is a wand column after the Gift** (the user's pick of three suggestions,
+  2026-12-15, after looking for her on the GM's party view): the head a wand whose tip is "Fairy
+  Godmother", each cell the same wand in the mark ink with her Fairy Godmother as plain text (`plainText`,
+  tags dropped) for its tip and label; empty when she has none. A narrow icon column, as the Heart and
+  Gift Dice columns are, since her words are a sentence that would widen the table.
   **Players may create Princesses, turned on, opens each player's Actors tab with the Party folder
   unfolded** (the user's ask, 2026-12-09: this is how they start a session's creation; a separate
   button to open the tab was built and then dropped at their word: no other button). The
@@ -3409,14 +3428,40 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   the plain d20, first aid or a SAVE), and its button wears `pc-ailing-default` (DialogV2 buttons take
   `class`): the border ink, a wash and an outer glow in the accent, and no dark focus ring, focused or
   not. On the parchment the default pink accent is light, so the glow is slight there by design.
-- **A d20 dialog's default** (the user's ask, 2026-12-10: the default should be a little more
-  obvious): the preset way of every d20 dialog (`modeButtons`: a Virtue test, the plain d20, a SAVE,
+- **A dialog's default** (the user's ask, 2026-12-10: the default should be a little more
+  obvious; every dialog's since 2026-12-15): the preset way of every d20 dialog (`modeButtons`: a Virtue test, the plain d20, a SAVE,
   first aid, the Wounded roll, the Attack window) wears `pc-d20-default`, filled with a 60% wash of the
   theme's accent, the ink border at 2px and the label bold (the user's pick of look A of three on a
   mock-up page, over a check mark and a "default" tag); it had only the 2px border and bold, easy to
   miss beside the other two. An Ailment's default wears `pc-ailing-default` in its place, never both,
   and its glow stays the louder; the mark follows the preset, as the Attack window's Virtue moves it.
-  Other dialogs' default buttons keep the 2px border and bold alone.
+  **Every dialog's default is filled the same** (the user's ask, 2026-12-15, beside the Attack window:
+  "this is exactly how options in dialogue boxes should be made the default"): in a themed window, a
+  footer button core marks the default (`autofocus` or `.default`) wears the fill, never on a disabled
+  button nor in place of an Ailment's glow; until then other dialogs' defaults had only the 2px border and
+  bold. Create a Princess's Roll and create wears `pc-d20-default` and `autofocus`, so it is focused
+  on every open and Enter takes it (A blank Princess needs its own click); with the tables missing it is
+  disabled, unfilled and unfocused. A full party's Close is filled and focused too. Core's own confirm
+  makes No its default, so a confirm's filled button is No (the user approved it on the mock-up).
+- **Every window in a theme** (the user's ask, 2026-12-15: "can all of the windows created by the system
+  use the font, header and color scheme that the attack window uses?", and the welcome and dashboard "the
+  same pink header too, changing with whatever theme the game master chooses"). A window about a
+  character wears the character's theme (its dialogs, her sheet, a portrait shown to all); any other
+  wears the user's own (`dashboardTheme`: a GM's pick at the dashboard's foot, pink for anyone else).
+  **Themed whole**, as the dialogs are (`THEMED_WINDOW`, with `pc-window`, which maps core's text, rule,
+  wash, warning and error colours to the theme's and puts its fields on the field wash, its headings in
+  the display face): Create a Princess, the import, the guide, the settings submenus and a shown table,
+  in the user's theme (`UserThemed`: put on each time the frame is drawn, so a window kept and opened
+  again wears the theme of now, and on every open one when the setting changes, with no redraw); the
+  GM's Undo confirm in the GM's; the Show to all picture in the shown character's, or the viewer's
+  when the picture has no character here. **The title bar and frame only**: the Princess sheet (her
+  theme, by its `data-theme`), the dashboard and the welcome (the user's theme), whose contents keep
+  their own look; the welcome stays light inside, for the publisher's logo, so it is a root of the
+  theme's colours without `pc-themed` and keeps core's light scheme. The creation wand's "on" mark
+  on her sheet's bar became the paper's light with a bright glow, since core's warm gold did not read
+  on the accent. Core's own windows stay core's (Configure Settings, the sidebars, the journal the
+  Rulebook opens in), and a popped-out window's browser bar is out of reach. In Goth the themed windows
+  go dark; the welcome alone stays light. All approved on a mock-up page first.
 - **One queue for her Heart Points** (refactor, 2026-12-05, naming a queue already shared): a hit,
   a heal, first aid, Rest, Picnic and the Heart Points bar's steps each write her Heart Points in
   one queue for her (`hpQueue` in `sheet/number-steps.mjs`: `serial`, keyed `hp:` and her uuid)

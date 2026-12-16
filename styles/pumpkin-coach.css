@@ -1,4 +1,5 @@
-/* Pumpkin Coach. Foundry's own theme variables throughout, so light and dark both read. */
+/* Pumpkin Coach. Foundry's own theme variables throughout, so light and dark both read; in a window themed
+   whole (princess-sheet.css `.pc-window`) they take the theme's colours. */
 
 /* ---- The import window (scripts/rulebook/import-app.mjs) ---- */
 .pc-import .window-content { padding: 8px 12px; }
@@ -45,21 +46,20 @@
 .themed.theme-light .directory .entry .pc-own-star { color: #9a6a08; text-shadow: none; }
 .themed.theme-light .directory .entry .pc-own-who { color: #6b5520; }
 
-/* ---- The Create a Princess window (scripts/chargen/generator-app.mjs) ---- */
+/* ---- The Create a Princess window (scripts/chargen/generator-app.mjs): themed whole in the user's own theme,
+   as the Attack dialog is (the user's ask, 2026-12-15: "the same fonts and colors"), its labels in the heading
+   face as the Attack dialog's are (the user's pick of a mock-up, A), Roll and create focused and filled as a
+   dialog's default (princess-sheet.css). ---- */
 .pc-chargen .window-content { padding: 8px 12px; }
 .pc-chargen .pc-body { display: flex; flex-direction: column; gap: 8px; }
 /* The Gift picker's list icon beside the Gift select (scripts/sheet/gift-picker.mjs). */
 .pc-chargen .pc-gift-pick-open { flex: 0 0 auto; width: auto; padding: 0 8px; }
-.pc-chargen .hint { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-12); }
-.pc-chargen .pc-warning { margin: 0; color: var(--color-level-warning); font-size: var(--font-size-12); }
-/* The import and the generator wear core's scheme, not the system's variables. Core's warning amber
-   is about 2.2:1 on its light scheme's parchment: there the warning text takes the light themes'
-   amber (--pc-warn's, 4.6:1); on the dark scheme core's reads (Foundry review #9). */
-body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .pc-warning { color: #7d5512; }
+.pc-chargen .hint { margin: 0; color: var(--pc-ink-soft); font-size: 13px; }
+.pc-chargen .pc-warning { margin: 0; color: var(--pc-warn); font-size: 13px; }
 .pc-chargen .pc-tools { display: flex; align-items: center; gap: 6px; }
 .pc-chargen .pc-tools button { flex: 0 0 auto; width: auto; }
 .pc-chargen .form-group { display: flex; align-items: center; gap: 6px; margin: 0; }
-.pc-chargen .form-group > label { flex: 0 0 7em; font-weight: bold; }
+.pc-chargen .form-group > label { flex: 0 0 7em; font-family: var(--pc-display); font-size: 17px; font-weight: 600; color: var(--pc-ink); }
 .pc-chargen .form-fields { display: flex; flex: 1; align-items: center; gap: 4px; }
 .pc-chargen .form-fields input[type="text"], .pc-chargen .form-fields select { flex: 1; }
 .pc-chargen .form-fields input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
@@ -67,12 +67,12 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 .pc-chargen .pc-foot button { width: auto; }
 /* A full party's window, titled "Party is full!" (the user's pick of four mock-ups, 2026-12-10, after a
    line of warning text was too easy to miss): a crown badge in the Candy theme's purple, why in the
-   heading face, what to do in bold, and one wide Close. The text takes core's scheme colours. */
+   heading face, what to do in bold, and one wide Close, filled as a default. The text is in the theme's ink. */
 .pc-chargen .pc-chargen-full { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 10px 6px; text-align: center; }
 .pc-chargen .pc-full-badge { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--pc-accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--pc-accent) 35%, transparent); }
 .pc-chargen .pc-full-badge i { font-size: 40px; color: #fff; }
 .pc-chargen .pc-chargen-full p { margin: 0; }
-.pc-chargen .pc-full-why { font-family: "PC Display", "Palatino Linotype", serif; font-size: 23px; line-height: 1.3; }
+.pc-chargen .pc-full-why { font-family: var(--pc-display); font-size: 23px; line-height: 1.3; color: var(--pc-ink); }
 .pc-chargen .pc-full-room { font-size: var(--font-size-16); font-weight: bold; }
 .pc-chargen .pc-chargen-full .pc-foot { align-self: stretch; justify-content: center; margin-top: 6px; }
 .pc-chargen .pc-chargen-full .pc-foot button { width: 100%; height: 36px; font-size: var(--font-size-15); }
@@ -133,13 +133,13 @@ body.theme-light .pc-import .pc-keep .pc-status, body.theme-light .pc-chargen .p
 /* Core draws every link in its orange accent, about 1.6:1 on the parchment (the user, 2026-12-07: it
    can't be read). On the system's light windows a link is the welcome's rose, underlined: 5.9:1 on the
    parchment's average (the user's pick from three, 2026-12-07). The filled Buy buttons keep their own;
-   the guide follows core's scheme, so only its light one. */
-.pc-welcome a[href]:not(.pc-buy), .pc-market a[href]:not(.pc-buy), .pc-sheet a[href]:not(.pc-buy), .pc-themed a[href]:not(.pc-buy), body.theme-light .pc-guide a[href] {
+   the guide is a themed window. */
+.pc-welcome a[href]:not(.pc-buy), .pc-market a[href]:not(.pc-buy), .pc-sheet a[href]:not(.pc-buy), .pc-themed a[href]:not(.pc-buy) {
   color: #8a2a44; text-decoration: underline; text-underline-offset: 2px;
 }
 /* On Goth's black paper (the dark theme) a link is a light silver, still underlined. */
 .pc-sheet[data-theme="goth"] a[href]:not(.pc-buy), .pc-themed.pc-theme-goth a[href]:not(.pc-buy) { color: #d6d2da; }
-.pc-welcome a[href]:not(.pc-buy):hover, .pc-market a[href]:not(.pc-buy):hover, .pc-sheet a[href]:not(.pc-buy):hover, .pc-themed a[href]:not(.pc-buy):hover, body.theme-light .pc-guide a[href]:hover {
+.pc-welcome a[href]:not(.pc-buy):hover, .pc-market a[href]:not(.pc-buy):hover, .pc-sheet a[href]:not(.pc-buy):hover, .pc-themed a[href]:not(.pc-buy):hover {
   text-shadow: none; text-decoration-thickness: 2px;
 }
 

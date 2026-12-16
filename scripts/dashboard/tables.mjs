@@ -6,6 +6,7 @@
  * away. Only the Game Master rolls or shows from here.
  */
 import { FLAG_SCOPE } from '../constants.mjs'
+import { THEMED_WINDOW, UserThemed } from '../sheet/theme.mjs'
 
 /** The flag a dashboard draw card carries: the table's name as drawn and how many rows, for each reader's flavor line. */
 export const DRAW_FLAG = 'tableDraw'
@@ -106,9 +107,9 @@ export const tableRowsHTML = async table => {
 }
 
 /** The read-only window a shown table opens on each client: a reveal, not a sheet. */
-class ShownTable extends foundry.applications.api.ApplicationV2 {
+class ShownTable extends UserThemed(foundry.applications.api.ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    classes: ['pumpkin-coach', 'pc-shown-window'],
+    classes: ['pumpkin-coach', 'pc-shown-window', ...THEMED_WINDOW],
     window: { icon: 'fa-solid fa-table-list', resizable: true },
     position: { width: 420, height: 'auto' }
   }

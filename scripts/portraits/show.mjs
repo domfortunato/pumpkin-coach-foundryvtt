@@ -12,6 +12,8 @@
  * only for one who can see the sheet. Shown again, the window already open comes forward, no second one.
  */
 
+import { dashboardTheme, themeOf, themedWindowClasses } from '../sheet/theme.mjs'
+
 /** The query that opens a portrait on another user's screen (CONFIG.queries). */
 export const SHOW_PORTRAIT_QUERY = 'pumpkin-coach.showPortrait'
 
@@ -67,7 +69,9 @@ export const openShownPortrait = (data, sender) => {
   }
   const title = actor ? actor.name : String(data?.name ?? '').slice(0, NAME_MAX)
   const showTitle = actor ? actor.testUserPermission(game.user, 'LIMITED') : game.user.isGM
-  const app = new ImagePopout({ src, uuid: actor?.uuid ?? null, showTitle, window: { title } })
+  // In the shown character's theme; a picture with no character here, in this user's own (docs/design.md, "Every window in a theme").
+  const classes = themedWindowClasses(actor ? themeOf(actor) : dashboardTheme(), 'pc-shown-portrait')
+  const app = new ImagePopout({ src, uuid: actor?.uuid ?? null, showTitle, window: { title }, classes })
   shownPortraits.set(src, app)
   app.render({ force: true })
   return true

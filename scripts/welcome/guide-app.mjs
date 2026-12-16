@@ -6,16 +6,17 @@
  * publisher's shop, and carries nothing of the book (CLAUDE.md, Content policy).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
+import { THEMED_WINDOW, UserThemed } from '../sheet/theme.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 
 export const GUIDE_ID = 'pumpkin-coach-guide'
 
-export class GuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
+export class GuideApp extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = {
     id: GUIDE_ID,
-    classes: ['pumpkin-coach', 'pc-guide'],
+    classes: ['pumpkin-coach', 'pc-guide', ...THEMED_WINDOW],
     window: { title: 'PUMPKINCOACH.Guide.Title', icon: 'fa-solid fa-book-open', resizable: true },
     position: { width: 720, height: 800 },
     actions: {

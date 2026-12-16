@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, CONST, Event, Node, game, foundry, ui */
+/* global CONFIG, CONST, Event, Node, document, game, getComputedStyle, foundry, ui */
 // dev:chargen: the generator on the built tables. Create a Princess is at the foot of the Actors
 // sidebar for the GM and opens its window, which keeps what was typed and picked when it is opened
 // again while open; Princesses rolled through the API land with every step
@@ -141,6 +141,33 @@ try {
     return blank && create ? Math.round(create.left - blank.right) : null
   })
   p.check(apart !== null && apart >= 4, "the generator's A blank Princess and Roll and create buttons stand apart", { gap: apart })
+  // Themed whole as the Attack dialog is, in the user's own theme (the user's ask, 2026-12-15): the accent's
+  // title bar, its title and labels in the heading face (the user's pick of a mock-up, A); Roll and create
+  // focused on opening, so Enter takes it, and filled with the accent's wash as a dialog's default, A blank
+  // Princess not.
+  const look = await page.evaluate(() => {
+    const el = [...foundry.applications.instances.values()].find(a => a.constructor.name === 'GeneratorApp')?.element
+    if (!el) return null
+    const theme = game.settings.get('pumpkin-coach', 'dashboard-theme')
+    const accent = getComputedStyle(el).getPropertyValue('--pc-accent').trim()
+    const probe = document.createElement('span')
+    probe.style.color = accent
+    el.append(probe)
+    const accentRgb = getComputedStyle(probe).color
+    probe.remove()
+    const create = el.querySelector('.pc-foot button[type="submit"]')
+    const blank = el.querySelector('.pc-foot button[data-action="createBlank"]')
+    const label = el.querySelector('.form-group > label')
+    return {
+      themed: el.classList.contains('pc-themed') && el.classList.contains(`pc-theme-${theme}`),
+      bar: getComputedStyle(el.querySelector('.window-header')).backgroundColor === accentRgb,
+      title: getComputedStyle(el.querySelector('.window-title')).fontFamily.startsWith('"PC Display"'),
+      label: Boolean(label) && getComputedStyle(label).fontFamily.startsWith('"PC Display"'),
+      focused: document.activeElement === create,
+      filled: Boolean(create && blank) && getComputedStyle(create).backgroundColor !== getComputedStyle(blank).backgroundColor && getComputedStyle(create).fontWeight === '700'
+    }
+  })
+  p.check(look && Object.values(look).every(Boolean), "Create a Princess wears the user's theme as the Attack dialog does, its labels in the heading face, Roll and create focused and filled as the default", look)
 
   // Create, submitted twice at once (a double click), makes one Princess, not two.
   const twice = `${PROBE_TAG} twice`

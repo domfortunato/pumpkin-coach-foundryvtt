@@ -26,7 +26,7 @@ import { AILMENTS, GIFT_DICE, HEART_DICE, ITEM_TYPES, TRAUMA, VIRTUES, levelOf }
 import { loadOf } from '../encumbrance.mjs'
 import { carryOf, diceLeft, hpTone, inMarchingOrder, isHurt, movedInOrder, usesTotal } from './rows.mjs'
 import { partyFolder, playerUsersOf } from './party-folder.mjs'
-import { partyFull, uniqueParty, warnPartyFull } from '../chargen/party-taken.mjs'
+import { partyFull, plainText, uniqueParty, warnPartyFull } from '../chargen/party-taken.mjs'
 import { currentLevel } from '../chargen/level-fields.mjs'
 import { curseChips, curseRows } from '../sheet/curses.mjs'
 import { CURSE_ICON } from '../sheet/cursed.mjs'
@@ -134,6 +134,8 @@ export const rowFor = (actor, index, gifts = giftRows(), curses = curseRows()) =
     gift: gift?.name ?? key ?? '',
     // The Gift's introduction as the cell's tip (the user's ask, 2026-12-08), the words the Gift picker's panel shows.
     giftTip: gift?.intro ?? '',
+    // Her Fairy Godmother as plain words, the tip of the wand after the Gift (the user's pick, 2026-12-15); none, no wand.
+    godmother: plainText(sys.fairyGodmother),
     level,
     // A level the GM raised her to that she has still to work through (sheet/level-up.mjs).
     levelPending: currentLevel(actor.getFlag?.(FLAG_SCOPE, 'levelUp')),

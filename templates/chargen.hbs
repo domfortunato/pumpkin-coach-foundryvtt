@@ -8,7 +8,7 @@
     <div class="pc-full-badge pc-theme-candy"><i class="fa-solid fa-crown" inert></i></div>
     <p class="pc-full-why">{{localize full}}</p>
     <p class="pc-full-room">{{localize "PUMPKINCOACH.Chargen.FullRoom"}}</p>
-    <footer class="pc-foot"><button type="button" data-action="close"><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Chargen.FullClose"}}</button></footer>
+    <footer class="pc-foot"><button type="button" class="pc-d20-default" data-action="close" autofocus><i class="fa-solid fa-check" inert></i> {{localize "PUMPKINCOACH.Chargen.FullClose"}}</button></footer>
   </div>
   {{else}}
   <p class="hint">{{localize "PUMPKINCOACH.Chargen.Intro"}}</p>
@@ -51,7 +51,7 @@
   </div>
   <footer class="pc-foot">
     <button type="button" data-action="createBlank" data-tooltip-text="{{localize 'PUMPKINCOACH.Chargen.BlankHint'}}"><i class="fa-solid fa-file" inert></i> {{localize "PUMPKINCOACH.Chargen.Blank"}}</button>
-    <button type="submit" {{disabled noTables}}><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{localize "PUMPKINCOACH.Chargen.Create"}}</button>
+    <button type="submit" class="pc-d20-default"{{#unless noTables}} autofocus{{/unless}} {{disabled noTables}}><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{localize "PUMPKINCOACH.Chargen.Create"}}</button>
   </footer>
   {{/if}}
 </div>

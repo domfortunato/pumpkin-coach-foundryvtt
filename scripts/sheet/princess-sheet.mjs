@@ -372,7 +372,12 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // What each step of Trauma means, from the GM's Trauma table (trauma-view.mjs), as its box's tip.
       trauma: TRAUMA.map((key, i) => ({ key, checked: Boolean(source.trauma?.[key]), label: ROMAN[i], step: i + 1, tip: steps[i + 1] ?? '' })),
       traumaBuilt: Object.keys(steps).length > 0,
-      story: STORY.map(s => ({ key: s.key, label: L(`PUMPKINCOACH.Sheet.Story.${s.label}`), ...prose[s.key] })),
+      // Her Fairy Godmother heads the Gifts page (the user's ask, 2026-12-15; docs/design.md, The Gifts page), so
+      // the Story page draws the other five; STORY keeps all six, for printing and the data.
+      story: STORY.filter(s => s.key !== 'fairyGodmother').map(s => ({ key: s.key, label: L(`PUMPKINCOACH.Sheet.Story.${s.label}`), ...prose[s.key] })),
+      godmother: { key: 'fairyGodmother', label: L('PUMPKINCOACH.Sheet.Story.godmother'), ...prose.fairyGodmother },
+      // "<her name>'s Gift:" over her Gift's name (the user's ask and pick of a mock-up, 2026-12-15).
+      giftOf: F('PUMPKINCOACH.Sheet.GiftOf', { name: actor.name }),
       talents: prose.otherTalents,
       appearance: prose.appearance,
       gift,

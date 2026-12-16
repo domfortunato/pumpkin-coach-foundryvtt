@@ -8,9 +8,14 @@
 - 2011 game-icons.net icons in the portrait picker, at its foot, in 39 categories: a tile opens each one. They are drawn in the sheet's ink like the characters' icons, and on a tile of parchment in the Goth theme. The Game Master can turn them off in the Character Creation settings. The die on the portrait never rolls one.
 - Everyone who is not a Princess has the Princess portrait picker too: a click on their picture opens it, with Lydia Comer's portraits, your own folder and the game-icons. A pick changes their token's picture too.
 - Show to all under every character's portrait: it opens the portrait on everyone else's screen. The Game Master has it on every sheet, a player on their own Princess. Anyone who cannot see that sheet gets the picture without the name.
+- The Fairy Godmother on the dashboard's Party page: a wand column after the Gift, her words its tooltip.
 
 **Changes**
 
+- Every window the system opens wears a theme, as the Attack window does: Create a Princess, the import, the guide, the settings windows, a shown table, the Game Master's Undo confirm and a portrait shown to all wear it whole; the Princess sheet, the dashboard and the welcome wear its title bar and frame. A window about a character wears that character's theme, any other the Game Master's dashboard theme (pink for players), and changes with it. The creation wand on the sheet's title bar lights up white.
+- A dialog's default button is filled with the theme's colour, as the Attack window's Normal is, in every dialog. Create a Princess's Roll and create is the default: Enter takes it.
+- Her Fairy Godmother has moved from the Story page to the top of the Gifts page, and "<her name>'s Gift:" stands over her Gift's name.
+- The Game Master's dashboard button is now a crown square at the top of the left toolbar, its name in its tooltip.
 - A Princess made at random gets one of Lydia Comer's portraits, never a picture from your own portrait folder. The die on the portrait rolls hers too, unless her portrait is one of yours: then it rolls another from the same folder.
 
 - A thing that gives a Gift Die and has Armor of its own (a crown of Armor 1, say) now gives the Gift Die: its own Armor no longer takes it away. Any other armor she wears still does.

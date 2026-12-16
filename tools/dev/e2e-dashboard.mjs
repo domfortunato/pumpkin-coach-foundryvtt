@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global CONFIG, CONST, PointerEvent, canvas, getComputedStyle, game, document, foundry, ui */
-// dev:dashboard: the Game Master's dashboard. Its button sits at the top of the left column; it opens
+// dev:dashboard: the Game Master's dashboard. Its button, a crown square atop the left toolbar, names it in its tooltip (a
+// player has none); it opens
 // on four pages on the rail (CharGen is dashboard/chargen-page.mjs's, Damage sheet/damage.mjs's; dev:oneshot checks CharGen), its
 // title naming the open page. A page is grown to show whole as it is shown: CharGen (headers with their switches and select after
 // them) fits; made too short it fades and the arrow shows and scrolls it; a size given with the resize handle is kept on a turn
@@ -9,7 +10,7 @@
 // the bulk buttons; Mark asks and marks an Ailment, Clear clears it, Give back spent dice asks and
 // unticks every die; a row moved changes the marching order; a note is kept on the actor; the page ends
 // with an upright reminder naming the Party folder; a hurt Princess's Heart Points wear a red splotch, gone
-// once she is healed to her most. The Theme select at the foot: Green picked is worn at once and kept when
+// once she is healed to her most; her Fairy Godmother is a wand after the Gift, her words its tip. The Theme select at the foot: Green picked is worn at once and kept when
 // the dashboard is opened again, by its questions too, popped out or not. Tables: it opens on Your tables, which says how a table
 // gets there (a tab picked is kept while the window stays open, not when it opens anew); the
 // books' tables on Creation, Gifts and Rollers (a head per section); a roll posts core's card at the chosen visibility; the eye opens
@@ -24,7 +25,7 @@
 // dice asks in the dashboard's own browser window, and a page turn titles that window. Pluck Points: the lock, its unlock resetting
 // every Princess, the Party table's Pluck column, the ceiling holding the GM; the unlock reaches every Princess, so the others' Pluck
 // is put back when the probe ends. Counts and keys only: no row of a table is printed.
-import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
+import { PROBE_TAG, closeRulebook, deleteWithCards, ensureRulebook, forceSetting, markMessages, systemScript, probe, probeUser, rolledPrincess, scaled, sweep, until, rulebookOpenAt, watchPage } from './lib.mjs'
 
 const p = probe('dev:dashboard', { watchdogMs: 300000 })
 try {
@@ -32,8 +33,44 @@ try {
   p.cleanup(() => sweep(page))
   const app = systemScript('dashboard/dashboard-app.mjs')
 
-  const button = await until(page, () => Boolean(document.getElementById('pumpkin-coach-dashboard-button')), null, { timeout: 15000 })
-  p.check(button, "the Game Master's dashboard button sits at the top of the left column")
+  // Its button (Base Knavery's, ported with the crown; the user's ask, 2026-12-15): a square atop the left
+  // toolbar, the column's first child before the scene controls, in the GM's dashboard theme; no label, so
+  // its name is its tooltip, shown to its right, and its aria-label.
+  const button = await until(page, () => {
+    const b = document.getElementById('pumpkin-coach-dashboard-button')
+    if (!b) return null
+    const column = document.getElementById('ui-left-column-1')
+    const controls = document.getElementById('scene-controls')
+    const box = b.getBoundingClientRect()
+    const title = game.i18n.localize('PUMPKINCOACH.Dashboard.Title')
+    const theme = game.settings.get('pumpkin-coach', 'dashboard-theme')
+    return {
+      first: b.parentElement === column && column.firstElementChild === b,
+      above: Boolean(controls) && box.bottom <= controls.getBoundingClientRect().top + 1,
+      square: Math.abs(box.width - box.height) < 1 && box.width >= 40,
+      crown: Boolean(b.querySelector('i.fa-crown')) && !b.textContent.trim(),
+      named: b.getAttribute('aria-label') === title && b.dataset.tooltipText === title && b.dataset.tooltipDirection === 'RIGHT',
+      themed: b.classList.contains('pc-themed') && b.classList.contains(`pc-theme-${theme}`)
+    }
+  }, null, { timeout: 15000 })
+  p.check(button && Object.values(button).every(Boolean), "the Game Master's dashboard button is a crown square atop the left toolbar, above the scene controls, in the GM's theme, its name its tooltip and label", button)
+  await page.locator('#pumpkin-coach-dashboard-button').hover()
+  const buttonTip = await until(page, () => {
+    const tip = game.tooltip?.tooltip
+    const want = game.i18n.localize('PUMPKINCOACH.Dashboard.Title')
+    if (!tip?.classList.contains('active') || tip.textContent.trim() !== want) return null
+    return { right: tip.getBoundingClientRect().left >= document.getElementById('pumpkin-coach-dashboard-button').getBoundingClientRect().right - 1 }
+  }, null, { timeout: 10000 }).catch(() => null)
+  await page.mouse.move(0, 0)
+  p.check(buttonTip?.right, "hovered, the button shows the dashboard's name to its right", buttonTip)
+  // A player has none.
+  const viewer = await probeUser(p, page, 'dashboard-player')
+  const playerPage = await p.pageAs(viewer.name)
+  const playerButton = await until(playerPage, () => document.querySelector('#scene-controls button')
+    ? { button: Boolean(document.getElementById('pumpkin-coach-dashboard-button')) }
+    : null, null, { timeout: 15000 }).catch(() => null)
+  p.check(playerButton && !playerButton.button, 'a player has no dashboard button', playerButton)
+  await playerPage.context().close().catch(() => {})
 
   // The Party folder is made by default at the GM's login, and a new Princess goes into it.
   const madeFolder = await until(page, () => {
@@ -146,6 +183,110 @@ try {
     })
   }, { ids, js: systemScript('sheet/gift-view.mjs') })
   p.check(giftTips.every(t => t.ok), "each Princess's Gift cell has her Gift's introduction as its tip", giftTips)
+  // Her Fairy Godmother (the user's pick, 2026-12-15): a wand column after the Gift, her words as plain text
+  // the wand's tip and label; none, an empty cell. Invented words on the probe's own two, put back after.
+  const godWas = await page.evaluate((ids) => ids.map(id => ({ _id: id, 'system.fairyGodmother': game.actors.get(id)._source.system.fairyGodmother ?? '' })), ids)
+  p.cleanup(() => page.evaluate(async (was) => {
+    const back = was.filter(w => game.actors.get(w._id))
+    if (back.length) await foundry.documents.Actor.updateDocuments(back)
+  }, godWas))
+  await page.evaluate((ids) => foundry.documents.Actor.updateDocuments([
+    { _id: ids[0], 'system.fairyGodmother': '<p>A kindly <em>teapot</em> who hums at midnight.</p>' },
+    { _id: ids[1], 'system.fairyGodmother': '' }
+  ]), ids)
+  const godCol = await until(page, (ids) => {
+    const cell = id => document.querySelector(`#pumpkin-coach-dashboard tr[data-actor-id="${id}"] [data-col="godmother"]`)
+    const [has, none] = ids.map(cell)
+    const wand = has?.querySelector('i.fa-wand-magic-sparkles')
+    const want = 'A kindly teapot who hums at midnight.'
+    // Until the rows are drawn again with the words just written (a rolled Princess has a Fairy Godmother already).
+    if (!wand || has.dataset.tooltipText !== want || !none || none.children.length) return null
+    const head = document.querySelector('#pumpkin-coach-dashboard .pc-party-table th.pc-party-godmother')
+    const heads = [...document.querySelectorAll('#pumpkin-coach-dashboard .pc-party-table thead th')]
+    const giftHead = heads.findIndex(th => th.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Gift'))
+    return {
+      afterGift: giftHead >= 0 && heads[giftHead + 1] === head && has.previousElementSibling?.dataset.col === 'gift',
+      headTip: head?.dataset.tooltipText === game.i18n.localize('PUMPKINCOACH.Dashboard.Party.Godmother') && Boolean(head.querySelector('i.fa-wand-magic-sparkles')),
+      tip: has.dataset.tooltipText === want && wand.getAttribute('aria-label') === want,
+      empty: Boolean(none) && !none.children.length && !none.dataset.tooltipText
+    }
+  }, ids, { timeout: 10000 })
+  p.check(godCol?.afterGift && godCol.headTip && godCol.tip && godCol.empty, "a wand column follows the Gift: her Fairy Godmother's words, as plain text, are its tip and label; with none the cell is empty", godCol)
+
+  // Every window the system opens wears a theme (the user's ask, 2026-12-15; docs/design.md, "Every window in a
+  // theme"): the dashboard and the welcome the title bar and frame alone, in the GM's theme, the welcome light inside;
+  // Create a Princess, the guide, the import, a settings submenu and a shown table themed whole in it. Each title bar
+  // is its theme's accent, its title in the heading face. A confirm's default is filled as the Attack dialog's Normal.
+  // The GM's theme changed to Candy, every one of them and the toolbar button turn purple, none drawn again.
+  await forceSetting(p, page, 'dashboard-theme', 'default')
+  const sweepOpen = await page.evaluate(async (js) => {
+    const [{ WelcomeApp }, { GuideApp }, { ImportApp }, { GeneratorApp }, { openShownTable }, { themedDialogClasses, dashboardTheme }] = await Promise.all(js.map(f => import(f)))
+    await WelcomeApp.open()
+    await GuideApp.open()
+    await ImportApp.open()
+    await GeneratorApp.open()
+    const Launcher = game.settings.menus.get('pumpkin-coach.rules-play').type
+    await new Launcher().render({ force: true })
+    const table = game.tables.contents.find(t => t.results.size)
+    if (table) await openShownTable(table.uuid)
+    foundry.applications.api.DialogV2.confirm({ window: { title: 'probe sweep' }, content: '<p>probe sweep</p>', classes: themedDialogClasses(dashboardTheme(), 'pc-sweep-confirm'), rejectClose: false })
+    return { table: Boolean(table) }
+  }, ['welcome/welcome-app.mjs', 'welcome/guide-app.mjs', 'rulebook/import-app.mjs', 'chargen/generator-app.mjs', 'dashboard/tables.mjs', 'sheet/theme.mjs'].map(systemScript))
+  p.cleanup(() => page.evaluate(async () => {
+    for (const app of [...foundry.applications.instances.values()]) {
+      if (app.element?.matches('.pc-welcome, .pc-guide, .pc-import, .pc-chargen, .pc-settings-menu, .pc-shown-window, .pc-sweep-confirm')) await app.close()
+    }
+  }))
+  const SWEEP = { dashboard: '#pumpkin-coach-dashboard', welcome: '.application.pc-welcome', chargen: '.application.pc-chargen', guide: '.application.pc-guide', import: '.application.pc-import', settings: '.application.pc-settings-menu', shown: '.application.pc-shown-window', confirm: '.application.pc-sweep-confirm' }
+  const sweepSel = sweepOpen.table ? SWEEP : Object.fromEntries(Object.entries(SWEEP).filter(([k]) => k !== 'shown'))
+  // A confirm is drawn in the theme of the moment and closes on its answer, so it is not re-dressed.
+  const sweepFollow = Object.fromEntries(Object.entries(sweepSel).filter(([k]) => k !== 'confirm'))
+  const sweepLook = (want) => until(page, ({ sel, want }) => {
+    const rgb = (el, value) => {
+      const s = document.createElement('span')
+      s.style.color = value
+      el.append(s)
+      const c = getComputedStyle(s).color
+      s.remove()
+      return c
+    }
+    const out = {}
+    for (const [key, css] of Object.entries(sel)) {
+      const el = document.querySelector(css)
+      if (!el) return null
+      const accent = rgb(el, getComputedStyle(el).getPropertyValue('--pc-accent').trim())
+      const bar = getComputedStyle(el.querySelector(':scope > .window-header')).backgroundColor
+      out[key] = {
+        bar: bar === accent && (!want || accent === rgb(el, want)),
+        title: getComputedStyle(el.querySelector(':scope > .window-header .window-title')).fontFamily.startsWith('"PC Display"'),
+        same: el.__pcSweep === undefined ? (el.__pcSweep = true) : el.__pcSweep === true
+      }
+    }
+    const welcome = document.querySelector(sel.welcome)
+    out.welcomeLight = welcome.classList.contains('theme-light') && !welcome.classList.contains('theme-dark') && !welcome.classList.contains('pc-themed')
+    if (sel.confirm) {
+      const confirm = document.querySelector(sel.confirm)
+      const yes = confirm.querySelector('.form-footer button[autofocus]')
+      const other = [...confirm.querySelectorAll('.form-footer button')].find(b => b !== yes)
+      out.confirmFill = Boolean(yes && other) && getComputedStyle(yes).backgroundColor !== getComputedStyle(other).backgroundColor && getComputedStyle(yes).fontWeight === '700'
+    } else out.confirmFill = true
+    const button = document.getElementById('pumpkin-coach-dashboard-button')
+    out.button = !want || getComputedStyle(button).backgroundColor === rgb(button, want)
+    out.ok = Object.keys(sel).every(k => out[k].bar && out[k].title && out[k].same) && out.welcomeLight && out.confirmFill && out.button
+    globalThis.__pcSweepLast = out
+    return out.ok || !want ? out : null
+  }, { sel: want ? sweepFollow : sweepSel, want }, { timeout: 10000 }).then(v => v ?? page.evaluate(() => ({ timedOut: true, ...globalThis.__pcSweepLast })))
+  const pinkLook = await sweepLook(null)
+  p.check(sweepOpen.table && pinkLook?.ok,
+    "the dashboard, the welcome, Create a Princess, the guide, the import, a settings submenu, a shown table and a confirm wear the GM's theme's title bar, their titles in the heading face, the welcome light inside, the confirm's default filled", pinkLook)
+  await forceSetting(p, page, 'dashboard-theme', 'candy')
+  const candyLook = await sweepLook('#9d8fcc')
+  p.check(candyLook?.ok === true, "the GM's theme changed to Candy, every one of them (the confirm aside) and the toolbar button turn purple, none drawn again", candyLook)
+  await page.evaluate(async () => {
+    for (const app of [...foundry.applications.instances.values()]) {
+      if (app.element?.matches('.pc-welcome, .pc-guide, .pc-import, .pc-chargen, .pc-settings-menu, .pc-shown-window, .pc-sweep-confirm')) await app.close()
+    }
+  })
 
   // The dashboard's own theme (the user's pick of a live trial, 2026-12-06): the Theme select in the foot
   // under every page; Green picked there is worn at once (the window's data-theme, so its accent) and kept

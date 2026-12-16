@@ -6,6 +6,7 @@
  * the world (world-tables.mjs). A table from a book that has no path is shown as not read.
  */
 import { SYSTEM_ID, SYSTEM_PATH, RULEBOOK_DIR, mayWriteWorld } from '../constants.mjs'
+import { THEMED_WINDOW, UserThemed } from '../sheet/theme.mjs'
 import { GIFT_FAMILIES, TABLES, giftKeyFor } from '../chargen/rules.mjs'
 import { MONSTER_SPECS, SOURCES, SOURCE_IDS, sectionOf, sectionOrder, specKey } from './catalogue.mjs'
 import { readRulebookTables, sourceOffset, sourcePath, unreadBySource } from './reader.mjs'
@@ -49,11 +50,11 @@ const announce = (report, { done, kept, removed = null }) => {
 
 export const IMPORT_ID = 'pumpkin-coach-import'
 
-export class ImportApp extends HandlebarsApplicationMixin(ApplicationV2) {
+export class ImportApp extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = {
     id: IMPORT_ID,
     tag: 'form',
-    classes: ['pumpkin-coach', 'pc-import'],
+    classes: ['pumpkin-coach', 'pc-import', ...THEMED_WINDOW],
     window: { title: 'PUMPKINCOACH.Import.Title', icon: 'fa-solid fa-table-list', resizable: true },
     position: { width: 720, height: 760 },
     form: { handler: ImportApp.#onBuild, closeOnSubmit: false },

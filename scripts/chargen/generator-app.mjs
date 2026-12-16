@@ -11,6 +11,7 @@
  * Create a Princess asks once and rolls her whole (create.mjs createOneShot).
  */
 import { SYSTEM_PATH } from '../constants.mjs'
+import { THEMED_WINDOW, UserThemed } from '../sheet/theme.mjs'
 import { ImportApp } from '../rulebook/import-app.mjs'
 import { canGenerate, createBlankPrincess, createOneShot, createPrincess, missingTables, oneShotFor } from './create.mjs'
 import { worldServices } from '../rulebook/world-rows.mjs'
@@ -29,11 +30,11 @@ export const GENERATOR_ID = 'pumpkin-coach-generator'
 /** A full party's frame: its title, the crown and a wider window for the larger text (docs/design.md, the generator). */
 const FULL = { title: 'PUMPKINCOACH.Chargen.FullTitle', icon: 'fa-solid fa-crown', width: 520 }
 
-export class GeneratorApp extends HandlebarsApplicationMixin(ApplicationV2) {
+export class GeneratorApp extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = {
     id: GENERATOR_ID,
     tag: 'form',
-    classes: ['pumpkin-coach', 'pc-chargen'],
+    classes: ['pumpkin-coach', 'pc-chargen', ...THEMED_WINDOW],
     window: { title: 'PUMPKINCOACH.Chargen.Title', icon: 'fa-solid fa-wand-magic-sparkles' },
     position: { width: 480 },
     form: { handler: GeneratorApp.#onCreate, closeOnSubmit: true },
