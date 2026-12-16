@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global DragEvent, canvas, game, foundry, document, ui */
+/* global CONFIG, DragEvent, canvas, game, foundry, document, ui */
 // dev:piles: Item Piles and Drop (scripts/piles/). A temporary player owns a Princess with two invented
 // kitchen things; from her Purse they press Drop on one, write where it was left, and confirm: the
 // GM's client moves it into the Dropped Item Pile (made on that first drop, seen by everyone, with the
@@ -13,9 +13,10 @@
 // takes Drop away. A pile flag the player plants on her is taken off by the GM's client. A pile's token
 // has no bar to track. The chest's unlinked token is a heap of its own: a thing dropped on it (on the
 // canvas, or on the sheet the token opens) is offered for that heap and lands there. A spell in a pile
-// not hers is not written into her grimoire; given Owner, it is, and leaves the pile. Item names are
+// not hers is not written into her grimoire; given Owner, it is, and leaves the pile. Last, the Game
+// Master in two tabs (scripts/turn.mjs), each asked for a drop in the same instant. Item names are
 // never printed.
-import { PROBE_TAG, forceSetting, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
+import { PROBE_TAG, atOnce, forceSetting, probe, probeUser, rolledPrincess, sameUserPage, scaled, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
 const p = probe('dev:piles', { watchdogMs: 300000 })
 try {
@@ -375,6 +376,38 @@ try {
   await player.evaluate((id) => game.actors.get(id).setFlag('pumpkin-coach', 'droppedItemPile', true), princessId)
   const stripped = await until(gm, (id) => game.actors.get(id).getFlag('pumpkin-coach', 'droppedItemPile') ? null : true, princessId, { timeout: 10000 })
   p.check(stripped === true, "a Dropped Item Pile flag a player plants is taken off by the GM's client", stripped)
+
+  // The Game Master in two tabs, each the one elected for a drop at the same instant: two things with no pile
+  // made yet (left out, and said, in a world that keeps one of its own), and one thing asked for twice.
+  const tab = await sameUserPage(p, gm)
+  const dropTwice = async (words) => {
+    const things = await gm.evaluate(async ({ id, words, tag }) => (await game.actors.get(id).createEmbeddedDocuments('Item', words.map(w => ({ name: `${w} ${tag}`, type: 'item', system: { quantity: 1 } })), { pcSilent: true })).map(i => i.id), { id: princessId, words, tag: PROBE_TAG })
+    await until(tab, ({ id, things }) => things.every(i => game.actors.get(id).items.has(i)) || null, { id: princessId, things }, { timeout: 8000 })
+    const claims = await gm.evaluate(() => [foundry.utils.randomID(), foundry.utils.randomID()])
+    dropped.push(...claims)
+    await atOnce([gm, tab], async ({ relayJs, id, things, claims, user, n }) => {
+      const { QUERIES, TAB_ID } = await import(relayJs)
+      return CONFIG.queries[QUERIES.pileDrop]({ tab: TAB_ID, actorUuid: `Actor.${id}`, itemId: things[n] ?? things[0], claimId: claims[n] }, { user: game.users.get(user) }).catch(() => null)
+    }, { relayJs, id: princessId, things, claims, user: playerUser.id })
+    await gm.waitForTimeout(scaled(1500))
+    return gm.evaluate(({ id, things, claims }) => {
+      const piles = game.actors.filter(a => a.type === 'pile' && a.getFlag('pumpkin-coach', 'droppedItemPile'))
+      return { piles: piles.length, landed: piles.reduce((n, a) => n + claims.filter(c => a.items.has(c)).length, 0), hers: things.filter(i => game.actors.get(id).items.has(i)).length }
+    }, { id: princessId, things, claims })
+  }
+  if (hadPile) console.log('  note  the world keeps a Dropped Item Pile of its own: two first drops at once are left out')
+  else {
+    const firsts = []
+    for (let i = 0; i < 6; i++) {
+      await gm.evaluate(async (pileJs) => (await import(pileJs)).findDroppedPile()?.delete(), pileJs)
+      await until(tab, async (pileJs) => !(await import(pileJs)).findDroppedPile() || null, pileJs, { timeout: 8000 })
+      firsts.push(await dropTwice(['Whisk', 'Grater']))
+    }
+    p.check(firsts.every(f => f.piles === 1 && f.landed === 2 && f.hers === 0), "a world's first two drops, asked of two tabs of the Game Master at once, both land in the one pile", firsts)
+  }
+  const sames = []
+  for (let i = 0; i < 3; i++) sames.push(await dropTwice(['Spatula']))
+  p.check(sames.every(s => s.piles === 1 && s.landed === 1 && s.hers === 0), 'one thing dropped twice, asked of two tabs at once, is one thing in the pile', sames)
 } catch (err) {
   await p.threw(err)
 }

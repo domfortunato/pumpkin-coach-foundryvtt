@@ -3641,9 +3641,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   - **Whose turns**: every Apply (a damage card's, an area's, a defend's) and Spend Pluck share one, since
     they write the same cards and Heart Points; a Heal and each Mishap follow-up has its card's own. All the
     answers to a giver's offers share one (Giving), and so do every Princess made or rolled in creation
-    mode (*One at a time*, above) and the Heart Dice given to a user's tests. The turn is taken first and any queue or recording inside it, so nothing
-    waits for a turn while it holds what the turn's job waits for. A creation step does wait in her own
-    queue: no Princess's making waits for that one.
+    mode (*One at a time*, above), the Heart Dice given to a user's tests and the drops into the Dropped
+    Item Pile. So every query that writes for whoever asked (`registerQueries`) does it in a turn, but a
+    blank Princess's, who has nothing the next one compares; a new one should too. The turn is taken first
+    and any queue or recording inside it, so nothing waits for a turn while it holds what the turn's job
+    waits for. A creation step does wait in her own queue: no Princess's making waits for that one.
   - **Not covered**: two different Game Masters, when the active one changes while a job runs.
 - **A defend card keeps its dice card's id** (`card.data.diceCard`): a later Apply adds its hits to
   that card's stamp rather than posting a new dice card, and a stamp is written only when it names
@@ -3868,10 +3870,12 @@ out, as this system has no Fatigue. The reasons where it differs or chooses:
   copy is created under a claim id (a fresh id per gesture, never the thing's own, which a copy
   already in the pile could hold), so the create is the election and a second is refused; the thing
   leaves her only once its copy has landed, and the asker takes the claim standing in the pile as
-  the last word, so a lost answer still counts. One drop at a time (`serial`), and one per thing in
-  flight. No GM logged in, or no Query Users permission: refused, saying which. The GM's side
-  applies the switch and the Drop rule itself, in `moveToDropped`, inside the queue, for the GM's
-  own drop and an asked one alike. With the switch off nothing moves and no pile is made, and a
+  the last word, so a lost answer still counts. One drop at a time, over all of that GM's tabs (`DROPS`,
+  a turn: One turn over a user's tabs), and one per thing in flight: until 2026-12-15 a world's first two
+  drops, asked of two tabs at once, each made a pile, and the merge of the two could take a thing with it
+  (five times in ten on the probe farm), and one thing dropped twice became two. No GM logged in, or no
+  Query Users permission: refused, saying which. The GM's side applies the switch and the Drop rule
+  itself, in `moveToDropped`, inside the queue, for the GM's own drop and an asked one alike. With the switch off nothing moves and no pile is made, and a
   spell, none of a thing, her coins or a thing on a pile are refused, since the asker's client is
   not trusted (review #6). `owner` there is the handler's test of the asker
   (`testUserPermission(user, 'OWNER')`), never the item's `isOwner`, which a GM's client always

@@ -34,6 +34,7 @@
 - With one Game Master logged in on two browser tabs, two things asked in the same instant no longer cross: an Apply, a Heal and a Mishap's button are each done once, and two players creating a Princess never get the same Gift in One-Shot Character Mode.
 - Giving: with the giver logged in on two browser tabs, one offer accepted by two people in the same instant goes to one of them, and two of the same thing accepted in the same instant both leave the giver.
 - Two Heart Dice given to one roll in the same instant both land on its card when whoever rolled is logged in on two browser tabs. They had left two cards with one die each.
+- Two things dropped in the same instant both reach the Dropped Item Pile when the Game Master is logged in on two browser tabs. Before the pile was first made, one of the two could be lost.
 - The Undo of an Apply on a defend card gives every target back, even after another has tested since. A defend card keeps a copied token's number when the Game Master looks at another scene.
 - The print page counts the slots of a Princess whose Purse holds a spell book with pages.
 - A Princess the Game Master duplicates or imports keeps her level, level 1 too, whatever level new Princesses start at. One who comes with an Adventure is left where the Adventure puts her, with no question how to make her.

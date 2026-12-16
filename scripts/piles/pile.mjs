@@ -13,7 +13,7 @@ import { FLAG_SCOPE, SETTINGS, SYSTEM_ID, SYSTEM_PATH } from '../constants.mjs'
 import { ITEM_TYPES } from '../system-fields.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { arrivalData as arrivalOf, stackOnto } from '../give/offer-state.mjs'
-import { serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 import { ensurePartyFolder, partyFolder } from '../dashboard/party.mjs'
 import { dialogBesideOf } from '../sheet/host-window.mjs'
 import { canGive, offerFromDrop, quantityQueue, takerAt, takerTypes } from '../give/offer.mjs'
@@ -155,6 +155,13 @@ export const buildWhereField = () => {
   return wrap
 }
 
+/**
+ * The one turn every drop into the Dropped Item Pile is made in, over all of this Game Master's tabs
+ * (turn.mjs): asked of two tabs at once, a world's first two drops each made a pile, and the merge of the
+ * two could delete one just as a thing landed in it, the thing gone with it.
+ */
+const DROPS = 'pile-drop'
+
 /** Items being moved to the pile now, by uuid: a second gesture on one in flight does nothing. */
 const inFlight = new Set()
 
@@ -214,7 +221,7 @@ const moveToDropped = async (actor, itemId, { place = '', claimId = null, by = n
 export const dropItemToPile = async (actor, itemId, { place = '' } = {}) => {
   if (!actor?.items?.get(itemId)) return false
   const claimId = foundry.utils.randomID()
-  if (game.user.isGM) return serial('pile-drop', () => moveToDropped(actor, itemId, { place, claimId }))
+  if (game.user.isGM) return inTurn(DROPS, () => moveToDropped(actor, itemId, { place, claimId }))
   const gm = game.users.activeGM
   if (!gm) {
     ui.notifications.warn('PUMPKINCOACH.Pile.NoGM', { localize: true })
@@ -236,7 +243,7 @@ export const dropItemToPile = async (actor, itemId, { place = '' } = {}) => {
 /**
  * The GM's side of a drop (relay.mjs serves it in the elected tab): the asker, as the server says,
  * must own the actor the thing is on; the claim is checked for shape, else a fresh one; the note is
- * clamped. One drop at a time, judged by moveToDropped's gate (the switch and the Drop rule).
+ * clamped. One drop at a time (DROPS), judged by moveToDropped's gate (the switch and the Drop rule).
  */
 export const handlePileDrop = async (data = {}, { user } = {}) => {
   if (!game.user.isGM || !user) return { ok: false }
@@ -244,7 +251,7 @@ export const handlePileDrop = async (data = {}, { user } = {}) => {
   try { actor = await foundry.utils.fromUuid(String(data.actorUuid ?? '')) } catch { return { ok: false } }
   if (actor?.documentName !== 'Actor' || actor.pack || !actor.testUserPermission(user, 'OWNER')) return { ok: false }
   const claimId = claimIdOf(data.claimId, foundry.utils.randomID())
-  const ok = await serial('pile-drop', () => moveToDropped(actor, String(data.itemId ?? ''), { place: cleanDropNote(data.place), claimId, by: user.id }))
+  const ok = await inTurn(DROPS, () => moveToDropped(actor, String(data.itemId ?? ''), { place: cleanDropNote(data.place), claimId, by: user.id }))
   return { ok }
 }
 
