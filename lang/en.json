@@ -631,6 +631,7 @@
       "Extra": "Extra",
       "Doubled": "{n}s",
       "GiftOf": "{name}'s Gift:",
+      "TitleNoPlayer": "Game Master",
       "Story": {
         "godmother": "My Fairy Godmother is...",
         "curses": "My curses, injuries and trauma...",

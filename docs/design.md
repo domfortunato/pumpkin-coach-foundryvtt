@@ -1893,27 +1893,34 @@ change and the content policy, which every note here assumes ("see Content polic
   classes so its buttons look like core's, above core's Create and folder row; rebuilt at every render,
   since it is no part of core's template and a button whose setting turned off must go; each
   directory's own, so a popped-out one has its row
-- `scripts/owned-star.mjs`: **a star on the Princesses a player owns**, after the name in the Actors
+- `scripts/owned-star.mjs`: **a star on the Princesses a player plays**, after the name in the Actors
   sidebar. It was the user's ask, 2026-12-10, after One-Shot Character Mode's warning named a Princess nobody knew a
   player owned by name. They picked A and G3 of six mock-ups:
-  - A player sees the star on each Princess they are given Owner on by name: the rule One-Shot Character
-    Mode counts by (`partyPrincessesOf`), so the two never disagree. The star shows in every
-    folder.
-  - The Game Master, who owns them all, sees it on every Princess a player owns so, with the players'
+  - A player sees the star on each Princess they play: given Owner on her by name, or, since 2026-12-16 (the
+    user's pick B of a title bar question), assigned her as their character in User Configuration, which core
+    does not make them her owner for (it offers there only a character the player may already observe). The star
+    shows in every folder. One-Shot Character Mode still counts Owner by name alone (`partyPrincessesOf`): until
+    then the two never disagreed, and now a player assigned a Princess without Owner by name is starred on her
+    yet may still make one of their own.
+  - The Game Master, who owns them all, sees it on every Princess a player plays so, with the players'
     names beside it, cut short past 40% of the row.
   - The default level never counts, and a Game Master is never named. Only Princesses (`character`)
     get a star.
   - The star carries its words as `aria-label` and tooltip (`Sidebar.OwnedByYou`/`OwnedBy`).
   - It is drawn at each `renderActorDirectory`, after taking the old marks away. Core redraws the
     directory when an actor's ownership changes (`renderUpdateKeys`), and a GM's is redrawn when a
-    player is renamed, changes role or is deleted.
+    player is renamed, changes role or character, or is deleted (a player's own, when their character
+    changes).
   - Gold with a soft glow on the dark scheme; a deeper gold, unglowing, on the light one.
-  - **Her sheet's title bar names the same players** in place of core's "Princess" (`PrincessSheet`'s
-    `title`, from `playerNamesOf`): "Ladle: Princess …", or "Ladle and Whisk: …". This was the user's
-    ask, 2026-12-10. With no player owning her, core's "Princess: …" stays: their answer, matching the
-    tab, where she has no star. Core sets the title again only when her name changes, so
-    `_configureRenderOptions` also sets it when an update changes her `ownership`. When a player is
-    renamed, changes role or is deleted, every open Princess sheet takes its title again.
+  - **Her sheet's title bar names the same players** (`PrincessSheet`'s `title`, from `playerNamesOf`):
+    "Princess: Ladle", or "Princess: Ladle and Whisk", and with no player "Princess: Game Master"
+    (`Sheet.TitleNoPlayer`), in place of her name, which heads the sheet just under the bar. This is the
+    user's ask and picks of 2026-12-16, from a mock-up page: every player named (A, not the first alone),
+    Game Master for none (B, over her name, Princess alone, or "no player"), and the assigned character
+    counted (B). From 2026-12-10 it had been "Ladle: Princess …", core's "Princess: …" with no player.
+    Core sets the title again only when her name changes, so `_configureRenderOptions` also sets it when
+    an update changes her `ownership`. When a player is renamed, changes role or character, or is deleted,
+    every open Princess sheet takes its title again.
 - `scripts/settings.mjs`: the world and client settings and the two settings menus (the import,
   the guide), registered in the order the settings window lists them, with the switches' redraws
   (`redrawSheets`, `redrawFeature`) and the `i18nInit` fill of the giving and piles hints. A world

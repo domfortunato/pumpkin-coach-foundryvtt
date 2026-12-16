@@ -1,4 +1,4 @@
-/* global foundry, game */
+/* global CONFIG, foundry, game */
 /**
  * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (docs/design.md,
  * Design decisions). Five pages (Virtues, Gifts, Purse, Story, Special) on a thumb rail, the Virtues
@@ -417,14 +417,18 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /**
-   * Her players' names, not "Princess", before her name in the title bar: "Ladle: Princess …". The
-   * players are those given Owner on her by name, as her star in the Actors tab names them
-   * (owned-star.mjs). With no such player, core's "Princess: …" stays (the user's ask and answer, 2026-12-10).
+   * "Princess: " and her players' names in the title bar, not her name, which heads the sheet just under it:
+   * "Princess: Ladle and Whisk"; with no player, "Princess: Game Master" (the user's ask and picks, 2026-12-16;
+   * it had been "Ladle: Princess …" since 2026-12-10). Her players are those who play her as her star in the
+   * Actors tab names them (owned-star.mjs): given Owner on her by name, or assigned her as their character.
    */
   get title () {
     const names = playerNamesOf(this.document)
-    if (!names.length) return super.title
-    return `${game.i18n.getListFormatter({ type: 'conjunction' }).format(names)}: ${this.document.name || this.document.id}`
+    const label = game.i18n.localize(CONFIG.Actor.typeLabels?.[this.document.type] ?? 'TYPES.Actor.character')
+    const who = names.length
+      ? game.i18n.getListFormatter({ type: 'conjunction' }).format(names)
+      : game.i18n.localize('PUMPKINCOACH.Sheet.TitleNoPlayer')
+    return `${label}: ${who}`
   }
 
   /**

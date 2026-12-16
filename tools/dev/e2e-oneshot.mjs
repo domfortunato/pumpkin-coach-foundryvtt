@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global CONFIG, Event, Hooks, document, foundry, game, ui */
+/* global CONFIG, CONST, Event, Hooks, document, foundry, game, ui */
 // dev:oneshot: the dashboard's CharGen page, One-Shot Character Mode and a unique party (the user's asks,
 // 2026-12-09; dashboard/chargen-page.mjs, chargen/create.mjs, chargen/party-taken.mjs). The probe works
 // in a Party folder of its own, the world's set aside while it runs. The CharGen page is on the rail and
@@ -390,24 +390,25 @@ try {
     return { who: rows.map(r => r.querySelector('.pc-own-who')?.textContent.trim() ?? null), gmOnly: !row(gmOnly)?.querySelector('.pc-own-star, .pc-own-who') }
   }, { ids: theirs.map(t => t?.id), gmOnly: partyIds[0] }, { timeout: 10000 }).catch(() => null)
   p.check(Boolean(gmStars?.gmOnly) && gmStars.who.every((w, i) => w === players[i].name), "the GM's Actors tab stars each player's Princess with the player's name, and not the GM's own", { ...gmStars, players: players.map(u => u.name) })
-  // Her sheet's title bar names her players in place of "Princess"; one no player owns keeps "Princess"
-  // (the user's ask and answer, 2026-12-10).
+  // Her sheet's title bar is "Princess: " and her players' names, not her name; with no player, "Princess: Game
+  // Master" (the user's ask and picks, 2026-12-16).
   // Compared in the page: a failing check prints no rolled name.
   const titles = await page.evaluate(async ({ mine, gmOnly, player }) => {
-    const titleIs = async (id, lead) => {
+    const label = game.i18n.localize('TYPES.Actor.character')
+    const titleIs = async (id, who) => {
       const a = game.actors.get(id)
       await a?.sheet?.render({ force: true })
       await globalThis.__pcUntil(() => a?.sheet?.rendered || null, 8000)
-      return Boolean(a) && a.sheet?.element?.querySelector('.window-title')?.textContent.trim() === `${lead}: ${a.name}`
+      return Boolean(a) && a.sheet?.element?.querySelector('.window-title')?.textContent.trim() === `${label}: ${who}`
     }
     const own = await titleIs(mine, player)
-    const gm = await titleIs(gmOnly, game.i18n.localize('TYPES.Actor.character'))
+    const gm = await titleIs(gmOnly, game.i18n.localize('PUMPKINCOACH.Sheet.TitleNoPlayer'))
     await game.actors.get(gmOnly)?.sheet?.close()
     await game.actors.get(mine)?.sheet?.close()
     return { own, gm }
   }, { mine: theirs[0]?.id, gmOnly: partyIds[0], player: players[0].name })
   p.check(titles.own && titles.gm,
-    "a player's Princess's sheet is titled with the player's name, one no player owns with Princess", titles)
+    "a player's Princess's sheet is titled Princess: and the player's name, one no player plays Princess: Game Master", titles)
   const before = await page.evaluate(async ({ id, user }) => {
     const a = game.actors.get(id)
     await a.sheet.render({ force: true })
@@ -424,9 +425,8 @@ try {
   await page.evaluate(({ id, was }) => game.actors.get(id)?.update({ ownership: was }, { diff: false, recursive: false }), { id: theirs[1]?.id, was: before })
   const back = await until(pages[0], (id) => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, theirs[1]?.id, { timeout: 10000 }).catch(() => null)
   const backTitle = await until(page, ({ id, want }) => {
-    const a = game.actors.get(id)
-    const t = a?.sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? ''
-    return (Boolean(a) && t === `${want}: ${a.name}`) || null
+    const t = game.actors.get(id)?.sheet?.element?.querySelector('.window-title')?.textContent.trim() ?? ''
+    return t === `${game.i18n.localize('TYPES.Actor.character')}: ${want}` || null
   }, { id: theirs[1]?.id, want: players[1].name }, { timeout: 10000 }).catch(() => null)
   await page.evaluate((id) => game.actors.get(id)?.sheet?.close(), theirs[1]?.id)
   p.check(Boolean(lent && back), "given Owner on another's Princess, the player's tab stars her at once, and unstars her when it is taken back", { lent: Boolean(lent), back: Boolean(back) })
@@ -446,7 +446,7 @@ try {
     const now = `${was} Renamed`
     try {
       await u.update({ name: now })
-      const titled = await globalThis.__pcUntil(() => (a.sheet.element?.querySelector('.window-title')?.textContent.trim() === `${now}: ${a.name}`) || null, 8000)
+      const titled = await globalThis.__pcUntil(() => (a.sheet.element?.querySelector('.window-title')?.textContent.trim() === `${game.i18n.localize('TYPES.Actor.character')}: ${now}`) || null, 8000)
       await globalThis.__pcSleep(300)
       return { titled: Boolean(titled), drawn: [...drawn] }
     } finally {
@@ -457,6 +457,46 @@ try {
     }
   }, { id: theirs[1]?.id, user: players[1].id })
   p.check(renamed.titled && !renamed.drawn.length, "her player renamed, her open sheet's title takes the new name, and neither it nor her Configure Ownership window is drawn again", renamed)
+  // Assigned a Princess as their character in User Configuration, a player plays her without Owner on her by name
+  // (the user's pick, 2026-12-16): her open sheet's title names them, and both Actors tabs star her; unassigned,
+  // all goes back. Observer by name first, as core offers only a Princess the player may see, and it alone counts
+  // for nothing.
+  const lentTo = players[1]
+  const assignWas = await page.evaluate(({ id, user }) => ({ ownership: foundry.utils.deepClone(game.actors.get(id).ownership), character: game.users.get(user).character?.id ?? null }), { id: partyIds[0], user: lentTo.id })
+  p.cleanup(() => page.evaluate(async ({ id, user, was }) => {
+    await game.users.get(user)?.update({ character: was.character })
+    await game.actors.get(id)?.update({ ownership: was.ownership }, { diff: false, recursive: false })
+  }, { id: partyIds[0], user: lentTo.id, was: assignWas }))
+  const assigned = await page.evaluate(async ({ id, user }) => {
+    const a = game.actors.get(id)
+    const u = game.users.get(user)
+    const label = game.i18n.localize('TYPES.Actor.character')
+    const titleNow = () => a.sheet.element?.querySelector('.window-title')?.textContent.trim() ?? ''
+    await a.sheet.render({ force: true })
+    await globalThis.__pcUntil(() => a.sheet.rendered || null, 8000)
+    await a.update({ ownership: { [user]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER } })
+    await globalThis.__pcSleep(300)
+    const observer = titleNow() === `${label}: ${game.i18n.localize('PUMPKINCOACH.Sheet.TitleNoPlayer')}`
+    await u.update({ character: id })
+    const titled = Boolean(await globalThis.__pcUntil(() => titleNow() === `${label}: ${u.name}` || null, 8000))
+    const gmStar = Boolean(await globalThis.__pcUntil(() => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-who`)?.textContent.trim() === u.name || null, 8000))
+    return { observer, titled, gmStar }
+  }, { id: partyIds[0], user: lentTo.id })
+  const theirStar = await until(pages[1], (id) => ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) ? true : null, partyIds[0], { timeout: 10000 }).catch(() => null)
+  p.check(assigned.observer && assigned.titled && assigned.gmStar && Boolean(theirStar),
+    'assigned a Princess as their character, a player is named in her title bar and starred beside her in both Actors tabs; Observer by name alone names no one', { ...assigned, theirStar: Boolean(theirStar) })
+  const unassigned = await page.evaluate(async ({ id, user }) => {
+    const a = game.actors.get(id)
+    await game.users.get(user).update({ character: null })
+    const want = `${game.i18n.localize('TYPES.Actor.character')}: ${game.i18n.localize('PUMPKINCOACH.Sheet.TitleNoPlayer')}`
+    const titled = Boolean(await globalThis.__pcUntil(() => a.sheet.element?.querySelector('.window-title')?.textContent.trim() === want || null, 8000))
+    const gmStar = Boolean(await globalThis.__pcUntil(() => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, 8000))
+    await a.sheet.close()
+    return { titled, gmStar }
+  }, { id: partyIds[0], user: lentTo.id })
+  const theirsGone = await until(pages[1], (id) => !ui.actors?.element?.querySelector(`li.directory-item.entry[data-entry-id="${id}"] .pc-own-star`) || null, partyIds[0], { timeout: 10000 }).catch(() => null)
+  p.check(unassigned.titled && unassigned.gmStar && Boolean(theirsGone), 'unassigned, her title bar says Princess: Game Master again and neither tab stars her', { ...unassigned, theirsGone: Boolean(theirsGone) })
+  await page.evaluate(({ id, was }) => game.actors.get(id)?.update({ ownership: was }, { diff: false, recursive: false }), { id: partyIds[0], was: assignWas.ownership })
   const everyone = await traitsOf(page, [...partyIds, ...theirs.map(t => t?.id)].filter(Boolean))
   p.check(theirs.every(Boolean) && TRAITS.every(key => allDiffer(everyone, key)),
     'pressed at the same moment, their two Princesses share no Gift, first name, fairy godmother, realm or portrait with each other or with the party', clashes(everyone))

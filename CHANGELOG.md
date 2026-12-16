@@ -19,6 +19,7 @@
 - A dialog's default button is filled with the theme's colour, as the Attack window's Normal is, in every dialog. Create a Princess's Roll and create is the default: Enter takes it.
 - Her Fairy Godmother has moved from the Story page to the top of the Gifts page, and "<her name>'s Gift:" stands over her Gift's name.
 - The Game Master's dashboard button is now a crown square at the top of the left toolbar, its name in its tooltip.
+- A Princess sheet's title bar names her players after "Princess:" (Princess: Ladle and Whisk), no longer her name, which heads the sheet; with no player, it says Princess: Game Master. A player assigned her as their character in User Configuration counts as hers there and on her star in the Actors tab, without Owner on her.
 - A Princess made at random gets one of Lydia Comer's portraits, never a picture from your own portrait folder. The die on the portrait rolls hers too, unless her portrait is one of yours: then it rolls another from the same folder.
 
 - A thing that gives a Gift Die and has Armor of its own (a crown of Armor 1, say) now gives the Gift Die: its own Armor no longer takes it away. Any other armor she wears still does.
