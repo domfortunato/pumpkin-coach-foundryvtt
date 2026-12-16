@@ -99,10 +99,15 @@ structure that would break on Foundry 15; the module repository is discontinued.
   the GM's own folder with her name and the licence; a gallery portrait sets its paired token, and
   the die rolls within the gallery; a Princess made at random gets one of these alone, never the GM's
   folder's (the user's ask, 2026-12-15). Non-commercial and share-alike: it is not under the MIT licence.
+- **The logo is Lydia Comer's too, and not under that licence** (2026-12-16): drawn for Pumpkin Coach and
+  given to the maintainer with sole permission to use and alter it as its logo and to ship it with the
+  system. It is under none of the licences here and no fork may take it. `assets/logo/` (what was done to the
+  drawing is in its `CREDITS.md`) and `docs/logo/`, the foundryvtt.com page's copy. A change to it starts from the
+  artist's drawing and changes as little as it can; nothing is drawn anew.
 - **The statement** (the maintainer's words, 2026-12-01), explicit in the README, `LICENSE.txt` and
   the welcome: no art or game text from Perils & Princesses is distributed with the system, other
   than the publisher's compatibility logo; Game Masters must provide their own purchased PDFs; the
-  only art included is Lydia Comer's.
+  only art included is Lydia Comer's, the portraits and the logo, and the icons above.
 - **The publisher's Creation Guide is followed always** (the maintainer's ruling, 2026-12-01;
   <https://perilsandprincesses.notion.site/>, the Perils & Princesses 3rd party license): the game's
   mechanics may be built on; its text and art may not be reused; its own logo is never used, only
@@ -162,7 +167,7 @@ Perils & Princesses is © Outrider Creative LLC. The system's MIT licence covers
   never recoloured or redrawn, and no other of the publisher's art comes with them.
 - **No AI-made art, ever** (the maintainer's ruling, 2026-12-01: a drawing made for the foot was
   AI art and was taken out of the repository and its history). A picture in the module is the
-  publisher's licensed logos above, a Font Awesome glyph from the set Foundry ships, or human-made
+  publisher's licensed logos above, Lydia Comer's logo for the system, a Font Awesome glyph from the set Foundry ships, or human-made
   art under a licence that allows it, credited where it shows.
 - **A check enforces it** (2026-11-30, after book text had to be scrubbed from the public history):
   `tools/dev/book-check.py` compares what a commit or push adds with the maintainer's PDFs in

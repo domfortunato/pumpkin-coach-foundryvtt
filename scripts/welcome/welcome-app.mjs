@@ -2,15 +2,15 @@
 /**
  * The welcome: a window the Game Master sees at each login, on ready, while the box in its foot
  * ("Show each time a Game Master loads the world", `welcome-on-start`, on by default; Air Bladder's
- * way) stays ticked, and anyone opens from the pumpkin in the sheet's foot. The publisher's Perils & Princesses Compatible logo
- * heads it, large, over the system's notice; then that the books must be the user's own, bought,
+ * way) stays ticked, and anyone opens from the coach in the sheet's foot. The system's logo and, beside
+ * it, the publisher's Perils & Princesses Compatible logo head it, over the system's notice; then that the books must be the user's own, bought,
  * with where to buy them; what Pumpkin Coach does, and the
  * three things to do first, each with where it stands in this world; it opens the guide and the
  * import. Closing it writes nothing. The probes ask `welcomeDue()` and close it, so a window nobody
  * asked for never sits over what a probe clicks.
  */
 import { ART_URL } from '../portraits/gallery.mjs'
-import { SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
+import { LOGO, SYSTEM_ID, SYSTEM_PATH, SETTINGS, mayWriteWorld } from '../constants.mjs'
 import { UserThemed } from '../sheet/theme.mjs'
 import { TABLES } from '../chargen/rules.mjs'
 import { SOURCES } from '../rulebook/catalogue.mjs'
@@ -46,7 +46,7 @@ export const welcomeDue = () => mayWriteWorld() && game.settings.get(SYSTEM_ID, 
 export class WelcomeApp extends UserThemed(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = {
     id: WELCOME_ID,
-    // Always light: the full-colour logo is the publisher's file for light grounds.
+    // Always light: the publisher's logo is the file for light grounds, and the system's has black lettering.
     classes: ['pumpkin-coach', 'pc-welcome', 'themed', 'theme-light'],
     window: { title: 'PUMPKINCOACH.Welcome.Title', icon: 'fa-solid fa-wand-magic-sparkles', resizable: true },
     position: { width: 560 },
@@ -85,7 +85,8 @@ export class WelcomeApp extends UserThemed(HandlebarsApplicationMixin(Applicatio
     return {
       version: version(),
       books: BOOKS.map(b => ({ ...b, need: game.i18n.localize(b.need), buy: game.i18n.localize(b.buy) })),
-      logo: `${SYSTEM_PATH}/assets/compatible/pp-compatible-full-light.svg`,
+      logo: LOGO.full,
+      compatible: `${SYSTEM_PATH}/assets/compatible/pp-compatible-full-light.svg`,
       artUrl: ART_URL,
       isGM: game.user.isGM,
       // The box writes a world setting, so only a GM who may write one sees it.

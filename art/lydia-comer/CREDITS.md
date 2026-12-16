@@ -6,7 +6,8 @@ Every drawing here is by **[Lydia Comer](https://linktr.ee/lydiadidmyink)**, lic
 <https://domfortunato.itch.io/lydia-comer>. No AI was used to create this artwork. The artist's
 own terms are in `license.txt` beside this file.
 
-It is the only art that comes with Pumpkin Coach, and the portrait picker's default gallery.
+They are the portrait picker's default gallery. The Pumpkin Coach logo is Lydia Comer's too, but not
+under this licence: see `assets/logo/CREDITS.md`.
 
 ## Shape
 

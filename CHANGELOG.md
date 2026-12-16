@@ -15,6 +15,7 @@
 
 **Changes**
 
+- Pumpkin Coach has a logo, drawn by Lydia Comer. It heads the welcome, beside the publisher's Compatible logo, and the README, and the coach is the button at the foot of the Princess sheet that opens the welcome, in place of the pumpkin. It is used with Lydia Comer's permission, for Pumpkin Coach alone, and is not under the portraits' licence.
 - Every window the system opens wears a theme, as the Attack window does: Create a Princess, the import, the guide, the settings windows, a shown table, the Game Master's Undo confirm and a portrait shown to all wear it whole; the Princess sheet, the dashboard and the welcome wear its title bar and frame. A window about a character wears that character's theme, any other the Game Master's dashboard theme (pink for players), and changes with it. The creation wand on the sheet's title bar lights up white.
 - A dialog's default button is filled with the theme's colour, as the Attack window's Normal is, in every dialog. Create a Princess's Roll and create is the default: Enter takes it.
 - Her Fairy Godmother has moved from the Story page to the top of the Gifts page, and "<her name>'s Gift:" stands over her Gift's name.

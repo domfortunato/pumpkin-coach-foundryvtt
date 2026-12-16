@@ -605,24 +605,24 @@ try {
     await sheet.locator(`nav [data-tab="${tab}"]`).first().click()
     const ok = await until(page, (tab) => document.querySelector(`.pc-sheet .pc-tab-${tab}`)?.classList.contains('active'), tab, { timeout: 5000 })
     if (ok) opened.push(tab)
-    // The foot on every page: the Theme select, the system's notice, and the pumpkin,
-    // in one row no taller than the pumpkin's.
+    // The foot on every page: the Theme select, the system's notice, and the logo,
+    // in one row no taller than the logo's.
     const foot = await page.evaluate(() => {
       const f = document.querySelector('.pc-sheet .window-content > .pc-foot')
       const sel = f?.querySelector('select[name="system.princessTheme.value"]')
-      const pumpkin = f?.querySelector('i.fa-pumpkin.pc-foot-pumpkin')
-      const letters = f?.querySelector('.pc-foot-letters')?.textContent.trim() === 'PC'
+      const logo = f?.querySelector('[data-action="openWelcome"] img.pc-foot-logo')
       const notice = f?.querySelector('.pc-notice')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Notice')
-      const shown = i => Boolean(i && Math.round(i.getBoundingClientRect().height) === 40 && i.getBoundingClientRect().width > 0)
+      const box = logo?.getBoundingClientRect()
+      const drawn = Boolean(logo?.complete && logo.naturalWidth > 0 && Math.round(box.width) === 56 && Math.round(box.height) === 56)
       const field = f?.querySelector('.pc-theme-field')?.getBoundingClientRect()
       const words = f?.querySelector('.pc-notice')?.getBoundingClientRect()
       const clear = Boolean(field && words) && sel.getBoundingClientRect().right <= words.left + 1 && field.right <= words.left + 1
-      return Boolean(f && sel && sel.offsetWidth > 0 && notice && shown(pumpkin) && letters) && clear && f.getBoundingClientRect().height <= 56
+      return Boolean(f && sel && sel.offsetWidth > 0 && notice && drawn) && clear && f.getBoundingClientRect().height <= 72
     })
     if (foot) feet.push(tab)
   }
   p.check(opened.length === TABS.length, 'every page opens from the tab bar', opened)
-  p.check(feet.length === TABS.length, "every page has the foot: the Theme select clear of the system's notice, and the 40px pumpkin with PC on it", feet)
+  p.check(feet.length === TABS.length, "every page has the foot: the Theme select clear of the system's notice, and the system's logo, drawn at 56px", feet)
   // The head (portrait, name, Pronouns, Level) is the Virtues page's: gone while another is open.
   const headShown = () => page.evaluate(() => {
     const head = document.querySelector('.pc-sheet .window-content > .pc-head')
@@ -1417,19 +1417,6 @@ try {
     return { want, shown: document.querySelector('.pc-sheet')?.dataset.theme, saved: game.actors.get(id).system.princessTheme?.value }
   }, id)
   p.check(theme.shown === theme.want && theme.saved === theme.want, 'the theme select restyles the sheet and saves on her', theme)
-  // The foot's pumpkin wears the theme's accent.
-  const pumpkin = await until(page, () => {
-    const i = document.querySelector('.pc-sheet .pc-foot .pc-foot-pumpkin')
-    if (!i) return null
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--pc-accent)'
-    i.parentElement.append(probe)
-    const accent = getComputedStyle(probe).color
-    probe.remove()
-    const color = getComputedStyle(i).color
-    return color === accent ? { color } : null
-  }, null, { timeout: 5000 })
-  p.check(Boolean(pumpkin), "the foot's pumpkin wears the theme's accent", pumpkin)
   // Goth, the one dark theme, last in the select (the user's ask and pick of a live trial, 2026-12-08):
   // light ink on black paper, and what the sheet opens wears it with core's dark scheme: a Virtue test's
   // dialog opened from her sheet, read as drawn (Foundry review #9: the classes a function returns had
@@ -1496,16 +1483,20 @@ try {
     'Goth is the last theme: light ink on the veiled black paper', goth)
   p.check(goth.dialog?.dark && goth.dialog.goth && lightOnDark(goth.dialog) && lightOnDark(goth.card),
     "Goth's Virtue test dialog is drawn in the dark scheme of core, light ink on a dark ground, and so is the card it posts", { dialog: goth.dialog, card: goth.card })
-  // The foot's pumpkin opens the system's welcome.
+  // The foot's logo opens the system's welcome.
   await sheet.locator('.pc-foot button[data-action="openWelcome"]').first().click()
-  // It is headed by the publisher's Compatible logo, loaded, over the system's notice, and says where to buy the books.
+  // It is headed by the system's logo and, beside it, the publisher's Compatible logo, both loaded, over the system's notice, and says where to buy the books.
   const welcomed = await until(page, () => {
     const w = foundry.applications.instances.get('pumpkin-coach-welcome')
     if (!w?.rendered) return null
     const logo = w.element.querySelector('.pc-welcome-head img.pc-welcome-logo')
-    if (!logo?.complete || !(logo.naturalWidth > 0)) return null
+    const compatible = w.element.querySelector('.pc-welcome-head img.pc-welcome-compatible')
+    if (![logo, compatible].every(i => i?.complete && i.naturalWidth > 0)) return null
+    const [own, theirs] = [logo, compatible].map(i => i.getBoundingClientRect())
     return {
-      logoWidth: Math.round(logo.getBoundingClientRect().width),
+      logoHeight: Math.round(own.height),
+      compatibleWidth: Math.round(theirs.width),
+      beside: own.right <= theirs.left && theirs.top > own.top && theirs.bottom < own.bottom,
       notice: w.element.querySelector('.pc-welcome-notice')?.textContent.trim() === game.i18n.localize('PUMPKINCOACH.Sheet.Notice'),
       buy: [...w.element.querySelectorAll('.pc-required a.pc-buy')].filter(a => a.href.startsWith('https://')).length,
       ownLinks: new Set([...w.element.querySelectorAll('.pc-required a.pc-buy')].map(a => a.href)).size,
@@ -1560,8 +1551,8 @@ try {
   const setMark = await firstMark('pc-done')
   p.check(clearedMark && setMark, "the open welcome's first mark follows the core book's path: cleared, it says not yet; set, it says done", { clearedMark, setMark })
   await page.evaluate(() => foundry.applications.instances.get('pumpkin-coach-welcome')?.close())
-  p.check(Boolean(welcomed) && welcomed.logoWidth >= 200 && welcomed.notice && welcomed.buy === 3 && welcomed.ownLinks === 3 && welcomed.scrolls,
-    "a click on the foot's pumpkin opens the welcome: the Compatible logo large at its head, the notice, each book's own buy link, and a body that scrolls", welcomed)
+  p.check(Boolean(welcomed) && welcomed.logoHeight === 210 && welcomed.compatibleWidth === 190 && welcomed.beside && welcomed.notice && welcomed.buy === 3 && welcomed.ownLinks === 3 && welcomed.scrolls,
+    "a click on the foot's logo opens the welcome: the system's logo at its head with the Compatible logo beside it, the notice, each book's own buy link, and a body that scrolls", welcomed)
   p.check(Boolean(welcomed) && welcomed.onStart && welcomed.due,
     "the welcome opens at each GM's login by default: its foot has the box, ticked, for the GM", welcomed)
 

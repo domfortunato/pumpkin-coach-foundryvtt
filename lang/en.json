@@ -308,10 +308,11 @@
     "Welcome": {
       "Title": "Welcome to Pumpkin Coach™",
       "Intro": "Pumpkin Coach is a game system for playing with the Perils & Princesses books: it rolls up Princesses the rulebook's way, from the tables in your own copy, and gives each a sheet, a marketplace and a Game Master a dashboard.",
+      "LogoAlt": "Pumpkin Coach",
       "CompatibleAlt": "Perils & Princesses Compatible",
       "Required": "Game Masters must provide their own purchased PDFs of the Perils & Princesses books to make this system work.",
       "RequiredText": "No art or game text from Perils & Princesses is distributed with Pumpkin Coach: no rules text, no tables, no pictures, other than the publisher's compatibility logo above, used under its third-party licence. It reads the PDFs that the Game Master bought, in the Game Master's browser, and writes what it reads only into this world. Without the Game Master's own copies it has nothing to roll on.",
-      "ArtCredit": "The only art included is by Lydia Comer, under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (CC BY-NC-SA 4.0), and the icons from game-icons.net, human-made, that the characters built from the books' stat blocks and the Item Pile wear and the portrait picker offers, under the Creative Commons Attribution 3.0 licence (CC BY 3.0). No AI was used to make any of it.",
+      "ArtCredit": "The only art included is by Lydia Comer: the portraits, under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence (CC BY-NC-SA 4.0), and the Pumpkin Coach logo, used with permission, which is for Pumpkin Coach alone; and the icons from game-icons.net, human-made, that the characters built from the books' stat blocks and the Item Pile wear and the portrait picker offers, under the Creative Commons Attribution 3.0 licence (CC BY 3.0). No AI was used to make any of it.",
       "ArtLink": "Lydia Comer's work",
       "RequiredTag": "required",
       "OptionalTag": "optional",
@@ -332,7 +333,7 @@
       "Guide": "Read the guide",
       "Import": "Tables from your rulebook",
       "Close": "Got it",
-      "Again": "Welcome & credits, at the top of the Settings tab, brings this window back, as does the pumpkin at the foot of a Princess's sheet.",
+      "Again": "Welcome & credits, at the top of the Settings tab, brings this window back, as does the coach at the foot of a Princess's sheet.",
       "Sidebar": "Welcome & credits",
       "ShowOnStart": "Show each time a Game Master loads the world"
     },

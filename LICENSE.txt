@@ -10,6 +10,8 @@ THIS DISTRIBUTION IS NOT UNDER A SINGLE LICENCE. What ships under which:
      logos                 the Perils & Princesses 3rd party
                            license; NOT under any licence above
   5. The icons             CC BY 3.0, game-icons.net artists        (section E)
+  6. The Pumpkin Coach     drawn by Lydia Comer, used with          (section F)
+     logo                  permission; NOT under any licence above
 
 THE NAME. "Pumpkin Coach" is a trademark of Dominic Bosco. None of the licences here grants any
 right to the name: a fork or a derived work may say what it is derived from, but must carry a
@@ -20,7 +22,7 @@ Coach: no rules text, no tables, no pictures, no PDF. The one exception is the p
 "Perils & Princesses Compatible" logo (section D). Game Masters must provide their own purchased
 PDFs of the books to make the system work: it reads them in the Game Master's own browser and
 writes what it reads only into the Game Master's own world. The only art included is Lydia
-Comer's (section B) and the game-icons.net icons the books' characters and the Item Pile are
+Comer's (the portraits, section B, and the logo, section F) and the game-icons.net icons the books' characters and the Item Pile are
 given and the portrait picker offers (section E).
 
 Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider
@@ -119,6 +121,17 @@ figure recoloured): art/game-icons/CREDITS.md. The project's own licence file:
 art/game-icons/LICENSE.txt.
 
 
+F. The Pumpkin Coach logo - drawn by Lydia Comer, used with permission
+----------------------------------------------------------------------
+
+    assets/logo/ and docs/logo/
+
+The Pumpkin Coach logo: drawn by Lydia Comer (https://linktr.ee/lydiadidmyink), used with
+permission. The permission is for Pumpkin Coach alone: the logo is under none of the licences above
+and may not be reused. A fork or a derived work needs a logo of its own, as it needs a name of its
+own. What was done to the drawing: assets/logo/CREDITS.md.
+
+
 The screenshots
 ---------------
 
@@ -126,4 +139,5 @@ The screenshots
 
 Pictures of the system at work, for its pages. They are not under the MIT licence: each shows
 what it shows under that thing's own terms. Lydia Comer's portraits in them stay under section B
-(CC BY-NC-SA 4.0), and the compatibility logo under section D. They are not in a release.
+(CC BY-NC-SA 4.0), the compatibility logo under section D and Pumpkin
+Coach's own logo under section F. They are not in a release.

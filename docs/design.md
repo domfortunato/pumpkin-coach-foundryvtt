@@ -483,12 +483,13 @@ change and the content policy, which every note here assumes ("see Content polic
   two sources, below); her Pluck follows her Level on its line while the world plays with it (Pluck Points, below);
   **a foot on every page**
   (`footer.hbs`, a part after the pages; the user's ask, 2026-12-01) with the Theme select, **the
-  module's notice** (the user's words, 11px so the foot stays one 40px row; it matches the books'
-  own notice wording, so its matches are in `book-check.allow` with the user's say-so, 2026-12-01),
-  and a Font Awesome pumpkin (`fa-pumpkin`) at 40px in the theme's accent with "PC" reversed out of
-  it in the paper's colour (typeset letters over the glyph, not a drawing), in place of the
-  publisher's Compatible logo, which did not read at that size and now heads the welcome (the
-  user's asks, 2026-12-01), a button that opens the
+  module's notice** (the user's words, 11px so the foot stays one row no taller than the logo; it matches
+  the books' own notice wording, so its matches are in `book-check.allow` with the user's say-so, 2026-12-01),
+  and **the system's logo** (the user's pick of a mock-up, 2026-12-16, over the drawing as it is and a 40px one),
+  the coach alone at 56px, `assets/logo/coach-small.svg`: its lines are thicker, every one by the same amount,
+  since the drawing's own turn faint below about 64px, and it keeps its black and white in every theme. The foot is
+  16px taller for it. It took the place of a Font Awesome pumpkin with "PC" on it, which had taken the
+  publisher's Compatible logo's. It is a button that opens the
   module's welcome for anyone (`openWelcome`, `data-always-live`; the user's ask, 2026-12-01); **the Gifts page** (the user's
   asks, 2026-12-01): **her Fairy Godmother heads it** (the user's ask, 2026-12-15: moved from the Story
   page, drawn as there, a ruled block with its toggled editor, the user's pick of a mock-up, A, over a card
@@ -1088,10 +1089,9 @@ change and the content policy, which every note here assumes ("see Content polic
   windows were themed whole (Every window in a theme, below), where they take `--pc-warn`. The sheet
   probe opens her Virtue test's dialog while Goth is picked and reads it as drawn (`theme-dark`,
   `pc-theme-goth`, light ink on a dark ground), then the card it posts (Foundry review #9: it had
-  read what `dialogClasses()` returns). In Goth the foot's pumpkin and a dice count's dice are drawn in the silver
+  read what `dialogClasses()` returns). In Goth a dice count's dice are drawn in the silver
   edge, the gray accent being too dim on the black. Left as they are: the pink theme's ink on its
-  accent (title bars, the rail, filled buttons) at 4.46:1, a hair under 4.5, and the foot's pumpkin,
-  a mark, in each light theme's accent. In the foot the Theme
+  accent (title bars, the rail, filled buttons) at 4.46:1, a hair under 4.5. In the foot the Theme
   select keeps its whole width (it ran under the notice, which now wraps to three lines). A themed
   dialog's checkbox is the sheet's own (a square in the accent, an ink tick), not core's: core's box
   in the light scheme draws its tick layer over its box layer, which showed as two ticks in the Rest
@@ -1682,10 +1682,12 @@ change and the content policy, which every note here assumes ("see Content polic
   Master loads the world", stays ticked (the `welcome-on-start` world setting, on by default; Air
   Bladder's way, the maintainer's ask, 2026-12-01; it replaced once per version). Only a GM who may
   write settings gets the box and the window by itself; the probes ask `welcomeDue()` and close it.
-  Anyone opens it from the sheet's
-  pumpkin, or from the Settings tab (below). Since 2026-12-01 (the user's asks) it is headed by the publisher's full-colour
-  Compatible logo, large (the window is always `theme-light`, the file being the one for light
-  grounds), with the module's notice (`Sheet.Notice`, the foot's) under it; then a box saying the
+  Anyone opens it from the logo at
+  the sheet's foot, or from the Settings tab (below). Since 2026-12-01 (the user's asks) it was headed by the publisher's full-colour
+  Compatible logo alone; since 2026-12-16 (the user's pick of a mock-up) **the system's own logo heads it, with the
+  publisher's beside it**, smaller and unaltered (the window is always `theme-light`: the publisher's file is the
+  one for light grounds, and the system's has black lettering). A window too narrow for both puts one under the
+  other. The module's notice (`Sheet.Notice`, the foot's) is under them; then a box saying the
   books must be the Game Master's own purchased copies, each with a buy link (the publisher's itch.io
   pages, opening in a new tab): the Core Rulebook, required (eight Gifts); The Princess and the
   Dragon, a separate adventure (two Gifts); The Secret of the Night Market, the adventure the Bog
@@ -1714,7 +1716,7 @@ change and the content policy, which every note here assumes ("see Content polic
   Build, from that world's own PDFs).
 - **The Settings tab's buttons** (the user's ask and picks, 2026-12-15; `welcome/settings-tab.mjs`):
   under core's game details in Foundry's Settings sidebar, a section headed by the system's title holds
-  **Welcome & credits** (with the pumpkin from the sheet's foot), **Open the guide** and **Rulebook**,
+  **Welcome & credits** (with a Font Awesome pumpkin), **Open the guide** and **Rulebook**,
   for anyone. It is Base Knavery's section ported whole (its place, its divider, core's own buttons
   and a 4px gap), but for its dashboard button: the crown atop the toolbar is the dashboard's only door
   (the user's ruling the same day). Rulebook opens the Rulebook compendium. While the user may not read
@@ -1906,7 +1908,8 @@ change and the content policy, which every note here assumes ("see Content polic
 
 - `system.json`: the manifest (types and their HTML fields); `scripts/data/models.mjs`: the data
   models; `scripts/documents.mjs`: the Actor and Item classes; `fonts/`, `art/lydia-comer/`,
-  `assets/compatible/`: the faces, the portraits, the publisher's compatibility logos.
+  `assets/logo/`, `assets/compatible/`: the faces, the portraits, the system's logo, the publisher's
+  compatibility logos; `docs/logo/`: the logo for the foundryvtt.com page, whose ground is dark.
 - `scripts/main.mjs`: entry; the documents, models and sheets; at `init`, the settings
   (`settings.mjs`) and then each feature's hooks and queries (the tab marks first, before the hooks
   that ask which tab made a change); at `ready`, the one-time upgrades and `game.pumpkinCoach`; the
@@ -1999,7 +2002,7 @@ change and the content policy, which every note here assumes ("see Content polic
 - `scripts/sheet/`: the Princess sheet, and the NPC's, an item's and the pile's.
   `princess-sheet.mjs`: the `ActorSheetV2` class (parts: the rails (`tab-rail.mjs`: the pages and
   the dice, their side and placing), head, Virtues, Gifts, Purse, Story, Special, and the foot (the
-  Theme, the notice and the pumpkin); `templates/sheet/*.hbs`); `npc-sheet.mjs`, `item-sheet.mjs`
+  Theme, the notice and the logo); `templates/sheet/*.hbs`); `npc-sheet.mjs`, `item-sheet.mjs`
   and `pile-sheet.mjs`: the NPC's, an item's and the pile's (`templates/npc-sheet.hbs`,
   `item-sheet.hbs`, `pile-sheet.hbs`); `plain-sheet.mjs`: the frame those three share
   (`PlainSheetMixin`, over `HandlebarsApplicationMixin(…SheetV2)`: the themed window's options, the
@@ -3598,7 +3601,7 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   GM's Undo confirm in the GM's; the Show to all picture in the shown character's, or the viewer's
   when the picture has no character here. **The title bar and frame only**: the Princess sheet (her
   theme, by its `data-theme`), the dashboard and the welcome (the user's theme), whose contents keep
-  their own look; the welcome stays light inside, for the publisher's logo, so it is a root of the
+  their own look; the welcome stays light inside, for the two logos, so it is a root of the
   theme's colours without `pc-themed` and keeps core's light scheme. The creation wand's "on" mark
   on her sheet's bar became the paper's light with a bright glow, since core's warm gold did not read
   on the accent. Core's own windows stay core's (Configure Settings, the sidebars, the journal the

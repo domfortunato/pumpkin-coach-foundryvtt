@@ -1,6 +1,9 @@
 /* global game */
 export const SYSTEM_ID = 'pumpkin-coach'
 export const SYSTEM_PATH = `systems/${SYSTEM_ID}`
+
+/** The system's logo, drawn by Lydia Comer (assets/logo/CREDITS.md): with its name, and the coach alone for small sizes. */
+export const LOGO = { full: `${SYSTEM_PATH}/assets/logo/logo.svg`, small: `${SYSTEM_PATH}/assets/logo/coach-small.svg` }
 /** The scope of the system's document flags. */
 export const FLAG_SCOPE = SYSTEM_ID
 /** Where a PDF chosen from the GM's computer is uploaded: a folder at the user data root. */

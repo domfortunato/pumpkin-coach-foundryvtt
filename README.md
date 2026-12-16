@@ -1,4 +1,4 @@
-<h1 align="center"><img src="art/lydia-comer/readme/Femme09.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"> Pumpkin Coach™ <img src="art/lydia-comer/readme/Nb01.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"></h1>
+<h1 align="center"><img src="assets/logo/coach.svg" alt="The Pumpkin Coach logo, drawn by Lydia Comer" height="170"><br><img src="art/lydia-comer/readme/Femme09.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"> Pumpkin Coach™ <img src="art/lydia-comer/readme/Nb01.webp" alt="A portrait drawn by Lydia Comer" height="100" align="middle"></h1>
 <p align="center"><strong>For use with the Perils &amp; Princesses RPG in Foundry VTT</strong></p>
 
 <p align="center"><em>Pumpkin Coach is an independent production by Dom Bosco and is not affiliated with Outrider Creative LLC. Perils &amp; Princesses is copyright Outrider Creative LLC.</em></p>
@@ -19,9 +19,10 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
   knows only *where* the tables are in the books. It reads them in the Game Master's browser, from
   the Game Master's own copy, and writes what it reads only into the Game Master's world. Without
   the books it cannot build Princesses.
-- **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**, under
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): thirty-six character
-  portraits with their tokens, the portrait picker's default gallery. Lydia made them with her own brain.
+- **The only art included is by [Lydia Comer](https://linktr.ee/lydiadidmyink)**: thirty-six character
+  portraits with their tokens, the portrait picker's default gallery, under
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), and the Pumpkin Coach logo,
+  used with permission, which is for Pumpkin Coach alone. Lydia made them with her own brain.
   The characters the import builds from the books' stat blocks, and the Item Pile, wear icons from
   [game-icons.net](https://game-icons.net), human-made, under
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), and the portrait picker offers 2011 more
@@ -104,6 +105,9 @@ This distribution is not under a single licence; `LICENSE.txt` has the whole of 
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recoloured; each one's artist and source
   in `art/game-icons/CREDITS.md`.
 - **Fonts:** SIL Open Font License 1.1, each with its licence in `fonts/`.
+- **The Pumpkin Coach logo:** drawn by [Lydia Comer](https://linktr.ee/lydiadidmyink), used with
+  permission. The permission is for Pumpkin Coach alone: the logo is under none of the licences above
+  and may not be reused.
 - **The Perils & Princesses Compatible logo:** © Outrider Creative LLC, used unaltered under the
   Perils & Princesses 3rd party license; not covered by any licence above.
 - **The name:** Pumpkin Coach™ is a trademark of Dominic Bosco. The licences above cover the code,

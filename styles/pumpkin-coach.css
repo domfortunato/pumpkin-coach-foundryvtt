@@ -153,10 +153,13 @@
 .pc-welcome p { margin: 0; }
 .pc-welcome .pc-lead { font-size: var(--font-size-15); font-weight: bold; }
 .pc-welcome h3 { margin: 4px 0 0; font-size: var(--font-size-15); border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
-/* The publisher's Compatible logo heads the welcome, large, over the system's notice (the user's ask,
-   2026-12-01); then the box saying the books must be bought, with where. */
+/* The system's logo heads the welcome, the publisher's Compatible logo beside it and smaller, over the
+   system's notice (the user's pick of a mock-up, 2026-12-16); a narrow window puts one under the other. Then the box saying the books must be bought, with where. */
 .pc-welcome .pc-welcome-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border-light-1, rgba(128, 128, 128, 0.35)); }
-.pc-welcome .pc-welcome-logo { display: block; width: 300px; max-width: 80%; height: auto; border: none; }
+.pc-welcome .pc-welcome-logos { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 24px; }
+.pc-welcome .pc-welcome-logo, .pc-welcome .pc-welcome-compatible { display: block; flex: 0 0 auto; border: none; }
+.pc-welcome .pc-welcome-logo { width: auto; height: 210px; }
+.pc-welcome .pc-welcome-compatible { width: 190px; height: auto; }
 .pc-welcome .pc-welcome-notice { max-width: 46em; font-size: var(--font-size-12); line-height: 1.35; text-align: center; color: var(--color-text-secondary); }
 .pc-welcome .pc-required { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border: 2px solid #b0405c; border-radius: 6px; background: rgba(176, 64, 92, 0.08); }
 .pc-welcome .pc-required h2 { margin: 0; border: none; font-size: var(--font-size-18); font-weight: bold; color: #8a2a44; }

@@ -3,7 +3,7 @@
  * The Princess sheet: the ApplicationV2 sheet of the system's `character` actors (docs/design.md,
  * Design decisions). Five pages (Virtues, Gifts, Purse, Story, Special) on a thumb rail, the Virtues
  * page under a head with the portrait, name, level and pronouns, and every page over a foot with the
- * theme, the system's notice and a pumpkin; her dice on a rail of their own. It writes the
+ * theme, the system's notice and its logo; her dice on a rail of their own. It writes the
  * system's own fields (system-fields.mjs) through the form, and shows a Gift's text from the GM's
  * tables (gift-view.mjs), never from the system itself. Its tooltips (tooltips.mjs) and its pop-out
  * into a browser window of its own (popout.mjs, on core's detach) are each user's own preference;
@@ -11,7 +11,7 @@
  * Its creation mode (chargen-mode.mjs) adds a Creation page where each step of the rulebook's
  * character creation is rolled again, picked by hand or taken away.
  */
-import { FLAG_SCOPE, SYSTEM_PATH } from '../constants.mjs'
+import { FLAG_SCOPE, LOGO, SYSTEM_PATH } from '../constants.mjs'
 import { bySortThenName } from '../chargen/order.mjs'
 import { canHaveUses, usesOf } from './uses-rules.mjs'
 import { plainText, worldServices } from '../rulebook/world-rows.mjs'
@@ -176,7 +176,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     gifts: { template: `${T}/gifts.hbs`, scrollable: [''] },
     purse: { template: `${T}/purse.hbs`, scrollable: [''] },
     special: { template: `${T}/special.hbs`, scrollable: [''] },
-    // The foot of every page: the theme, the notice and the pumpkin, outside the pages.
+    // The foot of every page: the theme, the notice and the logo, outside the pages.
     footer: { template: `${T}/footer.hbs` }
   }
 
@@ -323,6 +323,7 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       // Drop, beside Give (piles/pile.mjs): an owner's, in the world; the tip names the pile as it stands.
       canDrop: pilesEnabled() && actor.isOwner && !actor.pack,
       pileName: pileName(),
+      logo: LOGO.small,
       tabs: this._prepareTabs('primary'),
       theme,
       themeOptions: THEMES.map(value => ({ value, label: L(`PUMPKINCOACH.Sheet.Themes.${value}`), selected: value === theme })),

@@ -1,10 +1,13 @@
 {{!-- The welcome window (scripts/welcome/welcome-app.mjs): seen by the Game Master once per version, and
-      opened by the pumpkin in the sheet's foot. The publisher's Perils & Princesses Compatible logo at
-      its head, large (the user's ask, 2026-12-01), the system's notice under it, then what matters
+      opened by the coach in the sheet's foot. At its head the system's logo, and beside it the publisher's
+      Perils & Princesses Compatible logo, unaltered (the user's pick of a mock-up, 2026-12-16), the system's notice under them, then what matters
       most: the books are the user's own, bought, with where to buy them. --}}
 <div class="pc-body">
   <header class="pc-welcome-head">
-    <img class="pc-welcome-logo" src="{{logo}}" alt="{{localize 'PUMPKINCOACH.Welcome.CompatibleAlt'}}">
+    <div class="pc-welcome-logos">
+      <img class="pc-welcome-logo" src="{{logo}}" alt="{{localize 'PUMPKINCOACH.Welcome.LogoAlt'}}">
+      <img class="pc-welcome-compatible" src="{{compatible}}" alt="{{localize 'PUMPKINCOACH.Welcome.CompatibleAlt'}}">
+    </div>
     <p class="pc-welcome-notice">{{localize "PUMPKINCOACH.Sheet.Notice"}}</p>
   </header>
   <section class="pc-required">

@@ -89,9 +89,8 @@
   /* Core's scrollbars in a gray of the frames, not its dark scheme's crimson, which clashed on the black paper. */
   --color-scrollbar: #7d7982;
 }
-/* What the light themes draw in the accent on the paper (the foot's pumpkin, the dice of a dice count)
-   is drawn in Goth's silver edge: its gray accent was too dim on the black. */
-.pc-sheet[data-theme="goth"] .pc-foot-pumpkin, .pc-theme-goth .pc-pick-die { color: var(--pc-edge); }
+/* What the light themes draw in the accent on the paper (the dice of a dice count) is drawn in Goth's silver edge: its gray accent was too dim on the black. */
+.pc-theme-goth .pc-pick-die { color: var(--pc-edge); }
 /* The game-icons (art/game-icons/, its gallery and the characters' icons) are drawn in the light themes' ink, which
    hardly shows on Goth's black: there each sits on a tile of the light themes' parchment, in the picker, as a
    portrait and on a card (the user's pick of mock-ups, 2026-12-14). The files stay as they are, so a token is too. */
@@ -345,24 +344,18 @@
 .pc-sheet .pc-gift-pick-field { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .pc-sheet .pc-gift-pick-field .pc-gift-name { flex: 1 1 auto; width: 220px; min-width: 0; cursor: pointer; }
 
-/* The foot of every page (footer.hbs): the Theme select, as wide as its longest name, and a Font
-   Awesome pumpkin at 40px in the theme's accent (the user's ask, 2026-12-01: the publisher's logo
-   did not read at that size). */
+/* The foot of every page (footer.hbs): the Theme select, as wide as its longest name, the notice, and the
+   system's logo, the coach at 56px (the user's pick of a mock-up, 2026-12-16), black and white in every theme. */
 .pc-sheet .pc-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; }
-.pc-sheet .pc-foot-mark { position: relative; display: block; }
-.pc-sheet .pc-foot-pumpkin { display: block; font-size: 40px; line-height: 40px; color: var(--pc-accent); }
-/* "PC" reversed out of the pumpkin, in the paper's colour, centred on the pumpkin's body below its
-   stem: measured from the drawn shapes (2026-12-01), the body's middle is 23px down the 40px mark and
-   the letters' ink sits 3px above their box's middle, so the box's middle goes at 26px. */
-.pc-sheet .pc-foot-letters { position: absolute; left: 0; right: 0; top: 26px; transform: translateY(-50%); font-family: var(--pc-display); font-size: 22px; font-weight: 700; line-height: 1; letter-spacing: 0; text-align: center; color: var(--pc-paper-color); opacity: 0.85; pointer-events: none; }
-/* The system's notice between the Theme and the logo, small enough to keep the foot one 40px row
-   (the user's ask, 2026-12-01). */
+.pc-sheet .pc-foot-logo { display: block; width: 56px; height: 56px; border: none; }
+/* The system's notice between the Theme and the logo, small enough to keep the foot one row,
+   no taller than the logo (the user's ask, 2026-12-01). */
 .pc-sheet .pc-theme-field { flex: 0 0 auto; }
 .pc-sheet .pc-theme-field select { min-width: 0; width: auto; }
 .pc-sheet .pc-notice { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 11px; line-height: 13px; color: var(--pc-ink-soft); text-align: center; }
 /* The logo is a button: a click opens the system's welcome. */
-.pc-sheet .pc-compat-link { --button-size: 40px; flex: 0 0 auto; width: auto; height: 40px; min-height: 40px; margin: 0; padding: 0; border: none; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
-.pc-sheet .pc-compat-link:hover, .pc-sheet .pc-compat-link:focus-visible { outline: none; box-shadow: none; background: none; transform: translateY(-1px); filter: drop-shadow(0 0 4px var(--pc-accent)) drop-shadow(0 0 8px var(--pc-accent)); }
+.pc-sheet .pc-foot-link { --button-size: 56px; flex: 0 0 auto; width: auto; height: 56px; min-height: 56px; margin: 0; padding: 0; border: none; border-radius: 4px; background: none; box-shadow: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
+.pc-sheet .pc-foot-link:hover, .pc-sheet .pc-foot-link:focus-visible { outline: none; box-shadow: none; background: none; transform: translateY(-1px); filter: drop-shadow(0 0 4px var(--pc-accent)) drop-shadow(0 0 8px var(--pc-accent)); }
 
 /* The thumb-tab rails (scripts/sheet/tab-rail.mjs, templates/sheet/tab-rail.hbs), Air Bladder's and
    Base Knavery's rail of pages and, beneath it, a rail of her dice (the user's ask, 2026-12-01): one
