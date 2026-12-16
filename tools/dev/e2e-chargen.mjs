@@ -28,7 +28,7 @@
 // and ranges only. It runs with no Party folder in the world, where no Princess is compared with another
 // (chargen/party-taken.mjs): it makes more Princesses than the books have Gifts. dev:oneshot checks the
 // party's uniqueness and One-Shot Character Mode.
-import { PROBE_TAG, deleteWithCards, forceSetting, systemScript, probe, probeUser, rolledPrincess, sameGmPage, scaled, sidebarTab, sweep, until, withDice } from './lib.mjs'
+import { PROBE_TAG, deleteWithCards, forceSetting, systemScript, probe, probeUser, rolledPrincess, sameUserPage, scaled, sidebarTab, sweep, until, withDice } from './lib.mjs'
 
 const p = probe('dev:chargen', { watchdogMs: 300000 })
 const ROLLS = 6
@@ -915,7 +915,7 @@ try {
   // the preUpdate hooks alone (the tab-mark pre-hook among them) and still runs updateActor, and the
   // model's _preUpdate (data/models.mjs) puts the mark in beside the raise. Core's Create Actor asks how
   // to make her in the tab that made her only. Last, so the second tab disturbs no check above.
-  const tab = await sameGmPage(p, page)
+  const tab = await sameUserPage(p, page)
   const users = await Promise.all([page, tab].map(pg => pg.evaluate(() => ({ id: game.user.id, gm: game.user.isGM }))))
   const tabbed = [p.check(users[0].id === users[1].id && users[1].gm, 'a second tab joins the world as the same Gamemaster', users)]
   const raised = await raiseIn(p, page, tab, tab, `${PROBE_TAG} Whisk`)

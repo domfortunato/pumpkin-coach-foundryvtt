@@ -20,6 +20,7 @@ import { ALL_TABLES, TABLES, giftKeyFor } from './rules.mjs'
 import { fullRefusal, refusalKey, requestOf } from './request.mjs'
 import { QUERIES, queryUser } from '../give/relay.mjs'
 import { queued, serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 import { diceGlimpse, i18nHere, noteLine, whisperCard } from '../sheet/roll-cards.mjs'
 import { dialogClasses } from '../sheet/theme.mjs'
 import { randomPortraitData } from '../portraits/set-portrait.mjs'
@@ -52,9 +53,11 @@ export const canGenerate = () => chargenEnabled() && (game.user.isGM || playersM
 const viaGm = () => !game.user.isGM || !game.users.activeGM?.isSelf
 
 /**
- * The key of the one queue every Princess is rolled and written in on this client (serial.mjs): the
- * next starts only once the one before is written and filed in the Party folder, so its rolls see her
- * (party-taken.mjs). The sheet's creation mode rolls in it too (sheet/chargen-mode.mjs).
+ * The key of the one queue every Princess is rolled and written in by this user, over every tab they
+ * have open (turn.mjs inTurn): the next starts only once the one before is written and filed in the Party
+ * folder, so its rolls see her (party-taken.mjs). It was a queue of this tab's alone, and two players asking
+ * in the same instant could be answered by two tabs of one Game Master, each rolling without the other's
+ * Princess. The sheet's creation mode rolls in it too (sheet/chargen-mode.mjs).
  */
 export const MAKING = 'create-princess'
 
@@ -205,7 +208,7 @@ export const createPrincess = async (options = {}) => {
   if (noTables()) return null
   let made
   try {
-    made = await serial(MAKING, () => makePrincess({ ...options, honorific }, ownOwner()))
+    made = await inTurn(MAKING, () => makePrincess({ ...options, honorific }, ownOwner()))
   } catch (err) {
     console.error('Pumpkin Coach | creating a Princess failed', err)
     ui.notifications.error('PUMPKINCOACH.Chargen.Failed', { localize: true })
@@ -387,7 +390,9 @@ const giftTakenAt = (taken, n) => {
  *
  * One at a time for each user (Foundry review #10: each ask made a Princess at once, as many as were
  * sent): one whose last ask is still being made is refused as `busy` (one who gave up waiting and asked
- * again is told she is on her way). Their rolls then wait their turn in the one queue (MAKING).
+ * again is told she is on her way). Their rolls then wait their turn in the one queue (MAKING), which
+ * is over all of this Game Master's tabs, as `busy` is not: a second ask answered by another tab is
+ * made after the first, and in One-Shot Character Mode is refused there.
  */
 export const serveCreate = async (data, { user } = {}) => {
   if (!game.user.isGM || !user) return { refused: 'failed' }
@@ -435,7 +440,7 @@ const makeAsked = async (data, user) => {
       return { id: (await makeBlank(options, owner)).id }
     }
     if (missingTables().length === ALL_TABLES.length) return { refused: 'noTables' }
-    const made = await serial(MAKING, () => {
+    const made = await inTurn(MAKING, () => {
       const mine = oneShot ? partyPrincessesOf(user) : []
       return mine.length ? { have: mine.map(a => a.name) } : makePrincess(options, owner, { warn: false, operation: SERVED() })
     })

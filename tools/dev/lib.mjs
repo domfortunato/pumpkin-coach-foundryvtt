@@ -538,13 +538,13 @@ export async function sidebarTab (page, tab) {
 }
 
 /**
- * A second page joined as the very Gamemaster the probe's page is: two tabs of one user, the second in
- * a browser context of its own (a session of its own), watched for errors with the probe's pages and
+ * A second page joined as the very user `page` is joined as, a Game Master or a player: two tabs of one
+ * user, the second in a browser context (a session) of its own, watched for errors with the probe's pages and
  * closed when the probe ends. Core's /join (a `userId` dropdown from 14.369) disables the option of a
  * user already in the world, so it is enabled again first, as Base Knavery's join helper does; 14.367
  * and 14.368 take the name typed.
  */
-export async function sameGmPage (p, page) {
+export async function sameUserPage (p, page) {
   const me = await page.evaluate(() => ({ id: game.user.id, name: game.user.name }))
   const context = await page.context().browser().newContext({ viewport: VIEWPORT })
   p.cleanup(() => context.close())
@@ -570,8 +570,20 @@ export async function sameGmPage (p, page) {
     field.dispatchEvent(new Event('change', { bubbles: true }))
     return true
   }, me)
-  if (!picked) throw new Error('join: the second tab found no option for the Gamemaster of the first')
+  if (!picked) throw new Error('join: the second tab found no option for the user of the first')
   await tab.locator('button[type="submit"][name="join"], form#join-game button[type="submit"]').first().click({ timeout: scaled(15000) })
   await waitReady(tab, 'after the second tab joined')
   return tab
+}
+
+/**
+ * `run` in every one of `pages` at one instant, with `args` and which page it is (`n`): for what two tabs
+ * of one user do together. What each gave, in the order of the pages.
+ */
+export const atOnce = (pages, run, args = {}) => {
+  const at = Date.now() + scaled(1500)
+  return Promise.all(pages.map(async (page, n) => {
+    await page.evaluate((at) => new Promise(resolve => setTimeout(resolve, Math.max(0, at - Date.now()))), at)
+    return page.evaluate(run, { ...args, n })
+  }))
 }

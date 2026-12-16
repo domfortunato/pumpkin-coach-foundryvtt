@@ -3008,15 +3008,17 @@ follows from it:
   taken out of it, to no folder (Foundry review #12: she had stayed in the folder, repeating her Gift,
   godmother and portrait); an import dropped on the folder is the GM's own move, and stays. With
   One-Shot Character Mode off, Princesses may share anything, so a copy stays where core puts it.
-- *One at a time* (`MAKING`, `serial.mjs`): on the active GM's client every Princess is rolled and written
-  in one queue, a player's after the per-asker `busy` check, the GM's own `createPrincess` in the same
-  queue, so the next starts only once the one before is written and filed and is read as taken. Her
-  starting levels are rolled after, outside it: they change nothing the next one compares. Creation
-  mode's steps wait in it too, on whichever client runs them. **Limits**: creation mode runs on the
-  owner's client and sees the party that client sees (every Princess is Observer to all since 1.1.0, so
-  in practice all of it), and two people picking in creation mode on two clients at the same moment are
-  not queued against each other; the queue is a tab's, so the active GM with two tabs open has two (the
-  claim elects one tab per ask, which is not always the same).
+- *One at a time* (`MAKING`, in a turn: `turn.mjs` `inTurn`): the active GM rolls and writes every Princess
+  in one queue over all their tabs, a player's after the per-asker `busy` check, the GM's own
+  `createPrincess` in the same queue, so the next starts only once the one before is written and filed and
+  is read as taken. Her starting levels are rolled after, outside it: they change nothing the next one
+  compares. Creation mode's steps wait in it too, for whichever user runs them. The queue was one tab's
+  until 2026-12-15: the claim elects one tab per ask, not always the same, and two players answered by two
+  tabs both got the last free Gift. `busy` is still one tab's, so an ask sent again and answered by the
+  other tab waits its turn and is made, or in One-Shot Character Mode is refused there as a second
+  Princess. **Limits**: creation mode runs on the owner's client and sees the party that client sees (every
+  Princess is Observer to all since 1.1.0, so in practice all of it), and two people picking in creation
+  mode at the same moment are not queued against each other.
 
 **One-Shot Character Mode** (named One-shot Princesses until the user asked, 2026-12-10, for it to be renamed
 One-Shot Mode, and renamed again at their ask the same evening; the user's asks, 2026-12-09: a GM switch "one shot princesses" on the dashboard,
@@ -3633,10 +3635,16 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     nobody waits behind is cleared when a tab of its user is next ready. A tab frozen for 12 seconds at work
     would be taken for closed.
   - **Whose turns**: every Apply (a damage card's, an area's, a defend's) and Spend Pluck share one, since
-    they write the same cards and Heart Points; a Heal and each Mishap follow-up has its card's own. The
-    turn is taken first and any queue or recording inside it, so nothing waits for a turn while it holds
-    what the turn's job waits for.
-  - **Not covered**: two different Game Masters, when the active one changes while a job runs.
+    they write the same cards and Heart Points; a Heal and each Mishap follow-up has its card's own. All the
+    answers to a giver's offers share one (Giving), and so does every Princess made or rolled in creation
+    mode (*One at a time*, above). The turn is taken first and any queue or recording inside it, so nothing
+    waits for a turn while it holds what the turn's job waits for. A creation step does wait in her own
+    queue: no Princess's making waits for that one.
+  - **Not covered**: two different Game Masters, when the active one changes while a job runs; and two
+    Heart Dice given to one test in the same instant, written by two tabs of its roller: each tab posts the
+    test again with its own die, so two cards stand with one die each (seen on the probe farm). The turn
+    alone would not mend it, since which card replaced which is known to the tab that replaced it alone
+    (`reposted` in `sheet/heart-help-card.mjs`).
 - **A defend card keeps its dice card's id** (`card.data.diceCard`): a later Apply adds its hits to
   that card's stamp rather than posting a new dice card, and a stamp is written only when it names
   someone; a spent card's applied-to line is drawn only when it does (Foundry review #10).
@@ -3792,9 +3800,13 @@ taken away again, on either path (`removeGiverHalf` says whether one went; Found
 became two). Decline
 and Cancel write the state the same way, Decline through the author's tab when the decliner is
 not the author or the GM. An item gone from the giver when answered marks the offer lapsed. One
-offer is handled at a time per client (`inFlight`), and an accept the receiver has sent is not
-sent twice (`pending`). Two tabs of the giver elect one; the narrow window between two elected
-tabs answering two acceptors at once is not closed.
+answer is dealt with at a time for each giver, whatever the offer and over all their tabs (`OFFERS`, a turn:
+`turn.mjs` `inTurn`), each reading the offer and what is left again inside it; an accept the receiver has
+sent is not sent twice (`pending`). The giver's tabs elect one for each question, not always the same
+one: until 2026-12-15 two people accepting one card at once were both told yes, and two of one thing given
+on two cards at once took only one from the giver. One turn for all of a user's offers, not one for each
+card, because two cards may offer the same thing. A client's own list of offers in hand (`inFlight`) and its
+"being handled" refusal went with it: the second answer waits, then finds the offer answered.
 
 **A drop on the canvas** goes to the token on top, of those seen under the point, that may take the thing
 (`takerAt`, shared by giving and the piles): a Princess while giving is on, a pile while the piles are,

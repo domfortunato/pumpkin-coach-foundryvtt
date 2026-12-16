@@ -231,12 +231,20 @@ try {
     return true
   }, heap.scene)
   if (drawn) p.cleanup(() => player.evaluate((sid) => canvas?.scene?.id === sid ? game.scenes.get(sid).unview() : null, heap.scene))
-  const standing = drawn && heap.token && await until(player, (tid) => {
+  // Asked again while the tab shows another scene: a view asked for while an earlier draw is under way is lost.
+  const standing = drawn && heap.token && await until(player, ({ sid, tid }) => {
+    if (canvas.ready && !canvas.loading && canvas.scene?.id !== sid) game.scenes.get(sid)?.view()
     const t = canvas.ready ? canvas.tokens?.get(tid) : null
     return t?.visible && t.center ? { x: t.center.x, y: t.center.y } : null
-  }, heap.token, { timeout: 15000 })
-  if (!standing) console.log(`  note  the player's tab drew ${drawn ? 'no token in the probe scene' : 'no canvas'}: the canvas drop onto the chest's token is left out`)
-  else {
+  }, { sid: heap.scene, tid: heap.token }, { timeout: 15000 })
+  if (!standing) {
+    const why = drawn && await player.evaluate(({ sid, tid }) => {
+      const t = canvas.tokens?.get(tid)
+      return { ready: canvas.ready, loading: canvas.loading, scene: canvas.scene?.id === sid, token: Boolean(t), visible: t?.visible ?? null, doc: Boolean(game.scenes.get(sid)?.tokens.get(tid)), hidden: document.hidden }
+    }, { sid: heap.scene, tid: heap.token })
+    console.log(`  note  the player's tab drew ${drawn ? `no token in the probe scene (${JSON.stringify(why)})` : 'no canvas'}: the canvas drop onto the chest's token is left out`)
+  }
+  if (standing) {
     const known = await gm.evaluate(() => game.messages.map(m => m.id))
     await player.evaluate(() => ui.notifications.clear())
     await player.evaluate(async ({ pileJs, uuid, at }) => { (await import(pileJs)).onCanvasDropPile(canvas, { type: 'Item', uuid, x: at.x, y: at.y }) }, { pileJs, uuid: more.kettle, at: standing })

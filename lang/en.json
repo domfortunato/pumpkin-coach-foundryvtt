@@ -261,7 +261,6 @@
       },
       "Refused": {
         "answered": "That offer has been answered already.",
-        "busy": "That offer is being handled right now.",
         "notYours": "Only {target}'s owner, or the Game Master, can answer that offer.",
         "targetGone": "{target} is gone.",
         "lapsed": "{giver} no longer has {item}.",

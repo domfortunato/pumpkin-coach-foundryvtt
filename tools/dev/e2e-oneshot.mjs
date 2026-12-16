@@ -19,10 +19,12 @@
 // is filled: with every Gift held, and then every godmother, no Princess is made for it, by the GM, a
 // player, One-Shot Character Mode or core's Create Actor, and the pickers still open, every row greyed and badged; with
 // one of each freed, the next Princess gets exactly those (no repeat, ever: the user's pick, 2026-12-10).
+// Last, the Game Master in two tabs (scripts/turn.mjs), each asked for a Princess at the same instant: one
+// Gift left goes to one of two players, and one player asking twice gets one Princess.
 // Counts, keys and ids only.
-import { PROBE_TAG, deleteWithCards, forceSetting, probe, probeUser, sidebarTab, sweep, systemScript, until } from './lib.mjs'
+import { PROBE_TAG, atOnce, deleteWithCards, forceSetting, probe, probeUser, sameUserPage, sidebarTab, sweep, systemScript, until } from './lib.mjs'
 
-const p = probe('dev:oneshot', { watchdogMs: 300000 })
+const p = probe('dev:oneshot', { watchdogMs: 420000 })
 
 /** Each Princess's four traits from her creation record, as plain lower-case words (and her Gift's number), and her portrait. */
 const traitsOf = (page, ids) => page.evaluate((ids) => ids.map(id => {
@@ -776,6 +778,43 @@ try {
   }, PROBE_TAG)
   if (last?.id) p.cleanup(() => deleteWithCards(page, last.id))
   p.check(last && last.gift === freed.n && last.godmother, 'with one of each freed, the next Princess gets exactly that Gift and that godmother', { last, gift: freed.n })
+
+  /* ---- The Game Master in two tabs, each the one elected for a request at the same instant ---- */
+  const tab = await sameUserPage(p, page)
+  const cherry = await probeUser(p, page, 'Cherry')
+  const createJs = systemScript('chargen/create.mjs')
+  const gone = (id) => until(tab, (id) => !game.actors.has(id) || null, id, { timeout: 8000 })
+  if (last?.id) {
+    await deleteWithCards(page, last.id)
+    await gone(last.id)
+  }
+  // Two requests at once, the Princesses they made (their Gifts read, then deleted), and how many more the party held.
+  const askTwice = async (users) => {
+    const said = await atOnce([page, tab], async ({ createJs, users, n }) => (await import(createJs)).serveCreate({ kind: 'rolled' }, { user: game.users.get(users[n]) }), { createJs, users })
+    const ids = said.map(s => s?.id).filter(id => typeof id === 'string')
+    const gifts = (await traitsOf(page, ids)).map(t => t.gift)
+    for (const id of ids) {
+      await deleteWithCards(page, id)
+      await gone(id)
+    }
+    return { said: said.map(answerOf).sort().join(), differ: new Set(gifts).size === gifts.length }
+  }
+  const forOne = []
+  for (let i = 0; i < 3; i++) forOne.push(await askTwice([players[1].id, cherry.id]))
+  p.check(forOne.every(r => r.said === 'made,partyFullGift' || r.said === 'made,partyFullGodmother'), 'two players asking in the same instant for a Princess with the last free Gift, answered by two tabs of the Game Master: one is made, and the other is told the party is full', forOne)
+  // Two more of each freed: room enough for two, and still one Princess for one player.
+  for (const id of [...gifted.holders.slice(1, 3).map(h => h.id), ...godded.ids.slice(1, 3)].filter(Boolean)) {
+    await deleteWithCards(page, id)
+    await gone(id)
+  }
+  const forTwo = []
+  for (let i = 0; i < 3; i++) forTwo.push(await askTwice([players[1].id, cherry.id]))
+  p.check(forTwo.every(r => r.said === 'made,made' && r.differ), 'with room for both, two players asking in the same instant each get a Princess, their Gifts unlike', forTwo)
+  const forSame = []
+  for (let i = 0; i < 3; i++) forSame.push(await askTwice([cherry.id, cherry.id]))
+  p.check(forSame.every(r => r.said === 'made,oneShotHave'), 'one player asking twice in the same instant gets one Princess', forSame)
+  const turnsLeft = await Promise.all([page, tab].map(pg => pg.evaluate(() => Object.keys(game.user.flags['pumpkin-coach']?.turns ?? {}).length)))
+  p.check(turnsLeft.join() === '0,0', 'no turn is left standing once all is done', turnsLeft)
 } catch (err) {
   await p.threw(err)
 }

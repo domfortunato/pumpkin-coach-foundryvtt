@@ -12,7 +12,7 @@
  * 2026-12-09; party-taken.mjs): the pickers show it greyed, with who has it (the user's ask, 2026-12-10).
  * Neither is ever repeated by a roll: with every one held, the step gives none and its note says why
  * (fields.mjs ctx.take's `hard`). A first name or a realm picked by hand is free. Her steps are rolled in
- * the one queue new Princesses are made in on this client (create.mjs MAKING).
+ * the one queue this user's new Princesses are made in (create.mjs MAKING).
  */
 import { orderItems } from '../chargen/order.mjs'
 import { FLAG_SCOPE } from '../constants.mjs'
@@ -26,6 +26,7 @@ import { promptGift } from './gift-picker.mjs'
 import { takenBadge } from './taken-badge.mjs'
 import { RANDOM, parseChoice, pickEntries } from './pick-list.mjs'
 import { serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 import { chosenGodmother, creationServices, virtueDice } from '../chargen/gift-switch.mjs'
 import { VIRTUES, giftKeyFor } from '../chargen/rules.mjs'
 import { portraitIfDefault } from '../portraits/set-portrait.mjs'
@@ -146,7 +147,7 @@ const withRerolled = (ctx, keys) => (ctx.rerolls ? [...new Set([...keys, ...VIRT
  */
 export const applyField = (actor, key, options = {}) => serial(actor?.uuid, () => applyFieldNow(actor, key, options))
 
-const applyFieldNow = (actor, key, options) => serial(MAKING, async () => {
+const applyFieldNow = (actor, key, options) => inTurn(MAKING, async () => {
   const field = FIELDS[key]
   if (!field || !canUseMode(actor)) return null
   const taken = takenFor(actor)
@@ -165,7 +166,7 @@ const applyFieldNow = (actor, key, options) => serial(MAKING, async () => {
 })
 
 /** Roll every step the record has nothing for yet, in the book's order. */
-export const rollRest = actor => serial(actor?.uuid, () => serial(MAKING, async () => {
+export const rollRest = actor => serial(actor?.uuid, () => inTurn(MAKING, async () => {
   if (!canUseMode(actor)) return null
   const record = recordOf(actor)
   const keys = ORDER.filter(k => !FIELDS[k].has(record))

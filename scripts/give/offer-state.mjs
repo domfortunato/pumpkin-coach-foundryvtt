@@ -18,7 +18,7 @@ import { isGoodie } from '../sheet/goodie-rules.mjs'
 export const STATES = ['open', 'accepted', 'settled', 'declined', 'cancelled', 'lapsed']
 
 /** Why an answer was refused, as the language file names it (Offer.Refused.*). */
-export const REFUSALS = ['answered', 'busy', 'notYours', 'targetGone', 'lapsed', 'off']
+export const REFUSALS = ['answered', 'notYours', 'targetGone', 'lapsed', 'off']
 
 /** A new offer: the giver, the target, the item (by id, and by name and picture for the card). */
 export const newOffer = ({ giverUuid, targetUuid, itemId, item = {} }) => ({
@@ -50,16 +50,14 @@ export const offerButtons = (offer, { isGM = false, isAuthor = false, ownsTarget
 }
 
 /**
- * The giver's side of an answer (an accept or a decline from `senderId`): whether it may act on
+ * The giver's side of an answer (an accept or a decline of the sender's): whether it may act on
  * the offer now, else why not.
- * @param {object} ctx  authorOwnsGiver, targetExists, senderIsGM, senderOwnsTarget, inFlightBy
- *                      (the user whose answer is being handled, or null), itemExists
+ * @param {object} ctx  authorOwnsGiver, targetExists, senderIsGM, senderOwnsTarget, itemExists
  * @returns {{ok: true}|{refusal: string}}
  */
-export const judgeAnswer = (offer, senderId, ctx = {}) => {
+export const judgeAnswer = (offer, ctx = {}) => {
   if (!offer || !ctx.authorOwnsGiver) return { refusal: 'notYours' }
   if (offer.state !== 'open') return { refusal: 'answered' }
-  if (ctx.inFlightBy && ctx.inFlightBy !== senderId) return { refusal: 'busy' }
   if (!ctx.targetExists) return { refusal: 'targetGone' }
   if (!(ctx.senderIsGM || ctx.senderOwnsTarget)) return { refusal: 'notYours' }
   if (!ctx.itemExists) return { refusal: 'lapsed' }

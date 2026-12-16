@@ -18,6 +18,7 @@ import { dialogClasses } from '../sheet/theme.mjs'
 import { listOf } from '../i18n.mjs'
 import { redrawDrawn } from '../chat/redraw.mjs'
 import { serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 
 const FLAG = 'offer'
 /**
@@ -52,6 +53,8 @@ export const canReceive = (actor, giver = null) => Boolean(actor) && (actor.type
   (actor.type === 'pile' || !actor.isToken) && !actor.pack && actor.uuid !== giver?.uuid
 
 const offerOf = message => message?.getFlag(FLAG_SCOPE, FLAG) ?? null
+/** The offer as it stands once a turn has come: none when its card was deleted meanwhile. */
+const offerNow = message => offerOf(game.messages.get(message.id))
 /** The card's state, written as core's setFlag writes it, and never into an Undo's record (SILENT says why). */
 const setOffer = (message, offer) => message.update({ flags: { [FLAG_SCOPE]: { [FLAG]: offer } } }, { pcUndo: true })
 const ownersOf = actor => game.users.filter(u => !u.isGM && actor.testUserPermission(u, 'OWNER'))
@@ -216,8 +219,13 @@ export const bindOfferCard = (message, html) => {
 /*  Answering                                    */
 /* -------------------------------------------- */
 
-/** The offers this client is handling, by message id: the user whose answer is in hand. */
-const inFlight = new Map()
+/**
+ * The one turn every answer to this user's offers is dealt with in, over every tab they have open
+ * (turn.mjs): the giver's tabs elect one for each question, not always the same one, and two friends
+ * accepting in the same instant both got the thing. One turn for all the offers, not one each, since two
+ * cards may offer the same thing. What an offer says, and what the giver has left, is read inside it.
+ */
+const OFFERS = 'offers'
 /** The accepts this client has sent and is waiting on. */
 const pending = new Set()
 
@@ -271,7 +279,10 @@ const onDecline = async message => {
   if (!giveEnabled()) return refuse('off', offer)
   if (!offer || offer.state !== 'open') return refuse('answered', offer)
   if (game.user.isGM || message.isAuthor) {
-    if (!inFlight.has(message.id)) await setOffer(message, declined(offer))
+    await inTurn(OFFERS, async () => {
+      const now = offerNow(message)
+      if (now?.state === 'open') await setOffer(message, declined(now))
+    })
     return
   }
   if (!game.user.hasPermission('QUERY_USER')) return ui.notifications.warn('PUMPKINCOACH.Offer.NoQuery', { format: { permission: game.i18n.localize('PERMISSION.QueryUser') } })
@@ -286,9 +297,11 @@ const onDecline = async message => {
 }
 
 const onCancel = async message => {
-  const offer = offerOf(message)
-  if (!offer || !['open', 'accepted'].includes(offer.state) || !(game.user.isGM || message.isAuthor) || inFlight.has(message.id)) return
-  await setOffer(message, cancelled(offer))
+  if (!(game.user.isGM || message.isAuthor)) return
+  await inTurn(OFFERS, async () => {
+    const offer = offerNow(message)
+    if (['open', 'accepted'].includes(offer?.state)) await setOffer(message, cancelled(offer))
+  })
 }
 
 /* -------------------------------------------- */
@@ -348,53 +361,47 @@ const removeGiverHalf = async (giver, itemId) => {
 }
 
 /** The whole hand-over on this client: the GM's, or a user's who owns both Princesses. */
-const runLocal = async message => {
-  if (inFlight.has(message.id)) return
-  inFlight.set(message.id, game.user.id)
+const runLocal = message => inTurn(OFFERS, async () => {
+  const offer = offerNow(message)
+  if (!giveEnabled()) return refuse('off', offer)
+  if (offer?.state !== 'open' || !authorOwnsGiver(message, offer)) return
+  const giver = docOf(offer.giverUuid)
+  const target = docOf(offer.targetUuid)
+  const item = giver?.items.get(offer.itemId)
+  // None of it left (a quantity of 0) is as gone: one cannot be handed over.
+  if (!item || (Number(item.system.quantity) || 0) < 1) return setOffer(message, lapsed(offer))
+  await setOffer(message, accepted(offer, game.user.id))
+  let delivered = null
   try {
-    const offer = offerOf(message)
-    if (!giveEnabled()) return refuse('off', offer)
-    if (offer?.state !== 'open' || !authorOwnsGiver(message, offer)) return
-    const giver = docOf(offer.giverUuid)
-    const target = docOf(offer.targetUuid)
-    const item = giver?.items.get(offer.itemId)
-    // None of it left (a quantity of 0) is as gone: one cannot be handed over.
-    if (!item || (Number(item.system.quantity) || 0) < 1) return setOffer(message, lapsed(offer))
-    await setOffer(message, accepted(offer, game.user.id))
-    let delivered = null
-    try {
-      delivered = await deliver(target, item.toObject())
-    } catch (err) {
-      console.error('Pumpkin Coach | the gift could not be created', err)
-    }
-    if (!delivered) {
-      await setOffer(message, reopened(offer))
-      return ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
-    }
-    let gone = false
-    try {
-      gone = await removeGiverHalf(giver, offer.itemId)
-    } catch (err) {
-      console.error('Pumpkin Coach | the giver\'s one could not be taken', err)
-    }
-    if (!gone) {
-      // Nothing left the giver, so nothing stays with the receiver: one thing never becomes two (Foundry review #13).
-      await undoDelivery(delivered)
-      await setOffer(message, lapsed(offer))
-      return refuse('lapsed', offer)
-    }
-    await setOffer(message, settled(offer))
-  } finally {
-    inFlight.delete(message.id)
+    delivered = await deliver(target, item.toObject())
+  } catch (err) {
+    console.error('Pumpkin Coach | the gift could not be created', err)
   }
-}
+  if (!delivered) {
+    await setOffer(message, reopened(offer))
+    return ui.notifications.warn('PUMPKINCOACH.Offer.Failed', { localize: true })
+  }
+  let gone = false
+  try {
+    gone = await removeGiverHalf(giver, offer.itemId)
+  } catch (err) {
+    console.error('Pumpkin Coach | the giver\'s one could not be taken', err)
+  }
+  if (!gone) {
+    // Nothing left the giver, so nothing stays with the receiver: one thing never becomes two (Foundry review #13).
+    await undoDelivery(delivered)
+    await setOffer(message, lapsed(offer))
+    return refuse('lapsed', offer)
+  }
+  await setOffer(message, settled(offer))
+})
 
 /* -------------------------------------------- */
 /*  The giver's client, asked by the receiver's  */
 /* -------------------------------------------- */
 
 /** An accept or a decline, judged on the giver's side; `user` is who the server says asked. */
-const answer = async ({ messageId }, { user }, kind) => {
+const answer = ({ messageId }, { user }, kind) => inTurn(OFFERS, async () => {
   const message = game.messages.get(messageId ?? '')
   if (!message?.isAuthor || !user) return { refusal: 'notYours' }
   if (!giveEnabled()) return { refusal: 'off' }
@@ -402,12 +409,11 @@ const answer = async ({ messageId }, { user }, kind) => {
   const target = docOf(offer?.targetUuid)
   const giver = docOf(offer?.giverUuid)
   const item = giver?.items.get(offer?.itemId ?? '')
-  const verdict = judgeAnswer(offer, user.id, {
+  const verdict = judgeAnswer(offer, {
     authorOwnsGiver: Boolean(offer) && authorOwnsGiver(message, offer),
     targetExists: Boolean(target),
     senderIsGM: user.isGM,
     senderOwnsTarget: Boolean(target?.testUserPermission(user, 'OWNER')),
-    inFlightBy: inFlight.get(message.id) ?? null,
     itemExists: Boolean(item) && (Number(item.system.quantity) || 0) >= 1
   })
   if (verdict.refusal === 'lapsed') await setOffer(message, lapsed(offer))
@@ -416,15 +422,10 @@ const answer = async ({ messageId }, { user }, kind) => {
     await setOffer(message, declined(offer))
     return { ok: true }
   }
-  inFlight.set(message.id, user.id)
-  try {
-    await setOffer(message, accepted(offer, user.id))
-    setTimeout(() => reopenIfStuck(message.id, user.id), STUCK_MS)
-    return { ok: true, item: giftData(item.toObject(), { scope: FLAG_SCOPE, type: ITEM_TYPES.gear }) }
-  } finally {
-    inFlight.delete(message.id)
-  }
-}
+  await setOffer(message, accepted(offer, user.id))
+  setTimeout(() => reopenIfStuck(message.id, user.id), STUCK_MS)
+  return { ok: true, item: giftData(item.toObject(), { scope: FLAG_SCOPE, type: ITEM_TYPES.gear }) }
+})
 
 /** How long an accepted offer waits for the receiver's "done" before it stands again. */
 const STUCK_MS = 60000
@@ -433,19 +434,19 @@ const STUCK_MS = 60000
  * An offer still accepted by the same user when the wait is over never heard "done": it stands
  * again. A "done" arriving later is refused, and the receiver's client then takes its one away.
  */
-const reopenIfStuck = async (messageId, acceptorId) => {
+const reopenIfStuck = (messageId, acceptorId) => inTurn(OFFERS, async () => {
   const message = game.messages.get(messageId)
   const offer = offerOf(message)
-  if (!message?.isAuthor || offer?.state !== 'accepted' || offer.acceptorId !== acceptorId || inFlight.has(messageId)) return
+  if (!message?.isAuthor || offer?.state !== 'accepted' || offer.acceptorId !== acceptorId) return
   await setOffer(message, reopened(offer))
-}
+})
 
 /**
  * The receiver says the item is created (or could not be): the giver's one goes, or the offer stands again.
  * With none left to go, the offer has lapsed, and the receiver's client takes its one away again (Foundry
  * review #13: the offer settled, and one thing had become two).
  */
-const done = async ({ messageId, ok, createdId }, { user }) => {
+const done = ({ messageId, ok, createdId }, { user }) => inTurn(OFFERS, async () => {
   const message = game.messages.get(messageId ?? '')
   if (!message?.isAuthor || !user) return { refusal: 'notYours' }
   const offer = offerOf(message)
@@ -462,7 +463,7 @@ const done = async ({ messageId, ok, createdId }, { user }) => {
   }
   await setOffer(message, settled(offer))
   return { ok: true }
-}
+})
 
 /** The queries this client answers for the offers it authored (relay.mjs). Called once, at init. */
 export const registerOfferQueries = () => registerQueries({

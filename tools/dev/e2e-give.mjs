@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-/* global game, foundry, document */
+/* global CONFIG, game, foundry, document */
 // dev:give: an offer between two players' clients, with no Game Master in the hand-over. Two
 // temporary players each own a rolled Princess; the giver posts an offer of one of her things, and the
 // other player's Accept, clicked on the card, moves it (one more on the receiver, as given; one fewer
 // on the giver; the card settled). A second offer is declined and a third taken back, both leaving the
 // giver's things as they were. A card the receiver crafts for the giver's item, which its author does
-// not own, gets no Accept, even for the GM. Item names are never printed. Then Show to all between the
-// three clients (portraits/show.mjs).
-import { PROBE_TAG, systemScript, probe, probeUser, rolledPrincess, scaled, sidebarTab, sweep, until } from './lib.mjs'
+// not own, gets no Accept, even for the GM. Item names are never printed. Then the giver in two tabs
+// (scripts/turn.mjs): one offer accepted by two at once, and one thing on two cards. Then Show to all
+// between the three clients (portraits/show.mjs).
+import { PROBE_TAG, atOnce, systemScript, probe, probeUser, rolledPrincess, sameUserPage, scaled, sidebarTab, sweep, until } from './lib.mjs'
 
 const p = probe('dev:give', { watchdogMs: 360000 })
 try {
@@ -108,6 +109,54 @@ try {
   } else {
     p.check(false, 'a crafted card could be posted to test the refusal')
   }
+
+  // The giver's player in two tabs, each the one elected for a question at the same instant: the questions the
+  // receiver's client asks (give/relay.mjs), answered in both, with who asked named as the server would.
+  const tab = await sameUserPage(p, giver)
+  const gmId = await gm.evaluate(() => game.user.id)
+  const ladle = (quantity) => gm.evaluate(async ({ giverId, name, quantity }) => {
+    const [made] = await game.actors.get(giverId).createEmbeddedDocuments('Item', [{ type: 'item', name, system: { quantity } }])
+    return made.id
+  }, { giverId, name: `${PROBE_TAG} ladle`, quantity })
+  const left = (id) => gm.evaluate(({ giverId, id }) => game.actors.get(giverId).items.get(id)?.system.quantity ?? null, { giverId, id })
+  const answered = ({ relayJs, work, data, users, n }) => import(relayJs)
+    .then(({ QUERIES, TAB_ID }) => CONFIG.queries[QUERIES[work]]({ ...data[n], tab: TAB_ID }, { user: game.users.get(users[n]) }))
+    .then(said => (said.ok === true ? 'ok' : said.refusal ?? 'again'), err => `threw: ${err.message}`)
+  const relayJs = systemScript('give/relay.mjs')
+  const offered = async (id) => {
+    const m = await post(id)
+    for (const pg of [gm, tab]) await until(pg, (m) => game.messages.has(m) || null, m, { timeout: 8000 })
+    return m
+  }
+  const accepts = []
+  for (let i = 0; i < 4; i++) {
+    const m = await offered(await ladle(1))
+    const users = [takerUser.id, gmId]
+    const said = await atOnce([giver, tab], answered, { relayJs, work: 'accept', data: [{ messageId: m }, { messageId: m }], users })
+    const acceptor = await gm.evaluate((m) => game.messages.get(m).getFlag('pumpkin-coach', 'offer').acceptorId, m)
+    accepts.push({ said: [...said].sort().join(), kept: said.filter(s => s === 'ok').length === 1 && acceptor === users[said.indexOf('ok')] })
+  }
+  p.check(accepts.every(a => a.said === 'answered,ok' && a.kept), 'one offer accepted by two at once, in two tabs of its giver, is given to one of them, and the other is told it was answered', accepts)
+  // The same thing on two cards, both accepted, both receivers done at once: each takes one of the giver's own.
+  const twice = async (quantity) => {
+    const id = await ladle(quantity)
+    const cards = [await offered(id), await offered(id)]
+    const users = [takerUser.id, takerUser.id]
+    for (const m of cards) await giver.evaluate(answered, { relayJs, work: 'accept', data: [{ messageId: m }], users, n: 0 })
+    const landed = await gm.evaluate(async ({ takerId, name }) => (await game.actors.get(takerId).createEmbeddedDocuments('Item', [{ type: 'item', name }, { type: 'item', name }])).map(i => i.id), { takerId, name: `${PROBE_TAG} ladle` })
+    for (const pg of [giver, tab]) {
+      await until(pg, ({ takerId, landed, cards }) => (landed.every(i => game.actors.get(takerId).items.has(i)) &&
+        cards.every(m => game.messages.get(m)?.getFlag('pumpkin-coach', 'offer')?.state === 'accepted')) || null, { takerId, landed, cards }, { timeout: 8000 })
+    }
+    const said = await atOnce([giver, tab], answered, { relayJs, work: 'done', data: cards.map((m, n) => ({ messageId: m, ok: true, createdId: landed[n] })), users })
+    return { said: [...said].sort().join(), left: await left(id) }
+  }
+  const ofThree = [await twice(3), await twice(3), await twice(3)]
+  p.check(ofThree.every(t => t.said === 'ok,ok' && t.left === 1), 'two of three given on two cards, both done at once in two tabs, leave the giver one', ofThree)
+  const ofOne = [await twice(1), await twice(1), await twice(1)]
+  p.check(ofOne.every(t => t.said === 'lapsed,ok' && t.left === null), 'the only one, on two cards done at once in two tabs, goes to one of them, and the other is told there is none', ofOne)
+  const turnsLeft = await Promise.all([giver, tab].map(pg => pg.evaluate(() => Object.keys(game.user.flags['pumpkin-coach']?.turns ?? {}).length)))
+  p.check(turnsLeft.join() === '0,0', "no turn is left standing in the giver's record once all is done", turnsLeft)
 
   // Show to all (portraits/show.mjs; Base Knavery's, the user's ask, 2026-12-15): a player shows her own Princess's
   // portrait; it opens on the other player's screen and the Game Master's, named for those who can see her sheet,

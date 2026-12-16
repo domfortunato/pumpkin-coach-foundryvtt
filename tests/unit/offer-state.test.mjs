@@ -8,7 +8,7 @@ test('a new offer is open and names its parts', () => {
   expect(offer()).toEqual({ state: 'open', giverUuid: 'Actor.g', targetUuid: 'Actor.t', itemId: 'i1', item: { name: 'Tin cup', img: 'cup.png', slots: 1 }, acceptorId: null })
   expect(newOffer({ giverUuid: 'a', targetUuid: 'b', itemId: 'c' }).item).toEqual({ name: '', img: null, slots: 0 })
   expect(STATES).toEqual(['open', 'accepted', 'settled', 'declined', 'cancelled', 'lapsed'])
-  expect(REFUSALS).toEqual(['answered', 'busy', 'notYours', 'targetGone', 'lapsed', 'off'])
+  expect(REFUSALS).toEqual(['answered', 'notYours', 'targetGone', 'lapsed', 'off'])
 })
 
 test('the transitions keep everything but the state and the acceptor', () => {
@@ -95,20 +95,18 @@ test('a thing lands as a copy flagged with its source: no id or place in a list,
   expect(landingData({ name: 'Whisk', system: { equipped: false } }, { scope })).toEqual({ name: 'Whisk', sort: 0, system: { equipped: false }, flags: { [scope]: { source: 'given' } } })
 })
 
-test('the giver judges an answer: in order, the author, the state, a busy offer, the target, the sender, the item', () => {
+test('the giver judges an answer: in order, the author, the state, the target, the sender, the item', () => {
   const o = offer()
-  const ok = { authorOwnsGiver: true, targetExists: true, senderIsGM: false, senderOwnsTarget: true, inFlightBy: null, itemExists: true }
-  expect(judgeAnswer(o, 'u2', ok)).toEqual({ ok: true })
-  expect(judgeAnswer(o, 'u2', { ...ok, senderOwnsTarget: false, senderIsGM: true })).toEqual({ ok: true })
-  expect(judgeAnswer(o, 'u2', { ...ok, authorOwnsGiver: false })).toEqual({ refusal: 'notYours' })
-  expect(judgeAnswer(accepted(o, 'u3'), 'u2', ok)).toEqual({ refusal: 'answered' })
-  expect(judgeAnswer(settled(o), 'u2', ok)).toEqual({ refusal: 'answered' })
-  expect(judgeAnswer(o, 'u2', { ...ok, inFlightBy: 'u3' })).toEqual({ refusal: 'busy' })
-  expect(judgeAnswer(o, 'u2', { ...ok, inFlightBy: 'u2' })).toEqual({ ok: true })
-  expect(judgeAnswer(o, 'u2', { ...ok, targetExists: false })).toEqual({ refusal: 'targetGone' })
-  expect(judgeAnswer(o, 'u2', { ...ok, senderOwnsTarget: false })).toEqual({ refusal: 'notYours' })
-  expect(judgeAnswer(o, 'u2', { ...ok, itemExists: false })).toEqual({ refusal: 'lapsed' })
-  expect(judgeAnswer(null, 'u2', ok)).toEqual({ refusal: 'notYours' })
+  const ok = { authorOwnsGiver: true, targetExists: true, senderIsGM: false, senderOwnsTarget: true, itemExists: true }
+  expect(judgeAnswer(o, ok)).toEqual({ ok: true })
+  expect(judgeAnswer(o, { ...ok, senderOwnsTarget: false, senderIsGM: true })).toEqual({ ok: true })
+  expect(judgeAnswer(o, { ...ok, authorOwnsGiver: false })).toEqual({ refusal: 'notYours' })
+  expect(judgeAnswer(accepted(o, 'u3'), ok)).toEqual({ refusal: 'answered' })
+  expect(judgeAnswer(settled(o), ok)).toEqual({ refusal: 'answered' })
+  expect(judgeAnswer(o, { ...ok, targetExists: false })).toEqual({ refusal: 'targetGone' })
+  expect(judgeAnswer(o, { ...ok, senderOwnsTarget: false })).toEqual({ refusal: 'notYours' })
+  expect(judgeAnswer(o, { ...ok, itemExists: false })).toEqual({ refusal: 'lapsed' })
+  expect(judgeAnswer(null, ok)).toEqual({ refusal: 'notYours' })
 })
 
 test('only the user whose acceptance is in hand may say it is done', () => {

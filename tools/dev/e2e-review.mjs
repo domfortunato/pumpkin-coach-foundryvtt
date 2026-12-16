@@ -8,9 +8,10 @@
 // other's, and is refused once the Apply's card is gone; a newer initiative stays. The GM's Undo of an Apply over a
 // defend card with a later test on it; One roll for each applied again. Windows, focus, copies, an Adventure, the shop,
 // giving, tokens one over another, the Rulebook and the world's tables. Last, one Game Master in two tabs
-// (scripts/turn.mjs): two spends, two presses of an Apply, and a tab that closed with its turn taken. Nothing of the world's own is written but
+// (scripts/turn.mjs): two spends, two presses of an Apply or of an offer's Accept, and a tab that closed with its turn
+// taken (a giver's two tabs are dev:give's, and creation's dev:oneshot's). Nothing of the world's own is written but
 // settings, the Rulebook pack's ownership and one page's heading, each put back.
-import { PROBE_TAG, forceSetting, markMessages, probe, probeUser, rolledPrincess, sameGmPage, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
+import { PROBE_TAG, atOnce, forceSetting, markMessages, probe, probeUser, rolledPrincess, sameUserPage, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
 const p = probe('dev:review', { watchdogMs: 560000 })
 const js = {
@@ -601,16 +602,9 @@ try {
 
   // One Game Master in two tabs, each doing its part at the same instant. Last: the second tab disturbs no check above.
   await step('two tabs', async () => {
-    const tab = await sameGmPage(p, gm)
+    const tab = await sameUserPage(p, gm)
     const urls = { pluck: js.pluck, damage: js.damage, defend: js.defend }
-    /** `run` in both tabs at one instant, told which tab it is (`n`). */
-    const atOnce = (run, args) => {
-      const at = Date.now() + scaled(1500)
-      return Promise.all([gm, tab].map(async (page, n) => {
-        await page.evaluate((at) => new Promise(resolve => setTimeout(resolve, Math.max(0, at - Date.now()))), at)
-        return page.evaluate(run, { ...args, urls, n })
-      }))
-    }
+    const both = (run, args) => atOnce([gm, tab], run, { ...args, urls })
     const lines = () => Promise.all([gm, tab].map(page => page.evaluate(() => Object.keys(game.user.flags['pumpkin-coach']?.turns ?? {}).length)))
     const takenCards = (mark) => gm.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'damage-taken').length, mark)
 
@@ -619,7 +613,7 @@ try {
       await setPluck(1)
       const cards = [await post('d20'), await post('d20')]
       await until(tab, (cards) => cards.every(c => game.messages.has(c)) || null, cards, { timeout: 8000 })
-      const said = await atOnce(async ({ urls, cards, n, id, owner }) => (await import(urls.pluck)).servePluckUndo({ messageId: cards[n], actorId: id }, { user: game.users.get(owner) }), { cards, id, owner: owner.id })
+      const said = await both(async ({ urls, cards, n, id, owner }) => (await import(urls.pluck)).servePluckUndo({ messageId: cards[n], actorId: id }, { user: game.users.get(owner) }), { cards, id, owner: owner.id })
       spends.push({ said: said.map(s => s.ok ? 'ok' : s.refusal).sort().join(), left: [await has(cards[0]), await has(cards[1])].filter(Boolean).length, pluck: await pluck() })
     }
     p.check(spends.every(s => s.said === 'none,ok' && s.left === 1 && s.pluck === 0), 'two spends of one Pluck served by two tabs of the Game Master at once take back one card, and the other is told none is left', spends)
@@ -632,7 +626,7 @@ try {
       await until(tab, (c) => game.messages.has(c) || null, card, { timeout: 8000 })
       const total = await gm.evaluate((c) => game.messages.get(c).rolls[0].total, card)
       const before = await hp(npcs[0])
-      const landed = await atOnce(async ({ urls, card, npc }) => (await (await import(urls.damage)).applyDamageCard(game.messages.get(card), { ids: [npc] })).length, { card, npc: npcs[0] })
+      const landed = await both(async ({ urls, card, npc }) => (await (await import(urls.damage)).applyDamageCard(game.messages.get(card), { ids: [npc] })).length, { card, npc: npcs[0] })
       await wait()
       deals.push({ total, took: before - await hp(npcs[0]), landed: landed.reduce((a, b) => a + b, 0), cards: await takenCards(mark) })
     }
@@ -645,11 +639,33 @@ try {
       await until(tab, (c) => game.messages.get(c)?.getFlag('pumpkin-coach', 'card')?.data?.results?.[0] || null, card, { timeout: 8000 })
       const mark = await markMessages(gm)
       const before = await hp(npcs[1])
-      const landed = await atOnce(async ({ urls, card }) => (await (await import(urls.defend)).applyDefend(game.messages.get(card))).length, { card })
+      const landed = await both(async ({ urls, card }) => (await (await import(urls.defend)).applyDefend(game.messages.get(card))).length, { card })
       await wait()
       defends.push({ dealt: (await rowOf(card, npcs[1]))?.hit?.taken ?? null, took: before - await hp(npcs[1]), landed: landed.reduce((a, b) => a + b, 0), cards: await takenCards(mark) })
     }
     p.check(defends.every(d => d.took > 0 && d.took === d.dealt && d.landed === 1 && d.cards === 1), "a defend card's Apply pressed in two tabs at once deals each row once", defends)
+
+    // The Game Master's own Accept on one card, pressed in both tabs: three of a thing, one of them given once.
+    const gives = []
+    for (let i = 0; i < 3; i++) {
+      const name = `${PROBE_TAG} egg cup ${i}`
+      const offer = await gm.evaluate(async ({ url, from, to, name }) => {
+        const a = game.actors.get(from)
+        const [item] = await a.createEmbeddedDocuments('Item', [{ name, type: 'item', system: { quantity: 3 } }], { pcSilent: true })
+        return (await (await import(url)).createOffer(a, item, game.actors.get(to))).id
+      }, { url: systemScript('give/offer.mjs'), from: id, to: id2, name })
+      for (const page of [gm, tab]) await drawn(page, offer, '.pc-offer-button .fa-check')
+      const pressed = await both(({ offer }) => {
+        const b = document.querySelector(`.chat-log [data-message-id="${offer}"] .pc-offer-button:has(.fa-check)`)
+        b?.click()
+        return Boolean(b)
+      }, { offer })
+      await until(gm, (offer) => game.messages.get(offer)?.getFlag('pumpkin-coach', 'offer')?.state === 'settled' || null, offer, { timeout: 10000 }).catch(() => null)
+      await wait()
+      const held = await gm.evaluate(({ ids, name }) => ids.map(i => game.actors.get(i).items.filter(x => x.name === name).reduce((n, x) => n + x.system.quantity, 0)), { ids: [id, id2], name })
+      gives.push({ pressed: pressed.every(Boolean), held: held.join() })
+    }
+    p.check(gives.every(g => g.pressed && g.held === '2,1'), "an offer's Accept pressed in two tabs at once gives the thing once", gives)
     p.check((await lines()).join() === '0,0', 'no turn is left standing once all is done', await lines())
 
     // A tab that closed with its turn taken: its line never changes, so the next one waits it out and goes on.
