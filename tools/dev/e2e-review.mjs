@@ -8,8 +8,9 @@
 // other's, and is refused once the Apply's card is gone; a newer initiative stays. The GM's Undo of an Apply over a
 // defend card with a later test on it; One roll for each applied again. Windows, focus, copies, an Adventure, the shop,
 // giving, tokens one over another, the Rulebook and the world's tables. Last, one Game Master in two tabs
-// (scripts/turn.mjs): two spends, two presses of an Apply or of an offer's Accept, and a tab that closed with its turn
-// taken (a giver's two tabs are dev:give's, and creation's dev:oneshot's). Nothing of the world's own is written but
+// (scripts/turn.mjs): two spends, two presses of an Apply or of an offer's Accept, two Heart Dice on one test, and a
+// tab that closed with its turn taken (a giver's two tabs are dev:give's, and creation's dev:oneshot's). Nothing of the
+// world's own is written but
 // settings, the Rulebook pack's ownership and one page's heading, each put back.
 import { PROBE_TAG, atOnce, forceSetting, markMessages, probe, probeUser, rolledPrincess, sameUserPage, scaled, sidebarTab, sweep, systemScript, until, withDice } from './lib.mjs'
 
@@ -666,6 +667,44 @@ try {
       gives.push({ pressed: pressed.every(Boolean), held: held.join() })
     }
     p.check(gives.every(g => g.pressed && g.held === '2,1'), "an offer's Accept pressed in two tabs at once gives the thing once", gives)
+
+    // Two friends' Heart Dice on one failed test of the Game Master's, each written by another of their tabs: both
+    // name the card as it was, and the one written second finds the card the first put in its place.
+    const friends = await gm.evaluate(async (tag) => {
+      const ids = []
+      for (const name of ['Tansy', 'Fern', 'Clover']) ids.push((await CONFIG.Actor.documentClass.create({ name: `${tag} ${name}`, type: 'character', system: { virtues: { wits: { value: 8 } } } }, { pcSilent: true })).id)
+      return ids
+    }, PROBE_TAG)
+    const helped = []
+    for (let i = 0; i < 4; i++) {
+      const mark = await markMessages(gm)
+      // 0.15 is a 17 on the d20: failed by more than two d4s can mend, so a die never finds the test passed.
+      const test = await withDice(gm, 0.15, async () => {
+        await gm.evaluate(async ({ url, id }) => { (await import(url)).virtueTest(game.actors.get(id), 'wits') }, { url: js.rolls, id: friends[0] })
+        await gm.locator('.application button[data-action="normal"]').first().click({ timeout: scaled(10000) })
+        return newCard(gm, 'virtue-test', mark)
+      })
+      const helps = await gm.evaluate(async ({ url, test, helpers }) => {
+        const { postRollCard } = await import(url)
+        const ids = []
+        for (const id of helpers) {
+          const roll = await new Roll('1d4').evaluate()
+          const helper = game.actors.get(id)
+          ids.push((await postRollCard(helper, roll, 'heart-help', { helper: helper.name, target: '', face: roll.total }, { roll: { kind: 'heartHelp', of: test, actorId: id, face: roll.total } })).id)
+        }
+        return ids
+      }, { url: js.cards, test, helpers: friends.slice(1) })
+      await until(tab, (ids) => ids.every(m => game.messages.has(m)) || null, [test, ...helps], { timeout: 8000 })
+      const said = await both(async ({ relay, test, helps, n }) => {
+        const { QUERIES, TAB_ID } = await import(relay)
+        return CONFIG.queries[QUERIES.heartHelp]({ tab: TAB_ID, messageId: test, helpId: helps[n] }, { user: game.user })
+          .then(s => (s?.ok ? 'ok' : s?.refusal ?? null), err => `threw: ${err.message}`)
+      }, { relay: systemScript('give/relay.mjs'), test, helps })
+      await wait()
+      const dice = await gm.evaluate((mark) => game.messages.filter(m => !mark.includes(m.id) && m.getFlag('pumpkin-coach', 'card')?.name === 'virtue-test').map(m => m.getFlag('pumpkin-coach', 'card').data.helps?.length ?? 0), mark)
+      helped.push({ said: said.join(), dice: dice.join() })
+    }
+    p.check(helped.every(h => h.said === 'ok,ok' && h.dice === '2'), 'two Heart Dice written onto one test by two tabs at once both land, on one card', helped)
     p.check((await lines()).join() === '0,0', 'no turn is left standing once all is done', await lines())
 
     // A tab that closed with its turn taken: its line never changes, so the next one waits it out and goes on.

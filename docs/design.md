@@ -651,9 +651,13 @@ change and the content policy, which every note here assumes ("see Content polic
   button is drawn with the card; if nobody has a Heart Die left to help with when it is pressed, it
   says so (`NoneLeft`) and asks nothing. The writer trusts only the query
   context's user, reads the face off the help card's own roll, judges it (`judgeHelp`), and writes
-  one card's helps one at a time (`serial`, one queue for every card: the writer keeps which card it
-  posted in place of which, so a help asked for an older card of the test is judged and written on
-  its newest; Foundry review #9: it had been refused with its die spent). The card then shows "Rolled n", each Heart Die taken
+  one card's helps one at a time (one queue for every card, over all the writer's tabs: `inTurn`,
+  One turn over a user's tabs). The writer keeps which card it posted in place of which, so a help asked
+  for an older card of the test is judged and written on its newest (Foundry review #9: it had been refused
+  with its die spent). Every tab of the writer keeps it: the write that posts a card again names the card it
+  replaces in its options (`pcReplaces`), which the server hands to every client with who made the write,
+  and only the writer's own count, so no flag a player could set is trusted. Until 2026-12-15 two helps
+  written by two tabs at once left two cards, one die on each. The card then shows "Rolled n", each Heart Die taken
   off, "Now n", and the outcome as it stands (`helpedOutcome`). **A failed Virtue test or SAVE says
   how many points it is short** (the maintainer's ask, 2026-12-04; `short` in the card's view): the
   roll less any help, over the Virtue; not on a natural 20, which no points mend; a SAVE's card keeps
@@ -3636,15 +3640,11 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
     would be taken for closed.
   - **Whose turns**: every Apply (a damage card's, an area's, a defend's) and Spend Pluck share one, since
     they write the same cards and Heart Points; a Heal and each Mishap follow-up has its card's own. All the
-    answers to a giver's offers share one (Giving), and so does every Princess made or rolled in creation
-    mode (*One at a time*, above). The turn is taken first and any queue or recording inside it, so nothing
+    answers to a giver's offers share one (Giving), and so do every Princess made or rolled in creation
+    mode (*One at a time*, above) and the Heart Dice given to a user's tests. The turn is taken first and any queue or recording inside it, so nothing
     waits for a turn while it holds what the turn's job waits for. A creation step does wait in her own
     queue: no Princess's making waits for that one.
-  - **Not covered**: two different Game Masters, when the active one changes while a job runs; and two
-    Heart Dice given to one test in the same instant, written by two tabs of its roller: each tab posts the
-    test again with its own die, so two cards stand with one die each (seen on the probe farm). The turn
-    alone would not mend it, since which card replaced which is known to the tab that replaced it alone
-    (`reposted` in `sheet/heart-help-card.mjs`).
+  - **Not covered**: two different Game Masters, when the active one changes while a job runs.
 - **A defend card keeps its dice card's id** (`card.data.diceCard`): a later Apply adds its hits to
   that card's stamp rather than posting a new dice card, and a stamp is written only when it names
   someone; a spent card's applied-to line is drawn only when it does (Foundry review #10).

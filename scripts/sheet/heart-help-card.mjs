@@ -1,4 +1,4 @@
-/* global CONFIG, Roll, document, foundry, game, ui */
+/* global CONFIG, Hooks, Roll, document, foundry, game, ui */
 /**
  * Heart Dice help on a failed Virtue test's card, an attack's too (heart-help.mjs holds the rules; the
  * maintainer's rulings, 2026-12-04, and the user's ask, 2026-12-10). The card gains "Use Heart Die to
@@ -16,7 +16,7 @@
  */
 import { FLAG_SCOPE } from '../constants.mjs'
 import { QUERIES, queryUser, registerQueries } from '../give/relay.mjs'
-import { serial } from '../serial.mjs'
+import { inTurn } from '../turn.mjs'
 import { diceUpdate, heartKeys, spendPatch, unspentOf } from './dice-track.mjs'
 import { helpableTest, helpedAttack, helpedOutcome, helperCandidates, judgeHelp } from './heart-help.mjs'
 import { DIALOG_WIDTH, dialogClasses, dialogLead } from './theme.mjs'
@@ -233,12 +233,17 @@ const writeHelp = async (message, help, writer) => {
 }
 
 /**
- * The test cards this client has posted again with a help, by the id of the card each replaced. Kept
- * here, by the writer itself, never read off a flag another client could set.
+ * The test cards this user has posted again with a help, by the id of the card each replaced, known in
+ * every tab they have open: the write that posts one names the card it replaces (`pcReplaces`, an option
+ * of the operation), and the server hands a write's options to every client with who made it. Only this
+ * user's own are kept, so none is ever read off a flag another client could set.
  */
 const reposted = new Map()
+const keepReposted = (message, options, userId) => {
+  if (userId === game.user.id && typeof options?.pcReplaces === 'string') reposted.set(options.pcReplaces, message.id)
+}
 
-/** A test card, or, once this client has posted it again with a help, its newest card. */
+/** A test card, or, once this user has posted it again with a help, its newest card. */
 const newestOf = id => {
   let at = id
   while (!game.messages.has(at) && reposted.has(at)) at = reposted.get(at)
@@ -247,17 +252,18 @@ const newestOf = id => {
 
 /**
  * Write a help onto a test card, judged here (the card's author or a GM): `user` is who asked, as
- * the server says. Helps are written one at a time, so two helpers at once both land.
+ * the server says. Helps are written one at a time, over every tab the writer has open (turn.mjs), so two
+ * helpers at once both land: two tabs each posting the test again left two cards with one die each.
  * The card is not changed in place: it is posted again with the help on it, after the help's own
  * card, and the old one is deleted (the maintainer's ask, 2026-12-04), so the outcome as it now
  * stands is the newest line in the chat. The new card goes up first, so a failure leaves the old.
- * A help asked for a card this client has since posted again is judged on the newest one (Foundry
+ * A help asked for a card this user has since posted again is judged on the newest one (Foundry
  * review #9: it was refused with its die spent). So one queue holds every card's helps: a help asked
  * for the old card and one asked for its new card are the same test's. An attack the help makes a
  * hit gets its damage roll here, as its second roll, which is where the card and the GM's Apply read
  * it (roll-cards.mjs attackAsRolled, damage.mjs damageOfCard).
  */
-const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => {
+const applyHelp = (messageId, helpId, user) => inTurn('heart-help', async () => {
   const message = newestOf(messageId ?? '')
   const help = game.messages.get(helpId ?? '')
   if (!message || !help || !user || !mayReplace(message)) return { refusal: 'notYours' }
@@ -301,15 +307,15 @@ const applyHelp = (messageId, helpId, user) => serial('heart-help', async () => 
   for (const key of ['_id', 'timestamp', '_stats']) delete data[key]
   if (damage) data.rolls = [...(data.rolls ?? []).slice(0, 1), JSON.stringify(damage.toJSON())]
   const sound = damage && !game.dice3d ? CONFIG.sounds.dice : null
-  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound, flavor, flags }, { pcUndo: true })
+  const posted = await CONFIG.ChatMessage.documentClass.create({ ...data, sound, flavor, flags }, { pcUndo: true, pcReplaces: message.id })
   if (!posted) return { refusal: 'notYours' }
-  reposted.set(message.id, posted.id)
   await message.delete()
   if (damage) await throwDamage(damage, posted)
   return { ok: true, messageId: posted.id }
 })
 
-/** The query this client answers for the test cards it may change (relay.mjs). Called once, at init. */
-export const registerHeartHelpQuery = () => registerQueries({
-  [QUERIES.heartHelp]: ({ messageId, helpId }, { user }) => applyHelp(messageId, helpId, user)
-})
+/** The query this client answers for the test cards it may change (relay.mjs), and the hook that keeps which card replaced which. Called once, at init. */
+export const registerHeartHelp = () => {
+  registerQueries({ [QUERIES.heartHelp]: ({ messageId, helpId }, { user }) => applyHelp(messageId, helpId, user) })
+  Hooks.on('createChatMessage', keepReposted)
+}

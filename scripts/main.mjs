@@ -27,7 +27,7 @@ import { bindChatCard } from './sheet/rolls.mjs'
 import { bindOfferCard, offerItem, onCanvasDrop, registerOfferQueries } from './give/offer.mjs'
 import { MarketApp, registerMarketHooks } from './market/market-app.mjs'
 import { bindRollCard, loadRollCards } from './sheet/roll-cards.mjs'
-import { bindHeartHelp, registerHeartHelpQuery } from './sheet/heart-help-card.mjs'
+import { bindHeartHelp, registerHeartHelp } from './sheet/heart-help-card.mjs'
 import { bindDamageCard, bindWoundPrompt, promptWounded, redrawWoundPrompts, registerDamageQueries } from './sheet/damage.mjs'
 import { bindDefendCard, onDefendTest, onDefendTestGone, registerDefendQuery } from './sheet/defend.mjs'
 import { bindMishapCard, registerMishapQuery } from './sheet/mishap-card.mjs'
@@ -155,7 +155,7 @@ Hooks.once('init', () => {
   // the active GM's client makes for a player core lets create no actor (chargen/create.mjs).
   registerQueries({ [QUERIES.pileDrop]: handlePileDrop, [QUERIES.createPrincess]: serveCreate, [QUERIES.pluckUndo]: servePluckUndo })
   // A friend's Heart Die written onto a failed Virtue test's card by its author's client (sheet/heart-help-card.mjs).
-  registerHeartHelpQuery()
+  registerHeartHelp()
   // Another GM's Apply on a defend card, run by the active GM's client, the card's one writer (sheet/defend.mjs).
   registerDefendQuery()
   // Likewise a damage card's Apply and a Gift ability's or spell's, and a healing card's Heal by its own
