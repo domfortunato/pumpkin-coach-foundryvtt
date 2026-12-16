@@ -1,51 +1,50 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-16)
 
 **New**
 
-- A Fairy Godmother choice on the dashboard's CharGen page: the book's roll or pick, or one of your table's Fairy Godmothers for every new Princess. Every Princess in the party may then share her, in One-Shot Character Mode too, and her step on a Princess's Creation page shows a lock instead of its roll and pick. Princesses already made keep theirs.
-- 2011 game-icons.net icons in the portrait picker, at its foot, in 39 categories: a tile opens each one. They are drawn in the sheet's ink like the characters' icons, and on a tile of parchment in the Goth theme. The Game Master can turn them off in the Character Creation settings. The die on the portrait never rolls one.
-- Everyone who is not a Princess has the Princess portrait picker too: a click on their picture opens it, with Lydia Comer's portraits, your own folder and the game-icons. A pick changes their token's picture too.
-- Show to all under every character's portrait: it opens the portrait on everyone else's screen. The Game Master has it on every sheet, a player on their own Princess. Anyone who cannot see that sheet gets the picture without the name.
-- Spend Pluck: while Pluck Points is on, a player can spend 1 of their Princess's Pluck with the clover at the foot of any d20 roll's card (a Virtue test or a SAVE, an attack, first aid, a plain d20 or rolled initiative, anyone's, a monster's too) to pretend it never happened. After a yes the card is taken away, with the damage applied from it, any Heart help given to it and a combatant's rolled initiative, and a card says "<her name> spent Pluck to pretend that never happened." Whoever rolled it rolls again. It needs a Game Master on.
-- A Homebrew section in the settings, for rules of your table's own: Pluck Points has moved there from Rules and Play, still off at first.
-- The Fairy Godmother on the dashboard's Party page: a wand column after the Gift, her words its tooltip.
-- A Pumpkin Coach section in Foundry's Settings tab, under its game details, for everyone: Welcome & credits, Open the guide and Rulebook. The Rulebook button is greyed, its tooltip saying why, until the Rulebook is built, or while players may not read it.
+- Spend Pluck: with Pluck Points on, the clover on any d20 roll's card lets a player spend 1 Pluck to pretend it never happened.
+- 2011 game-icons.net icons in the portrait picker, in 39 categories; the Game Master can turn them off.
+- Everyone who is not a Princess has the portrait picker too: click their picture. A pick changes their token as well.
+- Show to all, under every character's portrait, opens the portrait on everyone else's screen.
+- One Fairy Godmother for every new Princess, if you choose one on the dashboard's CharGen page.
+- The dashboard's Party page shows each Princess's Fairy Godmother, in the tooltip of a wand after her Gift.
+- A Pumpkin Coach section in Foundry's Settings tab, for everyone: the welcome, the guide and the Rulebook.
+- A Homebrew section in the settings, which Pluck Points has moved to. It is still off at first.
 
 **Changes**
 
-- Pumpkin Coach has a logo, drawn by Lydia Comer. It heads the welcome, beside the publisher's Compatible logo, and the README, and the coach is the button at the foot of the Princess sheet that opens the welcome, in place of the pumpkin. It is used with Lydia Comer's permission, for Pumpkin Coach alone, and is not under the portraits' licence.
-- Every window the system opens wears a theme, as the Attack window does: Create a Princess, the import, the guide, the settings windows, a shown table, the Game Master's Undo confirm and a portrait shown to all wear it whole; the Princess sheet, the dashboard and the welcome wear its title bar and frame. A window about a character wears that character's theme, any other the Game Master's dashboard theme (pink for players), and changes with it. The creation wand on the sheet's title bar lights up white.
-- A dialog's default button is filled with the theme's colour, as the Attack window's Normal is, in every dialog. Create a Princess's Roll and create is the default: Enter takes it.
-- Her Fairy Godmother has moved from the Story page to the top of the Gifts page, and "<her name>'s Gift:" stands over her Gift's name.
-- The Game Master's dashboard button is now a crown square at the top of the left toolbar, its name in its tooltip.
-- A Princess sheet's title bar names her players after "Princess:" (Princess: Ladle and Whisk), no longer her name, which heads the sheet; with no player, it says Princess: Game Master. A player assigned her as their character in User Configuration counts as hers there and on her star in the Actors tab, without Owner on her.
-- A Princess made at random gets one of Lydia Comer's portraits, never a picture from your own portrait folder. The die on the portrait rolls hers too, unless her portrait is one of yours: then it rolls another from the same folder.
-
-- A thing that gives a Gift Die and has Armor of its own (a crown of Armor 1, say) now gives the Gift Die: its own Armor no longer takes it away. Any other armor she wears still does.
+- Pumpkin Coach has a logo, drawn by Lydia Comer: in the welcome, the README and at the foot of the Princess sheet.
+- Every window the system opens wears a theme: its character's, or the Game Master's dashboard theme.
+- Every dialog's default button is filled with the theme's colour, and Enter takes Create a Princess's Roll and create.
+- A Princess's Fairy Godmother has moved from the Story page to the top of the Gifts page.
+- The Game Master's dashboard button is now a crown at the top of the left toolbar.
+- A Princess sheet's title bar names her players instead of her. A player assigned her as their character counts as one.
+- A Princess made at random always gets one of Lydia Comer's portraits, never one from your own folder.
+- A thing that gives a Gift Die and has Armor of its own now gives the die; any other armor she wears still stops it.
 
 **Fixes**
 
-- The item sheet's ticked boxes (Grimoire, Gives a Gift Die) centre their tick in the box, no longer in its corner.
-- The guide no longer says players cannot open the Rulebook compendium (they read the pages you let them), and counts the six settings buttons.
-- Giving: a thing used, sold or lost while someone was accepting it no longer reaches them too. The offer lapses and nothing is made twice.
+- Two things done in the same instant no longer cross when someone has two browser tabs open: applying damage, healing, Mishaps, giving, Heart Dice, dropped things and new Princesses.
+- A thing used, sold or lost while someone was accepting it no longer reaches them too.
 - Dropping a thing on the map finds the Princess or pile under the pointer when another token lies over it.
-- A damage card made with One roll for each, undone and applied again, gives each target their own roll again, and its button says whose is whose.
-- With one Game Master logged in on two browser tabs, two things asked in the same instant no longer cross: an Apply, a Heal and a Mishap's button are each done once, and two players creating a Princess never get the same Gift in One-Shot Character Mode.
-- Giving: with the giver logged in on two browser tabs, one offer accepted by two people in the same instant goes to one of them, and two of the same thing accepted in the same instant both leave the giver.
-- Two Heart Dice given to one roll in the same instant both land on its card when whoever rolled is logged in on two browser tabs. They had left two cards with one die each.
-- Two things dropped in the same instant both reach the Dropped Item Pile when the Game Master is logged in on two browser tabs. Before the pile was first made, one of the two could be lost.
-- The Undo of an Apply on a defend card gives every target back, even after another has tested since. A defend card keeps a copied token's number when the Game Master looks at another scene.
+- Damage with One roll for each, undone and applied again, gives each target their own roll again.
+- Undoing an Apply on a defend card gives every target back, even after another has tested since.
+- A defend card keeps a copied token's number when the Game Master looks at another scene.
 - The print page counts the slots of a Princess whose Purse holds a spell book with pages.
-- A Princess the Game Master duplicates or imports keeps her level, level 1 too, whatever level new Princesses start at. One who comes with an Adventure is left where the Adventure puts her, with no question how to make her.
-- Building the tables with one of the books not set no longer takes that book's rows out of a table two books share. A Build also leaves where you moved a Rulebook page, and whether its name shows, as you set them.
-- A Game Master whose role may not change the world's settings finds the Rulebook's eyes on the Tables page drawn as plain words, with the reason in their tips, and a Build leaves the Rulebook alone rather than failing half way.
-- The marketplace keeps a price for each thing whose name is not in Latin letters; they had all shared one. Coins come back when another module stops a purchase.
+- A Princess the Game Master duplicates or imports keeps her level, and one from an Adventure stays where it puts her.
+- Building the tables with a book not set no longer takes that book's rows out of a table two books share.
+- A Build leaves Rulebook pages where you moved them, with their names shown or hidden as you set them.
+- A Game Master who may not change the world's settings sees why the Rulebook's eyes are off, and a Build no longer fails half way.
+- The marketplace keeps a separate price for each thing whose name is not in Latin letters.
+- Coins come back when another module stops a purchase.
 - In the Attack window, Tab through Improvised's dice no longer picks Improvised.
 - Everyone reads the Armor line on a thing's chat card in their own language.
-- The dashboard's Party and CharGen pages follow a renamed player and a changed table at once, and a choice about no one Princess wears the Game Master's theme.
-- The keyboard keeps its place on a Princess's sheet after a step of her Pluck, and on a Creation step that locks itself.
+- The dashboard's Party and CharGen pages follow a renamed player and a changed table at once.
+- The keyboard keeps its place on a Princess's sheet after a Pluck step, and on a Creation step that locks itself.
+- The item sheet's ticked boxes centre their tick.
+- The guide no longer says players cannot open the Rulebook: they read the pages you let them.
 
 ## 1.3.0 (2026-12-10)
 
