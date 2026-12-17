@@ -1232,6 +1232,13 @@ change and the content policy, which every note here assumes ("see Content polic
   `shareImage` relay drops a plain Player's (Base Knavery's reason for its own channel). Players hold
   core's Query Users by default; one whose role lacks it is told so (`Portrait.NoQuery`), as giving is.
   It keeps `system.json` as it was.
+  **On everything with a picture** (the user's ask, 2026-12-16: "items, spells - everything that has a portrait or
+  token needs the "Show to All" button that Princesses and other Characters have"): the sheet of a thing, a
+  feature, a spell and an Item Pile have it in the same place, by the same rules (the NPC, item and pile sheets
+  share its action, `plain-sheet.mjs`, and all four its button, `templates/parts/show-portrait.hbs`). The owner of an
+  item someone carries is the owner of who carries it, and its name shows to whoever may see their sheet; its window
+  wears the theme of who carries it, else the viewer's. An item's blank picture is core's bag, so a
+  thing built from the rulebook, which has no picture in the book, gets the button once it is given one.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
   closed `<details data-sync>` ("N more at higher levels"), core keeping its open state over a
   render; the print page leaves them out (the user's ruling, 2026-12-08).
@@ -3598,8 +3605,8 @@ pure functions in `sheet/damage-rules.mjs`; `sheet/damage.mjs` is the Foundry si
   the display face): Create a Princess, the import, the guide, the settings submenus and a shown table,
   in the user's theme (`UserThemed`: put on each time the frame is drawn, so a window kept and opened
   again wears the theme of now, and on every open one when the setting changes, with no redraw); the
-  GM's Undo confirm in the GM's; the Show to all picture in the shown character's, or the viewer's
-  when the picture has no character here. **The title bar and frame only**: the Princess sheet (her
+  GM's Undo confirm in the GM's; the Show to all picture in the shown character's (for an item, of
+  who carries it), or the viewer's when the picture has no character here. **The title bar and frame only**: the Princess sheet (her
   theme, by its `data-theme`), the dashboard and the welcome (the user's theme), whose contents keep
   their own look; the welcome stays light inside, for the two logos, so it is a root of the
   theme's colours without `pc-themed` and keeps core's light scheme. The creation wand's "on" mark

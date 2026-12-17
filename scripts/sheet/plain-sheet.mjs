@@ -3,15 +3,23 @@
  * The frame the three plain sheets share (an NPC's, a thing's, a pile's): one themed page, submitted
  * on change, with the more-below cue over it (docs/design.md, A page with more below says so), its
  * emptied number boxes left out of the update and drawn back (docs/design.md, An emptied number box
- * keeps what it held), its editors' typing kept across a redraw (prose-drafts.mjs), and a row's
- * Edit left live for a viewer who cannot edit. The Princess sheet runs the same helpers itself,
- * around its rails, foot and pages; both read a prose field through `proseView`.
+ * keeps what it held), its editors' typing kept across a redraw (prose-drafts.mjs), Show to all under
+ * its picture (portraits/show.mjs), and a row's Edit left live for a viewer who cannot edit. The
+ * Princess sheet runs the same helpers itself, around its rails, foot and pages; both read a prose
+ * field through `proseView`.
  */
+import { mayShowPortrait, showPortrait } from '../portraits/show.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { watchMore } from './more-below.mjs'
 import { movesWindow, saveProseDrafts, watchProse } from './prose-drafts.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
+
+/** Show to all: the sheet's picture on every other user's screen (portraits/show.mjs), whatever the sheet's lock. */
+function onShowPortrait (event) {
+  event.preventDefault()
+  return showPortrait(this.document)
+}
 
 /**
  * A plain sheet over one of core's document sheets (ActorSheetV2, ItemSheetV2). The class is
@@ -24,11 +32,17 @@ export const PlainSheetMixin = Base => class extends HandlebarsApplicationMixin(
   static DEFAULT_OPTIONS = {
     classes: ['pumpkin-coach', 'pc-themed', 'themed', 'theme-light'],
     window: { resizable: true },
-    form: { submitOnChange: true }
+    form: { submitOnChange: true },
+    actions: { showPortrait: onShowPortrait }
   }
 
   /** The more-below cue's watch (more-below.mjs). */
   #more = null
+
+  /** Show to all under the picture: for a Game Master, or the owner (portraits/show.mjs). */
+  async _prepareContext (options) {
+    return { ...await super._prepareContext(options), canShowPortrait: mayShowPortrait(this.document) }
+  }
 
   /** An emptied number box keeps what it held (form-numbers.mjs). */
   _processFormData (event, form, formData) {

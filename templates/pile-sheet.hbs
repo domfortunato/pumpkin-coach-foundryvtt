@@ -1,7 +1,10 @@
 {{!-- An Item Pile's sheet (scripts/sheet/pile-sheet.mjs): the things in it and its notes. --}}
 <section class="pc-doc pc-npc pc-pile">
   <header class="pc-doc-head">
-    <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+    <div class="pc-doc-portrait">
+      <img class="pc-doc-img" src="{{actor.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+      {{> "systems/pumpkin-coach/templates/parts/show-portrait.hbs"}}
+    </div>
     <input type="text" name="name" class="pc-doc-name" value="{{actor.name}}" aria-label="{{localize 'PUMPKINCOACH.Sheet.Name'}}"{{#unless editable}} disabled{{/unless}}>
   </header>
   {{#unless limited}}

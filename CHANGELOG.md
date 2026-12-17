@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- Show to all is under the picture of things, spells, features and Item Piles too (not under Foundry's blank bag).
+
 ## 1.4.0 (2026-12-16)
 
 **New**

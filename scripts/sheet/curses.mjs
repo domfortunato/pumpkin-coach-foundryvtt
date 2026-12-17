@@ -21,14 +21,16 @@ export const CURSES_PARTIAL = `${SYSTEM_PATH}/templates/sheet/curses.hbs`
 /**
  * The partials the actor sheets draw, each named by its path: the curses fold, and the pieces of a
  * thing's row the Purse, the Special page, the NPC sheet and the pile share (docs/design.md, Magic for
- * anyone who is no Princess): its magic controls, its Edit and Delete, its own dice chip and its pages.
+ * anyone who is no Princess): its magic controls, its Edit and Delete, its own dice chip and its pages;
+ * and Show to all, under the picture of every sheet, an item's too (portraits/show.mjs).
  */
 export const SHEET_PARTIALS = [
   CURSES_PARTIAL,
   `${SYSTEM_PATH}/templates/parts/row-magic.hbs`,
   `${SYSTEM_PATH}/templates/parts/row-edit.hbs`,
   `${SYSTEM_PATH}/templates/parts/own-dice-chip.hbs`,
-  `${SYSTEM_PATH}/templates/parts/item-pages.hbs`
+  `${SYSTEM_PATH}/templates/parts/item-pages.hbs`,
+  `${SYSTEM_PATH}/templates/parts/show-portrait.hbs`
 ]
 
 /** Loaded at init, so the sheets' templates find the partials. */

@@ -1184,6 +1184,35 @@ try {
     npc: Boolean(document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-doc-head [data-action="showPortrait"]`))
   }), { id, npc: pickerNpc })
   p.check(showLinks.princess && showLinks.npc, "the Game Master has Show to all under a Princess's portrait and under a non-Princess's picture", showLinks)
+  // And under a thing's, a feature's, a spell's and an Item Pile's (the user's ask, 2026-12-16), in the same place; none
+  // while the picture is core's blank bag, and there once it is given one.
+  const everything = await page.evaluate(async ({ npc, tag }) => {
+    const settle = () => new Promise(resolve => setTimeout(resolve, 500))
+    const look = async doc => {
+      await doc.sheet.render({ force: true })
+      await settle()
+      const img = doc.sheet.element.querySelector('.pc-doc-head .pc-doc-img')
+      const b = doc.sheet.element.querySelector('.pc-doc-head [data-action="showPortrait"]')
+      const [i, r] = [img?.getBoundingClientRect(), b?.getBoundingClientRect()]
+      return { button: Boolean(b), live: b ? !b.disabled : null, under: r ? r.top >= i.bottom && Math.abs((r.left + r.right) - (i.left + i.right)) < 4 : null, bare: b ? globalThis.getComputedStyle(b).borderTopWidth === '0px' : null }
+    }
+    const out = {}
+    const made = await game.actors.get(npc).createEmbeddedDocuments('Item', ['item', 'feature', 'spell'].map(type => ({ name: `${tag} whisk ${type}`, type })))
+    for (const item of made) {
+      const blank = await look(item)
+      await item.update({ img: 'icons/svg/barrel.svg' })
+      await settle()
+      out[item.type] = { blank: blank.button, ...await look(item) }
+      await item.sheet.close({ animate: false })
+    }
+    const pile = await foundry.documents.Actor.create({ name: `${tag} larder`, type: 'pile' })
+    out.pile = { blank: false, ...await look(pile) }
+    await pile.sheet.close({ animate: false })
+    await pile.delete()
+    return out
+  }, { npc: pickerNpc, tag: PROBE_TAG })
+  p.check(['item', 'feature', 'spell', 'pile'].every(k => { const s = everything[k]; return s && !s.blank && s.button && s.live && s.under && s.bare }),
+    "a thing, a feature, a spell and an Item Pile have Show to all under their picture, as a character has, and none while an item's is Foundry's blank bag", everything)
   await page.evaluate((id) => game.actors.get(id)?.sheet.close({ animate: false }), pickerNpc)
   // Theme (in the foot) and Gift (on the Gifts page, in creation mode) are as wide as their longest
   // choice, never cut short: each measured where it shows.

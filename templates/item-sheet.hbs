@@ -1,7 +1,10 @@
 {{!-- The sheet of a thing, a feature or a spell (scripts/sheet/item-sheet.mjs). --}}
 <section class="pc-doc">
   <header class="pc-doc-head">
-    <img class="pc-doc-img" src="{{item.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+    <div class="pc-doc-portrait">
+      <img class="pc-doc-img" src="{{item.img}}" alt="" {{#if editable}}data-action="editImage" data-edit="img" data-tooltip-text="{{localize 'PUMPKINCOACH.Item.Picture'}}"{{/if}}>
+      {{> "systems/pumpkin-coach/templates/parts/show-portrait.hbs"}}
+    </div>
     <input type="text" name="name" class="pc-doc-name" value="{{item.name}}" aria-label="{{localize 'PUMPKINCOACH.Item.Name'}}">
   </header>
   <div class="pc-doc-fields">

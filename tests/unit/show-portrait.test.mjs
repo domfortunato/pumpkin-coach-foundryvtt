@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { mayShowPortrait } from '../../scripts/portraits/show.mjs'
 
-// Show to all (portraits/show.mjs): who may show a character's portrait, Base Knavery's rule.
+// Show to all (portraits/show.mjs): who may show the picture of a character or an item, Base Knavery's rule.
 describe('who may show a portrait to all', () => {
   const blank = 'icons/svg/mystery-man.svg'
   const owner = { id: 'cook', isGM: false }
@@ -27,5 +27,19 @@ describe('who may show a portrait to all', () => {
 
   test("any other of core's icons may be shown, as Base Knavery allows", () => {
     expect(mayShowPortrait(actor('icons/svg/skull.svg'), gm, blank)).toBe(true)
+  })
+
+  test("an item by its owner's rule, never with its own blank picture, the bag", () => {
+    class Thing {
+      static DEFAULT_ICON = 'icons/svg/item-bag.svg'
+      constructor (img) { this.img = img }
+      testUserPermission (user, level) { return level === 'OWNER' && user.id === 'cook' }
+    }
+    const ladle = new Thing('kitchen/spoons/ladle.webp')
+    expect(mayShowPortrait(ladle, gm)).toBe(true)
+    expect(mayShowPortrait(ladle, owner)).toBe(true)
+    expect(mayShowPortrait(ladle, guest)).toBe(false)
+    expect(mayShowPortrait(new Thing(Thing.DEFAULT_ICON), gm)).toBe(false)
+    expect(mayShowPortrait(new Thing(Thing.DEFAULT_ICON), owner)).toBe(false)
   })
 })

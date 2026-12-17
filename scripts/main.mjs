@@ -138,7 +138,7 @@ Hooks.once('init', () => {
   registerRulebookSheet()
   // The roll cards' templates, so each client can draw a card again in its own language (sheet/roll-cards.mjs).
   loadRollCards()
-  // The partials the actor sheets draw: the curses fold and the shared pieces of a thing's row (sheet/curses.mjs).
+  // The partials the sheets draw: the curses fold, the shared pieces of a thing's row and Show to all (sheet/curses.mjs).
   loadSheetPartials()
   // The settings and the two settings menus (settings.mjs), in the order the settings window lists them.
   registerSettings()
