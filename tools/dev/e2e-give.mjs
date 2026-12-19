@@ -165,6 +165,16 @@ try {
   const showJs = systemScript('portraits/show.mjs')
   const shown = (pg, src) => pg.evaluate((src) => [...foundry.applications.instances.values()]
     .filter(a => a instanceof foundry.applications.apps.ImagePopout && a.options.src === src && a.state >= 0).map(a => a.title), src)
+  // Its confirm (the user's ask, 2026-12-18): "Hide the name" ticked as it opens. Whether it was ticked.
+  const confirmShow = async (pg, { name = false, cancel = false } = {}) => {
+    const dlg = pg.locator('.application.pc-show-ask').last()
+    await dlg.waitFor({ state: 'visible', timeout: scaled(10000) })
+    const ticked = await dlg.locator('input[name="hideName"]').isChecked()
+    if (name) await dlg.locator('input[name="hideName"]').uncheck()
+    await dlg.locator(`button[data-action="${cancel ? 'cancel' : 'show'}"]`).click()
+    await dlg.waitFor({ state: 'detached', timeout: scaled(10000) })
+    return ticked
+  }
   const giverImg = await gm.evaluate((id) => game.actors.get(id).img, giverId)
   const giverName = await gm.evaluate((id) => game.actors.get(id).name, giverId)
   await giver.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), giverId)
@@ -172,18 +182,26 @@ try {
   const showLink = giver.locator(`.pc-sheet[id*="${giverId}"] .pc-portrait-col [data-action="showPortrait"]`).first()
   await showLink.waitFor({ state: 'visible', timeout: scaled(10000) })
   await showLink.click()
+  const tickedFirst = await confirmShow(giver, { name: true })
   const onTaker = await until(taker, (src) => {
     const a = [...foundry.applications.instances.values()].find(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered)
     return a ? { title: a.title } : null
   }, giverImg, { timeout: 15000 })
   const onGm = await until(gm, (src) => [...foundry.applications.instances.values()].some(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered) || null, giverImg, { timeout: 15000 })
   const onGiver = await shown(giver, giverImg)
-  p.check(onTaker?.title === giverName && Boolean(onGm) && onGiver.length === 0,
-    "a player's Show to all opens her Princess's portrait, named, on the other player's screen and the Game Master's, not on her own", { taker: onTaker, gm: Boolean(onGm), giver: onGiver.length })
+  p.check(tickedFirst && onTaker?.title === giverName && Boolean(onGm) && onGiver.length === 0,
+    "a player's Show to all asks with Hide the name ticked; unticked, it opens her Princess's portrait, named, on the other player's screen and the Game Master's, not on her own", { tickedFirst, taker: onTaker, gm: Boolean(onGm), giver: onGiver.length })
   await showLink.click()
+  await confirmShow(giver)
+  const unnamed = await until(taker, (src) => {
+    const w = [...foundry.applications.instances.values()].filter(a => a instanceof foundry.applications.apps.ImagePopout && a.options.src === src && a.rendered)
+    return w.length === 1 && w[0].title === '' ? 1 : null
+  }, giverImg, { timeout: 15000 })
+  await showLink.click()
+  await confirmShow(giver)
   await taker.waitForTimeout(scaled(2000))
   const again = await shown(taker, giverImg)
-  p.check(again.length === 1, 'shown again, it opens no second window', { windows: again.length })
+  p.check(unnamed === 1 && again.length === 1 && again[0] === '', 'shown again with the box left ticked, its one window loses the name; shown so once more, it opens no second window', { unnamed, windows: again })
   await giver.evaluate((id) => game.actors.get(id).sheet.close({ animate: false }), giverId)
   // The other player sees her sheet (Limited) with no link.
   await taker.evaluate((id) => game.actors.get(id).sheet.render({ force: true }), giverId)
@@ -222,7 +240,7 @@ try {
     const make = async (id, data) => (await game.actors.get(id).createEmbeddedDocuments('Item', [data]))[0]
     const hers = await make(giverId, { name: `${tag} whisk`, type: 'item', img: 'icons/svg/barrel.svg' })
     const theirs = await make(hiddenId, { name: `${tag} pantry charm`, type: 'spell', img: 'icons/svg/book.svg' })
-    return { hers: { id: hers.id, name: hers.name, img: hers.img }, theirs: { id: theirs.id, uuid: theirs.uuid, img: theirs.img } }
+    return { hers: { id: hers.id, name: hers.name, img: hers.img }, theirs: { id: theirs.id, uuid: theirs.uuid, img: theirs.img, name: theirs.name } }
   }, { tag: PROBE_TAG, giverId, hiddenId: hidden.id })
   await until(giver, ({ giverId, id }) => game.actors.get(giverId).items.has(id) || null, { giverId, id: things.hers.id }, { timeout: 8000 })
   await until(taker, ({ giverId, id }) => game.actors.get(giverId).items.has(id) || null, { giverId, id: things.hers.id }, { timeout: 8000 })
@@ -230,6 +248,11 @@ try {
   const thingLink = giver.locator(`.pc-item-sheet[id*="${things.hers.id}"] .pc-doc-head [data-action="showPortrait"]`).first()
   await thingLink.waitFor({ state: 'visible', timeout: scaled(10000) })
   await thingLink.click()
+  await confirmShow(giver, { cancel: true })
+  await taker.waitForTimeout(scaled(2000))
+  const cancelled = await shown(taker, things.hers.img)
+  await thingLink.click()
+  await confirmShow(giver)
   const opened = src => {
     const a = [...foundry.applications.instances.values()].find(x => x instanceof foundry.applications.apps.ImagePopout && x.options.src === src && x.rendered)
     return a ? { title: a.title, theme: [...a.element.classList].filter(c => c.startsWith('pc-theme-')).join() } : null
@@ -237,8 +260,8 @@ try {
   const thingOnTaker = await until(taker, opened, things.hers.img, { timeout: 15000 })
   const thingOnGm = await until(gm, opened, things.hers.img, { timeout: 15000 })
   const thingOnGiver = await shown(giver, things.hers.img)
-  p.check(thingOnTaker?.title === things.hers.name && thingOnTaker.theme === 'pc-theme-candy' && thingOnGm?.title === things.hers.name && thingOnGiver.length === 0,
-    "a player's Show to all on a thing her Princess carries opens its picture, named, in her theme, on the other player's screen and the Game Master's, not on her own", { taker: thingOnTaker, gm: thingOnGm, giver: thingOnGiver.length })
+  p.check(cancelled.length === 0 && thingOnTaker?.title === '' && thingOnTaker.theme === 'pc-theme-candy' && thingOnGm?.title === '' && thingOnGiver.length === 0,
+    "a player's Show to all on a thing her Princess carries: cancelled, it shows nothing; with the box left ticked, it opens its picture, unnamed, in her theme, on the other player's screen and the Game Master's, not on her own", { cancelled: cancelled.length, taker: thingOnTaker, gm: thingOnGm, giver: thingOnGiver.length })
   await giver.evaluate(({ giverId, id }) => game.actors.get(giverId).items.get(id).sheet.close({ animate: false }), { giverId, id: things.hers.id })
   const forgedThing = await taker.evaluate(async ({ uuid, img }) => {
     const gmUser = game.users.find(u => u.isGM && u.active)
@@ -247,9 +270,9 @@ try {
   await gm.waitForTimeout(scaled(1000))
   const forgedThingOnGm = await shown(gm, things.theirs.img)
   p.check(forgedThing === false && forgedThingOnGm.length === 0, "a player's forged show of a spell on a character not theirs is refused", { answer: forgedThing, gm: forgedThingOnGm.length })
-  await gm.evaluate(async ({ showJs, id, item }) => (await import(showJs)).showPortrait(game.actors.get(id).items.get(item)), { showJs, id: hidden.id, item: things.theirs.id })
-  const namelessThing = await until(taker, opened, things.theirs.img, { timeout: 15000 })
-  p.check(namelessThing?.title === '', "the Game Master's show of a spell on a character the player cannot see opens without its name", namelessThing)
+  await gm.evaluate(async ({ showJs, id, item }) => (await import(showJs)).showPortrait(game.actors.get(id).items.get(item), { reveal: true }), { showJs, id: hidden.id, item: things.theirs.id })
+  const namedThing = await until(taker, opened, things.theirs.img, { timeout: 15000 })
+  p.check(namedThing?.title === things.theirs.name, "the Game Master's show of a spell with its name revealed names it even for a player who cannot see its character's sheet", namedThing)
   for (const pg of [gm, giver, taker]) {
     await pg.evaluate(() => Promise.all([...foundry.applications.instances.values()].filter(a => a instanceof foundry.applications.apps.ImagePopout).map(a => a.close({ animate: false }))))
   }

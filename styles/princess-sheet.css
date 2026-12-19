@@ -240,6 +240,10 @@
 .pc-sheet .pc-portrait-show i, .pc-themed.application > .window-content .pc-portrait-show i { margin: 0; font-size: 11px; }
 .pc-sheet .pc-portrait-show:hover, .pc-sheet .pc-portrait-show:focus-visible,
 .pc-themed.application > .window-content .pc-portrait-show:hover, .pc-themed.application > .window-content .pc-portrait-show:focus-visible { background: none; box-shadow: none; outline: none; color: var(--pc-ink); text-shadow: var(--pc-glow); }
+/* Show to all's confirm (portraits/show.mjs askShowPortrait; the user's pick of mock-ups, 2026-12-18): the question in a
+   callout, and "Hide the name" under it, ticked as it opens. */
+.pc-show-ask .pc-show-hide { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px; font-size: 15px; color: var(--pc-ink); cursor: pointer; }
+.pc-show-ask .pc-show-hide input { flex: 0 0 auto; margin: 0; }
 /* Her Gift under the portrait, glowing in the theme's colour, brighter under the pointer; it opens the
    Gifts page (the user's ask, 2026-12-01): the word Gift small above it, the name at 22px over two
    lines when it needs them (28px until layout A' narrowed the portrait, 2026-12-04). */

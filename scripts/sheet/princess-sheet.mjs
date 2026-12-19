@@ -59,7 +59,7 @@ import { toggleEquip } from './equip.mjs'
 import { pickPortrait, portraitHolder, portraitStrip, randomPortrait, warnPortraitTaken } from '../portraits/picker.mjs'
 import { stripScroll } from '../portraits/paths.mjs'
 import { setPortrait } from '../portraits/set-portrait.mjs'
-import { mayShowPortrait, showPortrait } from '../portraits/show.mjs'
+import { askShowPortrait, mayShowPortrait } from '../portraits/show.mjs'
 import { plural } from '../i18n.mjs'
 import { themeOf } from './theme.mjs'
 import { extraRows, giftTitle, loadNote, talentsLine } from './princess-view.mjs'
@@ -920,10 +920,10 @@ export class PrincessSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (src) await this.#setPortrait(src)
   }
 
-  /** Show to all: her portrait on every other user's screen (portraits/show.mjs). */
+  /** Show to all: her portrait on every other user's screen, asked first (portraits/show.mjs). */
   static #onShowPortrait (event) {
     event.preventDefault()
-    return showPortrait(this.actor)
+    return askShowPortrait(this.actor)
   }
 
   /** Set the portrait and the token's picture together (portraits/set-portrait.mjs, Air Bladder's _setPortrait). */

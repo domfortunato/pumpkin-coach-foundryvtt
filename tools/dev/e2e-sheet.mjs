@@ -1184,6 +1184,18 @@ try {
     npc: Boolean(document.querySelector(`.pc-npc-sheet[id*="${npc}"] .pc-doc-head [data-action="showPortrait"]`))
   }), { id, npc: pickerNpc })
   p.check(showLinks.princess && showLinks.npc, "the Game Master has Show to all under a Princess's portrait and under a non-Princess's picture", showLinks)
+  // It asks first (the user's ask, 2026-12-18): themed, "Hide the name" ticked, Show to all its default; Cancel shows nothing.
+  await page.locator(`.pc-npc-sheet[id*="${pickerNpc}"] .pc-doc-head [data-action="showPortrait"]`).first().click()
+  const ask = page.locator('.application.pc-show-ask').last()
+  await ask.waitFor({ state: 'visible', timeout: scaled(10000) })
+  const asked = {
+    ticked: await ask.locator('input[name="hideName"]').isChecked(),
+    themed: await ask.evaluate(el => el.classList.contains('pc-themed')),
+    first: await ask.locator('button[data-action="show"]').evaluate(b => b.hasAttribute('autofocus'))
+  }
+  await ask.locator('button[data-action="cancel"]').click()
+  await ask.waitFor({ state: 'detached', timeout: scaled(10000) })
+  p.check(asked.ticked && asked.themed && asked.first, 'Show to all asks first, themed, with Hide the name ticked and Show to all its default; Cancel closes it', asked)
   // And under a thing's, a feature's, a spell's and an Item Pile's (the user's ask, 2026-12-16), in the same place; none
   // while the picture is core's blank bag, and there once it is given one.
   const everything = await page.evaluate(async ({ npc, tag }) => {

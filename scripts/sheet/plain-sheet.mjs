@@ -8,17 +8,17 @@
  * Princess sheet runs the same helpers itself, around its rails, foot and pages; both read a prose
  * field through `proseView`.
  */
-import { mayShowPortrait, showPortrait } from '../portraits/show.mjs'
+import { askShowPortrait, mayShowPortrait } from '../portraits/show.mjs'
 import { formNumbers, submitRestoring } from './form-numbers.mjs'
 import { watchMore } from './more-below.mjs'
 import { movesWindow, saveProseDrafts, watchProse } from './prose-drafts.mjs'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 
-/** Show to all: the sheet's picture on every other user's screen (portraits/show.mjs), whatever the sheet's lock. */
+/** Show to all: the sheet's picture on every other user's screen, asked first (portraits/show.mjs), whatever the sheet's lock. */
 function onShowPortrait (event) {
   event.preventDefault()
-  return showPortrait(this.document)
+  return askShowPortrait(this.document)
 }
 
 /**

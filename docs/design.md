@@ -1225,18 +1225,27 @@ change and the content policy, which every note here assumes ("see Content polic
   opens the portrait on every other user's screen in core's `ImagePopout` and tells the one who clicked
   it was shown. Each client checks the asker: a player's show counts only for a character they own, and
   shows that character's own picture, never a path from the message; a Game Master's falls back to the
-  path sent when the character is not found there. The name is the window's title only for one who
-  may see the sheet (Limited), and a picture shown again brings its window forward, no second one.
+  path sent when the character is not found there. A picture shown again brings its window forward, no
+  second one.
   **Over a user query, not Base Knavery's socket, on purpose**: the system has no socket, its other
   shows (a table, a Rulebook page) are user queries, the server says who asked, and core's own
   `shareImage` relay drops a plain Player's (Base Knavery's reason for its own channel). Players hold
   core's Query Users by default; one whose role lacks it is told so (`Portrait.NoQuery`), as giving is.
   It keeps `system.json` as it was.
+  **It asks first** (the user's ask, 2026-12-18: "the show to all button should prompt for confirmation", with
+  a tick box that "when unchecked, reveals the name of the character in the title bar of the portrait"; "By
+  default the character name should not be revealed", "wherever the "Show to all" button appears"; picks A
+  and A of mock-ups, the filled button and the shown window as recommended, left unanswered): a confirm in the picture's theme (`askShowPortrait`), the question in a callout and
+  "Hide the name" under it, ticked; Show to all is its filled default, unlike the confirms that guard what
+  cannot be taken back. The name is the shown window's title only when the box was unticked, and then for
+  everyone, whoever may see the sheet; ticked, for no one. That replaced the first rule (the name for a viewer
+  who could see the sheet, Limited). A picture shown again with the name hidden or revealed this time opens
+  again so. `showPortrait` alone, with no confirm, is for code and the probes.
   **On everything with a picture** (the user's ask, 2026-12-16: "items, spells - everything that has a portrait or
   token needs the "Show to All" button that Princesses and other Characters have"): the sheet of a thing, a
   feature, a spell and an Item Pile have it in the same place, by the same rules (the NPC, item and pile sheets
   share its action, `plain-sheet.mjs`, and all four its button, `templates/parts/show-portrait.hbs`). The owner of an
-  item someone carries is the owner of who carries it, and its name shows to whoever may see their sheet; its window
+  item someone carries is the owner of who carries it; its window
   wears the theme of who carries it, else the viewer's. An item's blank picture is core's bag, so a
   thing built from the rulebook, which has no picture in the book, gets the button once it is given one.
 - **Special Abilities above her level are folded away** (user, 2026-11-30): on the Gifts page in a
