@@ -36,15 +36,33 @@ Pumpkin Coach is a fan-made, freely distributed game system compatible with the 
 | The Princess and the Dragon, an adventure of its own: two more Gifts | optional | [Outrider Creative on itch.io](https://outrider-creative.itch.io/the-princess-the-dragon) |
 | The Secret of the Night Market, an adventure that comes with the Bog Wisdom Gift: one more Gift | optional | [Outrider Creative on itch.io](https://outrider-creative.itch.io/the-secret-of-the-night-market) |
 
-## What to do
+## Install
 
-1. Install the system and create a world with it.
-2. Put your PDFs where the server can read them: the import window uploads them from your
-   computer, or set their paths in the system's Rulebooks settings.
-3. Run the PDF import and select which tables will be imported.
-4. Click the button at the top of the Actors sidebar to create a Princess using either random generation, manual selection, or a combination of both.
+Pumpkin Coach needs Foundry 14.368 or later. It is [listed on Foundry's site](https://foundryvtt.com/packages/pumpkin-coach).
+In Foundry's Setup screen, open **Game Systems**, click **Install System**, search for Pumpkin Coach and
+install it. Then create a world that uses it.
 
-The Game Master sees a welcome window when they log in to a world created with Pumpkin Coach - it provides links to a how-to guide and prompts you to upload your PDFs.
+You can also install it from the manifest URL, at the bottom of the same window:
+
+    https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json
+
+## First steps
+
+Log in to your world as the Game Master. A welcome window opens with the three things to do first:
+
+1. Open **Tables from your rulebook**, from the welcome or the button at the top of the Rollable Tables
+   sidebar, and give it your PDFs: upload them from your computer, or pick ones already on the server.
+2. Click **Read the tables**, look over what it found, and click **Build the ticked tables**.
+3. Click **Create a Princess** at the top of the Actors sidebar. Roll her at random, pick from the
+   tables, or both.
+
+The crown at the top of the left toolbar opens the Game Master's dashboard. The guide explains the rest:
+open it from the welcome, or from the **Pumpkin Coach** section of Foundry's Settings tab, which everyone
+can use. Options are in **Configure Settings**.
+
+If something breaks, or you want something added,
+[open an issue](https://github.com/domfortunato/pumpkin-coach-foundryvtt/issues). The
+[changelog](CHANGELOG.md) says what changed in each release.
 
 ## What it does
 
@@ -66,16 +84,6 @@ The Game Master sees a welcome window when they log in to a world created with P
 | Undo | **The Game Master can undo a Princess's card**: what it did is put back and the card deleted, unless something has changed since. | nothing |
 
 Create a Princess, the Marketplace, Giving, the Change log, the Game Master's dashboard, Item Piles, and Damage and Wounds each have their own switch in the system's settings.
-
-## Requirements and installing
-
-- Foundry VTT v14 (build 368 or later)
-- Your own purchased PDFs, as described above
-
-In Foundry's Setup screen, open **Game Systems**, choose **Install System**, paste this manifest
-URL into the **Manifest URL** box at the foot of the window, and press **Install**:
-
-`https://github.com/domfortunato/pumpkin-coach-foundryvtt/releases/latest/download/system.json`
 
 ## AI disclosure
 
